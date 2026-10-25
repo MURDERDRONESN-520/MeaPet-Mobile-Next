@@ -19,7 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * 设置类导出的**字段级白名单**（G4 封版，人工裁决 2026-10-20 02:45「开发者选项不计入导出」）。
  *
  * 只列纯用户配置 20 键；以下归属**永不入包**（清单=敏感边界的实际载体，改动须人再点名）：
- * - 敏感：`api_key`、两条取诗隐私确认态、`privacy_version_shown`、旁路键 `umeng_privacy_agreed`
+ * - 敏感：`api_key`、两条取诗隐私确认态
  * - 设备绑定/运行态：`developer_mode_enabled`、`first_launch`、`exchange_count`（计数器）、`wallpaper_path`（壁纸类自行重定位）
  * - 开发者选项：`click_poetry_probability`、`click_poetry_search_probability`
  */

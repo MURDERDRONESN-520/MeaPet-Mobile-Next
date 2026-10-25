@@ -39,14 +39,12 @@ class SettingsWhitelistTest {
         // 敏感/排除键——快照里存在也必须被挡在包外
         this[stringPreferencesKey("api_key")] = "sk-SECRET-勿入包"
         this[stringPreferencesKey("wallpaper_path")] = "/data/user/0/x/files/wallpaper/wallpaper_1.jpg"
-        this[stringPreferencesKey("privacy_version_shown")] = "3"
         this[booleanPreferencesKey("developer_mode_enabled")] = true
         this[booleanPreferencesKey("click_poetry_privacy_acked")] = true
         this[booleanPreferencesKey("first_launch")] = false
         this[intPreferencesKey("exchange_count")] = 7
         this[intPreferencesKey("click_poetry_probability")] = 55
         this[intPreferencesKey("click_poetry_search_probability")] = 44
-        this[stringPreferencesKey("umeng_privacy_agreed")] = "true"
     }
 
     @Test
@@ -62,9 +60,9 @@ class SettingsWhitelistTest {
     fun export_excludesSensitiveAndDevKeys() {
         val text = SettingsWhitelist.encodeFrom(snapshot())
         for (forbidden in listOf(
-            "api_key", "wallpaper_path", "privacy_version_shown", "developer_mode_enabled",
+            "api_key", "wallpaper_path", "developer_mode_enabled",
             "click_poetry_privacy_acked", "first_launch", "exchange_count",
-            "click_poetry_probability", "click_poetry_search_probability", "umeng_privacy_agreed",
+            "click_poetry_probability", "click_poetry_search_probability",
         )) {
             assertFalse("排除键泄漏进包: $forbidden", text.contains(forbidden))
         }

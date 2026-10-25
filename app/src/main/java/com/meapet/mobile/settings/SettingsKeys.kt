@@ -70,14 +70,6 @@ object SettingsKeys {
     /** 单击悬浮桌宠时实际取诗的概率（0–100），仅在点击取诗开关开启时生效。 */
     const val CLICK_POETRY_PROBABILITY = "click_poetry_probability"
 
-    // ── 隐私政策 ──────────────────────────────────────
-    /**
-     * 用户最近一次已看过/已处理的隐私政策版本号。
-     * 启动时若该值不等于当前隐私政策版本（PrivacyPolicyContent.kt 的
-     * PRIVACY_POLICY_VERSION），则重新弹出隐私政策与「是否启用检查更新」弹窗。
-     */
-    const val PRIVACY_VERSION_SHOWN = "privacy_version_shown"
-
     // ── 背景壁纸 ────────────────────────────────────
     /** 主界面背景壁纸文件绝对路径；空串 = 默认纯色背景。 */
     const val WALLPAPER_PATH = "wallpaper_path"
@@ -144,10 +136,6 @@ object SettingsKeys {
         const val DEVELOPER_MODE_ENABLED = false
         /** 取诗概率默认 100：开关一旦打开，行为与无概率门控时完全一致。 */
         const val CLICK_POETRY_PROBABILITY = 100
-
-        // 隐私政策
-        /** 已看过/已处理的隐私政策版本号；空串表示从未处理（首次启动）。 */
-        const val PRIVACY_VERSION_SHOWN = ""
 
         // 背景壁纸
         const val WALLPAPER_PATH = ""

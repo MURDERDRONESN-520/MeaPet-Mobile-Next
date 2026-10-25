@@ -1,5 +1,6 @@
 package com.meapet.mobile.client
 
+import com.meapet.mobile.security.CompromisedCaTrustManager
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
@@ -30,6 +31,11 @@ class KtorHttpClientEngine(
 
     private val client = HttpClient(CIO) {
         expectSuccess = false
+        engine {
+            https {
+                trustManager = CompromisedCaTrustManager.shared
+            }
+        }
         // install 块内的裸名会解析到 HttpTimeoutConfig 自身的可空属性（receiver 遮蔽构造参数），
         // 必须用 this@KtorHttpClientEngine 限定，否则超时被静默设成 null。
         install(HttpTimeout) {

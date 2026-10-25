@@ -54,7 +54,7 @@ jobs:
 
       - name: 构建 Debug APK（仅 PR）
         if: github.event_name == 'pull_request'
-        run: ./gradlew :app:assembleDebug -Pumeng.enabled=false --stacktrace
+        run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: 上传测试报告
         if: always()

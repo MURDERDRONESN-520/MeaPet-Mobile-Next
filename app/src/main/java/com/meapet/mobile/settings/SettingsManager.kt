@@ -92,7 +92,6 @@ class SettingsManager(
     private val KEY_WALLPAPER_PATH = stringPreferencesKey(SettingsKeys.WALLPAPER_PATH)
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
-    private val KEY_PRIVACY_VERSION_SHOWN = stringPreferencesKey(SettingsKeys.PRIVACY_VERSION_SHOWN)
     private val KEY_AT_REST_ENCRYPTION_ENABLED = booleanPreferencesKey(SettingsKeys.AT_REST_ENCRYPTION_ENABLED)
 
     // ── Flows (响应式订阅) ────────────────────────────
@@ -237,11 +236,6 @@ class SettingsManager(
         prefs[KEY_WALLPAPER_BLUR] ?: SettingsKeys.Defaults.WALLPAPER_BLUR
     }
 
-    /** 已看过/已处理的隐私政策版本号流（默认空串 = 未处理）。 */
-    val privacyVersionShownFlow: Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_PRIVACY_VERSION_SHOWN] ?: SettingsKeys.Defaults.PRIVACY_VERSION_SHOWN
-    }
-
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
     // 读取内存快照，正常路径无磁盘 IO；快照未就绪时短暂 runBlocking 读一次兜底
 
@@ -361,10 +355,6 @@ class SettingsManager(
     fun isBackupNoticeAcked(): Boolean =
         currentPrefs()[KEY_BACKUP_NOTICE_ACKED] ?: SettingsKeys.Defaults.BACKUP_NOTICE_ACKED
 
-    /** 已看过/已处理的隐私政策版本号（默认空串 = 未处理）。 */
-    fun getPrivacyVersionShown(): String =
-        currentPrefs()[KEY_PRIVACY_VERSION_SHOWN] ?: SettingsKeys.Defaults.PRIVACY_VERSION_SHOWN
-
     /** 是否首次启动（同步读取；默认 true）。 */
     fun isFirstLaunch(): Boolean = currentPrefs()[KEY_FIRST_LAUNCH] ?: true
 
@@ -413,7 +403,7 @@ class SettingsManager(
         get() = isAtRestEncryptionEnabled()
         set(value) {
             // 接口要同步 setter，DataStore 只有异步 edit——冷启动快照已预热，
-            // 这里 runBlocking 的阻塞窗口与 PrivacyConsentManager 同档（一次性、毫秒级）
+            // 这里 runBlocking 的阻塞窗口只在一次性切换时出现（毫秒级）
             cachedPrefs = kotlinx.coroutines.runBlocking {
                 dataStore.edit { prefs -> prefs[KEY_AT_REST_ENCRYPTION_ENABLED] = value }
             }
@@ -532,11 +522,6 @@ class SettingsManager(
     suspend fun setClickPoetryProbability(percent: Int) {
         val clamped = percent.coerceIn(0, 100)
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CLICK_POETRY_PROBABILITY] = clamped }
-    }
-
-    /** 记录已看过/已处理的隐私政策版本号。 */
-    suspend fun setPrivacyVersionShown(version: String) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PRIVACY_VERSION_SHOWN] = version }
     }
 
     suspend fun setWallpaperPath(path: String) {

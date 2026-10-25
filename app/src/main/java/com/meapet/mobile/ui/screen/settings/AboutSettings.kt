@@ -1,7 +1,6 @@
 package com.meapet.mobile.ui.screen.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,9 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -22,12 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,14 +30,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import com.meapet.mobile.BuildConfig
 import com.meapet.mobile.core.AppInfo
 import com.meapet.mobile.ui.component.LinkItem
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
 // ═══════════════════════════════════════════════════
-//  关于：应用信息、版本更新、隐私政策与数据授权
+//  关于：应用信息、版本更新、隐私政策与日志导出
 // ═══════════════════════════════════════════════════
 
 /** 关于卡片中的 Live2D 模型来源链接。 */
@@ -166,18 +159,12 @@ internal fun UpdateSection(
     Spacer(Modifier.height(8.dp))
 }
 
-/** 隐私与数据：查看隐私政策 + 友盟采集授权管理。 */
+/** 隐私与数据：查看隐私政策 + 导出日志。 */
 @Composable
 internal fun PrivacySection(
-    state: SettingsUiState,
     viewModel: SettingsViewModel,
-    onOpenPrivacyPolicy: () -> Unit,
-    onExitApp: () -> Unit
+    onOpenPrivacyPolicy: () -> Unit
 ) {
-    // 响应式读取授权状态（由 SettingsViewModel 订阅 PrivacyConsentManager.agreedFlow 维护）
-    val umengAgreed = state.privacyAgreed
-    var showRevokeDialog by remember { mutableStateOf(false) }
-
     // 查看隐私协议
     Surface(
         modifier = Modifier
@@ -248,82 +235,6 @@ internal fun PrivacySection(
     }
 
     Spacer(Modifier.height(8.dp))
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        ),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Text(
-                text = "统计数据采集",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (!BuildConfig.UMENG_ENABLED) {
-                // 无统计 SDK 构建：无采集、无授权可管，仅提示构建状态
-                Text(
-                    text = "该构建未包含统计 SDK，不会采集任何数据",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            } else {
-                Text(
-                    text = if (umengAgreed)
-                        "已授权：友盟统计 SDK 正在采集去标识化的使用数据"
-                    else
-                        "未授权：不会采集任何统计数据，App 正常使用",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (umengAgreed)
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    else
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-                if (umengAgreed) {
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { showRevokeDialog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("取消数据采集授权")
-                    }
-                }
-            }
-        }
-    }
-
-    if (showRevokeDialog) {
-        AlertDialog(
-            onDismissRequest = { showRevokeDialog = false },
-            title = { Text("取消数据采集授权") },
-            text = {
-                Text(
-                    "为确保撤回后立即、彻底停止数据采集，取消授权后 App 将自动退出；重新打开即可正常使用，且不会再进行任何统计采集。"
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.revokePrivacyConsent()
-                    showRevokeDialog = false
-                    onExitApp()
-                }) {
-                    Text("确认取消并退出")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRevokeDialog = false }) {
-                    Text("保留授权")
-                }
-            }
-        )
-    }
 }
 
 /** 图标来源署名：MDI 是 Apache 2.0，署名非强制但属良好实践。 */

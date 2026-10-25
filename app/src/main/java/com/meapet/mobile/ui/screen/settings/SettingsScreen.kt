@@ -85,13 +85,11 @@ private enum class SettingsPage(val title: String) {
  * 上的存储对象，不掺进 SettingsViewModel 的状态流——两边同时改一条设置项会互相覆盖读到的值。
  *
  * @param onBack 从根页返回（退出设置）
- * @param onExitApp 取消数据采集授权后终止进程
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onExitApp: () -> Unit = {},
     settingsViewModel: SettingsViewModel = viewModel(),
     backupViewModel: BackupViewModel = viewModel(),
     securityViewModel: com.meapet.mobile.viewmodel.AtRestSecurityViewModel = viewModel()
@@ -215,10 +213,8 @@ fun SettingsScreen(
                         SettingsCard { UpdateSection(state, settingsViewModel, darkTheme) }
                         SettingsCard {
                             PrivacySection(
-                                state = state,
                                 viewModel = settingsViewModel,
-                                onOpenPrivacyPolicy = { page = SettingsPage.POLICY },
-                                onExitApp = onExitApp
+                                onOpenPrivacyPolicy = { page = SettingsPage.POLICY }
                             )
                         }
                         SettingsCard { AttributionSection() }

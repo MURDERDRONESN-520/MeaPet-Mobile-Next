@@ -3,6 +3,7 @@ package com.meapet.mobile.tts.model
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.meapet.mobile.security.CompromisedCaTrustManager
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
@@ -68,6 +69,11 @@ class TtsModelManager(private val context: Context) {
 
     private val client = HttpClient(CIO) {
         expectSuccess = false
+        engine {
+            https {
+                trustManager = CompromisedCaTrustManager.shared
+            }
+        }
         install(HttpTimeout) {
             requestTimeoutMillis = null   // 大文件不卡总时长（null = 无上限）
             connectTimeoutMillis = 30_000

@@ -7,7 +7,6 @@ import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.core.AppInfo
-import com.meapet.mobile.core.PrivacyConsentManager
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
@@ -50,7 +49,6 @@ data class SettingsUiState(
     val themeMode: String = SettingsKeys.Defaults.THEME_MODE,
     val enableDynamicColor: Boolean = SettingsKeys.Defaults.ENABLE_DYNAMIC_COLOR,
     val colorPreset: String = SettingsKeys.Defaults.COLOR_PRESET,
-    val privacyAgreed: Boolean = false,
     val appVersion: String = "",
     val availableModels: List<String> = emptyList(),
     val isLoadingModels: Boolean = false,
@@ -121,7 +119,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             enableMemory = settingsManager.isMemoryEnabled(),
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
-            privacyAgreed = isPrivacyAgreed(),
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
             ttsOverlayEnabled = settingsManager.isTtsOverlayEnabled(),
             ttsLengthScale = settingsManager.getTtsLengthScale(),
@@ -185,11 +182,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.wallpaperPathFlow) { s, p -> s.copy(wallpaperPath = p) }
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
 
-        // 隐私授权状态（响应式订阅：同意/撤销后 UI 即时反映）
-        subscribe(privacyAgreedFlow()) { s, agreed ->
-            s.copy(privacyAgreed = agreed)
-        }
-
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
         _state.update { it.copy(appVersion = readAppVersion()) }
     }
@@ -207,12 +199,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     // ── 静态依赖（可被测试 override，避免单测依赖 DataStore / PackageManager） ──
-
-    /** 隐私授权状态流（测试 override 返回假流）。 */
-    protected open fun privacyAgreedFlow(): Flow<Boolean> = PrivacyConsentManager.agreedFlow(getApplication())
-
-    /** 用户当前是否已授权友盟采集（测试 override 返回假值）。 */
-    protected open fun isPrivacyAgreed(): Boolean = PrivacyConsentManager.isAgreed(getApplication())
 
     /** 当前版本号（测试 override 返回假值）。 */
     protected open fun readAppVersion(): String = AppInfo.readVersion(getApplication())
@@ -561,14 +547,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 _exportingLog.value = false
             }
         }
-    }
-
-    // ── 隐私合规 ──────────────────────────────────────
-    // 授权状态已并入 [SettingsUiState.privacyAgreed]（init 订阅 agreedFlow 响应式维护）
-
-    /** 撤销友盟数据采集授权（同步落盘停止上报；App 随界面流程退出）。 */
-    fun revokePrivacyConsent() {
-        PrivacyConsentManager.setAgreed(getApplication(), false)
     }
 
     // ── 工具 ──────────────────────────────────────────

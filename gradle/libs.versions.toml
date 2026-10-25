@@ -14,8 +14,6 @@ ktor = "3.1.0"
 kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
 mockitoKotlin = "5.4.0"
-umengCommon = "9.9.2"
-umengAsms = "1.8.7.2"
 onnxruntime = "1.24.3"
 markwon = "4.6.2"
 zip4j = "2.11.5"
@@ -54,10 +52,6 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 
 # Test-only mocking (JVM unit tests)
 mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
-
-# 友盟+ 统计 SDK (U-APP)
-umeng-umsdk-common = { group = "com.umeng.umsdk", name = "common", version.ref = "umengCommon" }  # 必选
-umeng-umsdk-asms = { group = "com.umeng.umsdk", name = "asms", version.ref = "umengAsms" }        # 必选
 
 # ONNX Runtime（本地 VITS TTS 推理）
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }

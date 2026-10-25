@@ -29,7 +29,7 @@ import org.mockito.kotlin.whenever
 /**
  * [SettingsViewModel] 交互测试。
  *
- * 静态依赖（PrivacyConsentManager / AppInfo）经 [FakeSettingsViewModel]
+ * 静态依赖（AppInfo）经 [FakeSettingsViewModel]
  * 覆写的 protected 方法隔离（避免单测触碰 DataStore / PackageManager）；
  * `application` mock 为 [MeaPetApplication]，让 `MeaPetApplication.from` 真实执行，
  * `container` 经 doReturn 注入。验证「值有变化才落盘」与输入校验逻辑。
@@ -39,8 +39,6 @@ class SettingsViewModelTest {
 
     /** 屏蔽静态依赖的测试替身。 */
     private class FakeSettingsViewModel(application: MeaPetApplication) : SettingsViewModel(application) {
-        override fun privacyAgreedFlow() = MutableStateFlow(false)
-        override fun isPrivacyAgreed() = false
         override fun readAppVersion() = "1.0.0"
     }
 
