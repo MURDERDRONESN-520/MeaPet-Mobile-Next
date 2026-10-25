@@ -84,6 +84,8 @@ data class SettingsUiState(
     val screenRecJitterSec: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC,
     /** 识屏黑名单包名集合（用户手动排除的应用；绝对不看）。 */
     val screenRecBlacklist: Set<String> = emptySet(),
+    /** 黑名单的「包名→显示名」缓存（仅展示用；枚举失败时「已排除」一节靠它显示名字）。 */
+    val screenRecBlacklistLabels: Map<String, String> = emptyMap(),
     /** 识屏无障碍服务在系统层是否已启用（决定前台检测是否真的在跑）。 */
     val screenRecServiceEnabled: Boolean = false,
 )
@@ -101,6 +103,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private val _launchableApps = MutableStateFlow<List<com.meapet.mobile.screen.InstalledApp>>(emptyList())
     /** 黑名单页的可启动应用清单（按需加载，见 [loadLaunchableApps]）。 */
     val launchableApps: StateFlow<List<com.meapet.mobile.screen.InstalledApp>> = _launchableApps.asStateFlow()
+
+    private val _launchableAppsLoaded = MutableStateFlow(false)
+    /**
+     * 枚举是否已跑完一次（成功或失败都算跑完）。用来把「加载中」与「拿不到列表」分开——
+     * 空表在部分 ROM（如 MIUI 未授予「查看应用列表」）下是权限受限，而非还在加载。
+     */
+    val launchableAppsLoaded: StateFlow<Boolean> = _launchableAppsLoaded.asStateFlow()
 
     /** 手动检测更新的在途任务，重复点击时取消上一次。 */
     private var checkUpdateJob: Job? = null
@@ -136,6 +145,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenRecIntervalSec = settingsManager.getScreenRecognitionIntervalSec(),
             screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
             screenRecBlacklist = settingsManager.getScreenRecognitionBlacklist(),
+            screenRecBlacklistLabels = settingsManager.getScreenRecognitionBlacklistLabels(),
             screenRecServiceEnabled =
                 com.meapet.mobile.screen.ScreenRecognitionAccess.isServiceEnabled(getApplication())
         )
@@ -179,6 +189,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenRecognitionIntervalSecFlow) { s, v -> s.copy(screenRecIntervalSec = v) }
         subscribe(settingsManager.screenRecognitionJitterSecFlow) { s, v -> s.copy(screenRecJitterSec = v) }
         subscribe(settingsManager.screenRecognitionBlacklistFlow) { s, set -> s.copy(screenRecBlacklist = set) }
+        subscribe(settingsManager.screenRecognitionBlacklistLabelsFlow) { s, m -> s.copy(screenRecBlacklistLabels = m) }
 
         // 隐私授权状态（响应式订阅：同意/撤销后 UI 即时反映）
         subscribe(privacyAgreedFlow()) { s, agreed ->
@@ -395,12 +406,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setScreenRecognitionJitterSec(sec.coerceAtLeast(0)) }
     }
 
-    /** 黑名单逐条增删——排除某 App＝加入黑名单（绝对不看）；取消排除＝移出。 */
-    fun setAppExcluded(packageName: String, excluded: Boolean) {
+    /**
+     * 黑名单逐条增删——排除某 App＝加入黑名单（绝对不看）；取消排除＝移出。
+     * 传入 [label] 供原子写入显示名缓存，好让「已排除」一节在枚举失败时仍能显示名字。
+     */
+    fun setAppExcluded(packageName: String, label: String, excluded: Boolean) {
         viewModelScope.launch {
-            val current = settingsManager.getScreenRecognitionBlacklist()
-            val next = if (excluded) current + packageName else current - packageName
-            if (next != current) settingsManager.setScreenRecognitionBlacklist(next)
+            settingsManager.setScreenRecognitionBlacklistEntry(packageName, label, excluded)
         }
     }
 
@@ -413,8 +425,12 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 按需加载可启动应用清单（黑名单页进入时调用；IO 线程枚举，避免主线程读盘）。 */
     fun loadLaunchableApps() {
         viewModelScope.launch(Dispatchers.IO) {
-            val apps = com.meapet.mobile.screen.InstalledAppLister.listLaunchableApps(getApplication())
+            _launchableAppsLoaded.value = false
+            val apps = runCatching {
+                com.meapet.mobile.screen.InstalledAppLister.listLaunchableApps(getApplication())
+            }.getOrDefault(emptyList())
             _launchableApps.value = apps
+            _launchableAppsLoaded.value = true
         }
     }
 

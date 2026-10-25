@@ -1,6 +1,7 @@
 package com.meapet.mobile.ui.screen.settings
 
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -212,39 +214,145 @@ internal fun ScreenBlacklistPage(
     state: SettingsUiState,
     viewModel: SettingsViewModel
 ) {
+    val context = LocalContext.current
     LaunchedEffect(Unit) { viewModel.loadLaunchableApps() }
     val apps by viewModel.launchableApps.collectAsState()
+    val loaded by viewModel.launchableAppsLoaded.collectAsState()
+    val blacklist = state.screenRecBlacklist
+    // 本应用自身不列进来（不该把自己排除）
+    val visible = apps.filterNot { it.isSelf }
+    // 可读列表只列未排除项；已排除的交给上方「已排除」一节管理，避免重复。
+    val readableApps = visible.filterNot { it.packageName in blacklist }
+    // 名字解析优先级：当前枚举到的 → 持久化 label 缓存 → 包名兜底
+    val labelOf: (String) -> String = { pkg ->
+        apps.find { it.packageName == pkg }?.label ?: state.screenRecBlacklistLabels[pkg] ?: pkg
+    }
 
     Text(
-        text = "取消勾选＝把该应用加入黑名单，桌宠对它绝不读取；出厂全部勾选（黑名单为空）。",
+        text = "下面是可读取的应用：把开关关掉＝排除进黑名单（桌宠对它绝不读取）。" +
+            "已排除的应用列在上方「已排除」一节，可随时移除。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
         modifier = Modifier.padding(vertical = 8.dp)
     )
 
-    if (apps.isEmpty()) {
-        Text(
+    // 已排除区——由持久化黑名单驱动，枚举失败也照常显示、可撤销
+    if (blacklist.isNotEmpty()) {
+        ExcludedSection(
+            blacklist = blacklist,
+            labelOf = labelOf,
+            onRemove = { pkg, label -> viewModel.setAppExcluded(pkg, label, excluded = false) }
+        )
+    }
+
+    when {
+        // 还没枚举完：转圈占位
+        !loaded -> Text(
             text = "加载中…",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 8.dp)
         )
-        return
-    }
 
-    // 外层设置页容器已经 verticalScroll，这里不能再套 LazyColumn（无限高会炸测量），
-    // 用普通 Column 铺列表即可。
-    Column(Modifier.fillMaxWidth()) {
-        apps.filterNot { it.isSelf }.forEach { app ->
-            BlacklistRow(
-                app = app,
-                readable = app.packageName !in state.screenRecBlacklist,
-                onReadableChange = { readable ->
-                    viewModel.setAppExcluded(app.packageName, excluded = !readable)
+        // 枚举跑完却拿不到列表：多半是 ROM（如 MIUI）未授予「查看应用列表」权限，
+        // 给引导 + 重试 + 跳转，而不是无限转圈。
+        visible.isEmpty() -> BlacklistEmptyState(
+            onRetry = { viewModel.loadLaunchableApps() },
+            onOpenAppSettings = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", context.packageName, null))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
                 }
-            )
+            }
+        )
+
+        // 正常：铺可读列表（外层已 verticalScroll，不能再套 LazyColumn，无限高会炸测量）
+        else -> Column(Modifier.fillMaxWidth()) {
+            readableApps.forEach { app ->
+                BlacklistRow(
+                    app = app,
+                    readable = true,
+                    onReadableChange = { readable ->
+                        if (!readable) viewModel.setAppExcluded(app.packageName, app.label, excluded = true)
+                    }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
         }
-        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** 拿不到应用列表时的引导态：说明 + 「去权限设置」+「重新加载」。 */
+@Composable
+private fun BlacklistEmptyState(onRetry: () -> Unit, onOpenAppSettings: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = "没取到可启动应用列表",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "部分系统（如 MIUI）需先给本应用授予「查看应用列表」权限，才能读到已安装的应用。" +
+                    "去应用信息页 → 权限管理 开启后，回来点「重新加载」。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
+                Text("去应用权限设置")
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                Text("重新加载")
+            }
+        }
+    }
+}
+
+/** 已排除区：由持久化黑名单驱动，枚举失败也照常显示；每行一个「移除」。 */
+@Composable
+private fun ExcludedSection(
+    blacklist: Set<String>,
+    labelOf: (String) -> String,
+    onRemove: (packageName: String, label: String) -> Unit
+) {
+    SectionTitle("已排除（${blacklist.size}）")
+    Column(Modifier.fillMaxWidth()) {
+        blacklist.sorted().forEach { pkg ->
+            val label = labelOf(pkg)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = pkg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                TextButton(onClick = { onRemove(pkg, label) }) {
+                    Text("移除")
+                }
+            }
+        }
     }
 }
 

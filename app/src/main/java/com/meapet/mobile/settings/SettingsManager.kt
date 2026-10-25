@@ -53,6 +53,9 @@ class SettingsManager(context: Context) {
 
     companion object {
         private const val TAG = "SettingsManager"
+        // 黑名单显示名缓存的分隔符：包名与 label 拼成一个字符串存进 StringSet。
+        // 用 NUL——它不会出现在 Android 包名或应用显示名里。
+        private const val LABEL_SEP = '\u0000'
     }
 
     // ── Keys ──────────────────────────────────────────
@@ -81,6 +84,7 @@ class SettingsManager(context: Context) {
     private val KEY_PRIVACY_VERSION_SHOWN = stringPreferencesKey(SettingsKeys.PRIVACY_VERSION_SHOWN)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
+    private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
     private val KEY_SCREEN_RECOGNITION_INTERVAL_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC)
     private val KEY_SCREEN_RECOGNITION_JITTER_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC)
 
@@ -201,6 +205,11 @@ class SettingsManager(context: Context) {
         prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
     }
 
+    /** 识屏黑名单的「包名→显示名」缓存流（仅展示用，不参与闸判定）。 */
+    val screenRecognitionBlacklistLabelsFlow: Flow<Map<String, String>> = dataStore.data.map { prefs ->
+        labelsFromSet(prefs[KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS] ?: emptySet())
+    }
+
     /** 识屏周期自动档触发间隔（秒）流。 */
     val screenRecognitionIntervalSecFlow: Flow<Int> = dataStore.data.map { prefs ->
         prefs[KEY_SCREEN_RECOGNITION_INTERVAL_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC
@@ -275,6 +284,10 @@ class SettingsManager(context: Context) {
     /** 识屏黑名单包名集合（同步读取；默认空）。 */
     fun getScreenRecognitionBlacklist(): Set<String> =
         currentPrefs()[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
+
+    /** 识屏黑名单的显示名缓存（同步读取；默认空）。 */
+    fun getScreenRecognitionBlacklistLabels(): Map<String, String> =
+        labelsFromSet(currentPrefs()[KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS] ?: emptySet())
 
     /** 识屏周期自动档触发间隔（秒）。 */
     fun getScreenRecognitionIntervalSec(): Int =
@@ -386,6 +399,29 @@ class SettingsManager(context: Context) {
     suspend fun setScreenRecognitionBlacklist(packages: Set<String>) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] = packages }
     }
+
+    /**
+     * 黑名单逐条增删 + 同步显示名缓存——一次 edit 原子写两键，避免集合与标签漂移。
+     * 排除时记下 label，撤销时删掉，标签只保留当前黑名单里的项。
+     */
+    suspend fun setScreenRecognitionBlacklistEntry(packageName: String, label: String, excluded: Boolean) {
+        cachedPrefs = dataStore.edit { prefs ->
+            val current = prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
+            prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] =
+                if (excluded) current + packageName else current - packageName
+            val labels = (prefs[KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS] ?: emptySet()).toMutableSet()
+            labels.removeAll { it.substringBefore('\u0000') == packageName }
+            if (excluded) labels += "$packageName${LABEL_SEP}$label"
+            prefs[KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS] = labels
+        }
+    }
+
+    /** 把「包名\u0000显示名」集合还原成 map；无分隔符的脏项跳过。 */
+    private fun labelsFromSet(set: Set<String>): Map<String, String> =
+        set.mapNotNull {
+            val i = it.indexOf(LABEL_SEP)
+            if (i < 0) null else it.substring(0, i) to it.substring(i + 1)
+        }.toMap()
 
     suspend fun setScreenRecognitionIntervalSec(sec: Int) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_INTERVAL_SEC] = sec }

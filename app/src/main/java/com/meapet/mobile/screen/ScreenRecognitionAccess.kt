@@ -20,7 +20,9 @@ object ScreenRecognitionAccess {
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
-        val splitter = TextUtils.SimpleStringSplitter(';')
+        // ENABLED_ACCESSIBILITY_SERVICES 是「:」分隔的组件列表（不是「;」）——
+        // 拆错分隔符会把整串当一个元素、永远匹配不到，卡片恒显「未启用」。
+        val splitter = TextUtils.SimpleStringSplitter(':')
         splitter.setString(enabled)
         for (flattened in splitter) {
             if (flattened.equals(expected, ignoreCase = true)) return true

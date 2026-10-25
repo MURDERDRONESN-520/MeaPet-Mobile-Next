@@ -67,6 +67,12 @@ object SettingsKeys {
      * 白名单只决定走哪条通道、不决定是否可读，故不进设置项、只在应用内部用于取特化。
      */
     const val SCREEN_RECOGNITION_BLACKLIST = "screen_recognition_blacklist"
+    /**
+     * 黑名单的「包名→显示名」缓存（JSON map 字符串）。**仅展示用**，不参与闸判定。
+     * 排除某应用的当下顺手记下它的 label；撤销时删掉——只保留当前黑名单里的项。
+     * 这样即使枚举应用列表失败（权限被撤 / ROM 限制），「已排除」一节仍能显示可读的名字。
+     */
+    const val SCREEN_RECOGNITION_BLACKLIST_LABELS = "screen_recognition_blacklist_labels"
     /** 周期自动档「主动看一眼」的触发间隔（秒，x 档）。默认 150、可调。 */
     const val SCREEN_RECOGNITION_INTERVAL_SEC = "screen_recognition_interval_sec"
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
