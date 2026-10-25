@@ -2,7 +2,7 @@
 
 Android 上的 Live2D AI 桌宠：在主页与系统悬浮窗里渲染 Live2D 模型，接入 OpenAI 兼容 API 做多轮聊天，并带本地记忆与 Material You 主题。
 
-本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生。
+本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生；上游已正式停止维护，现由社区接手作为社区版持续维护（以 `main` 为发布线）。
 
 - 本项目由 LLM 驱动的 Agent 辅助开发
 

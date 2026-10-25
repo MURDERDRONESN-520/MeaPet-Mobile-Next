@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- 暂无可记录变更 -->
 
+## [1.7.3] - 2026-10-26
+
+### Changed
+
+- **社区版接手** — 上游 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 已正式停止维护，本项目由社区接手作为社区版持续维护，以 `main` 为发布线。本版功能代码与 1.7.2 一致，仅版本号、项目定位与发布归属变更。
+
 ## [1.7.2] - 2026-09-11
 
 ### Fixed
