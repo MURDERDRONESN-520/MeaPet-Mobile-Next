@@ -1,0 +1,309 @@
+package com.meapet.mobile.ui.screen.settings
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.meapet.mobile.screen.InstalledApp
+import com.meapet.mobile.viewmodel.SettingsUiState
+import com.meapet.mobile.viewmodel.SettingsViewModel
+
+// ═══════════════════════════════════════════════════
+//  识屏：总开关 + 无障碍状态 + 周期参数入口 + 黑名单页入口
+// ═══════════════════════════════════════════════════
+
+/**
+ * 识屏设置页（单开的一级页，裁单 16「单开识屏页」）。
+ *
+ * 承载三件事：**总开关**（默认关，隐私面唯一入口）、**前台检测服务的启用状态与跳转**、
+ * **周期自动档的参数入口**（间隔 x / 抖动 P；真正的周期触发在片 7 落地）。
+ * 第三级「黑名单页」从这里进——没有它，闸就是空的。
+ */
+@Composable
+internal fun ScreenRecognitionSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    darkTheme: Boolean,
+    onOpenBlacklist: () -> Unit
+) {
+    val context = LocalContext.current
+
+    // 从系统无障碍设置返回时刷新服务启用态（前台检测能不能真跑起来取决于它）。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshScreenRecognitionServiceEnabled()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    SectionTitle("识屏")
+    SettingsSwitchRow(
+        label = "识屏总开关",
+        description = if (state.screenRecEnabled)
+            "已开启：除黑名单外默认可读"
+        else
+            "关闭中：桌宠不读取任何屏幕内容",
+        checked = state.screenRecEnabled,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateScreenRecognitionEnabled(it) }
+    )
+
+    // 前台检测（无障碍）服务状态：只报数 + 给跳转，不代为开关（须用户去系统设置手动启用）。
+    Spacer(Modifier.height(8.dp))
+    ServiceStatusCard(
+        enabled = state.screenRecServiceEnabled,
+        onOpenAccessibilitySettings = {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+    )
+
+    // 周期自动档参数入口（真正触发在片 7）。
+    Spacer(Modifier.height(12.dp))
+    SectionTitle("周期自动档（参数入口）")
+    Text(
+        "桌宠「主动看一眼」的触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。开关与触发在后续版本接入，这里先存参数。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
+    )
+    Spacer(Modifier.height(6.dp))
+    val interval = state.screenRecIntervalSec.toFloat().coerceIn(SCREEN_REC_INTERVAL_RANGE)
+    var intervalDraft by remember(state.screenRecIntervalSec) { mutableStateOf(interval) }
+    Text(
+        text = "间隔 x：约 ${intervalDraft.toInt()} 秒",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Slider(
+        value = intervalDraft,
+        onValueChange = { intervalDraft = it },
+        onValueChangeFinished = { viewModel.updateScreenRecognitionIntervalSec(intervalDraft.toInt()) },
+        valueRange = SCREEN_REC_INTERVAL_RANGE,
+        steps = SCREEN_REC_INTERVAL_STEPS,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+    )
+    val jitter = state.screenRecJitterSec.toFloat().coerceIn(SCREEN_REC_JITTER_RANGE)
+    var jitterDraft by remember(state.screenRecJitterSec) { mutableStateOf(jitter) }
+    Text(
+        text = "随机偏移 P：± ${jitterDraft.toInt()} 秒",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Slider(
+        value = jitterDraft,
+        onValueChange = { jitterDraft = it },
+        onValueChangeFinished = { viewModel.updateScreenRecognitionJitterSec(jitterDraft.toInt()) },
+        valueRange = SCREEN_REC_JITTER_RANGE,
+        steps = SCREEN_REC_JITTER_STEPS,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+    )
+
+    // 进第三级黑名单页
+    Spacer(Modifier.height(12.dp))
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBlacklist),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("黑名单", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = if (state.screenRecBlacklist.isEmpty()) "未排除任何应用（默认可读）"
+                    else "已排除 ${state.screenRecBlacklist.size} 个应用（绝不读取）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
+                )
+            }
+        }
+    }
+}
+
+/** 前台检测服务状态卡：显示是否已启用 + 「去系统设置」跳转。 */
+@Composable
+private fun ServiceStatusCard(enabled: Boolean, onOpenAccessibilitySettings: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = if (enabled) "前台检测：已启用" else "前台检测：未启用",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = if (enabled)
+                    "无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）"
+                else
+                    "识屏需要无障碍服务在场才能知道当前在哪个应用。去系统设置里启用「梅尔识屏 · 前台检测」。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            if (!enabled) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("去系统设置启用")
+                }
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════
+//  黑名单：第三级页——已安装应用清单，反向勾选（勾选=可读，取消=排除）
+// ═══════════════════════════════════════════════════
+
+/**
+ * 识屏黑名单页（第三级页，裁单：出厂为空、用户手动加）。
+ *
+ * **反向勾选**：每个可启动应用默认勾选＝可读；取消勾选＝加入黑名单（绝对不看）。
+ * 这样"出厂为空"＝全部保持勾选，与「除黑名单外默认可读」的隐私现值一致。
+ * 本应用自身不列进来（不该把自己排除）。
+ */
+@Composable
+internal fun ScreenBlacklistPage(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel
+) {
+    LaunchedEffect(Unit) { viewModel.loadLaunchableApps() }
+    val apps by viewModel.launchableApps.collectAsState()
+
+    Text(
+        text = "取消勾选＝把该应用加入黑名单，桌宠对它绝不读取；出厂全部勾选（黑名单为空）。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+        modifier = Modifier.padding(vertical = 8.dp)
+    )
+
+    if (apps.isEmpty()) {
+        Text(
+            text = "加载中…",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+        return
+    }
+
+    // 外层设置页容器已经 verticalScroll，这里不能再套 LazyColumn（无限高会炸测量），
+    // 用普通 Column 铺列表即可。
+    Column(Modifier.fillMaxWidth()) {
+        apps.filterNot { it.isSelf }.forEach { app ->
+            BlacklistRow(
+                app = app,
+                readable = app.packageName !in state.screenRecBlacklist,
+                onReadableChange = { readable ->
+                    viewModel.setAppExcluded(app.packageName, excluded = !readable)
+                }
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** 黑名单页的一行：图标 + 名称 + 包名 + 「识别」开关（开=可读、关=排除）。 */
+@Composable
+private fun BlacklistRow(
+    app: InstalledApp,
+    readable: Boolean,
+    onReadableChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onReadableChange(!readable) }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppIcon(app)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = app.label,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = app.packageName,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Switch(
+            checked = readable,
+            onCheckedChange = onReadableChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.background,
+                uncheckedTrackColor = MaterialTheme.colorScheme.background,
+            )
+        )
+    }
+}
+
+/** 应用图标位：以显示名首字做占位块（不为上百个应用长期持有 Drawable）。 */
+@Composable
+private fun AppIcon(app: InstalledApp) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.size(40.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = app.label.take(1),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

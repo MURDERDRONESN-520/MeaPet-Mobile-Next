@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,6 +79,10 @@ class SettingsManager(context: Context) {
     private val KEY_WALLPAPER_PATH = stringPreferencesKey(SettingsKeys.WALLPAPER_PATH)
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_PRIVACY_VERSION_SHOWN = stringPreferencesKey(SettingsKeys.PRIVACY_VERSION_SHOWN)
+    private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
+    private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
+    private val KEY_SCREEN_RECOGNITION_INTERVAL_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC)
+    private val KEY_SCREEN_RECOGNITION_JITTER_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC)
 
     // ── Flows (响应式订阅) ────────────────────────────
 
@@ -186,6 +191,26 @@ class SettingsManager(context: Context) {
         prefs[KEY_PRIVACY_VERSION_SHOWN] ?: SettingsKeys.Defaults.PRIVACY_VERSION_SHOWN
     }
 
+    /** 识屏总开关流（默认关——装机不读）。 */
+    val screenRecognitionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_RECOGNITION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED
+    }
+
+    /** 识屏黑名单包名集合流（默认空——出厂不排除任何 App）。 */
+    val screenRecognitionBlacklistFlow: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
+    }
+
+    /** 识屏周期自动档触发间隔（秒）流。 */
+    val screenRecognitionIntervalSecFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_RECOGNITION_INTERVAL_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC
+    }
+
+    /** 识屏周期自动档随机偏移上限（秒）流。 */
+    val screenRecognitionJitterSecFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_RECOGNITION_JITTER_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC
+    }
+
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
     // 读取内存快照，正常路径无磁盘 IO；快照未就绪时短暂 runBlocking 读一次兜底
 
@@ -242,6 +267,22 @@ class SettingsManager(context: Context) {
 
     /** 是否首次启动（同步读取；默认 true）。 */
     fun isFirstLaunch(): Boolean = currentPrefs()[KEY_FIRST_LAUNCH] ?: true
+
+    /** 识屏总开关（同步读取；默认关——无障碍服务据此决定"读还是不读"）。 */
+    fun isScreenRecognitionEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_RECOGNITION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED
+
+    /** 识屏黑名单包名集合（同步读取；默认空）。 */
+    fun getScreenRecognitionBlacklist(): Set<String> =
+        currentPrefs()[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
+
+    /** 识屏周期自动档触发间隔（秒）。 */
+    fun getScreenRecognitionIntervalSec(): Int =
+        currentPrefs()[KEY_SCREEN_RECOGNITION_INTERVAL_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC
+
+    /** 识屏周期自动档随机偏移上限（秒）。 */
+    fun getScreenRecognitionJitterSec(): Int =
+        currentPrefs()[KEY_SCREEN_RECOGNITION_JITTER_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC
 
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
@@ -335,6 +376,23 @@ class SettingsManager(context: Context) {
 
     suspend fun setWallpaperBlur(blur: Double) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WALLPAPER_BLUR] = blur }
+    }
+
+    suspend fun setScreenRecognitionEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_ENABLED] = enabled }
+        Log.i(TAG, "识屏总开关: $enabled")
+    }
+
+    suspend fun setScreenRecognitionBlacklist(packages: Set<String>) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] = packages }
+    }
+
+    suspend fun setScreenRecognitionIntervalSec(sec: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_INTERVAL_SEC] = sec }
+    }
+
+    suspend fun setScreenRecognitionJitterSec(sec: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_JITTER_SEC] = sec }
     }
 
     /** 清除所有设置（恢复出厂）。 */

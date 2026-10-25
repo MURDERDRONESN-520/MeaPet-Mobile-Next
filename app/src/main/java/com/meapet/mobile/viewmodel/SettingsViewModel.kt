@@ -74,15 +74,33 @@ data class SettingsUiState(
     /** 主界面背景壁纸文件绝对路径（空串 = 默认纯色）。 */
     val wallpaperPath: String = SettingsKeys.Defaults.WALLPAPER_PATH,
     /** 主界面背景壁纸模糊强度（0~1，0 = 不模糊）。 */
-    val wallpaperBlur: Double = SettingsKeys.Defaults.WALLPAPER_BLUR
+    val wallpaperBlur: Double = SettingsKeys.Defaults.WALLPAPER_BLUR,
+    // ── 识屏 ──
+    /** 识屏总开关（默认关——装机不读）。 */
+    val screenRecEnabled: Boolean = SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED,
+    /** 识屏周期自动档触发间隔（秒，x 档），默认 150、可调。 */
+    val screenRecIntervalSec: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC,
+    /** 识屏周期自动档随机偏移上限（秒，P 档），默认 5、可调。 */
+    val screenRecJitterSec: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC,
+    /** 识屏黑名单包名集合（用户手动排除的应用；绝对不看）。 */
+    val screenRecBlacklist: Set<String> = emptySet(),
+    /** 识屏无障碍服务在系统层是否已启用（决定前台检测是否真的在跑）。 */
+    val screenRecServiceEnabled: Boolean = false,
 )
-
 open class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = MeaPetApplication.from(application)
     private val settingsManager: SettingsManager = container.settingsManager
     private val ttsModelManager: TtsModelManager = container.ttsModelManager
     private val updateChecker: UpdateChecker = container.updateChecker
+
+    /** 前台包名 + 闸判定的实时快照，供识屏页展示"链路是否通"。 */
+    val screenRecForeground: StateFlow<com.meapet.mobile.screen.ForegroundState> =
+        container.screenRecognitionGate.state
+
+    private val _launchableApps = MutableStateFlow<List<com.meapet.mobile.screen.InstalledApp>>(emptyList())
+    /** 黑名单页的可启动应用清单（按需加载，见 [loadLaunchableApps]）。 */
+    val launchableApps: StateFlow<List<com.meapet.mobile.screen.InstalledApp>> = _launchableApps.asStateFlow()
 
     /** 手动检测更新的在途任务，重复点击时取消上一次。 */
     private var checkUpdateJob: Job? = null
@@ -113,7 +131,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
             enableAutoUpdateCheck = settingsManager.isAutoUpdateCheckEnabled(),
             wallpaperPath = settingsManager.getWallpaperPath(),
-            wallpaperBlur = settingsManager.getWallpaperBlur()
+            wallpaperBlur = settingsManager.getWallpaperBlur(),
+            screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
+            screenRecIntervalSec = settingsManager.getScreenRecognitionIntervalSec(),
+            screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
+            screenRecBlacklist = settingsManager.getScreenRecognitionBlacklist(),
+            screenRecServiceEnabled =
+                com.meapet.mobile.screen.ScreenRecognitionAccess.isServiceEnabled(getApplication())
         )
     }
 
@@ -149,6 +173,12 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 背景壁纸
         subscribe(settingsManager.wallpaperPathFlow) { s, p -> s.copy(wallpaperPath = p) }
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
+
+        // 识屏
+        subscribe(settingsManager.screenRecognitionEnabledFlow) { s, e -> s.copy(screenRecEnabled = e) }
+        subscribe(settingsManager.screenRecognitionIntervalSecFlow) { s, v -> s.copy(screenRecIntervalSec = v) }
+        subscribe(settingsManager.screenRecognitionJitterSecFlow) { s, v -> s.copy(screenRecJitterSec = v) }
+        subscribe(settingsManager.screenRecognitionBlacklistFlow) { s, set -> s.copy(screenRecBlacklist = set) }
 
         // 隐私授权状态（响应式订阅：同意/撤销后 UI 即时反映）
         subscribe(privacyAgreedFlow()) { s, agreed ->
@@ -343,6 +373,49 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 更新背景壁纸模糊强度（0~1，0 = 不模糊）。 */
     fun updateWallpaperBlur(blur: Double) {
         viewModelScope.launch { settingsManager.setWallpaperBlur(blur) }
+    }
+
+    // ── 识屏 ──────────────────────────────────────────
+
+    /**
+     * 切换识屏总开关（默认关）。
+     *
+     * 顺序是"关着 → 用户亲手拨开 → 才可能读"：关着时闸对任何前台事件都判 MASTER_OFF，
+     * 服务即便在系统层启用也不读。这里只落盘开关，不代为启用无障碍服务（那须用户去系统设置）。
+     */
+    fun updateScreenRecognitionEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenRecognitionEnabled(enabled) }
+    }
+
+    fun updateScreenRecognitionIntervalSec(sec: Int) {
+        viewModelScope.launch { settingsManager.setScreenRecognitionIntervalSec(sec.coerceAtLeast(1)) }
+    }
+
+    fun updateScreenRecognitionJitterSec(sec: Int) {
+        viewModelScope.launch { settingsManager.setScreenRecognitionJitterSec(sec.coerceAtLeast(0)) }
+    }
+
+    /** 黑名单逐条增删——排除某 App＝加入黑名单（绝对不看）；取消排除＝移出。 */
+    fun setAppExcluded(packageName: String, excluded: Boolean) {
+        viewModelScope.launch {
+            val current = settingsManager.getScreenRecognitionBlacklist()
+            val next = if (excluded) current + packageName else current - packageName
+            if (next != current) settingsManager.setScreenRecognitionBlacklist(next)
+        }
+    }
+
+    /** 重新读取系统层无障碍服务启用状态（用户从无障碍设置返回后调用）。 */
+    fun refreshScreenRecognitionServiceEnabled() {
+        val enabled = com.meapet.mobile.screen.ScreenRecognitionAccess.isServiceEnabled(getApplication())
+        _state.update { it.copy(screenRecServiceEnabled = enabled) }
+    }
+
+    /** 按需加载可启动应用清单（黑名单页进入时调用；IO 线程枚举，避免主线程读盘）。 */
+    fun loadLaunchableApps() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val apps = com.meapet.mobile.screen.InstalledAppLister.listLaunchableApps(getApplication())
+            _launchableApps.value = apps
+        }
     }
 
     /** 下载 TTS 模型（4 个 onnx）。地址未配置则进入 Error 提示。 */

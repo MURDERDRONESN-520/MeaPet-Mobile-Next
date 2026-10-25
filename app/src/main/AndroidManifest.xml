@@ -19,6 +19,18 @@
     <!-- API 33+ 前台服务通知需要运行时通知权限 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+        识屏黑名单页要列出「已安装的可启动应用」供用户逐个排除。Android 11+ 包可见性
+        限制下，仅声明 MAIN/LAUNCHER 意图即可让 queryIntentActivities 返回启动器应用，
+        不需要 QUERY_ALL_PACKAGES 这种宽权限。
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".app.MeaPetApplication"
         android:allowBackup="true"
@@ -52,6 +64,21 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live2D pet overlay window" />
+        </service>
+
+        <!-- 识屏前台检测无障碍服务（片 1 底座）：仅收窗口状态事件拿前台包名，供黑名单闸用。
+             exported=true 是系统绑定无障碍服务的前提，须同时受 BIND_ACCESSIBILITY_SERVICE 保护。 -->
+        <service
+            android:name=".screen.ScreenRecognitionService"
+            android:exported="true"
+            android:label="@string/screen_rec_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_screen_recognition" />
         </service>
 
         <!-- 日志导出分享（FileProvider，授权读取 cache 下的 .log） -->

@@ -16,6 +16,7 @@ import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemoryService
+import com.meapet.mobile.screen.ScreenRecognitionGate
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.TtsManager
 import com.meapet.mobile.tts.TtsSynthesizer
@@ -142,6 +143,16 @@ class AppContainer(
     /** 主界面背景壁纸导入与清理（相册 URI → filesDir）。 */
     val wallpaperStore: WallpaperStore by lazy {
         WallpaperStore(context)
+    }
+
+    /**
+     * 识屏「读 / 不读」闸（总开关 + 黑名单）。
+     *
+     * 由 [com.meapet.mobile.screen.ScreenRecognitionService] 在窗口状态事件里发布前台快照，
+     * 由识屏设置页观察；判据同步读 [settingsManager] 内存快照。
+     */
+    val screenRecognitionGate: ScreenRecognitionGate by lazy {
+        ScreenRecognitionGate(settingsManager)
     }
 
     /** 生命周期管理器。 */

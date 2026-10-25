@@ -64,9 +64,22 @@ private enum class SettingsPage(val title: String) {
     CHAT("对话"),
     APPEARANCE("外观"),
     VOICE("语音"),
+    SCREEN_RECOGNITION("识屏"),
+    SCREEN_RECOGNITION_BLACKLIST("黑名单"),
     ABOUT("关于"),
     POLICY("隐私政策"),
 }
+
+/**
+ * 各子页的返回父页：黑名单回「识屏」、隐私政策回「关于」，其余子页回入口列表。
+ * 系统返回键与顶栏返回箭头都走这里，避免两处各写一套 when。
+ */
+private val SettingsPage.parent: SettingsPage
+    get() = when (this) {
+        SettingsPage.SCREEN_RECOGNITION_BLACKLIST -> SettingsPage.SCREEN_RECOGNITION
+        SettingsPage.POLICY -> SettingsPage.ABOUT
+        else -> SettingsPage.ROOT
+    }
 
 /**
  * 设置页面：入口列表 + 若干二级子页。
@@ -113,10 +126,11 @@ fun SettingsScreen(
         if (page != SettingsPage.ABOUT) settingsViewModel.dismissUpdateMessage()
     }
 
-    // 子页优先拦截返回：政策页回"关于"，其余子页回入口列表。根页时本 handler 关闭，
-    // 交给 ChatScreen 那层的 BackHandler 退出设置（内层优先，见 Compose BackHandler 语义）。
+    // 子页优先拦截返回：政策页回"关于"、黑名单页回"识屏"，其余子页回入口列表。
+    // 根页时本 handler 关闭，交给 ChatScreen 那层的 BackHandler 退出设置
+    // （内层优先，见 Compose BackHandler 语义）。
     BackHandler(enabled = page != SettingsPage.ROOT) {
-        page = if (page == SettingsPage.POLICY) SettingsPage.ABOUT else SettingsPage.ROOT
+        page = page.parent
     }
 
     Scaffold(
@@ -126,13 +140,10 @@ fun SettingsScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = {
-                            page = when (page) {
-                                SettingsPage.ROOT -> {
-                                    onBack()
-                                    SettingsPage.ROOT
-                                }
-                                SettingsPage.POLICY -> SettingsPage.ABOUT
-                                else -> SettingsPage.ROOT
+                            if (page == SettingsPage.ROOT) {
+                                onBack()
+                            } else {
+                                page = page.parent
                             }
                         }
                     ) {
@@ -194,6 +205,22 @@ fun SettingsScreen(
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
                     }
 
+                    SettingsPage.SCREEN_RECOGNITION -> {
+                        SettingsCard {
+                            ScreenRecognitionSection(
+                                state = state,
+                                viewModel = settingsViewModel,
+                                darkTheme = darkTheme,
+                                onOpenBlacklist = { page = SettingsPage.SCREEN_RECOGNITION_BLACKLIST }
+                            )
+                        }
+                    }
+
+                    // 黑名单页自带应用清单滚动，不再套卡片
+                    SettingsPage.SCREEN_RECOGNITION_BLACKLIST -> {
+                        ScreenBlacklistPage(state = state, viewModel = settingsViewModel)
+                    }
+
                     SettingsPage.ABOUT -> {
                         SettingsCard { AppInfoSection() }
                         SettingsCard { UpdateSection(state, settingsViewModel, darkTheme) }
@@ -218,7 +245,7 @@ fun SettingsScreen(
     }
 }
 
-/** 入口列表：五个功能域，每项显示当前状态摘要。 */
+/** 入口列表：六个功能域，每项显示当前状态摘要。 */
 @Composable
 private fun RootPage(
     state: SettingsUiState,
@@ -245,6 +272,11 @@ private fun RootPage(
             iconRes = R.drawable.ic_settings_voice,
             summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) "发声已开启"
                       else "发声已关闭"
+        ),
+        SettingsEntry(
+            page = SettingsPage.SCREEN_RECOGNITION,
+            iconRes = R.drawable.ic_settings_screen,
+            summary = if (state.screenRecEnabled) "识屏已开启" else "识屏已关闭"
         ),
         SettingsEntry(
             page = SettingsPage.ABOUT,

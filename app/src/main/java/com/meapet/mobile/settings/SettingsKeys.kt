@@ -55,6 +55,23 @@ object SettingsKeys {
     const val TTS_OVERLAY_ENABLED = "tts_overlay_enabled"  // 悬浮窗语音开关
     const val TTS_LENGTH_SCALE = "tts_length_scale"        // 语速：0.5~2.0，1.0 为原速
 
+    // ── 识屏（screen recognition）─────────────────────
+    /**
+     * 识屏总开关——隐私面唯一入口。默认关：装机不读，用户亲手拨开才开始读。
+     * 关闭时，即使无障碍服务在场、前台是白名单 App 也不产生任何读取。
+     */
+    const val SCREEN_RECOGNITION_ENABLED = "screen_recognition_enabled"
+    /**
+     * 识屏黑名单——用户手动排除的应用包名集合。
+     * **绝对不看**：任何触发路径（含周期自动档）都不例外，是唯一一道读/不读闸。
+     * 白名单只决定走哪条通道、不决定是否可读，故不进设置项、只在应用内部用于取特化。
+     */
+    const val SCREEN_RECOGNITION_BLACKLIST = "screen_recognition_blacklist"
+    /** 周期自动档「主动看一眼」的触发间隔（秒，x 档）。默认 150、可调。 */
+    const val SCREEN_RECOGNITION_INTERVAL_SEC = "screen_recognition_interval_sec"
+    /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
+    const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
+
     /** 合理的默认值。 */
     object Defaults {
         const val API_URL = "https://api.deepseek.com/v1"
@@ -74,6 +91,11 @@ object SettingsKeys {
         const val TTS_MAIN_ENABLED = false
         const val TTS_OVERLAY_ENABLED = false
         const val TTS_LENGTH_SCALE = 1.0
+
+        // 识屏——总开关默认关（装机不读）；周期档 x=150s、抖动 P=5s（自动档本身默认关，见 ViewModel）。
+        const val SCREEN_RECOGNITION_ENABLED = false
+        const val SCREEN_RECOGNITION_INTERVAL_SEC = 150
+        const val SCREEN_RECOGNITION_JITTER_SEC = 5
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0
