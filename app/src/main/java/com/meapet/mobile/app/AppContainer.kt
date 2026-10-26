@@ -16,6 +16,7 @@ import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemoryService
+import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.ScreenRecognitionGate
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.TtsManager
@@ -153,6 +154,16 @@ class AppContainer(
      */
     val screenRecognitionGate: ScreenRecognitionGate by lazy {
         ScreenRecognitionGate(settingsManager)
+    }
+
+    /**
+     * 识屏即时读取编排（片 2a：文本通道）。
+     *
+     * 由触发通路（聊天页关键词、悬浮「识屏」菜单）调用 [com.meapet.mobile.screen.ScreenRecognitionController.readScreenText]
+     * 读一次屏幕文字；服务由 [com.meapet.mobile.screen.ScreenRecognitionService] 在连接时自行注册。
+     */
+    val screenRecognitionController: ScreenRecognitionController by lazy {
+        ScreenRecognitionController(context, screenRecognitionGate)
     }
 
     /** 生命周期管理器。 */

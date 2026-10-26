@@ -16,15 +16,20 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dManager
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryStats
+import com.meapet.mobile.screen.ScreenKeywordTrigger
+import com.meapet.mobile.screen.ScreenRead
+import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.update.UpdateCheckResult
 import com.meapet.mobile.update.UpdateChecker
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 
 /**
@@ -251,6 +256,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun sendMessage(content: String) {
         if (content.isBlank()) return
 
+        // 关键词命中「你看*屏幕上」：即时读一次屏，读到就把这一句换成增强消息发出；
+        // 读不到（黑名单/熄屏/未连接/空屏）按原句照常发——绝不谎称读了。
+        val isScreenTrigger = ScreenKeywordTrigger.isTrigger(content)
+
         val userMessage = ChatMessage(role = ChatRole.user, content = content)
         _state.update {
             it.copy(
@@ -264,7 +273,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         sendJob = viewModelScope.launch {
             // 传入乐观消息本身：入史与 UI 共用同一个 id，reloadHistory 合并时才认得出
             // 是同一条（各建一条会让同一句话有两个 id，一次 resume 就并列成两条）
-            val result = chatService.sendMessage(userMessage)
+            val outbound = if (isScreenTrigger) {
+                val read = withContext(Dispatchers.Default) {
+                    container.screenRecognitionController.readScreenText()
+                }
+                when (read) {
+                    is ScreenRead.Ok -> userMessage.copy(
+                        content = ScreenRecognitionController.buildScreenMessage(read.text, ask = content)
+                    )
+                    else -> userMessage
+                }
+            } else userMessage
+
+            val result = chatService.sendMessage(outbound)
             result.fold(
                 onSuccess = { (userMsg, assistantMsg) ->
                     _state.update { current ->

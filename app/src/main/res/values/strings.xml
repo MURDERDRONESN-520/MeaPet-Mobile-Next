@@ -1,8 +1,8 @@
 <resources>
     <string name="app_name">MeaPet</string>
 
-    <!-- 识屏无障碍服务（前台包名检测） -->
+    <!-- 识屏无障碍服务（片 2a：前台检测 + 文本通道直读） -->
     <string name="screen_rec_accessibility_label">梅尔识屏 · 前台检测</string>
-    <string name="screen_rec_accessibility_summary">仅检测当前前台应用，用于黑名单判断；不读取屏幕内容</string>
-    <string name="screen_rec_accessibility_description">启用后，梅尔桌宠会知道当前位于前台的是哪个应用，用来判断是否落在你排除（黑名单）的应用上。本服务只读取前台应用的名字，不读取屏幕上的任何内容或画面；是否识别屏幕，另由应用内「识屏」总开关决定，开关关着时一律不读。</string>
+    <string name="screen_rec_accessibility_summary">读取当前前台应用的屏幕文字，用于识屏；不截屏、不读画面像素</string>
+    <string name="screen_rec_accessibility_description">启用后，梅尔桌宠会知道当前位于前台的是哪个应用，并可在你主动触发「识屏」时读取该应用屏幕上的文字（无障碍节点里的文本），用来让桌宠看屏回答。本服务只读屏幕文字，不截取画面像素。是否读取受两道闸约束：应用内「识屏」总开关关着时一律不读；你排除（黑名单）的应用一律不读。熄屏/锁屏下不支持识屏，不会读取也不会回应。</string>
 </resources>

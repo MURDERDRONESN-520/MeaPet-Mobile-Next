@@ -19,11 +19,14 @@ import android.view.WindowManager
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
+import com.meapet.mobile.screen.ScreenRead
+import com.meapet.mobile.screen.ScreenRecognitionController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Foreground service that renders the Live2D model in a transparent floating window.
@@ -270,7 +273,8 @@ class FloatingLive2dService : Service() {
             onOpenInput = { toggleInputWindow() },
             isLocked = { touchHandler.locked },
             onToggleLock = { toggleLock() },
-            onOpenAlpha = { toggleAlphaWindow() }
+            onOpenAlpha = { toggleAlphaWindow() },
+            onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() }
         )
         inputWindow = OverlayInputWindow(this, onSend = ::sendFromOverlay, onClose = { inputWindow?.hide() })
     }
@@ -390,6 +394,31 @@ class FloatingLive2dService : Service() {
                     bubbleWindow?.addBubble("发送失败：${e.message ?: "未知错误"}")
                 }
             )
+        }
+    }
+
+    /**
+     * 双击菜单「识屏」：即时读一次当前前台屏幕文字，读到就并入一条消息发出并回应。
+     *
+     * 读不到（黑名单 / 熄屏 / 未连接 / 空屏）给一句简短气泡提示——显式触发须有反馈，
+     * 不像周期档那样静默。读取在 Default 线程跑（节点遍历不占主线程）。
+     */
+    private fun triggerScreenRecognitionFromOverlay() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        serviceScope.launch {
+            val read = withContext(Dispatchers.Default) {
+                container.screenRecognitionController.readScreenText()
+            }
+            when (read) {
+                is ScreenRead.Ok -> sendFromOverlay(
+                    ScreenRecognitionController.buildScreenMessage(read.text, ask = null)
+                )
+                ScreenRead.MasterOff -> bubbleWindow?.addBubble("识屏总开关还没打开")
+                ScreenRead.Blacklisted -> bubbleWindow?.addBubble("这个应用在黑名单里，不看")
+                ScreenRead.NotInteractive -> bubbleWindow?.addBubble("屏幕熄灭时不支持识屏")
+                ScreenRead.ServiceUnavailable -> bubbleWindow?.addBubble("识屏服务未连接，去系统无障碍里启用")
+                ScreenRead.NoPackage, ScreenRead.Empty -> bubbleWindow?.addBubble("没读到屏幕上的文字")
+            }
         }
     }
 }

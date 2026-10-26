@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    识屏前台检测服务的无障碍配置（片 1）。
+    识屏服务的无障碍配置（片 2a：文本通道直读）。
 
-    刻意最小化：
-    - 只监听 typeWindowStateChanged——窗口状态事件自带前台包名，够做黑名单闸；
-    - 不设 canRetrieveWindowContent / canTakeScreenshot——片 1 不读窗口内容、不取像素；
+    - 监听 typeWindowStateChanged——窗口状态事件自带前台包名，供黑名单闸判定当前前台；
+    - canRetrieveWindowContent=true（片 2a 起）——文本通道要 getRootInActiveWindow() 读
+      节点文字。这是隐私面的实质翻转：从片 1「只检测包名、不读内容」到「能读窗口内容」。
+      真正读不读仍由总开关 + 黑名单闸 + 熄屏闸在运行期裁，配置放开 ≠ 每次都读；
+    - 仍不设 canTakeScreenshot——取像素属图像通道（片 2b），本片不申请；
     - 不设 packageNames——留空即监听所有前台，黑名单要能在被排除 App 到前台时收到事件
       （收到 ≠ 读取，是否读只由总开关 + 黑名单闸裁）。
     不伪装 isAccessibilityTool（本节点不含该属性）。
@@ -13,7 +15,7 @@
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault"
-    android:canRetrieveWindowContent="false"
+    android:canRetrieveWindowContent="true"
     android:description="@string/screen_rec_accessibility_description"
     android:notificationTimeout="100"
     android:summary="@string/screen_rec_accessibility_summary" />
