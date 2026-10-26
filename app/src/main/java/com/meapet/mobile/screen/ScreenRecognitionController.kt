@@ -134,9 +134,14 @@ class ScreenRecognitionController(
             entryHealth.recordOutcome(c.healthKey, WhitelistMatch.hitCount(signal, c), if (c === entry) text else "")
         }
         val sceneNote = entry?.scenePrompt
-        if (entry != null) {
-            Log.i(TAG, "识屏命中白名单 pkg=$fgPkg form=${entry.formKey ?: "-"} hit=${WhitelistMatch.hitCount(signal, entry)} roi=${entry.roi != null}")
+        // 路由日志每次读都打（不只命中时）——钉死「没命中」到底是「前台不是这个包」还是「判据没采到」。
+        val worthy = entries.count { WhitelistMatch.isMatchWorthy(it) }
+        val hitDetail = if (entry != null) {
+            " hit=${WhitelistMatch.hitCount(signal, entry)} roi=${entry.roi != null} ids=${signal.resourceIds.size}"
+        } else {
+            " 命中候选=$worthy ids=${signal.resourceIds.size}"
         }
+        Log.i(TAG, "识屏白名单路由 pkg=${fgPkg ?: "-"}$hitDetail")
         // 字形匹配钩：entry?.channelClass==NON_SYSTEM_FONT 时该跳过③的字形匹配那一步（本片未建，no-op）。
 
         // 两路都跑：子开关开即无条件取帧跑 OCR，与文本是否读到字无关（用户裁定 2026-10-24）。
