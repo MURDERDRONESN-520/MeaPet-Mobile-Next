@@ -1,0 +1,12 @@
+[
+  {
+    "pkg": "tv.danmaku.bili",
+    "formKey": "comment",
+    "matchIds": [],
+    "matchDescPrefixes": [],
+    "channelClass": "SYSTEM_FONT",
+    "roi": null,
+    "scenePrompt": "这是哔哩哔哩（B站）客户端的评论区/正文文字界面，下面读到的是屏幕上的界面文字内容。",
+    "minHit": 2
+  }
+]

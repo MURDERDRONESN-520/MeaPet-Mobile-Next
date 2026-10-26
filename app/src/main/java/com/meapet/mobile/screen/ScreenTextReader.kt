@@ -2,9 +2,21 @@ package com.meapet.mobile.screen
 
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
+import com.meapet.mobile.screen.whitelist.WhitelistMatch
 
 /** 屏幕上一个文本块：内容 + 左上角坐标（用于按视觉顺序粗排）。 */
 data class ScreenText(val text: String, val top: Int, val left: Int)
+
+/**
+ * 一次节点树遍历的同趟副产物（片 3）：文本块之外，另附白名单**判据信号**——
+ * 全部非空 resource-id（已剥前缀归一）与全部非空 contentDescription（供前缀匹配）。
+ * 判据与读文本同趟采集、零额外遍历成本（用户裁的形态判定信号来源）。
+ */
+data class ScreenNodeSignal(
+    val texts: List<ScreenText>,
+    val resourceIds: Set<String>,
+    val descriptions: List<String>,
+)
 
 /**
  * 文本通道直读器（片 2a）——从无障碍节点树抽取当前屏幕文字。
@@ -27,22 +39,35 @@ object ScreenTextReader {
      * 二者常同时存在时都收（`contentDescription` 往往是控件对文本的另一种表述，
      * 去重交给 [render]）。root 为 null（无活动窗口）返回空列表。
      */
-    fun readFromRoot(root: AccessibilityNodeInfo?): List<ScreenText> {
-        val out = ArrayList<ScreenText>()
-        walk(root, out, 0)
-        return out
+    fun readFromRoot(root: AccessibilityNodeInfo?): List<ScreenText> = readSignalFromRoot(root).texts
+
+    /**
+     * 一次遍历同时产出文本块与白名单判据信号（[ScreenNodeSignal]）。
+     * resource-id 经 [WhitelistMatch.normalizeId] 归一后去重收集；contentDescription 原样收供前缀匹配。
+     */
+    fun readSignalFromRoot(root: AccessibilityNodeInfo?): ScreenNodeSignal {
+        val acc = Collector()
+        walk(root, acc, 0)
+        return ScreenNodeSignal(acc.texts, acc.ids, acc.descs)
     }
 
-    private fun walk(node: AccessibilityNodeInfo?, out: MutableList<ScreenText>, depth: Int) {
+    private class Collector {
+        val texts = ArrayList<ScreenText>()
+        val ids = LinkedHashSet<String>()
+        val descs = ArrayList<String>()
+    }
+
+    private fun walk(node: AccessibilityNodeInfo?, acc: Collector, depth: Int) {
         if (node == null || depth > MAX_DEPTH) return
         val rect = Rect()
         node.getBoundsInScreen(rect)
         node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-            ?.let { out.add(ScreenText(it, rect.top, rect.left)) }
+            ?.let { acc.texts.add(ScreenText(it, rect.top, rect.left)) }
         node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-            ?.let { out.add(ScreenText(it, rect.top, rect.left)) }
+            ?.let { acc.texts.add(ScreenText(it, rect.top, rect.left)); acc.descs.add(it) }
+        WhitelistMatch.normalizeId(node.viewIdResourceName?.toString())?.let { acc.ids.add(it) }
         for (i in 0 until node.childCount) {
-            walk(node.getChild(i), out, depth + 1)
+            walk(node.getChild(i), acc, depth + 1)
         }
     }
 

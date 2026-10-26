@@ -1,9 +1,15 @@
 package com.meapet.mobile.screen
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.Log
 import com.meapet.mobile.screen.ocr.PpOcrEngine
+import com.meapet.mobile.screen.whitelist.EntryHealth
+import com.meapet.mobile.screen.whitelist.RoiRect
+import com.meapet.mobile.screen.whitelist.ScreenWhitelist
+import com.meapet.mobile.screen.whitelist.WhitelistMatch
 import com.meapet.mobile.settings.SettingsManager
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -55,11 +61,13 @@ sealed interface ScreenRead {
  * 导致判定过期。
  *
  * @param engineProvider 懒取 OCR 引擎（缺模型时为 null）；用函数注入避免包间反向依赖。
+ * @param entryHealth 白名单条目失效计数（进程内存，跨调用共享；由 [com.meapet.mobile.app.AppContainer] 提供）。
  */
 class ScreenRecognitionController(
     private val context: Context,
     private val gate: ScreenRecognitionGate,
     private val settingsManager: SettingsManager,
+    private val entryHealth: EntryHealth,
     private val engineProvider: () -> PpOcrEngine?,
 ) {
 
@@ -95,8 +103,8 @@ class ScreenRecognitionController(
     suspend fun readScreen(): ScreenRead {
         val svc = service ?: return ScreenRead.ServiceUnavailable
 
-        val decision = gate.evaluate(gate.state.value.packageName)
-        when (decision) {
+        val fgPkg = gate.state.value.packageName
+        when (gate.evaluate(fgPkg)) {
             GateDecision.MASTER_OFF -> return ScreenRead.MasterOff.also { Log.i(TAG, "识屏被闸：总开关关") }
             GateDecision.BLACKLISTED -> return ScreenRead.Blacklisted.also { Log.i(TAG, "识屏被闸：前台在黑名单") }
             GateDecision.NO_PACKAGE -> return ScreenRead.NoPackage.also { Log.i(TAG, "识屏被闸：无前台包名") }
@@ -108,16 +116,35 @@ class ScreenRecognitionController(
             return ScreenRead.NotInteractive
         }
 
-        val blocks = runCatching { ScreenTextReader.readFromRoot(svc.rootInActiveWindow) }
+        // 文本通道与白名单判据信号同趟一次遍历（零额外成本）。
+        val signal = runCatching { ScreenTextReader.readSignalFromRoot(svc.rootInActiveWindow) }
             .onFailure { Log.w(TAG, "读取节点树失败", it) }
-            .getOrDefault(emptyList())
-        val text = ScreenTextReader.render(blocks)
+            .getOrDefault(EMPTY_SIGNAL)
+        val text = ScreenTextReader.render(signal.texts)
+
+        // 白名单＝预置物：只在闸放行后改变通道（ROI/场景说明），绝不参与能不能读（用户裁）。
+        ScreenWhitelist.init(context)
+        val entries = ScreenWhitelist.entriesFor(fgPkg)
+        val entry = WhitelistMatch.pick(signal, entries)
+            ?.takeUnless { entryHealth.isDisabled(it.healthKey) }
+        // 逐候选条目记一次健康度：选中那条带本轮 text（乱码判据只对真正读到的那条生效），
+        // 其余只按命中数累计零命中。失效（连续 N 屏）后由 takeUnless 挡在门外、退回灰带。
+        for (c in entries) {
+            if (!WhitelistMatch.isMatchWorthy(c)) continue
+            entryHealth.recordOutcome(c.healthKey, WhitelistMatch.hitCount(signal, c), if (c === entry) text else "")
+        }
+        val sceneNote = entry?.scenePrompt
+        if (entry != null) {
+            Log.i(TAG, "识屏命中白名单 pkg=$fgPkg form=${entry.formKey ?: "-"} hit=${WhitelistMatch.hitCount(signal, entry)} roi=${entry.roi != null}")
+        }
+        // 字形匹配钩：entry?.channelClass==NON_SYSTEM_FONT 时该跳过③的字形匹配那一步（本片未建，no-op）。
 
         // 两路都跑：子开关开即无条件取帧跑 OCR，与文本是否读到字无关（用户裁定 2026-10-24）。
+        // 命中条目带合法 ROI 时只裁该像素区送检（隐私正向、省算力），无 ROI/越界回退整帧。
         val ocrLines: List<String>? =
-            if (settingsManager.isScreenOcrEnabled()) readOcrLines(svc) else null
+            if (settingsManager.isScreenOcrEnabled()) readOcrLines(svc, entry?.roi) else null
 
-        val merged = composeMerged(text, ocrLines)
+        val merged = composeMerged(text, ocrLines, sceneNote)
         return if (merged == null) {
             Log.i(TAG, "识屏读取：屏幕无可用文字")
             ScreenRead.Empty
@@ -131,28 +158,51 @@ class ScreenRecognitionController(
      * 图像通道一次取字：截帧 → OCR → 返回识别行（可能为空）。引擎不可用/取帧失败/无字一律返回空表，
      * 不抛——交回 [readScreen] 与文本段一起判空。取帧失败与"取到帧但屏上无字"都记日志区分。
      */
-    private suspend fun readOcrLines(svc: ScreenRecognitionService): List<String> {
+    private suspend fun readOcrLines(svc: ScreenRecognitionService, roi: RoiRect?): List<String> {
         val engine = engineProvider()
         if (engine == null) {
             Log.i(TAG, "识屏(图像)：模型未导入或引擎不可用，跳过")
             return emptyList()
         }
-        val bmp = svc.captureScreenBitmap()
-        if (bmp == null) {
+        val src = svc.captureScreenBitmap()
+        if (src == null) {
             Log.i(TAG, "识屏(图像)：取帧失败/超时/受保护，跳过")
             return emptyList()
         }
         return try {
-            val res = withContext(Dispatchers.Default) { engine.recognize(bmp) }
-            if (res.lines.isNotEmpty()) {
-                Log.i(TAG, "识屏(图像)读取成功：${res.lines.size} 行")
-            } else {
-                Log.i(TAG, if (res.hasText) "识屏(图像)：检到前景但识别无有效文字" else "识屏(图像)：屏上无字")
+            val bmp = cropToRoi(src, roi)
+            try {
+                val res = withContext(Dispatchers.Default) { engine.recognize(bmp) }
+                if (res.lines.isNotEmpty()) {
+                    Log.i(TAG, "识屏(图像)读取成功：${res.lines.size} 行")
+                } else {
+                    Log.i(TAG, if (res.hasText) "识屏(图像)：检到前景但识别无有效文字" else "识屏(图像)：屏上无字")
+                }
+                res.lines
+            } finally {
+                if (bmp !== src) bmp.recycle()
             }
-            res.lines
         } finally {
-            bmp.recycle()
+            src.recycle()
         }
+    }
+
+    /**
+     * 命中条目的比例 ROI 裁帧（隐私正向、省算力）。无 ROI / 退化 / 等于整帧 → 原样返回 [src]
+     * （调用方用 `bmp !== src` 判断要不要额外 recycle）；越界坐标被夹进图像范围，裁不出则退回整帧。
+     */
+    private fun cropToRoi(src: Bitmap, roi: RoiRect?): Bitmap {
+        if (roi == null) return src
+        val w = src.width
+        val h = src.height
+        val x = (roi.left * w).roundToInt().coerceIn(0, w - 1)
+        val y = (roi.top * h).roundToInt().coerceIn(0, h - 1)
+        val x2 = (roi.right * w).roundToInt().coerceIn(x + 1, w)
+        val y2 = (roi.bottom * h).roundToInt().coerceIn(y + 1, h)
+        if (x2 - x >= w && y2 - y >= h) return src
+        return runCatching { Bitmap.createBitmap(src, x, y, x2 - x, y2 - y) }
+            .onFailure { Log.w(TAG, "ROI 裁剪失败，退回整帧", it) }
+            .getOrDefault(src)
     }
 
     companion object {
@@ -164,16 +214,28 @@ class ScreenRecognitionController(
         /** 图像通道节标记。 */
         private const val OCR_LABEL = "【屏幕像素 OCR 文字】"
 
+        /** 白名单场景说明节标记（片 3 预置物）。 */
+        private const val SCENE_LABEL = "【场景说明（预置）】"
+
+        /** 节点树读取失败时的空信号（各通道皆空 → 走 Empty，绝不抛）。 */
+        private val EMPTY_SIGNAL = ScreenNodeSignal(emptyList(), emptySet(), emptyList())
+
         /**
-         * 把两路结果拼成互补的两节文本：文本段在前、OCR 段在后，**跨路不去重**（互补而非取舍），
-         * 用标记分开。某一路为空则省略其标记；两路皆空返回 null（调用方走 [ScreenRead.Empty]）。
+         * 把各路结果拼成互补的节：场景说明（若有）在最前、其次文本段、最后 OCR 段，**跨路不去重**
+         * （互补而非取舍），各用标记分开。某一路为空则省略其标记；皆空返回 null（调用方走 [ScreenRead.Empty]）。
+         * [sceneNote] 为 null/空白时输出与片 2b 逐字节一致（回归钉）。
          */
-        fun composeMerged(text: String, ocrLines: List<String>?): String? {
+        fun composeMerged(text: String, ocrLines: List<String>?, sceneNote: String? = null): String? {
+            val hasScene = !sceneNote.isNullOrBlank()
             val hasText = text.isNotBlank()
             val hasOcr = ocrLines != null && ocrLines.isNotEmpty()
-            if (!hasText && !hasOcr) return null
+            if (!hasScene && !hasText && !hasOcr) return null
             return buildString {
+                if (hasScene) {
+                    append(SCENE_LABEL).append('\n').append(sceneNote)
+                }
                 if (hasText) {
+                    if (isNotEmpty()) append('\n')
                     append(NODE_LABEL).append('\n').append(text)
                 }
                 if (hasOcr) {

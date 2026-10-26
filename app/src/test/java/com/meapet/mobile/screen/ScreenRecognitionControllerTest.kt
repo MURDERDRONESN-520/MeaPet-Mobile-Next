@@ -75,4 +75,62 @@ class ScreenRecognitionControllerTest {
         assertNull(ScreenRecognitionController.composeMerged(text = "", ocrLines = null))
         assertNull(ScreenRecognitionController.composeMerged(text = "  ", ocrLines = emptyList()))
     }
+
+    // ── composeMerged + sceneNote（片 3 白名单预置物）────────────
+
+    @Test
+    fun sceneNotePresent_yieldsThreeMarkedSectionsInOrder() {
+        // 命中白名单条目 → 场景说明节在最前、其后文本段、最后 OCR 段；仍不去重。
+        val merged = ScreenRecognitionController.composeMerged(
+            text = "节点甲",
+            ocrLines = listOf("像素乙"),
+            sceneNote = "这是 B 站评论区界面"
+        )!!
+        val sceneIdx = merged.indexOf("【场景说明（预置）】")
+        val nodeIdx = merged.indexOf("【无障碍节点文字】")
+        val ocrIdx = merged.indexOf("【屏幕像素 OCR 文字】")
+        assertTrue(sceneIdx in 0 until nodeIdx) // 场景最前
+        assertTrue(nodeIdx in 0 until ocrIdx)   // 文本居中、OCR 最后
+        assertTrue(merged.contains("这是 B 站评论区界面"))
+        assertTrue(merged.contains("节点甲"))
+        assertTrue(merged.contains("像素乙"))
+    }
+
+    @Test
+    fun sceneNoteWithOnlyText_omitsOcrMarkerButKeepsScene() {
+        val merged = ScreenRecognitionController.composeMerged(
+            text = "仅节点文字",
+            ocrLines = emptyList(),
+            sceneNote = "场景句"
+        )!!
+        assertTrue(merged.startsWith("【场景说明（预置）】"))
+        assertTrue(merged.contains("【无障碍节点文字】"))
+        assertTrue(!merged.contains("【屏幕像素 OCR 文字】"))
+    }
+
+    @Test
+    fun blankSceneNote_isTreatedAsAbsent() {
+        // 空白场景说明不出节——与 null 同义。
+        val merged = ScreenRecognitionController.composeMerged(
+            text = "节点甲",
+            ocrLines = listOf("像素乙"),
+            sceneNote = "   "
+        )!!
+        assertTrue(!merged.contains("【场景说明（预置）】"))
+    }
+
+    @Test
+    fun nullSceneNote_isByteIdenticalToSlice2b() {
+        // 回归钉：sceneNote 为 null 时输出必须与片 2b（无该参的调用）逐字节一致。
+        val withNull = ScreenRecognitionController.composeMerged(
+            text = "节点甲\n共享行",
+            ocrLines = listOf("像素乙", "共享行"),
+            sceneNote = null
+        )
+        val slice2b = ScreenRecognitionController.composeMerged(
+            text = "节点甲\n共享行",
+            ocrLines = listOf("像素乙", "共享行")
+        )
+        assertEquals(slice2b, withNull)
+    }
 }

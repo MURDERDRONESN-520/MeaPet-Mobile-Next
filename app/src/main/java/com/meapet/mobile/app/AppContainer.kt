@@ -20,6 +20,7 @@ import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.ScreenRecognitionGate
 import com.meapet.mobile.screen.ocr.PpOcrEngine
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
+import com.meapet.mobile.screen.whitelist.EntryHealth
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.TtsManager
 import com.meapet.mobile.tts.TtsSynthesizer
@@ -159,15 +160,18 @@ class AppContainer(
     }
 
     /**
-     * 识屏即时读取编排（片 2a 文本通道 + 片 2b 图像通道）。
+     * 识屏即时读取编排（片 2a 文本通道 + 片 2b 图像通道 + 片 3 白名单预置物分流）。
      *
      * 由触发通路（聊天页关键词、悬浮「识屏」菜单）调用 [com.meapet.mobile.screen.ScreenRecognitionController.readScreen]
      * 读一次屏幕（文字通道直读；图像通道经子开关与有字检测裁）；服务由
      * [com.meapet.mobile.screen.ScreenRecognitionService] 在连接时自行注册。
      */
     val screenRecognitionController: ScreenRecognitionController by lazy {
-        ScreenRecognitionController(context, screenRecognitionGate, settingsManager) { ppOcrEngine }
+        ScreenRecognitionController(context, screenRecognitionGate, settingsManager, entryHealth) { ppOcrEngine }
     }
+
+    /** 白名单条目失效计数（进程内存，跨调用共享；重启自然清零）。 */
+    val entryHealth: EntryHealth by lazy { EntryHealth() }
 
     /** OCR 模型（det/rec/字典三件）本地导入与状态（不打进 APK、不下载）。 */
     val ppOcrModelManager: PpOcrModelManager by lazy {
