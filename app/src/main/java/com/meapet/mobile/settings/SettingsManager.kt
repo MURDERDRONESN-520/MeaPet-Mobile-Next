@@ -87,6 +87,7 @@ class SettingsManager(context: Context) {
     private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
     private val KEY_SCREEN_RECOGNITION_INTERVAL_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC)
     private val KEY_SCREEN_RECOGNITION_JITTER_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC)
+    private val KEY_SCREEN_OCR_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_OCR_ENABLED)
 
     // ── Flows (响应式订阅) ────────────────────────────
 
@@ -220,6 +221,11 @@ class SettingsManager(context: Context) {
         prefs[KEY_SCREEN_RECOGNITION_JITTER_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC
     }
 
+    /** 识屏图像通道（OCR）子开关流（默认关）。 */
+    val screenOcrEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED
+    }
+
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
     // 读取内存快照，正常路径无磁盘 IO；快照未就绪时短暂 runBlocking 读一次兜底
 
@@ -296,6 +302,10 @@ class SettingsManager(context: Context) {
     /** 识屏周期自动档随机偏移上限（秒）。 */
     fun getScreenRecognitionJitterSec(): Int =
         currentPrefs()[KEY_SCREEN_RECOGNITION_JITTER_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC
+
+    /** 识屏图像通道（OCR）子开关（同步读取；默认关＝不截屏、不读像素）。 */
+    fun isScreenOcrEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED
 
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
@@ -429,6 +439,10 @@ class SettingsManager(context: Context) {
 
     suspend fun setScreenRecognitionJitterSec(sec: Int) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_JITTER_SEC] = sec }
+    }
+
+    suspend fun setScreenOcrEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_OCR_ENABLED] = enabled }
     }
 
     /** 清除所有设置（恢复出厂）。 */

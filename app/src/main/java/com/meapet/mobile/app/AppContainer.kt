@@ -18,6 +18,8 @@ import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemoryService
 import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.ScreenRecognitionGate
+import com.meapet.mobile.screen.ocr.PpOcrEngine
+import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.TtsManager
 import com.meapet.mobile.tts.TtsSynthesizer
@@ -157,13 +159,52 @@ class AppContainer(
     }
 
     /**
-     * 识屏即时读取编排（片 2a：文本通道）。
+     * 识屏即时读取编排（片 2a 文本通道 + 片 2b 图像通道）。
      *
-     * 由触发通路（聊天页关键词、悬浮「识屏」菜单）调用 [com.meapet.mobile.screen.ScreenRecognitionController.readScreenText]
-     * 读一次屏幕文字；服务由 [com.meapet.mobile.screen.ScreenRecognitionService] 在连接时自行注册。
+     * 由触发通路（聊天页关键词、悬浮「识屏」菜单）调用 [com.meapet.mobile.screen.ScreenRecognitionController.readScreen]
+     * 读一次屏幕（文字通道直读；图像通道经子开关与有字检测裁）；服务由
+     * [com.meapet.mobile.screen.ScreenRecognitionService] 在连接时自行注册。
      */
     val screenRecognitionController: ScreenRecognitionController by lazy {
-        ScreenRecognitionController(context, screenRecognitionGate)
+        ScreenRecognitionController(context, screenRecognitionGate, settingsManager) { ppOcrEngine }
+    }
+
+    /** OCR 模型（det/rec/字典三件）本地导入与状态（不打进 APK、不下载）。 */
+    val ppOcrModelManager: PpOcrModelManager by lazy {
+        PpOcrModelManager(context)
+    }
+
+    private val ocrEngineLock = Any()
+
+    @Volatile
+    private var _ppOcrEngine: PpOcrEngine? = null
+
+    /**
+     * 端侧 PP-OCRv4 引擎：三件模型齐备时懒建（首次识别才读 det+rec 权重）；缺模型返回 null，
+     * 调用方据此跳过图像通道——绝不崩（对齐参考工厂的保守降级）。
+     */
+    val ppOcrEngine: PpOcrEngine?
+        get() {
+            if (!ppOcrModelManager.isModelReady()) return null
+            return _ppOcrEngine ?: synchronized(ocrEngineLock) {
+                _ppOcrEngine ?: runCatching {
+                    PpOcrEngine(ppOcrModelManager, skipTopPx = statusBarHeightPx())
+                }.onFailure { Log.w(TAG, "OCR 引擎构建失败", it) }.getOrNull()?.also { _ppOcrEngine = it }
+            }
+        }
+
+    /** 重新导入模型前释放旧引擎（session/native 内存），下次访问按新模型重建。 */
+    fun releaseOcrEngine() {
+        synchronized(ocrEngineLock) {
+            _ppOcrEngine?.close()
+            _ppOcrEngine = null
+        }
+    }
+
+    /** 系统状态栏像素高；取不到返回 0（=不启用伪框过滤）。 */
+    private fun statusBarHeightPx(): Int {
+        val id = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) context.resources.getDimensionPixelSize(id) else 0
     }
 
     /** 生命周期管理器。 */

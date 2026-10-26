@@ -3,6 +3,11 @@ package com.meapet.mobile.viewmodel
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.config.AppConfig
+import com.meapet.mobile.screen.GateDecision
+import com.meapet.mobile.screen.ForegroundState
+import com.meapet.mobile.screen.ScreenRecognitionGate
+import com.meapet.mobile.screen.ocr.PpOcrModelManager
+import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
@@ -42,6 +47,7 @@ class SettingsViewModelTest {
         override fun privacyAgreedFlow() = MutableStateFlow(false)
         override fun isPrivacyAgreed() = false
         override fun readAppVersion() = "1.0.0"
+        override fun isScreenRecognitionServiceEnabled() = false
     }
 
     private val dispatcher: TestDispatcher = StandardTestDispatcher()
@@ -50,6 +56,8 @@ class SettingsViewModelTest {
     private lateinit var container: AppContainer
     private lateinit var settingsManager: SettingsManager
     private lateinit var ttsModelManager: TtsModelManager
+    private lateinit var ppOcrModelManager: PpOcrModelManager
+    private lateinit var screenRecognitionGate: ScreenRecognitionGate
 
     @Before
     fun setUp() {
@@ -58,11 +66,15 @@ class SettingsViewModelTest {
         container = mock()
         settingsManager = mock()
         ttsModelManager = mock()
+        ppOcrModelManager = mock()
+        screenRecognitionGate = mock()
 
         // container 经 doReturn 注入（by lazy 属性）
         Mockito.doReturn(container).`when`(application).container
         Mockito.doReturn(settingsManager).`when`(container).settingsManager
         Mockito.doReturn(ttsModelManager).`when`(container).ttsModelManager
+        Mockito.doReturn(ppOcrModelManager).`when`(container).ppOcrModelManager
+        Mockito.doReturn(screenRecognitionGate).`when`(container).screenRecognitionGate
         Mockito.doReturn(AppConfig.DEFAULT).`when`(container).config
 
         // 设置 getter（initialState 同步读取）
@@ -82,9 +94,15 @@ class SettingsViewModelTest {
         whenever(settingsManager.isAutoUpdateCheckEnabled()).thenReturn(true)
         whenever(settingsManager.getWallpaperPath()).thenReturn("")
         whenever(settingsManager.getWallpaperBlur()).thenReturn(0.0)
+        whenever(settingsManager.isScreenOcrEnabled()).thenReturn(false)
 
         // TTS 模型管理器（state 流）
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))
+        // OCR 模型管理器（state 流）+ 识屏闸前台快照流（initialState 与 init 订阅同步读取）
+        whenever(ppOcrModelManager.state).thenReturn(MutableStateFlow(PpOcrModelState.NotImported))
+        whenever(screenRecognitionGate.state).thenReturn(
+            MutableStateFlow(ForegroundState(packageName = null, decision = GateDecision.NO_PACKAGE))
+        )
 
         // 全部设置 Flow（init 订阅）
         whenever(settingsManager.apiKeyFlow).thenReturn(MutableStateFlow(""))
@@ -106,6 +124,14 @@ class SettingsViewModelTest {
         whenever(settingsManager.enableAutoUpdateCheckFlow).thenReturn(MutableStateFlow(true))
         whenever(settingsManager.wallpaperPathFlow).thenReturn(MutableStateFlow(""))
         whenever(settingsManager.wallpaperBlurFlow).thenReturn(MutableStateFlow(0.0))
+        whenever(settingsManager.screenOcrEnabledFlow).thenReturn(MutableStateFlow(false))
+
+        // 识屏设置流（init 订阅）
+        whenever(settingsManager.screenRecognitionEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenRecognitionIntervalSecFlow).thenReturn(MutableStateFlow(0))
+        whenever(settingsManager.screenRecognitionJitterSecFlow).thenReturn(MutableStateFlow(0))
+        whenever(settingsManager.screenRecognitionBlacklistFlow).thenReturn(MutableStateFlow(emptySet()))
+        whenever(settingsManager.screenRecognitionBlacklistLabelsFlow).thenReturn(MutableStateFlow(emptyMap()))
     }
 
     @After

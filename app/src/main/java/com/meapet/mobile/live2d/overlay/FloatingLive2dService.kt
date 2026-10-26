@@ -21,6 +21,7 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.screen.ScreenRead
 import com.meapet.mobile.screen.ScreenRecognitionController
+import com.meapet.mobile.screen.SelfCaptureShield
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,7 +41,7 @@ import kotlinx.coroutines.withContext
  * - GL 渲染 → [Live2dOverlayRenderer]；
  * - 子窗口（菜单/输入框/气泡）→ [OverlayMenuWindow] / [OverlayInputWindow] / [OverlayBubbleWindow]。
  */
-class FloatingLive2dService : Service() {
+class FloatingLive2dService : Service(), SelfCaptureShield {
 
     companion object {
         private const val TAG = "FloatingLive2d"
@@ -129,6 +130,21 @@ class FloatingLive2dService : Service() {
         }
         createFloatingWindow()
         initOverlayWindows()
+        // 注册截屏自窗排除钩子：OCR 图像通道现无条件取整屏帧，须由本服务（浮层的所有者）
+        // 在 takeScreenshot 前摘掉/透明化自家浮层，见 [SelfCaptureShield]。
+        (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
+    }
+
+    /** 截屏前：人物 GL 窗走全透明（不摘窗，免 EGL 上下文丢失整模型重载）；气泡真摘（承载文字，须消解 surface layer）。 */
+    override fun onHide() {
+        renderer?.setOpacity(0f)
+        bubbleWindow?.detachForCapture()
+    }
+
+    /** 截屏后：复原人物透明度、重挂气泡。 */
+    override fun onRestore() {
+        renderer?.setOpacity(overlayAlpha)
+        bubbleWindow?.reattachForCapture()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -146,6 +162,9 @@ class FloatingLive2dService : Service() {
     override fun onDestroy() {
         Live2dRenderState.setRunning(false)
         Live2dRenderState.setOverlayActive(false)
+        // 注销截屏自窗排除钩子（仅当仍登记的是本实例才清，避免误清后来接管的实例）
+        (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController
+            ?.takeIf { it.captureShield === this }?.captureShield = null
         // 标记服务正在关闭：GL 线程每帧检查，立刻停止绘制
         Live2dRenderState.setShuttingDown(true)
         // 收尾子窗口：先取消协程与延迟任务、隐藏输入框（收起键盘），再逐个销毁，
@@ -407,7 +426,7 @@ class FloatingLive2dService : Service() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {
             val read = withContext(Dispatchers.Default) {
-                container.screenRecognitionController.readScreenText()
+                container.screenRecognitionController.readScreen()
             }
             when (read) {
                 is ScreenRead.Ok -> sendFromOverlay(

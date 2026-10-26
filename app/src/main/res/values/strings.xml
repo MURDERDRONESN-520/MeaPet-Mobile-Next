@@ -1,8 +1,8 @@
 <resources>
     <string name="app_name">MeaPet</string>
 
-    <!-- 识屏无障碍服务（片 2a：前台检测 + 文本通道直读） -->
+    <!-- 识屏无障碍服务（片 2a 文本通道直读 + 片 2b 图像通道取帧） -->
     <string name="screen_rec_accessibility_label">梅尔识屏 · 前台检测</string>
-    <string name="screen_rec_accessibility_summary">读取当前前台应用的屏幕文字，用于识屏；不截屏、不读画面像素</string>
-    <string name="screen_rec_accessibility_description">启用后，梅尔桌宠会知道当前位于前台的是哪个应用，并可在你主动触发「识屏」时读取该应用屏幕上的文字（无障碍节点里的文本），用来让桌宠看屏回答。本服务只读屏幕文字，不截取画面像素。是否读取受两道闸约束：应用内「识屏」总开关关着时一律不读；你排除（黑名单）的应用一律不读。熄屏/锁屏下不支持识屏，不会读取也不会回应。</string>
+    <string name="screen_rec_accessibility_summary">读取当前前台应用的屏幕文字；如需截取屏幕像素做端侧识字，请在应用内另行开启「图像通道（OCR）」</string>
+    <string name="screen_rec_accessibility_description">启用后，梅尔桌宠会知道当前位于前台的是哪个应用，并可在你主动触发「识屏」时读取该应用屏幕上的文字（无障碍节点里的文本），用来让桌宠看屏回答。是否截取屏幕像素由应用内「图像通道（OCR）」开关单独控制：默认关闭时本服务只读窗口文字、绝不截屏；只有你亲手打开它、且窗口文字为空时，才会截取当前屏幕像素并在本地识别文字。截图与识别结果不上传、仅在本地处理，只用于让桌宠看屏回答。是否读取受两道闸约束：应用内「识屏」总开关关着时一律不读、不截；你排除（黑名单）的应用一律不读、不截。熄屏/锁屏下不支持识屏，不会读取、不会截帧也不会回应。</string>
 </resources>

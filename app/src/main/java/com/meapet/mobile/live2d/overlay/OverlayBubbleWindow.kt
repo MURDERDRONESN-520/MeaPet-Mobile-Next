@@ -114,6 +114,36 @@ class OverlayBubbleWindow(context: Context) {
     /** 窗口是否已添加到 WindowManager。 */
     val isAdded: Boolean get() = container.isAttachedToWindow
 
+    /** 截屏自窗排除期间是否为截屏而摘掉了窗口（决定复原时是否重挂）。 */
+    private var detachedForCapture = false
+
+    /**
+     * 为截屏摘掉气泡容器（识屏取帧前调用，须在主线程）：用 `removeViewImmediate` 真拆 surface layer，
+     * 而非置 INVISIBLE——后者不消解 layer、实测仍被 takeScreenshot 拍进、被 OCR 读成屏上文字。
+     * 未挂载则无操作；记下状态交 [reattachForCapture] 复原。
+     */
+    fun detachForCapture() {
+        if (!isAdded) return
+        try {
+            windowManager.removeViewImmediate(container)
+            detachedForCapture = true
+        } catch (e: Exception) {
+            Log.w(TAG, "bubble detachForCapture failed: ${e.message}")
+        }
+    }
+
+    /** 截屏后复原：若曾为截屏摘过则重新挂上并重定位（须在主线程）。 */
+    fun reattachForCapture() {
+        if (!detachedForCapture) return
+        detachedForCapture = false
+        try {
+            windowManager.addView(container, params)
+            container.post { place() }
+        } catch (e: Exception) {
+            Log.w(TAG, "bubble reattachForCapture failed: ${e.message}")
+        }
+    }
+
     /** 更新锚点（人物悬浮窗矩形）；窗口已添加则立即重定位。 */
     fun setAnchor(rect: Rect) {
         anchor = rect

@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    识屏服务的无障碍配置（片 2a：文本通道直读）。
+    识屏服务的无障碍配置（片 2a 文本通道直读 + 片 2b 图像通道取帧）。
 
     - 监听 typeWindowStateChanged——窗口状态事件自带前台包名，供黑名单闸判定当前前台；
     - canRetrieveWindowContent=true（片 2a 起）——文本通道要 getRootInActiveWindow() 读
       节点文字。这是隐私面的实质翻转：从片 1「只检测包名、不读内容」到「能读窗口内容」。
       真正读不读仍由总开关 + 黑名单闸 + 熄屏闸在运行期裁，配置放开 ≠ 每次都读；
-    - 仍不设 canTakeScreenshot——取像素属图像通道（片 2b），本片不申请；
+    - canTakeScreenshot=true（片 2b 起）——图像通道要 takeScreenshot() 截当前屏幕像素，
+      交端侧 PP-OCRv4 识字。这是第二级隐私面翻转：从「只读节点文字」到「能截全屏像素」。
+      缺它调用直接 SecurityException，故配置必须申请；但采集面再宽，运行期仍受双闸收口：
+      取帧只在「图像通道（OCR）」子开关开、且文本通道读空时发起（默认关，见设置页）；
+      总开关关 / 黑名单 App 前台 / 熄屏一律不截帧；截图不上传、OCR 仅在本地，结果只进本地会话。
+      takeScreenshot 是 API 30 引入，低版本运行期直接跳过取帧（minSdk=26）。
     - 不设 packageNames——留空即监听所有前台，黑名单要能在被排除 App 到前台时收到事件
       （收到 ≠ 读取，是否读只由总开关 + 黑名单闸裁）。
     不伪装 isAccessibilityTool（本节点不含该属性）。
@@ -16,6 +21,7 @@
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
     android:description="@string/screen_rec_accessibility_description"
     android:notificationTimeout="100"
     android:summary="@string/screen_rec_accessibility_summary" />

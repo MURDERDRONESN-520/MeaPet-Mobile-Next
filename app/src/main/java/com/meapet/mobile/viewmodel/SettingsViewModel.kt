@@ -13,6 +13,8 @@ import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
+import com.meapet.mobile.screen.ocr.PpOcrModelManager
+import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.update.UpdateCheckResult
 import com.meapet.mobile.update.UpdateChecker
 import kotlinx.coroutines.CancellationException
@@ -88,12 +90,17 @@ data class SettingsUiState(
     val screenRecBlacklistLabels: Map<String, String> = emptyMap(),
     /** 识屏无障碍服务在系统层是否已启用（决定前台检测是否真的在跑）。 */
     val screenRecServiceEnabled: Boolean = false,
+    /** 图像通道 PP-OCRv4 模型导入状态（来自 PpOcrModelManager.state）。 */
+    val ppOcrModelState: PpOcrModelState = PpOcrModelState.NotImported,
+    /** 图像通道（OCR）子开关——截屏像素 + 端侧识字；默认关（总开关开也只走文本通道）。 */
+    val screenOcrEnabled: Boolean = SettingsKeys.Defaults.SCREEN_OCR_ENABLED,
 )
 open class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = MeaPetApplication.from(application)
     private val settingsManager: SettingsManager = container.settingsManager
     private val ttsModelManager: TtsModelManager = container.ttsModelManager
+    private val ppOcrModelManager: PpOcrModelManager = container.ppOcrModelManager
     private val updateChecker: UpdateChecker = container.updateChecker
 
     /** 前台包名 + 闸判定的实时快照，供识屏页展示"链路是否通"。 */
@@ -146,8 +153,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
             screenRecBlacklist = settingsManager.getScreenRecognitionBlacklist(),
             screenRecBlacklistLabels = settingsManager.getScreenRecognitionBlacklistLabels(),
-            screenRecServiceEnabled =
-                com.meapet.mobile.screen.ScreenRecognitionAccess.isServiceEnabled(getApplication())
+            screenRecServiceEnabled = isScreenRecognitionServiceEnabled(),
+            ppOcrModelState = ppOcrModelManager.state.value,
+            screenOcrEnabled = settingsManager.isScreenOcrEnabled()
         )
     }
 
@@ -190,6 +198,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenRecognitionJitterSecFlow) { s, v -> s.copy(screenRecJitterSec = v) }
         subscribe(settingsManager.screenRecognitionBlacklistFlow) { s, set -> s.copy(screenRecBlacklist = set) }
         subscribe(settingsManager.screenRecognitionBlacklistLabelsFlow) { s, m -> s.copy(screenRecBlacklistLabels = m) }
+        subscribe(ppOcrModelManager.state) { s, st -> s.copy(ppOcrModelState = st) }
+        subscribe(settingsManager.screenOcrEnabledFlow) { s, e -> s.copy(screenOcrEnabled = e) }
 
         // 隐私授权状态（响应式订阅：同意/撤销后 UI 即时反映）
         subscribe(privacyAgreedFlow()) { s, agreed ->
@@ -222,6 +232,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     /** 当前版本号（测试 override 返回假值）。 */
     protected open fun readAppVersion(): String = AppInfo.readVersion(getApplication())
+
+    /** 识屏无障碍服务在系统层是否已启用（读 ComponentName，须真实 Context，测试 override 返回假值）。 */
+    protected open fun isScreenRecognitionServiceEnabled(): Boolean =
+        com.meapet.mobile.screen.ScreenRecognitionAccess.isServiceEnabled(getApplication())
 
     // ── 更新方法 ──────────────────────────────────────
 
@@ -407,6 +421,34 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
+     * 图像通道（OCR）子开关——截屏像素 + 端侧识字。默认关：总开关开也只走文本通道读节点文字；
+     * 打开后才允许在文字读空时截取当前屏幕像素、在本地识别。关闭时下一次识屏即短路，不再取帧。
+     */
+    fun updateScreenOcrEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenOcrEnabled(enabled) }
+    }
+
+    /**
+     * 从本地 zip 资源包手动导入 PP-OCRv4 模型（det/rec/dict 三件）。
+     * 导入前先释放旧引擎，避免旧 session 占用即将被覆盖的模型文件。
+     */
+    fun importPpOcrModelZip(uri: android.net.Uri) {
+        viewModelScope.launch {
+            container.releaseOcrEngine()
+            ppOcrModelManager.importFromZip(uri)
+        }
+    }
+
+    /** 删除 OCR 模型并关掉图像通道子开关（引擎随之释放）。 */
+    fun deletePpOcrModel() {
+        viewModelScope.launch {
+            container.releaseOcrEngine()
+            ppOcrModelManager.deleteModel()
+            settingsManager.setScreenOcrEnabled(false)
+        }
+    }
+
+    /**
      * 黑名单逐条增删——排除某 App＝加入黑名单（绝对不看）；取消排除＝移出。
      * 传入 [label] 供原子写入显示名缓存，好让「已排除」一节在枚举失败时仍能显示名字。
      */
@@ -418,7 +460,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     /** 重新读取系统层无障碍服务启用状态（用户从无障碍设置返回后调用）。 */
     fun refreshScreenRecognitionServiceEnabled() {
-        val enabled = com.meapet.mobile.screen.ScreenRecognitionAccess.isServiceEnabled(getApplication())
+        val enabled = isScreenRecognitionServiceEnabled()
         _state.update { it.copy(screenRecServiceEnabled = enabled) }
     }
 

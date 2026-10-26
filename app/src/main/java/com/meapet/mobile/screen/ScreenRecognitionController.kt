@@ -2,10 +2,14 @@ package com.meapet.mobile.screen
 
 import android.content.Context
 import android.util.Log
+import com.meapet.mobile.screen.ocr.PpOcrEngine
+import com.meapet.mobile.settings.SettingsManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** 一次即时识屏读取的结果。 */
 sealed interface ScreenRead {
-    /** 成功读到非空屏幕文字。 */
+    /** 成功读到非空屏幕文字（文本通道或图像通道）。 */
     data class Ok(val text: String) : ScreenRead
 
     /** 识屏总开关关着——一律不读。 */
@@ -23,30 +27,52 @@ sealed interface ScreenRead {
     /** 无障碍服务未连接——无从读取。 */
     data object ServiceUnavailable : ScreenRead
 
-    /** 读了但屏幕上没抽到文字（纯图像界面等）。 */
+    /** 读了但屏幕上没抽到文字（纯图像界面且未开/无 OCR 等）。 */
     data object Empty : ScreenRead
 }
 
 /**
- * 识屏即时读取编排（片 2a：文本通道）——把「闸 → 熄屏 → 读节点 → 出文字」串成一次调用。
+ * 识屏即时读取编排（片 2a 文本通道 + 片 2b 图像通道）——把「闸 → 熄屏 → 读 → 出文字」串成一次调用。
  *
  * 只负责**读**，不负责**发**：发送留在各触发通路（聊天页走 ChatViewModel、悬浮菜单走
  * sendFromOverlay），因为两条通路更新的是不同 UI。调用方拿到 [ScreenRead.Ok] 后自行
  * 组装消息发出。
  *
- * 服务在场性：文本通道靠 [ScreenRecognitionService.rootInActiveWindow]，故需服务已连接
- * 并把自身 [attach] 进来（镜像 [com.meapet.mobile.live2d.Live2dDelegate] 的进程级 hook）。
+ * ## 两路通道与口径
+ * - **文本通道**：靠 [ScreenRecognitionService.rootInActiveWindow] 遍历无障碍节点抽字（片 2a）。
+ * - **图像通道**（片 2b）：靠 [ScreenRecognitionService.captureScreenBitmap] 取整屏帧 →
+ *   [PpOcrEngine.recognize] 端侧 OCR。**受独立子开关 [SettingsManager.isScreenOcrEnabled] 约束**，
+ *   默认关＝永不截屏。策略「**两路都跑、文本段在前、OCR 段在后、不去重、标记分割**」：
+ *   子开关开即无条件取帧跑 OCR——**不**因"文本通道已读到字"就跳过。一屏可同时既有无障碍节点文字、
+ *   又有只在像素里的文字（图片型内容、自绘 UI、Canvas 字），两路互补、谁都不覆盖谁，故各自全行保留、
+ *   用【无障碍节点文字】/【屏幕像素 OCR 文字】两节标记分开，跨路重复的行也留（用户裁定：不能说谁更好）。
+ *   ①有字检测（[PpOcrEngine] 的 probOn）仅作"跳过逐框 rec"的**性能门**，绝不 gate 取帧本身。
  *
- * 判定现场重算：用最近一次前台包名走 [ScreenRecognitionGate.evaluate]，避免总开关在
- * 事件之后被切换导致判定过期。
+ * 服务在场性：文本通道需服务已连接并把自身 [attach] 进来（镜像 [com.meapet.mobile.live2d.Live2dDelegate]
+ * 的进程级 hook）。图像通道同样经由这个服务实例（`takeScreenshot` 只有 AccessibilityService 能调）。
+ *
+ * 判定现场重算：用最近一次前台包名走 [ScreenRecognitionGate.evaluate]，避免总开关在事件之后被切换
+ * 导致判定过期。
+ *
+ * @param engineProvider 懒取 OCR 引擎（缺模型时为 null）；用函数注入避免包间反向依赖。
  */
 class ScreenRecognitionController(
     private val context: Context,
     private val gate: ScreenRecognitionGate,
+    private val settingsManager: SettingsManager,
+    private val engineProvider: () -> PpOcrEngine?,
 ) {
 
     @Volatile
     private var service: ScreenRecognitionService? = null
+
+    /**
+     * 截屏自窗排除钩子（片 2b 修订）：由悬浮窗宿主在窗建好时注册、销毁时置空。
+     * [ScreenRecognitionService.captureScreenBitmap] 取帧前后读取它，在 `takeScreenshot` 前把
+     * 自家常驻浮层（人物 GL 窗 / 气泡）摘除或透明化，防被 OCR 读成屏上文字。跨服务经此进程级单例相遇。
+     */
+    @Volatile
+    var captureShield: SelfCaptureShield? = null
 
     /** 无障碍服务连接时注册自身（仅当当前槽为空或就是它自己时接管）。 */
     fun attach(svc: ScreenRecognitionService) {
@@ -60,10 +86,13 @@ class ScreenRecognitionController(
     }
 
     /**
-     * 读一次当前屏幕文字。同步执行（节点遍历不挂起），调用方在协程里跑即可。
-     * 顺序：服务在场 → 闸（现场重算）→ 熄屏 → 读树渲染。任一前置不过即返回对应结果、不读。
+     * 读一次当前屏幕。挂起：文本通道同步遍历节点，图像通道会 `takeScreenshot`（带超时）并跑 OCR
+     * （CPU 重，切到 [Dispatchers.Default]）。调用方在协程里跑即可（两条触发通路均已在
+     * `withContext(Dispatchers.Default)` 内）。
+     * 顺序：服务在场 → 闸（现场重算）→ 熄屏 → 文本通道 →（子开关开则**无条件**）图像通道 → 两节合并。
+     * 任一前置不过即返回对应结果、不读。
      */
-    fun readScreenText(): ScreenRead {
+    suspend fun readScreen(): ScreenRead {
         val svc = service ?: return ScreenRead.ServiceUnavailable
 
         val decision = gate.evaluate(gate.state.value.packageName)
@@ -83,17 +112,76 @@ class ScreenRecognitionController(
             .onFailure { Log.w(TAG, "读取节点树失败", it) }
             .getOrDefault(emptyList())
         val text = ScreenTextReader.render(blocks)
-        return if (text.isBlank()) {
+
+        // 两路都跑：子开关开即无条件取帧跑 OCR，与文本是否读到字无关（用户裁定 2026-10-24）。
+        val ocrLines: List<String>? =
+            if (settingsManager.isScreenOcrEnabled()) readOcrLines(svc) else null
+
+        val merged = composeMerged(text, ocrLines)
+        return if (merged == null) {
             Log.i(TAG, "识屏读取：屏幕无可用文字")
             ScreenRead.Empty
         } else {
-            Log.i(TAG, "识屏读取成功：${text.length} 字")
-            ScreenRead.Ok(text)
+            Log.i(TAG, "识屏读取成功：文本${text.length} 字 / OCR ${ocrLines?.size ?: 0} 行")
+            ScreenRead.Ok(merged)
+        }
+    }
+
+    /**
+     * 图像通道一次取字：截帧 → OCR → 返回识别行（可能为空）。引擎不可用/取帧失败/无字一律返回空表，
+     * 不抛——交回 [readScreen] 与文本段一起判空。取帧失败与"取到帧但屏上无字"都记日志区分。
+     */
+    private suspend fun readOcrLines(svc: ScreenRecognitionService): List<String> {
+        val engine = engineProvider()
+        if (engine == null) {
+            Log.i(TAG, "识屏(图像)：模型未导入或引擎不可用，跳过")
+            return emptyList()
+        }
+        val bmp = svc.captureScreenBitmap()
+        if (bmp == null) {
+            Log.i(TAG, "识屏(图像)：取帧失败/超时/受保护，跳过")
+            return emptyList()
+        }
+        return try {
+            val res = withContext(Dispatchers.Default) { engine.recognize(bmp) }
+            if (res.lines.isNotEmpty()) {
+                Log.i(TAG, "识屏(图像)读取成功：${res.lines.size} 行")
+            } else {
+                Log.i(TAG, if (res.hasText) "识屏(图像)：检到前景但识别无有效文字" else "识屏(图像)：屏上无字")
+            }
+            res.lines
+        } finally {
+            bmp.recycle()
         }
     }
 
     companion object {
         private const val TAG = "ScreenRecController"
+
+        /** 文本通道节标记。 */
+        private const val NODE_LABEL = "【无障碍节点文字】"
+
+        /** 图像通道节标记。 */
+        private const val OCR_LABEL = "【屏幕像素 OCR 文字】"
+
+        /**
+         * 把两路结果拼成互补的两节文本：文本段在前、OCR 段在后，**跨路不去重**（互补而非取舍），
+         * 用标记分开。某一路为空则省略其标记；两路皆空返回 null（调用方走 [ScreenRead.Empty]）。
+         */
+        fun composeMerged(text: String, ocrLines: List<String>?): String? {
+            val hasText = text.isNotBlank()
+            val hasOcr = ocrLines != null && ocrLines.isNotEmpty()
+            if (!hasText && !hasOcr) return null
+            return buildString {
+                if (hasText) {
+                    append(NODE_LABEL).append('\n').append(text)
+                }
+                if (hasOcr) {
+                    if (isNotEmpty()) append('\n')
+                    append(OCR_LABEL).append('\n').append(ocrLines.joinToString("\n"))
+                }
+            }
+        }
 
         /**
          * 把读到的屏幕文字组装成发给模型的用户消息。

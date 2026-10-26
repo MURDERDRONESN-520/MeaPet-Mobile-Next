@@ -275,7 +275,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // 是同一条（各建一条会让同一句话有两个 id，一次 resume 就并列成两条）
             val outbound = if (isScreenTrigger) {
                 val read = withContext(Dispatchers.Default) {
-                    container.screenRecognitionController.readScreenText()
+                    container.screenRecognitionController.readScreen()
                 }
                 when (read) {
                     is ScreenRead.Ok -> userMessage.copy(

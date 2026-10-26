@@ -2,7 +2,10 @@ package com.meapet.mobile.ui.screen.settings
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -40,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.meapet.mobile.screen.InstalledApp
+import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -97,6 +102,27 @@ internal fun ScreenRecognitionSection(
                 )
             }
         }
+    )
+
+    // 图像通道（OCR）——第二级隐私面：截屏像素 + 端侧识字，独立子开关、默认关。
+    Spacer(Modifier.height(12.dp))
+    SectionTitle("图像通道（OCR）")
+    OcrModelCard(state, viewModel)
+    Spacer(Modifier.height(8.dp))
+    val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
+    SettingsSwitchRow(
+        label = "启用图像通道（截取屏幕像素）",
+        description = when {
+            !ocrApiSupported -> "需 Android 11 及以上"
+            !ocrModelReady -> "需先从本地导入 OCR 模型"
+            state.screenOcrEnabled -> "已开启：文字读空时截取屏幕像素，仅在本地识字、不上传"
+            else -> "关闭中：只读窗口文字，绝不截屏"
+        },
+        checked = state.screenOcrEnabled && ocrApiSupported && ocrModelReady,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateScreenOcrEnabled(it) },
+        enabled = ocrApiSupported && ocrModelReady
     )
 
     // 周期自动档参数入口（真正触发在片 7）。
@@ -192,6 +218,78 @@ private fun ServiceStatusCard(enabled: Boolean, onOpenAccessibilitySettings: () 
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
                     Text("去系统设置启用")
+                }
+            }
+        }
+    }
+}
+
+/**
+ * OCR 模型导入状态卡（图像通道 PP-OCRv4）。
+ *
+ * 与语音模型卡同形，但**只有本地导入**一条路（不做下载、不打进 APK）：det/rec/dict 三件
+ * 由用户从本地 zip 导入。状态机 [PpOcrModelState]：未导入 / 导入中 / 已导入 / 错误。
+ */
+@Composable
+private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val pickZip = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importPpOcrModelZip(it) }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            when (val st = state.ppOcrModelState) {
+                is PpOcrModelState.Ready -> {
+                    Text("OCR 模型已导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "端侧识字模型就绪；截图仅在本地识别、不上传",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { viewModel.deletePpOcrModel() }) {
+                        Text("删除模型")
+                    }
+                }
+                is PpOcrModelState.Importing -> {
+                    Text("正在导入 OCR 模型…", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "正在解压资源包，请稍候",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+                is PpOcrModelState.Error -> {
+                    Text("导入失败", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        st.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    ) { Text("重新导入") }
+                }
+                is PpOcrModelState.NotImported -> {
+                    Text("OCR 模型未导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "端侧识字需 PP-OCRv4 模型（检测+识别+字典，约 15MB）。从本地 zip 导入，不下载、不打进应用。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    ) { Text("从本地导入") }
                 }
             }
         }

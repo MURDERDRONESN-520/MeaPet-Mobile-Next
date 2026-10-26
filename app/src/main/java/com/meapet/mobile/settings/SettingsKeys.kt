@@ -77,6 +77,12 @@ object SettingsKeys {
     const val SCREEN_RECOGNITION_INTERVAL_SEC = "screen_recognition_interval_sec"
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
+    /**
+     * 图像通道（OCR）子开关。默认关：即使识屏总开关开，也只读无障碍节点文字，
+     * **不截屏、不读像素**。亲手拨开才允许 `takeScreenshot` 取帧并端侧 PP-OCR 识别——
+     * 把「读窗口文字」与「截全屏像素」这两级隐私面分开 opt-in。仅 Android 11+ 生效。
+     */
+    const val SCREEN_OCR_ENABLED = "screen_ocr_enabled"
 
     /** 合理的默认值。 */
     object Defaults {
@@ -102,6 +108,8 @@ object SettingsKeys {
         const val SCREEN_RECOGNITION_ENABLED = false
         const val SCREEN_RECOGNITION_INTERVAL_SEC = 150
         const val SCREEN_RECOGNITION_JITTER_SEC = 5
+        // 图像通道（OCR）默认关：不截屏、不读像素，须另行明示开启。
+        const val SCREEN_OCR_ENABLED = false
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0

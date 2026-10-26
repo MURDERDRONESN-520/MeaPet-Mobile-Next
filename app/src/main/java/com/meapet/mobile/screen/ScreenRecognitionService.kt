@@ -1,9 +1,23 @@
 package com.meapet.mobile.screen
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Bitmap
+import android.hardware.HardwareBuffer
+import android.os.Build
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.meapet.mobile.app.MeaPetApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import kotlin.coroutines.resume
 
 /**
  * 识屏前台检测 + 读取宿主——无障碍服务。
@@ -12,9 +26,10 @@ import com.meapet.mobile.app.MeaPetApplication
  * - 监听 [AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED]，窗口状态事件自带前台包名，
  *   据此向 [ScreenRecognitionGate] 发布前台快照（黑名单闸据此裁读 / 不读）。
  * - 服务连接时把自身注册进 [ScreenRecognitionController]，供触发通路即时调用
- *   `rootInActiveWindow` 读取当前屏幕文字；解绑/销毁时注销。
- * - 配置已开 `canRetrieveWindowContent`（文本通道读节点），但**仍不申请 `canTakeScreenshot`**——
- *   取帧/像素属片 2b 的图像通道，隐私面继续后行。
+ *   `rootInActiveWindow` 读取当前屏幕文字、[takeScreenshot] 取整屏位图；解绑/销毁时注销。
+ * - 配置已开 `canRetrieveWindowContent`（文本通道读节点）与 `canTakeScreenshot`（图像通道取帧，片 2b）。
+ *   取帧属更大的隐私面（读像素），故受**独立子开关**约束——是否真取由 controller 按闸与子开关裁，
+ *   本服务只提供 `takeScreenshot` 这一能力入口（它是唯一能调用系统截图的宿主）。
  * - 事件里**不指定** `packageNames`（配置见 `res/xml/accessibility_screen_recognition.xml`）：
  *   黑名单要在"前台正是被排除的那个 App"时拦得住，就得能收到它的窗口事件；
  *   收到 ≠ 读取，是否读只由 [ScreenRecognitionGate] 裁。
@@ -31,6 +46,93 @@ class ScreenRecognitionService : AccessibilityService() {
 
     private val controller: ScreenRecognitionController?
         get() = (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController
+    /** 截图回调与 HardwareBuffer→位图转换都跑在这个后台线程上，避免占住主线程。懒建，服务销毁时收。 */
+    @Volatile
+    private var captureExecutorField: ExecutorService? = null
+
+    private fun captureExecutor(): ExecutorService =
+        captureExecutorField ?: synchronized(this) {
+            captureExecutorField ?: Executors.newSingleThreadExecutor().also { captureExecutorField = it }
+        }
+
+    /** 串行化取帧：个别 ROM 对 takeScreenshot 过频会限流报错，同一时刻只留一趟。 */
+    private val captureMutex = Mutex()
+
+    /**
+     * 截取整屏并返回**软件** ARGB_8888 位图（调用方负责 `recycle()`）。
+     *
+     * - 仅 API 30+（`takeScreenshot` 引入版本）；低版本返回 null，调用方据此跳过图像通道。
+     * - `ScreenshotResult` 的 `HardwareBuffer` 不能直接 `getPixels`，须 `wrapHardwareBuffer(...)`
+     *   再 `copy(ARGB_8888)` 落成可读写像素的软位图，随后 `close()` 掉硬件缓冲。
+     * - 带超时兜底（部分 ROM 不回调）与失败降级：任何异常/超时/受保护窗口一律返回 null，
+     *   不抛——识屏取帧失败绝不影响主流程。
+     * - **自窗排除**（片 2b 修订）：OCR 现无条件取整屏帧，`takeScreenshot` 会把自家常驻悬浮窗
+     *   （人物 GL 窗 / 气泡＝历史回复文字）拍进源图→被 OCR 误读成屏上文字，气泡更形成反馈回路污染。
+     *   故截屏前经 [controller] 上的 [SelfCaptureShield] 在**主线程**摘除/透明化自家浮层，留
+     *   [SETTLE_MS] 沉降等 SurfaceFlinger 拆层落到显示管线，再截；截完 `finally` 复原。
+     */
+    suspend fun captureScreenBitmap(): Bitmap? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val shield = controller?.captureShield
+        return try {
+            captureMutex.withLock {
+                var hidden = false
+                if (shield != null) {
+                    // 摘窗必须在添加这些窗的线程（同进程主 looper）上同步完成后，截屏前才有干净的一帧。
+                    withContext(Dispatchers.Main) { shield.onHide() }
+                    hidden = true
+                    delay(SETTLE_MS)
+                }
+                try {
+                    withTimeoutOrNull(CAPTURE_TIMEOUT_MS) {
+                        suspendCancellableCoroutine { cont ->
+                            takeScreenshot(
+                                DISPLAY_ID,
+                                captureExecutor(),
+                                object : AccessibilityService.TakeScreenshotCallback {
+                                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                                        cont.resume(toSoftwareBitmap(result))
+                                    }
+
+                                    override fun onFailure(errorCode: Int) {
+                                        Log.w(TAG, "takeScreenshot 失败 code=$errorCode")
+                                        cont.resume(null)
+                                    }
+                                }
+                            )
+                        }
+                    } ?: run {
+                        Log.w(TAG, "takeScreenshot 超时")
+                        null
+                    }
+                } finally {
+                    // 复原必须跑完：即便上层 scope 取消，也不能把气泡留在摘除态 / 人物留在透明。
+                    if (hidden) withContext(NonCancellable + Dispatchers.Main) { shield?.onRestore() }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "takeScreenshot 异常：${e.message}")
+            null
+        }
+    }
+
+    /** HardwareBuffer→可 `getPixels` 的 ARGB_8888 软位图；失败返回 null。 */
+    private fun toSoftwareBitmap(
+        result: AccessibilityService.ScreenshotResult
+    ): Bitmap? {
+        val hb: HardwareBuffer = result.hardwareBuffer ?: run {
+            Log.w(TAG, "takeScreenshot 返回空 hardwareBuffer")
+            return null
+        }
+        return try {
+            Bitmap.wrapHardwareBuffer(hb, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, true)
+        } catch (e: Throwable) {
+            Log.w(TAG, "HardwareBuffer→位图转换失败：${e.javaClass.simpleName}: ${e.message}")
+            null
+        } finally {
+            try { hb.close() } catch (_: Exception) {}
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -42,7 +144,7 @@ class ScreenRecognitionService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString()
         val decision = gate?.evaluate(packageName) ?: return
-        // 只发布前台快照供闸判定；真正的读取由触发通路经 controller.readScreenText 即时发起，
+        // 只发布前台快照供闸判定；真正的读取由触发通路经 controller.readScreen 即时发起，
         // 周期档自动读是片 7。放行分支留一条 debug，证明链路通。
         if (decision == GateDecision.ALLOWED) {
             Log.d(TAG, "闸放行（前台=$packageName），等待即时触发读取")
@@ -61,10 +163,42 @@ class ScreenRecognitionService : AccessibilityService() {
 
     override fun onDestroy() {
         controller?.detach(this)
+        captureExecutorField?.shutdownNow()
+        captureExecutorField = null
         super.onDestroy()
     }
 
     companion object {
         private const val TAG = "ScreenRecService"
+
+        /** 主屏。 */
+        private const val DISPLAY_ID = 0
+
+        /** takeScreenshot 回调超时上限：个别 ROM 不回调时避免永久挂起。 */
+        private const val CAPTURE_TIMEOUT_MS = 3000L
+
+        /**
+         * 摘窗后、真正截屏前的沉降等待：`removeViewImmediate`/透明化的拆层事务提交到 SurfaceFlinger
+         * 是异步的，需给它时间落到显示管线，否则截到的那一帧仍可能残留自家人物/气泡。60Hz 下一帧
+         * ~16ms，200ms 覆盖 ~12 帧（含连续渲染的 GL 透明帧），足够拆层生效；只在截屏前发生。
+         */
+        private const val SETTLE_MS = 200L
     }
+}
+
+/**
+ * 截屏自窗排除钩子：由悬浮窗宿主（[com.meapet.mobile.live2d.overlay.FloatingLive2dService]）实现并注册进
+ * [ScreenRecognitionController.captureShield]，取帧前后在**主线程**成对调用。
+ *
+ * 目的——OCR 会把自家常驻浮层拍进源图被误读成文字，须在 `takeScreenshot` 前把这些浮层从显示管线摘掉：
+ * - 承载文字的普通 View 浮层（气泡）→ 真摘 `removeViewImmediate`（置 INVISIBLE 不消解 surface layer、实测仍被拍进）；
+ * - 人物 GLSurfaceView → 走全透明而非摘窗：摘了会丢 EGL 上下文、复原触发整模型重载且闪白帧，
+ *   透明只让那一层出透明像素、透出底下真正页面，既排除自窗又不担重载代价。
+ */
+interface SelfCaptureShield {
+    /** 截屏前（主线程同步调用）：摘除/透明化自家浮层。 */
+    fun onHide()
+
+    /** 截屏后（主线程调用）：复原浮层。 */
+    fun onRestore()
 }
