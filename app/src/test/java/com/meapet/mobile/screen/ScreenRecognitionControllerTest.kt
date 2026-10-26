@@ -133,4 +133,49 @@ class ScreenRecognitionControllerTest {
         )
         assertEquals(slice2b, withNull)
     }
+
+    // ── resolveReadTarget（取窗修复：实测聚焦窗优先、快照兜底、自窗拒读）────────────
+
+    private val self = "com.meapet.mobile"
+
+    @Test
+    fun rootPresentNonSelf_isAuthoritativeTarget_evenIfSnapshotDiffers() {
+        // root 拿到的非空非自包名优先于快照——快照可能停在别处或已被污染，聚焦窗才是即将遍历的那棵树。
+        val r = ScreenRecognitionController.resolveReadTarget(snapshotPkg = "com.other", rootPkg = "tv.danmaku.bili", selfPkg = self)
+        assertEquals(TargetResolution.ReadTarget("tv.danmaku.bili"), r)
+    }
+
+    @Test
+    fun rootBlank_fallsBackToSnapshot_whenSnapshotNonSelf() {
+        // root 为 null（个别 ROM 取不到）→ 退回事件快照；快照非空非自 → 作目标。
+        val r = ScreenRecognitionController.resolveReadTarget(snapshotPkg = "tv.danmaku.bili", rootPkg = null, selfPkg = self)
+        assertEquals(TargetResolution.ReadTarget("tv.danmaku.bili"), r)
+    }
+
+    @Test
+    fun rootBlankString_fallsBackToSnapshot() {
+        // root 是空白串同样按「取不到」处理 → 走快照兜底。
+        val r = ScreenRecognitionController.resolveReadTarget(snapshotPkg = "com.foo", rootPkg = "   ", selfPkg = self)
+        assertEquals(TargetResolution.ReadTarget("com.foo"), r)
+    }
+
+    @Test
+    fun rootIsSelf_isRefused_evenIfSnapshotNonSelf() {
+        // 聚焦窗是自家 → 拒读（Self），不因快照是别的包就放行读自窗。
+        val r = ScreenRecognitionController.resolveReadTarget(snapshotPkg = "tv.danmaku.bili", rootPkg = self, selfPkg = self)
+        assertEquals(TargetResolution.Self, r)
+    }
+
+    @Test
+    fun rootBlankAndSnapshotIsSelf_isRefused() {
+        // root 取不到、快照被自包污染 → 解析结果仍是自家 → Self（隐私洞闭合的负路）。
+        val r = ScreenRecognitionController.resolveReadTarget(snapshotPkg = self, rootPkg = null, selfPkg = self)
+        assertEquals(TargetResolution.Self, r)
+    }
+
+    @Test
+    fun rootBlankAndSnapshotBlankOrNull_isUnknown() {
+        assertEquals(TargetResolution.Unknown, ScreenRecognitionController.resolveReadTarget(null, null, self))
+        assertEquals(TargetResolution.Unknown, ScreenRecognitionController.resolveReadTarget("", "  ", self))
+    }
 }

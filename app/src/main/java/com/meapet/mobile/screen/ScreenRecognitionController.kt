@@ -27,6 +27,9 @@ sealed interface ScreenRead {
     /** 没有有效前台包名。 */
     data object NoPackage : ScreenRead
 
+    /** 聚焦窗就是自家窗口（Activity/输入弹层在前台）——读自窗无意义、且会把自家界面文字送进模型，故不作识屏目标。 */
+    data object SelfWindow : ScreenRead
+
     /** 熄屏/锁屏——不支持识屏。 */
     data object NotInteractive : ScreenRead
 
@@ -35,6 +38,21 @@ sealed interface ScreenRead {
 
     /** 读了但屏幕上没抽到文字（纯图像界面且未开/无 OCR 等）。 */
     data object Empty : ScreenRead
+}
+
+/**
+ * 识屏读取目标解析结果——把「即将遍历的那棵树（root）的包名优先、事件快照兜底、命中自家窗即拒」
+ * 这套判据收成一个纯函数 [ScreenRecognitionController.resolveReadTarget] 的返回值，便于脱离 Android 单测。
+ */
+sealed interface TargetResolution {
+    /** 解析到非自家、可作识屏目标的包名。 */
+    data class ReadTarget(val pkg: String) : TargetResolution
+
+    /** 解析到自家窗口——拒读。 */
+    data object Self : TargetResolution
+
+    /** root 与快照都拿不到有效包名。 */
+    data object Unknown : TargetResolution
 }
 
 /**
@@ -57,8 +75,9 @@ sealed interface ScreenRead {
  * 服务在场性：文本通道需服务已连接并把自身 [attach] 进来（镜像 [com.meapet.mobile.live2d.Live2dDelegate]
  * 的进程级 hook）。图像通道同样经由这个服务实例（`takeScreenshot` 只有 AccessibilityService 能调）。
  *
- * 判定现场重算：用最近一次前台包名走 [ScreenRecognitionGate.evaluate]，避免总开关在事件之后被切换
- * 导致判定过期。
+ * 判定现场重算：读取目标以**实测聚焦窗**（`rootInActiveWindow` 的包名）为准、事件快照仅在 root 缺失时
+ * 兜底，解析到自家窗即拒读——见 [resolveReadTarget]。据此走 [ScreenRecognitionGate.evaluate]，既避免总
+ * 开关在事件之后被切换导致判定过期，也堵住「黑名单 App 躲自包污染快照后逃检」这一隐私洞。
  *
  * @param engineProvider 懒取 OCR 引擎（缺模型时为 null）；用函数注入避免包间反向依赖。
  * @param entryHealth 白名单条目失效计数（进程内存，跨调用共享；由 [com.meapet.mobile.app.AppContainer] 提供）。
@@ -97,18 +116,17 @@ class ScreenRecognitionController(
      * 读一次当前屏幕。挂起：文本通道同步遍历节点，图像通道会 `takeScreenshot`（带超时）并跑 OCR
      * （CPU 重，切到 [Dispatchers.Default]）。调用方在协程里跑即可（两条触发通路均已在
      * `withContext(Dispatchers.Default)` 内）。
-     * 顺序：服务在场 → 闸（现场重算）→ 熄屏 → 文本通道 →（子开关开则**无条件**）图像通道 → 两节合并。
+     * 顺序：服务在场 → 总开关（前置短路）→ 熄屏 → 取 root（一次）→ 解析读取目标（root 优先、快照兜底、
+     * 自窗拒读）→ 按目标走闸（现场重算）→ 文本通道 →（子开关开则**无条件**）图像通道 → 两节合并。
      * 任一前置不过即返回对应结果、不读。
      */
     suspend fun readScreen(): ScreenRead {
         val svc = service ?: return ScreenRead.ServiceUnavailable
 
-        val fgPkg = gate.state.value.packageName
-        when (gate.evaluate(fgPkg)) {
-            GateDecision.MASTER_OFF -> return ScreenRead.MasterOff.also { Log.i(TAG, "识屏被闸：总开关关") }
-            GateDecision.BLACKLISTED -> return ScreenRead.Blacklisted.also { Log.i(TAG, "识屏被闸：前台在黑名单") }
-            GateDecision.NO_PACKAGE -> return ScreenRead.NoPackage.also { Log.i(TAG, "识屏被闸：无前台包名") }
-            GateDecision.ALLOWED -> Unit
+        // 总开关前置短路：关着绝不取窗、绝不过节点（rootInActiveWindow 是跨进程调用，一并省掉）。
+        if (!settingsManager.isScreenRecognitionEnabled()) {
+            Log.i(TAG, "识屏被闸：总开关关")
+            return ScreenRead.MasterOff
         }
 
         if (!ScreenCaptureGuard.isInteractive(context)) {
@@ -116,8 +134,33 @@ class ScreenRecognitionController(
             return ScreenRead.NotInteractive
         }
 
-        // 文本通道与白名单判据信号同趟一次遍历（零额外成本）。
-        val signal = runCatching { ScreenTextReader.readSignalFromRoot(svc.rootInActiveWindow) }
+        // 读取目标以「实测聚焦窗」为准：rootInActiveWindow 返回持有输入焦点的活动窗，其包名正是即将
+        // 遍历的那棵树；事件快照仅在 root 缺失时兜底。解析到自家窗即拒读——既无意义、又防把自家界面
+        // 文字送进模型，并堵住「黑名单 App 躲在我们浮层后、借被自包污染的快照逃过闸」这一隐私洞。
+        val root = svc.rootInActiveWindow
+        val rootPkg = root?.packageName?.toString()
+        val fgPkg = when (val r = resolveReadTarget(gate.state.value.packageName, rootPkg, context.packageName)) {
+            TargetResolution.Unknown -> {
+                Log.i(TAG, "识屏被闸：无前台包名")
+                return ScreenRead.NoPackage
+            }
+            TargetResolution.Self -> {
+                Log.i(TAG, "识屏被闸：聚焦窗是自家窗口，不作为识屏目标")
+                return ScreenRead.SelfWindow
+            }
+            is TargetResolution.ReadTarget -> r.pkg
+        }
+
+        // 权威目标现场重算闸判（顺带把快照刷新成真正的前台包名，设置页显示随之对齐）。
+        when (gate.evaluate(fgPkg)) {
+            GateDecision.MASTER_OFF -> return ScreenRead.MasterOff.also { Log.i(TAG, "识屏被闸：总开关关") }
+            GateDecision.BLACKLISTED -> return ScreenRead.Blacklisted.also { Log.i(TAG, "识屏被闸：前台在黑名单") }
+            GateDecision.NO_PACKAGE -> return ScreenRead.NoPackage.also { Log.i(TAG, "识屏被闸：无前台包名") }
+            GateDecision.ALLOWED -> Unit
+        }
+
+        // 文本通道与白名单判据信号同趟一次遍历（复用已取的 root，零额外成本）。
+        val signal = runCatching { ScreenTextReader.readSignalFromRoot(root) }
             .onFailure { Log.w(TAG, "读取节点树失败", it) }
             .getOrDefault(EMPTY_SIGNAL)
         val text = ScreenTextReader.render(signal.texts)
@@ -141,7 +184,7 @@ class ScreenRecognitionController(
         } else {
             " 命中候选=$worthy ids=${signal.resourceIds.size}"
         }
-        Log.i(TAG, "识屏白名单路由 pkg=${fgPkg ?: "-"}$hitDetail")
+        Log.i(TAG, "识屏白名单路由 pkg=$fgPkg$hitDetail")
         // 字形匹配钩：entry?.channelClass==NON_SYSTEM_FONT 时该跳过③的字形匹配那一步（本片未建，no-op）。
 
         // 两路都跑：子开关开即无条件取帧跑 OCR，与文本是否读到字无关（用户裁定 2026-10-24）。
@@ -224,6 +267,21 @@ class ScreenRecognitionController(
 
         /** 节点树读取失败时的空信号（各通道皆空 → 走 Empty，绝不抛）。 */
         private val EMPTY_SIGNAL = ScreenNodeSignal(emptyList(), emptySet(), emptyList())
+
+        /**
+         * 解析这一次识屏到底该读哪个窗——把「root 实测包名优先、事件快照兜底、命中自家窗即拒」做成
+         * 纯函数（无 Android 依赖，可 JVM 单测）。root 与快照皆空 ⇒ [TargetResolution.Unknown]；解析结果
+         * 等于自家包名 ⇒ [TargetResolution.Self]（拒读，防把自家界面当屏内容、防自包污染快照令黑名单逃检）；
+         * 否则 ⇒ [TargetResolution.ReadTarget]。root 空但快照有效时退回快照，保证个别 ROM 取不到包名也不炸。
+         */
+        fun resolveReadTarget(snapshotPkg: String?, rootPkg: String?, selfPkg: String): TargetResolution {
+            val resolved = rootPkg?.takeIf { !it.isNullOrBlank() } ?: snapshotPkg?.takeIf { !it.isNullOrBlank() }
+            return when {
+                resolved == null -> TargetResolution.Unknown
+                resolved == selfPkg -> TargetResolution.Self
+                else -> TargetResolution.ReadTarget(resolved)
+            }
+        }
 
         /**
          * 把各路结果拼成互补的节：场景说明（若有）在最前、其次文本段、最后 OCR 段，**跨路不去重**

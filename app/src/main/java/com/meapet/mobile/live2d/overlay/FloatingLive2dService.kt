@@ -419,7 +419,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /**
      * 双击菜单「识屏」：即时读一次当前前台屏幕文字，读到就并入一条消息发出并回应。
      *
-     * 读不到（黑名单 / 熄屏 / 未连接 / 空屏）给一句简短气泡提示——显式触发须有反馈，
+     * 读不到（黑名单 / 熄屏 / 未连接 / 聚焦窗是自家 / 空屏）给一句简短气泡提示——显式触发须有反馈，
      * 不像周期档那样静默。读取在 Default 线程跑（节点遍历不占主线程）。
      */
     private fun triggerScreenRecognitionFromOverlay() {
@@ -434,6 +434,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 )
                 ScreenRead.MasterOff -> bubbleWindow?.addBubble("识屏总开关还没打开")
                 ScreenRead.Blacklisted -> bubbleWindow?.addBubble("这个应用在黑名单里，不看")
+                ScreenRead.SelfWindow -> bubbleWindow?.addBubble("请先切到要看的应用，再让我识屏")
                 ScreenRead.NotInteractive -> bubbleWindow?.addBubble("屏幕熄灭时不支持识屏")
                 ScreenRead.ServiceUnavailable -> bubbleWindow?.addBubble("识屏服务未连接，去系统无障碍里启用")
                 ScreenRead.NoPackage, ScreenRead.Empty -> bubbleWindow?.addBubble("没读到屏幕上的文字")

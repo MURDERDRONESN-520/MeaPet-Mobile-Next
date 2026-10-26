@@ -24,7 +24,8 @@ import kotlin.coroutines.resume
  *
  * ## 职责（片 2a）
  * - 监听 [AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED]，窗口状态事件自带前台包名，
- *   据此向 [ScreenRecognitionGate] 发布前台快照（黑名单闸据此裁读 / 不读）。
+ *   据此向 [ScreenRecognitionGate] 发布前台快照（黑名单闸据此裁读 / 不读）。**自家窗事件不发布**——
+ *   否则 Activity/弹层抢焦会把「当前前台」污染成本包，令黑名单 App 躲浮层后逃检。
  * - 服务连接时把自身注册进 [ScreenRecognitionController]，供触发通路即时调用
  *   `rootInActiveWindow` 读取当前屏幕文字、[takeScreenshot] 取整屏位图；解绑/销毁时注销。
  * - 配置已开 `canRetrieveWindowContent`（文本通道读节点）与 `canTakeScreenshot`（图像通道取帧，片 2b）。
@@ -142,12 +143,15 @@ class ScreenRecognitionService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val packageName = event.packageName?.toString()
-        val decision = gate?.evaluate(packageName) ?: return
+        val eventPkg = event.packageName?.toString()
+        // 自家 Activity/输入弹层抢焦同样发 WINDOW_STATE_CHANGED——若让它写进快照会把「当前前台」污染成
+        // com.meapet.mobile，令黑名单里的 App 躲在我们浮层后借这帧快照逃过闸。自包事件直接吞掉、不发布。
+        if (eventPkg == packageName) return
+        val decision = gate?.evaluate(eventPkg) ?: return
         // 只发布前台快照供闸判定；真正的读取由触发通路经 controller.readScreen 即时发起，
         // 周期档自动读是片 7。放行分支留一条 debug，证明链路通。
         if (decision == GateDecision.ALLOWED) {
-            Log.d(TAG, "闸放行（前台=$packageName），等待即时触发读取")
+            Log.d(TAG, "闸放行（前台=$eventPkg），等待即时触发读取")
         }
     }
 
