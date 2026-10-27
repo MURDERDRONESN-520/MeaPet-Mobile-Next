@@ -12,6 +12,16 @@
       取帧只在「图像通道（OCR）」子开关开、且文本通道读空时发起（默认关，见设置页）；
       总开关关 / 黑名单 App 前台 / 熄屏一律不截帧；截图不上传、OCR 仅在本地，结果只进本地会话。
       takeScreenshot 是 API 30 引入，低版本运行期直接跳过取帧（minSdk=26）。
+    - flagReportViewIds（片 3 真机回填）——不开则 AccessibilityNodeInfo.getViewIdResourceName()
+      对所有节点一律返回 null（平台级行为、非厂商特有），白名单 resource-id 判据会永远 ids=0、
+      退灰带。真机读数：同一 B站评论区，uiautomator dump 84 个 resource-id，本服务遍历 116 节点
+      得 ids=0、而 texts/descs 正常——即此缺省所致。它只影响「节点自报的控件 id」，
+      不扩内容面（可读内容仍由 canRetrieveWindowContent 决定）。
+    - flagIncludeNotImportantViews（片 3 真机回填第二处）——默认剪枝会剔除标了「对无障碍不重要」
+      的节点，通用容器布局（SwipeRefreshLayout / FrameLayout 包裹层）整片不见：真机同一页
+      uiautomator 139 节点 / 76 id，本服务只 109 / 52，白名单 5 条判据只剩 `cmt3_recycler` 命中
+      （hit=1 < minHit=2 → 退灰带）。开它后采集面与取证工具（uiautomator）一致，
+      「用 dump 取证、按 dump 写判据」这条流程才成立。不扩窗口面：仍只是聚焦窗那一棵树的节点。
     - 不设 packageNames——留空即监听所有前台，黑名单要能在被排除 App 到前台时收到事件
       （收到 ≠ 读取，是否读只由总开关 + 黑名单闸裁）。
     不伪装 isAccessibilityTool（本节点不含该属性）。
@@ -19,7 +29,7 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagDefault"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:description="@string/screen_rec_accessibility_description"

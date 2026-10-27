@@ -28,7 +28,9 @@ import kotlin.coroutines.resume
  *   否则 Activity/弹层抢焦会把「当前前台」污染成本包，令黑名单 App 躲浮层后逃检。
  * - 服务连接时把自身注册进 [ScreenRecognitionController]，供触发通路即时调用
  *   `rootInActiveWindow` 读取当前屏幕文字、[takeScreenshot] 取整屏位图；解绑/销毁时注销。
- * - 配置已开 `canRetrieveWindowContent`（文本通道读节点）与 `canTakeScreenshot`（图像通道取帧，片 2b）。
+ * - 配置已开 `canRetrieveWindowContent`（文本通道读节点）、`canTakeScreenshot`（图像通道取帧，片 2b）
+ *   与 `flagReportViewIds`／`flagIncludeNotImportantViews`（节点自报 resource-id、且不剪掉通用容器布局，
+ *   白名单判据的前提：前者不开则 `getViewIdResourceName()` 一律返 null，后者不开则包裹层整片不见）。
  *   取帧属更大的隐私面（读像素），故受**独立子开关**约束——是否真取由 controller 按闸与子开关裁，
  *   本服务只提供 `takeScreenshot` 这一能力入口（它是唯一能调用系统截图的宿主）。
  * - 事件里**不指定** `packageNames`（配置见 `res/xml/accessibility_screen_recognition.xml`）：
