@@ -104,6 +104,17 @@ object SettingsKeys {
      * 不再逐次试探云端，直到用户改配置/重新检测/重开开关把计数清零。
      */
     const val SCREEN_VISION_FAIL_COUNT = "screen_vision_fail_count"
+    /**
+     * 用单独的识图模型（片 6′ 同构两模型支）——**只看这个勾选**，不看 [SCREEN_VISION_MODEL] 是否非空：
+     * 输入框里留着一个旧模型名不该悄悄把流程切到云端。
+     */
+    const val SCREEN_VISION_TWO_MODEL = "screen_vision_two_model"
+    /**
+     * 本地识图子开关（片 6）——端侧 SmolVLM2 给"这一屏长什么样"补一句描述。
+     * 与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
+     * 与 OCR 子开关同样分档：读字归 OCR，读画面归它。
+     */
+    const val SCREEN_LOCAL_VISION_ENABLED = "screen_local_vision_enabled"
 
     /** 合理的默认值。 */
     object Defaults {
@@ -136,6 +147,8 @@ object SettingsKeys {
         const val SCREEN_VISION_CHAT_MODEL = false
         const val SCREEN_VISION_MODEL = ""
         const val SCREEN_VISION_FAIL_COUNT = 0
+        const val SCREEN_LOCAL_VISION_ENABLED = false
+        const val SCREEN_VISION_TWO_MODEL = false
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0

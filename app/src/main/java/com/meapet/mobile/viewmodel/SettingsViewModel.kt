@@ -17,6 +17,8 @@ import com.meapet.mobile.screen.VisionProbe
 import com.meapet.mobile.screen.VisionProbeOutcome
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.screen.vision.SmolVlmModelManager
+import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.update.UpdateCheckResult
 import com.meapet.mobile.update.UpdateChecker
 import kotlinx.coroutines.CancellationException
@@ -108,6 +110,12 @@ data class SettingsUiState(
     val visionProbeRunning: Boolean = false,
     /** 探测结果提示（一次一句话，下次探测前清空）。 */
     val visionProbeMessage: String? = null,
+    /** 勾选「用单独的识图模型」（两模型支的唯一开关）。 */
+    val screenVisionTwoModel: Boolean = SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL,
+    /** 本地识图子开关（端侧 SmolVLM2；默认关）。 */
+    val screenLocalVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
+    /** 本地识图模型导入状态。 */
+    val smolVlmModelState: SmolVlmModelState = SmolVlmModelState.NotImported,
 )
 open class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -115,6 +123,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private val settingsManager: SettingsManager = container.settingsManager
     private val ttsModelManager: TtsModelManager = container.ttsModelManager
     private val ppOcrModelManager: PpOcrModelManager = container.ppOcrModelManager
+    private val smolVlmModelManager: SmolVlmModelManager = container.smolVlmModelManager
     private val updateChecker: UpdateChecker = container.updateChecker
 
     /** 前台包名 + 闸判定的实时快照，供识屏页展示"链路是否通"。 */
@@ -173,7 +182,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenVisionEnabled = settingsManager.isScreenVisionEnabled(),
             screenVisionChatModel = settingsManager.isScreenVisionChatModel(),
             screenVisionModel = settingsManager.getScreenVisionModel(),
-            screenVisionFailCount = settingsManager.getScreenVisionFailCount()
+            screenVisionFailCount = settingsManager.getScreenVisionFailCount(),
+            screenVisionTwoModel = settingsManager.isScreenVisionTwoModel(),
+            screenLocalVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
+            smolVlmModelState = smolVlmModelManager.state.value
         )
     }
 
@@ -222,6 +234,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenVisionChatModelFlow) { s, e -> s.copy(screenVisionChatModel = e) }
         subscribe(settingsManager.screenVisionModelFlow) { s, v -> s.copy(screenVisionModel = v) }
         subscribe(settingsManager.screenVisionFailCountFlow) { s, n -> s.copy(screenVisionFailCount = n) }
+        subscribe(settingsManager.screenVisionTwoModelFlow) { s, e -> s.copy(screenVisionTwoModel = e) }
+        subscribe(settingsManager.screenLocalVisionEnabledFlow) { s, e -> s.copy(screenLocalVisionEnabled = e) }
+        subscribe(smolVlmModelManager.state) { s, st -> s.copy(smolVlmModelState = st) }
 
         // 隐私授权状态（响应式订阅：同意/撤销后 UI 即时反映）
         subscribe(privacyAgreedFlow()) { s, agreed ->
@@ -470,6 +485,31 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 云端识图模型名（同构两模型支）。 */
     fun updateScreenVisionModel(model: String) {
         viewModelScope.launch { settingsManager.setScreenVisionModel(model) }
+    }
+
+    /** 勾选「用单独的识图模型」——两模型支只认这个勾选，不看输入框是否留有名。 */
+    fun updateScreenVisionTwoModel(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenVisionTwoModel(enabled) }
+    }
+
+    /** 本地识图子开关（端侧 SmolVLM2 给画面补一句描述）。 */
+    fun updateScreenLocalVisionEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenLocalVisionEnabled(enabled) }
+    }
+
+    /** 从本地 zip 导入 SmolVLM2 三件套 + 词表；导入前释放旧引擎。 */
+    fun importSmolVlmModelZip(uri: android.net.Uri) {
+        viewModelScope.launch {
+            container.releaseSmolVlmEngine()
+            smolVlmModelManager.importFromZip(uri)
+        }
+    }
+
+    fun deleteSmolVlmModel() {
+        viewModelScope.launch {
+            container.releaseSmolVlmEngine()
+            smolVlmModelManager.deleteModel()
+        }
     }
 
     /**

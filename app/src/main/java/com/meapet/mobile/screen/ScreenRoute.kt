@@ -27,18 +27,20 @@ const val SCREEN_VISION_MAX_FAILURES = 3
  * - [visionEnabled] 为假 ⇒ [ScreenRoute.OFF]（不整屏直发；读不读屏仍由总开关/黑名单/熄屏闸决定）
  * - 累计失败 ≥ [SCREEN_VISION_MAX_FAILURES] ⇒ [ScreenRoute.LOCAL]（熔断，直到用户改配置清零）
  * - [chatVisionSupports] 为真 ⇒ [ScreenRoute.CLOUD_UNIMODAL]（①② 互斥，单模型优先）
- * - [visionModel] 非空白 ⇒ [ScreenRoute.CLOUD_TWO_MODEL]
+ * - 勾了「用单独的识图模型」且 [visionModel] 非空白 ⇒ [ScreenRoute.CLOUD_TWO_MODEL]
  * - 否则 ⇒ [ScreenRoute.LOCAL]（启用了识图却没有可用云端档）
  */
 fun resolveScreenRoute(
     visionEnabled: Boolean,
     chatVisionSupports: Boolean,
+    twoModelEnabled: Boolean,
     visionModel: String?,
     failureCount: Int,
 ): ScreenRoute {
     if (!visionEnabled) return ScreenRoute.OFF
     if (failureCount >= SCREEN_VISION_MAX_FAILURES) return ScreenRoute.LOCAL
     if (chatVisionSupports) return ScreenRoute.CLOUD_UNIMODAL
-    if (!visionModel.isNullOrBlank()) return ScreenRoute.CLOUD_TWO_MODEL
+    // 只听勾选：输入框里留着的旧模型名不该把流程悄悄切到云端。
+    if (twoModelEnabled && !visionModel.isNullOrBlank()) return ScreenRoute.CLOUD_TWO_MODEL
     return ScreenRoute.LOCAL
 }

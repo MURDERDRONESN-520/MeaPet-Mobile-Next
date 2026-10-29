@@ -17,6 +17,8 @@ import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemoryService
 import com.meapet.mobile.screen.ScreenAskFlow
+import com.meapet.mobile.screen.vision.SmolVlmEngine
+import com.meapet.mobile.screen.vision.SmolVlmModelManager
 import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.ScreenRecognitionGate
 import com.meapet.mobile.screen.ocr.PpOcrEngine
@@ -168,7 +170,11 @@ class AppContainer(
      * [com.meapet.mobile.screen.ScreenRecognitionService] 在连接时自行注册。
      */
     val screenRecognitionController: ScreenRecognitionController by lazy {
-        ScreenRecognitionController(context, screenRecognitionGate, settingsManager, entryHealth) { ppOcrEngine }
+        ScreenRecognitionController(
+            context, screenRecognitionGate, settingsManager, entryHealth,
+            engineProvider = { ppOcrEngine },
+            visionProvider = { smolVlmEngine },
+        )
     }
 
     /** 白名单条目失效计数（进程内存，跨调用共享；重启自然清零）。 */
@@ -205,6 +211,35 @@ class AppContainer(
                 }.onFailure { Log.w(TAG, "OCR 引擎构建失败", it) }.getOrNull()?.also { _ppOcrEngine = it }
             }
         }
+
+    /** 本地识图模型（SmolVLM2 三件套 + 词表）的本地导入与状态（不打进 APK、不下载）。 */
+    val smolVlmModelManager: SmolVlmModelManager by lazy {
+        SmolVlmModelManager(context)
+    }
+
+    private val smolVlmLock = Any()
+
+    @Volatile
+    private var _smolVlmEngine: SmolVlmEngine? = null
+
+    /** 端侧识图引擎：四件齐备时懒建（首次识别才读权重）；缺模型返回 null，调用方据此跳过。 */
+    val smolVlmEngine: SmolVlmEngine?
+        get() {
+            if (!smolVlmModelManager.isModelReady()) return null
+            return _smolVlmEngine ?: synchronized(smolVlmLock) {
+                _smolVlmEngine ?: runCatching {
+                    SmolVlmEngine(smolVlmModelManager)
+                }.onFailure { Log.w(TAG, "识图引擎构建失败", it) }.getOrNull()?.also { _smolVlmEngine = it }
+            }
+        }
+
+    /** 重新导入/删除模型前释放旧引擎。 */
+    fun releaseSmolVlmEngine() {
+        synchronized(smolVlmLock) {
+            _smolVlmEngine?.close()
+            _smolVlmEngine = null
+        }
+    }
 
     /** 重新导入模型前释放旧引擎（session/native 内存），下次访问按新模型重建。 */
     fun releaseOcrEngine() {

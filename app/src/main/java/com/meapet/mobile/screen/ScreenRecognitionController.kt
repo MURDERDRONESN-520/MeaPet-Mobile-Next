@@ -9,6 +9,7 @@ import com.meapet.mobile.screen.whitelist.EntryHealth
 import com.meapet.mobile.screen.whitelist.RoiRect
 import com.meapet.mobile.screen.whitelist.ScreenWhitelist
 import com.meapet.mobile.screen.whitelist.WhitelistEntry
+import com.meapet.mobile.screen.vision.SmolVlmEngine
 import com.meapet.mobile.screen.whitelist.WhitelistMatch
 import com.meapet.mobile.settings.SettingsManager
 import kotlin.math.roundToInt
@@ -99,6 +100,8 @@ class ScreenRecognitionController(
     private val settingsManager: SettingsManager,
     private val entryHealth: EntryHealth,
     private val engineProvider: () -> PpOcrEngine?,
+    /** 本地识图引擎（端侧 SmolVLM2）；模型未导入时为 null。 */
+    private val visionProvider: () -> SmolVlmEngine? = { null },
 ) {
 
     @Volatile
@@ -148,12 +151,16 @@ class ScreenRecognitionController(
         val ocrLines: List<String>? =
             if (settingsManager.isScreenOcrEnabled()) readOcrLines(pre.svc, entry?.roi) else null
 
-        val merged = composeMerged(text, ocrLines, entry?.scenePrompt)
+        val visionDesc = if (settingsManager.isScreenLocalVisionEnabled()) {
+            readLocalVision(pre.svc)
+        } else null
+
+        val merged = composeMerged(text, ocrLines, entry?.scenePrompt, visionDesc)
         return if (merged == null) {
             Log.i(TAG, "识屏读取：屏幕无可用文字")
             ScreenRead.Empty
         } else {
-            Log.i(TAG, "识屏读取成功：文本${text.length} 字 / OCR ${ocrLines?.size ?: 0} 行")
+            Log.i(TAG, "识屏读取成功：文本${text.length} 字 / OCR ${ocrLines?.size ?: 0} 行 / 识图 ${visionDesc?.length ?: 0} 字")
             ScreenRead.Ok(merged)
         }
     }
@@ -199,6 +206,7 @@ class ScreenRecognitionController(
     fun currentRoute(): ScreenRoute = resolveScreenRoute(
         visionEnabled = settingsManager.isScreenVisionEnabled(),
         chatVisionSupports = settingsManager.isScreenVisionChatModel(),
+        twoModelEnabled = settingsManager.isScreenVisionTwoModel(),
         visionModel = settingsManager.getScreenVisionModel(),
         failureCount = settingsManager.getScreenVisionFailCount(),
     )
@@ -334,6 +342,38 @@ class ScreenRecognitionController(
     }
 
     /**
+     * 本地识图（片 6）：端侧 SmolVLM2 给整屏画面补一句描述。
+     *
+     * **不裁白名单 ROI**——那个 ROI 标的是正文文字区，裁掉就看不见画面本身了。
+     * 模型未导入/推理失败都**如实返回一句话**（提案已裁「必须明说、不许无声降级」），
+     * 由 [composeMerged] 把它作为一节附在最后。
+     */
+    private suspend fun readLocalVision(svc: ScreenRecognitionService): String? {
+        val engine = visionProvider()
+        if (engine == null) {
+            Log.i(TAG, "识屏(本地识图)：模型未导入")
+            return "本地识图模型未导入——这一屏只读到了文字，没看懂画面。"
+        }
+        val src = svc.captureScreenBitmap()
+        if (src == null) {
+            Log.i(TAG, "识屏(本地识图)：取帧失败")
+            return "这一屏没取到画面，只读到了文字。"
+        }
+        return try {
+            val desc = withContext(Dispatchers.Default) { engine.describe(src) }
+            if (desc.isNullOrBlank()) {
+                Log.i(TAG, "识屏(本地识图)：未产出描述")
+                "本地识图没读懂这一屏，只读到了文字。"
+            } else {
+                Log.i(TAG, "识屏(本地识图)读取成功：${desc.length} 字")
+                desc
+            }
+        } finally {
+            src.recycle()
+        }
+    }
+
+    /**
      * 命中条目的比例 ROI 裁帧（隐私正向、省算力）。无 ROI / 退化 / 等于整帧 → 原样返回 [src]
      * （调用方用 `bmp !== src` 判断要不要额外 recycle）；越界坐标被夹进图像范围，裁不出则退回整帧。
      */
@@ -363,6 +403,9 @@ class ScreenRecognitionController(
         /** 白名单场景说明节标记（片 3 预置物）。 */
         private const val SCENE_LABEL = "【场景说明（预置）】"
 
+        /** 本地识图描述节标记（片 6）。 */
+        private const val VISION_LABEL = "【画面描述（本地识图）】"
+
         /** 节点树读取失败时的空信号（各通道皆空 → 走 Empty，绝不抛）。 */
         private val EMPTY_SIGNAL = ScreenNodeSignal(emptyList(), emptySet(), emptyList())
 
@@ -386,11 +429,17 @@ class ScreenRecognitionController(
          * （互补而非取舍），各用标记分开。某一路为空则省略其标记；皆空返回 null（调用方走 [ScreenRead.Empty]）。
          * [sceneNote] 为 null/空白时输出与片 2b 逐字节一致（回归钉）。
          */
-        fun composeMerged(text: String, ocrLines: List<String>?, sceneNote: String? = null): String? {
+        fun composeMerged(
+            text: String,
+            ocrLines: List<String>?,
+            sceneNote: String? = null,
+            visionDesc: String? = null,
+        ): String? {
             val hasScene = !sceneNote.isNullOrBlank()
             val hasText = text.isNotBlank()
             val hasOcr = ocrLines != null && ocrLines.isNotEmpty()
-            if (!hasScene && !hasText && !hasOcr) return null
+            val hasVision = !visionDesc.isNullOrBlank()
+            if (!hasScene && !hasText && !hasOcr && !hasVision) return null
             return buildString {
                 if (hasScene) {
                     append(SCENE_LABEL).append('\n').append(sceneNote)
@@ -402,6 +451,10 @@ class ScreenRecognitionController(
                 if (hasOcr) {
                     if (isNotEmpty()) append('\n')
                     append(OCR_LABEL).append('\n').append(ocrLines.joinToString("\n"))
+                }
+                if (hasVision) {
+                    if (isNotEmpty()) append('\n')
+                    append(VISION_LABEL).append('\n').append(visionDesc)
                 }
             }
         }

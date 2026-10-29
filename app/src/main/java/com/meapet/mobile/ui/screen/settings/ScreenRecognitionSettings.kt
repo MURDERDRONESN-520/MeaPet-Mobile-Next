@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.meapet.mobile.screen.InstalledApp
 import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
+import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -152,6 +153,15 @@ internal fun ScreenRecognitionSection(
             onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
         )
         Spacer(Modifier.height(8.dp))
+        SettingsSwitchRow(
+            label = "用单独的识图模型",
+            description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
+            checked = state.screenVisionTwoModel,
+            darkTheme = darkTheme,
+            onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
+            enabled = !state.screenVisionChatModel
+        )
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = local.visionModel,
             onValueChange = { local.visionModel = it },
@@ -161,7 +171,7 @@ internal fun ScreenRecognitionSection(
                 .fillMaxWidth()
                 .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
             singleLine = true,
-            enabled = !state.screenVisionChatModel
+            enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
         )
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
@@ -189,6 +199,25 @@ internal fun ScreenRecognitionSection(
             )
         }
     }
+
+    // ── 本地识图（片 6）：端侧 SmolVLM2 给画面补一句描述 ──
+    Spacer(Modifier.height(12.dp))
+    SectionTitle("本地识图（端侧）")
+    SmolVlmModelCard(state, viewModel)
+    Spacer(Modifier.height(8.dp))
+    val visionModelReady = state.smolVlmModelState is SmolVlmModelState.Ready
+    SettingsSwitchRow(
+        label = "启用本地识图",
+        description = when {
+            !visionModelReady -> "需先从本地导入识图模型"
+            state.screenLocalVisionEnabled -> "已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）"
+            else -> "关闭中：只读文字，不看画面"
+        },
+        checked = state.screenLocalVisionEnabled && visionModelReady,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateScreenLocalVisionEnabled(it) },
+        enabled = visionModelReady
+    )
 
     // 周期自动档参数入口（真正触发在片 7）。
     Spacer(Modifier.height(12.dp))
@@ -251,6 +280,69 @@ internal fun ScreenRecognitionSection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 本地识图模型卡（SmolVLM2 三件套 + 词表，约 262MB）。
+ * 与 OCR 卡同形：**只有本地导入**一条路，不下载、不打进 APK。
+ */
+@Composable
+private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val pickZip = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importSmolVlmModelZip(it) }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            when (val st = state.smolVlmModelState) {
+                is SmolVlmModelState.Ready -> {
+                    Text("识图模型已导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "端侧看图模型就绪；画面只在本机推理、不上传",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { viewModel.deleteSmolVlmModel() }) { Text("删除模型") }
+                }
+                is SmolVlmModelState.Importing -> {
+                    Text("正在导入识图模型…", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "三件套约 262MB，解压需要一点时间",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+                is SmolVlmModelState.Error -> {
+                    Text("导入失败", style = MaterialTheme.typography.bodyLarge)
+                    Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    ) { Text("重新导入") }
+                }
+                is SmolVlmModelState.NotImported -> {
+                    Text("识图模型未导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "端侧看图需 SmolVLM2-256M（视觉编码器/解码器/词嵌入/词表，约 262MB）。从本地 zip 导入，不下载。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    ) { Text("从本地导入") }
+                }
             }
         }
     }

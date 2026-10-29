@@ -92,6 +92,8 @@ class SettingsManager(context: Context) {
     private val KEY_SCREEN_VISION_CHAT_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_CHAT_MODEL)
     private val KEY_SCREEN_VISION_MODEL = stringPreferencesKey(SettingsKeys.SCREEN_VISION_MODEL)
     private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
+    private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
+    private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
 
     // ── Flows (响应式订阅) ────────────────────────────
 
@@ -250,6 +252,16 @@ class SettingsManager(context: Context) {
         prefs[KEY_SCREEN_VISION_FAIL_COUNT] ?: SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT
     }
 
+    /** 「用单独的识图模型」勾选流（默认关）。 */
+    val screenVisionTwoModelFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
+    }
+
+    /** 本地识图（端侧 SmolVLM2）子开关流（默认关）。 */
+    val screenLocalVisionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
+    }
+
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
     // 读取内存快照，正常路径无磁盘 IO；快照未就绪时短暂 runBlocking 读一次兜底
 
@@ -346,6 +358,14 @@ class SettingsManager(context: Context) {
     /** 云端识图累计失败次数。 */
     fun getScreenVisionFailCount(): Int =
         currentPrefs()[KEY_SCREEN_VISION_FAIL_COUNT] ?: SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT
+
+    /** 是否勾选「用单独的识图模型」（两模型支的唯一开关）。 */
+    fun isScreenVisionTwoModel(): Boolean =
+        currentPrefs()[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
+
+    /** 本地识图子开关（端侧 SmolVLM2 出画面描述；默认关）。 */
+    fun isScreenLocalVisionEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
 
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
@@ -517,6 +537,18 @@ class SettingsManager(context: Context) {
             prefs[KEY_SCREEN_VISION_FAIL_COUNT] = next
         }
         return next
+    }
+
+    /** 勾选/取消「用单独的识图模型」；切换即清零失败计数。 */
+    suspend fun setScreenVisionTwoModel(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_VISION_TWO_MODEL] = enabled
+            prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
+        }
+    }
+
+    suspend fun setScreenLocalVisionEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] = enabled }
     }
 
     /** 云端识图成功一次：清零累计失败。 */
