@@ -83,6 +83,27 @@ object SettingsKeys {
      * 把「读窗口文字」与「截全屏像素」这两级隐私面分开 opt-in。仅 Android 11+ 生效。
      */
     const val SCREEN_OCR_ENABLED = "screen_ocr_enabled"
+    /**
+     * 启用识图（片 6′）——第三级隐私面：把**整屏画面**作为图片发给用户配置的 API 由模型直接看。
+     * 与图像通道（OCR）不同，像素**离开设备**；故独立 opt-in、默认关，且只在用户主动触发时发生。
+     * 开启后按「三个配置事实」四态路由到云端分支或本地分支，见 `ScreenRoute.resolveRoute`。
+     */
+    const val SCREEN_VISION_ENABLED = "screen_vision_enabled"
+    /**
+     * 聊天模型自身支持识图（片 6′ 探测题结果）。为真＝多模态单模型支：整屏直发主模型。
+     * 由「检测识图能力」自动置位；与 [SCREEN_VISION_MODEL] 互斥（为真时后者置灰）。
+     */
+    const val SCREEN_VISION_CHAT_MODEL = "screen_vision_chat_model"
+    /**
+     * 云端识图模型名（片 6′ 同构两模型支）：先用它把画面描述成文字，再交主模型。
+     * 与 [SCREEN_VISION_CHAT_MODEL] 互斥；两者都空 ⇒ 退本地分支。
+     */
+    const val SCREEN_VISION_MODEL = "screen_vision_model"
+    /**
+     * 云端识图累计失败次数（片 6′）。失败一次落本地重试；累计 ≥3 ⇒ 路由彻底转本地、
+     * 不再逐次试探云端，直到用户改配置/重新检测/重开开关把计数清零。
+     */
+    const val SCREEN_VISION_FAIL_COUNT = "screen_vision_fail_count"
 
     /** 合理的默认值。 */
     object Defaults {
@@ -110,6 +131,11 @@ object SettingsKeys {
         const val SCREEN_RECOGNITION_JITTER_SEC = 5
         // 图像通道（OCR）默认关：不截屏、不读像素，须另行明示开启。
         const val SCREEN_OCR_ENABLED = false
+        // 识图（整屏直发）默认关：像素要离开设备，须另行明示开启。
+        const val SCREEN_VISION_ENABLED = false
+        const val SCREEN_VISION_CHAT_MODEL = false
+        const val SCREEN_VISION_MODEL = ""
+        const val SCREEN_VISION_FAIL_COUNT = 0
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0

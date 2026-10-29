@@ -88,6 +88,10 @@ class SettingsManager(context: Context) {
     private val KEY_SCREEN_RECOGNITION_INTERVAL_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC)
     private val KEY_SCREEN_RECOGNITION_JITTER_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC)
     private val KEY_SCREEN_OCR_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_OCR_ENABLED)
+    private val KEY_SCREEN_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_ENABLED)
+    private val KEY_SCREEN_VISION_CHAT_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_CHAT_MODEL)
+    private val KEY_SCREEN_VISION_MODEL = stringPreferencesKey(SettingsKeys.SCREEN_VISION_MODEL)
+    private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
 
     // ── Flows (响应式订阅) ────────────────────────────
 
@@ -226,6 +230,26 @@ class SettingsManager(context: Context) {
         prefs[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED
     }
 
+    /** 启用识图（整屏直发）开关流（默认关）。 */
+    val screenVisionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_VISION_ENABLED
+    }
+
+    /** 聊天模型自身支持识图（探测结果）流。 */
+    val screenVisionChatModelFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_CHAT_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_CHAT_MODEL
+    }
+
+    /** 云端识图模型名流。 */
+    val screenVisionModelFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_MODEL
+    }
+
+    /** 云端识图累计失败次数流。 */
+    val screenVisionFailCountFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_FAIL_COUNT] ?: SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT
+    }
+
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
     // 读取内存快照，正常路径无磁盘 IO；快照未就绪时短暂 runBlocking 读一次兜底
 
@@ -306,6 +330,22 @@ class SettingsManager(context: Context) {
     /** 识屏图像通道（OCR）子开关（同步读取；默认关＝不截屏、不读像素）。 */
     fun isScreenOcrEnabled(): Boolean =
         currentPrefs()[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED
+
+    /** 启用识图（整屏画面发给模型；默认关＝不离开设备）。 */
+    fun isScreenVisionEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_VISION_ENABLED
+
+    /** 聊天模型自身是否支持识图（探测题结果）。 */
+    fun isScreenVisionChatModel(): Boolean =
+        currentPrefs()[KEY_SCREEN_VISION_CHAT_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_CHAT_MODEL
+
+    /** 云端识图模型名（空＝未配置）。 */
+    fun getScreenVisionModel(): String =
+        currentPrefs()[KEY_SCREEN_VISION_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_MODEL
+
+    /** 云端识图累计失败次数。 */
+    fun getScreenVisionFailCount(): Int =
+        currentPrefs()[KEY_SCREEN_VISION_FAIL_COUNT] ?: SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT
 
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
@@ -443,6 +483,46 @@ class SettingsManager(context: Context) {
 
     suspend fun setScreenOcrEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_OCR_ENABLED] = enabled }
+    }
+
+    /** 开关识图。**切换开关同时清零失败计数**——用户重开即视为重新试探云端。 */
+    suspend fun setScreenVisionEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_VISION_ENABLED] = enabled
+            if (enabled) prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
+        }
+    }
+
+    /** 记录探测结果（聊天模型能否识图）。**改判同时清零失败计数**。 */
+    suspend fun setScreenVisionChatModel(supported: Boolean) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_VISION_CHAT_MODEL] = supported
+            prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
+        }
+    }
+
+    /** 设置云端识图模型名（空白＝未配置）。改配置同时清零失败计数。 */
+    suspend fun setScreenVisionModel(model: String) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_VISION_MODEL] = model.trim()
+            prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
+        }
+    }
+
+    /** 累加一次云端识图失败（返回累计值）。 */
+    suspend fun incrementScreenVisionFailCount(): Int {
+        var next = SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT
+        cachedPrefs = dataStore.edit { prefs ->
+            next = (prefs[KEY_SCREEN_VISION_FAIL_COUNT] ?: 0) + 1
+            prefs[KEY_SCREEN_VISION_FAIL_COUNT] = next
+        }
+        return next
+    }
+
+    /** 云端识图成功一次：清零累计失败。 */
+    suspend fun resetScreenVisionFailCount() {
+        if (getScreenVisionFailCount() == SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT) return
+        cachedPrefs = dataStore.edit { prefs -> prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT) }
     }
 
     /** 清除所有设置（恢复出厂）。 */

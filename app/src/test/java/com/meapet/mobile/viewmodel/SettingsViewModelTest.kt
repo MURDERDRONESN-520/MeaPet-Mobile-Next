@@ -95,6 +95,10 @@ class SettingsViewModelTest {
         whenever(settingsManager.getWallpaperPath()).thenReturn("")
         whenever(settingsManager.getWallpaperBlur()).thenReturn(0.0)
         whenever(settingsManager.isScreenOcrEnabled()).thenReturn(false)
+        whenever(settingsManager.isScreenVisionEnabled()).thenReturn(false)
+        whenever(settingsManager.isScreenVisionChatModel()).thenReturn(false)
+        whenever(settingsManager.getScreenVisionModel()).thenReturn("")
+        whenever(settingsManager.getScreenVisionFailCount()).thenReturn(0)
 
         // TTS 模型管理器（state 流）
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))
@@ -125,6 +129,10 @@ class SettingsViewModelTest {
         whenever(settingsManager.wallpaperPathFlow).thenReturn(MutableStateFlow(""))
         whenever(settingsManager.wallpaperBlurFlow).thenReturn(MutableStateFlow(0.0))
         whenever(settingsManager.screenOcrEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenVisionEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenVisionChatModelFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenVisionModelFlow).thenReturn(MutableStateFlow(""))
+        whenever(settingsManager.screenVisionFailCountFlow).thenReturn(MutableStateFlow(0))
 
         // 识屏设置流（init 订阅）
         whenever(settingsManager.screenRecognitionEnabledFlow).thenReturn(MutableStateFlow(false))

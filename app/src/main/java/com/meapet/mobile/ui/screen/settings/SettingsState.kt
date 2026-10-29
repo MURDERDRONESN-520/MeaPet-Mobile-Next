@@ -29,12 +29,16 @@ internal class SettingsLocalState(initial: SettingsUiState) {
     var summaryInterval by mutableStateOf(initial.summaryInterval.toFloat())
     var apiKeyVisible by mutableStateOf(false)
 
+    /** 云端识图模型名（片 6′ 同构两模型支；空＝未配置）。 */
+    var visionModel by mutableStateOf(initial.screenVisionModel)
+
     /** 离开页面时的兜底保存（值有变化才落盘，见 ViewModel）。 */
     fun persist(viewModel: SettingsViewModel) {
         viewModel.saveApiKey(apiKey)
         viewModel.saveApiUrl(apiUrl)
         viewModel.saveModel(model)
         viewModel.saveSystemPrompt(systemPrompt)
+        viewModel.updateScreenVisionModel(visionModel)
     }
 }
 

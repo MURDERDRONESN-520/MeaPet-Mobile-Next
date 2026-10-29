@@ -210,6 +210,7 @@ fun SettingsScreen(
                             ScreenRecognitionSection(
                                 state = state,
                                 viewModel = settingsViewModel,
+                                local = local,
                                 darkTheme = darkTheme,
                                 onOpenBlacklist = { page = SettingsPage.SCREEN_RECOGNITION_BLACKLIST }
                             )

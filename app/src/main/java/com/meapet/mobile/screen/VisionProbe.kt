@@ -1,0 +1,104 @@
+package com.meapet.mobile.screen
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import com.meapet.mobile.client.OpenAiCompatibleClient
+import com.meapet.mobile.client.exception.ApiException
+import com.meapet.mobile.client.model.ApiRequest
+import com.meapet.mobile.client.model.ApiResponse
+import java.io.ByteArrayOutputStream
+import java.util.Base64
+
+/** 「聊天模型能否识图」的探测结论。 */
+sealed interface VisionProbeOutcome {
+    /** 认出了测试图里的数字——可走多模态单模型支。 */
+    data object Supported : VisionProbeOutcome
+
+    /** 接口通但没认出（或明确不支持多模态）——保持本地分支。 */
+    data class Unsupported(val detail: String?) : VisionProbeOutcome
+
+    /** 这次没能判（网络/鉴权/超时）——不改任何配置，可重试。 */
+    data class Failed(val message: String) : VisionProbeOutcome
+}
+
+/**
+ * 识图能力探测题（裁单 46① 的落地）：不靠厂商文档、不靠模型名猜，直接发一张**确定的测试图**问一个
+ * 只有真看了图才答得出的问题。
+ *
+ * 测试图在设备端用 [Canvas] 画（白底黑字「7」），不引二进制资产、不联网取图——探测本身不该引入
+ * 额外的隐私面。判分只看纯数字：模型答「图中的数字是 7」也算对。
+ */
+object VisionProbe {
+
+    /** 测试图里的数字。改这里必须同步改图与判分。 */
+    const val EXPECTED = "7"
+
+    const val QUESTION = "只回答图中的数字，不要解释。"
+
+    private const val SIZE = 128
+
+    /**
+     * 用当前 endpoint + 模型发一次探测。**只做网络与判分**，不改设置——写回由调用方决定
+     * （设置页拿到 [VisionProbeOutcome.Supported] 才自动勾选，失败不改配置）。
+     */
+    suspend fun probe(client: OpenAiCompatibleClient, model: String): VisionProbeOutcome {
+        val body = ApiRequest.chatCompletion(
+            model = model,
+            messages = listOf(
+                ApiRequest.visionMessage(
+                    role = "user",
+                    content = listOf(
+                        ApiRequest.textContent(QUESTION),
+                        ApiRequest.imageUrlContent(testImageDataUrl()),
+                    ),
+                )
+            ),
+            temperature = 0.0,
+            // 给到 256 而不是「答案只要一个数字」的 8：带思考的模型会先把推理写进 reasoning、
+            // content 暂空，8 个 token 直接截断会得到空回复（真机 llama.cpp 实测：8→空，256→"7"）。
+            maxTokens = 256,
+            stream = false,
+        )
+        return try {
+            val reply = ApiResponse.chatCompletionContent(client.chatCompletion(body)).orEmpty()
+            if (isCorrect(reply)) VisionProbeOutcome.Supported else VisionProbeOutcome.Unsupported(reply.take(40))
+        } catch (e: ApiException) {
+            // 4xx 里「请求格式被拒」这一类说明该端点不接受多模态输入；鉴权/地址问题不算能力结论。
+            when (e.statusCode) {
+                400, 415, 422 -> VisionProbeOutcome.Unsupported(e.message)
+                401, 403, 404 -> VisionProbeOutcome.Failed(e.message ?: "鉴权或地址有误")
+                else -> VisionProbeOutcome.Failed(e.message ?: "HTTP ${e.statusCode}")
+            }
+        } catch (e: Exception) {
+            VisionProbeOutcome.Failed(e.message ?: "网络异常")
+        }
+    }
+
+    /** 判分：回复里只出现一个数字且等于 [EXPECTED] 才算认出。纯函数，可单测。 */
+    fun isCorrect(reply: String): Boolean = reply.filter { it.isDigit() } == EXPECTED
+
+    /** 生成测试图的 PNG data URL（设备端绘制，无外部资产）。 */
+    fun testImageDataUrl(): String {
+        val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = SIZE * 0.75f
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            val baseline = SIZE / 2f - (paint.descent() + paint.ascent()) / 2f
+            canvas.drawText(EXPECTED, SIZE / 2f, baseline, paint)
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            return VisionPayload.dataUrl("image/png", Base64.getEncoder().encodeToString(out.toByteArray()))
+        } finally {
+            bitmap.recycle()
+        }
+    }
+}

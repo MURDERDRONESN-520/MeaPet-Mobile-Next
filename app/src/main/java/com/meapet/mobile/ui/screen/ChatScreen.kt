@@ -173,6 +173,13 @@ private fun ChatPage(
         }
     }
 
+    // 识屏回落等一次性提示（不是错误，用完即清）
+    LaunchedEffect(state.notice) {
+        val notice = state.notice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(notice)
+        chatViewModel.onEvent(ChatEvent.DismissNotice)
+    }
+
     // 清除记忆/对话后回显 Snackbar
     LaunchedEffect(state.memoryContextInfo) {
         state.memoryContextInfo?.let {

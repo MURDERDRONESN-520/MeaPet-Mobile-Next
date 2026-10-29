@@ -16,20 +16,17 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dManager
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryStats
+import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenKeywordTrigger
-import com.meapet.mobile.screen.ScreenRead
-import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.update.UpdateCheckResult
 import com.meapet.mobile.update.UpdateChecker
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 
 /**
@@ -248,6 +245,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.DismissError -> dismissError()
             is ChatEvent.DismissMemoryInfo -> dismissMemoryInfo()
             is ChatEvent.DismissUpdateNotice -> dismissUpdateNotice()
+            is ChatEvent.DismissNotice -> _state.update { it.copy(notice = null) }
         }
     }
 
@@ -272,20 +270,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         sendJob = viewModelScope.launch {
             // 传入乐观消息本身：入史与 UI 共用同一个 id，reloadHistory 合并时才认得出
-            // 是同一条（各建一条会让同一句话有两个 id，一次 resume 就并列成两条）
-            val outbound = if (isScreenTrigger) {
-                val read = withContext(Dispatchers.Default) {
-                    container.screenRecognitionController.readScreen()
+            // 是同一条（各建一条会让同一句话有两个 id，一次 resume 就并列成两条）。
+            val result = if (isScreenTrigger) {
+                // 片 6′：路由在 ScreenAskFlow 里定（本地 / 整屏直发 / 识图模型出描述）。
+                when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = content)) {
+                    is ScreenAskOutcome.Replied -> {
+                        if (outcome.fellBackLocal) {
+                            _state.update { it.copy(notice = "云端识图失败，这次改用本地识屏") }
+                        }
+                        Result.success(outcome.userMessage to outcome.assistant)
+                    }
+                    // 没读成（黑名单/熄屏/自窗/空屏）：按原句照常发——绝不谎称读了
+                    is ScreenAskOutcome.NotRead -> chatService.sendMessage(userMessage)
+                    is ScreenAskOutcome.Failed -> Result.failure(outcome.error)
                 }
-                when (read) {
-                    is ScreenRead.Ok -> userMessage.copy(
-                        content = ScreenRecognitionController.buildScreenMessage(read.text, ask = content)
-                    )
-                    else -> userMessage
-                }
-            } else userMessage
-
-            val result = chatService.sendMessage(outbound)
+            } else {
+                chatService.sendMessage(userMessage)
+            }
             result.fold(
                 onSuccess = { (userMsg, assistantMsg) ->
                     _state.update { current ->

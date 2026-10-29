@@ -16,6 +16,7 @@ import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemoryService
+import com.meapet.mobile.screen.ScreenAskFlow
 import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.ScreenRecognitionGate
 import com.meapet.mobile.screen.ocr.PpOcrEngine
@@ -172,6 +173,14 @@ class AppContainer(
 
     /** 白名单条目失效计数（进程内存，跨调用共享；重启自然清零）。 */
     val entryHealth: EntryHealth by lazy { EntryHealth() }
+
+    /**
+     * 识屏「读 → 组装 → 发送」编排（片 6′）：两条触发通路共用，按
+     * [ScreenRecognitionController.currentRoute] 分流到本地分支或云端视觉分支。
+     */
+    val screenAskFlow: ScreenAskFlow by lazy {
+        ScreenAskFlow(screenRecognitionController, chatService)
+    }
 
     /** OCR 模型（det/rec/字典三件）本地导入与状态（不打进 APK、不下载）。 */
     val ppOcrModelManager: PpOcrModelManager by lazy {

@@ -28,6 +28,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -106,14 +107,14 @@ class ChatViewModelTest {
     @Test
     fun `发送消息会调用 ChatService`() = runTest(dispatcher.scheduler) {
         // ViewModel 传入自己的乐观消息（同 id 入史），因此 stub/verify 的是 ChatMessage 重载
-        wheneverBlocking { chatService.sendMessage(any<ChatMessage>()) }
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
             .thenReturn(Result.success(ChatMessage(ChatRole.user, "hi") to reply(ChatMessage(ChatRole.user, "hi"))))
 
         val vm = ChatViewModel(application)
         vm.onEvent(ChatEvent.SendMessage("hi"))
         vm.advance()
 
-        verify(chatService).sendMessage(argThat<ChatMessage> { content == "hi" && role == ChatRole.user })
+        verify(chatService).sendMessage(argThat<ChatMessage> { content == "hi" && role == ChatRole.user }, anyOrNull())
     }
 
     @Test
@@ -210,7 +211,7 @@ class ChatViewModelTest {
         val vm = ChatViewModel(application)
         vm.advance()
 
-        wheneverBlocking { chatService.sendMessage(any<ChatMessage>()) }
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
             .thenReturn(Result.failure(RuntimeException("请求过于频繁")))
         vm.onEvent(ChatEvent.SendMessage("新消息"))
         vm.advance()
@@ -263,7 +264,7 @@ class ChatViewModelTest {
         val vm = ChatViewModel(application)
         vm.advance()
 
-        wheneverBlocking { chatService.sendMessage(any<ChatMessage>()) }
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
             .thenReturn(Result.failure(RuntimeException("请求过于频繁")))
         vm.onEvent(ChatEvent.SendMessage("hello"))
         vm.advance()

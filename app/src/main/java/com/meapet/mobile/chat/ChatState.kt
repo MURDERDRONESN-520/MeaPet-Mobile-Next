@@ -15,6 +15,7 @@ import com.meapet.mobile.memory.MemoryStats
  * @property memoryContextInfo 当前记忆上下文摘要（如 "已加载 3 条记忆"）
  * @property inputText 输入框当前文本
  * @property updateNotice 启动静默检测发现的新版本提示（Snackbar 用）
+ * @property notice 一次性提示（如「云端识图失败，这次改用本地识屏」；Snackbar 用，非错误）
  * @property memoryDialog 记忆查看对话框数据（null = 不显示）
  */
 data class ChatUiState(
@@ -24,6 +25,7 @@ data class ChatUiState(
     val memoryContextInfo: String? = null,
     val inputText: String = "",
     val updateNotice: UpdateNoticeUi? = null,
+    val notice: String? = null,
     val memoryDialog: MemoryDialogUi? = null
 )
 

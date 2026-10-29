@@ -13,6 +13,8 @@ import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
+import com.meapet.mobile.screen.VisionProbe
+import com.meapet.mobile.screen.VisionProbeOutcome
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.update.UpdateCheckResult
@@ -94,6 +96,18 @@ data class SettingsUiState(
     val ppOcrModelState: PpOcrModelState = PpOcrModelState.NotImported,
     /** 图像通道（OCR）子开关——截屏像素 + 端侧识字；默认关（总开关开也只走文本通道）。 */
     val screenOcrEnabled: Boolean = SettingsKeys.Defaults.SCREEN_OCR_ENABLED,
+    /** 启用识图——整屏画面发给模型（像素离开设备）；默认关。 */
+    val screenVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_VISION_ENABLED,
+    /** 聊天模型自身支持识图（探测题结果；为真时「云端识图模型」档置灰）。 */
+    val screenVisionChatModel: Boolean = SettingsKeys.Defaults.SCREEN_VISION_CHAT_MODEL,
+    /** 云端识图模型名（同构两模型支用；空＝未配置）。 */
+    val screenVisionModel: String = SettingsKeys.Defaults.SCREEN_VISION_MODEL,
+    /** 云端识图累计失败次数（≥3 熔断转本地）。 */
+    val screenVisionFailCount: Int = SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT,
+    /** 识图能力探测进行中。 */
+    val visionProbeRunning: Boolean = false,
+    /** 探测结果提示（一次一句话，下次探测前清空）。 */
+    val visionProbeMessage: String? = null,
 )
 open class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -155,7 +169,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenRecBlacklistLabels = settingsManager.getScreenRecognitionBlacklistLabels(),
             screenRecServiceEnabled = isScreenRecognitionServiceEnabled(),
             ppOcrModelState = ppOcrModelManager.state.value,
-            screenOcrEnabled = settingsManager.isScreenOcrEnabled()
+            screenOcrEnabled = settingsManager.isScreenOcrEnabled(),
+            screenVisionEnabled = settingsManager.isScreenVisionEnabled(),
+            screenVisionChatModel = settingsManager.isScreenVisionChatModel(),
+            screenVisionModel = settingsManager.getScreenVisionModel(),
+            screenVisionFailCount = settingsManager.getScreenVisionFailCount()
         )
     }
 
@@ -200,6 +218,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenRecognitionBlacklistLabelsFlow) { s, m -> s.copy(screenRecBlacklistLabels = m) }
         subscribe(ppOcrModelManager.state) { s, st -> s.copy(ppOcrModelState = st) }
         subscribe(settingsManager.screenOcrEnabledFlow) { s, e -> s.copy(screenOcrEnabled = e) }
+        subscribe(settingsManager.screenVisionEnabledFlow) { s, e -> s.copy(screenVisionEnabled = e) }
+        subscribe(settingsManager.screenVisionChatModelFlow) { s, e -> s.copy(screenVisionChatModel = e) }
+        subscribe(settingsManager.screenVisionModelFlow) { s, v -> s.copy(screenVisionModel = v) }
+        subscribe(settingsManager.screenVisionFailCountFlow) { s, n -> s.copy(screenVisionFailCount = n) }
 
         // 隐私授权状态（响应式订阅：同意/撤销后 UI 即时反映）
         subscribe(privacyAgreedFlow()) { s, agreed ->
@@ -426,6 +448,52 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      */
     fun updateScreenOcrEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setScreenOcrEnabled(enabled) }
+    }
+
+    /**
+     * 启用识图（整屏直发）——第三级隐私面：把整屏画面发给你配置的 API，像素**离开设备**。
+     * 切换开关会清零失败计数（重开＝重新试探云端）。
+     */
+    fun updateScreenVisionEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsManager.setScreenVisionEnabled(enabled)
+            // 重开＝重新试探：把上一轮探测结论也清掉，逼用户（或下次探测）重新确认能力。
+            if (enabled) _state.update { it.copy(visionProbeMessage = null) }
+        }
+    }
+
+    /** 手动改「聊天模型支持识图」（探测会自动置位；置位后「云端识图模型」档置灰）。 */
+    fun updateScreenVisionChatModel(supported: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenVisionChatModel(supported) }
+    }
+
+    /** 云端识图模型名（同构两模型支）。 */
+    fun updateScreenVisionModel(model: String) {
+        viewModelScope.launch { settingsManager.setScreenVisionModel(model) }
+    }
+
+    /**
+     * 探测当前聊天模型能否识图（裁单 46①）。
+     * 通过 ⇒ 自动勾「聊天模型支持识图」（并把云端识图模型档置灰）；不通过 ⇒ 保持本地，不改配置；
+     * 判不了（网络/鉴权）⇒ 只提示，不改配置。
+     */
+    fun startVisionProbe() {
+        if (_state.value.visionProbeRunning) return
+        viewModelScope.launch {
+            _state.update { it.copy(visionProbeRunning = true, visionProbeMessage = null) }
+            val outcome = VisionProbe.probe(container.apiClient, settingsManager.getModel())
+            val message = when (outcome) {
+                is VisionProbeOutcome.Supported -> {
+                    settingsManager.setScreenVisionChatModel(true)
+                    "当前模型可以看图，已自动启用「聊天模型支持识图」。"
+                }
+                is VisionProbeOutcome.Unsupported ->
+                    "当前模型没有认出测试图${outcome.detail?.let { "（$it）" } ?: ""}，保持本地识屏。"
+                is VisionProbeOutcome.Failed ->
+                    "检测没能完成：${outcome.message}。请检查 API 地址与密钥后重试。"
+            }
+            _state.update { it.copy(visionProbeRunning = false, visionProbeMessage = message) }
+        }
     }
 
     /**

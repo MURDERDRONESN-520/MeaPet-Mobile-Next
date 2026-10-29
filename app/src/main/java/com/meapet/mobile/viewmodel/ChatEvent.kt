@@ -36,4 +36,7 @@ sealed interface ChatEvent {
 
     /** 启动静默检测更新提示已展示。 */
     data object DismissUpdateNotice : ChatEvent
+
+    /** 识屏失败提示（如云端识图失败已回退本地）已展示。 */
+    data object DismissNotice : ChatEvent
 }

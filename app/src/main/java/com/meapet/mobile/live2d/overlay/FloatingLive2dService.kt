@@ -19,15 +19,16 @@ import android.view.WindowManager
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
+import com.meapet.mobile.chat.ChatMessage
+import com.meapet.mobile.chat.ChatRole
+import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenRead
-import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.SelfCaptureShield
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Foreground service that renders the Live2D model in a transparent floating window.
@@ -417,27 +418,33 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     }
 
     /**
-     * 双击菜单「识屏」：即时读一次当前前台屏幕文字，读到就并入一条消息发出并回应。
+     * 双击菜单「识屏」：即时读一次当前前台屏幕，读到就并入一条消息发出、回复进气泡。
      *
-     * 读不到（黑名单 / 熄屏 / 未连接 / 聚焦窗是自家 / 空屏）给一句简短气泡提示——显式触发须有反馈，
-     * 不像周期档那样静默。读取在 Default 线程跑（节点遍历不占主线程）。
+     * 走 [com.meapet.mobile.screen.ScreenAskFlow]（与聊天页关键词同一条编排）：
+     * 路由决定是本地读字、整屏直发，还是识图模型先出描述；云端失败这一次自动落本地并提示。
+     * 读不到（黑名单 / 熄屏 / 未连接 / 聚焦窗是自家 / 空屏）给一句简短气泡——显式触发须有反馈。
      */
     private fun triggerScreenRecognitionFromOverlay() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {
-            val read = withContext(Dispatchers.Default) {
-                container.screenRecognitionController.readScreen()
-            }
-            when (read) {
-                is ScreenRead.Ok -> sendFromOverlay(
-                    ScreenRecognitionController.buildScreenMessage(read.text, ask = null)
+            val userMessage = ChatMessage(role = ChatRole.user, content = "看看我屏幕上现在是什么，简单说说。")
+            when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
+                is ScreenAskOutcome.Replied -> {
+                    if (outcome.fellBackLocal) bubbleWindow?.addBubble("云端识图失败，这次改用本地识屏")
+                    bubbleWindow?.addBubble(outcome.assistant.content)
+                    container.ttsManager.speak(outcome.assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
+                }
+                is ScreenAskOutcome.NotRead -> bubbleWindow?.addBubble(
+                    when (outcome.read) {
+                        ScreenRead.MasterOff -> "识屏总开关还没打开"
+                        ScreenRead.Blacklisted -> "这个应用在黑名单里，不看"
+                        ScreenRead.SelfWindow -> "请先切到要看的应用，再让我识屏"
+                        ScreenRead.NotInteractive -> "屏幕熄灭时不支持识屏"
+                        ScreenRead.ServiceUnavailable -> "识屏服务未连接，去系统无障碍里启用"
+                        else -> "没读到屏幕上的文字"
+                    }
                 )
-                ScreenRead.MasterOff -> bubbleWindow?.addBubble("识屏总开关还没打开")
-                ScreenRead.Blacklisted -> bubbleWindow?.addBubble("这个应用在黑名单里，不看")
-                ScreenRead.SelfWindow -> bubbleWindow?.addBubble("请先切到要看的应用，再让我识屏")
-                ScreenRead.NotInteractive -> bubbleWindow?.addBubble("屏幕熄灭时不支持识屏")
-                ScreenRead.ServiceUnavailable -> bubbleWindow?.addBubble("识屏服务未连接，去系统无障碍里启用")
-                ScreenRead.NoPackage, ScreenRead.Empty -> bubbleWindow?.addBubble("没读到屏幕上的文字")
+                is ScreenAskOutcome.Failed -> bubbleWindow?.addBubble("发送失败：${outcome.error.message ?: "未知错误"}")
             }
         }
     }
