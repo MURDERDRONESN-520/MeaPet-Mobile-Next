@@ -219,11 +219,22 @@ internal fun ScreenRecognitionSection(
         enabled = visionModelReady
     )
 
-    // 周期自动档参数入口（真正触发在片 7）。
+    // 周期自动档（片 7）：独立开关 + 节奏参数。
     Spacer(Modifier.height(12.dp))
-    SectionTitle("周期自动档（参数入口）")
+    SectionTitle("周期自动档")
+    SettingsSwitchRow(
+        label = "让它自己主动看一眼",
+        description = if (state.screenAutoTriggerEnabled)
+            "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
+        else
+            "关闭中：只有你让它看的时候才看",
+        checked = state.screenAutoTriggerEnabled,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
+    )
+    Spacer(Modifier.height(6.dp))
     Text(
-        "桌宠「主动看一眼」的触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。开关与触发在后续版本接入，这里先存参数。",
+        "触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
     )

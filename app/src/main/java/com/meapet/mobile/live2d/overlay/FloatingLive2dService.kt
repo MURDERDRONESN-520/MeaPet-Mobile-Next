@@ -21,6 +21,12 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
+import com.meapet.mobile.screen.ScreenCaptureGuard
+import com.meapet.mobile.app.AppContainer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlin.random.Random
 import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenRead
 import com.meapet.mobile.screen.SelfCaptureShield
@@ -134,6 +140,57 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 注册截屏自窗排除钩子：OCR 图像通道现无条件取整屏帧，须由本服务（浮层的所有者）
         // 在 takeScreenshot 前摘掉/透明化自家浮层，见 [SelfCaptureShield]。
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
+        observeAutoScreenTrigger()
+    }
+
+    // ── 周期自动档（片 7）──────────────────────────────
+
+    private var autoScreenLoop: Job? = null
+
+    /** 订阅开关：拨开就起循环、关掉就停（循环本身按 x±U(0,P) 节奏跑）。 */
+    private fun observeAutoScreenTrigger() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        serviceScope.launch {
+            container.settingsManager.screenAutoTriggerEnabledFlow.collect { enabled ->
+                if (enabled) startAutoScreenLoop(container) else stopAutoScreenLoop()
+            }
+        }
+    }
+
+    private fun startAutoScreenLoop(container: AppContainer) {
+        if (autoScreenLoop?.isActive == true) return
+        autoScreenLoop = serviceScope.launch {
+            while (isActive) {
+                val x = container.settingsManager.getScreenRecognitionIntervalSec().coerceAtLeast(30)
+                val p = container.settingsManager.getScreenRecognitionJitterSec().coerceAtLeast(0)
+                // x ± U(0,P)：实际间隔落在 [x-P, x+P]（提案口径 ⇒ 默认 145–155 s）
+                val jitterMs = if (p > 0) Random.nextLong(-p.toLong(), p.toLong() + 1) * 1000L else 0L
+                delay((x * 1000L + jitterMs).coerceAtLeast(15_000L))
+
+                // 熄屏：直接跳过且**不发声**（用户裁：用户看到的是一个不应该应答的真黑屏）
+                if (!ScreenCaptureGuard.isInteractive(this@FloatingLive2dService)) continue
+                // 失败（黑名单/自窗/未连接/空屏/网络）一律静默——自动档不吵人
+                runCatching { autoScreenOnce(container) }
+                    .onFailure { Log.w(TAG, "周期识屏失败（静默）", it) }
+            }
+        }
+    }
+
+    private fun stopAutoScreenLoop() {
+        autoScreenLoop?.cancel()
+        autoScreenLoop = null
+    }
+
+    /** 主动看一眼：与菜单触发同一条编排，回复进气泡（语音按悬浮窗开关）。 */
+    private suspend fun autoScreenOnce(container: AppContainer) {
+        val userMessage = ChatMessage(role = ChatRole.user, content = "主动看一眼屏幕上现在是什么。")
+        when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
+            is ScreenAskOutcome.Replied -> {
+                bubbleWindow?.addBubble(outcome.assistant.content)
+                container.ttsManager.speak(outcome.assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
+            }
+            else -> Unit
+        }
     }
 
     /** 截屏前：人物 GL 窗走全透明（不摘窗，免 EGL 上下文丢失整模型重载）；气泡真摘（承载文字，须消解 surface layer）。 */

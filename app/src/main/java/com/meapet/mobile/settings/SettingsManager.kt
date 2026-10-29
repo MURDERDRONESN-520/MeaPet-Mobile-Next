@@ -94,6 +94,7 @@ class SettingsManager(context: Context) {
     private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
     private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
+    private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
 
     // ── Flows (响应式订阅) ────────────────────────────
 
@@ -257,6 +258,11 @@ class SettingsManager(context: Context) {
         prefs[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
     }
 
+    /** 周期自动触发开关流（默认关）。 */
+    val screenAutoTriggerEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_AUTO_TRIGGER_ENABLED] ?: SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED
+    }
+
     /** 本地识图（端侧 SmolVLM2）子开关流（默认关）。 */
     val screenLocalVisionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
@@ -362,6 +368,10 @@ class SettingsManager(context: Context) {
     /** 是否勾选「用单独的识图模型」（两模型支的唯一开关）。 */
     fun isScreenVisionTwoModel(): Boolean =
         currentPrefs()[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
+
+    /** 周期自动触发开关（同步读取；默认关）。 */
+    fun isScreenAutoTriggerEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_AUTO_TRIGGER_ENABLED] ?: SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED
 
     /** 本地识图子开关（端侧 SmolVLM2 出画面描述；默认关）。 */
     fun isScreenLocalVisionEnabled(): Boolean =
@@ -545,6 +555,10 @@ class SettingsManager(context: Context) {
             prefs[KEY_SCREEN_VISION_TWO_MODEL] = enabled
             prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
         }
+    }
+
+    suspend fun setScreenAutoTriggerEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_AUTO_TRIGGER_ENABLED] = enabled }
     }
 
     suspend fun setScreenLocalVisionEnabled(enabled: Boolean) {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import java.io.ByteArrayOutputStream
 import com.meapet.mobile.screen.ocr.PpOcrEngine
 import com.meapet.mobile.screen.whitelist.EntryHealth
 import com.meapet.mobile.screen.whitelist.RoiRect
@@ -102,6 +103,8 @@ class ScreenRecognitionController(
     private val engineProvider: () -> PpOcrEngine?,
     /** 本地识图引擎（端侧 SmolVLM2）；模型未导入时为 null。 */
     private val visionProvider: () -> SmolVlmEngine? = { null },
+    /** 最近几屏的内存留存（片 7：只在运存、不落盘）。 */
+    private val frameRing: ScreenFrameRing = ScreenFrameRing(),
 ) {
 
     @Volatile
@@ -149,10 +152,10 @@ class ScreenRecognitionController(
         // 两路都跑：子开关开即无条件取帧跑 OCR，与文本是否读到字无关（用户裁定 2026-10-24）。
         // 命中条目带合法 ROI 时只裁该像素区送检（隐私正向、省算力），无 ROI/越界回退整帧。
         val ocrLines: List<String>? =
-            if (settingsManager.isScreenOcrEnabled()) readOcrLines(pre.svc, entry?.roi) else null
+            if (settingsManager.isScreenOcrEnabled()) readOcrLines(pre.svc, entry?.roi, pre.fgPkg) else null
 
         val visionDesc = if (settingsManager.isScreenLocalVisionEnabled()) {
-            readLocalVision(pre.svc)
+            readLocalVision(pre.svc, pre.fgPkg)
         } else null
 
         val merged = composeMerged(text, ocrLines, entry?.scenePrompt, visionDesc)
@@ -187,6 +190,7 @@ class ScreenRecognitionController(
             Log.i(TAG, "识屏(云端视觉)：取帧失败/超时/受保护")
             return ScreenRead.CaptureFailed
         }
+        rememberFrame(pre.fgPkg, src)
         val cropped = cropToRoi(src, entry?.roi)
         return try {
             // JPEG 压缩是 CPU 活（整屏 1024 边），别占调用方线程。
@@ -312,7 +316,7 @@ class ScreenRecognitionController(
      * 图像通道一次取字：截帧 → OCR → 返回识别行（可能为空）。引擎不可用/取帧失败/无字一律返回空表，
      * 不抛——交回 [readScreen] 与文本段一起判空。取帧失败与"取到帧但屏上无字"都记日志区分。
      */
-    private suspend fun readOcrLines(svc: ScreenRecognitionService, roi: RoiRect?): List<String> {
+    private suspend fun readOcrLines(svc: ScreenRecognitionService, roi: RoiRect?, fgPkg: String): List<String> {
         val engine = engineProvider()
         if (engine == null) {
             Log.i(TAG, "识屏(图像)：模型未导入或引擎不可用，跳过")
@@ -324,7 +328,8 @@ class ScreenRecognitionController(
             return emptyList()
         }
         return try {
-            val bmp = cropToRoi(src, roi)
+            rememberFrame(fgPkg, src)
+        val bmp = cropToRoi(src, roi)
             try {
                 val res = withContext(Dispatchers.Default) { engine.recognize(bmp) }
                 if (res.lines.isNotEmpty()) {
@@ -348,7 +353,7 @@ class ScreenRecognitionController(
      * 模型未导入/推理失败都**如实返回一句话**（提案已裁「必须明说、不许无声降级」），
      * 由 [composeMerged] 把它作为一节附在最后。
      */
-    private suspend fun readLocalVision(svc: ScreenRecognitionService): String? {
+    private suspend fun readLocalVision(svc: ScreenRecognitionService, fgPkg: String): String? {
         val engine = visionProvider()
         if (engine == null) {
             Log.i(TAG, "识屏(本地识图)：模型未导入")
@@ -359,6 +364,7 @@ class ScreenRecognitionController(
             Log.i(TAG, "识屏(本地识图)：取帧失败")
             return "这一屏没取到画面，只读到了文字。"
         }
+        rememberFrame(fgPkg, src)
         return try {
             val desc = withContext(Dispatchers.Default) { engine.describe(src) }
             if (desc.isNullOrBlank()) {
@@ -371,6 +377,31 @@ class ScreenRecognitionController(
         } finally {
             src.recycle()
         }
+    }
+
+    /**
+     * 往内存留存环里记一帧（片 7）。**降采样成 JPEG 字节**再存：5 张位图会白占 20MB+，
+     * 而 JPEG 每张只有几十 KB。只在真的取到帧时调用，失败静默（留存是附加值，不能影响识屏）。
+     */
+    private fun rememberFrame(fgPkg: String, src: Bitmap) {
+        runCatching {
+            val ratio = if (maxOf(src.width, src.height) > FRAME_MAX_EDGE) {
+                FRAME_MAX_EDGE.toFloat() / maxOf(src.width, src.height)
+            } else 1f
+            val w = (src.width * ratio).toInt().coerceAtLeast(1)
+            val h = (src.height * ratio).toInt().coerceAtLeast(1)
+            val scaled = if (ratio < 1f) Bitmap.createScaledBitmap(src, w, h, true) else src
+            try {
+                val out = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 60, out)
+                frameRing.push(
+                    ScreenFrameRing.Frame(fgPkg, System.currentTimeMillis(), out.toByteArray(), w, h)
+                )
+                Log.d(TAG, "留存帧 ${frameRing.size()}/${frameRing.capacity}（仅内存）")
+            } finally {
+                if (scaled !== src) scaled.recycle()
+            }
+        }.onFailure { Log.w(TAG, "留存截图失败", it) }
     }
 
     /**
@@ -402,6 +433,9 @@ class ScreenRecognitionController(
 
         /** 白名单场景说明节标记（片 3 预置物）。 */
         private const val SCENE_LABEL = "【场景说明（预置）】"
+
+        /** 留存帧的长边上限（只要"看得清是什么"，不要原图）。 */
+        private const val FRAME_MAX_EDGE = 360
 
         /** 本地识图描述节标记（片 6）。 */
         private const val VISION_LABEL = "【画面描述（本地识图）】"

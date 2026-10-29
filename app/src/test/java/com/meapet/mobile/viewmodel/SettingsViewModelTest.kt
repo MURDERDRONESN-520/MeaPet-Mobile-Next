@@ -106,6 +106,7 @@ class SettingsViewModelTest {
         whenever(settingsManager.getScreenVisionFailCount()).thenReturn(0)
         whenever(settingsManager.isScreenLocalVisionEnabled()).thenReturn(false)
         whenever(settingsManager.isScreenVisionTwoModel()).thenReturn(false)
+        whenever(settingsManager.isScreenAutoTriggerEnabled()).thenReturn(false)
 
         // TTS 模型管理器（state 流）
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))
@@ -143,6 +144,7 @@ class SettingsViewModelTest {
         whenever(settingsManager.screenVisionFailCountFlow).thenReturn(MutableStateFlow(0))
         whenever(settingsManager.screenLocalVisionEnabledFlow).thenReturn(MutableStateFlow(false))
         whenever(settingsManager.screenVisionTwoModelFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenAutoTriggerEnabledFlow).thenReturn(MutableStateFlow(false))
 
         // 识屏设置流（init 订阅）
         whenever(settingsManager.screenRecognitionEnabledFlow).thenReturn(MutableStateFlow(false))

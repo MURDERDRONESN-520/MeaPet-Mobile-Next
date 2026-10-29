@@ -112,6 +112,8 @@ data class SettingsUiState(
     val visionProbeMessage: String? = null,
     /** 勾选「用单独的识图模型」（两模型支的唯一开关）。 */
     val screenVisionTwoModel: Boolean = SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL,
+    /** 周期自动触发开关（默认关）。 */
+    val screenAutoTriggerEnabled: Boolean = SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED,
     /** 本地识图子开关（端侧 SmolVLM2；默认关）。 */
     val screenLocalVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
     /** 本地识图模型导入状态。 */
@@ -184,6 +186,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenVisionModel = settingsManager.getScreenVisionModel(),
             screenVisionFailCount = settingsManager.getScreenVisionFailCount(),
             screenVisionTwoModel = settingsManager.isScreenVisionTwoModel(),
+            screenAutoTriggerEnabled = settingsManager.isScreenAutoTriggerEnabled(),
             screenLocalVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
             smolVlmModelState = smolVlmModelManager.state.value
         )
@@ -235,6 +238,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenVisionModelFlow) { s, v -> s.copy(screenVisionModel = v) }
         subscribe(settingsManager.screenVisionFailCountFlow) { s, n -> s.copy(screenVisionFailCount = n) }
         subscribe(settingsManager.screenVisionTwoModelFlow) { s, e -> s.copy(screenVisionTwoModel = e) }
+        subscribe(settingsManager.screenAutoTriggerEnabledFlow) { s, e -> s.copy(screenAutoTriggerEnabled = e) }
         subscribe(settingsManager.screenLocalVisionEnabledFlow) { s, e -> s.copy(screenLocalVisionEnabled = e) }
         subscribe(smolVlmModelManager.state) { s, st -> s.copy(smolVlmModelState = st) }
 
@@ -485,6 +489,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 云端识图模型名（同构两模型支）。 */
     fun updateScreenVisionModel(model: String) {
         viewModelScope.launch { settingsManager.setScreenVisionModel(model) }
+    }
+
+    /** 周期自动触发开关（默认关；熄屏跳过且不发声、失败静默）。 */
+    fun updateScreenAutoTriggerEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenAutoTriggerEnabled(enabled) }
     }
 
     /** 勾选「用单独的识图模型」——两模型支只认这个勾选，不看输入框是否留有名。 */
