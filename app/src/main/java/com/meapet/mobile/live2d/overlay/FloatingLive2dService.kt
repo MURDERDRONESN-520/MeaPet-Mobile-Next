@@ -147,6 +147,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     private var autoScreenLoop: Job? = null
 
+    /** 上一次"主动看一眼"的读+发送是否还在途——在途就跳过这一拍，避免请求叠罗汉。 */
+    private var autoInFlight = false
+
     /** 订阅开关：拨开就起循环、关掉就停（循环本身按 x±U(0,P) 节奏跑）。 */
     private fun observeAutoScreenTrigger() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
@@ -168,10 +171,26 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 delay((x * 1000L + jitterMs).coerceAtLeast(15_000L))
 
                 // 熄屏：直接跳过且**不发声**（用户裁：用户看到的是一个不应该应答的真黑屏）
-                if (!ScreenCaptureGuard.isInteractive(this@FloatingLive2dService)) continue
+                if (!ScreenCaptureGuard.isInteractive(this@FloatingLive2dService)) {
+                    Log.d(TAG, "周期识屏：熄屏，跳过")
+                    continue
+                }
+                // 发送不占节拍：模型可能要想一两分钟，等它就把节奏拖没了；在途则跳过这一拍。
+                if (autoInFlight) {
+                    Log.d(TAG, "周期识屏：上一次还没回来，跳过这一拍")
+                    continue
+                }
+                autoInFlight = true
+                Log.d(TAG, "周期识屏：触发")
                 // 失败（黑名单/自窗/未连接/空屏/网络）一律静默——自动档不吵人
-                runCatching { autoScreenOnce(container) }
-                    .onFailure { Log.w(TAG, "周期识屏失败（静默）", it) }
+                serviceScope.launch {
+                    try {
+                        runCatching { autoScreenOnce(container) }
+                            .onFailure { Log.w(TAG, "周期识屏失败（静默）", it) }
+                    } finally {
+                        autoInFlight = false
+                    }
+                }
             }
         }
     }
@@ -179,6 +198,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun stopAutoScreenLoop() {
         autoScreenLoop?.cancel()
         autoScreenLoop = null
+        autoInFlight = false
     }
 
     /** 主动看一眼：与菜单触发同一条编排，回复进气泡（语音按悬浮窗开关）。 */
