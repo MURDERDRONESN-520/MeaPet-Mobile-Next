@@ -39,6 +39,8 @@ import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
 import com.meapet.mobile.ui.component.PRIVACY_POLICY_VERSION
 import com.meapet.mobile.ui.screen.ChatScreenContent
+import com.meapet.mobile.ui.onboarding.ONBOARDING_TOUR_VERSION
+import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.theme.MeaPetTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -173,6 +175,7 @@ class MainActivity : ComponentActivity() {
                 //   无采集可言，弹窗失效——且**不记录已看版本号**，未来换回含 SDK 的构建时
                 //   版本不匹配会重新弹窗（若在此记录，同版本下换回 SDK 构建不再弹、授权又默认
                 //   未同意 → 统计永远不会初始化）。检查更新弹窗与统计无关，照常。
+                var startupChecked by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     val firstLaunch = settingsManager.isFirstLaunch()
                     if (firstLaunch) {
@@ -185,6 +188,22 @@ class MainActivity : ComponentActivity() {
                     } else if (BuildConfig.UMENG_ENABLED && settingsManager.getPrivacyVersionShown() != currentPrivacyVersion) {
                         privacyIsUpdate = true
                         showPrivacyDialog = true
+                    }
+                    // 启动判定跑完才允许后续逻辑读这两个弹窗状态——否则会读到"尚未置位"的 false
+                    startupChecked = true
+                }
+
+                // ── 首次引导（第一段：输入框→发送→报错→提供商页）──
+                // 只对"没配过 Key 的新用户"播一次；弹窗都关掉之后再起，避免两层遮罩叠在一起。
+                var tourChecked by remember { mutableStateOf(false) }
+                // 必须等启动判定跑完、且两个弹窗都关掉，才起引导——用户实测过"引导和弹窗叠在一起"。
+                LaunchedEffect(startupChecked, showPrivacyDialog, showUpdateOptInDialog) {
+                    if (!startupChecked || showPrivacyDialog || showUpdateOptInDialog || tourChecked) return@LaunchedEffect
+                    tourChecked = true
+                    if (settingsManager.getApiKey().isBlank() &&
+                        settingsManager.getOnboardingTourVersion() < ONBOARDING_TOUR_VERSION
+                    ) {
+                        OnboardingTour.start()
                     }
                 }
 
@@ -222,7 +241,12 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                    ChatScreenContent(onToggleOverlay = { toggleOverlay() })
+                    ChatScreenContent(
+                        onToggleOverlay = { toggleOverlay() },
+                        onTourFinished = {
+                            scope.launch { settingsManager.setOnboardingTourVersion(ONBOARDING_TOUR_VERSION) }
+                        }
+                    )
                 }
             }
         }

@@ -58,7 +58,7 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  * [ROOT] 是入口列表，其余各项对应一个功能域子页。枚举顺序即列表顺序，也被
  * [AnimatedContent] 用来判断进入/返回方向，故 [POLICY] 须排在 [ABOUT] 之后。
  */
-private enum class SettingsPage(val title: String) {
+internal enum class SettingsPage(val title: String) {
     ROOT("设置"),
     PROVIDER("提供商"),
     CHAT("对话"),
@@ -95,7 +95,9 @@ private val SettingsPage.parent: SettingsPage
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
+    /** 引导指定要直接打开的二级页（null = 正常从根页进）。 */
+    requestedPage: SettingsPage? = null,
     onBack: () -> Unit,
     onExitApp: () -> Unit = {},
     settingsViewModel: SettingsViewModel = viewModel()
@@ -106,6 +108,11 @@ fun SettingsScreen(
     val darkTheme = isDarkTheme(state.themeMode)
 
     var page by remember { mutableStateOf(SettingsPage.ROOT) }
+
+    // 引导要求直接落到某个二级页（如提供商页）
+    LaunchedEffect(requestedPage) {
+        if (requestedPage != null) page = requestedPage
+    }
 
     // 本地编辑状态（进入设置时取一次已存值，失焦/离开设置时才写回）。
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。

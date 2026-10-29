@@ -114,6 +114,12 @@ object SettingsKeys {
      * **独立开关、默认关**；熄屏跳过且不发声、失败静默；黑名单在任何触发路径上都不例外。
      */
     const val SCREEN_AUTO_TRIGGER_ENABLED = "screen_auto_trigger_enabled"
+
+    // ── 新手引导 ──────────────────────────────────────
+    /**
+     * 已走完的引导版本号（0 = 没走过）。改引导内容就升 [ONBOARDING_TOUR_CURRENT]，老用户会重看一遍。
+     */
+    const val ONBOARDING_TOUR_VERSION = "onboarding_tour_version"
     /**
      * 本地识图子开关（片 6）——端侧 SmolVLM2 给"这一屏长什么样"补一句描述。
      * 与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
@@ -155,6 +161,7 @@ object SettingsKeys {
         const val SCREEN_LOCAL_VISION_ENABLED = false
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
+        const val ONBOARDING_TOUR_VERSION = 0
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0

@@ -56,6 +56,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
+import com.meapet.mobile.ui.onboarding.OnboardingSpotlight
+import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TourStep
+import com.meapet.mobile.ui.screen.settings.SettingsPage
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.meapet.mobile.chat.MemoryDialogUi
 import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.settings.SettingsKeys
@@ -78,6 +84,7 @@ private enum class Page { CHAT, SETTINGS }
 @Composable
 fun ChatScreenContent(
     onToggleOverlay: () -> Unit = {},
+    onTourFinished: () -> Unit = {},
     chatViewModel: ChatViewModel = viewModel()
 ) {
     var currentPage by remember { mutableStateOf(Page.CHAT) }
@@ -107,6 +114,35 @@ fun ChatScreenContent(
         chatViewModel.updateZoneTouchEnabled(currentPage == Page.CHAT)
     }
 
+    // ── 首次引导（片 4 第一段）：输入框 → 发送 → 真实报错 → 提供商页 ──
+    val chatState = chatViewModel.state.collectAsState().value
+
+    // 引导走到提供商页时自动跳设置页
+    LaunchedEffect(OnboardingTour.step) {
+        if (OnboardingTour.active &&
+            OnboardingTour.step in setOf(TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL)
+        ) {
+            currentPage = Page.SETTINGS
+        }
+    }
+    // 输入框有字 → 进入"点发送"这一步
+    LaunchedEffect(chatState.inputText, OnboardingTour.step) {
+        if (OnboardingTour.active && OnboardingTour.step == TourStep.INPUT && chatState.inputText.isNotBlank()) {
+            OnboardingTour.advance()
+        }
+    }
+    // 发出去（加载中）→ 等真实报错
+    LaunchedEffect(chatState.isLoading, OnboardingTour.step) {
+        if (OnboardingTour.active && OnboardingTour.step == TourStep.SEND && chatState.isLoading) {
+            OnboardingTour.advance()
+        }
+    }
+    // 报错出现 → 进入解释步
+    LaunchedEffect(chatState.error, OnboardingTour.step) {
+        if (chatState.error != null) OnboardingTour.onErrorShown()
+    }
+
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = currentPage,
         transitionSpec = {
@@ -125,6 +161,7 @@ fun ChatScreenContent(
     ) { page ->
         when (page) {
             Page.SETTINGS -> SettingsScreen(
+                requestedPage = if (OnboardingTour.active) SettingsPage.PROVIDER else null,
                 onBack = { currentPage = Page.CHAT },
                 onExitApp = {
                     // 取消数据采集授权后需立即终止进程：友盟 SDK 有独立上报线程，
@@ -139,6 +176,25 @@ fun ChatScreenContent(
                 onOpenSettings = { currentPage = Page.SETTINGS }
             )
         }
+    }
+
+    if (OnboardingTour.active) {
+        OnboardingSpotlight(
+            step = OnboardingTour.step,
+            onNext = {
+                if (OnboardingTour.step == TourStep.PROVIDER_MODEL) {
+                    onTourFinished()
+                    OnboardingTour.stop()
+                } else {
+                    OnboardingTour.advance()
+                }
+            },
+            onSkip = {
+                onTourFinished()
+                OnboardingTour.stop()
+            },
+        )
+    }
     }
 }
 
@@ -238,7 +294,9 @@ private fun ChatPage(
             onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
             onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
             isLoading = state.isLoading,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter),
+            onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
+            onSendBounds = { OnboardingTour.register(TourStep.SEND, it) },
         )
 
         // ── Layer 4: Snackbar ──
@@ -336,12 +394,18 @@ private fun MessageList(
         // 只从 state.error 渲染，不进 messages，因此不会被写入会话历史。
         state.error?.let { message ->
             item(key = "error-bubble") {
-                ErrorBubble(
-                    message = message,
-                    onDismiss = onDismissError,
-                    onRetry = onRetry,
-                    alpha = bubbleAlpha
-                )
+                Box(
+                    modifier = Modifier.onGloballyPositioned {
+                        OnboardingTour.register(TourStep.ERROR, it.boundsInRoot())
+                    }
+                ) {
+                    ErrorBubble(
+                        message = message,
+                        onDismiss = onDismissError,
+                        onRetry = onRetry,
+                        alpha = bubbleAlpha
+                    )
+                }
             }
         }
     }
