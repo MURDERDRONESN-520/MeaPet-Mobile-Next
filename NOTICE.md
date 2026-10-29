@@ -76,22 +76,3 @@ Interface icons converted to `VectorDrawable`.
   attribution, but credit is given on the in-app About page as good
   practice.
 
----
-
-## Umeng+ (友盟+) U-APP Statistics SDK (NOT included)
-
-The Umeng+ analytics SDK is integrated as a Gradle dependency
-(`com.umeng.umsdk:common` + `com.umeng.umsdk:asms`, see
-`gradle/libs.versions.toml`); it is **not distributed** in this
-repository and is fetched at build time.
-
-- **Provider:** 友盟同欣（北京）科技有限公司 / Umeng (an Alibaba company)
-- **License:** Proprietary — subject to the Umeng service terms and
-  privacy policy, which the app developer accepts when integrating.
-- **URL:** https://www.umeng.com/
-- **Privacy policy:** https://www.umeng.com/page/policy
-- **Notes:** Used only for de-identified usage statistics, and only after
-  the user grants consent (first-launch dialog; revocable in Settings →
-  About → 隐私与数据). The AppKey is injected via `local.properties`
-  (`umeng.appKey`), not hard-coded; forks should supply their own key or
-  remove the dependency.

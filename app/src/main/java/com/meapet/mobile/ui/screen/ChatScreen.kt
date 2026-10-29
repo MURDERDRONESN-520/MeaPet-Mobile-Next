@@ -162,12 +162,7 @@ fun ChatScreenContent(
         when (page) {
             Page.SETTINGS -> SettingsScreen(
                 requestedPage = if (OnboardingTour.active) SettingsPage.PROVIDER else null,
-                onBack = { currentPage = Page.CHAT },
-                onExitApp = {
-                    // 取消数据采集授权后需立即终止进程：友盟 SDK 有独立上报线程，
-                    // 仅 finish 页面无法保证其立即停止，kill 是隐私合规的兜底
-                    exitAppSilently()
-                }
+                onBack = { currentPage = Page.CHAT }
             )
 
             Page.CHAT -> ChatPage(
@@ -548,9 +543,4 @@ private fun memoryTypeLabel(type: MemoryType): String = when (type) {
     MemoryType.LONG_TERM -> "长期"
     MemoryType.CORE_TRAIT -> "特质"
     MemoryType.FACTUAL -> "事实"
-}
-
-/** 立即结束应用进程（隐私撤销授权后的合规退出，确保上报线程停止）。 */
-private fun exitAppSilently() {
-    android.os.Process.killProcess(android.os.Process.myPid())
 }

@@ -1,6 +1,9 @@
 package com.meapet.mobile.memory
 
 import android.util.Log
+import com.meapet.mobile.security.AtRestCrypto
+import com.meapet.mobile.security.CipherFileFormat
+import com.meapet.mobile.security.KeyUnavailableException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -26,10 +29,12 @@ import kotlin.math.max
  *
  * @param dir 存储目录（应用 filesDir；JVM 测试传临时目录）
  * @param maxItems SHORT_TERM/LONG_TERM 合计最大条目数，超限自动淘汰（不含永久保留的事实/特质）
+ * @param crypto 常驻加密接缝（null=明文时代的全部行为；双支路口径同 ConversationStore）
  */
 class MemoryRepository(
     private val dir: File,
-    private val maxItems: Int = 500
+    private val maxItems: Int = 500,
+    private val crypto: AtRestCrypto? = null,
 ) {
     private val mutex = Mutex()
     private val memories = mutableListOf<MemoryItem>()
@@ -46,6 +51,45 @@ class MemoryRepository(
     }
 
     private val file: File get() = File(dir, FILE_NAME)
+
+    /**
+     * 导出用：回源文件（不存在则 null）。原文透传口径同 ConversationStore.backupFile；
+     * 落盘同样走 tmp+rename，故不加锁读到的也是完整快照。
+     */
+    fun backupFile(): File? = file.takeIf { it.isFile }
+
+    /**
+     * 导入用：整体替换内存与磁盘，成功返回**被替换掉的原内容**（调用方拿它回滚）。
+     *
+     * 返回 null = 包内文本解不动，此时什么都没动——校验必须在换内存之前，
+     * 否则一个坏包会把正在用的记忆表打成空。`ensureLoadedLocked()` 先跑一次，
+     * 否则"内存里还没加载"会被当成原内容交出去，回滚反而造成丢失。
+     * 落盘仍走既有 persistLocked（tmp+rename），失败只记日志——与本类其余写入口径一致。
+     */
+    suspend fun replaceWith(text: String): List<MemoryItem>? = mutex.withLock {
+        val items = try {
+            MemorySerialization.decode(text)
+        } catch (e: Exception) {
+            Log.w(TAG, "Import payload not parseable as memories: ${e.javaClass.simpleName}")
+            return@withLock null
+        }
+        ensureLoadedLocked()
+        val previous = memories.toList()
+        memories.clear()
+        memories.addAll(items)
+        enforceCapacity()
+        persistLocked()
+        previous
+    }
+
+    /** 回滚用：把 [replaceWith] 交还原样装回（内存与磁盘一起）。 */
+    suspend fun restoreAll(items: List<MemoryItem>) {
+        mutex.withLock {
+            memories.clear()
+            memories.addAll(items)
+            persistLocked()
+        }
+    }
 
     // ── CRUD ──────────────────────────────────────────
 
@@ -263,8 +307,19 @@ class MemoryRepository(
             Log.d(TAG, "No persisted memories found")
             return
         }
+        val text = try {
+            decodeTextLocked(file)
+        } catch (e: KeyUnavailableException) {
+            // 密钥档：改名 .corrupt 等于把唯一剩余数据判死——只报错，不毁文件
+            Log.e(TAG, "Memories file is encrypted but key is unavailable; kept untouched", e)
+            return
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to read memories from disk, backing up corrupted file", e)
+            backupCorruptedFileLocked()
+            return
+        }
         try {
-            val items = MemorySerialization.decode(file.readText())
+            val items = MemorySerialization.decode(text)
             val existingIds = memories.map { it.id }.toSet()
             val restored = items.filter { it.id !in existingIds }
             memories.addAll(0, restored)
@@ -276,11 +331,31 @@ class MemoryRepository(
         }
     }
 
+    /** 读侧解码：明文直读；密文走文件格（**密钥丢失抛 [KeyUnavailableException]**）。 */
+    private fun decodeTextLocked(target: File): String {
+        val encrypted = CipherFileFormat.isEncryptedFile(target)
+        val crypto = this.crypto
+        if (encrypted && crypto == null) {
+            throw KeyUnavailableException("记忆文件是密文，但本机未接常驻解密")
+        }
+        if (encrypted) return requireNotNull(crypto).readPlain(target).decodeToString()
+        return target.readText()
+    }
+
     /** 持久化当前列表。必须在持有 [mutex] 时调用，保证写入内容与内存状态一致。 */
     private fun persistLocked() {
         try {
             val json = MemorySerialization.encode(memories.toList())
             dir.mkdirs()
+            val crypto = this.crypto
+            if (crypto != null && crypto.enabled) {
+                // 密文写自带原子替换；tmp 名分态，与明文路互不踩
+                val reason = crypto.tryWrite(file, "$FILE_NAME.enc.tmp", json.encodeToByteArray())
+                if (reason != null) {
+                    Log.e(TAG, "Failed to persist encrypted memories: $reason")
+                }
+                return
+            }
             // 先写临时文件再 rename，避免写入中途崩溃导致文件截断
             val tmp = File(dir, "$FILE_NAME.tmp")
             tmp.writeText(json)

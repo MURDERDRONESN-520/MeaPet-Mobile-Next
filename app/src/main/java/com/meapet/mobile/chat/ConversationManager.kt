@@ -1,6 +1,10 @@
 package com.meapet.mobile.chat
 
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * 会话历史管理器。
@@ -32,6 +36,15 @@ class ConversationManager(
 ) {
     private val lock = Any()
     private val messages = mutableListOf<ChatMessage>()
+
+    /**
+     * 整体替换的代号，每次 [replaceAll] 加一。
+     *
+     * UI 侧（ChatViewModel）持有的是消息**副本**，日常追加由它自己同步更新；
+     * 只有整体替换（导入落地与失败回滚）是它看不见的外部改动，靠这个代号触发重读。
+     */
+    private val _snapshotRevision = MutableStateFlow(0L)
+    val snapshotRevision: StateFlow<Long> = _snapshotRevision.asStateFlow()
 
     companion object {
         private const val TAG = "ConversationManager"
@@ -78,6 +91,24 @@ class ConversationManager(
 
     /** 获取所有消息（不可变快照）。 */
     fun getMessages(): List<ChatMessage> = synchronized(lock) { messages.toList() }
+
+    /**
+     * 导入用：**整体替换**当前窗口并回写。
+     *
+     * 与 [restore] 的区别是语义要求——导入是"以包内内容为准覆盖"，
+     * restore 的前插去重会把旧消息留在窗口里，那不是导入。
+     * 空列表是合法输入（清空会话）；替换后照常裁剪窗口，与日常追加同一口径。
+     */
+    fun replaceAll(newMessages: List<ChatMessage>) {
+        synchronized(lock) {
+            messages.clear()
+            messages.addAll(newMessages)
+            trimWindow()
+            persistLocked()
+        }
+        _snapshotRevision.update { it + 1 }
+        Log.i(TAG, "Replaced conversation with ${newMessages.size} messages (total: $size)")
+    }
 
     /**
      * 获取用于 API 请求的消息列表（含 system prompt）。

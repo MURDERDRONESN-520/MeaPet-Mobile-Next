@@ -36,7 +36,7 @@ import org.mockito.kotlin.whenever
 /**
  * [SettingsViewModel] 交互测试。
  *
- * 静态依赖（PrivacyConsentManager / AppInfo）经 [FakeSettingsViewModel]
+ * 静态依赖（AppInfo）经 [FakeSettingsViewModel]
  * 覆写的 protected 方法隔离（避免单测触碰 DataStore / PackageManager）；
  * `application` mock 为 [MeaPetApplication]，让 `MeaPetApplication.from` 真实执行，
  * `container` 经 doReturn 注入。验证「值有变化才落盘」与输入校验逻辑。
@@ -46,8 +46,6 @@ class SettingsViewModelTest {
 
     /** 屏蔽静态依赖的测试替身。 */
     private class FakeSettingsViewModel(application: MeaPetApplication) : SettingsViewModel(application) {
-        override fun privacyAgreedFlow() = MutableStateFlow(false)
-        override fun isPrivacyAgreed() = false
         override fun readAppVersion() = "1.0.0"
         override fun isScreenRecognitionServiceEnabled() = false
     }
@@ -97,6 +95,14 @@ class SettingsViewModelTest {
         whenever(settingsManager.getTtsLengthScale()).thenReturn(1.0)
         whenever(settingsManager.getChatBubbleAlpha()).thenReturn(1.0)
         whenever(settingsManager.isAutoUpdateCheckEnabled()).thenReturn(true)
+        whenever(settingsManager.isClickPoetryEnabled()).thenReturn(false)
+        whenever(settingsManager.isClickPoetryPrivacyAcked()).thenReturn(false)
+        whenever(settingsManager.isClickPoetrySearchEnabled()).thenReturn(false)
+        whenever(settingsManager.isClickPoetrySearchPrivacyAcked()).thenReturn(false)
+        whenever(settingsManager.getClickPoetrySearchKeywordsRaw()).thenReturn("静夜思")
+        whenever(settingsManager.getClickPoetrySearchProbability()).thenReturn(100)
+        whenever(settingsManager.isDeveloperModeEnabled()).thenReturn(false)
+        whenever(settingsManager.getClickPoetryProbability()).thenReturn(100)
         whenever(settingsManager.getWallpaperPath()).thenReturn("")
         whenever(settingsManager.getWallpaperBlur()).thenReturn(0.0)
         whenever(settingsManager.isScreenOcrEnabled()).thenReturn(false)
@@ -135,6 +141,14 @@ class SettingsViewModelTest {
         whenever(settingsManager.ttsLengthScaleFlow).thenReturn(MutableStateFlow(1.0))
         whenever(settingsManager.chatBubbleAlphaFlow).thenReturn(MutableStateFlow(1.0))
         whenever(settingsManager.enableAutoUpdateCheckFlow).thenReturn(MutableStateFlow(true))
+        whenever(settingsManager.enableClickPoetryFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.clickPoetryPrivacyAckedFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.enableClickPoetrySearchFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.clickPoetrySearchPrivacyAckedFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.clickPoetrySearchKeywordsFlow).thenReturn(MutableStateFlow("静夜思"))
+        whenever(settingsManager.clickPoetrySearchProbabilityFlow).thenReturn(MutableStateFlow(100))
+        whenever(settingsManager.developerModeEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.clickPoetryProbabilityFlow).thenReturn(MutableStateFlow(100))
         whenever(settingsManager.wallpaperPathFlow).thenReturn(MutableStateFlow(""))
         whenever(settingsManager.wallpaperBlurFlow).thenReturn(MutableStateFlow(0.0))
         whenever(settingsManager.screenOcrEnabledFlow).thenReturn(MutableStateFlow(false))

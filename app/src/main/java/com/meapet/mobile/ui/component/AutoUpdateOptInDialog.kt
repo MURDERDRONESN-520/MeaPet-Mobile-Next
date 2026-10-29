@@ -24,7 +24,7 @@ import androidx.compose.ui.window.DialogProperties
 /**
  * 「是否启用检查更新」确认弹窗。
  *
- * 在隐私政策弹窗之后展示（首次启动或隐私政策版本号更新时）。
+ * 首次启动时展示一次。
  * - 「开启」→ 启动时自动检查更新并提示新版本。
  * - 「不开启」→ 不自动检查；仍可在「关于」页手动检测。
  * 选择结果写入 enable_auto_update_check。

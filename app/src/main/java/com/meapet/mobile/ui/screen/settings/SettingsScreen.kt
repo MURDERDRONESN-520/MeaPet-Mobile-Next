@@ -49,6 +49,7 @@ import com.meapet.mobile.R
 import com.meapet.mobile.ui.component.PrivacyPolicyContent
 import com.meapet.mobile.ui.theme.findPreset
 import com.meapet.mobile.ui.theme.isDarkTheme
+import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -66,8 +67,10 @@ internal enum class SettingsPage(val title: String) {
     VOICE("语音"),
     SCREEN_RECOGNITION("识屏"),
     SCREEN_RECOGNITION_BLACKLIST("黑名单"),
+    DATA("数据与备份"),
     ABOUT("关于"),
     POLICY("隐私政策"),
+    DEVELOPER("开发者选项"),
 }
 
 /**
@@ -90,8 +93,11 @@ private val SettingsPage.parent: SettingsPage
  *
  * 各子页的 Section 在同包的 `*Settings.kt`，公共件在 `SettingsCommon.kt`。
  *
+ * 「数据与备份」自带两个 ViewModel：[BackupViewModel] 管导入导出，
+ * [com.meapet.mobile.viewmodel.AtRestSecurityViewModel] 管常驻加密那一节。它们只读 container
+ * 上的存储对象，不掺进 SettingsViewModel 的状态流——两边同时改一条设置项会互相覆盖读到的值。
+ *
  * @param onBack 从根页返回（退出设置）
- * @param onExitApp 取消数据采集授权后终止进程
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,8 +105,9 @@ internal fun SettingsScreen(
     /** 引导指定要直接打开的二级页（null = 正常从根页进）。 */
     requestedPage: SettingsPage? = null,
     onBack: () -> Unit,
-    onExitApp: () -> Unit = {},
-    settingsViewModel: SettingsViewModel = viewModel()
+    settingsViewModel: SettingsViewModel = viewModel(),
+    backupViewModel: BackupViewModel = viewModel(),
+    securityViewModel: com.meapet.mobile.viewmodel.AtRestSecurityViewModel = viewModel()
 ) {
     val state by settingsViewModel.state.collectAsState()
 
@@ -210,6 +217,13 @@ internal fun SettingsScreen(
 
                     SettingsPage.VOICE -> {
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
+                        SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
+                        SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
+                    }
+
+                    SettingsPage.DATA -> {
+                        SettingsCard { AtRestSecuritySection(securityViewModel, darkTheme) }
+                        SettingsCard { DataSection(backupViewModel) }
                     }
 
                     SettingsPage.SCREEN_RECOGNITION -> {
@@ -230,14 +244,12 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.ABOUT -> {
-                        SettingsCard { AppInfoSection() }
+                        SettingsCard { AppInfoSection(settingsViewModel) }
                         SettingsCard { UpdateSection(state, settingsViewModel, darkTheme) }
                         SettingsCard {
                             PrivacySection(
-                                state = state,
                                 viewModel = settingsViewModel,
-                                onOpenPrivacyPolicy = { page = SettingsPage.POLICY },
-                                onExitApp = onExitApp
+                                onOpenPrivacyPolicy = { page = SettingsPage.POLICY }
                             )
                         }
                         SettingsCard { AttributionSection() }
@@ -245,6 +257,10 @@ internal fun SettingsScreen(
 
                     // 政策全文不套卡片：长文本直接铺开更好读
                     SettingsPage.POLICY -> PrivacyPolicyContent()
+
+                    SettingsPage.DEVELOPER -> {
+                        SettingsCard { DeveloperSection(state, settingsViewModel) }
+                    }
                 }
 
                 Spacer(Modifier.height(24.dp))
@@ -259,40 +275,69 @@ private fun RootPage(
     state: SettingsUiState,
     onNavigate: (SettingsPage) -> Unit
 ) {
-    val entries = listOf(
-        SettingsEntry(
-            page = SettingsPage.PROVIDER,
-            iconRes = R.drawable.ic_settings_provider,
-            summary = state.model.ifBlank { "未设置模型" }
-        ),
-        SettingsEntry(
-            page = SettingsPage.CHAT,
-            iconRes = R.drawable.ic_settings_chat,
-            summary = "System Prompt、" + if (state.enableMemory) "记忆已开启" else "记忆已关闭"
-        ),
-        SettingsEntry(
-            page = SettingsPage.APPEARANCE,
-            iconRes = R.drawable.ic_settings_appearance,
-            summary = appearanceSummary(state)
-        ),
-        SettingsEntry(
-            page = SettingsPage.VOICE,
-            iconRes = R.drawable.ic_settings_voice,
-            summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) "发声已开启"
-                      else "发声已关闭"
-        ),
-        SettingsEntry(
-            page = SettingsPage.SCREEN_RECOGNITION,
-            iconRes = R.drawable.ic_settings_screen,
-            summary = if (state.screenRecEnabled) "识屏已开启" else "识屏已关闭"
-        ),
-        SettingsEntry(
-            page = SettingsPage.ABOUT,
-            iconRes = R.drawable.ic_settings_about,
-            summary = if (state.appVersion.isBlank()) "版本信息、隐私政策"
-                      else "版本 ${state.appVersion}"
-        ),
-    )
+    val entries = buildList {
+        add(
+            SettingsEntry(
+                page = SettingsPage.PROVIDER,
+                iconRes = R.drawable.ic_settings_provider,
+                summary = state.model.ifBlank { "未设置模型" }
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.CHAT,
+                iconRes = R.drawable.ic_settings_chat,
+                summary = "System Prompt、" + if (state.enableMemory) "记忆已开启" else "记忆已关闭"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.APPEARANCE,
+                iconRes = R.drawable.ic_settings_appearance,
+                summary = appearanceSummary(state)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.VOICE,
+                iconRes = R.drawable.ic_settings_voice,
+                summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) "发声已开启"
+                          else "发声已关闭"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.SCREEN_RECOGNITION,
+                iconRes = R.drawable.ic_settings_screen,
+                summary = if (state.screenRecEnabled) "识屏已开启" else "识屏已关闭"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.DATA,
+                iconRes = R.drawable.ic_settings_data,
+                summary = "加密导出与导入：设置、对话、记忆、壁纸"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.ABOUT,
+                iconRes = R.drawable.ic_settings_about,
+                summary = if (state.appVersion.isBlank()) "版本信息、隐私政策"
+                          else "版本 ${state.appVersion}"
+            )
+        )
+        // 开发者选项：关于页连点 5 下版本号解锁后才出现在入口列表
+        if (state.developerModeEnabled) {
+            add(
+                SettingsEntry(
+                    page = SettingsPage.DEVELOPER,
+                    iconRes = R.drawable.ic_settings_about,
+                    summary = "单击取诗概率 ${state.clickPoetryProbability}%"
+                )
+            )
+        }
+    }
 
     Surface(
         modifier = Modifier

@@ -8,9 +8,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- 友盟+ 统计 SDK 所需权限（umeng.enabled=false 的无 SDK 构建时无害，保留） -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-
     <!-- Required for floating overlay window -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -31,11 +28,12 @@
         </intent>
     </queries>
 
+    <!-- 系统自动备份整条关闭（云备份与设备迁移都不参与）：设置里存着 API Key，
+         对话与记忆是个人内容，默认通道兜不住。换机走设置里的「数据与备份」——
+         用户自定口令、AES-256 加密的导出包，明确知情才离开这台机器。 -->
     <application
         android:name=".app.MeaPetApplication"
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

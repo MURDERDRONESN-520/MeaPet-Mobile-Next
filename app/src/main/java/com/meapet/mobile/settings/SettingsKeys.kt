@@ -36,19 +36,58 @@ object SettingsKeys {
     /** 启动时自动检查更新（默认开启；关闭后仅在关于页手动检测）。 */
     const val ENABLE_AUTO_UPDATE_CHECK = "enable_auto_update_check"
 
-    // ── 隐私政策 ──────────────────────────────────────
+    // ── 点击取诗（hitokoto）─────────────────────────
     /**
-     * 用户最近一次已看过/已处理的隐私政策版本号。
-     * 启动时若该值不等于当前隐私政策版本（PrivacyPolicyContent.kt 的
-     * PRIVACY_POLICY_VERSION），则重新弹出隐私政策与「是否启用检查更新」弹窗。
+     * 单击悬浮桌宠时从 hitokoto 取一句诗（默认关闭，须在设置里显式开启；
+     * 每一档可独立关是本案长期口径，不是首版妥协）。
      */
-    const val PRIVACY_VERSION_SHOWN = "privacy_version_shown"
+    const val ENABLE_CLICK_POETRY = "enable_click_poetry"
+    /** 启用取诗那一刻的一次性隐私告知是否已确认（见 VoiceSettings 的弹窗）。 */
+    const val CLICK_POETRY_PRIVACY_ACKED = "click_poetry_privacy_acked"
+
+    // ── 点击取诗 · 检索线（Tavily 网页检索）──────────
+    /**
+     * 关键词检索线开关（默认关）。开启并确认告知后，点击取诗优先走检索线
+     * （人工裁决 2026-10-18：检索线失败交还分区语音并报错，不静默换随机线）。
+     */
+    const val ENABLE_CLICK_POETRY_SEARCH = "enable_click_poetry_search"
+    /** 检索线启用那一刻的一次性告知是否已确认——**关键词会作为检索词发往第三方**。 */
+    const val CLICK_POETRY_SEARCH_PRIVACY_ACKED = "click_poetry_search_privacy_acked"
+    /** 检索关键词表（逗号分隔，**默认为空**、用户自填；点击时不弹输入，承桌面 keywords[] 配置面形状）。 */
+    const val CLICK_POETRY_SEARCH_KEYWORDS = "click_poetry_search_keywords"
+    /**
+     * 检索线独立概率（0–100，开发者选项）。人工裁决 2026-10-18：两线各掷各的签——
+     * 共享一个概率会让检索线生效时把随机线挤成实际 0%。
+     */
+    const val CLICK_POETRY_SEARCH_PROBABILITY = "click_poetry_search_probability"
+
+    // ── 开发者选项 ────────────────────────────────────
+    /**
+     * 开发者选项是否已解锁（关于页连点 5 下版本号启用）。
+     * 解锁后设置根页出现「开发者选项」入口，内含实验性调节项。
+     */
+    const val DEVELOPER_MODE_ENABLED = "developer_mode_enabled"
+    /** 单击悬浮桌宠时实际取诗的概率（0–100），仅在点击取诗开关开启时生效。 */
+    const val CLICK_POETRY_PROBABILITY = "click_poetry_probability"
 
     // ── 背景壁纸 ────────────────────────────────────
     /** 主界面背景壁纸文件绝对路径；空串 = 默认纯色背景。 */
     const val WALLPAPER_PATH = "wallpaper_path"
     /** 主界面背景壁纸模糊强度：0.0~1.0，0 = 不模糊。 */
     const val WALLPAPER_BLUR = "wallpaper_blur"
+
+    // ── 数据与备份 ──────────────────────────────────
+    /**
+     * 「导出包里有什么、口令意味着什么」这份告知是否已确认过。
+     * 只写 true、幂等——告知只在首次导出时弹一次（与点击取诗的告知同形）。
+     */
+    const val BACKUP_NOTICE_ACKED = "backup_notice_acked"
+
+    /**
+     * 常驻加密总开关（封形 A：默认关）。磁盘形态看文件自描述，这个键只决定写侧；
+     * 不入 G4 白名单（封版清单 20 键不动）。
+     */
+    const val AT_REST_ENCRYPTION_ENABLED = "at_rest_encryption_enabled"
 
     // ── TTS 语音 ─────────────────────────────────────
     const val TTS_MAIN_ENABLED = "tts_main_enabled"        // 主界面语音开关
@@ -169,12 +208,31 @@ object SettingsKeys {
         // 更新
         const val ENABLE_AUTO_UPDATE_CHECK = true
 
-        // 隐私政策
-        /** 已看过/已处理的隐私政策版本号；空串表示从未处理（首次启动）。 */
-        const val PRIVACY_VERSION_SHOWN = ""
+        // 点击取诗（三源默认全关口径：新能力出厂关闭）
+        const val ENABLE_CLICK_POETRY = false
+        const val CLICK_POETRY_PRIVACY_ACKED = false
+
+        // 点击取诗 · 检索线（同样出厂关闭；告知未确认不允许外发关键词）
+        const val ENABLE_CLICK_POETRY_SEARCH = false
+        const val CLICK_POETRY_SEARCH_PRIVACY_ACKED = false
+        /** 默认不设关键词（人工裁决 2026-10-19「建议不设默认关键词」）——空表时这一路天然不参与，用户自填才生效。 */
+        const val CLICK_POETRY_SEARCH_KEYWORDS = ""
+        /** 检索线概率默认 100：开关一旦生效，行为与无概率门控时完全一致（与随机线同口径）。 */
+        const val CLICK_POETRY_SEARCH_PROBABILITY = 100
+
+        // 开发者选项
+        const val DEVELOPER_MODE_ENABLED = false
+        /** 取诗概率默认 100：开关一旦打开，行为与无概率门控时完全一致。 */
+        const val CLICK_POETRY_PROBABILITY = 100
 
         // 背景壁纸
         const val WALLPAPER_PATH = ""
         const val WALLPAPER_BLUR = 0.0
+
+        // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
+        const val BACKUP_NOTICE_ACKED = false
+
+        // 常驻加密（封形 A 出厂默认关）
+        const val AT_REST_ENCRYPTION_ENABLED = false
     }
 }

@@ -7,7 +7,6 @@ import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.core.AppInfo
-import com.meapet.mobile.core.PrivacyConsentManager
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
@@ -56,7 +55,6 @@ data class SettingsUiState(
     val themeMode: String = SettingsKeys.Defaults.THEME_MODE,
     val enableDynamicColor: Boolean = SettingsKeys.Defaults.ENABLE_DYNAMIC_COLOR,
     val colorPreset: String = SettingsKeys.Defaults.COLOR_PRESET,
-    val privacyAgreed: Boolean = false,
     val appVersion: String = "",
     val availableModels: List<String> = emptyList(),
     val isLoadingModels: Boolean = false,
@@ -76,6 +74,23 @@ data class SettingsUiState(
     val isCheckingUpdate: Boolean = false,
     val updateMessage: String? = null,
     val updateReleaseUrl: String? = null,
+    // ── 点击取诗 ──
+    val clickPoetryEnabled: Boolean = SettingsKeys.Defaults.ENABLE_CLICK_POETRY,
+    /** 启用取诗的第三方请求告知是否已确认过（首次开启弹窗用）。 */
+    val clickPoetryPrivacyAcked: Boolean = SettingsKeys.Defaults.CLICK_POETRY_PRIVACY_ACKED,
+    // ── 点击取诗 · 检索线（Tavily 网页检索）──
+    val clickPoetrySearchEnabled: Boolean = SettingsKeys.Defaults.ENABLE_CLICK_POETRY_SEARCH,
+    /** 检索线启用告知是否已确认——未确认不放行"关键词外发"这一路。 */
+    val clickPoetrySearchPrivacyAcked: Boolean = SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PRIVACY_ACKED,
+    /** 关键词表原文（逗号/顿号/换行分隔，设置页直接编辑这一格）。 */
+    val clickPoetrySearchKeywordsRaw: String = SettingsKeys.Defaults.CLICK_POETRY_SEARCH_KEYWORDS,
+    /** 检索线独立概率（0–100），仅检索线生效时参与掷签。 */
+    val clickPoetrySearchProbability: Int = SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PROBABILITY,
+    // ── 开发者选项 ──
+    /** 开发者选项是否已解锁（关于页连点 5 下版本号）。 */
+    val developerModeEnabled: Boolean = SettingsKeys.Defaults.DEVELOPER_MODE_ENABLED,
+    /** 单击取诗概率（0–100），仅在点击取诗开启时生效。 */
+    val clickPoetryProbability: Int = SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY,
     // ── 背景壁纸 ──
     /** 主界面背景壁纸文件绝对路径（空串 = 默认纯色）。 */
     val wallpaperPath: String = SettingsKeys.Defaults.WALLPAPER_PATH,
@@ -163,7 +178,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             enableMemory = settingsManager.isMemoryEnabled(),
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
-            privacyAgreed = isPrivacyAgreed(),
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
             ttsOverlayEnabled = settingsManager.isTtsOverlayEnabled(),
             ttsLengthScale = settingsManager.getTtsLengthScale(),
@@ -171,6 +185,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
             enableAutoUpdateCheck = settingsManager.isAutoUpdateCheckEnabled(),
+            clickPoetryEnabled = settingsManager.isClickPoetryEnabled(),
+            clickPoetryPrivacyAcked = settingsManager.isClickPoetryPrivacyAcked(),
+            clickPoetrySearchEnabled = settingsManager.isClickPoetrySearchEnabled(),
+            clickPoetrySearchPrivacyAcked = settingsManager.isClickPoetrySearchPrivacyAcked(),
+            clickPoetrySearchKeywordsRaw = settingsManager.getClickPoetrySearchKeywordsRaw(),
+            clickPoetrySearchProbability = settingsManager.getClickPoetrySearchProbability(),
+            developerModeEnabled = settingsManager.isDeveloperModeEnabled(),
+            clickPoetryProbability = settingsManager.getClickPoetryProbability(),
             wallpaperPath = settingsManager.getWallpaperPath(),
             wallpaperBlur = settingsManager.getWallpaperBlur(),
             screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
@@ -221,6 +243,16 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 更新
         subscribe(settingsManager.enableAutoUpdateCheckFlow) { s, e -> s.copy(enableAutoUpdateCheck = e) }
 
+        // 点击取诗
+        subscribe(settingsManager.enableClickPoetryFlow) { s, e -> s.copy(clickPoetryEnabled = e) }
+        subscribe(settingsManager.clickPoetryPrivacyAckedFlow) { s, e -> s.copy(clickPoetryPrivacyAcked = e) }
+        subscribe(settingsManager.enableClickPoetrySearchFlow) { s, e -> s.copy(clickPoetrySearchEnabled = e) }
+        subscribe(settingsManager.clickPoetrySearchPrivacyAckedFlow) { s, e -> s.copy(clickPoetrySearchPrivacyAcked = e) }
+        subscribe(settingsManager.clickPoetrySearchKeywordsFlow) { s, k -> s.copy(clickPoetrySearchKeywordsRaw = k) }
+        subscribe(settingsManager.clickPoetrySearchProbabilityFlow) { s, p -> s.copy(clickPoetrySearchProbability = p) }
+        subscribe(settingsManager.developerModeEnabledFlow) { s, e -> s.copy(developerModeEnabled = e) }
+        subscribe(settingsManager.clickPoetryProbabilityFlow) { s, p -> s.copy(clickPoetryProbability = p) }
+
         // 背景壁纸
         subscribe(settingsManager.wallpaperPathFlow) { s, p -> s.copy(wallpaperPath = p) }
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
@@ -242,10 +274,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenLocalVisionEnabledFlow) { s, e -> s.copy(screenLocalVisionEnabled = e) }
         subscribe(smolVlmModelManager.state) { s, st -> s.copy(smolVlmModelState = st) }
 
-        // 隐私授权状态（响应式订阅：同意/撤销后 UI 即时反映）
-        subscribe(privacyAgreedFlow()) { s, agreed ->
-            s.copy(privacyAgreed = agreed)
-        }
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
         _state.update { it.copy(appVersion = readAppVersion()) }
@@ -264,12 +292,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     // ── 静态依赖（可被测试 override，避免单测依赖 DataStore / PackageManager） ──
-
-    /** 隐私授权状态流（测试 override 返回假流）。 */
-    protected open fun privacyAgreedFlow(): Flow<Boolean> = PrivacyConsentManager.agreedFlow(getApplication())
-
-    /** 用户当前是否已授权友盟采集（测试 override 返回假值）。 */
-    protected open fun isPrivacyAgreed(): Boolean = PrivacyConsentManager.isAgreed(getApplication())
 
     /** 当前版本号（测试 override 返回假值）。 */
     protected open fun readAppVersion(): String = AppInfo.readVersion(getApplication())
@@ -381,6 +403,52 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 切换启动自动检查更新（默认开启）。 */
     fun updateEnableAutoUpdateCheck(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setEnableAutoUpdateCheck(enabled) }
+    }
+
+    // ── 点击取诗 ────────────────────────────────────
+
+    /** 开关点击取诗（每次拨动落盘）。 */
+    fun updateClickPoetryEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setClickPoetryEnabled(enabled) }
+    }
+
+    /** 记录"启用取诗的第三方请求告知"已确认（只写 true）。 */
+    fun acknowledgeClickPoetryPrivacy() {
+        viewModelScope.launch { settingsManager.setClickPoetryPrivacyAcked() }
+    }
+
+    // ── 点击取诗 · 检索线 ────────────────────────────
+
+    /** 开关检索线（每次拨动落盘）。 */
+    fun updateClickPoetrySearchEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setClickPoetrySearchEnabled(enabled) }
+    }
+
+    /** 记录"检索线关键词外发告知"已确认（只写 true）。 */
+    fun acknowledgeClickPoetrySearchPrivacy() {
+        viewModelScope.launch { settingsManager.setClickPoetrySearchPrivacyAcked() }
+    }
+
+    /** 写入检索关键词表原文（存原文，生效判定在门控侧）。 */
+    fun updateClickPoetrySearchKeywords(raw: String) {
+        viewModelScope.launch { settingsManager.setClickPoetrySearchKeywords(raw) }
+    }
+
+    /** 写入检索线概率（开发者选项；与随机线各自独立）。 */
+    fun updateClickPoetrySearchProbability(percent: Int) {
+        viewModelScope.launch { settingsManager.setClickPoetrySearchProbability(percent) }
+    }
+
+    // ── 开发者选项 ──────────────────────────────────
+
+    /** 解锁开发者选项（关于页连点 5 下版本号触发；只写 true，幂等）。 */
+    fun enableDeveloperMode() {
+        viewModelScope.launch { settingsManager.setDeveloperModeEnabled() }
+    }
+
+    /** 写入单击取诗概率，越界值钳到 [0, 100]。 */
+    fun updateClickPoetryProbability(percent: Int) {
+        viewModelScope.launch { settingsManager.setClickPoetryProbability(percent) }
     }
 
     /**
@@ -728,14 +796,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 _exportingLog.value = false
             }
         }
-    }
-
-    // ── 隐私合规 ──────────────────────────────────────
-    // 授权状态已并入 [SettingsUiState.privacyAgreed]（init 订阅 agreedFlow 响应式维护）
-
-    /** 撤销友盟数据采集授权（同步落盘停止上报；App 随界面流程退出）。 */
-    fun revokePrivacyConsent() {
-        PrivacyConsentManager.setAgreed(getApplication(), false)
     }
 
     // ── 工具 ──────────────────────────────────────────
