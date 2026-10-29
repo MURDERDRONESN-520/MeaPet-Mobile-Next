@@ -145,10 +145,17 @@ class ChatService(
                 val assistantContent = ApiResponse.chatCompletionContent(responseJson)
                     ?.takeIf { it.isNotBlank() }
                 if (assistantContent == null) {
-                    Log.w(TAG, "Unexpected API response: missing choices or content")
+                    val reasoningOnly = ApiResponse.chatCompletionOnlyHasReasoning(responseJson)
+                    Log.w(TAG, "Unexpected API response: missing content (reasoningOnly=$reasoningOnly)")
                     conversationManager.removeMessage(userMessage.id)
                     return@withContext Result.failure(
-                        IllegalStateException("API 响应中没有有效的回复内容")
+                        IllegalStateException(
+                            if (reasoningOnly) {
+                                "模型只输出了思考过程、没给出回答（上下文或最大 token 不够，被截断了）"
+                            } else {
+                                "API 响应中没有有效的回复内容"
+                            }
+                        )
                     )
                 }
                 // 6b) 剥离模型附在回复末尾的记忆协议块（对用户不可见，见 MemoryOpsProtocol）

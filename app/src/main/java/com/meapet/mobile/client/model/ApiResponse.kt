@@ -38,6 +38,23 @@ object ApiResponse {
     }
 
     /**
+     * 首个 choice 是否只给了「思考」（`reasoning_content` / `reasoning`）而没有正文。
+     *
+     * 思考型模型（Qwen3 等）在上下文或 max_tokens 不足时会**只输出思考就被截断**，`content` 为空；
+     * 这时报「响应中没有内容」会让用户以为是接口坏了。区分开来才能给出可操作的提示。
+     */
+    fun chatCompletionOnlyHasReasoning(body: String): Boolean = runCatchingLog(TAG) {
+        val message = json.parseToJsonElement(body).jsonObject["choices"]
+            ?.jsonArray?.firstOrNull()
+            ?.jsonObject?.get("message")
+            ?.jsonObject ?: return@runCatchingLog false
+        val reasoning = message["reasoning_content"]?.jsonPrimitive?.contentOrNull
+            ?: message["reasoning"]?.jsonPrimitive?.contentOrNull
+        val content = message["content"]?.jsonPrimitive?.contentOrNull
+        !reasoning.isNullOrBlank() && content.isNullOrBlank()
+    } ?: false
+
+    /**
      * 从 `/models` 响应中提取模型 id 列表。
      *
      * 兼容常见 OpenAI 兼容网关：优先读 `data[].id`；若顶层是数组则直接读每项 `id`。

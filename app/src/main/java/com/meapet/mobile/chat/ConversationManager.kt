@@ -87,13 +87,20 @@ class ConversationManager(
      * ```
      * system  : systemPrompt + stableContext   ← 基本不变
      * 历史消息 ...                              ← 追加式增长（裁剪见 trimWindow）
-     * system  : tailContext                    ← 每轮都变，但压在最尾部
+     * user    : <system-reminder>tailContext</system-reminder>  ← 每轮都变，紧贴本轮提问之前
+     * user    : 本轮提问
      * ```
+     *
+     * **尾部为什么不是 system 消息**：多数服务端只读开头的 system——严格模板（llama.cpp 的 Qwen
+     * 模板）当场 500 `System message must be at the beginning`，宽松的则静默忽略。DeepSeek Harness
+     * 的处理是给模型声明 `systemPromptUpdate: 'in-history'`，未声明的（含 DeepSeek 官方模型）一律
+     * 把中途 system 包成 user 的 `<system-reminder>`。此处照此办理：既保住开头 system 的 prefix cache，
+     * 又让尾部上下文真的被读到。
      *
      * @param systemPrompt 系统提示词
      * @param stableContext 轮与轮之间基本不变的上下文，拼进首条 system 消息
      * @param tailContext 每轮都变的上下文（时间、相关回忆、收尾提醒），
-     *   作为对话历史之后的尾部 system 消息；空则不生成该条
+     *   作为 user 角色的 `<system-reminder>` 紧贴本轮提问之前；空则不生成该条
      * @param maxMessages 最大消息数（滑动窗口，从末尾取）
      * @param memoryOpsEchoTurns 最近多少条助手消息要把 [ChatMessage.memoryOpsBlock] 贴回正文
      *   （0 = 不贴）。仅影响发给模型的副本，不改动会话历史本身
@@ -116,14 +123,27 @@ class ConversationManager(
             messages.filter { it.role != ChatRole.system }.takeLast(maxMessages)
         }
 
+        val body = echoMemoryOps(recentMessages, memoryOpsEchoTurns).toMutableList()
+        if (tailContext.isNotBlank()) {
+            // 紧贴本轮提问之前：尾部是"时间/回忆"这类背景，放提问之后会让模型把它当成要回答的话。
+            val reminder = ChatMessage(role = ChatRole.user, content = systemReminder(tailContext))
+            val lastUser = body.indexOfLast { it.role == ChatRole.user }
+            if (lastUser >= 0) body.add(lastUser, reminder) else body.add(reminder)
+        }
         return buildList {
             add(ChatMessage(role = ChatRole.system, content = systemContent))
-            addAll(echoMemoryOps(recentMessages, memoryOpsEchoTurns))
-            if (tailContext.isNotBlank()) {
-                add(ChatMessage(role = ChatRole.system, content = tailContext))
-            }
+            addAll(body)
         }
     }
+
+    /**
+     * 中途 system 的安全写法（照 DeepSeek Harness 对不支持 `in-history` 模型的降级）：
+     * 包成 user 角色的 `<system-reminder>`。正文里的闭合标签要转义，防尾部内容提前闭合它。
+     */
+    private fun systemReminder(text: String): String =
+        "<system-reminder>\n" +
+            text.replace("</system-reminder>", "<\\/system-reminder>") +
+            "\n</system-reminder>"
 
     /** 清除所有消息。 */
     fun clear() {
