@@ -194,6 +194,18 @@ class OnboardingTourTest {
     }
 
     @Test
+    fun screenGuideCarriesTheTwoNotices() {
+        // 告知前置：介绍段第一句就要说到"除黑名单外默认可读"，不能只说"默认关"
+        assertTrue(
+            TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_SCREEN_INTRO_DONE).contains("除黑名单"),
+        )
+        // 授权那一步要说清 Android 13+ 那道闸，否则照引导走的人在系统页里找不到开关
+        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        OnboardingTour.reportReadiness(ttsReady = false, screenOn = true, serviceOn = false)
+        assertTrue(TourCopy.body(TourStep.SCREEN_SERVICE, TOUR_STAGE_ALL_DONE).contains("受限设置"))
+    }
+
+    @Test
     fun everyStageEndTellsWhatsNext() {
         assertTrue(TourCopy.stageEndBody(TOUR_STAGE_PROVIDER_INTRO_DONE).contains("API Key"))
         assertTrue(TourCopy.stageEndBody(TOUR_STAGE_VOICE_INTRO_DONE).contains("语音模型"))

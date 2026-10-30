@@ -87,10 +87,7 @@ internal fun ScreenRecognitionSection(
     TourHole(TourStep.SCREEN_MASTER) {
         SettingsSwitchRow(
             label = "识屏总开关",
-            description = if (state.screenRecEnabled)
-                "已开启：除黑名单外默认可读"
-            else
-                "关闭中：桌宠不读取任何屏幕内容",
+            description = screenMasterNotice(state.screenRecEnabled),
             checked = state.screenRecEnabled,
             darkTheme = darkTheme,
             onCheckedChange = { viewModel.updateScreenRecognitionEnabled(it) }
@@ -374,6 +371,24 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
     }
 }
 
+/**
+ * 识屏总开关那一行的说明。**开启后的后果写在关闭态这一支**——告知要落在拨开关之前，
+ * 不是拨完之后（用户 2026-10-30 裁：「文案已经承担了弹窗的功能，不应该强行分割」）。
+ */
+internal fun screenMasterNotice(enabled: Boolean): String = if (enabled)
+    "已开启：除黑名单外默认可读"
+else
+    "关闭中：桌宠不读取任何屏幕内容；打开后，除黑名单里的应用外，前台应用默认可读"
+
+/**
+ * 无障碍未授权时的指引，含 Android 13+「受限设置」那一步——非商店安装的包默认被这道闸挡住，
+ * 不提它，照着走的人在系统无障碍页里根本找不到本服务（裁单 25：这一步要写在引导里）。
+ */
+internal fun accessibilityEnableNotice(): String =
+    "识屏需要无障碍服务在场才能知道当前在哪个应用。去系统设置里启用「梅尔识屏 · 前台检测」。\n" +
+        "找不到这一项？不是从应用商店装的包（adb 装的、文件管理器点开装的都算）在 Android 13 及以上默认被「受限设置」挡住：" +
+        "先在无障碍页里允许本应用的受限设置（一般在右上角菜单里，或长按应用名），这个开关才会出现。"
+
 /** 前台检测服务状态卡：显示是否已启用 + 「去系统设置」跳转。 */
 @Composable
 private fun ServiceStatusCard(enabled: Boolean, onOpenAccessibilitySettings: () -> Unit) {
@@ -392,7 +407,7 @@ private fun ServiceStatusCard(enabled: Boolean, onOpenAccessibilitySettings: () 
                 text = if (enabled)
                     "无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）"
                 else
-                    "识屏需要无障碍服务在场才能知道当前在哪个应用。去系统设置里启用「梅尔识屏 · 前台检测」。",
+                    accessibilityEnableNotice(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
                 modifier = Modifier.padding(top = 4.dp)
