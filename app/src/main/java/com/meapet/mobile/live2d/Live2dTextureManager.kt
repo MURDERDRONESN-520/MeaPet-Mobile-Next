@@ -29,10 +29,18 @@ class Live2dTextureManager {
         val options = BitmapFactory.Options().apply {
             inPremultiplied = Live2dDefine.PREMULTIPLIED_ALPHA_ENABLE
         }
-        // use{} 确保 decodeStream 抛异常时流也被关闭
-        val bitmap = assetManager.open(filePath).use { stream ->
-            BitmapFactory.decodeStream(stream, null, options)
-        } ?: error("Failed to decode bitmap from $filePath")
+        // 绝对路径 = 用户导入的形象（只认 pet 根下）；其余走 assets。
+        // use{} 确保 decodeStream 抛异常时流也被关闭。
+        val bitmap = if (filePath.startsWith("/")) {
+            val bytes = PetFiles.readBytesInside(context, filePath)
+                ?: error("Failed to read texture from $filePath")
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                ?: error("Failed to decode bitmap from $filePath")
+        } else {
+            assetManager.open(filePath).use { stream ->
+                BitmapFactory.decodeStream(stream, null, options)
+            } ?: error("Failed to decode bitmap from $filePath")
+        }
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
 

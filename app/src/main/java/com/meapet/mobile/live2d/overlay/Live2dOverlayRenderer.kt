@@ -10,6 +10,7 @@ import com.live2d.sdk.cubism.framework.rendering.android.CubismShaderAndroid
 import com.meapet.mobile.live2d.Live2dModel
 import com.meapet.mobile.live2d.Live2dPal
 import com.meapet.mobile.live2d.Live2dTextureManager
+import com.meapet.mobile.live2d.PetFiles
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -145,7 +146,7 @@ class Live2dOverlayRenderer(
 
     private fun loadModel() {
         try {
-            val dir = "live2d/mea_live2d/"
+            val dir = PetFiles.modelDir("live2d/mea_live2d/")
             val fileName = "mea.model3.json"
             val m = Live2dModel(dir)
             val tm = textureManager ?: return

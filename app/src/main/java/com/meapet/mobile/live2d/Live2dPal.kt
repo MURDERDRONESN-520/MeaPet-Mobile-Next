@@ -99,6 +99,15 @@ object Live2dPal {
         // 命中预热缓存：免 asset 读取，GL 线程只做解析
         byteCache[path]?.let { return it }
 
+        // 绝对路径 = 用户导入的形象；只放行 filesDir/pet 下（越界一律当读取失败）
+        if (path.startsWith("/")) {
+            val ctx = Live2dDelegate.getInstance().appContext ?: Live2dDelegate.getInstance().activity
+            val bytes = ctx?.let { PetFiles.readBytesInside(it, path) }
+            if (bytes != null) return bytes
+            Log.e(TAG, "拒绝读取 pet 根之外的绝对路径: $path")
+            return ByteArray(0)
+        }
+
         return try {
             // 用 application context（不随 Activity 销毁失效），Activity 不可用时回退
             val ctx = Live2dDelegate.getInstance().appContext
