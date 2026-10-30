@@ -48,6 +48,7 @@ import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TourStep
+import com.meapet.mobile.ui.onboarding.tourHole
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -204,9 +205,7 @@ internal fun SettingsScreen(
                 title = { Text(page.title) },
                 navigationIcon = {
                     IconButton(
-                        modifier = Modifier.onGloballyPositioned {
-                            OnboardingTour.register(TourStep.BACK_TO_ROOT, it.boundsInRoot())
-                        },
+                        modifier = Modifier.tourHole(TourStep.BACK_TO_ROOT),
                         onClick = {
                             if (page == SettingsPage.ROOT) {
                                 onBack()
@@ -421,9 +420,7 @@ private fun RootPage(
                     else -> null
                 }
                 Box(
-                    modifier = tourAt?.let { at ->
-                        Modifier.onGloballyPositioned { OnboardingTour.register(at, it.boundsInRoot()) }
-                    } ?: Modifier
+                    modifier = tourAt?.let { Modifier.tourHole(it) } ?: Modifier
                 ) {
                     SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
                 }
@@ -449,7 +446,7 @@ internal fun TourHole(at: TourStep, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { OnboardingTour.register(at, it.boundsInRoot()) }
+            .tourHole(at)
     ) { content() }
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TourStep
+import com.meapet.mobile.ui.onboarding.tourHole
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -47,7 +48,7 @@ internal fun TtsSection(
     val modelReady = state.ttsModelState is com.meapet.mobile.tts.model.TtsModelState.Ready
 
     // ── 语音模型管理 ──
-    Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_MODEL, it.boundsInRoot()) }) {
+    Box(Modifier.tourHole(TourStep.VOICE_MODEL)) {
         TtsModelCard(state, viewModel)
     }
 
@@ -55,9 +56,9 @@ internal fun TtsSection(
     SectionTitle("发声")
 
     // ── 发声开关（模型未就绪时置灰）──
-    Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_SWITCH, it.boundsInRoot()) }) {
+    Box(Modifier.tourHole(TourStep.VOICE_SWITCH)) {
         Column {
-            Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_MAIN_SWITCH, it.boundsInRoot()) }) {
+            Box(Modifier.tourHole(TourStep.VOICE_MAIN_SWITCH)) {
                 SettingsSwitchRow(
                     label = "主界面语音",
                     description = if (modelReady) "对话回复在主界面朗读" else "需先下载语音模型",
@@ -67,7 +68,7 @@ internal fun TtsSection(
                     enabled = modelReady
                 )
             }
-            Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_OVERLAY_SWITCH, it.boundsInRoot()) }) {
+            Box(Modifier.tourHole(TourStep.VOICE_OVERLAY_SWITCH)) {
                 SettingsSwitchRow(
                     label = "悬浮窗语音",
                     description = if (modelReady) "悬浮窗回复朗读" else "需先下载语音模型",
@@ -89,7 +90,7 @@ internal fun TtsSection(
         mutableStateOf((1f / lengthScale).coerceIn(0.5f, 2.0f))
     }
     Spacer(Modifier.height(8.dp))
-    Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_SPEED, it.boundsInRoot()) }) {
+    Box(Modifier.tourHole(TourStep.VOICE_SPEED)) {
         Column {
             Text(
                 text = "语速: ${"%.2f".format(speed)}x",

@@ -1,6 +1,8 @@
 package com.meapet.mobile.ui.onboarding
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -21,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +39,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -603,6 +607,33 @@ object TourCopy {
             "四段全走完了：能说话、能识屏、知道数据在哪儿。" +
                 "想改哪节就回设置页找它；卡住了就来群里问，大家都在这儿。"
     }
+}
+
+/**
+ * 把这块控件登记成引导某一步的洞，并在**走到那一步时自动滚进可见区**。
+ *
+ * 设置页整页是 `verticalScroll`：洞若在折叠线以下（识屏页的云端视觉、周期档、黑名单那几栏），
+ * 卡片会被夹到屏幕边缘、框却画在屏外，用户看不出要指哪里——2026-10-30 真机就是撞在这一格。
+ * 键值取「洞在不在」而不是 rect：rect 会随滚动每帧变，用它当 key 会和用户的滑动打架。
+ */
+@Composable
+fun Modifier.tourHole(at: TourStep): Modifier {
+    val requester = remember(at) { BringIntoViewRequester() }
+    val isCurrent = OnboardingTour.active && OnboardingTour.step == at
+    // 只用"洞在不在"当布尔键，不拿 rect 当键：rect 每滚一帧都变，拿它当键会和用户自己的滑动打架
+    val hasHole = isCurrent && OnboardingTour.targetFor(at) != null
+    var scrolled by remember(at) { mutableStateOf(false) }
+    LaunchedEffect(isCurrent, hasHole) {
+        if (!isCurrent) {
+            scrolled = false
+        } else if (hasHole && !scrolled) {
+            scrolled = true
+            runCatching { requester.bringIntoView() }
+        }
+    }
+    return this
+        .bringIntoViewRequester(requester)
+        .onGloballyPositioned { OnboardingTour.register(at, it.boundsInRoot()) }
 }
 
 /**
