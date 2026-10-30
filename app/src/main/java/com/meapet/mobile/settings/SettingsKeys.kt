@@ -156,9 +156,12 @@ object SettingsKeys {
 
     // ── 新手引导 ──────────────────────────────────────
     /**
-     * 已走完的引导版本号（0 = 没走过）。改引导内容就升 [ONBOARDING_TOUR_CURRENT]，老用户会重看一遍。
+     * 引导阶段（**分段引导**，跨启动推进，值域见 `ui/onboarding/OnboardingTour.kt` 的常量）：
+     * 0 = 还没开始；1 = 段1（提供商·介绍）完；2 = 段2（提供商·教设置 + 语音·介绍）完；
+     * 3 = 段3（语音·教设置 + 识屏·介绍）完；4 = 全部完成（或用户跳过/拒绝，不再打扰）。
+     * 段1 只在**第一次打开**自动播；之后每段都要等**下一次打开**先问「要不要继续」。
      */
-    const val ONBOARDING_TOUR_VERSION = "onboarding_tour_version"
+    const val ONBOARDING_STAGE = "onboarding_stage"
     /**
      * 打开 App 的次数（每次进程启动 +1）。用来决定"继续引导"从第几次打开开始提示——
      * 首次打开是完整引导，跳过/中断的用户从第二次打开起才给续播入口，避免首屏同时出现两个入口。
@@ -205,7 +208,7 @@ object SettingsKeys {
         const val SCREEN_LOCAL_VISION_ENABLED = false
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
-        const val ONBOARDING_TOUR_VERSION = 0
+        const val ONBOARDING_STAGE = 0
         const val ONBOARDING_OPEN_COUNT = 0
 
         // 界面外观

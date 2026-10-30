@@ -108,7 +108,7 @@ class SettingsManager(
     private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
-    private val KEY_ONBOARDING_TOUR_VERSION = intPreferencesKey(SettingsKeys.ONBOARDING_TOUR_VERSION)
+    private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
     private val KEY_ONBOARDING_OPEN_COUNT = intPreferencesKey(SettingsKeys.ONBOARDING_OPEN_COUNT)
 
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
@@ -487,9 +487,9 @@ class SettingsManager(
     fun isScreenVisionTwoModel(): Boolean =
         currentPrefs()[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
 
-    /** 已走完的引导版本号（0 = 没走过）。 */
-    fun getOnboardingTourVersion(): Int =
-        currentPrefs()[KEY_ONBOARDING_TOUR_VERSION] ?: SettingsKeys.Defaults.ONBOARDING_TOUR_VERSION
+    /** 引导阶段（0..4，一段一个值，见 [SettingsKeys.ONBOARDING_STAGE]）。 */
+    fun getOnboardingStage(): Int =
+        currentPrefs()[KEY_ONBOARDING_STAGE] ?: SettingsKeys.Defaults.ONBOARDING_STAGE
 
     /** 打开次数（每次进程启动 +1）。 */
     fun getOnboardingOpenCount(): Int =
@@ -763,8 +763,8 @@ class SettingsManager(
         }
     }
 
-    suspend fun setOnboardingTourVersion(version: Int) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_TOUR_VERSION] = version }
+    suspend fun setOnboardingStage(stage: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_STAGE] = stage }
     }
 
     /** 打开次数 +1，返回累计值。 */

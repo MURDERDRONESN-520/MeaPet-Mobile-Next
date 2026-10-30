@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
@@ -50,8 +51,19 @@ import kotlin.math.roundToInt
  * 顺序（用户 2026-10-29 定的第一段）：输入框 → 发送键 → 真实报错 → 提供商页三个字段。
  * 每步做三件事：把目标控件从遮罩里「抠」出来、给一句说明、需要动手的步骤**真的让用户动手**。
  */
-/** 引导内容版本：改了步骤就 +1，老用户会重看一遍。 */
-const val ONBOARDING_TOUR_VERSION = 1
+/**
+ * 引导阶段（与 [com.meapet.mobile.settings.SettingsKeys.ONBOARDING_STAGE] 同值域）。
+ * 一段走完记一段，下一段等下次打开先问「要不要继续」。
+ */
+const val TOUR_STAGE_NOT_STARTED = 0
+/** 段1：提供商·介绍。 */
+const val TOUR_STAGE_PROVIDER_INTRO_DONE = 1
+/** 段2：提供商·教设置 + 语音·介绍。 */
+const val TOUR_STAGE_VOICE_INTRO_DONE = 2
+/** 段3：语音·教设置 + 识屏·介绍（尚未实现）。 */
+const val TOUR_STAGE_SCREEN_INTRO_DONE = 3
+/** 全走完，或用户主动跳过/拒绝——不再打扰。 */
+const val TOUR_STAGE_ALL_DONE = 4
 
 enum class TourStep {
     NONE,
@@ -63,12 +75,30 @@ enum class TourStep {
     WAIT_ERROR,
     /** 高亮错误气泡：解释为什么错。 */
     ERROR,
+    /** 高亮右上角菜单按钮：让用户自己点开（不代跳设置）。 */
+    MENU_BUTTON,
+    /** 高亮菜单里的「设置」：让用户自己点。 */
+    MENU_SETTINGS,
+    /** 高亮设置根页的「提供商」：让用户自己点进去。 */
+    SETTINGS_PROVIDER,
     /** 提供商页：API Key。 */
     PROVIDER_KEY,
     /** 提供商页：API 地址。 */
     PROVIDER_URL,
     /** 提供商页：模型名。 */
     PROVIDER_MODEL,
+    /** 段2：让用户自己点左上角返回，退出提供商页。 */
+    BACK_TO_ROOT,
+    /** 段2：高亮设置根页的「语音」，让用户自己点进去。 */
+    SETTINGS_VOICE,
+    /** 语音页：模型卡（获取语音模型）。 */
+    VOICE_MODEL,
+    /** 语音页：主界面/悬浮窗两个朗读开关。 */
+    VOICE_SWITCH,
+    /** 语音页：语速滑杆。 */
+    VOICE_SPEED,
+    /** 段末提示：引导还没结束（下一步该干什么 + QQ 群）。 */
+    STAGE_END,
     DONE,
 }
 
@@ -90,6 +120,10 @@ object OnboardingTour {
     var resumed by mutableStateOf(false)
         private set
 
+    /** 走完这一段该把阶段记成几（段末卡文案与落盘值都取它）。 */
+    var endStage by mutableStateOf(TOUR_STAGE_PROVIDER_INTRO_DONE)
+        private set
+
     private val targets = mutableStateMapOf<TourStep, Rect>()
 
     /** 由目标控件在 `onGloballyPositioned` 里登记；未激活时不记，省开销。 */
@@ -100,6 +134,9 @@ object OnboardingTour {
 
     fun targetFor(at: TourStep): Rect? = when (at) {
         TourStep.WAIT_ERROR -> targets[TourStep.SEND]
+        // 菜单弹窗在独立窗口里，坐标换算不可靠；这一步沿用菜单按钮的位置，
+        // 推进靠"用户真的点了设置"，不靠弹窗里的坐标。
+        TourStep.MENU_SETTINGS -> targets[TourStep.MENU_BUTTON]
         else -> targets[at]
     }
 
@@ -107,26 +144,43 @@ object OnboardingTour {
         targets.clear()
         step = TourStep.INPUT
         resumed = false
+        endStage = TOUR_STAGE_PROVIDER_INTRO_DONE
         active = true
     }
 
     /** 从指定一步续播（如"继续引导"直接进提供商页）——用续播那套文案。 */
-    fun startAt(at: TourStep) {
+    fun startAt(at: TourStep, endStage: Int) {
         targets.clear()
         step = at
         resumed = true
+        this.endStage = endStage
         active = true
     }
 
-    /** 进入下一步；走到尽头即结束。 */
+    /**
+     * 进入下一步。**前段本身是完整的**（输入框→发送→报错→提供商页三步，用原文案），
+     * 走完才算前段结束；后段要等下一次打开、先问「要不要继续」，再用另一套文案重讲这三栏，
+     * 讲完顺带把语音这一节介绍一遍。
+     */
     fun advance() {
         step = when (step) {
             TourStep.INPUT -> TourStep.SEND
             TourStep.SEND -> TourStep.WAIT_ERROR
             TourStep.WAIT_ERROR -> TourStep.ERROR
-            TourStep.ERROR -> TourStep.PROVIDER_KEY
+            TourStep.ERROR -> TourStep.MENU_BUTTON
+            TourStep.MENU_BUTTON -> TourStep.MENU_SETTINGS
+            TourStep.MENU_SETTINGS -> TourStep.SETTINGS_PROVIDER
+            TourStep.SETTINGS_PROVIDER -> TourStep.PROVIDER_KEY
             TourStep.PROVIDER_KEY -> TourStep.PROVIDER_URL
             TourStep.PROVIDER_URL -> TourStep.PROVIDER_MODEL
+            // 续播那一次讲完三栏还不算完，接着退出去看语音；首次那一段到这儿就收尾
+            TourStep.PROVIDER_MODEL ->
+                if (resumed) TourStep.BACK_TO_ROOT else TourStep.STAGE_END
+            TourStep.BACK_TO_ROOT -> TourStep.SETTINGS_VOICE
+            TourStep.SETTINGS_VOICE -> TourStep.VOICE_MODEL
+            TourStep.VOICE_MODEL -> TourStep.VOICE_SWITCH
+            TourStep.VOICE_SWITCH -> TourStep.VOICE_SPEED
+            TourStep.VOICE_SPEED -> TourStep.STAGE_END
             else -> TourStep.DONE
         }
         if (step == TourStep.DONE) stop()
@@ -148,6 +202,8 @@ object OnboardingTour {
     fun resetForTest() {
         active = false
         step = TourStep.NONE
+        resumed = false
+        endStage = TOUR_STAGE_PROVIDER_INTRO_DONE
         targets.clear()
     }
 }
@@ -180,13 +236,49 @@ fun TourResumePrompt(
                 Text("上次的引导还没走完", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "接着把它配好吗？只剩提供商页那三步。",
+                    "接着把它配好吗？还剩提供商怎么填，顺带看一眼语音。",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth()) {
                     TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("不用了") }
                     TextButton(onClick = onContinue, modifier = Modifier.weight(1f)) { Text("继续引导") }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 一段走完时的收尾卡：说明**引导还没结束**、下一步该做什么，并给出交流群入口
+ * （链接取自关于页同一处 `AppInfo.qqGroupUrl`）。下一段做什么由 [stage] 决定。
+ */
+@Composable
+fun StageEndCard(onDone: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                Text("这一段先到这儿", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    TourCopy.stageEndBody(OnboardingTour.endStage),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = { runCatching { uriHandler.openUri(com.meapet.mobile.core.AppInfo.qqGroupUrl) } },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("加入交流群") }
+                    TextButton(onClick = onDone, modifier = Modifier.weight(1f)) { Text("知道了") }
                 }
             }
         }
@@ -200,9 +292,18 @@ object TourCopy {
         TourStep.SEND -> "说完点这里发出去"
         TourStep.WAIT_ERROR -> "随便说一句，然后点发送"
         TourStep.ERROR -> "它报错了，这很正常"
+        TourStep.MENU_BUTTON -> "先点右上角这个菜单"
+        TourStep.MENU_SETTINGS -> "点这里的「设置」"
+        TourStep.SETTINGS_PROVIDER -> "再点「提供商」"
+        TourStep.STAGE_END -> "这一段先到这儿"
         TourStep.PROVIDER_KEY -> "第一件事：API Key"
         TourStep.PROVIDER_URL -> "第二件事：API 地址"
         TourStep.PROVIDER_MODEL -> "第三件事：模型名"
+        TourStep.BACK_TO_ROOT -> "填完点左上角返回"
+        TourStep.SETTINGS_VOICE -> "点「语音」"
+        TourStep.VOICE_MODEL -> "它说话靠这个模型"
+        TourStep.VOICE_SWITCH -> "两处朗读，两个开关"
+        TourStep.VOICE_SPEED -> "嫌它说太快就这儿调"
         else -> ""
     }
 
@@ -211,9 +312,18 @@ object TourCopy {
         TourStep.SEND -> "右边这个纸飞机按钮会把你的话发出去。点一下试试。"
         TourStep.WAIT_ERROR -> ""
         TourStep.ERROR -> "别担心——现在还没填 API Key，它当然连不上模型。报错里写清了原因，接下来去把它配好就行。"
+        TourStep.MENU_BUTTON -> "设置都藏在这个菜单里。点一下打开它。"
+        TourStep.MENU_SETTINGS -> "点「设置」，我们去填刚才缺的东西。"
+        TourStep.SETTINGS_PROVIDER -> "点「提供商」——用哪个服务商、用哪个模型，都在里面。"
+        TourStep.STAGE_END -> "这一段的引导先到这儿，还没结束：先去把 Key 拿到，下次打开始会接着教你怎么填。"
         TourStep.PROVIDER_KEY -> "Key 是服务商发给你的一串密钥，相当于通行证：决定「你被允许调用谁的服务」。"
         TourStep.PROVIDER_URL -> "地址指向提供服务的服务器（通常以 /v1 结尾）。同一个 Key 换个地址，就是换了一家公司。"
         TourStep.PROVIDER_MODEL -> "模型名决定「用这家公司的哪个模型」——地址、Key 都对，模型名写错一样失败。三者缺一不可。"
+        TourStep.BACK_TO_ROOT -> "点左上角这个返回箭头，回到设置首页。"
+        TourStep.SETTINGS_VOICE -> "点「语音」——桌宠开不开口、说多快，都在这一节。"
+        TourStep.VOICE_MODEL -> "桌宠说话是在本机合成的，声音不出你的手机。要用语音得先把模型取回来：「下载模型」约 72MB，网络不方便就「从本地导入」那个 zip。"
+        TourStep.VOICE_SWITCH -> "主界面朗读聊天页的回复，悬浮窗朗读桌宠气泡的回复——两个开关各管一处。模型还没装好时它们是灰的。"
+        TourStep.VOICE_SPEED -> "这个滑杆从半速到双倍速，松手就生效。"
         else -> ""
     }
 
@@ -228,19 +338,68 @@ object TourCopy {
         else -> body(step)
     }
 
+    /** 段末卡正文：这一段完了，下一段是什么。 */
+    fun stageEndBody(stage: Int): String = when (stage) {
+        TOUR_STAGE_PROVIDER_INTRO_DONE ->
+            "引导还没结束：先去把 API Key 拿到，下次打开 App 会接着教你怎么填。" +
+                "卡住了就来群里问，大家都在这儿。"
+        TOUR_STAGE_VOICE_INTRO_DONE ->
+            "引导还没结束：先把上面那个语音模型装好，下次打开 App 会接着教你怎么把它打开。" +
+                "卡住了就来群里问，大家都在这儿。"
+        else ->
+            "引导还没结束，下次打开 App 会接着来。卡住了就来群里问，大家都在这儿。"
+    }
+
     /** 需要用户亲手做的步骤（不画"下一步"，靠真实操作推进）。 */
     fun waitsForUserAction(step: TourStep): Boolean =
-        step == TourStep.INPUT || step == TourStep.SEND || step == TourStep.WAIT_ERROR
+        step == TourStep.INPUT || step == TourStep.SEND || step == TourStep.WAIT_ERROR ||
+            step == TourStep.MENU_BUTTON || step == TourStep.MENU_SETTINGS ||
+            step == TourStep.SETTINGS_PROVIDER || step == TourStep.BACK_TO_ROOT ||
+            step == TourStep.SETTINGS_VOICE
 
-    fun stepIndex(step: TourStep): Int = when (step) {
-        TourStep.INPUT, TourStep.SEND, TourStep.WAIT_ERROR, TourStep.ERROR -> 1
-        TourStep.PROVIDER_KEY -> 2
-        TourStep.PROVIDER_URL -> 3
-        TourStep.PROVIDER_MODEL -> 4
+    /** 这一步之后就是段末卡——按钮文案该换成「知道了」。 */
+    fun leadsToStageEnd(step: TourStep, resumed: Boolean): Boolean =
+        step == TourStep.VOICE_SPEED || (step == TourStep.PROVIDER_MODEL && !resumed)
+
+    /** 动手步右下角的等待提示：告诉用户「点它没用，得你真的点」。 */
+    fun waitingHint(step: TourStep): String = when (step) {
+        TourStep.INPUT -> "等你输入…"
+        TourStep.SEND, TourStep.WAIT_ERROR -> "等你点发送…"
+        TourStep.MENU_BUTTON -> "等你点菜单…"
+        TourStep.MENU_SETTINGS -> "等你点「设置」…"
+        TourStep.SETTINGS_PROVIDER -> "等你点进「提供商」…"
+        TourStep.BACK_TO_ROOT -> "等你点左上角返回…"
+        TourStep.SETTINGS_VOICE -> "等你点进「语音」…"
+        else -> "等你操作…"
+    }
+
+    /** 段1 与段2 的步骤数不同，编号要按这一次走的那条链算。 */
+    fun stepIndex(step: TourStep, resumed: Boolean): Int = if (resumed) when (step) {
+        TourStep.PROVIDER_KEY -> 1
+        TourStep.PROVIDER_URL -> 2
+        TourStep.PROVIDER_MODEL -> 3
+        TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE -> 4
+        TourStep.VOICE_MODEL -> 5
+        TourStep.VOICE_SWITCH -> 6
+        TourStep.VOICE_SPEED, TourStep.STAGE_END -> 7
+        else -> 1
+    } else when (step) {
+        TourStep.INPUT, TourStep.SEND, TourStep.WAIT_ERROR -> 1
+        TourStep.ERROR -> 2
+        TourStep.MENU_BUTTON, TourStep.MENU_SETTINGS, TourStep.SETTINGS_PROVIDER -> 3
+        TourStep.PROVIDER_KEY -> 4
+        TourStep.PROVIDER_URL -> 5
+        TourStep.PROVIDER_MODEL, TourStep.STAGE_END -> 6
         else -> 1
     }
 
-    const val STEP_TOTAL = 4
+    fun stepTotal(resumed: Boolean): Int = if (resumed) RESUME_STEP_TOTAL else STEP_TOTAL
+
+    /** 首次那一段（段1）。 */
+    const val STEP_TOTAL = 6
+
+    /** 续播那一段（段2：三栏 → 退提供商 → 语音三眼）。 */
+    const val RESUME_STEP_TOTAL = 7
 }
 
 /**
@@ -316,7 +475,8 @@ fun OnboardingSpotlight(
             (screenWidthPx - cardW - edge).coerceAtLeast(edge),
         )
 
-        Surface(
+        // 目标控件还没登记坐标（页面还在组合）→ 这一帧什么都不画，等它就位
+        if (hole != null) Surface(
             modifier = Modifier
                 .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                 .widthIn(max = maxCardWidth)
@@ -328,7 +488,7 @@ fun OnboardingSpotlight(
         ) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                 Text(
-                    text = "第 ${TourCopy.stepIndex(step)}/${TourCopy.STEP_TOTAL} 步 · ${TourCopy.title(step)}",
+                    text = "第 ${TourCopy.stepIndex(step, OnboardingTour.resumed)}/${TourCopy.stepTotal(OnboardingTour.resumed)} 步 · ${TourCopy.title(step)}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -344,14 +504,11 @@ fun OnboardingSpotlight(
                     }
                     if (!letsUserAct) {
                         TextButton(onClick = onNext, modifier = Modifier.align(Alignment.CenterEnd)) {
-                            Text(if (step == TourStep.PROVIDER_MODEL) "知道了" else "下一步")
+                            Text(if (TourCopy.leadsToStageEnd(step, OnboardingTour.resumed)) "知道了" else "下一步")
                         }
                     } else {
                         Text(
-                            text = when (step) {
-                                TourStep.INPUT -> "等你输入…"
-                                else -> "等你点发送…"
-                            },
+                            text = TourCopy.waitingHint(step),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.End,

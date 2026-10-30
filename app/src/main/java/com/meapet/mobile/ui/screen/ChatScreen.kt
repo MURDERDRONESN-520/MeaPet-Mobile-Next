@@ -57,8 +57,9 @@ import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
 import com.meapet.mobile.ui.onboarding.OnboardingSpotlight
-import com.meapet.mobile.ui.onboarding.ONBOARDING_TOUR_VERSION
 import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_PROVIDER_INTRO_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_VOICE_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TourResumePrompt
 import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.ui.screen.settings.SettingsPage
@@ -86,6 +87,8 @@ private enum class Page { CHAT, SETTINGS }
 @Composable
 fun ChatScreenContent(
     onToggleOverlay: () -> Unit = {},
+    /** 走完一段：参数是这一段对应的阶段值（段1→1、段2→2…）。下一段等下次打开再问。 */
+    onStageFinished: (Int) -> Unit = {},
     onTourFinished: () -> Unit = {},
     /** 本次是第几次打开 App（1 = 首次）。 */
     openCount: Int = 0,
@@ -175,7 +178,12 @@ fun ChatScreenContent(
             Page.CHAT -> ChatPage(
                 chatViewModel = chatViewModel,
                 onToggleOverlay = onToggleOverlay,
-                onOpenSettings = { currentPage = Page.SETTINGS }
+                onOpenSettings = {
+                    if (OnboardingTour.active && OnboardingTour.step == TourStep.MENU_SETTINGS) {
+                        OnboardingTour.advance()
+                    }
+                    currentPage = Page.SETTINGS
+                }
             )
         }
     }
@@ -187,13 +195,16 @@ fun ChatScreenContent(
     val askResume = !resumeAsked &&
         !OnboardingTour.active &&
         openCount >= 2 &&
-        settingsManager.getOnboardingTourVersion() < ONBOARDING_TOUR_VERSION
+        settingsManager.getOnboardingStage() == TOUR_STAGE_PROVIDER_INTRO_DONE
 
     if (askResume) {
         TourResumePrompt(
             onContinue = {
                 resumeAsked = true
-                OnboardingTour.startAt(TourStep.PROVIDER_KEY)
+                // 同一次点击里启动引导并切页：设置页第一次组合就落在提供商页，
+                // 提示卡等坐标登记好才画（见 OnboardingSpotlight），不需要再等帧。
+                OnboardingTour.startAt(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE)
+                currentPage = Page.SETTINGS
             },
             onDismiss = {
                 resumeAsked = true
@@ -202,16 +213,20 @@ fun ChatScreenContent(
         )
     }
 
-    if (OnboardingTour.active) {
+    if (OnboardingTour.active && OnboardingTour.step == TourStep.STAGE_END) {
+        com.meapet.mobile.ui.onboarding.StageEndCard(
+            onDone = {
+                onStageFinished(OnboardingTour.endStage)
+                OnboardingTour.stop()
+            }
+        )
+    }
+
+    if (OnboardingTour.active && OnboardingTour.step != TourStep.STAGE_END) {
         OnboardingSpotlight(
             step = OnboardingTour.step,
             onNext = {
-                if (OnboardingTour.step == TourStep.PROVIDER_MODEL) {
-                    onTourFinished()
-                    OnboardingTour.stop()
-                } else {
-                    OnboardingTour.advance()
-                }
+                OnboardingTour.advance()
             },
             onSkip = {
                 onTourFinished()
@@ -290,7 +305,14 @@ private fun ChatPage(
         chatViewModel.onEvent(ChatEvent.DismissUpdateNotice)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // 主窗口在屏幕上的原点：Popup 里的目标只拿得到屏幕坐标，减去它才能和遮罩同一坐标系
+    var rootOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootOrigin = it.localToScreen(androidx.compose.ui.geometry.Offset.Zero) }
+    ) {
         // ── Layer 1: 消息列表 ──
         MessageList(
             state = state,
@@ -310,7 +332,14 @@ private fun ChatPage(
                 chatViewModel.onEvent(ChatEvent.ShowMemories)
             },
             onSettings = onOpenSettings,
-            modifier = Modifier.align(Alignment.TopEnd)
+            modifier = Modifier.align(Alignment.TopEnd),
+            onMenuButtonBounds = { OnboardingTour.register(TourStep.MENU_BUTTON, it) },
+
+            onExpandedChange = { expanded ->
+                if (OnboardingTour.active && expanded && OnboardingTour.step == TourStep.MENU_BUTTON) {
+                    OnboardingTour.advance()
+                }
+            },
         )
 
         // ── Layer 3: 底部输入栏 ──

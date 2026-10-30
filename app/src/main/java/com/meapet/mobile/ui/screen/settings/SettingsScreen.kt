@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TourStep
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -114,11 +119,23 @@ internal fun SettingsScreen(
     // 深色与否跟随应用内主题设置（与页面整体配色取值一致），仅"跟随系统"时看系统
     val darkTheme = isDarkTheme(state.themeMode)
 
-    var page by remember { mutableStateOf(SettingsPage.ROOT) }
+    // 引导指定落地页时**直接从那页起手**：否则要先闪一下根页再滑进目标页，看着像卡了一下
+    var page by remember { mutableStateOf(requestedPage ?: SettingsPage.ROOT) }
 
-    // 引导要求直接落到某个二级页（如提供商页）
+    // 引导中途改要落地页（如已经在设置里）
     LaunchedEffect(requestedPage) {
         if (requestedPage != null) page = requestedPage
+    }
+
+    // 引导靠"用户真的换了页"推进：每一步只在自己那一步等的那次跳转发生时走
+    LaunchedEffect(page) {
+        if (!OnboardingTour.active) return@LaunchedEffect
+        when (OnboardingTour.step) {
+            TourStep.SETTINGS_PROVIDER -> if (page == SettingsPage.PROVIDER) OnboardingTour.advance()
+            TourStep.BACK_TO_ROOT -> if (page == SettingsPage.ROOT) OnboardingTour.advance()
+            TourStep.SETTINGS_VOICE -> if (page == SettingsPage.VOICE) OnboardingTour.advance()
+            else -> {}
+        }
     }
 
     // 本地编辑状态（进入设置时取一次已存值，失焦/离开设置时才写回）。
@@ -153,6 +170,9 @@ internal fun SettingsScreen(
                 title = { Text(page.title) },
                 navigationIcon = {
                     IconButton(
+                        modifier = Modifier.onGloballyPositioned {
+                            OnboardingTour.register(TourStep.BACK_TO_ROOT, it.boundsInRoot())
+                        },
                         onClick = {
                             if (page == SettingsPage.ROOT) {
                                 onBack()
@@ -348,7 +368,19 @@ private fun RootPage(
     ) {
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
-                SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
+                // 引导要抠这两个入口（坐标在主窗口里，可靠）
+                val tourAt = when (entry.page) {
+                    SettingsPage.PROVIDER -> TourStep.SETTINGS_PROVIDER
+                    SettingsPage.VOICE -> TourStep.SETTINGS_VOICE
+                    else -> null
+                }
+                Box(
+                    modifier = tourAt?.let { at ->
+                        Modifier.onGloballyPositioned { OnboardingTour.register(at, it.boundsInRoot()) }
+                    } ?: Modifier
+                ) {
+                    SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
+                }
                 if (index != entries.lastIndex) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 56.dp),

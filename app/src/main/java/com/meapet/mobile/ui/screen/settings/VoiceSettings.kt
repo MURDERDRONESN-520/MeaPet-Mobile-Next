@@ -3,6 +3,7 @@ package com.meapet.mobile.ui.screen.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -42,28 +47,34 @@ internal fun TtsSection(
     val modelReady = state.ttsModelState is com.meapet.mobile.tts.model.TtsModelState.Ready
 
     // ── 语音模型管理 ──
-    TtsModelCard(state, viewModel)
+    Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_MODEL, it.boundsInRoot()) }) {
+        TtsModelCard(state, viewModel)
+    }
 
     Spacer(Modifier.height(8.dp))
     SectionTitle("发声")
 
     // ── 发声开关（模型未就绪时置灰）──
-    SettingsSwitchRow(
-        label = "主界面语音",
-        description = if (modelReady) "对话回复在主界面朗读" else "需先下载语音模型",
-        checked = state.ttsMainEnabled && modelReady,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateTtsMainEnabled(it) },
-        enabled = modelReady
-    )
-    SettingsSwitchRow(
-        label = "悬浮窗语音",
-        description = if (modelReady) "悬浮窗回复朗读" else "需先下载语音模型",
-        checked = state.ttsOverlayEnabled && modelReady,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateTtsOverlayEnabled(it) },
-        enabled = modelReady
-    )
+    Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_SWITCH, it.boundsInRoot()) }) {
+        Column {
+            SettingsSwitchRow(
+                label = "主界面语音",
+                description = if (modelReady) "对话回复在主界面朗读" else "需先下载语音模型",
+                checked = state.ttsMainEnabled && modelReady,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateTtsMainEnabled(it) },
+                enabled = modelReady
+            )
+            SettingsSwitchRow(
+                label = "悬浮窗语音",
+                description = if (modelReady) "悬浮窗回复朗读" else "需先下载语音模型",
+                checked = state.ttsOverlayEnabled && modelReady,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateTtsOverlayEnabled(it) },
+                enabled = modelReady
+            )
+        }
+    }
 
     // ── 语速 ──
     // 内部存的是 length_scale（<1 快、>1 慢）；滑杆显示/拖动的是语速倍率 speed = 1/length_scale
@@ -74,26 +85,30 @@ internal fun TtsSection(
         mutableStateOf((1f / lengthScale).coerceIn(0.5f, 2.0f))
     }
     Spacer(Modifier.height(8.dp))
-    Text(
-        text = "语速: ${"%.2f".format(speed)}x",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (modelReady) 1f else 0.5f)
-    )
-    Slider(
-        value = speed,
-        onValueChange = { speed = it },
-        onValueChangeFinished = {
-            // speed（0.5..2.0）→ length_scale = 1/speed；取整到 0.01，避免 1/0.6=1.6667 这类
-            // 非 0.1 对齐值，保证下次进页面显示不回跳。
-            val lengthScale = kotlin.math.round((1f / speed) * 100) / 100.0
-            viewModel.updateTtsLengthScale(lengthScale)
-        },
-        valueRange = TTS_SPEED_RANGE,
-        steps = TTS_SPEED_STEPS,
-        enabled = modelReady,
-        modifier = Modifier.fillMaxWidth(),
-        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
-    )
+    Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_SPEED, it.boundsInRoot()) }) {
+        Column {
+            Text(
+                text = "语速: ${"%.2f".format(speed)}x",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (modelReady) 1f else 0.5f)
+            )
+            Slider(
+                value = speed,
+                onValueChange = { speed = it },
+                onValueChangeFinished = {
+                    // speed（0.5..2.0）→ length_scale = 1/speed；取整到 0.01，避免 1/0.6=1.6667 这类
+                    // 非 0.1 对齐值，保证下次进页面显示不回跳。
+                    val lengthScale = kotlin.math.round((1f / speed) * 100) / 100.0
+                    viewModel.updateTtsLengthScale(lengthScale)
+                },
+                valueRange = TTS_SPEED_RANGE,
+                steps = TTS_SPEED_STEPS,
+                enabled = modelReady,
+                modifier = Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+            )
+        }
+    }
 }
 
 /** 语音模型下载状态卡：状态显示 + 下载/导入/进度/删除。 */
