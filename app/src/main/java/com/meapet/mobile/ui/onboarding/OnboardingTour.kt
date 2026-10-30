@@ -1,10 +1,12 @@
 package com.meapet.mobile.ui.onboarding
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,6 +86,10 @@ object OnboardingTour {
     var step by mutableStateOf(TourStep.NONE)
         private set
 
+    /** 这次是不是「继续上次的引导」——决定用哪一套文案（两套不混合显示）。 */
+    var resumed by mutableStateOf(false)
+        private set
+
     private val targets = mutableStateMapOf<TourStep, Rect>()
 
     /** 由目标控件在 `onGloballyPositioned` 里登记；未激活时不记，省开销。 */
@@ -100,6 +106,15 @@ object OnboardingTour {
     fun start() {
         targets.clear()
         step = TourStep.INPUT
+        resumed = false
+        active = true
+    }
+
+    /** 从指定一步续播（如"继续引导"直接进提供商页）——用续播那套文案。 */
+    fun startAt(at: TourStep) {
+        targets.clear()
+        step = at
+        resumed = true
         active = true
     }
 
@@ -125,6 +140,7 @@ object OnboardingTour {
     fun stop() {
         active = false
         step = TourStep.NONE
+        resumed = false
         targets.clear()
     }
 
@@ -133,6 +149,47 @@ object OnboardingTour {
         active = false
         step = TourStep.NONE
         targets.clear()
+    }
+}
+
+/**
+ * 「继续上次的引导」询问——**全屏压暗、不抠任何洞**，只问一句要不要接着走。
+ *
+ * 触发点由调用方给（用户口径：第二次打开 App 时问一次），这里只管画和回传选择。
+ * 选「继续」→ 直接续播到提供商页；选「不用了」→ 记为已完成，不再打扰。
+ */
+@Composable
+fun TourResumePrompt(
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .pointerInput(Unit) { detectTapGestures { } } // 遮罩吞掉点按，避免误触底层
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp
+        ) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                Text("上次的引导还没走完", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "接着把它配好吗？只剩提供商页那三步。",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("不用了") }
+                    TextButton(onClick = onContinue, modifier = Modifier.weight(1f)) { Text("继续引导") }
+                }
+            }
+        }
     }
 }
 
@@ -158,6 +215,17 @@ object TourCopy {
         TourStep.PROVIDER_URL -> "地址指向提供服务的服务器（通常以 /v1 结尾）。同一个 Key 换个地址，就是换了一家公司。"
         TourStep.PROVIDER_MODEL -> "模型名决定「用这家公司的哪个模型」——地址、Key 都对，模型名写错一样失败。三者缺一不可。"
         else -> ""
+    }
+
+    /**
+     * **续播**那一次的文案——与首次引导是两套不同的内容（用户明确要求"不融、不在一屏里显示"）：
+     * 首次讲概念，续播直接讲「这一栏该填什么」。
+     */
+    fun resumeBody(step: TourStep): String = when (step) {
+        TourStep.PROVIDER_KEY -> "把以 sk- 或 nvapi- 开头的 Key 填进这一栏。"
+        TourStep.PROVIDER_URL -> "如果你用的是 DeepSeek，这一栏不需要改。"
+        TourStep.PROVIDER_MODEL -> "DeepSeek 填 flash；英伟达（NVIDIA）推荐 nvidia/nemotron-3.5-super-vl-120b-a12b。"
+        else -> body(step)
     }
 
     /** 需要用户亲手做的步骤（不画"下一步"，靠真实操作推进）。 */
@@ -264,7 +332,8 @@ fun OnboardingSpotlight(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                TourCopy.body(step).takeIf { it.isNotBlank() }?.let {
+                (if (OnboardingTour.resumed) TourCopy.resumeBody(step) else TourCopy.body(step))
+                    .takeIf { it.isNotBlank() }?.let {
                     Spacer(Modifier.height(6.dp))
                     Text(it, style = MaterialTheme.typography.bodyMedium)
                 }

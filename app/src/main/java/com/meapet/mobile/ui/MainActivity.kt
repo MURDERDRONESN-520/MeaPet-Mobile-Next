@@ -166,7 +166,10 @@ class MainActivity : ComponentActivity() {
 
                 // 首次启动（first_launch）：先落 first_launch=false，再弹「是否启用检查更新」。
                 var startupChecked by remember { mutableStateOf(false) }
+                // 打开次数先落成 Compose 状态：引导要按"第几次打开"分流（第 1 次自动播，第 2 次起先问）
+                var openCount by remember { mutableStateOf(0) }
                 LaunchedEffect(Unit) {
+                    openCount = settingsManager.incrementOnboardingOpenCount()
                     if (settingsManager.isFirstLaunch()) {
                         settingsManager.markFirstLaunchDone()
                         showUpdateOptInDialog = true
@@ -182,7 +185,9 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(startupChecked, showUpdateOptInDialog) {
                     if (!startupChecked || showUpdateOptInDialog || tourChecked) return@LaunchedEffect
                     tourChecked = true
-                    if (settingsManager.getApiKey().isBlank() &&
+                    // 只有**第一次打开**自动播完整引导；之后（第 2 次起）由聊天页问"要不要继续"
+                    if (openCount == 1 &&
+                        settingsManager.getApiKey().isBlank() &&
                         settingsManager.getOnboardingTourVersion() < ONBOARDING_TOUR_VERSION
                     ) {
                         OnboardingTour.start()
@@ -204,6 +209,7 @@ class MainActivity : ComponentActivity() {
                     }
                     ChatScreenContent(
                         onToggleOverlay = { toggleOverlay() },
+                        openCount = openCount,
                         onTourFinished = {
                             scope.launch { settingsManager.setOnboardingTourVersion(ONBOARDING_TOUR_VERSION) }
                         }

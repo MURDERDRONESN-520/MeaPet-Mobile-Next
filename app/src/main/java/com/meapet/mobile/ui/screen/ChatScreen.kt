@@ -57,7 +57,9 @@ import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
 import com.meapet.mobile.ui.onboarding.OnboardingSpotlight
+import com.meapet.mobile.ui.onboarding.ONBOARDING_TOUR_VERSION
 import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TourResumePrompt
 import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.ui.screen.settings.SettingsPage
 import androidx.compose.ui.layout.boundsInRoot
@@ -85,6 +87,8 @@ private enum class Page { CHAT, SETTINGS }
 fun ChatScreenContent(
     onToggleOverlay: () -> Unit = {},
     onTourFinished: () -> Unit = {},
+    /** 本次是第几次打开 App（1 = 首次）。 */
+    openCount: Int = 0,
     chatViewModel: ChatViewModel = viewModel()
 ) {
     var currentPage by remember { mutableStateOf(Page.CHAT) }
@@ -161,7 +165,10 @@ fun ChatScreenContent(
     ) { page ->
         when (page) {
             Page.SETTINGS -> SettingsScreen(
-                requestedPage = if (OnboardingTour.active) SettingsPage.PROVIDER else null,
+                requestedPage = if (
+                    OnboardingTour.active &&
+                    OnboardingTour.step in setOf(TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL)
+                ) SettingsPage.PROVIDER else null,
                 onBack = { currentPage = Page.CHAT }
             )
 
@@ -171,6 +178,28 @@ fun ChatScreenContent(
                 onOpenSettings = { currentPage = Page.SETTINGS }
             )
         }
+    }
+
+    // 第二次打开且上次没走完 → 全屏问一次要不要继续（用户口径：次数 >= 2 时问）
+    val appContext = LocalContext.current.applicationContext as MeaPetApplication
+    val settingsManager = remember(appContext) { appContext.container.settingsManager }
+    var resumeAsked by remember { mutableStateOf(false) }
+    val askResume = !resumeAsked &&
+        !OnboardingTour.active &&
+        openCount >= 2 &&
+        settingsManager.getOnboardingTourVersion() < ONBOARDING_TOUR_VERSION
+
+    if (askResume) {
+        TourResumePrompt(
+            onContinue = {
+                resumeAsked = true
+                OnboardingTour.startAt(TourStep.PROVIDER_KEY)
+            },
+            onDismiss = {
+                resumeAsked = true
+                onTourFinished()
+            },
+        )
     }
 
     if (OnboardingTour.active) {
@@ -213,6 +242,7 @@ private fun ChatPage(
             .chatBubbleAlphaFlow
     }
     val bubbleAlphaState = bubbleAlphaFlow.collectAsState(initial = SettingsKeys.Defaults.CHAT_BUBBLE_ALPHA)
+
     val bubbleAlpha = bubbleAlphaState.value.toFloat()
 
     // 新消息或错误卡片出现时自动滚动到底部。

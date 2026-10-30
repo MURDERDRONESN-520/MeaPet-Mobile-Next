@@ -54,6 +54,29 @@ class OnboardingTourTest {
     }
 
     @Test
+    fun resumeStartsAtTheGivenStep() {
+        OnboardingTour.startAt(TourStep.PROVIDER_KEY)
+        assertTrue(OnboardingTour.active)
+        assertEquals("续播应直接落到提供商页第一步", TourStep.PROVIDER_KEY, OnboardingTour.step)
+
+        OnboardingTour.advance()
+        assertEquals(TourStep.PROVIDER_URL, OnboardingTour.step)
+    }
+
+    @Test
+    fun resumeUsesItsOwnCopy_notTheFirstRunCopy() {
+        OnboardingTour.start()
+        assertFalse("首次引导用原文案", OnboardingTour.resumed)
+        assertTrue(TourCopy.body(TourStep.PROVIDER_KEY).contains("通行证"))
+
+        OnboardingTour.stop()
+        OnboardingTour.startAt(TourStep.PROVIDER_KEY)
+        assertTrue("续播用另一套文案", OnboardingTour.resumed)
+        assertTrue(TourCopy.resumeBody(TourStep.PROVIDER_KEY).contains("sk-"))
+        assertFalse("两套文案不能混在一起", TourCopy.resumeBody(TourStep.PROVIDER_KEY).contains("通行证"))
+    }
+
+    @Test
     fun skipClearsEverything() {
         OnboardingTour.start()
         OnboardingTour.advance()

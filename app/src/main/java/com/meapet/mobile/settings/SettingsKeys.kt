@@ -160,6 +160,11 @@ object SettingsKeys {
      */
     const val ONBOARDING_TOUR_VERSION = "onboarding_tour_version"
     /**
+     * 打开 App 的次数（每次进程启动 +1）。用来决定"继续引导"从第几次打开开始提示——
+     * 首次打开是完整引导，跳过/中断的用户从第二次打开起才给续播入口，避免首屏同时出现两个入口。
+     */
+    const val ONBOARDING_OPEN_COUNT = "onboarding_open_count"
+    /**
      * 本地识图子开关（片 6）——端侧 SmolVLM2 给"这一屏长什么样"补一句描述。
      * 与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
      * 与 OCR 子开关同样分档：读字归 OCR，读画面归它。
@@ -201,6 +206,7 @@ object SettingsKeys {
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_TOUR_VERSION = 0
+        const val ONBOARDING_OPEN_COUNT = 0
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0

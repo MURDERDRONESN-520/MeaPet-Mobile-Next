@@ -109,6 +109,7 @@ class SettingsManager(
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
     private val KEY_ONBOARDING_TOUR_VERSION = intPreferencesKey(SettingsKeys.ONBOARDING_TOUR_VERSION)
+    private val KEY_ONBOARDING_OPEN_COUNT = intPreferencesKey(SettingsKeys.ONBOARDING_OPEN_COUNT)
 
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
     private val KEY_AT_REST_ENCRYPTION_ENABLED = booleanPreferencesKey(SettingsKeys.AT_REST_ENCRYPTION_ENABLED)
@@ -490,6 +491,10 @@ class SettingsManager(
     fun getOnboardingTourVersion(): Int =
         currentPrefs()[KEY_ONBOARDING_TOUR_VERSION] ?: SettingsKeys.Defaults.ONBOARDING_TOUR_VERSION
 
+    /** 打开次数（每次进程启动 +1）。 */
+    fun getOnboardingOpenCount(): Int =
+        currentPrefs()[KEY_ONBOARDING_OPEN_COUNT] ?: SettingsKeys.Defaults.ONBOARDING_OPEN_COUNT
+
     /** 周期自动触发开关（同步读取；默认关）。 */
     fun isScreenAutoTriggerEnabled(): Boolean =
         currentPrefs()[KEY_SCREEN_AUTO_TRIGGER_ENABLED] ?: SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED
@@ -760,6 +765,16 @@ class SettingsManager(
 
     suspend fun setOnboardingTourVersion(version: Int) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_TOUR_VERSION] = version }
+    }
+
+    /** 打开次数 +1，返回累计值。 */
+    suspend fun incrementOnboardingOpenCount(): Int {
+        var next = 0
+        cachedPrefs = dataStore.edit { prefs ->
+            next = (prefs[KEY_ONBOARDING_OPEN_COUNT] ?: 0) + 1
+            prefs[KEY_ONBOARDING_OPEN_COUNT] = next
+        }
+        return next
     }
 
     suspend fun setScreenAutoTriggerEnabled(enabled: Boolean) {
