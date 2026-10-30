@@ -1,0 +1,159 @@
+package com.meapet.mobile.ui.screen.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.meapet.mobile.live2d.PetFormStore
+import com.meapet.mobile.viewmodel.SettingsUiState
+import com.meapet.mobile.viewmodel.SettingsViewModel
+
+/**
+ * 形象卡（立绘线）：用户自行导入 Live2D 模型包 / 静态 PNG。
+ *
+ * 这里是"导入模型包"那一半；PNG 导入与渲染随后一片接上。
+ * 画质档只影响**之后的导入**，且不能高于默认上限（用户 2026-10-31 裁）。
+ */
+@Composable
+internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val pickZip = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let { viewModel.importPetLive2d(it) } }
+
+    Text(
+        "形象：内置 Live2D 或你导入的模型。导入的模型只在本机使用，不会上传。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
+
+    // ── 当前 + 已导入清单 ──
+    PetFormRow(
+        title = "内置形象",
+        subtitle = "随应用分发",
+        selected = state.petForm.isBlank(),
+        onClick = { viewModel.selectPetForm("") },
+        onDelete = null,
+    )
+    state.petForms.forEach { form ->
+        PetFormRow(
+            title = form.displayName,
+            subtitle = "${form.bytes / 1024 / 1024} MB",
+            selected = state.petForm == "live2d:${form.id}",
+            onClick = { viewModel.selectPetForm("live2d:${form.id}") },
+            onDelete = { viewModel.deletePetForm(form.id) },
+        )
+    }
+
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) },
+        enabled = !state.petImportBusy,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(if (state.petImportBusy) "正在导入…" else "导入 Live2D 模型包（zip）")
+    }
+    if (state.petImportBusy) {
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text(
+                "  解压并降采样纹理中，包很大时需要一会儿",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    state.petImportMessage?.let { msg ->
+        Text(
+            text = msg,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+
+    // ── 画质档（只能往下调）──
+    Spacer(Modifier.height(12.dp))
+    SectionTitle("纹理画质档")
+    Text(
+        "导入时把纹理等比缩到这个单边上限。默认 ${PetFormStore.DEFAULT_MAX_EDGE}px，" +
+            "可以继续调低（省显存、画质差一点），但不能再调高。只影响之后导入的形象。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 4.dp)
+    )
+    Column(Modifier.selectableGroup()) {
+        listOf(512, 1024, 2048).forEach { edge ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = state.petTextureMaxEdge == edge,
+                        onClick = { viewModel.updatePetTextureMaxEdge(edge) },
+                        role = Role.RadioButton,
+                    )
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(
+                    selected = state.petTextureMaxEdge == edge,
+                    onClick = null,
+                )
+                Text(
+                    text = if (edge == PetFormStore.DEFAULT_MAX_EDGE) "$edge px（默认上限）" else "$edge px",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PetFormRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (onDelete != null) {
+            TextButton(onClick = onDelete) { Text("删除") }
+        }
+    }
+}

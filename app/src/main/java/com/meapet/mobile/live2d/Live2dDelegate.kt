@@ -207,6 +207,11 @@ class Live2dDelegate private constructor() {
 
         if (Live2dRenderState.overlayActive.value) return
 
+        // 用户切换了形象：在本帧（GL 线程）重建模型
+        if (PetFormReload.consumeMain()) {
+            Live2dManager.getInstance().resetModel()
+        }
+
         Live2dPal.updateTime()
 
         GLES20.glClearColor(bgR, bgG, bgB, bgA)

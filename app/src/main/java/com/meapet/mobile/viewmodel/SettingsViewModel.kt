@@ -96,6 +96,16 @@ data class SettingsUiState(
     val wallpaperPath: String = SettingsKeys.Defaults.WALLPAPER_PATH,
     /** 主界面背景壁纸模糊强度（0~1，0 = 不模糊）。 */
     val wallpaperBlur: Double = SettingsKeys.Defaults.WALLPAPER_BLUR,
+    // ── 形象（立绘线）──
+    /** 当前形象：空 = 内置；`live2d:<id>` = 导入的模型目录。 */
+    val petForm: String = SettingsKeys.Defaults.PET_FORM,
+    /** 导入时纹理单边上限（用户只能往下调）。 */
+    val petTextureMaxEdge: Int = SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE,
+    /** 已导入的形象清单。 */
+    val petForms: List<com.meapet.mobile.live2d.PetFormStore.Installed> = emptyList(),
+    val petImportBusy: Boolean = false,
+    /** 导入结果/失败原因（一次性文案，切页后清空）。 */
+    val petImportMessage: String? = null,
     // ── 识屏 ──
     /** 识屏总开关（默认关——装机不读）。 */
     val screenRecEnabled: Boolean = SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED,
@@ -142,6 +152,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private val ppOcrModelManager: PpOcrModelManager = container.ppOcrModelManager
     private val smolVlmModelManager: SmolVlmModelManager = container.smolVlmModelManager
     private val updateChecker: UpdateChecker = container.updateChecker
+    private val petFormStore = com.meapet.mobile.live2d.PetFormStore(application)
 
     /** 前台包名 + 闸判定的实时快照，供识屏页展示"链路是否通"。 */
     val screenRecForeground: StateFlow<com.meapet.mobile.screen.ForegroundState> =
@@ -195,6 +206,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             clickPoetryProbability = settingsManager.getClickPoetryProbability(),
             wallpaperPath = settingsManager.getWallpaperPath(),
             wallpaperBlur = settingsManager.getWallpaperBlur(),
+            petForm = settingsManager.getPetForm(),
+            petTextureMaxEdge = settingsManager.getPetTextureMaxEdge(),
+            petForms = petFormStore.installed(),
             screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
             screenRecIntervalSec = settingsManager.getScreenRecognitionIntervalSec(),
             screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
@@ -256,6 +270,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 背景壁纸
         subscribe(settingsManager.wallpaperPathFlow) { s, p -> s.copy(wallpaperPath = p) }
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
+        subscribe(settingsManager.petFormFlow) { s, f -> s.copy(petForm = f) }
+        subscribe(settingsManager.petTextureMaxEdgeFlow) { s, e -> s.copy(petTextureMaxEdge = e) }
 
         // 识屏
         subscribe(settingsManager.screenRecognitionEnabledFlow) { s, e -> s.copy(screenRecEnabled = e) }
@@ -501,6 +517,67 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             container.wallpaperStore.clearAll()
             settingsManager.setWallpaperPath("")
+        }
+    }
+
+    // ── 形象（立绘线）──────────────────────────────
+
+    /**
+     * 导入一个 Live2D 模型 zip：解压 → 按当前画质档降采样纹理 → 落地。
+     * 成功即切过去（用户随时可换回内置或其它已导入形象）。
+     */
+    fun importPetLive2d(uri: android.net.Uri) {
+        if (_state.value.petImportBusy) return
+        viewModelScope.launch {
+            _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
+            val edge = settingsManager.getPetTextureMaxEdge()
+            val result = petFormStore.importLive2dZip(uri, edge)
+            result.onSuccess { report ->
+                val form = "live2d:${report.id}"
+                settingsManager.setPetForm(form)
+                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                _state.update {
+                    it.copy(
+                        petImportBusy = false,
+                        petForms = petFormStore.installed(),
+                        petImportMessage = "已导入「${report.displayName}」：纹理 ${report.textureCount} 张，" +
+                            "单边降到 ${report.textureEdge}px",
+                    )
+                }
+            }.onFailure { e ->
+                _state.update {
+                    it.copy(petImportBusy = false, petImportMessage = "导入失败：${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    /** 选中某个形象（空串 = 内置）。 */
+    fun selectPetForm(form: String) {
+        viewModelScope.launch {
+            settingsManager.setPetForm(form)
+            com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+            _state.update { it.copy(petImportMessage = null) }
+        }
+    }
+
+    /** 删除一个已导入的形象；删的是当前形象就退回内置。 */
+    fun deletePetForm(id: String) {
+        viewModelScope.launch {
+            if (_state.value.petForm == "live2d:$id") {
+                settingsManager.setPetForm("")
+                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), "")
+            }
+            petFormStore.delete(id)
+            _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
+        }
+    }
+
+    /** 画质档：只影响之后的导入；写入口在 SettingsManager 里夹到 [512, 2048]。 */
+    fun updatePetTextureMaxEdge(edge: Int) {
+        viewModelScope.launch {
+            settingsManager.setPetTextureMaxEdge(edge)
+            _state.update { it.copy(petImportMessage = null) }
         }
     }
 

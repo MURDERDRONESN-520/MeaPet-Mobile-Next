@@ -30,13 +30,16 @@ class MeaPetApplication : Application() {
         // 1) 创建依赖容器
         container = AppContainer(this)
 
-        // 2) 注册生命周期回调
+        // 2) 形象来源（导入模型要在 GL 起来之前定好）
+        com.meapet.mobile.live2d.PetFormApplier.applyInitialForm(this, container.settingsManager.getPetForm())
+
+        // 3) 注册生命周期回调
         registerComponentCallbacks(container.lifecycleManager)
 
-        // 3) 异步预热（加载持久化的记忆数据，不阻塞主线程）
+        // 4) 异步预热（加载持久化的记忆数据，不阻塞主线程）
         container.warmUp()
 
-        // 4) 打印启动信息
+        // 5) 打印启动信息
         Log.i(TAG, "App initialized: config=${container.config}")
     }
 

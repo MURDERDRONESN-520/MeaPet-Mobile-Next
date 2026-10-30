@@ -95,6 +95,8 @@ class SettingsManager(
     private val KEY_CLICK_POETRY_PROBABILITY = intPreferencesKey(SettingsKeys.CLICK_POETRY_PROBABILITY)
     private val KEY_WALLPAPER_PATH = stringPreferencesKey(SettingsKeys.WALLPAPER_PATH)
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
+    private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
+    private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
@@ -252,6 +254,16 @@ class SettingsManager(
     }
 
     /** 主界面背景壁纸模糊强度流（0~1，0 = 不模糊）。 */
+    val petFormFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_PET_FORM] ?: SettingsKeys.Defaults.PET_FORM
+    }
+
+    val petTextureMaxEdgeFlow: Flow<Int> = dataStore.data.map { prefs ->
+        com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(
+            prefs[KEY_PET_TEXTURE_MAX_EDGE] ?: SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE
+        )
+    }
+
     val wallpaperBlurFlow: Flow<Double> = dataStore.data.map { prefs ->
         prefs[KEY_WALLPAPER_BLUR] ?: SettingsKeys.Defaults.WALLPAPER_BLUR
     }
@@ -435,6 +447,14 @@ class SettingsManager(
 
     /** 主界面背景壁纸模糊强度（0~1，0 = 不模糊）。 */
     fun getWallpaperBlur(): Double = currentPrefs()[KEY_WALLPAPER_BLUR] ?: SettingsKeys.Defaults.WALLPAPER_BLUR
+
+    /** 当前形象：空 = 内置；`live2d:<id>` = 导入目录。 */
+    fun getPetForm(): String = currentPrefs()[KEY_PET_FORM] ?: SettingsKeys.Defaults.PET_FORM
+
+    /** 导入时纹理单边上限；读出来一律夹进 [512, 2048]（不信存储里的值）。 */
+    fun getPetTextureMaxEdge(): Int = com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(
+        currentPrefs()[KEY_PET_TEXTURE_MAX_EDGE] ?: SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE
+    )
 
     /** 「导出包里有什么」的告知是否已确认过（默认未确认，首次导出前必弹一次）。 */
     fun isBackupNoticeAcked(): Boolean =
@@ -671,6 +691,16 @@ class SettingsManager(
 
     suspend fun setWallpaperPath(path: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WALLPAPER_PATH] = path }
+    }
+
+    suspend fun setPetForm(form: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_FORM] = form }
+    }
+
+    /** 写入口也夹：用户只能调低，不能超过默认上限。 */
+    suspend fun setPetTextureMaxEdge(edge: Int) {
+        val clamped = com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(edge)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_TEXTURE_MAX_EDGE] = clamped }
     }
 
     suspend fun setWallpaperBlur(blur: Double) {

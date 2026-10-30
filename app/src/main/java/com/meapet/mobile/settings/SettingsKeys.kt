@@ -75,6 +75,10 @@ object SettingsKeys {
     const val WALLPAPER_PATH = "wallpaper_path"
     /** 主界面背景壁纸模糊强度：0.0~1.0，0 = 不模糊。 */
     const val WALLPAPER_BLUR = "wallpaper_blur"
+    /** 当前形象：空 = 内置；`live2d:<id>` = 用户导入的模型目录名。 */
+    const val PET_FORM = "pet_form"
+    /** 导入时纹理单边上限（用户只能往下调，见 PetFormStore.clampMaxEdge）。 */
+    const val PET_TEXTURE_MAX_EDGE = "pet_texture_max_edge"
 
     // ── 数据与备份 ──────────────────────────────────
     /**
@@ -237,6 +241,8 @@ object SettingsKeys {
         // 背景壁纸
         const val WALLPAPER_PATH = ""
         const val WALLPAPER_BLUR = 0.0
+        const val PET_FORM = ""
+        const val PET_TEXTURE_MAX_EDGE = 2048
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false

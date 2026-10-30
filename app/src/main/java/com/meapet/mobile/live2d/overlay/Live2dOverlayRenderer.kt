@@ -11,6 +11,7 @@ import com.meapet.mobile.live2d.Live2dModel
 import com.meapet.mobile.live2d.Live2dPal
 import com.meapet.mobile.live2d.Live2dTextureManager
 import com.meapet.mobile.live2d.PetFiles
+import com.meapet.mobile.live2d.PetFormReload
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -99,6 +100,9 @@ class Live2dOverlayRenderer(
         try {
             // 服务正在关闭时不执行任何 GL 操作，防止竞态崩溃
             if (isShuttingDown()) return
+
+            // 用户切换了形象：释放旧模型，下一帧按新来源重新加载
+            if (PetFormReload.consumeOverlay()) releaseModel()
 
             if (!modelLoaded) {
                 loadModel()

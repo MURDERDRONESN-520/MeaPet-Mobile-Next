@@ -268,8 +268,11 @@ internal fun SettingsScreen(
                     }
 
                     // AppearanceSection 内部已含背景壁纸 / 气泡透明度 / 主题三小节
-                    SettingsPage.APPEARANCE -> TourHole(TourStep.APPEARANCE_MAIN) {
-                        SettingsCard { AppearanceSection(state, settingsViewModel, darkTheme) }
+                    SettingsPage.APPEARANCE -> {
+                        TourHole(TourStep.APPEARANCE_MAIN) {
+                            SettingsCard { AppearanceSection(state, settingsViewModel, darkTheme) }
+                        }
+                        SettingsCard { PetFormSection(state, settingsViewModel) }
                     }
 
                     SettingsPage.VOICE -> {
