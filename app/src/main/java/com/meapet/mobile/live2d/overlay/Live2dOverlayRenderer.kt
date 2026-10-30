@@ -27,7 +27,9 @@ import javax.microedition.khronos.opengles.GL10
  */
 class Live2dOverlayRenderer(
     private val isShuttingDown: () -> Boolean,
-    private val onLoadFailed: () -> Unit
+    private val onLoadFailed: () -> Unit,
+    /** 模型画布宽高比（w/h）——窗口要按它定形状，不能写死 150/218。 */
+    private val onModelAspect: (Float) -> Unit = {}
 ) : GLSurfaceView.Renderer {
 
     private var model: Live2dModel? = null
@@ -118,18 +120,17 @@ class Live2dOverlayRenderer(
             CubismOffscreenManagerAndroid.getInstance().beginFrameProcess()
             projection.loadIdentity()
 
-            val zoom = 1.4f
             val core = m.model ?: return
             val mm = m.modelMatrix ?: return
             val canvasRatio = core.canvasHeight / core.canvasWidth
+            // 窗口比例已按画布比例对齐（见 onModelAspect），这里只做 contain：
+            // 长边占满、短边留白，任何模型都不裁切。不再套模型专用的 zoom/位移常量。
             if (canvasRatio < displayRatio) {
-                mm.setWidth(2.0f * zoom)
+                mm.setWidth(2.0f)
                 projection.scale(1.0f, aspect)
-                projection.translateRelative(0f, -0.35f)
             } else {
-                mm.setHeight(2.0f * zoom)
+                mm.setHeight(2.0f)
                 projection.scale(1.0f / aspect, 1.0f)
-                projection.translateRelative(0f, -0.35f)
             }
 
             m.update()
@@ -153,6 +154,10 @@ class Live2dOverlayRenderer(
             m.loadAssets(dir, fileName)
             m.bindTextures(tm)
             model = m
+            m.canvasAspect?.let { canvas ->
+                Log.d(TAG, "Overlay model aspect=${canvas}")
+                onModelAspect(canvas)
+            }
             Log.d(TAG, "Overlay model loaded successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load overlay model", e)

@@ -44,7 +44,15 @@ class OverlayTouchHandler(
 
     private val minWinPx: Int get() = (100 * density).toInt()
     private val maxWinPx: Int get() = (600 * density).toInt()
-    private val baseAspect: Float get() = 150f / 218f  // width / height
+    /**
+     * 窗口宽高比（w/h）。由模型画布比例决定（导入的模型比例任意），
+     * 默认值仍是内置模型那套手调比例，模型还没加载完时按它算。
+     */
+    @Volatile
+    var aspect: Float = 150f / 218f
+        set(value) { if (value > 0.05f && value < 20f) field = value }
+
+    private val baseAspect: Float get() = aspect
 
     // ----- touch state -----
     private var dragStartX = 0

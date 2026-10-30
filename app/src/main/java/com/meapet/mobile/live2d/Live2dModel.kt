@@ -68,6 +68,10 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
         setupTextures()
     }
 
+    /** 画布宽高比（w/h）；模型未加载时为 null。悬浮窗窗口与绘制都要按它走，不能写死。 */
+    val canvasAspect: Float?
+        get() = model?.let { if (it.canvasHeight > 0f) it.canvasWidth / it.canvasHeight else null }
+
     fun deleteModel() {
         delete()
     }

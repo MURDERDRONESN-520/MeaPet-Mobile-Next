@@ -326,7 +326,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
         renderer = Live2dOverlayRenderer(
             isShuttingDown = { Live2dRenderState.shuttingDown.value },
-            onLoadFailed = { stopSelf() }
+            onLoadFailed = { stopSelf() },
+            onModelAspect = { aspect -> mainHandler.post { applyModelAspect(aspect) } },
         ).also { it.setOpacity(overlayAlpha) }
 
         glSurfaceView = object : GLSurfaceView(this) {
@@ -368,6 +369,40 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
         windowManager?.addView(glSurfaceView, layoutParams)
         Log.d(TAG, "Floating window created: ${winWidth}x$winHeight")
+    }
+
+    /**
+     * 模型画布比例 → 窗口形状。
+     *
+     * 原来窗口写死 150×218（内置模型那套手调比例），换成导入的模型就被裁。
+     * 现在保持当前高度、按画布比例推宽度，再双向夹进 [100dp, 600dp]；
+     * 触摸处理器同步同一比例，捏合缩放才不会再按旧比例变形。
+     */
+    private fun applyModelAspect(aspect: Float) {
+        val lp = layoutParams ?: return
+        if (!glSurfaceView.isAttachedToWindow) return
+        val minPx = (100 * density).toInt()
+        val maxPx = (600 * density).toInt()
+
+        var h = lp.height.coerceIn(minPx, maxPx)
+        var w = (h * aspect).toInt()
+        when {
+            w > maxPx -> { w = maxPx; h = (w / aspect).toInt() }
+            w < minPx -> { w = minPx; h = (w / aspect).toInt() }
+        }
+        w = w.coerceIn(minPx, maxPx)
+        h = h.coerceIn(minPx, maxPx)
+        if (w == lp.width && h == lp.height) {
+            touchHandler.aspect = w.toFloat() / h
+            return
+        }
+
+        lp.width = w
+        lp.height = h
+        touchHandler.aspect = w.toFloat() / h
+        runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
+        repositionOverlayAnchors()
+        Log.d(TAG, "Overlay 窗口按画布比例调整为 ${w}x$h（aspect=$aspect）")
     }
 
     // ================ Overlay sub-windows ================
