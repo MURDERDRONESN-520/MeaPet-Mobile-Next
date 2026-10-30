@@ -59,6 +59,7 @@ import com.meapet.mobile.chat.ChatUiState
 import com.meapet.mobile.ui.onboarding.OnboardingSpotlight
 import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_PROVIDER_INTRO_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_VOICE_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TourResumePrompt
 import com.meapet.mobile.ui.onboarding.TourStep
@@ -77,6 +78,16 @@ import com.meapet.mobile.viewmodel.ChatViewModel
 
 /** 内部页面导航。 */
 private enum class Page { CHAT, SETTINGS }
+
+/**
+ * 「继续引导」按上次走到的阶段决定这一段的**入口步**与**落地页**：
+ * 段2 起在提供商页、段3 起在语音页、段4 起在识屏页。阶段 4 是全走完，不会走到这里。
+ */
+private fun resumeEntryFor(stage: Int): Pair<TourStep, SettingsPage?> = when (stage) {
+    TOUR_STAGE_PROVIDER_INTRO_DONE -> TourStep.PROVIDER_KEY to SettingsPage.PROVIDER
+    TOUR_STAGE_VOICE_INTRO_DONE -> TourStep.VOICE_MODEL to SettingsPage.VOICE
+    else -> TourStep.SCREEN_MASTER to SettingsPage.SCREEN_RECOGNITION
+}
 
 /**
  * 聊天界面入口。
@@ -121,16 +132,20 @@ fun ChatScreenContent(
         chatViewModel.updateZoneTouchEnabled(currentPage == Page.CHAT)
     }
 
-    // ── 首次引导（片 4 第一段）：输入框 → 发送 → 真实报错 → 提供商页 ──
+    // ── 新手引导：段1 第一次打开自动播；段2 起每次打开先问「要不要继续」──
     val chatState = chatViewModel.state.collectAsState().value
+    val appContext = LocalContext.current.applicationContext as MeaPetApplication
+    val settingsManager = remember(appContext) { appContext.container.settingsManager }
+    /** 续播的落地页：只在启动那一次生效，之后由用户自己点，不把页面钉死。 */
+    var tourLanding by remember { mutableStateOf<SettingsPage?>(null) }
 
-    // 引导走到提供商页时自动跳设置页
-    LaunchedEffect(OnboardingTour.step) {
-        if (OnboardingTour.active &&
+    // 续播那几段全程在设置页里走（洞都在设置页），走完这一段才放人出去；
+    // 段1 只在提供商那三步兜一下（那时是用户自己从菜单点进来的）。
+    LaunchedEffect(OnboardingTour.active, OnboardingTour.step, OnboardingTour.endStage) {
+        if (!OnboardingTour.active) return@LaunchedEffect
+        val inSettings = OnboardingTour.endStage > TOUR_STAGE_PROVIDER_INTRO_DONE ||
             OnboardingTour.step in setOf(TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL)
-        ) {
-            currentPage = Page.SETTINGS
-        }
+        if (inSettings) currentPage = Page.SETTINGS
     }
     // 输入框有字 → 进入"点发送"这一步
     LaunchedEffect(chatState.inputText, OnboardingTour.step) {
@@ -168,10 +183,7 @@ fun ChatScreenContent(
     ) { page ->
         when (page) {
             Page.SETTINGS -> SettingsScreen(
-                requestedPage = if (
-                    OnboardingTour.active &&
-                    OnboardingTour.step in setOf(TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL)
-                ) SettingsPage.PROVIDER else null,
+                requestedPage = tourLanding,
                 onBack = { currentPage = Page.CHAT }
             )
 
@@ -179,9 +191,7 @@ fun ChatScreenContent(
                 chatViewModel = chatViewModel,
                 onToggleOverlay = onToggleOverlay,
                 onOpenSettings = {
-                    if (OnboardingTour.active && OnboardingTour.step == TourStep.MENU_SETTINGS) {
-                        OnboardingTour.advance()
-                    }
+                    OnboardingTour.advanceIfAt(TourStep.MENU_SETTINGS)
                     currentPage = Page.SETTINGS
                 }
             )
@@ -189,21 +199,23 @@ fun ChatScreenContent(
     }
 
     // 第二次打开且上次没走完 → 全屏问一次要不要继续（用户口径：次数 >= 2 时问）
-    val appContext = LocalContext.current.applicationContext as MeaPetApplication
-    val settingsManager = remember(appContext) { appContext.container.settingsManager }
     var resumeAsked by remember { mutableStateOf(false) }
+    val tourStage = remember(openCount) { settingsManager.getOnboardingStage() }
     val askResume = !resumeAsked &&
         !OnboardingTour.active &&
         openCount >= 2 &&
-        settingsManager.getOnboardingStage() == TOUR_STAGE_PROVIDER_INTRO_DONE
+        tourStage in TOUR_STAGE_PROVIDER_INTRO_DONE..TOUR_STAGE_SCREEN_INTRO_DONE
 
     if (askResume) {
         TourResumePrompt(
+            stage = tourStage,
             onContinue = {
                 resumeAsked = true
-                // 同一次点击里启动引导并切页：设置页第一次组合就落在提供商页，
+                // 同一次点击里启动引导并切页：设置页第一次组合就落在这一段的入口页，
                 // 提示卡等坐标登记好才画（见 OnboardingSpotlight），不需要再等帧。
-                OnboardingTour.startAt(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE)
+                val (entry, landing) = resumeEntryFor(tourStage)
+                tourLanding = landing
+                OnboardingTour.startAt(entry, endStage = tourStage + 1)
                 currentPage = Page.SETTINGS
             },
             onDismiss = {
@@ -217,6 +229,7 @@ fun ChatScreenContent(
         com.meapet.mobile.ui.onboarding.StageEndCard(
             onDone = {
                 onStageFinished(OnboardingTour.endStage)
+                tourLanding = null
                 OnboardingTour.stop()
             }
         )

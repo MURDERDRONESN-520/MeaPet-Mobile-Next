@@ -48,6 +48,7 @@ import com.meapet.mobile.screen.InstalledApp
 import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -83,66 +84,76 @@ internal fun ScreenRecognitionSection(
     }
 
     SectionTitle("识屏")
-    SettingsSwitchRow(
-        label = "识屏总开关",
-        description = if (state.screenRecEnabled)
-            "已开启：除黑名单外默认可读"
-        else
-            "关闭中：桌宠不读取任何屏幕内容",
-        checked = state.screenRecEnabled,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateScreenRecognitionEnabled(it) }
-    )
+    TourHole(TourStep.SCREEN_MASTER) {
+        SettingsSwitchRow(
+            label = "识屏总开关",
+            description = if (state.screenRecEnabled)
+                "已开启：除黑名单外默认可读"
+            else
+                "关闭中：桌宠不读取任何屏幕内容",
+            checked = state.screenRecEnabled,
+            darkTheme = darkTheme,
+            onCheckedChange = { viewModel.updateScreenRecognitionEnabled(it) }
+        )
+    }
 
     // 前台检测（无障碍）服务状态：只报数 + 给跳转，不代为开关（须用户去系统设置手动启用）。
     Spacer(Modifier.height(8.dp))
-    ServiceStatusCard(
-        enabled = state.screenRecServiceEnabled,
-        onOpenAccessibilitySettings = {
-            runCatching {
-                context.startActivity(
-                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+    TourHole(TourStep.SCREEN_SERVICE) {
+        ServiceStatusCard(
+            enabled = state.screenRecServiceEnabled,
+            onOpenAccessibilitySettings = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
             }
-        }
-    )
+        )
+    }
 
     // 图像通道（OCR）——第二级隐私面：截屏像素 + 端侧识字，独立子开关、默认关。
     Spacer(Modifier.height(12.dp))
     SectionTitle("图像通道（OCR）")
-    OcrModelCard(state, viewModel)
-    Spacer(Modifier.height(8.dp))
-    val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-    val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
-    SettingsSwitchRow(
-        label = "启用图像通道（截取屏幕像素）",
-        description = when {
-            !ocrApiSupported -> "需 Android 11 及以上"
-            !ocrModelReady -> "需先从本地导入 OCR 模型"
-            state.screenOcrEnabled -> "已开启：文字读空时截取屏幕像素，仅在本地识字、不上传"
-            else -> "关闭中：只读窗口文字，绝不截屏"
-        },
-        checked = state.screenOcrEnabled && ocrApiSupported && ocrModelReady,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateScreenOcrEnabled(it) },
-        enabled = ocrApiSupported && ocrModelReady
-    )
+    TourHole(TourStep.SCREEN_OCR) {
+        Column {
+            OcrModelCard(state, viewModel)
+            Spacer(Modifier.height(8.dp))
+            val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+            val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
+            SettingsSwitchRow(
+                label = "启用图像通道（截取屏幕像素）",
+                description = when {
+                    !ocrApiSupported -> "需 Android 11 及以上"
+                    !ocrModelReady -> "需先从本地导入 OCR 模型"
+                    state.screenOcrEnabled -> "已开启：文字读空时截取屏幕像素，仅在本地识字、不上传"
+                    else -> "关闭中：只读窗口文字，绝不截屏"
+                },
+                checked = state.screenOcrEnabled && ocrApiSupported && ocrModelReady,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateScreenOcrEnabled(it) },
+                enabled = ocrApiSupported && ocrModelReady
+            )
+        }
+    }
 
     // ── 云端视觉（片 6′）：整屏画面交给模型看 ──
     // 这是第三级隐私面：与 OCR 的「本地识字」不同，像素**离开设备**，故独立 opt-in、默认关。
     Spacer(Modifier.height(12.dp))
     SectionTitle("云端视觉（整屏直发）")
-    SettingsSwitchRow(
-        label = "启用识图",
-        description = if (state.screenVisionEnabled)
-            "已开启：触发识屏时把整屏画面发送到你配置的 API（仅主动触发时）"
-        else
-            "关闭中：截图像素不离开设备",
-        checked = state.screenVisionEnabled,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
-    )
+    TourHole(TourStep.SCREEN_CLOUD) {
+        SettingsSwitchRow(
+            label = "启用识图",
+            description = if (state.screenVisionEnabled)
+                "已开启：触发识屏时把整屏画面发送到你配置的 API（仅主动触发时）"
+            else
+                "关闭中：截图像素不离开设备",
+            checked = state.screenVisionEnabled,
+            darkTheme = darkTheme,
+            onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
+        )
+    }
     if (state.screenVisionEnabled) {
         Spacer(Modifier.height(8.dp))
         SettingsSwitchRow(
@@ -222,16 +233,18 @@ internal fun ScreenRecognitionSection(
     // 周期自动档（片 7）：独立开关 + 节奏参数。
     Spacer(Modifier.height(12.dp))
     SectionTitle("周期自动档")
-    SettingsSwitchRow(
-        label = "让它自己主动看一眼",
-        description = if (state.screenAutoTriggerEnabled)
-            "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
-        else
-            "关闭中：只有你让它看的时候才看",
-        checked = state.screenAutoTriggerEnabled,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
-    )
+    TourHole(TourStep.SCREEN_AUTO) {
+        SettingsSwitchRow(
+            label = "让它自己主动看一眼",
+            description = if (state.screenAutoTriggerEnabled)
+                "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
+            else
+                "关闭中：只有你让它看的时候才看",
+            checked = state.screenAutoTriggerEnabled,
+            darkTheme = darkTheme,
+            onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
+        )
+    }
     Spacer(Modifier.height(6.dp))
     Text(
         "触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。",
@@ -274,23 +287,25 @@ internal fun ScreenRecognitionSection(
 
     // 进第三级黑名单页
     Spacer(Modifier.height(12.dp))
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBlacklist),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+    TourHole(TourStep.SCREEN_BLACKLIST) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBlacklist),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+            shape = RoundedCornerShape(12.dp)
         ) {
-            Column(Modifier.weight(1f)) {
-                Text("黑名单", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = if (state.screenRecBlacklist.isEmpty()) "未排除任何应用（默认可读）"
-                    else "已排除 ${state.screenRecBlacklist.size} 个应用（绝不读取）",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("黑名单", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = if (state.screenRecBlacklist.isEmpty()) "未排除任何应用（默认可读）"
+                        else "已排除 ${state.screenRecBlacklist.size} 个应用（绝不读取）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
+                    )
+                }
             }
         }
     }

@@ -6,65 +6,99 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 引导步骤机：顺序推进、只从「等报错」进「解释报错」、跳过即清状态。 */
+/**
+ * 引导步骤机：每段一条链、按链推进；只从「等报错」进「解释报错」；
+ * 同一步在介绍段与教设置段说的是两件事；跳过即清状态。
+ */
 class OnboardingTourTest {
 
     @After
     fun tearDown() = OnboardingTour.resetForTest()
 
+    private fun walkToEnd(): List<TourStep> {
+        val seen = mutableListOf(OnboardingTour.step)
+        while (OnboardingTour.active && OnboardingTour.step != TourStep.STAGE_END) {
+            OnboardingTour.advance()
+            seen += OnboardingTour.step
+        }
+        return seen
+    }
+
     @Test
-    fun advancesInOrderAndStopsAtDone() {
+    fun stageOneChainGoesThroughChatThenProviderPage() {
         OnboardingTour.start()
-        assertEquals(TourStep.INPUT, OnboardingTour.step)
-
-        OnboardingTour.advance()
-        assertEquals(TourStep.SEND, OnboardingTour.step)
-
-        OnboardingTour.advance()
-        assertEquals(TourStep.WAIT_ERROR, OnboardingTour.step)
-
-        OnboardingTour.advance()
-        assertEquals(TourStep.ERROR, OnboardingTour.step)
-
-        // 报错之后不代跳设置：先让用户自己点菜单 → 设置 → 提供商
-        OnboardingTour.advance()
-        assertEquals(TourStep.MENU_BUTTON, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.MENU_SETTINGS, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.SETTINGS_PROVIDER, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.PROVIDER_KEY, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.PROVIDER_URL, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.PROVIDER_MODEL, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals("提供商之后先是段末提示", TourStep.STAGE_END, OnboardingTour.step)
+        val chain = walkToEnd()
+        assertEquals(
+            listOf(
+                TourStep.INPUT, TourStep.SEND, TourStep.WAIT_ERROR, TourStep.ERROR,
+                TourStep.MENU_BUTTON, TourStep.MENU_SETTINGS,
+                TourStep.SETTINGS_PROVIDER, TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
+                TourStep.STAGE_END,
+            ),
+            chain,
+        )
+        assertEquals("段1 收尾记阶段 1", TOUR_STAGE_PROVIDER_INTRO_DONE, OnboardingTour.endStage)
         OnboardingTour.advance()
         assertFalse("段末提示之后必须结束", OnboardingTour.active)
+    }
 
-        // 后段：同一批步骤，另一套文案；讲完三栏还要退出去看语音
+    @Test
+    fun stageTwoChainEndsWithVoiceIntro() {
         OnboardingTour.startAt(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE)
+        assertEquals(
+            "提供商三栏讲完要退出去认语音这一节",
+            listOf(
+                TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
+                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE,
+                TourStep.VOICE_MODEL, TourStep.VOICE_SWITCH, TourStep.VOICE_SPEED,
+                TourStep.STAGE_END,
+            ),
+            walkToEnd(),
+        )
+    }
+
+    @Test
+    fun stageThreeChainEndsWithScreenIntro() {
+        OnboardingTour.startAt(TourStep.VOICE_MODEL, TOUR_STAGE_SCREEN_INTRO_DONE)
+        assertEquals(
+            listOf(
+                TourStep.VOICE_MODEL, TourStep.VOICE_MAIN_SWITCH, TourStep.VOICE_OVERLAY_SWITCH, TourStep.VOICE_SPEED,
+                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_SCREEN,
+                TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_CLOUD, TourStep.SCREEN_BLACKLIST,
+                TourStep.STAGE_END,
+            ),
+            walkToEnd(),
+        )
+    }
+
+    @Test
+    fun stageFourChainWalksAllRemainingPages() {
+        OnboardingTour.startAt(TourStep.SCREEN_MASTER, TOUR_STAGE_ALL_DONE)
+        assertEquals(
+            listOf(
+                TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_OCR,
+                TourStep.SCREEN_CLOUD, TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST,
+                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY,
+                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_MAIN,
+                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_DATA, TourStep.DATA_SECURITY, TourStep.DATA_BACKUP,
+                TourStep.STAGE_END,
+            ),
+            walkToEnd(),
+        )
+        assertEquals("段4 收尾记阶段 4（全完）", TOUR_STAGE_ALL_DONE, OnboardingTour.endStage)
+    }
+
+    @Test
+    fun numberingFollowsTheChain() {
+        OnboardingTour.startAt(TourStep.SCREEN_MASTER, TOUR_STAGE_ALL_DONE)
+        assertEquals(1, OnboardingTour.stepIndex)
+        assertEquals(18, OnboardingTour.stepTotal)
         OnboardingTour.advance()
-        assertEquals(TourStep.PROVIDER_URL, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.PROVIDER_MODEL, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals("续播讲完三栏先退出提供商页", TourStep.BACK_TO_ROOT, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.SETTINGS_VOICE, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.VOICE_MODEL, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.VOICE_SWITCH, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.VOICE_SPEED, OnboardingTour.step)
-        OnboardingTour.advance()
-        assertEquals(TourStep.STAGE_END, OnboardingTour.step)
-        assertEquals("段2 收尾记的是阶段 2", TOUR_STAGE_VOICE_INTRO_DONE, OnboardingTour.endStage)
-        OnboardingTour.advance()
-        assertFalse("段末提示之后必须结束", OnboardingTour.active)
+        assertEquals(2, OnboardingTour.stepIndex)
+        // 段4 里「返回根页」出现三次，编号也照样一格一格走
+        repeat(5) { OnboardingTour.advance() }
+        assertEquals(TourStep.BACK_TO_ROOT, OnboardingTour.step)
+        assertEquals(7, OnboardingTour.stepIndex)
     }
 
     @Test
@@ -81,26 +115,65 @@ class OnboardingTourTest {
     }
 
     @Test
-    fun resumeStartsAtTheGivenStep() {
-        OnboardingTour.startAt(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE)
-        assertTrue(OnboardingTour.active)
-        assertEquals("续播应直接落到提供商页第一步", TourStep.PROVIDER_KEY, OnboardingTour.step)
-
-        OnboardingTour.advance()
-        assertEquals(TourStep.PROVIDER_URL, OnboardingTour.step)
+    fun advanceIfAtOnlyMovesWhenStandingOnThatStep() {
+        OnboardingTour.startAt(TourStep.SCREEN_MASTER, TOUR_STAGE_ALL_DONE)
+        OnboardingTour.advanceIfAt(TourStep.VOICE_MAIN_SWITCH)
+        assertEquals("不是当前这一步，不该被别的信号推走", TourStep.SCREEN_MASTER, OnboardingTour.step)
+        OnboardingTour.advanceIfAt(TourStep.SCREEN_MASTER)
+        assertEquals(TourStep.SCREEN_SERVICE, OnboardingTour.step)
     }
 
     @Test
-    fun resumeUsesItsOwnCopy_notTheFirstRunCopy() {
+    fun sameStepSaysDifferentThingsPerStage() {
         OnboardingTour.start()
-        assertFalse("首次引导用原文案", OnboardingTour.resumed)
-        assertTrue(TourCopy.body(TourStep.PROVIDER_KEY).contains("通行证"))
+        assertTrue(
+            "段1 讲概念",
+            TourCopy.body(TourStep.PROVIDER_KEY, TOUR_STAGE_PROVIDER_INTRO_DONE).contains("通行证")
+        )
+        assertTrue(
+            "段2 讲该填什么",
+            TourCopy.body(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE).contains("sk-")
+        )
+        assertFalse("两套文案不能混在一起", TourCopy.body(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE).contains("通行证"))
 
-        OnboardingTour.stop()
-        OnboardingTour.startAt(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE)
-        assertTrue("续播用另一套文案", OnboardingTour.resumed)
-        assertTrue(TourCopy.resumeBody(TourStep.PROVIDER_KEY).contains("sk-"))
-        assertFalse("两套文案不能混在一起", TourCopy.resumeBody(TourStep.PROVIDER_KEY).contains("通行证"))
+        // 识屏同一步：段3 是"这是什么"，段4 是"把它打开"
+        assertTrue(
+            TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_SCREEN_INTRO_DONE).contains("默认关")
+        )
+        assertTrue(
+            TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_ALL_DONE).contains("把它打开")
+        )
+    }
+
+    @Test
+    fun teachCopyTellsTheTruthAboutCurrentState() {
+        OnboardingTour.startAt(TourStep.VOICE_MODEL, TOUR_STAGE_SCREEN_INTRO_DONE)
+        assertTrue("模型没装好就别说'下面两档能开'", TourCopy.body(TourStep.VOICE_MODEL, 3).contains("还没装好"))
+        OnboardingTour.reportReadiness(ttsReady = true, screenOn = false, serviceOn = false)
+        assertTrue(TourCopy.body(TourStep.VOICE_MODEL, 3).contains("已经就位"))
+
+        OnboardingTour.reportReadiness(ttsReady = true, screenOn = true, serviceOn = true)
+        assertTrue(TourCopy.body(TourStep.SCREEN_MASTER, 4).contains("已经打开"))
+        assertTrue(TourCopy.body(TourStep.SCREEN_SERVICE, 4).contains("已启用"))
+    }
+
+    @Test
+    fun readinessIsIgnoredWhenTourIsIdle() {
+        OnboardingTour.reportReadiness(ttsReady = true, screenOn = true, serviceOn = true)
+        assertFalse("引导没激活时不要把现值写进快照", OnboardingTour.ttsModelReady)
+    }
+
+    @Test
+    fun onlyRealActionStepsHideTheNextButton() {
+        assertEquals(TourMode.ACTION, TourCopy.modeOf(TourStep.INPUT, TOUR_STAGE_PROVIDER_INTRO_DONE))
+        assertEquals(TourMode.ACTION, TourCopy.modeOf(TourStep.BACK_TO_ROOT, TOUR_STAGE_VOICE_INTRO_DONE))
+        assertEquals(TourMode.ACTION, TourCopy.modeOf(TourStep.SETTINGS_SCREEN, TOUR_STAGE_SCREEN_INTRO_DONE))
+        assertEquals("段1 那三栏只讲解，不让打字", TourMode.TEACH, TourCopy.modeOf(TourStep.PROVIDER_KEY, 1))
+        assertEquals("段2 要用户真把 Key 填进去", TourMode.SOFT, TourCopy.modeOf(TourStep.PROVIDER_KEY, 2))
+        assertEquals(TourMode.SOFT, TourCopy.modeOf(TourStep.VOICE_MAIN_SWITCH, 3))
+        assertEquals("段3 识屏只认门", TourMode.TEACH, TourCopy.modeOf(TourStep.SCREEN_MASTER, 3))
+        assertEquals("段4 识屏要真开", TourMode.SOFT, TourCopy.modeOf(TourStep.SCREEN_MASTER, 4))
+        assertEquals(TourMode.TEACH, TourCopy.modeOf(TourStep.DATA_BACKUP, 4))
     }
 
     @Test
@@ -111,25 +184,14 @@ class OnboardingTourTest {
 
         assertFalse(OnboardingTour.active)
         assertEquals(TourStep.NONE, OnboardingTour.step)
+        assertEquals(0, OnboardingTour.stepTotal)
     }
 
     @Test
-    fun actionStepsDoNotOfferNextButton() {
-        assertTrue(TourCopy.waitsForUserAction(TourStep.INPUT))
-        assertTrue(TourCopy.waitsForUserAction(TourStep.SEND))
-        assertTrue(TourCopy.waitsForUserAction(TourStep.WAIT_ERROR))
-        assertTrue("退出提供商页要用户自己点返回", TourCopy.waitsForUserAction(TourStep.BACK_TO_ROOT))
-        assertTrue("进语音页要用户自己点入口", TourCopy.waitsForUserAction(TourStep.SETTINGS_VOICE))
-        assertFalse(TourCopy.waitsForUserAction(TourStep.ERROR))
-        assertFalse(TourCopy.waitsForUserAction(TourStep.PROVIDER_KEY))
-        assertFalse("语音那三步只讲解，不拦手", TourCopy.waitsForUserAction(TourStep.VOICE_MODEL))
-    }
-
-    @Test
-    fun voiceIntroStepsHaveTheirOwnCopy() {
-        assertTrue(TourCopy.body(TourStep.VOICE_MODEL).contains("72MB"))
-        assertTrue(TourCopy.body(TourStep.VOICE_SWITCH).contains("灰"))
+    fun everyStageEndTellsWhatsNext() {
+        assertTrue(TourCopy.stageEndBody(TOUR_STAGE_PROVIDER_INTRO_DONE).contains("API Key"))
         assertTrue(TourCopy.stageEndBody(TOUR_STAGE_VOICE_INTRO_DONE).contains("语音模型"))
-        assertEquals("续播那一段按 7 小步计", 7, TourCopy.stepTotal(resumed = true))
+        assertTrue(TourCopy.stageEndBody(TOUR_STAGE_SCREEN_INTRO_DONE).contains("识屏"))
+        assertTrue(TourCopy.resumePromptBody(TOUR_STAGE_SCREEN_INTRO_DONE).contains("识屏"))
     }
 }

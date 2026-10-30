@@ -45,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TourStep
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -127,17 +129,49 @@ internal fun SettingsScreen(
         if (requestedPage != null) page = requestedPage
     }
 
-    // 引导靠"用户真的换了页"推进：每一步只在自己那一步等的那次跳转发生时走
+    // 引导靠"用户真的换了页"推进：每一步只认自己那一步等的那次跳转
     LaunchedEffect(page) {
         if (!OnboardingTour.active) return@LaunchedEffect
-        when (OnboardingTour.step) {
-            TourStep.SETTINGS_PROVIDER -> if (page == SettingsPage.PROVIDER) OnboardingTour.advance()
-            TourStep.BACK_TO_ROOT -> if (page == SettingsPage.ROOT) OnboardingTour.advance()
-            TourStep.SETTINGS_VOICE -> if (page == SettingsPage.VOICE) OnboardingTour.advance()
-            else -> {}
+        val waitingFor = when (OnboardingTour.step) {
+            TourStep.SETTINGS_PROVIDER -> SettingsPage.PROVIDER
+            TourStep.SETTINGS_VOICE -> SettingsPage.VOICE
+            TourStep.SETTINGS_SCREEN -> SettingsPage.SCREEN_RECOGNITION
+            TourStep.SETTINGS_CHAT -> SettingsPage.CHAT
+            TourStep.SETTINGS_APPEARANCE -> SettingsPage.APPEARANCE
+            TourStep.SETTINGS_DATA -> SettingsPage.DATA
+            TourStep.BACK_TO_ROOT -> SettingsPage.ROOT
+            else -> null
         }
+        if (waitingFor != null && page == waitingFor) OnboardingTour.advance()
     }
 
+    // 教设置那几步靠"设置真的改了"推进，并把现值喂给文案（模型装好了/服务开了，话要说实话）
+    LaunchedEffect(
+        OnboardingTour.active,
+        state.ttsModelState,
+        state.ttsMainEnabled,
+        state.ttsOverlayEnabled,
+        state.screenRecEnabled,
+        state.screenRecServiceEnabled,
+    ) {
+        OnboardingTour.reportReadiness(
+            ttsReady = state.ttsModelState is com.meapet.mobile.tts.model.TtsModelState.Ready,
+            screenOn = state.screenRecEnabled,
+            serviceOn = state.screenRecServiceEnabled,
+        )
+        // 只有**教设置段**才"做了就自动往下走"；介绍段照旧点「下一步」，
+        // 否则老用户一进来整段就被自己的现值推平了。
+        val teachingVoice = OnboardingTour.endStage == TOUR_STAGE_SCREEN_INTRO_DONE
+        val teachingScreen = OnboardingTour.endStage == TOUR_STAGE_ALL_DONE
+        if (teachingVoice) {
+            if (state.ttsMainEnabled) OnboardingTour.advanceIfAt(TourStep.VOICE_MAIN_SWITCH)
+            if (state.ttsOverlayEnabled) OnboardingTour.advanceIfAt(TourStep.VOICE_OVERLAY_SWITCH)
+        }
+        if (teachingScreen) {
+            if (state.screenRecEnabled) OnboardingTour.advanceIfAt(TourStep.SCREEN_MASTER)
+            if (state.screenRecServiceEnabled) OnboardingTour.advanceIfAt(TourStep.SCREEN_SERVICE)
+        }
+    }
     // 本地编辑状态（进入设置时取一次已存值，失焦/离开设置时才写回）。
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。
     val local = rememberSettingsLocalState(state)
@@ -226,12 +260,16 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.CHAT -> {
-                        SettingsCard { SystemPromptSection(settingsViewModel, local) }
-                        SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }
+                        TourHole(TourStep.CHAT_PROMPT) {
+                            SettingsCard { SystemPromptSection(settingsViewModel, local) }
+                        }
+                        TourHole(TourStep.CHAT_MEMORY) {
+                            SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }
+                        }
                     }
 
                     // AppearanceSection 内部已含背景壁纸 / 气泡透明度 / 主题三小节
-                    SettingsPage.APPEARANCE -> {
+                    SettingsPage.APPEARANCE -> TourHole(TourStep.APPEARANCE_MAIN) {
                         SettingsCard { AppearanceSection(state, settingsViewModel, darkTheme) }
                     }
 
@@ -242,8 +280,12 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.DATA -> {
-                        SettingsCard { AtRestSecuritySection(securityViewModel, darkTheme) }
-                        SettingsCard { DataSection(backupViewModel) }
+                        TourHole(TourStep.DATA_SECURITY) {
+                            SettingsCard { AtRestSecuritySection(securityViewModel, darkTheme) }
+                        }
+                        TourHole(TourStep.DATA_BACKUP) {
+                            SettingsCard { DataSection(backupViewModel) }
+                        }
                     }
 
                     SettingsPage.SCREEN_RECOGNITION -> {
@@ -368,10 +410,14 @@ private fun RootPage(
     ) {
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
-                // 引导要抠这两个入口（坐标在主窗口里，可靠）
+                // 引导要抠这些入口（坐标在主窗口里，可靠）
                 val tourAt = when (entry.page) {
                     SettingsPage.PROVIDER -> TourStep.SETTINGS_PROVIDER
                     SettingsPage.VOICE -> TourStep.SETTINGS_VOICE
+                    SettingsPage.SCREEN_RECOGNITION -> TourStep.SETTINGS_SCREEN
+                    SettingsPage.CHAT -> TourStep.SETTINGS_CHAT
+                    SettingsPage.APPEARANCE -> TourStep.SETTINGS_APPEARANCE
+                    SettingsPage.DATA -> TourStep.SETTINGS_DATA
                     else -> null
                 }
                 Box(
@@ -393,9 +439,22 @@ private fun RootPage(
     }
 }
 
+/**
+ * 引导的「洞」：把这块内容登记成某一步要抠出来的目标控件。
+ *
+ * 引导没激活时 [OnboardingTour.register] 直接返回，这里只是多一层 Box，布局不变。
+ */
+@Composable
+internal fun TourHole(at: TourStep, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { OnboardingTour.register(at, it.boundsInRoot()) }
+    ) { content() }
+}
+
 /** 入口列表的一行数据。 */
-private data class SettingsEntry(
-    val page: SettingsPage,
+private data class SettingsEntry(    val page: SettingsPage,
     val iconRes: Int,
     val summary: String,
 )

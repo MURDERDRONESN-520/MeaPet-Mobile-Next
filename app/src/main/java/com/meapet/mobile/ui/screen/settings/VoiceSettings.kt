@@ -57,22 +57,26 @@ internal fun TtsSection(
     // ── 发声开关（模型未就绪时置灰）──
     Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_SWITCH, it.boundsInRoot()) }) {
         Column {
-            SettingsSwitchRow(
-                label = "主界面语音",
-                description = if (modelReady) "对话回复在主界面朗读" else "需先下载语音模型",
-                checked = state.ttsMainEnabled && modelReady,
-                darkTheme = darkTheme,
-                onCheckedChange = { viewModel.updateTtsMainEnabled(it) },
-                enabled = modelReady
-            )
-            SettingsSwitchRow(
-                label = "悬浮窗语音",
-                description = if (modelReady) "悬浮窗回复朗读" else "需先下载语音模型",
-                checked = state.ttsOverlayEnabled && modelReady,
-                darkTheme = darkTheme,
-                onCheckedChange = { viewModel.updateTtsOverlayEnabled(it) },
-                enabled = modelReady
-            )
+            Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_MAIN_SWITCH, it.boundsInRoot()) }) {
+                SettingsSwitchRow(
+                    label = "主界面语音",
+                    description = if (modelReady) "对话回复在主界面朗读" else "需先下载语音模型",
+                    checked = state.ttsMainEnabled && modelReady,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateTtsMainEnabled(it) },
+                    enabled = modelReady
+                )
+            }
+            Box(Modifier.onGloballyPositioned { OnboardingTour.register(TourStep.VOICE_OVERLAY_SWITCH, it.boundsInRoot()) }) {
+                SettingsSwitchRow(
+                    label = "悬浮窗语音",
+                    description = if (modelReady) "悬浮窗回复朗读" else "需先下载语音模型",
+                    checked = state.ttsOverlayEnabled && modelReady,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateTtsOverlayEnabled(it) },
+                    enabled = modelReady
+                )
+            }
         }
     }
 
