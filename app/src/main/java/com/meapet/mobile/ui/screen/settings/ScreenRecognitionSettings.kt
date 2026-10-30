@@ -138,73 +138,77 @@ internal fun ScreenRecognitionSection(
     // ── 云端视觉（片 6′）：整屏画面交给模型看 ──
     // 这是第三级隐私面：与 OCR 的「本地识字」不同，像素**离开设备**，故独立 opt-in、默认关。
     Spacer(Modifier.height(12.dp))
-    SectionTitle("云端视觉（整屏直发）")
+    // 洞框住**整节**：下面那几栏要等这一档拨开才出现，只框开关那一行的话，
+    // 用户拨完之后新露出来的东西还在框外（2026-10-30 真机反馈）。
     TourHole(TourStep.SCREEN_CLOUD) {
-        SettingsSwitchRow(
-            label = "启用识图",
-            description = if (state.screenVisionEnabled)
-                "已开启：触发识屏时把整屏画面发送到你配置的 API（仅主动触发时）"
-            else
-                "关闭中：截图像素不离开设备",
-            checked = state.screenVisionEnabled,
-            darkTheme = darkTheme,
-            onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
-        )
-    }
-    if (state.screenVisionEnabled) {
-        Spacer(Modifier.height(8.dp))
-        SettingsSwitchRow(
-            label = "聊天模型支持识图",
-            description = "由「检测识图能力」自动判定；开启时整屏直发主模型，下面的识图模型档不可用",
-            checked = state.screenVisionChatModel,
-            darkTheme = darkTheme,
-            onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
-        )
-        Spacer(Modifier.height(8.dp))
-        SettingsSwitchRow(
-            label = "用单独的识图模型",
-            description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
-            checked = state.screenVisionTwoModel,
-            darkTheme = darkTheme,
-            onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
-            enabled = !state.screenVisionChatModel
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = local.visionModel,
-            onValueChange = { local.visionModel = it },
-            label = { Text("云端识图模型") },
-            placeholder = { Text("如 qwen-vl-max；留空则不走两模型支") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
-            singleLine = true,
-            enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { viewModel.startVisionProbe() },
-            enabled = !state.visionProbeRunning,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (state.visionProbeRunning) "检测中…" else "检测识图能力")
-        }
-        state.visionProbeMessage?.let { msg ->
-            Text(
-                text = msg,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp)
+        Column {
+            SectionTitle("云端视觉（整屏直发）")
+            SettingsSwitchRow(
+                label = "启用识图",
+                description = if (state.screenVisionEnabled)
+                    "已开启：触发识屏时把整屏画面发送到你配置的 API（仅主动触发时）"
+                else
+                    "关闭中：截图像素不离开设备",
+                checked = state.screenVisionEnabled,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
             )
-        }
-        if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
-            Text(
-                text = "云端识图已连续失败 ${state.screenVisionFailCount} 次，已回退本地识屏。" +
-                    "修改配置或重新检测可恢复。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 6.dp)
-            )
+            if (state.screenVisionEnabled) {
+                Spacer(Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    label = "聊天模型支持识图",
+                    description = "由「检测识图能力」自动判定；开启时整屏直发主模型，下面的识图模型档不可用",
+                    checked = state.screenVisionChatModel,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    label = "用单独的识图模型",
+                    description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
+                    checked = state.screenVisionTwoModel,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
+                    enabled = !state.screenVisionChatModel
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = local.visionModel,
+                    onValueChange = { local.visionModel = it },
+                    label = { Text("云端识图模型") },
+                    placeholder = { Text("如 qwen-vl-max；留空则不走两模型支") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
+                    singleLine = true,
+                    enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { viewModel.startVisionProbe() },
+                    enabled = !state.visionProbeRunning,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (state.visionProbeRunning) "检测中…" else "检测识图能力")
+                }
+                state.visionProbeMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
+                    Text(
+                        text = "云端识图已连续失败 ${state.screenVisionFailCount} 次，已回退本地识屏。" +
+                            "修改配置或重新检测可恢复。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
         }
     }
 

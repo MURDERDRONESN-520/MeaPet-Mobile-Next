@@ -63,8 +63,8 @@ import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_VOICE_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TourResumePrompt
 import com.meapet.mobile.ui.onboarding.TourStep
+import com.meapet.mobile.ui.onboarding.tourHole
 import com.meapet.mobile.ui.screen.settings.SettingsPage
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.meapet.mobile.chat.MemoryDialogUi
 import com.meapet.mobile.memory.MemoryType
@@ -462,11 +462,7 @@ private fun MessageList(
         // 只从 state.error 渲染，不进 messages，因此不会被写入会话历史。
         state.error?.let { message ->
             item(key = "error-bubble") {
-                Box(
-                    modifier = Modifier.onGloballyPositioned {
-                        OnboardingTour.register(TourStep.ERROR, it.boundsInRoot())
-                    }
-                ) {
+                Box(modifier = Modifier.tourHole(TourStep.ERROR)) {
                     ErrorBubble(
                         message = message,
                         onDismiss = onDismissError,
