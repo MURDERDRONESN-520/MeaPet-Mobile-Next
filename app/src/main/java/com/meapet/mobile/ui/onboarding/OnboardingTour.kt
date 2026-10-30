@@ -253,15 +253,18 @@ object OnboardingTour {
 
     /** 第一次打开：从头播段1。 */
     fun start() {
-        begin(TOUR_STAGE_PROVIDER_INTRO_DONE, TourStep.INPUT)
+        begin(TOUR_STAGE_PROVIDER_INTRO_DONE)
     }
 
-    /** 续播某一段：直接落到那一段的入口步。 */
-    fun startAt(at: TourStep, endStage: Int) {
-        begin(endStage, at)
+    /**
+     * 续播某一段：从**那一段链首**起步。入口不外面传——外面给的步序与那条链对不上时，
+     * 静默退回链首会把整段错位，而这一段本来就该从链首开始。
+     */
+    fun startAt(endStage: Int) {
+        begin(endStage)
     }
 
-    private fun begin(stage: Int, entry: TourStep) {
+    private fun begin(stage: Int) {
         targets.clear()
         // 现值快照每次起段都重读：设置页在引导激活的那一刻会把它喂进来
         ttsModelReady = false
@@ -269,10 +272,10 @@ object OnboardingTour {
         screenServiceOn = false
         chain = chainFor(stage)
         endStage = stage
-        cursor = chain.indexOf(entry).coerceAtLeast(0)
+        cursor = 0
         stepTotal = chain.size
-        stepIndex = cursor + 1
-        step = chain[cursor]
+        stepIndex = 1
+        step = chain.first()
         active = true
     }
 

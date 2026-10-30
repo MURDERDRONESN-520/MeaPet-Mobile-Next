@@ -80,13 +80,13 @@ import com.meapet.mobile.viewmodel.ChatViewModel
 private enum class Page { CHAT, SETTINGS }
 
 /**
- * 「继续引导」按上次走到的阶段决定这一段的**入口步**与**落地页**：
- * 段2 起在提供商页、段3 起在语音页、段4 起在识屏页。阶段 4 是全走完，不会走到这里。
+ * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在提供商页、段3 起在语音页、
+ * 段4 起在识屏页。入口步不用给——每段都从自己那条链的链首起步（见 [OnboardingTour.startAt]）。
  */
-private fun resumeEntryFor(stage: Int): Pair<TourStep, SettingsPage?> = when (stage) {
-    TOUR_STAGE_PROVIDER_INTRO_DONE -> TourStep.PROVIDER_KEY to SettingsPage.PROVIDER
-    TOUR_STAGE_VOICE_INTRO_DONE -> TourStep.VOICE_MODEL to SettingsPage.VOICE
-    else -> TourStep.SCREEN_MASTER to SettingsPage.SCREEN_RECOGNITION
+private fun resumeLandingPage(stage: Int): SettingsPage = when (stage) {
+    TOUR_STAGE_PROVIDER_INTRO_DONE -> SettingsPage.PROVIDER
+    TOUR_STAGE_VOICE_INTRO_DONE -> SettingsPage.VOICE
+    else -> SettingsPage.SCREEN_RECOGNITION
 }
 
 /**
@@ -141,7 +141,9 @@ fun ChatScreenContent(
 
     // 续播那几段全程在设置页里走（洞都在设置页），走完这一段才放人出去；
     // 段1 只在提供商那三步兜一下（那时是用户自己从菜单点进来的）。
-    LaunchedEffect(OnboardingTour.active, OnboardingTour.step, OnboardingTour.endStage) {
+    // currentPage 也在 key 里：系统返回键把人带回聊天页时，这一段要立刻把人带回设置页——
+    // 不然洞留在已经不存在的控件坐标上，遮罩盖着一张对不上号的框。
+    LaunchedEffect(OnboardingTour.active, OnboardingTour.step, OnboardingTour.endStage, currentPage) {
         if (!OnboardingTour.active) return@LaunchedEffect
         val inSettings = OnboardingTour.endStage > TOUR_STAGE_PROVIDER_INTRO_DONE ||
             OnboardingTour.step in setOf(TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL)
@@ -213,9 +215,8 @@ fun ChatScreenContent(
                 resumeAsked = true
                 // 同一次点击里启动引导并切页：设置页第一次组合就落在这一段的入口页，
                 // 提示卡等坐标登记好才画（见 OnboardingSpotlight），不需要再等帧。
-                val (entry, landing) = resumeEntryFor(tourStage)
-                tourLanding = landing
-                OnboardingTour.startAt(entry, endStage = tourStage + 1)
+                tourLanding = resumeLandingPage(tourStage)
+                OnboardingTour.startAt(tourStage + 1)
                 currentPage = Page.SETTINGS
             },
             onDismiss = {

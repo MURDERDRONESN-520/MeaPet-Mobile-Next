@@ -44,7 +44,7 @@ class OnboardingTourTest {
 
     @Test
     fun stageTwoChainEndsWithVoiceIntro() {
-        OnboardingTour.startAt(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_VOICE_INTRO_DONE)
         assertEquals(
             "提供商三栏讲完要退出去认语音这一节",
             listOf(
@@ -59,7 +59,7 @@ class OnboardingTourTest {
 
     @Test
     fun stageThreeChainEndsWithScreenIntro() {
-        OnboardingTour.startAt(TourStep.VOICE_MODEL, TOUR_STAGE_SCREEN_INTRO_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_SCREEN_INTRO_DONE)
         assertEquals(
             listOf(
                 TourStep.VOICE_MODEL, TourStep.VOICE_MAIN_SWITCH, TourStep.VOICE_OVERLAY_SWITCH, TourStep.VOICE_SPEED,
@@ -73,7 +73,7 @@ class OnboardingTourTest {
 
     @Test
     fun stageFourChainWalksAllRemainingPages() {
-        OnboardingTour.startAt(TourStep.SCREEN_MASTER, TOUR_STAGE_ALL_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
         assertEquals(
             listOf(
                 TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_OCR,
@@ -90,15 +90,21 @@ class OnboardingTourTest {
 
     @Test
     fun numberingFollowsTheChain() {
-        OnboardingTour.startAt(TourStep.SCREEN_MASTER, TOUR_STAGE_ALL_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        assertEquals("续播从链首起步", TourStep.SCREEN_MASTER, OnboardingTour.step)
         assertEquals(1, OnboardingTour.stepIndex)
         assertEquals(18, OnboardingTour.stepTotal)
-        OnboardingTour.advance()
-        assertEquals(2, OnboardingTour.stepIndex)
-        // 段4 里「返回根页」出现三次，编号也照样一格一格走
-        repeat(5) { OnboardingTour.advance() }
+        repeat(6) { OnboardingTour.advance() }
         assertEquals(TourStep.BACK_TO_ROOT, OnboardingTour.step)
         assertEquals(7, OnboardingTour.stepIndex)
+        // 段4 里「返回根页」出现三次，编号照样一格一格走
+        repeat(4) { OnboardingTour.advance() }
+        assertEquals(TourStep.BACK_TO_ROOT, OnboardingTour.step)
+        assertEquals(11, OnboardingTour.stepIndex)
+        assertEquals("倒数第二步才换成「知道了」", false, OnboardingTour.leadsToStageEnd())
+        repeat(6) { OnboardingTour.advance() }
+        assertEquals(TourStep.DATA_BACKUP, OnboardingTour.step)
+        assertTrue(OnboardingTour.leadsToStageEnd())
     }
 
     @Test
@@ -116,7 +122,7 @@ class OnboardingTourTest {
 
     @Test
     fun advanceIfAtOnlyMovesWhenStandingOnThatStep() {
-        OnboardingTour.startAt(TourStep.SCREEN_MASTER, TOUR_STAGE_ALL_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
         OnboardingTour.advanceIfAt(TourStep.VOICE_MAIN_SWITCH)
         assertEquals("不是当前这一步，不该被别的信号推走", TourStep.SCREEN_MASTER, OnboardingTour.step)
         OnboardingTour.advanceIfAt(TourStep.SCREEN_MASTER)
@@ -147,7 +153,7 @@ class OnboardingTourTest {
 
     @Test
     fun teachCopyTellsTheTruthAboutCurrentState() {
-        OnboardingTour.startAt(TourStep.VOICE_MODEL, TOUR_STAGE_SCREEN_INTRO_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_SCREEN_INTRO_DONE)
         assertTrue("模型没装好就别说'下面两档能开'", TourCopy.body(TourStep.VOICE_MODEL, 3).contains("还没装好"))
         OnboardingTour.reportReadiness(ttsReady = true, screenOn = false, serviceOn = false)
         assertTrue(TourCopy.body(TourStep.VOICE_MODEL, 3).contains("已经就位"))

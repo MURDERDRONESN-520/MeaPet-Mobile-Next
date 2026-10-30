@@ -38,6 +38,7 @@ import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
 import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_NOT_STARTED
 import com.meapet.mobile.ui.theme.MeaPetTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -188,7 +189,7 @@ class MainActivity : ComponentActivity() {
                     // 只有**第一次打开**自动播完整引导；之后（第 2 次起）由聊天页问"要不要继续"
                     // 前段：阶段仍为 0（没开始/上次没走完）就自动播；走完会记成 1，不再重复
                     if (settingsManager.getApiKey().isBlank() &&
-                        settingsManager.getOnboardingStage() == 0
+                        settingsManager.getOnboardingStage() == TOUR_STAGE_NOT_STARTED
                     ) {
                         OnboardingTour.start()
                     }
