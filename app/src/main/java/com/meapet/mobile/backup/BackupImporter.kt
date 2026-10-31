@@ -18,6 +18,9 @@ interface BackupApplier {
 
     /** 壁纸按包内记录的现名落地；实现侧决定最终路径与生效方式。 */
     suspend fun applyWallpaper(fileName: String, source: File): BackupUndo?
+
+    /** 形象：整目录替换（bundle 里含各套模型与导出时选中的键）。 */
+    suspend fun applyPetForms(bundle: File): BackupUndo?
 }
 
 /** 导入结果：实际回灌的类别与字节数（UI 文案用）。 */
@@ -44,6 +47,7 @@ class BackupImporter(private val applier: BackupApplier) {
         BackupCategory.MEMORY,
         BackupCategory.CHAT,
         BackupCategory.WALLPAPER,
+        BackupCategory.PET_FORM,
     )
 
     suspend fun import(
@@ -66,6 +70,14 @@ class BackupImporter(private val applier: BackupApplier) {
                         applier.applyChat(BackupInspector.readText(contents, category, stageFile, password)!!)
                     BackupCategory.MEMORY ->
                         applier.applyMemory(BackupInspector.readText(contents, category, stageFile, password)!!)
+                    BackupCategory.PET_FORM -> {
+                        val out = File(stageFile.parentFile, "pet_forms_in.zip")
+                        tempFiles += out
+                        if (!BackupInspector.extractTo(contents, category, stageFile, password, out)) {
+                            throw BackupImportException("形象条解出失败: $path")
+                        }
+                        applier.applyPetForms(out)
+                    }
                     BackupCategory.WALLPAPER -> {
                         val name = path.substringAfterLast('/')
                         val out = File(stageFile.parentFile, "wallpaper_in_$name")

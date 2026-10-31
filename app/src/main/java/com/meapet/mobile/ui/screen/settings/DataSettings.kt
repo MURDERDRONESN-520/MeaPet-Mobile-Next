@@ -324,6 +324,7 @@ private fun BackupCategory.label(): String = when (this) {
     BackupCategory.MEMORY -> "记忆"
     BackupCategory.CHAT -> "对话"
     BackupCategory.WALLPAPER -> "壁纸"
+    BackupCategory.PET_FORM -> "形象"
 }
 
 /** 可展开栏的标题行：标题 + 当前状态摘要 + 展开箭头（收起时也读得懂这一节现在是什么情形）。 */

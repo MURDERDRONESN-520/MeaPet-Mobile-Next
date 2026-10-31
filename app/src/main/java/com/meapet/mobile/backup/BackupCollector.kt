@@ -19,6 +19,12 @@ data class BackupSources(
     val memoryFile: File? = null,
     val wallpaperFile: File? = null,
     val atRestCrypto: AtRestCrypto? = null,
+    /** 形象目录（`filesDir/pet`）；没有导入过形象时为 null。 */
+    val petFormsDir: File? = null,
+    /** 导出时选中的形象键（`live2d:<id>` / `png:<id>`），随 bundle 一起带走。 */
+    val selectedPetForm: String? = null,
+    /** 打内嵌 bundle 的临时目录（通常 cacheDir）；缺省时不导形象。 */
+    val cacheDir: File? = null,
 )
 
 /**
@@ -57,6 +63,18 @@ object BackupCollector {
         if (BackupCategory.MEMORY in selected) {
             sources.memoryFile?.backupOrNull()?.let {
                 items += BackupItem.Text(BackupExporter.pathFor(BackupCategory.MEMORY), readForExport(it, sources))
+            }
+        }
+        if (BackupCategory.PET_FORM in selected) {
+            val dir = sources.petFormsDir?.takeIf { it.isDirectory }
+            val cache = sources.cacheDir
+            if (dir != null && cache != null) {
+                val bundle = File(cache, "pet_forms_export_${System.currentTimeMillis()}.zip")
+                if (PetFormsBundle.build(dir, sources.selectedPetForm, bundle)) {
+                    items += BackupItem.FileSource(
+                        BackupExporter.pathFor(BackupCategory.PET_FORM) + "/pet_forms.zip", bundle
+                    )
+                }
             }
         }
         if (BackupCategory.WALLPAPER in selected) {
@@ -98,6 +116,9 @@ object BackupCollector {
         if (sources.chatFile?.backupOrNull() != null) available += BackupCategory.CHAT
         if (sources.memoryFile?.backupOrNull() != null) available += BackupCategory.MEMORY
         if (sources.wallpaperFile?.backupOrNull() != null) available += BackupCategory.WALLPAPER
+        if (sources.petFormsDir?.listFiles { f -> f.isDirectory && File(f, "meta.json").isFile }?.isNotEmpty() == true) {
+            available += BackupCategory.PET_FORM
+        }
         return available
     }
 }

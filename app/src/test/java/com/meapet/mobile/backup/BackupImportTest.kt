@@ -10,6 +10,7 @@ import net.lingala.zip4j.model.enums.CompressionMethod
 import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -26,6 +27,11 @@ class BackupImportTest {
 
     private fun makePackage(selected: Set<BackupCategory> = BackupCategory.values().toSet()): File {
         val wallpaper = File(dir, "wallpaper_42.jpg").apply { writeBytes(ByteArray(11) { 9 }) }
+        // 形象：一套导入的 Live2D（目录 + meta.json），导出会打成一个内嵌 bundle
+        val petRoot = File(dir, "pet").apply { mkdirs() }
+        File(petRoot, "live2d-7").apply { mkdirs() }
+        File(petRoot, "live2d-7/meta.json").writeText("""{"name":"测试形象","type":"live2d"}""")
+        File(petRoot, "live2d-7/mea.model3.json").writeText("{}")
         val items = BackupCollector.collect(
             selected,
             BackupSources(
@@ -36,6 +42,9 @@ class BackupImportTest {
                 chatFile = File(dir, "meapet_conversation.json").apply { writeText(chatText) },
                 memoryFile = File(dir, "meapet_memories.json").apply { writeText("[]") },
                 wallpaperFile = wallpaper,
+                petFormsDir = petRoot,
+                selectedPetForm = "live2d:live2d-7",
+                cacheDir = dir,
             )
         )
         val zip = File(dir, "pkg_${System.nanoTime()}.zip")
@@ -56,6 +65,15 @@ class BackupImportTest {
         override suspend fun applySettings(json: String): BackupUndo? = touch(BackupCategory.SETTINGS, json)
         override suspend fun applyChat(text: String): BackupUndo? = touch(BackupCategory.CHAT, text)
         override suspend fun applyMemory(text: String): BackupUndo? = touch(BackupCategory.MEMORY, text)
+
+        var petBundleBytes: ByteArray? = null
+
+        override suspend fun applyPetForms(bundle: File): BackupUndo? {
+            if (failOn == BackupCategory.PET_FORM) throw IllegalStateException("boom-pet")
+            petBundleBytes = bundle.readBytes()
+            landed += BackupCategory.PET_FORM
+            return suspend { rolledBack += BackupCategory.PET_FORM }
+        }
 
         override suspend fun applyWallpaper(fileName: String, source: File): BackupUndo? {
             if (failOn == BackupCategory.WALLPAPER) throw IllegalStateException("boom-wallpaper")
@@ -85,6 +103,8 @@ class BackupImportTest {
         assertEquals("[]", applier.received[BackupCategory.MEMORY])
         assertTrue(applier.received.getValue(BackupCategory.SETTINGS).contains("导入回来的模型"))
         assertFalse("api_key 不该绕道回来", applier.received.getValue(BackupCategory.SETTINGS).contains("sk-SECRET"))
+        assertNotNull("形象 bundle 应落到 applier", applier.petBundleBytes)
+        assertTrue(applier.petBundleBytes!!.isNotEmpty())
         assertEquals("wallpaper_42.jpg", applier.wallpaperName)
         assertEquals(11, applier.wallpaperBytes!!.size)
         // 解出的中间体不留在暂存目录

@@ -94,6 +94,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             memoryFile = container.memoryRepository.backupFile(),
             wallpaperFile = container.wallpaperStore.backupFileFor(settings.getWallpaperPath()),
             atRestCrypto = container.atRestCrypto,
+            petFormsDir = java.io.File(container.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR)
+                .takeIf { it.isDirectory },
+            selectedPetForm = settings.getPetForm().ifBlank { null },
+            cacheDir = container.cacheDir,
         )
     }
 

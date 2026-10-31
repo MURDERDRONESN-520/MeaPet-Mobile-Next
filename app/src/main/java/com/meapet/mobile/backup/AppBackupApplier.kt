@@ -26,6 +26,10 @@ class AppBackupApplier(
     private val memory: MemoryRepository,
     private val wallpaper: WallpaperStore,
     private val stashDir: File,
+    /** 形象根目录（`filesDir/pet`）：整目录替换，旧的先挪进 [stashDir]。 */
+    private val petRoot: File,
+    /** 形象换过之后的热刷钩子（装配层接 PetFormApplier.apply）。 */
+    private val onPetFormChanged: () -> Unit = {},
     /** 设置类热刷钩子（装配层传 AppContainer::reloadClient；导入不需要它时会误留旧 Base URL）。 */
     private val onSettingsChanged: () -> Unit = {},
 ) : BackupApplier {
@@ -58,7 +62,38 @@ class AppBackupApplier(
         return suspend { memory.restoreAll(before) }
     }
 
-    override suspend fun applyWallpaper(fileName: String, source: File): BackupUndo? {
+    override suspend fun applyPetForms(bundle: File): BackupUndo? {
+        val before = settings.getPetForm()
+        val stash = File(stashDir, "pet_prev_${System.currentTimeMillis()}")
+
+        // 先把现状整份挪走（同盘 rename，原子），再往里解——解到一半失败也能原样挪回
+        if (petRoot.exists() && !petRoot.renameTo(stash)) {
+            throw BackupImportException("暂存旧形象失败")
+        }
+        try {
+            petRoot.mkdirs()
+            PetFormsBundle.restore(bundle, petRoot)
+            // 选中键跟着包走；但它指向的形象必须真的在（否则回落内置，不留空形象）
+            val selected = PetFormsBundle.readSelected(bundle)
+            settings.setPetForm(
+                if (selected != null && PetFormsBundle.exists(petRoot, selected)) selected else ""
+            )
+            onPetFormChanged()
+        } catch (t: Throwable) {
+            petRoot.deleteRecursively()
+            if (stash.exists()) stash.renameTo(petRoot)
+            throw t
+        }
+
+        return suspend {
+            petRoot.deleteRecursively()
+            if (stash.exists()) stash.renameTo(petRoot)
+            settings.setPetForm(before)
+            onPetFormChanged()
+        }
+    }
+
+override suspend fun applyWallpaper(fileName: String, source: File): BackupUndo? {
         val oldFile = wallpaper.backupFileFor(settings.getWallpaperPath())
         val stash = oldFile?.let { prev ->
             File(stashDir, "wallpaper_prev_${prev.name}").also {

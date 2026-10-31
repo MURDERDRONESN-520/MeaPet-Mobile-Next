@@ -110,6 +110,12 @@ class AppContainer(
     }
 
     /** 设置管理器（值级 API Key 编解码在此接线；开关位仍归 DataStore 自己）。 */
+    /** 应用私有目录（备份装配等处要用，避免把 Context 外泄给调用方）。 */
+    val filesDir: File get() = context.filesDir
+
+    /** 应用缓存目录（导形象包这类临时产物落这里）。 */
+    val cacheDir: File get() = context.cacheDir
+
     val settingsManager: SettingsManager by lazy {
         SettingsManager(context, atRestDataKeyProvider)
     }
@@ -343,6 +349,10 @@ class AppContainer(
         memory = memoryRepository,
         wallpaper = wallpaperStore,
         stashDir = stashDir,
+        petRoot = File(context.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR),
+        onPetFormChanged = {
+            com.meapet.mobile.live2d.PetFormApplier.apply(context, settingsManager.getPetForm())
+        },
         onSettingsChanged = { reloadClient() }
     )
 
