@@ -78,6 +78,9 @@ class Live2dDelegate private constructor() {
     /** 主界面背景壁纸渲染器（GL 线程内绘制，无壁纸时 no-op）。 */
     val wallpaper = WallpaperRenderer()
 
+    /** 静态立绘渲染器（PNG 形象；内置/Live2D 形象下不画）。 */
+    val portrait = PortraitRenderer()
+
     /** 主界面背景壁纸文件绝对路径；null = 默认纯色。主线程写、GL 线程每帧读。 */
     var wallpaperPath: String?
         get() = wallpaper.desiredPath
@@ -179,8 +182,9 @@ class Live2dDelegate private constructor() {
         // 强制重新加载模型（重置 modelLoaded，在新 GL 上下文中重绑纹理）
         Live2dManager.getInstance().resetModel()
 
-        // 背景壁纸的旧上下文纹理/program 已失效，重置后下帧按 desiredPath 重载
+        // 背景壁纸/立绘的旧上下文纹理、program 都已失效
         wallpaper.reset()
+        portrait.reset()
 
         Log.d(TAG, "onSurfaceCreated complete")
     }
@@ -207,9 +211,10 @@ class Live2dDelegate private constructor() {
 
         if (Live2dRenderState.overlayActive.value) return
 
-        // 用户切换了形象：在本帧（GL 线程）重建模型
+        // 用户切换了形象：在本帧（GL 线程）重建模型 / 释放旧立绘纹理
         if (PetFormReload.consumeMain()) {
             Live2dManager.getInstance().resetModel()
+            portrait.reset()
         }
 
         Live2dPal.updateTime()
@@ -224,6 +229,18 @@ class Live2dDelegate private constructor() {
             wallpaper.onFrame(windowWidth, windowHeight)
         } catch (e: Exception) {
             Log.e(TAG, "Wallpaper render error: ${e.message}")
+        }
+
+        // ── 静态立绘：不吃 Live2D，画一张图就够（壁纸照旧在下层）──
+        val imagePath = PetFiles.imageFile()
+        if (imagePath != null) {
+            portrait.desiredPath = imagePath
+            try {
+                portrait.onFrame(windowWidth, windowHeight)
+            } catch (e: Exception) {
+                Log.e(TAG, "Portrait render error: ${e.message}")
+            }
+            return
         }
 
         try {

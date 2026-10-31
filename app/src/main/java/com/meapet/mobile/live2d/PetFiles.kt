@@ -44,19 +44,37 @@ object PetFiles {
     fun readBytesInside(context: Context, path: String): ByteArray? =
         resolveInside(root(context), path)?.readBytes()
 
-    // ── 当前形象来源（内置 assets / 导入目录）─────────────────
+    // ── 当前形象来源（内置 assets / 导入的 Live2D 目录 / 导入的图片）─────────
 
-    /** 非空 = 用文件系统上的目录（绝对路径，带尾斜杠）；null = 走内置 assets 目录。 */
+    /** 形象来源。三种形态互斥：内置模型、导入的 Live2D 模型目录、导入的静态图片。 */
+    sealed interface Source {
+        data object Builtin : Source
+        data class Live2d(val dir: String) : Source
+        data class Png(val file: String) : Source
+    }
+
     @Volatile
-    private var overrideDir: String? = null
+    private var source: Source = Source.Builtin
 
     /** Cubism 侧一律 `dir + fileName` 拼路径，所以统一补尾斜杠。 */
-    fun modelDir(assetsDir: String): String = overrideDir ?: assetsDir
+    fun modelDir(assetsDir: String): String = when (val s = source) {
+        is Source.Live2d -> if (s.dir.endsWith("/")) s.dir else s.dir + "/"
+        else -> assetsDir
+    }
 
-    fun hasOverride(): Boolean = overrideDir != null
+    /** 静态立绘的图片路径；非 PNG 形象时为 null。 */
+    fun imageFile(): String? = (source as? Source.Png)?.file
 
+    /** 是否不是内置模型（决定要不要预热 assets）。 */
+    fun hasOverride(): Boolean = source !is Source.Builtin
+
+    /** 保留旧入口：等价于切到某个 Live2D 目录（null = 内置）。 */
     fun setOverride(dir: String?) {
-        overrideDir = dir?.let { if (it.endsWith("/")) it else "$it/" }
+        source = dir?.let { Source.Live2d(it) } ?: Source.Builtin
+    }
+
+    fun setSource(value: Source) {
+        source = value
     }
 
     /**

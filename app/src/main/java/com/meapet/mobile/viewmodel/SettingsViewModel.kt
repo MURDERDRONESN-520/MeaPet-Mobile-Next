@@ -552,6 +552,34 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /**
+     * 导入一张静态立绘（PNG）：按画质档把长边缩到上限后落地，成功即切过去。
+     * 与 Live2D 包共用同一套目录约定与清点路径。
+     */
+    fun importPetPng(uri: android.net.Uri) {
+        if (_state.value.petImportBusy) return
+        viewModelScope.launch {
+            _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
+            val edge = settingsManager.getPetTextureMaxEdge()
+            petFormStore.importPng(uri, edge).onSuccess { report ->
+                val form = "png:${report.id}"
+                settingsManager.setPetForm(form)
+                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                _state.update {
+                    it.copy(
+                        petImportBusy = false,
+                        petForms = petFormStore.installed(),
+                        petImportMessage = "已导入立绘「${report.displayName}」（长边上限 ${report.textureEdge}px）",
+                    )
+                }
+            }.onFailure { e ->
+                _state.update {
+                    it.copy(petImportBusy = false, petImportMessage = "导入失败：${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
     /** 选中某个形象（空串 = 内置）。 */
     fun selectPetForm(form: String) {
         viewModelScope.launch {

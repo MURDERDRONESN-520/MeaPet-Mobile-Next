@@ -39,6 +39,8 @@ class Live2dOverlayRenderer(
     private var winWidth = 0
     private var winHeight = 0
     private var modelLoaded = false
+    private val portrait = com.meapet.mobile.live2d.PortraitRenderer()
+    private var reportedAspect: Float? = null
 
     /**
      * 悬浮窗整体不透明度（0.0~1.0）。
@@ -84,6 +86,7 @@ class Live2dOverlayRenderer(
         }
 
         textureManager = Live2dTextureManager()
+        portrait.reset()
         // surface 重建时旧 GL 上下文已销毁（GL 资源随之释放），
         // 但 moc/model 的 native 内存仍需显式释放后再重新加载
         releaseModel()
@@ -101,8 +104,26 @@ class Live2dOverlayRenderer(
             // 服务正在关闭时不执行任何 GL 操作，防止竞态崩溃
             if (isShuttingDown()) return
 
-            // 用户切换了形象：释放旧模型，下一帧按新来源重新加载
-            if (PetFormReload.consumeOverlay()) releaseModel()
+            // 用户切换了形象：释放旧模型/旧立绘纹理，下一帧按新来源重新加载
+            if (PetFormReload.consumeOverlay()) {
+                releaseModel()
+                portrait.reset()
+                reportedAspect = null
+            }
+
+            // 静态立绘形象：不加载 Cubism，画一张图并把比例报给窗口
+            PetFiles.imageFile()?.let { imagePath ->
+                portrait.desiredPath = imagePath
+                portrait.onFrame(winWidth, winHeight)
+                portrait.imageAspect?.let { a ->
+                    if (a != reportedAspect) {
+                        reportedAspect = a
+                        Log.d(TAG, "Overlay 立绘 aspect=$a")
+                        onModelAspect(a)
+                    }
+                }
+                return
+            }
 
             if (!modelLoaded) {
                 loadModel()

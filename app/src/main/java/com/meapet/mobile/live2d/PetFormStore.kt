@@ -35,6 +35,9 @@ class PetFormStore(private val context: Context) {
 
         /** 目录内元信息文件名。 */
         const val META = "meta.json"
+
+        /** PNG 立绘在目录内的文件名。 */
+        const val IMAGE = "image.png"
         const val MIN_MAX_EDGE = 512
 
         /** 单个模型解码后纹理总量预算（含 mipmap 约 1/3 开销）。 */
@@ -62,7 +65,7 @@ class PetFormStore(private val context: Context) {
         }
     }
 
-    data class Installed(val id: String, val displayName: String, val bytes: Long)
+    data class Installed(val id: String, val displayName: String, val bytes: Long, val type: String)
 
     data class ImportReport(
         val id: String,
@@ -85,6 +88,7 @@ class PetFormStore(private val context: Context) {
                     id = dir.name,
                     displayName = meta?.optString("name").orEmpty().ifBlank { dir.name },
                     bytes = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() },
+                    type = meta?.optString("type").orEmpty().ifBlank { "live2d" },
                 )
             }
             ?.sortedByDescending { it.id }
@@ -180,6 +184,97 @@ class PetFormStore(private val context: Context) {
                 Result.failure(t)
             }
         }
+
+    /**
+     * 导入一张静态立绘（PNG）。
+     *
+     * 与 Live2D 包同一套目录约定：`pet/<id>/image.png` + `meta.json`，
+     * 这样清点、删除、切形象、以后的备份 bundle 都只有一条代码路径。
+     * 导入时按画质档把长边缩到上限（再大的图手机上只吃显存）。
+     */
+    suspend fun importPng(uri: Uri, requestedMaxEdge: Int): Result<ImportReport> =
+        withContext(Dispatchers.IO) {
+            val tmp = File(root(), ".tmp-${System.currentTimeMillis()}")
+            try {
+                if (!root().exists() && !root().mkdirs()) throw IOException("建目录失败")
+                if (!tmp.mkdirs()) throw IOException("建临时目录失败")
+
+                val name = displayNameOf(uri)
+                val bytes = context.contentResolver.openInputStream(uri)
+                    ?.use { it.readBytes() } ?: throw IOException("读不到所选图片")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("这不是一张能解码的图片")
+
+                val edge = clampMaxEdge(requestedMaxEdge)
+                val longest = maxOf(bounds.outWidth, bounds.outHeight)
+                val decoded = if (longest <= edge) {
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                        BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
+                        ?: throw IOException("图片解码失败")
+                } else {
+                    var sample = 1
+                    while (longest / (sample * 2) >= edge) sample *= 2
+                    val sampled = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                        BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                        }) ?: throw IOException("图片解码失败")
+                    val ratio = edge.toFloat() / maxOf(sampled.width, sampled.height)
+                    Bitmap.createScaledBitmap(
+                        sampled,
+                        (sampled.width * ratio).toInt().coerceAtLeast(1),
+                        (sampled.height * ratio).toInt().coerceAtLeast(1),
+                        true,
+                    ).also { if (it !== sampled) sampled.recycle() }
+                }
+
+                File(tmp, IMAGE).outputStream().use { out ->
+                    decoded.compress(Bitmap.CompressFormat.PNG, 100, out)
+                }
+                val w = decoded.width
+                val h = decoded.height
+                decoded.recycle()
+
+                File(tmp, META).writeText(
+                    JSONObject()
+                        .put("name", name)
+                        .put("type", "png")
+                        .put("edge", edge)
+                        .put("importedAt", System.currentTimeMillis())
+                        .toString()
+                )
+
+                val id = "png-${System.currentTimeMillis()}"
+                val target = dirOf(id)
+                if (!tmp.renameTo(target)) throw IOException("落地失败（目标已存在？）")
+
+                Log.i(TAG, "导入立绘：$name ${w}x$h → ${target.name}")
+                Result.success(
+                    ImportReport(
+                        id = id,
+                        displayName = name,
+                        textureEdge = edge,
+                        textureCount = 1,
+                        estimatedVramBytes = w.toLong() * h * 4L,
+                    )
+                )
+            } catch (t: Throwable) {
+                Log.e(TAG, "导入立绘失败", t)
+                runCatching { tmp.deleteRecursively() }
+                Result.failure(t)
+            }
+        }
+
+    /** 从 content Uri 取显示名（去掉扩展名）；取不到就给个时间戳名。 */
+    private fun displayNameOf(uri: Uri): String {
+        val raw = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull()
+        val base = raw?.substringBeforeLast('.')?.trim().orEmpty()
+        return base.ifBlank { "立绘 ${System.currentTimeMillis() % 100000}" }
+    }
 
     // ── zip 读取 ──────────────────────────────────────
 

@@ -14,25 +14,43 @@ object PetFormApplier {
 
     /** 进程启动时按已存的值定来源（还没有 GL 上下文，不置重载旗）。 */
     fun applyInitialForm(context: Context, form: String) {
-        val dir = resolveDir(context, form)
-        PetFiles.setOverride(dir?.absolutePath)
-        Log.i(TAG, "初始形象：${if (dir == null) "内置" else dir.name}")
+        val src = resolve(context, form)
+        PetFiles.setSource(src)
+        Log.i(TAG, "初始形象：${describe(src)}")
     }
 
     /** 用户在设置里切换形象：改来源并请求两处重载。 */
     fun apply(context: Context, form: String) {
-        val dir = resolveDir(context, form)
-        PetFiles.setOverride(dir?.absolutePath)
+        val src = resolve(context, form)
+        PetFiles.setSource(src)
         PetFormReload.requestForMain()
         PetFormReload.requestForOverlay()
-        Log.i(TAG, "切换形象：${if (dir == null) "内置" else dir.name}")
+        Log.i(TAG, "切换形象：${describe(src)}")
     }
 
-    private fun resolveDir(context: Context, form: String): java.io.File? {
-        if (!form.startsWith("live2d:")) return null
-        val id = form.removePrefix("live2d:")
-        val dir = PetFormStore(context).dirOf(id)
-        return dir.takeIf { it.isDirectory && java.io.File(it, PetFormStore.META).isFile }
+    private fun resolve(context: Context, form: String): PetFiles.Source {
+        val store = PetFormStore(context)
+        val id = when {
+            form.startsWith("live2d:") -> form.removePrefix("live2d:")
+            form.startsWith("png:") -> form.removePrefix("png:")
+            else -> return PetFiles.Source.Builtin
+        }
+        val dir = store.dirOf(id)
+        if (!dir.isDirectory || !java.io.File(dir, PetFormStore.META).isFile) return PetFiles.Source.Builtin
+        return if (form.startsWith("png:")) {
+            val img = java.io.File(dir, PetFormStore.IMAGE)
+            if (img.isFile) PetFiles.Source.Png(img.absolutePath) else PetFiles.Source.Builtin
+        } else {
+            // 前缀与内容不符（比如 PNG 目录被当成 live2d:）一律回落内置，不留空白形象
+            val model = java.io.File(dir, "mea.model3.json")
+            if (model.isFile) PetFiles.Source.Live2d(dir.absolutePath) else PetFiles.Source.Builtin
+        }
+    }
+
+    private fun describe(src: PetFiles.Source): String = when (src) {
+        is PetFiles.Source.Builtin -> "内置"
+        is PetFiles.Source.Live2d -> "Live2D ${java.io.File(src.dir).name}"
+        is PetFiles.Source.Png -> "图片 ${java.io.File(src.file).parentFile?.name}"
     }
 }
 

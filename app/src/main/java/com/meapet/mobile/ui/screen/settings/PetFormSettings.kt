@@ -38,6 +38,9 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     val pickZip = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.importPetLive2d(it) } }
+    val pickImage = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let { viewModel.importPetPng(it) } }
 
     Text(
         "形象：内置 Live2D 或你导入的模型。导入的模型只在本机使用，不会上传。",
@@ -57,20 +60,29 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     state.petForms.forEach { form ->
         PetFormRow(
             title = form.displayName,
-            subtitle = "${form.bytes / 1024 / 1024} MB",
+            subtitle = (if (form.type == "png") "图片 · " else "Live2D · ") + readableSize(form.bytes),
             selected = state.petForm == "live2d:${form.id}",
-            onClick = { viewModel.selectPetForm("live2d:${form.id}") },
+            onClick = {
+                val prefix = if (form.type == "png") "png:" else "live2d:"
+                viewModel.selectPetForm(prefix + form.id)
+            },
             onDelete = { viewModel.deletePetForm(form.id) },
         )
     }
 
     Spacer(Modifier.height(8.dp))
-    OutlinedButton(
-        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) },
-        enabled = !state.petImportBusy,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(if (state.petImportBusy) "正在导入…" else "导入 Live2D 模型包（zip）")
+    Row(Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { pickImage.launch(arrayOf("image/*")) },
+            enabled = !state.petImportBusy,
+            modifier = Modifier.weight(1f)
+        ) { Text("导入图片（PNG）") }
+        Spacer(Modifier.size(8.dp))
+        OutlinedButton(
+            onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) },
+            enabled = !state.petImportBusy,
+            modifier = Modifier.weight(1f)
+        ) { Text(if (state.petImportBusy) "导入中…" else "导入模型（zip）") }
     }
     if (state.petImportBusy) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -127,6 +139,9 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         }
     }
 }
+
+private fun readableSize(bytes: Long): String =
+    if (bytes >= 1024 * 1024) "${bytes / 1024 / 1024} MB" else "${(bytes / 1024).coerceAtLeast(1)} KB"
 
 @Composable
 private fun PetFormRow(
