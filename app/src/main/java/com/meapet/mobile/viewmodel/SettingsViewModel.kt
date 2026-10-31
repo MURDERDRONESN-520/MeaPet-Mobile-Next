@@ -592,7 +592,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 删除一个已导入的形象；删的是当前形象就退回内置。 */
     fun deletePetForm(id: String) {
         viewModelScope.launch {
-            if (_state.value.petForm == "live2d:$id") {
+            val current = _state.value.petForm
+            val currentId = if (current.contains(':')) current.substringAfter(':') else ""
+            if (currentId == id) {
                 settingsManager.setPetForm("")
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), "")
             }

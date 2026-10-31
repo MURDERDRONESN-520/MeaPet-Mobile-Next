@@ -106,15 +106,12 @@ class PortraitRenderer {
         GLES20.glUseProgram(sh.programId)
         val sp = sprite ?: Live2dSprite(0f, 0f, 0f, 0f, 0, sh.programId).also { sprite = it }
 
-        // contain：先按高度铺满，超出宽度就改按宽度铺满
-        var targetH = h.toFloat()
-        var targetW = h * a
-        if (targetW > w) {
-            targetW = w.toFloat()
-            targetH = w / a
-        }
-        // 底部对齐、水平居中（sprite 的 y 轴向上为正，y=0 是屏幕底）
-        val cx = w * 0.5f
+        // 与命中判定共用同一份 contain 几何（PortraitFit），避免"看得见点不到"
+        val r = PortraitFit.containRect(w, h, a)
+        val targetW = r.right - r.left
+        val targetH = r.bottom - r.top
+        // sprite 的 y 轴向上为正、y=0 是屏幕底
+        val cx = (r.left + r.right) * 0.5f
         val cy = targetH * 0.5f
         sp.resize(cx, cy, targetW, targetH)
         sp.setColor(1f, 1f, 1f, 1f)

@@ -344,9 +344,19 @@ class Live2dDelegate private constructor() {
         return Triple(textFromFilename(file), dir, file)
     }
 
-    /** 模型实际占屏区域（触摸分区与单击取诗的判定基准）。 */
+    /**
+     * 形象实际占屏区域（触摸分区与单击取诗的判定基准）。
+     *
+     * 静态立绘按**实际显示框**判（图与判定共用 PortraitFit，比例任意都点得准）；
+     * 内置/导入的 Live2D 沿用原来那个手调归一化矩形（模型占屏是这套常量调出来的）。
+     */
     private fun isInsideModel(x: Float, y: Float): Boolean {
         if (windowWidth <= 0 || windowHeight <= 0) return false
+        if (PetFiles.imageFile() != null) {
+            val aspect = portrait.imageAspect ?: return false
+            val r = PortraitFit.containRect(windowWidth, windowHeight, aspect)
+            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+        }
         val nx = (x / windowWidth) * 2f - 1f
         val ny = -((y / windowHeight) * 2f - 1f)
         return nx in -0.45f..0.45f && ny in -0.44f..0.66f

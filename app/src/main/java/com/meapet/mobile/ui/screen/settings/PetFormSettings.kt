@@ -58,14 +58,13 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         onDelete = null,
     )
     state.petForms.forEach { form ->
+        // 前缀只在这一处决定：选中态与点击必须同一个键，否则会出现"点上了但圈不亮"
+        val formKey = (if (form.type == "png") "png:" else "live2d:") + form.id
         PetFormRow(
             title = form.displayName,
             subtitle = (if (form.type == "png") "图片 · " else "Live2D · ") + readableSize(form.bytes),
-            selected = state.petForm == "live2d:${form.id}",
-            onClick = {
-                val prefix = if (form.type == "png") "png:" else "live2d:"
-                viewModel.selectPetForm(prefix + form.id)
-            },
+            selected = state.petForm == formKey,
+            onClick = { viewModel.selectPetForm(formKey) },
             onDelete = { viewModel.deletePetForm(form.id) },
         )
     }
