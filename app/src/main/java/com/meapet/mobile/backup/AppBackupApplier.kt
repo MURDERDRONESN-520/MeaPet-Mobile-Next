@@ -93,7 +93,7 @@ class AppBackupApplier(
         }
     }
 
-override suspend fun applyWallpaper(fileName: String, source: File): BackupUndo? {
+    override suspend fun applyWallpaper(fileName: String, source: File): BackupUndo? {
         val oldFile = wallpaper.backupFileFor(settings.getWallpaperPath())
         val stash = oldFile?.let { prev ->
             File(stashDir, "wallpaper_prev_${prev.name}").also {

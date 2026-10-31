@@ -272,6 +272,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
         subscribe(settingsManager.petFormFlow) { s, f -> s.copy(petForm = f) }
         subscribe(settingsManager.petTextureMaxEdgeFlow) { s, e -> s.copy(petTextureMaxEdge = e) }
+        // 形象列表是目录快照，备份恢复会绕过本 VM 直接换掉整个目录，靠递增号重扫
+        subscribe(com.meapet.mobile.live2d.PetFormsRevision.value) { s, _ ->
+            s.copy(petForms = petFormStore.installed())
+        }
 
         // 识屏
         subscribe(settingsManager.screenRecognitionEnabledFlow) { s, e -> s.copy(screenRecEnabled = e) }

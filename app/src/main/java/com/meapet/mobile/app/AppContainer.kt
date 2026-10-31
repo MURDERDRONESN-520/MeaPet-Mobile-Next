@@ -352,6 +352,7 @@ class AppContainer(
         petRoot = File(context.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR),
         onPetFormChanged = {
             com.meapet.mobile.live2d.PetFormApplier.apply(context, settingsManager.getPetForm())
+            com.meapet.mobile.live2d.PetFormsRevision.bump()
         },
         onSettingsChanged = { reloadClient() }
     )

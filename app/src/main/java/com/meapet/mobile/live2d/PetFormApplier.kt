@@ -2,6 +2,9 @@ package com.meapet.mobile.live2d
 
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * 切形象：把 `pet_form` 落成 [PetFiles] 的来源 override，并让两处渲染各自重建模型。
@@ -63,4 +66,21 @@ object PetFormReload {
     fun requestForOverlay() { overlay = true }
     fun consumeMain(): Boolean = main.also { main = false }
     fun consumeOverlay(): Boolean = overlay.also { overlay = false }
+}
+
+/**
+ * 形象目录被设置页以外的路径改动时递增（目前只有备份的恢复与回滚）。
+ *
+ * 设置页那份列表是目录的一次性快照，本进程内只有它自己的导入/删除动作会重建；
+ * 备份绕过它直接换掉整个目录，不拨这一下就会一直显示改动前的清单。
+ */
+object PetFormsRevision {
+    private val _value = MutableStateFlow(0)
+
+    /** 当前递增号，订阅方据此重扫目录。 */
+    val value: StateFlow<Int> = _value
+
+    fun bump() {
+        _value.update { it + 1 }
+    }
 }

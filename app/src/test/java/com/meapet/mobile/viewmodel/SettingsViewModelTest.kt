@@ -206,4 +206,37 @@ class SettingsViewModelTest {
 
         assertEquals("请先填写 API 地址", vm.state.value.modelsError)
     }
+
+    /**
+     * 备份恢复绕过设置页直接换掉整个形象目录，那份列表靠 [com.meapet.mobile.live2d.PetFormsRevision]
+     * 递增号重扫。这里只让目录变化、不走设置页的导入/删除，断言拨号之前列表不动、拨号之后跟上。
+     */
+    @Test
+    fun `形象目录被外部改动后拨递增号则列表重扫`() = runTest(dispatcher.scheduler) {
+        val filesRoot = java.nio.file.Files.createTempDirectory("mea-pet-forms").toFile()
+        try {
+            Mockito.doReturn(filesRoot).`when`(application).filesDir
+            val petRoot = java.io.File(filesRoot, "pet")
+            fun seed(id: String, type: String) {
+                val dir = java.io.File(petRoot, id).apply { mkdirs() }
+                java.io.File(dir, "meta.json").writeText("""{"name":"$id","type":"$type"}""")
+            }
+            seed("png-1", "png")
+
+            val vm = FakeSettingsViewModel(application)
+            dispatcher.scheduler.advanceUntilIdle()
+            val ids = { vm.state.value.petForms.map { it.id }.toSet() }
+            assertEquals(setOf("png-1"), ids())
+
+            seed("live2d-2", "live2d")
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals("目录自己变了没人拨号，列表就该还是旧的", setOf("png-1"), ids())
+
+            com.meapet.mobile.live2d.PetFormsRevision.bump()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals(setOf("png-1", "live2d-2"), ids())
+        } finally {
+            filesRoot.deleteRecursively()
+        }
+    }
 }
