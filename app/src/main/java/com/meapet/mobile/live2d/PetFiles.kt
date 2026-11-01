@@ -76,32 +76,4 @@ object PetFiles {
     fun setSource(value: Source) {
         source = value
     }
-
-    /**
-     * 把 assets 下的一个目录整棵拷到 [target]（前置实测用；导入管线将来复用同一套目录约定）。
-     * @return 拷贝的文件数
-     */
-    fun copyAssetDir(context: Context, assetDir: String, target: File): Int {
-        var count = 0
-        fun walk(dir: String, out: File) {
-            val names = context.assets.list(dir) ?: return
-            if (!out.exists() && !out.mkdirs()) throw IOException("建目录失败: $out")
-            for (name in names) {
-                val childAsset = if (dir.isEmpty()) name else "$dir/$name"
-                val childOut = File(out, name)
-                // assets 对目录 open 会抛 FileNotFoundException，借此区分文件与目录
-                val isFile = runCatching { context.assets.open(childAsset).close() }.isSuccess
-                if (isFile) {
-                    context.assets.open(childAsset).use { input ->
-                        childOut.outputStream().use { input.copyTo(it) }
-                    }
-                    count++
-                } else {
-                    walk(childAsset, childOut)
-                }
-            }
-        }
-        walk(assetDir, target)
-        return count
-    }
 }
