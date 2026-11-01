@@ -75,6 +75,10 @@ internal fun DataSection(viewModel: BackupViewModel) {
 
     val exportFileName = BackupExporter.defaultFileName(BackupService.utcCompactNow())
 
+    // 「有内容 / 还没有东西」是磁盘派生的快照，而这个 VM 活到 Activity 结束——
+    // 在别处（外观删形象、关于页清对话）改动过数据后，只有进这一页时才重算一次。
+    LaunchedEffect(Unit) { viewModel.refreshAvailability() }
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument()
     ) { uri ->
