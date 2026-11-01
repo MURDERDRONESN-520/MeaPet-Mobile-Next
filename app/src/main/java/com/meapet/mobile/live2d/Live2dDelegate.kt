@@ -43,6 +43,16 @@ class Live2dDelegate private constructor() {
         @Volatile
         var ttsPlayingChecker: (() -> Boolean)? = null
 
+        /**
+         * 单击取诗 hook（app 容器注入，见 AppContainer.wireMainScreenClickPoetry）。
+         * 轻触命中模型区域时调用，坐标一并传入——检索线失败时容器要靠它把这一发
+         * 交还 [Live2dDelegate.triggerZoneFeedback]（人工裁决 2026-10-18）。
+         * 返回 true = 本次轻触被取诗流程认领（不再触发分区语音）；false = 走原分区语音。
+         * GL 线程调用，须快速返回。
+         */
+        @Volatile
+        var clickPoetryTapHandler: ((Float, Float) -> Boolean)? = null
+
         fun getInstance(): Live2dDelegate {
             return instance ?: synchronized(this) {
                 instance ?: Live2dDelegate().also { instance = it }
@@ -67,6 +77,9 @@ class Live2dDelegate private constructor() {
 
     /** 主界面背景壁纸渲染器（GL 线程内绘制，无壁纸时 no-op）。 */
     val wallpaper = WallpaperRenderer()
+
+    /** 静态立绘渲染器（PNG 形象；内置/Live2D 形象下不画）。 */
+    val portrait = PortraitRenderer()
 
     /** 主界面背景壁纸文件绝对路径；null = 默认纯色。主线程写、GL 线程每帧读。 */
     var wallpaperPath: String?
@@ -169,8 +182,9 @@ class Live2dDelegate private constructor() {
         // 强制重新加载模型（重置 modelLoaded，在新 GL 上下文中重绑纹理）
         Live2dManager.getInstance().resetModel()
 
-        // 背景壁纸的旧上下文纹理/program 已失效，重置后下帧按 desiredPath 重载
+        // 背景壁纸/立绘的旧上下文纹理、program 都已失效
         wallpaper.reset()
+        portrait.reset()
 
         Log.d(TAG, "onSurfaceCreated complete")
     }
@@ -197,6 +211,12 @@ class Live2dDelegate private constructor() {
 
         if (Live2dRenderState.overlayActive.value) return
 
+        // 用户切换了形象：在本帧（GL 线程）重建模型 / 释放旧立绘纹理
+        if (PetFormReload.consumeMain()) {
+            Live2dManager.getInstance().resetModel()
+            portrait.reset()
+        }
+
         Live2dPal.updateTime()
 
         GLES20.glClearColor(bgR, bgG, bgB, bgA)
@@ -209,6 +229,18 @@ class Live2dDelegate private constructor() {
             wallpaper.onFrame(windowWidth, windowHeight)
         } catch (e: Exception) {
             Log.e(TAG, "Wallpaper render error: ${e.message}")
+        }
+
+        // ── 静态立绘：不吃 Live2D，画一张图就够（壁纸照旧在下层）──
+        val imagePath = PetFiles.imageFile()
+        if (imagePath != null) {
+            portrait.desiredPath = imagePath
+            try {
+                portrait.onFrame(windowWidth, windowHeight)
+            } catch (e: Exception) {
+                Log.e(TAG, "Portrait render error: ${e.message}")
+            }
+            return
         }
 
         try {
@@ -285,16 +317,13 @@ class Live2dDelegate private constructor() {
     // ── 触摸分区定义 ──
 
     /**
-     * 检测触摸分区。
-     * @return (显示文本, 子目录名, 文件名)，不在模型区域内则 null
+     * 检测触摸分区。调用前须已过 [isInsideModel]。
+     * @return (显示文本, 子目录名, 文件名)，语音目录为空则 null
      */
     private fun detectZone(x: Float, y: Float): Triple<String, String, String>? {
         if (windowWidth <= 0 || windowHeight <= 0) return null
         val nx = (x / windowWidth) * 2f - 1f
         val ny = -((y / windowHeight) * 2f - 1f)
-
-        // 模型实际占屏区域
-        if (nx < -0.45f || nx > 0.45f || ny < -0.44f || ny > 0.66f) return null
 
         // 从上往下 6/10 分割线
         val splitY = 0.00f
@@ -315,24 +344,56 @@ class Live2dDelegate private constructor() {
         return Triple(textFromFilename(file), dir, file)
     }
 
+    /**
+     * 形象实际占屏区域（触摸分区与单击取诗的判定基准）。
+     *
+     * 静态立绘按**实际显示框**判（图与判定共用 PortraitFit，比例任意都点得准）；
+     * 内置/导入的 Live2D 沿用原来那个手调归一化矩形（模型占屏是这套常量调出来的）。
+     */
+    private fun isInsideModel(x: Float, y: Float): Boolean {
+        if (windowWidth <= 0 || windowHeight <= 0) return false
+        if (PetFiles.imageFile() != null) {
+            val aspect = portrait.imageAspect ?: return false
+            val r = PortraitFit.containRect(windowWidth, windowHeight, aspect)
+            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+        }
+        val nx = (x / windowWidth) * 2f - 1f
+        val ny = -((y / windowHeight) * 2f - 1f)
+        return nx in -0.45f..0.45f && ny in -0.44f..0.66f
+    }
+
+    /**
+     * 分区语音反馈：检测分区、互斥停 TTS、随机播一条并广播 tap 消息。
+     *
+     * 从 [onTouchEnd] 抽出，供取诗流程失败时容器**交还这一发**复用（人工裁决 2026-10-18：
+     * 检索线全部失败档统一 → 回退预制语音 + 报错提示）。线程口径与 onTouchEnd 现状一致：
+     * VoicePlayer 全读写走锁、emitTapMessage 是 tryEmit，GL 线程与协程线程皆可调用；
+     * 但**不做** isTap/isInsideModel 检查——那是触摸判定的事，交还时坐标早已成立。
+     */
+    fun triggerZoneFeedback(x: Float, y: Float) {
+        val zone = detectZone(x, y)
+        if (zone != null) {
+            val (text, dir, file) = zone
+            // 互斥：TTS 正在朗读时先停掉，再播触摸语音
+            if (ttsPlayingChecker?.invoke() == true) ttsStopper?.invoke()
+            // 先停止所有正在播放的语音（包括其他分区的），再播放新语音
+            stopAllVoices()
+            ensureVoicePlayer(dir)?.play(file)
+            // 广播消息到 ChatViewModel
+            Live2dManager.emitTapMessage(text)
+        }
+    }
+
     fun onTouchEnd(x: Float, y: Float) {
         mouseX = x; mouseY = y
         isCaptured = false
         Live2dManager.getInstance().onDrag(0.0f, 0.0f)
 
         // 检测轻触 → 分区反馈（仅在聊天页启用，防止设置页穿透）
-        if (zoneTouchEnabled && isTap(x, y)) {
-            val zone = detectZone(x, y)
-            if (zone != null) {
-                val (text, dir, file) = zone
-                // 互斥：TTS 正在朗读时先停掉，再播触摸语音
-                if (ttsPlayingChecker?.invoke() == true) ttsStopper?.invoke()
-                // 先停止所有正在播放的语音（包括其他分区的），再播放新语音
-                stopAllVoices()
-                ensureVoicePlayer(dir)?.play(file)
-                // 广播消息到 ChatViewModel
-                Live2dManager.emitTapMessage(text)
-            }
+        if (zoneTouchEnabled && isTap(x, y) && isInsideModel(x, y)) {
+            // 单击取诗优先于分区语音：handler 返回 true = 本次轻触已被取诗流程认领
+            if (clickPoetryTapHandler?.invoke(x, y) == true) return
+            triggerZoneFeedback(x, y)
         }
     }
 }

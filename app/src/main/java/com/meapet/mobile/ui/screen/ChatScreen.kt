@@ -56,6 +56,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
+import com.meapet.mobile.ui.onboarding.OnboardingSpotlight
+import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_PROVIDER_INTRO_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_VOICE_INTRO_DONE
+import com.meapet.mobile.ui.onboarding.TourResumePrompt
+import com.meapet.mobile.ui.onboarding.TourStep
+import com.meapet.mobile.ui.onboarding.tourHole
+import com.meapet.mobile.ui.screen.settings.SettingsPage
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.meapet.mobile.chat.MemoryDialogUi
 import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.settings.SettingsKeys
@@ -70,6 +80,16 @@ import com.meapet.mobile.viewmodel.ChatViewModel
 private enum class Page { CHAT, SETTINGS }
 
 /**
+ * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在提供商页、段3 起在语音页、
+ * 段4 起在识屏页。入口步不用给——每段都从自己那条链的链首起步（见 [OnboardingTour.startAt]）。
+ */
+private fun resumeLandingPage(stage: Int): SettingsPage = when (stage) {
+    TOUR_STAGE_PROVIDER_INTRO_DONE -> SettingsPage.PROVIDER
+    TOUR_STAGE_VOICE_INTRO_DONE -> SettingsPage.VOICE
+    else -> SettingsPage.SCREEN_RECOGNITION
+}
+
+/**
  * 聊天界面入口。
  *
  * 内部管理 CHAT / SETTINGS 页面切换，带滑动过渡动画。设置页内部的二级子页
@@ -78,6 +98,11 @@ private enum class Page { CHAT, SETTINGS }
 @Composable
 fun ChatScreenContent(
     onToggleOverlay: () -> Unit = {},
+    /** 走完一段：参数是这一段对应的阶段值（段1→1、段2→2…）。下一段等下次打开再问。 */
+    onStageFinished: (Int) -> Unit = {},
+    onTourFinished: () -> Unit = {},
+    /** 本次是第几次打开 App（1 = 首次）。 */
+    openCount: Int = 0,
     chatViewModel: ChatViewModel = viewModel()
 ) {
     var currentPage by remember { mutableStateOf(Page.CHAT) }
@@ -107,6 +132,41 @@ fun ChatScreenContent(
         chatViewModel.updateZoneTouchEnabled(currentPage == Page.CHAT)
     }
 
+    // ── 新手引导：段1 第一次打开自动播；段2 起每次打开先问「要不要继续」──
+    val chatState = chatViewModel.state.collectAsState().value
+    val appContext = LocalContext.current.applicationContext as MeaPetApplication
+    val settingsManager = remember(appContext) { appContext.container.settingsManager }
+    /** 续播的落地页：只在启动那一次生效，之后由用户自己点，不把页面钉死。 */
+    var tourLanding by remember { mutableStateOf<SettingsPage?>(null) }
+
+    // 续播那几段全程在设置页里走（洞都在设置页），走完这一段才放人出去；
+    // 段1 只在提供商那三步兜一下（那时是用户自己从菜单点进来的）。
+    // currentPage 也在 key 里：系统返回键把人带回聊天页时，这一段要立刻把人带回设置页——
+    // 不然洞留在已经不存在的控件坐标上，遮罩盖着一张对不上号的框。
+    LaunchedEffect(OnboardingTour.active, OnboardingTour.step, OnboardingTour.endStage, currentPage) {
+        if (!OnboardingTour.active) return@LaunchedEffect
+        val inSettings = OnboardingTour.endStage > TOUR_STAGE_PROVIDER_INTRO_DONE ||
+            OnboardingTour.step in setOf(TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL)
+        if (inSettings) currentPage = Page.SETTINGS
+    }
+    // 输入框有字 → 进入"点发送"这一步
+    LaunchedEffect(chatState.inputText, OnboardingTour.step) {
+        if (OnboardingTour.active && OnboardingTour.step == TourStep.INPUT && chatState.inputText.isNotBlank()) {
+            OnboardingTour.advance()
+        }
+    }
+    // 发出去（加载中）→ 等真实报错
+    LaunchedEffect(chatState.isLoading, OnboardingTour.step) {
+        if (OnboardingTour.active && OnboardingTour.step == TourStep.SEND && chatState.isLoading) {
+            OnboardingTour.advance()
+        }
+    }
+    // 报错出现 → 进入解释步
+    LaunchedEffect(chatState.error, OnboardingTour.step) {
+        if (chatState.error != null) OnboardingTour.onErrorShown()
+    }
+
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = currentPage,
         transitionSpec = {
@@ -125,20 +185,69 @@ fun ChatScreenContent(
     ) { page ->
         when (page) {
             Page.SETTINGS -> SettingsScreen(
-                onBack = { currentPage = Page.CHAT },
-                onExitApp = {
-                    // 取消数据采集授权后需立即终止进程：友盟 SDK 有独立上报线程，
-                    // 仅 finish 页面无法保证其立即停止，kill 是隐私合规的兜底
-                    exitAppSilently()
-                }
+                requestedPage = tourLanding,
+                onBack = { currentPage = Page.CHAT }
             )
 
             Page.CHAT -> ChatPage(
                 chatViewModel = chatViewModel,
                 onToggleOverlay = onToggleOverlay,
-                onOpenSettings = { currentPage = Page.SETTINGS }
+                onOpenSettings = {
+                    OnboardingTour.advanceIfAt(TourStep.MENU_SETTINGS)
+                    currentPage = Page.SETTINGS
+                }
             )
         }
+    }
+
+    // 第二次打开且上次没走完 → 全屏问一次要不要继续（用户口径：次数 >= 2 时问）
+    var resumeAsked by remember { mutableStateOf(false) }
+    val tourStage = remember(openCount) { settingsManager.getOnboardingStage() }
+    val askResume = !resumeAsked &&
+        !OnboardingTour.active &&
+        openCount >= 2 &&
+        tourStage in TOUR_STAGE_PROVIDER_INTRO_DONE..TOUR_STAGE_SCREEN_INTRO_DONE
+
+    if (askResume) {
+        TourResumePrompt(
+            stage = tourStage,
+            onContinue = {
+                resumeAsked = true
+                // 同一次点击里启动引导并切页：设置页第一次组合就落在这一段的入口页，
+                // 提示卡等坐标登记好才画（见 OnboardingSpotlight），不需要再等帧。
+                tourLanding = resumeLandingPage(tourStage)
+                OnboardingTour.startAt(tourStage + 1)
+                currentPage = Page.SETTINGS
+            },
+            onDismiss = {
+                resumeAsked = true
+                onTourFinished()
+            },
+        )
+    }
+
+    if (OnboardingTour.active && OnboardingTour.step == TourStep.STAGE_END) {
+        com.meapet.mobile.ui.onboarding.StageEndCard(
+            onDone = {
+                onStageFinished(OnboardingTour.endStage)
+                tourLanding = null
+                OnboardingTour.stop()
+            }
+        )
+    }
+
+    if (OnboardingTour.active && OnboardingTour.step != TourStep.STAGE_END) {
+        OnboardingSpotlight(
+            step = OnboardingTour.step,
+            onNext = {
+                OnboardingTour.advance()
+            },
+            onSkip = {
+                onTourFinished()
+                OnboardingTour.stop()
+            },
+        )
+    }
     }
 }
 
@@ -162,6 +271,7 @@ private fun ChatPage(
             .chatBubbleAlphaFlow
     }
     val bubbleAlphaState = bubbleAlphaFlow.collectAsState(initial = SettingsKeys.Defaults.CHAT_BUBBLE_ALPHA)
+
     val bubbleAlpha = bubbleAlphaState.value.toFloat()
 
     // 新消息或错误卡片出现时自动滚动到底部。
@@ -171,6 +281,13 @@ private fun ChatPage(
         if (lastIndex >= 0) {
             listState.animateScrollToItem(lastIndex)
         }
+    }
+
+    // 识屏回落等一次性提示（不是错误，用完即清）
+    LaunchedEffect(state.notice) {
+        val notice = state.notice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(notice)
+        chatViewModel.onEvent(ChatEvent.DismissNotice)
     }
 
     // 清除记忆/对话后回显 Snackbar
@@ -202,7 +319,14 @@ private fun ChatPage(
         chatViewModel.onEvent(ChatEvent.DismissUpdateNotice)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // 主窗口在屏幕上的原点：Popup 里的目标只拿得到屏幕坐标，减去它才能和遮罩同一坐标系
+    var rootOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootOrigin = it.localToScreen(androidx.compose.ui.geometry.Offset.Zero) }
+    ) {
         // ── Layer 1: 消息列表 ──
         MessageList(
             state = state,
@@ -222,7 +346,14 @@ private fun ChatPage(
                 chatViewModel.onEvent(ChatEvent.ShowMemories)
             },
             onSettings = onOpenSettings,
-            modifier = Modifier.align(Alignment.TopEnd)
+            modifier = Modifier.align(Alignment.TopEnd),
+            onMenuButtonBounds = { OnboardingTour.register(TourStep.MENU_BUTTON, it) },
+
+            onExpandedChange = { expanded ->
+                if (OnboardingTour.active && expanded && OnboardingTour.step == TourStep.MENU_BUTTON) {
+                    OnboardingTour.advance()
+                }
+            },
         )
 
         // ── Layer 3: 底部输入栏 ──
@@ -231,7 +362,9 @@ private fun ChatPage(
             onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
             onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
             isLoading = state.isLoading,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter),
+            onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
+            onSendBounds = { OnboardingTour.register(TourStep.SEND, it) },
         )
 
         // ── Layer 4: Snackbar ──
@@ -329,12 +462,14 @@ private fun MessageList(
         // 只从 state.error 渲染，不进 messages，因此不会被写入会话历史。
         state.error?.let { message ->
             item(key = "error-bubble") {
-                ErrorBubble(
-                    message = message,
-                    onDismiss = onDismissError,
-                    onRetry = onRetry,
-                    alpha = bubbleAlpha
-                )
+                Box(modifier = Modifier.tourHole(TourStep.ERROR)) {
+                    ErrorBubble(
+                        message = message,
+                        onDismiss = onDismissError,
+                        onRetry = onRetry,
+                        alpha = bubbleAlpha
+                    )
+                }
             }
         }
     }
@@ -477,9 +612,4 @@ private fun memoryTypeLabel(type: MemoryType): String = when (type) {
     MemoryType.LONG_TERM -> "长期"
     MemoryType.CORE_TRAIT -> "特质"
     MemoryType.FACTUAL -> "事实"
-}
-
-/** 立即结束应用进程（隐私撤销授权后的合规退出，确保上报线程停止）。 */
-private fun exitAppSilently() {
-    android.os.Process.killProcess(android.os.Process.myPid())
 }

@@ -37,7 +37,7 @@
 ## 📌 待办 A · 稳定性 / ANR(优先于架构)
 
 - [ ] **#37** `SettingsManager.currentPrefs()` 主线程 `runBlocking`(SettingsManager.kt:192-193) — 异步预热已存在(:44-51),去掉兜底即可:快照未就绪时返回 `emptyPreferences()`,各 getter 落到 `SettingsKeys.Defaults`;首帧主题闪色由 MainActivity 已有 Flow 接管。退路:把阻塞挪到 `MeaPetApplication.onCreate`。
-- [ ] **#15 + 新-8** 隐私授权双存储 + 主线程 runBlocking + 2s 超时(PrivacyConsentManager.kt:51-69) — 统一为单一存储源(推荐 SharedPreferences,需 `Application.onCreate` 同步读);`agreedFlow` 从同一份 SP 派生(`OnSharedPreferenceChangeListener` → `callbackFlow`),消除双源不一致;`setAgreed` 改 `suspend`,写盘挪 IO,`killProcess` 放在写完后。**注意**:关于页授权开关(`SettingsViewModel`)有真实消费者,改动后必须真机验证开关仍响应。
+- [x] ~~**#15 + 新-8** 隐私授权双存储 + 主线程 runBlocking + 2s 超时(PrivacyConsentManager.kt:51-69)~~ — 随友盟统计 SDK 移除，`PrivacyConsentManager` 已删除，本项失效。
 - [ ] **#42** 记忆库写放大 — `applyOps` 循环里每个 op 一次 `save`/`delete`,每次全量重写整库(约 180 KiB);且 `enforceCapacity` 把 FACTUAL/CORE_TRAIT 排除在 `maxItems=500` 之外 → 永久类条目**无上限**、随会话线性增长,给硬顶或独立上限。
 - [ ] **#19** `getRelevant()` 读写分离(MemoryRepository.kt:179-206) — 命中即更新 accessCount 并整库落盘;拆出 `markAccessed(ids)` 命令方法,由 `MemoryManager` 显式调用(与 #42 一起做更省)。
 - [ ] **#7 残留** 持久化无进程死前落盘时机 — `ConversationStore` conflate 队列(只写最新)在进程被杀时丢最后一版;在 `MainActivity.onStop` / `onTrimMemory` 调一次 `persist(snapshot)`(suspend,已有实现)。
@@ -69,7 +69,7 @@
 - [ ] #20 `SettingsManager` 约 22 项设置 × 3 份样板(65 个重复成员)→ 泛型 `Setting<T>` + 委托生成 Flow/get/set
 - [ ] #21 `SettingsViewModel` 5 处「读旧值-比较-写」(`saveApiKey`/`saveApiUrl`/`saveModel`/`saveSystemPrompt`/`selectModel`)→ 抽 `saveIfChanged`
 - [ ] #25 抽公共基类:`dp()`/`Int.withAlpha()` 四处逐字重复(悬浮窗四个窗口);着色器 `compileShader`/`checkShaderCompiled`/`checkProgramLinked` 共 30 行逐字重复(`Live2dSpriteShader` ≡ `WallpaperBlurShader`)。**`place()` 仅 3 处且彼此有差异,别硬抽**
-- [ ] #26 抽 `MeaPetDialogCard`:`PrivacyDialog`/`AutoUpdateOptInDialog`/`ChatScreen` 卡片五个数值逐字一致
+- [ ] #26 抽 `MeaPetDialogCard`:`AutoUpdateOptInDialog`/`ChatScreen` 卡片五个数值逐字一致
 - [ ] #45 抽 `BubbleContainer`:**只对 `UserBubble` 与 `AssistantBubble` 有效**,`SystemBanner` 结构不同别硬合
 
 **可读性 / 命名**
@@ -80,7 +80,7 @@
 
 **规范 / i18n**
 
-- [ ] #23 文案抽 `strings.xml`(实测中文 387 处、`stringResource` 0 次)— 先抽高频页 `ChatScreen`/`PrivacyDialog`;`SettingsKeys` 里写死的 SystemPrompt(745 字)移 `assets/` 或 `res/raw/`
+- [ ] #23 文案抽 `strings.xml`(实测中文 387 处、`stringResource` 0 次)— 先抽高频页 `ChatScreen`/`ClickPoetrySettings`;`SettingsKeys` 里写死的 SystemPrompt(745 字)移 `assets/` 或 `res/raw/`
 - [ ] #27 空 catch 补注释(全树 18 处无注释)— `ErrorHandling.kt` 明文要求"必须有一行注释说明为何可安全忽略"
 - [ ] #29 `EXCHANGE_COUNT` 另立仓储(它是唯一没有 Flow 的键)
 - [ ] #30 + 新-2 `isStreaming` 处置 — main 源码从未置 true(`ChatService` 固定 `stream = false`)。要么删掉它连同 `ChatBubble` 的死 UI 分支与 `MarkdownText` 的 `closeUnclosedFences` 参数,要么真的把流式做出来,别留着当装饰
@@ -92,7 +92,7 @@
 
 **工程**
 
-- [ ] #33 手写 Animatable 三态机 → `AnimatedVisibility`(`OverlayMenu` 与 `AppearanceSettings` 逐字重复;`PrivacyDialog` 仅单向进场,另算)
+- [ ] #33 手写 Animatable 三态机 → `AnimatedVisibility`(`OverlayMenu` 与 `AppearanceSettings` 逐字重复)
 - [ ] #34 依赖拉齐:`coreKtx 1.10.1`/`lifecycleRuntime 2.6.1` 与 `agp 9.3.0`/`kotlin 2.2.10`/`composeBom 2026.02.01` 断层严重;Java 11 可升 17;`abiFilters` 缺 x86_64/x86(模拟器调试不便)
 - [ ] **无 CI** — 补一个只跑 `./gradlew testDebugUnitTest` 的 GitHub Actions workflow;对话/气泡链路的单测已补齐,CI 能兜住"纯函数测了、接线没测"这类漏洞
 

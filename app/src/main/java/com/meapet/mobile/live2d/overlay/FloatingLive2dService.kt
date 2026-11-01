@@ -19,6 +19,17 @@ import android.view.WindowManager
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
+import com.meapet.mobile.chat.ChatMessage
+import com.meapet.mobile.chat.ChatRole
+import com.meapet.mobile.screen.ScreenCaptureGuard
+import com.meapet.mobile.app.AppContainer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlin.random.Random
+import com.meapet.mobile.screen.ScreenAskOutcome
+import com.meapet.mobile.screen.ScreenRead
+import com.meapet.mobile.screen.SelfCaptureShield
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,7 +48,7 @@ import kotlinx.coroutines.launch
  * - GL 渲染 → [Live2dOverlayRenderer]；
  * - 子窗口（菜单/输入框/气泡）→ [OverlayMenuWindow] / [OverlayInputWindow] / [OverlayBubbleWindow]。
  */
-class FloatingLive2dService : Service() {
+class FloatingLive2dService : Service(), SelfCaptureShield {
 
     companion object {
         private const val TAG = "FloatingLive2d"
@@ -71,6 +82,15 @@ class FloatingLive2dService : Service() {
     private var lastTapTime = 0L
     private var tapCount = 0
     private val pendingShowMenu = Runnable { showMenu() }
+
+    /**
+     * 单击取诗：首击后等 [TAP_INTERVAL_MS] 确认不是双击/三击再触发（延迟确认，与双击开菜单同模式）。
+     * 启用与否在 [showTapPoetry] 内查设置（同步读内存快照，无磁盘 IO）。
+     */
+    private val pendingShowPoetry = Runnable { showTapPoetry() }
+
+    /** 取诗在途任务：连击升级成菜单/关闭、或服务销毁时取消，避免旧请求结果盖到窗上。 */
+    private var poetryJob: kotlinx.coroutines.Job? = null
 
     /** 悬浮窗子窗口相关协程作用域（Main），onDestroy 时取消。 */
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -126,6 +146,92 @@ class FloatingLive2dService : Service() {
         }
         createFloatingWindow()
         initOverlayWindows()
+        // 注册截屏自窗排除钩子：OCR 图像通道现无条件取整屏帧，须由本服务（浮层的所有者）
+        // 在 takeScreenshot 前摘掉/透明化自家浮层，见 [SelfCaptureShield]。
+        (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
+        observeAutoScreenTrigger()
+    }
+
+    // ── 周期自动档（片 7）──────────────────────────────
+
+    private var autoScreenLoop: Job? = null
+
+    /** 上一次"主动看一眼"的读+发送是否还在途——在途就跳过这一拍，避免请求叠罗汉。 */
+    private var autoInFlight = false
+
+    /** 订阅开关：拨开就起循环、关掉就停（循环本身按 x±U(0,P) 节奏跑）。 */
+    private fun observeAutoScreenTrigger() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        serviceScope.launch {
+            container.settingsManager.screenAutoTriggerEnabledFlow.collect { enabled ->
+                if (enabled) startAutoScreenLoop(container) else stopAutoScreenLoop()
+            }
+        }
+    }
+
+    private fun startAutoScreenLoop(container: AppContainer) {
+        if (autoScreenLoop?.isActive == true) return
+        autoScreenLoop = serviceScope.launch {
+            while (isActive) {
+                val x = container.settingsManager.getScreenRecognitionIntervalSec().coerceAtLeast(30)
+                val p = container.settingsManager.getScreenRecognitionJitterSec().coerceAtLeast(0)
+                // x ± U(0,P)：实际间隔落在 [x-P, x+P]（提案口径 ⇒ 默认 145–155 s）
+                val jitterMs = if (p > 0) Random.nextLong(-p.toLong(), p.toLong() + 1) * 1000L else 0L
+                delay((x * 1000L + jitterMs).coerceAtLeast(15_000L))
+
+                // 熄屏：直接跳过且**不发声**（用户裁：用户看到的是一个不应该应答的真黑屏）
+                if (!ScreenCaptureGuard.isInteractive(this@FloatingLive2dService)) {
+                    Log.d(TAG, "周期识屏：熄屏，跳过")
+                    continue
+                }
+                // 发送不占节拍：模型可能要想一两分钟，等它就把节奏拖没了；在途则跳过这一拍。
+                if (autoInFlight) {
+                    Log.d(TAG, "周期识屏：上一次还没回来，跳过这一拍")
+                    continue
+                }
+                autoInFlight = true
+                Log.d(TAG, "周期识屏：触发")
+                // 失败（黑名单/自窗/未连接/空屏/网络）一律静默——自动档不吵人
+                serviceScope.launch {
+                    try {
+                        runCatching { autoScreenOnce(container) }
+                            .onFailure { Log.w(TAG, "周期识屏失败（静默）", it) }
+                    } finally {
+                        autoInFlight = false
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stopAutoScreenLoop() {
+        autoScreenLoop?.cancel()
+        autoScreenLoop = null
+        autoInFlight = false
+    }
+
+    /** 主动看一眼：与菜单触发同一条编排，回复进气泡（语音按悬浮窗开关）。 */
+    private suspend fun autoScreenOnce(container: AppContainer) {
+        val userMessage = ChatMessage(role = ChatRole.user, content = "主动看一眼屏幕上现在是什么。")
+        when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
+            is ScreenAskOutcome.Replied -> {
+                bubbleWindow?.addBubble(outcome.assistant.content)
+                container.ttsManager.speak(outcome.assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
+            }
+            else -> Unit
+        }
+    }
+
+    /** 截屏前：人物 GL 窗走全透明（不摘窗，免 EGL 上下文丢失整模型重载）；气泡真摘（承载文字，须消解 surface layer）。 */
+    override fun onHide() {
+        renderer?.setOpacity(0f)
+        bubbleWindow?.detachForCapture()
+    }
+
+    /** 截屏后：复原人物透明度、重挂气泡。 */
+    override fun onRestore() {
+        renderer?.setOpacity(overlayAlpha)
+        bubbleWindow?.reattachForCapture()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -143,12 +249,16 @@ class FloatingLive2dService : Service() {
     override fun onDestroy() {
         Live2dRenderState.setRunning(false)
         Live2dRenderState.setOverlayActive(false)
+        // 注销截屏自窗排除钩子（仅当仍登记的是本实例才清，避免误清后来接管的实例）
+        (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController
+            ?.takeIf { it.captureShield === this }?.captureShield = null
         // 标记服务正在关闭：GL 线程每帧检查，立刻停止绘制
         Live2dRenderState.setShuttingDown(true)
         // 收尾子窗口：先取消协程与延迟任务、隐藏输入框（收起键盘），再逐个销毁，
         // 避免服务销毁后 Handler 任务仍引用已移除的视图
         serviceScope.cancel()
         mainHandler.removeCallbacks(pendingShowMenu)
+        mainHandler.removeCallbacks(pendingShowPoetry)
         inputWindow?.hide()
         inputWindow = null
         menuWindow?.destroy()
@@ -216,7 +326,8 @@ class FloatingLive2dService : Service() {
 
         renderer = Live2dOverlayRenderer(
             isShuttingDown = { Live2dRenderState.shuttingDown.value },
-            onLoadFailed = { stopSelf() }
+            onLoadFailed = { stopSelf() },
+            onModelAspect = { aspect -> mainHandler.post { applyModelAspect(aspect) } },
         ).also { it.setOpacity(overlayAlpha) }
 
         glSurfaceView = object : GLSurfaceView(this) {
@@ -260,6 +371,40 @@ class FloatingLive2dService : Service() {
         Log.d(TAG, "Floating window created: ${winWidth}x$winHeight")
     }
 
+    /**
+     * 模型画布比例 → 窗口形状。
+     *
+     * 原来窗口写死 150×218（内置模型那套手调比例），换成导入的模型就被裁。
+     * 现在保持当前高度、按画布比例推宽度，再双向夹进 [100dp, 600dp]；
+     * 触摸处理器同步同一比例，捏合缩放才不会再按旧比例变形。
+     */
+    private fun applyModelAspect(aspect: Float) {
+        val lp = layoutParams ?: return
+        if (!glSurfaceView.isAttachedToWindow) return
+        val minPx = (100 * density).toInt()
+        val maxPx = (600 * density).toInt()
+
+        var h = lp.height.coerceIn(minPx, maxPx)
+        var w = (h * aspect).toInt()
+        when {
+            w > maxPx -> { w = maxPx; h = (w / aspect).toInt() }
+            w < minPx -> { w = minPx; h = (w / aspect).toInt() }
+        }
+        w = w.coerceIn(minPx, maxPx)
+        h = h.coerceIn(minPx, maxPx)
+        if (w == lp.width && h == lp.height) {
+            touchHandler.aspect = w.toFloat() / h
+            return
+        }
+
+        lp.width = w
+        lp.height = h
+        touchHandler.aspect = w.toFloat() / h
+        runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
+        repositionOverlayAnchors()
+        Log.d(TAG, "Overlay 窗口按画布比例调整为 ${w}x$h（aspect=$aspect）")
+    }
+
     // ================ Overlay sub-windows ================
 
     private fun initOverlayWindows() {
@@ -270,7 +415,8 @@ class FloatingLive2dService : Service() {
             onOpenInput = { toggleInputWindow() },
             isLocked = { touchHandler.locked },
             onToggleLock = { toggleLock() },
-            onOpenAlpha = { toggleAlphaWindow() }
+            onOpenAlpha = { toggleAlphaWindow() },
+            onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() }
         )
         inputWindow = OverlayInputWindow(this, onSend = ::sendFromOverlay, onClose = { inputWindow?.hide() })
     }
@@ -348,17 +494,74 @@ class FloatingLive2dService : Service() {
         lastTapTime = now
 
         when {
+            tapCount == 1 -> {
+                // 可能是单击：等一个连击窗口，若没有第二击再取诗（避免误触双击/三击时抢跑）
+                mainHandler.removeCallbacks(pendingShowPoetry)
+                mainHandler.postDelayed(pendingShowPoetry, TAP_INTERVAL_MS)
+            }
             tapCount == 2 -> {
-                // 等片刻确认不是第三击再开菜单，避免与"三击关闭"冲突
+                // 已确认不是单击，撤掉待触发的取诗；再等片刻确认不是第三击才开菜单
+                mainHandler.removeCallbacks(pendingShowPoetry)
                 mainHandler.removeCallbacks(pendingShowMenu)
                 mainHandler.postDelayed(pendingShowMenu, TAP_CONFIRM_MS)
             }
             tapCount >= 3 -> {
+                mainHandler.removeCallbacks(pendingShowPoetry)
                 mainHandler.removeCallbacks(pendingShowMenu)
                 Log.d(TAG, "Triple-tap: closing overlay")
                 stopSelf()
             }
         }
+    }
+
+    /**
+     * 单击取诗：仅当门控放行时执行。取文在 [ClickPoetryFetcher] 的两层超时预算内进行，
+     * 检索线命中后还要过 [ClickPoetrySummarizer] 的一次性总结（≤60 字，人工裁决
+     * 2026-10-18），命中则以气泡展示并按悬浮窗语音开关朗读。
+     *
+     * 失败档（人工裁决 2026-10-18）：随机线失败静默回退（取文侧留日志）；
+     * 检索线失败（含命中后总结失败）报错——悬浮窗没有分区语音可交还，
+     * 报错落成气泡文本，与主界面同档不同形；不静默念检索原文。
+     */
+    private fun showTapPoetry() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        // 与主界面共用同一道门控：线路选择 + 开发者选项概率（0=从不，100=每次）
+        val line = container.clickPoetryGate()
+        if (line == com.meapet.mobile.content.ClickPoetryLine.NONE) return
+        poetryJob?.cancel()
+        poetryJob = serviceScope.launch {
+            if (line == com.meapet.mobile.content.ClickPoetryLine.SEARCH) {
+                val keywords = container.settingsManager.getClickPoetrySearchKeywords()
+                val search = container.clickPoetryFetcher.fetchCrawler(keywords)
+                val outcome = if (search.ok) {
+                    container.clickPoetrySummarizer.summarize(checkNotNull(search.line))
+                } else {
+                    search
+                }
+                val text = outcome.line
+                if (text != null) {
+                    bubbleWindow?.addBubble(text)
+                    speakOverlay(text)
+                } else {
+                    bubbleWindow?.addBubble("检索线失败：${outcome.failureReason.orEmpty().take(60)}")
+                }
+            } else {
+                val text = container.clickPoetryFetcher.fetch() ?: return@launch
+                bubbleWindow?.addBubble(text)
+                speakOverlay(text)
+            }
+        }
+    }
+
+    private fun speakOverlay(text: String) {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        container.ttsManager.speak(
+            com.meapet.mobile.chat.ChatMessage(
+                role = com.meapet.mobile.chat.ChatRole.assistant,
+                content = text
+            ),
+            com.meapet.mobile.tts.TtsManager.Source.OVERLAY
+        )
     }
 
     private fun hideMenu() {
@@ -390,6 +593,38 @@ class FloatingLive2dService : Service() {
                     bubbleWindow?.addBubble("发送失败：${e.message ?: "未知错误"}")
                 }
             )
+        }
+    }
+
+    /**
+     * 双击菜单「识屏」：即时读一次当前前台屏幕，读到就并入一条消息发出、回复进气泡。
+     *
+     * 走 [com.meapet.mobile.screen.ScreenAskFlow]（与聊天页关键词同一条编排）：
+     * 路由决定是本地读字、整屏直发，还是识图模型先出描述；云端失败这一次自动落本地并提示。
+     * 读不到（黑名单 / 熄屏 / 未连接 / 聚焦窗是自家 / 空屏）给一句简短气泡——显式触发须有反馈。
+     */
+    private fun triggerScreenRecognitionFromOverlay() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        serviceScope.launch {
+            val userMessage = ChatMessage(role = ChatRole.user, content = "看看我屏幕上现在是什么，简单说说。")
+            when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
+                is ScreenAskOutcome.Replied -> {
+                    if (outcome.fellBackLocal) bubbleWindow?.addBubble("云端识图失败，这次改用本地识屏")
+                    bubbleWindow?.addBubble(outcome.assistant.content)
+                    container.ttsManager.speak(outcome.assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
+                }
+                is ScreenAskOutcome.NotRead -> bubbleWindow?.addBubble(
+                    when (outcome.read) {
+                        ScreenRead.MasterOff -> "识屏总开关还没打开"
+                        ScreenRead.Blacklisted -> "这个应用在黑名单里，不看"
+                        ScreenRead.SelfWindow -> "请先切到要看的应用，再让我识屏"
+                        ScreenRead.NotInteractive -> "屏幕熄灭时不支持识屏"
+                        ScreenRead.ServiceUnavailable -> "识屏服务未连接，去系统无障碍里启用"
+                        else -> "没读到屏幕上的文字"
+                    }
+                )
+                is ScreenAskOutcome.Failed -> bubbleWindow?.addBubble("发送失败：${outcome.error.message ?: "未知错误"}")
+            }
         }
     }
 }

@@ -68,6 +68,10 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
         setupTextures()
     }
 
+    /** 画布宽高比（w/h）；模型未加载时为 null。悬浮窗窗口与绘制都要按它走，不能写死。 */
+    val canvasAspect: Float?
+        get() = model?.let { if (it.canvasHeight > 0f) it.canvasWidth / it.canvasHeight else null }
+
     fun deleteModel() {
         delete()
     }
@@ -300,8 +304,65 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
             preLoadMotionGroup(group)
         }
 
+        // 兜底：json 没给 Idle（VTS 导出常把动作挂在目录里、json 不引用）就扫目录找
+        registerIdleFallback()
+
         motionManager.stopAllMotions()
         return true
+    }
+
+    /**
+     * Idle 兜底（用户 2026-10-30 裁：要扫目录）。
+     *
+     * 三条路，按顺序：
+     * 1. json 里已有 `Idle` 组 → 什么都不做（内置模型走这条，行为不变）；
+     * 2. 扫模型目录里**未被 json 引用**的 `*.motion3.json`，优先名字带 idle/待机/待機 的，
+     *    登记成 `Idle_0..`（VTS 导出的"待机动画/"就靠这条复活）；
+     * 3. 还是没有、但 json 有别的动作组 → 借第一组的动作当 Idle，保证"任何带动作的模型都会动"。
+     */
+    private fun registerIdleFallback() {
+        if (motions.keys.any { it.startsWith("${Live2dDefine.MotionGroup.IDLE}_") }) return
+        val ms = modelSetting ?: return
+
+        // json 已引用的动作文件（全路径），扫描时排除
+        val referenced = mutableSetOf<String>()
+        for (g in 0 until ms.motionGroupCount) {
+            val group = ms.getMotionGroupName(g)
+            for (i in 0 until ms.getMotionCount(group)) {
+                val rel = ms.getMotionFileName(group, i)
+                if (rel.isNotEmpty()) referenced += modelHomeDirectory + rel
+            }
+        }
+
+        val candidates = Live2dPal.listFiles(modelHomeDirectory)
+            .filter { it.endsWith(".motion3.json", ignoreCase = true) && it !in referenced }
+        val idleish = candidates.filter { path ->
+            val lower = path.lowercase()
+            lower.contains("idle") || path.contains("待机") || path.contains("待機")
+        }
+        val picked = (idleish.ifEmpty { candidates }).take(4)
+
+        var registered = 0
+        for ((i, path) in picked.withIndex()) {
+            val tmp = loadMotion(Live2dPal.loadFileAsBytes(path)) as? CubismMotion ?: continue
+            tmp.setEffectIds(eyeBlinkIds, lipSyncIds)
+            motions["${Live2dDefine.MotionGroup.IDLE}_$i"] = tmp
+            registered++
+            CubismFramework.coreLogFunction("[APP] Idle 兜底：扫描到动作 $path")
+        }
+        if (registered > 0) {
+            CubismFramework.coreLogFunction("[APP] Idle 兜底：登记 $registered 个扫描动作")
+            return
+        }
+
+        // 最后一条：借 json 里的第一组
+        if (ms.motionGroupCount > 0) {
+            val first = ms.getMotionGroupName(0)
+            (motions["${first}_0"] as? CubismMotion)?.let {
+                motions["${Live2dDefine.MotionGroup.IDLE}_0"] = it
+                CubismFramework.coreLogFunction("[APP] Idle 兜底：借第一组动作 $first")
+            }
+        }
     }
 
     private fun preLoadMotionGroup(group: String) {

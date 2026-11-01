@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -51,7 +53,13 @@ fun OverlayMenu(
     onClearConversation: () -> Unit = {},
     onShowMemories: () -> Unit = {},
     onToggleOverlay: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 菜单按钮的屏幕位置（引导用）。 */
+    onMenuButtonBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    /** 菜单里「设置」的位置——**屏幕坐标**（菜单在独立 Popup 窗口里，局部坐标换算不出去）。 */
+    onSettingsEntryBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    /** 菜单展开/收起（引导据此推进）。 */
+    onExpandedChange: (Boolean) -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showPopup by remember { mutableStateOf(false) }
@@ -60,6 +68,7 @@ fun OverlayMenu(
     val animProgress = remember { Animatable(0f) }
 
     LaunchedEffect(menuExpanded) {
+        onExpandedChange(menuExpanded)
         if (menuExpanded) {
             showPopup = true
             animProgress.animateTo(1f, animationSpec = tween(200))
@@ -95,7 +104,10 @@ fun OverlayMenu(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            IconButton(onClick = { menuExpanded = true }) {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier.onGloballyPositioned { onMenuButtonBounds(it.boundsInRoot()) }
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_menu_more),
                     contentDescription = "更多选项",
@@ -126,7 +138,20 @@ fun OverlayMenu(
                         shadowElevation = 8.dp
                     ) {
                         Column {
-                            MenuEntry("设置", R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }
+                            Box(Modifier.onGloballyPositioned { coords ->
+                                val topLeft = coords.localToScreen(androidx.compose.ui.geometry.Offset.Zero)
+                                onSettingsEntryBounds(
+                                    androidx.compose.ui.geometry.Rect(
+                                        offset = topLeft,
+                                        size = androidx.compose.ui.geometry.Size(
+                                            coords.size.width.toFloat(),
+                                            coords.size.height.toFloat(),
+                                        ),
+                                    )
+                                )
+                            }) {
+                                MenuEntry("设置", R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }
+                            }
                             HorizontalDivider()
                             MenuEntry("清除对话", R.drawable.ic_menu_clear) { menuExpanded = false; showClearConfirm = true }
                             HorizontalDivider()

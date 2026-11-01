@@ -3,6 +3,13 @@ package com.meapet.mobile.viewmodel
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.config.AppConfig
+import com.meapet.mobile.screen.GateDecision
+import com.meapet.mobile.screen.ForegroundState
+import com.meapet.mobile.screen.ScreenRecognitionGate
+import com.meapet.mobile.screen.ocr.PpOcrModelManager
+import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.screen.vision.SmolVlmModelManager
+import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
@@ -29,7 +36,7 @@ import org.mockito.kotlin.whenever
 /**
  * [SettingsViewModel] 交互测试。
  *
- * 静态依赖（PrivacyConsentManager / AppInfo）经 [FakeSettingsViewModel]
+ * 静态依赖（AppInfo）经 [FakeSettingsViewModel]
  * 覆写的 protected 方法隔离（避免单测触碰 DataStore / PackageManager）；
  * `application` mock 为 [MeaPetApplication]，让 `MeaPetApplication.from` 真实执行，
  * `container` 经 doReturn 注入。验证「值有变化才落盘」与输入校验逻辑。
@@ -39,9 +46,8 @@ class SettingsViewModelTest {
 
     /** 屏蔽静态依赖的测试替身。 */
     private class FakeSettingsViewModel(application: MeaPetApplication) : SettingsViewModel(application) {
-        override fun privacyAgreedFlow() = MutableStateFlow(false)
-        override fun isPrivacyAgreed() = false
         override fun readAppVersion() = "1.0.0"
+        override fun isScreenRecognitionServiceEnabled() = false
     }
 
     private val dispatcher: TestDispatcher = StandardTestDispatcher()
@@ -50,6 +56,9 @@ class SettingsViewModelTest {
     private lateinit var container: AppContainer
     private lateinit var settingsManager: SettingsManager
     private lateinit var ttsModelManager: TtsModelManager
+    private lateinit var ppOcrModelManager: PpOcrModelManager
+    private lateinit var smolVlmModelManager: SmolVlmModelManager
+    private lateinit var screenRecognitionGate: ScreenRecognitionGate
 
     @Before
     fun setUp() {
@@ -58,11 +67,17 @@ class SettingsViewModelTest {
         container = mock()
         settingsManager = mock()
         ttsModelManager = mock()
+        ppOcrModelManager = mock()
+        smolVlmModelManager = mock()
+        screenRecognitionGate = mock()
 
         // container 经 doReturn 注入（by lazy 属性）
         Mockito.doReturn(container).`when`(application).container
         Mockito.doReturn(settingsManager).`when`(container).settingsManager
         Mockito.doReturn(ttsModelManager).`when`(container).ttsModelManager
+        Mockito.doReturn(ppOcrModelManager).`when`(container).ppOcrModelManager
+        Mockito.doReturn(smolVlmModelManager).`when`(container).smolVlmModelManager
+        Mockito.doReturn(screenRecognitionGate).`when`(container).screenRecognitionGate
         Mockito.doReturn(AppConfig.DEFAULT).`when`(container).config
 
         // 设置 getter（initialState 同步读取）
@@ -80,11 +95,35 @@ class SettingsViewModelTest {
         whenever(settingsManager.getTtsLengthScale()).thenReturn(1.0)
         whenever(settingsManager.getChatBubbleAlpha()).thenReturn(1.0)
         whenever(settingsManager.isAutoUpdateCheckEnabled()).thenReturn(true)
+        whenever(settingsManager.isClickPoetryEnabled()).thenReturn(false)
+        whenever(settingsManager.isClickPoetryPrivacyAcked()).thenReturn(false)
+        whenever(settingsManager.isClickPoetrySearchEnabled()).thenReturn(false)
+        whenever(settingsManager.isClickPoetrySearchPrivacyAcked()).thenReturn(false)
+        whenever(settingsManager.getClickPoetrySearchKeywordsRaw()).thenReturn("静夜思")
+        whenever(settingsManager.getClickPoetrySearchProbability()).thenReturn(100)
+        whenever(settingsManager.isDeveloperModeEnabled()).thenReturn(false)
+        whenever(settingsManager.getClickPoetryProbability()).thenReturn(100)
         whenever(settingsManager.getWallpaperPath()).thenReturn("")
         whenever(settingsManager.getWallpaperBlur()).thenReturn(0.0)
+        whenever(settingsManager.getPetForm()).thenReturn("")
+        whenever(settingsManager.getPetTextureMaxEdge()).thenReturn(2048)
+        whenever(settingsManager.isScreenOcrEnabled()).thenReturn(false)
+        whenever(settingsManager.isScreenVisionEnabled()).thenReturn(false)
+        whenever(settingsManager.isScreenVisionChatModel()).thenReturn(false)
+        whenever(settingsManager.getScreenVisionModel()).thenReturn("")
+        whenever(settingsManager.getScreenVisionFailCount()).thenReturn(0)
+        whenever(settingsManager.isScreenLocalVisionEnabled()).thenReturn(false)
+        whenever(settingsManager.isScreenVisionTwoModel()).thenReturn(false)
+        whenever(settingsManager.isScreenAutoTriggerEnabled()).thenReturn(false)
 
         // TTS 模型管理器（state 流）
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))
+        // OCR 模型管理器（state 流）+ 识屏闸前台快照流（initialState 与 init 订阅同步读取）
+        whenever(ppOcrModelManager.state).thenReturn(MutableStateFlow(PpOcrModelState.NotImported))
+        whenever(smolVlmModelManager.state).thenReturn(MutableStateFlow<SmolVlmModelState>(SmolVlmModelState.NotImported))
+        whenever(screenRecognitionGate.state).thenReturn(
+            MutableStateFlow(ForegroundState(packageName = null, decision = GateDecision.NO_PACKAGE))
+        )
 
         // 全部设置 Flow（init 订阅）
         whenever(settingsManager.apiKeyFlow).thenReturn(MutableStateFlow(""))
@@ -104,8 +143,33 @@ class SettingsViewModelTest {
         whenever(settingsManager.ttsLengthScaleFlow).thenReturn(MutableStateFlow(1.0))
         whenever(settingsManager.chatBubbleAlphaFlow).thenReturn(MutableStateFlow(1.0))
         whenever(settingsManager.enableAutoUpdateCheckFlow).thenReturn(MutableStateFlow(true))
+        whenever(settingsManager.enableClickPoetryFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.clickPoetryPrivacyAckedFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.enableClickPoetrySearchFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.clickPoetrySearchPrivacyAckedFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.clickPoetrySearchKeywordsFlow).thenReturn(MutableStateFlow("静夜思"))
+        whenever(settingsManager.clickPoetrySearchProbabilityFlow).thenReturn(MutableStateFlow(100))
+        whenever(settingsManager.developerModeEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.clickPoetryProbabilityFlow).thenReturn(MutableStateFlow(100))
         whenever(settingsManager.wallpaperPathFlow).thenReturn(MutableStateFlow(""))
         whenever(settingsManager.wallpaperBlurFlow).thenReturn(MutableStateFlow(0.0))
+        whenever(settingsManager.petFormFlow).thenReturn(MutableStateFlow(""))
+        whenever(settingsManager.petTextureMaxEdgeFlow).thenReturn(MutableStateFlow(2048))
+        whenever(settingsManager.screenOcrEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenVisionEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenVisionChatModelFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenVisionModelFlow).thenReturn(MutableStateFlow(""))
+        whenever(settingsManager.screenVisionFailCountFlow).thenReturn(MutableStateFlow(0))
+        whenever(settingsManager.screenLocalVisionEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenVisionTwoModelFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenAutoTriggerEnabledFlow).thenReturn(MutableStateFlow(false))
+
+        // 识屏设置流（init 订阅）
+        whenever(settingsManager.screenRecognitionEnabledFlow).thenReturn(MutableStateFlow(false))
+        whenever(settingsManager.screenRecognitionIntervalSecFlow).thenReturn(MutableStateFlow(0))
+        whenever(settingsManager.screenRecognitionJitterSecFlow).thenReturn(MutableStateFlow(0))
+        whenever(settingsManager.screenRecognitionBlacklistFlow).thenReturn(MutableStateFlow(emptySet()))
+        whenever(settingsManager.screenRecognitionBlacklistLabelsFlow).thenReturn(MutableStateFlow(emptyMap()))
     }
 
     @After
@@ -141,5 +205,38 @@ class SettingsViewModelTest {
         vm.fetchModels("key", "")
 
         assertEquals("请先填写 API 地址", vm.state.value.modelsError)
+    }
+
+    /**
+     * 备份恢复绕过设置页直接换掉整个形象目录，那份列表靠 [com.meapet.mobile.live2d.PetFormsRevision]
+     * 递增号重扫。这里只让目录变化、不走设置页的导入/删除，断言拨号之前列表不动、拨号之后跟上。
+     */
+    @Test
+    fun `形象目录被外部改动后拨递增号则列表重扫`() = runTest(dispatcher.scheduler) {
+        val filesRoot = java.nio.file.Files.createTempDirectory("mea-pet-forms").toFile()
+        try {
+            Mockito.doReturn(filesRoot).`when`(application).filesDir
+            val petRoot = java.io.File(filesRoot, "pet")
+            fun seed(id: String, type: String) {
+                val dir = java.io.File(petRoot, id).apply { mkdirs() }
+                java.io.File(dir, "meta.json").writeText("""{"name":"$id","type":"$type"}""")
+            }
+            seed("png-1", "png")
+
+            val vm = FakeSettingsViewModel(application)
+            dispatcher.scheduler.advanceUntilIdle()
+            val ids = { vm.state.value.petForms.map { it.id }.toSet() }
+            assertEquals(setOf("png-1"), ids())
+
+            seed("live2d-2", "live2d")
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals("目录自己变了没人拨号，列表就该还是旧的", setOf("png-1"), ids())
+
+            com.meapet.mobile.live2d.PetFormsRevision.bump()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals(setOf("png-1", "live2d-2"), ids())
+        } finally {
+            filesRoot.deleteRecursively()
+        }
     }
 }

@@ -8,9 +8,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- 友盟+ 统计 SDK 所需权限（umeng.enabled=false 的无 SDK 构建时无害，保留） -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-
     <!-- Required for floating overlay window -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -19,11 +16,24 @@
     <!-- API 33+ 前台服务通知需要运行时通知权限 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+        识屏黑名单页要列出「已安装的可启动应用」供用户逐个排除。Android 11+ 包可见性
+        限制下，仅声明 MAIN/LAUNCHER 意图即可让 queryIntentActivities 返回启动器应用，
+        不需要 QUERY_ALL_PACKAGES 这种宽权限。
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <!-- 系统自动备份整条关闭（云备份与设备迁移都不参与）：设置里存着 API Key，
+         对话与记忆是个人内容，默认通道兜不住。换机走设置里的「数据与备份」——
+         用户自定口令、AES-256 加密的导出包，明确知情才离开这台机器。 -->
     <application
         android:name=".app.MeaPetApplication"
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -52,6 +62,21 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live2D pet overlay window" />
+        </service>
+
+        <!-- 识屏前台检测无障碍服务（片 1 底座）：仅收窗口状态事件拿前台包名，供黑名单闸用。
+             exported=true 是系统绑定无障碍服务的前提，须同时受 BIND_ACCESSIBILITY_SERVICE 保护。 -->
+        <service
+            android:name=".screen.ScreenRecognitionService"
+            android:exported="true"
+            android:label="@string/screen_rec_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_screen_recognition" />
         </service>
 
         <!-- 日志导出分享（FileProvider，授权读取 cache 下的 .log） -->

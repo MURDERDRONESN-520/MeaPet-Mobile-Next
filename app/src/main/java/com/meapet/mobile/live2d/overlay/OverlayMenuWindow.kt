@@ -32,6 +32,7 @@ import kotlin.math.roundToInt
  * @param isLocked 当前是否处于锁定态（用于切换菜单项图标与文案）
  * @param onToggleLock 点击锁定/解锁项回调（切换锁定态）
  * @param onOpenAlpha 点击透明度项回调（打开透明度调节面板）
+ * @param onTriggerScreenRecognition 点击「识屏」项回调（即时读取当前屏幕文字并回应）
  */
 @SuppressLint("ViewConstructor")
 class OverlayMenuWindow(
@@ -41,6 +42,7 @@ class OverlayMenuWindow(
     private val isLocked: () -> Boolean,
     private val onToggleLock: () -> Unit,
     private val onOpenAlpha: () -> Unit,
+    private val onTriggerScreenRecognition: () -> Unit,
 ) {
     companion object {
         private const val TAG = "OverlayMenuWindow"
@@ -62,6 +64,7 @@ class OverlayMenuWindow(
         private const val LOCKED_LABEL = "解锁"
         private const val UNLOCKED_LABEL = "锁定"
         private const val ALPHA_LABEL = "透明度"
+        private const val SCREEN_RECOGNITION_LABEL = "识屏"
     }
 
     private val ctx: Context = context
@@ -150,6 +153,11 @@ class OverlayMenuWindow(
             addView(menuItemRow(R.drawable.ic_settings_opacity, ALPHA_LABEL) {
                 hide()
                 onOpenAlpha()
+            })
+            // 识屏：关掉菜单，即时读取当前前台屏幕文字并让桌宠回应
+            addView(menuItemRow(R.drawable.ic_settings_screen, SCREEN_RECOGNITION_LABEL) {
+                hide()
+                onTriggerScreenRecognition()
             })
         }
         // WRAP_CONTENT 首次布局完才有实测宽高，统一在布局变化时重新定位

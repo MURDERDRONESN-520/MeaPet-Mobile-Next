@@ -21,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -48,7 +50,11 @@ fun ChatInputBar(
     isLoading: Boolean = false,
     placeholder: String = "给 Mea 发个消息...",
     enabled: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 输入框在 root 坐标系里的位置（引导遮罩用）。 */
+    onInputBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    /** 发送按钮在 root 坐标系里的位置（引导遮罩用）。 */
+    onSendBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     Surface(
         modifier = modifier
@@ -73,7 +79,9 @@ fun ChatInputBar(
             BasicTextField(
                 value = inputText,
                 onValueChange = { if (!isLoading) onInputChange(it) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .onGloballyPositioned { onInputBounds(it.boundsInRoot()) },
                 enabled = enabled,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -115,6 +123,7 @@ fun ChatInputBar(
             } else {
                 IconButton(
                     onClick = onSend,
+                    modifier = Modifier.onGloballyPositioned { onSendBounds(it.boundsInRoot()) },
                     enabled = enabled && inputText.isNotBlank(),
                     colors = IconButtonDefaults.iconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primary,

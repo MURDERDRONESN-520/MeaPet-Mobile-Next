@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    识屏服务的无障碍配置（片 2a 文本通道直读 + 片 2b 图像通道取帧）。
+
+    - 监听 typeWindowStateChanged——窗口状态事件自带前台包名，供黑名单闸判定当前前台；
+    - canRetrieveWindowContent=true（片 2a 起）——文本通道要 getRootInActiveWindow() 读
+      节点文字。这是隐私面的实质翻转：从片 1「只检测包名、不读内容」到「能读窗口内容」。
+      真正读不读仍由总开关 + 黑名单闸 + 熄屏闸在运行期裁，配置放开 ≠ 每次都读；
+    - canTakeScreenshot=true（片 2b 起）——图像通道要 takeScreenshot() 截当前屏幕像素，
+      交端侧 PP-OCRv4 识字。这是第二级隐私面翻转：从「只读节点文字」到「能截全屏像素」。
+      缺它调用直接 SecurityException，故配置必须申请；但采集面再宽，运行期仍受双闸收口：
+      取帧只在「图像通道（OCR）」子开关开、且文本通道读空时发起（默认关，见设置页）；
+      总开关关 / 黑名单 App 前台 / 熄屏一律不截帧；截图不上传、OCR 仅在本地，结果只进本地会话。
+      takeScreenshot 是 API 30 引入，低版本运行期直接跳过取帧（minSdk=26）。
+    - flagReportViewIds（片 3 真机回填）——不开则 AccessibilityNodeInfo.getViewIdResourceName()
+      对所有节点一律返回 null（平台级行为、非厂商特有），白名单 resource-id 判据会永远 ids=0、
+      退灰带。真机读数：同一 B站评论区，uiautomator dump 84 个 resource-id，本服务遍历 116 节点
+      得 ids=0、而 texts/descs 正常——即此缺省所致。它只影响「节点自报的控件 id」，
+      不扩内容面（可读内容仍由 canRetrieveWindowContent 决定）。
+    - flagIncludeNotImportantViews（片 3 真机回填第二处）——默认剪枝会剔除标了「对无障碍不重要」
+      的节点，通用容器布局（SwipeRefreshLayout / FrameLayout 包裹层）整片不见：真机同一页
+      uiautomator 139 节点 / 76 id，本服务只 109 / 52，白名单 5 条判据只剩 `cmt3_recycler` 命中
+      （hit=1 < minHit=2 → 退灰带）。开它后采集面与取证工具（uiautomator）一致，
+      「用 dump 取证、按 dump 写判据」这条流程才成立。不扩窗口面：仍只是聚焦窗那一棵树的节点。
+    - 不设 packageNames——留空即监听所有前台，黑名单要能在被排除 App 到前台时收到事件
+      （收到 ≠ 读取，是否读只由总开关 + 黑名单闸裁）。
+    不伪装 isAccessibilityTool（本节点不含该属性）。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:description="@string/screen_rec_accessibility_description"
+    android:notificationTimeout="100"
+    android:summary="@string/screen_rec_accessibility_summary" />

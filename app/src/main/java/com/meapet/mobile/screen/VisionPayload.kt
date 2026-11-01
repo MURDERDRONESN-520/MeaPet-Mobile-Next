@@ -1,0 +1,74 @@
+package com.meapet.mobile.screen
+
+import android.graphics.Bitmap
+import android.util.Log
+import java.io.ByteArrayOutputStream
+import java.util.Base64
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * 整屏帧 → `data:` URL（片 6′ 云端视觉分支）。
+ *
+ * 只做编码，不碰网络与隐私判定：能不能取帧、要不要发，全由
+ * [ScreenRecognitionController.readScreenVision] 在这之前裁。
+ *
+ * 体积策略：整屏原图（720×1600 级）按长边 [MAX_EDGE] 降采样、JPEG 质量 [QUALITY]；
+ * 若 base64 前的字节仍超 [MAX_BYTES]，退到 [FALLBACK_MAX_EDGE]／[FALLBACK_QUALITY] 再编一次。
+ * 目的是把请求体压在可接受范围内——整屏高分辨率既贵又慢，而识屏只要求"看得清布局与文字"。
+ *
+ * `java.util.Base64`（API 26+，与 minSdk 一致）而非 `android.util.Base64`：后者在 JVM 单测里是空桩。
+ */
+object VisionPayload {
+
+    private const val TAG = "VisionPayload"
+
+    const val MIME_JPEG = "image/jpeg"
+
+    const val MAX_EDGE = 1024
+    const val QUALITY = 80
+    const val MAX_BYTES = 1_200_000
+    const val FALLBACK_MAX_EDGE = 768
+    const val FALLBACK_QUALITY = 60
+
+    /** 拼 `data:<mime>;base64,<payload>`。纯函数，便于单测。 */
+    fun dataUrl(mime: String, base64: String): String = "data:$mime;base64,$base64"
+
+    /** 整帧编码成可直接塞进 `image_url.url` 的 data URL。位图由调用方持有与回收。 */
+    fun encodeJpegDataUrl(
+        bitmap: Bitmap,
+        maxEdge: Int = MAX_EDGE,
+        quality: Int = QUALITY,
+    ): String {
+        var bytes = compress(bitmap, maxEdge, quality)
+        if (bytes.size > MAX_BYTES) {
+            Log.i(TAG, "整屏编码 ${bytes.size}B 超限，降级重编")
+            bytes = compress(bitmap, FALLBACK_MAX_EDGE, FALLBACK_QUALITY)
+        }
+        return dataUrl(MIME_JPEG, Base64.getEncoder().encodeToString(bytes))
+    }
+
+    private fun compress(bitmap: Bitmap, maxEdge: Int, quality: Int): ByteArray {
+        val scaled = scaleToMaxEdge(bitmap, maxEdge)
+        return try {
+            ByteArrayOutputStream().use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                out.toByteArray()
+            }
+        } finally {
+            if (scaled !== bitmap) scaled.recycle()
+        }
+    }
+
+    /** 长边超过 [maxEdge] 时等比缩小；否则原样返回（调用方据 `!==` 判断要不要回收）。 */
+    internal fun scaleToMaxEdge(bitmap: Bitmap, maxEdge: Int): Bitmap {
+        val longest = max(bitmap.width, bitmap.height)
+        if (longest <= maxEdge) return bitmap
+        val ratio = maxEdge.toFloat() / longest
+        val w = (bitmap.width * ratio).roundToInt().coerceAtLeast(1)
+        val h = (bitmap.height * ratio).roundToInt().coerceAtLeast(1)
+        return runCatching { Bitmap.createScaledBitmap(bitmap, w, h, true) }
+            .onFailure { Log.w(TAG, "降采样失败，改用原图", it) }
+            .getOrDefault(bitmap)
+    }
+}

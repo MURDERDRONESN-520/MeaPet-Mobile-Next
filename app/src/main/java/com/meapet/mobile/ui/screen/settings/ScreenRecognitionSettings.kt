@@ -1,0 +1,717 @@
+package com.meapet.mobile.ui.screen.settings
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.meapet.mobile.screen.InstalledApp
+import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
+import com.meapet.mobile.screen.vision.SmolVlmModelState
+import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.ui.onboarding.TourStep
+import com.meapet.mobile.viewmodel.SettingsUiState
+import com.meapet.mobile.viewmodel.SettingsViewModel
+
+// ═══════════════════════════════════════════════════
+//  识屏：总开关 + 无障碍状态 + 周期参数入口 + 黑名单页入口
+// ═══════════════════════════════════════════════════
+
+/**
+ * 识屏设置页（单开的一级页，裁单 16「单开识屏页」）。
+ *
+ * 承载三件事：**总开关**（默认关，隐私面唯一入口）、**前台检测服务的启用状态与跳转**、
+ * **周期自动档的参数入口**（间隔 x / 抖动 P；真正的周期触发在片 7 落地）。
+ * 第三级「黑名单页」从这里进——没有它，闸就是空的。
+ */
+@Composable
+internal fun ScreenRecognitionSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    local: SettingsLocalState,
+    darkTheme: Boolean,
+    onOpenBlacklist: () -> Unit
+) {
+    val context = LocalContext.current
+
+    // 从系统无障碍设置返回时刷新服务启用态（前台检测能不能真跑起来取决于它）。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshScreenRecognitionServiceEnabled()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    SectionTitle("识屏")
+    TourHole(TourStep.SCREEN_MASTER) {
+        SettingsSwitchRow(
+            label = "识屏总开关",
+            description = screenMasterNotice(state.screenRecEnabled),
+            checked = state.screenRecEnabled,
+            darkTheme = darkTheme,
+            onCheckedChange = { viewModel.updateScreenRecognitionEnabled(it) }
+        )
+    }
+
+    // 前台检测（无障碍）服务状态：只报数 + 给跳转，不代为开关（须用户去系统设置手动启用）。
+    Spacer(Modifier.height(8.dp))
+    TourHole(TourStep.SCREEN_SERVICE) {
+        ServiceStatusCard(
+            enabled = state.screenRecServiceEnabled,
+            onOpenAccessibilitySettings = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+        )
+    }
+
+    // 图像通道（OCR）——第二级隐私面：截屏像素 + 端侧识字，独立子开关、默认关。
+    Spacer(Modifier.height(12.dp))
+    SectionTitle("图像通道（OCR）")
+    TourHole(TourStep.SCREEN_OCR) {
+        Column {
+            OcrModelCard(state, viewModel)
+            Spacer(Modifier.height(8.dp))
+            val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+            val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
+            SettingsSwitchRow(
+                label = "启用图像通道（截取屏幕像素）",
+                description = when {
+                    !ocrApiSupported -> "需 Android 11 及以上"
+                    !ocrModelReady -> "需先从本地导入 OCR 模型"
+                    state.screenOcrEnabled -> "已开启：文字读空时截取屏幕像素，仅在本地识字、不上传"
+                    else -> "关闭中：只读窗口文字，绝不截屏"
+                },
+                checked = state.screenOcrEnabled && ocrApiSupported && ocrModelReady,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateScreenOcrEnabled(it) },
+                enabled = ocrApiSupported && ocrModelReady
+            )
+        }
+    }
+
+    // ── 云端视觉（片 6′）：整屏画面交给模型看 ──
+    // 这是第三级隐私面：与 OCR 的「本地识字」不同，像素**离开设备**，故独立 opt-in、默认关。
+    Spacer(Modifier.height(12.dp))
+    // 洞框住**整节**：下面那几栏要等这一档拨开才出现，只框开关那一行的话，
+    // 用户拨完之后新露出来的东西还在框外（2026-10-30 真机反馈）。
+    TourHole(TourStep.SCREEN_CLOUD) {
+        Column {
+            SectionTitle("云端视觉（整屏直发）")
+            SettingsSwitchRow(
+                label = "启用识图",
+                description = if (state.screenVisionEnabled)
+                    "已开启：触发识屏时把整屏画面发送到你配置的 API（仅主动触发时）"
+                else
+                    "关闭中：截图像素不离开设备",
+                checked = state.screenVisionEnabled,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
+            )
+            if (state.screenVisionEnabled) {
+                Spacer(Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    label = "聊天模型支持识图",
+                    description = "由「检测识图能力」自动判定；开启时整屏直发主模型，下面的识图模型档不可用",
+                    checked = state.screenVisionChatModel,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    label = "用单独的识图模型",
+                    description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
+                    checked = state.screenVisionTwoModel,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
+                    enabled = !state.screenVisionChatModel
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = local.visionModel,
+                    onValueChange = { local.visionModel = it },
+                    label = { Text("云端识图模型") },
+                    placeholder = { Text("如 qwen-vl-max；留空则不走两模型支") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
+                    singleLine = true,
+                    enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { viewModel.startVisionProbe() },
+                    enabled = !state.visionProbeRunning,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (state.visionProbeRunning) "检测中…" else "检测识图能力")
+                }
+                state.visionProbeMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
+                    Text(
+                        text = "云端识图已连续失败 ${state.screenVisionFailCount} 次，已回退本地识屏。" +
+                            "修改配置或重新检测可恢复。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    // ── 本地识图（片 6）：端侧 SmolVLM2 给画面补一句描述 ──
+    Spacer(Modifier.height(12.dp))
+    SectionTitle("本地识图（端侧）")
+    SmolVlmModelCard(state, viewModel)
+    Spacer(Modifier.height(8.dp))
+    val visionModelReady = state.smolVlmModelState is SmolVlmModelState.Ready
+    SettingsSwitchRow(
+        label = "启用本地识图",
+        description = when {
+            !visionModelReady -> "需先从本地导入识图模型"
+            state.screenLocalVisionEnabled -> "已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）"
+            else -> "关闭中：只读文字，不看画面"
+        },
+        checked = state.screenLocalVisionEnabled && visionModelReady,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateScreenLocalVisionEnabled(it) },
+        enabled = visionModelReady
+    )
+
+    // 周期自动档（片 7）：独立开关 + 节奏参数。
+    Spacer(Modifier.height(12.dp))
+    SectionTitle("周期自动档")
+    TourHole(TourStep.SCREEN_AUTO) {
+        SettingsSwitchRow(
+            label = "让它自己主动看一眼",
+            description = if (state.screenAutoTriggerEnabled)
+                "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
+            else
+                "关闭中：只有你让它看的时候才看",
+            checked = state.screenAutoTriggerEnabled,
+            darkTheme = darkTheme,
+            onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
+        )
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
+    )
+    Spacer(Modifier.height(6.dp))
+    val interval = state.screenRecIntervalSec.toFloat().coerceIn(SCREEN_REC_INTERVAL_RANGE)
+    var intervalDraft by remember(state.screenRecIntervalSec) { mutableStateOf(interval) }
+    Text(
+        text = "间隔 x：约 ${intervalDraft.toInt()} 秒",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Slider(
+        value = intervalDraft,
+        onValueChange = { intervalDraft = it },
+        onValueChangeFinished = { viewModel.updateScreenRecognitionIntervalSec(intervalDraft.toInt()) },
+        valueRange = SCREEN_REC_INTERVAL_RANGE,
+        steps = SCREEN_REC_INTERVAL_STEPS,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+    )
+    val jitter = state.screenRecJitterSec.toFloat().coerceIn(SCREEN_REC_JITTER_RANGE)
+    var jitterDraft by remember(state.screenRecJitterSec) { mutableStateOf(jitter) }
+    Text(
+        text = "随机偏移 P：± ${jitterDraft.toInt()} 秒",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Slider(
+        value = jitterDraft,
+        onValueChange = { jitterDraft = it },
+        onValueChangeFinished = { viewModel.updateScreenRecognitionJitterSec(jitterDraft.toInt()) },
+        valueRange = SCREEN_REC_JITTER_RANGE,
+        steps = SCREEN_REC_JITTER_STEPS,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+    )
+
+    // 进第三级黑名单页
+    Spacer(Modifier.height(12.dp))
+    TourHole(TourStep.SCREEN_BLACKLIST) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBlacklist),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("黑名单", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = if (state.screenRecBlacklist.isEmpty()) "未排除任何应用（默认可读）"
+                        else "已排除 ${state.screenRecBlacklist.size} 个应用（绝不读取）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 本地识图模型卡（SmolVLM2 三件套 + 词表，约 262MB）。
+ * 与 OCR 卡同形：**只有本地导入**一条路，不下载、不打进 APK。
+ */
+@Composable
+private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val pickZip = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importSmolVlmModelZip(it) }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            when (val st = state.smolVlmModelState) {
+                is SmolVlmModelState.Ready -> {
+                    Text("识图模型已导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "端侧看图模型就绪；画面只在本机推理、不上传",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { viewModel.deleteSmolVlmModel() }) { Text("删除模型") }
+                }
+                is SmolVlmModelState.Importing -> {
+                    Text("正在导入识图模型…", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "三件套约 262MB，解压需要一点时间",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+                is SmolVlmModelState.Error -> {
+                    Text("导入失败", style = MaterialTheme.typography.bodyLarge)
+                    Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    ) { Text("重新导入") }
+                }
+                is SmolVlmModelState.NotImported -> {
+                    Text("识图模型未导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "端侧看图需 SmolVLM2-256M（视觉编码器/解码器/词嵌入/词表，约 262MB）。从本地 zip 导入，不下载。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    ) { Text("从本地导入") }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 识屏总开关那一行的说明。**开启后的后果写在关闭态这一支**——告知要落在拨开关之前，
+ * 不是拨完之后（用户 2026-10-30 裁：「文案已经承担了弹窗的功能，不应该强行分割」）。
+ */
+internal fun screenMasterNotice(enabled: Boolean): String = if (enabled)
+    "已开启：除黑名单外默认可读"
+else
+    "关闭中：桌宠不读取任何屏幕内容；打开后，除黑名单里的应用外，前台应用默认可读"
+
+/**
+ * 无障碍未授权时的指引，含 Android 13+「受限设置」那一步——非商店安装的包默认被这道闸挡住，
+ * 不提它，照着走的人在系统无障碍页里根本找不到本服务（裁单 25：这一步要写在引导里）。
+ */
+internal fun accessibilityEnableNotice(): String =
+    "识屏需要无障碍服务在场才能知道当前在哪个应用。去系统设置里启用「梅尔识屏 · 前台检测」。\n" +
+        "找不到这一项？不是从应用商店装的包（adb 装的、文件管理器点开装的都算）在 Android 13 及以上默认被「受限设置」挡住：" +
+        "先在无障碍页里允许本应用的受限设置（一般在右上角菜单里，或长按应用名），这个开关才会出现。"
+
+/** 前台检测服务状态卡：显示是否已启用 + 「去系统设置」跳转。 */
+@Composable
+private fun ServiceStatusCard(enabled: Boolean, onOpenAccessibilitySettings: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = if (enabled) "前台检测：已启用" else "前台检测：未启用",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = if (enabled)
+                    "无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）"
+                else
+                    accessibilityEnableNotice(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            if (!enabled) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("去系统设置启用")
+                }
+            }
+        }
+    }
+}
+
+/**
+ * OCR 模型导入状态卡（图像通道 PP-OCRv4）。
+ *
+ * 与语音模型卡同形，但**只有本地导入**一条路（不做下载、不打进 APK）：det/rec/dict 三件
+ * 由用户从本地 zip 导入。状态机 [PpOcrModelState]：未导入 / 导入中 / 已导入 / 错误。
+ */
+@Composable
+private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val pickZip = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importPpOcrModelZip(it) }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            when (val st = state.ppOcrModelState) {
+                is PpOcrModelState.Ready -> {
+                    Text("OCR 模型已导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "端侧识字模型就绪；截图仅在本地识别、不上传",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { viewModel.deletePpOcrModel() }) {
+                        Text("删除模型")
+                    }
+                }
+                is PpOcrModelState.Importing -> {
+                    Text("正在导入 OCR 模型…", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "正在解压资源包，请稍候",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+                is PpOcrModelState.Error -> {
+                    Text("导入失败", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        st.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    ) { Text("重新导入") }
+                }
+                is PpOcrModelState.NotImported -> {
+                    Text("OCR 模型未导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "端侧识字需 PP-OCRv4 模型（检测+识别+字典，约 15MB）。从本地 zip 导入，不下载、不打进应用。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    ) { Text("从本地导入") }
+                }
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════
+//  黑名单：第三级页——已安装应用清单，反向勾选（勾选=可读，取消=排除）
+// ═══════════════════════════════════════════════════
+
+/**
+ * 识屏黑名单页（第三级页，裁单：出厂为空、用户手动加）。
+ *
+ * **反向勾选**：每个可启动应用默认勾选＝可读；取消勾选＝加入黑名单（绝对不看）。
+ * 这样"出厂为空"＝全部保持勾选，与「除黑名单外默认可读」的隐私现值一致。
+ * 本应用自身不列进来（不该把自己排除）。
+ */
+@Composable
+internal fun ScreenBlacklistPage(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel
+) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { viewModel.loadLaunchableApps() }
+    val apps by viewModel.launchableApps.collectAsState()
+    val loaded by viewModel.launchableAppsLoaded.collectAsState()
+    val blacklist = state.screenRecBlacklist
+    // 本应用自身不列进来（不该把自己排除）
+    val visible = apps.filterNot { it.isSelf }
+    // 可读列表只列未排除项；已排除的交给上方「已排除」一节管理，避免重复。
+    val readableApps = visible.filterNot { it.packageName in blacklist }
+    // 名字解析优先级：当前枚举到的 → 持久化 label 缓存 → 包名兜底
+    val labelOf: (String) -> String = { pkg ->
+        apps.find { it.packageName == pkg }?.label ?: state.screenRecBlacklistLabels[pkg] ?: pkg
+    }
+
+    Text(
+        text = "下面是可读取的应用：把开关关掉＝排除进黑名单（桌宠对它绝不读取）。" +
+            "已排除的应用列在上方「已排除」一节，可随时移除。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+        modifier = Modifier.padding(vertical = 8.dp)
+    )
+
+    // 已排除区——由持久化黑名单驱动，枚举失败也照常显示、可撤销
+    if (blacklist.isNotEmpty()) {
+        ExcludedSection(
+            blacklist = blacklist,
+            labelOf = labelOf,
+            onRemove = { pkg, label -> viewModel.setAppExcluded(pkg, label, excluded = false) }
+        )
+    }
+
+    when {
+        // 还没枚举完：转圈占位
+        !loaded -> Text(
+            text = "加载中…",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+
+        // 枚举跑完却拿不到列表：多半是 ROM（如 MIUI）未授予「查看应用列表」权限，
+        // 给引导 + 重试 + 跳转，而不是无限转圈。
+        visible.isEmpty() -> BlacklistEmptyState(
+            onRetry = { viewModel.loadLaunchableApps() },
+            onOpenAppSettings = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", context.packageName, null))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+        )
+
+        // 正常：铺可读列表（外层已 verticalScroll，不能再套 LazyColumn，无限高会炸测量）
+        else -> Column(Modifier.fillMaxWidth()) {
+            readableApps.forEach { app ->
+                BlacklistRow(
+                    app = app,
+                    readable = true,
+                    onReadableChange = { readable ->
+                        if (!readable) viewModel.setAppExcluded(app.packageName, app.label, excluded = true)
+                    }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** 拿不到应用列表时的引导态：说明 + 「去权限设置」+「重新加载」。 */
+@Composable
+private fun BlacklistEmptyState(onRetry: () -> Unit, onOpenAppSettings: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = "没取到可启动应用列表",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "部分系统（如 MIUI）需先给本应用授予「查看应用列表」权限，才能读到已安装的应用。" +
+                    "去应用信息页 → 权限管理 开启后，回来点「重新加载」。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
+                Text("去应用权限设置")
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                Text("重新加载")
+            }
+        }
+    }
+}
+
+/** 已排除区：由持久化黑名单驱动，枚举失败也照常显示；每行一个「移除」。 */
+@Composable
+private fun ExcludedSection(
+    blacklist: Set<String>,
+    labelOf: (String) -> String,
+    onRemove: (packageName: String, label: String) -> Unit
+) {
+    SectionTitle("已排除（${blacklist.size}）")
+    Column(Modifier.fillMaxWidth()) {
+        blacklist.sorted().forEach { pkg ->
+            val label = labelOf(pkg)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = pkg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                TextButton(onClick = { onRemove(pkg, label) }) {
+                    Text("移除")
+                }
+            }
+        }
+    }
+}
+
+/** 黑名单页的一行：图标 + 名称 + 包名 + 「识别」开关（开=可读、关=排除）。 */
+@Composable
+private fun BlacklistRow(
+    app: InstalledApp,
+    readable: Boolean,
+    onReadableChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onReadableChange(!readable) }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppIcon(app)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = app.label,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = app.packageName,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Switch(
+            checked = readable,
+            onCheckedChange = onReadableChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.background,
+                uncheckedTrackColor = MaterialTheme.colorScheme.background,
+            )
+        )
+    }
+}
+
+/** 应用图标位：以显示名首字做占位块（不为上百个应用长期持有 Drawable）。 */
+@Composable
+private fun AppIcon(app: InstalledApp) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.size(40.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = app.label.take(1),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

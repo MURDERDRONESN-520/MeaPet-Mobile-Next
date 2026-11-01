@@ -1,0 +1,18 @@
+[
+  {
+    "pkg": "tv.danmaku.bili",
+    "formKey": "comment",
+    "matchIds": [
+      "cmt3_recycler",
+      "cmt3_swipe_refresh",
+      "comment_main",
+      "comment_container",
+      "item_include_rich_text"
+    ],
+    "matchDescPrefixes": [],
+    "channelClass": "SYSTEM_FONT",
+    "roi": null,
+    "scenePrompt": "这是哔哩哔哩（B站）视频详情页的评论区，下面读到的是评论正文、用户昵称与回复等屏幕上的界面文字。",
+    "minHit": 2
+  }
+]

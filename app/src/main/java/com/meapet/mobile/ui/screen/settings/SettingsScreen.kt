@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
+import com.meapet.mobile.ui.onboarding.TourStep
+import com.meapet.mobile.ui.onboarding.tourHole
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -49,6 +57,7 @@ import com.meapet.mobile.R
 import com.meapet.mobile.ui.component.PrivacyPolicyContent
 import com.meapet.mobile.ui.theme.findPreset
 import com.meapet.mobile.ui.theme.isDarkTheme
+import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -58,15 +67,30 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  * [ROOT] 是入口列表，其余各项对应一个功能域子页。枚举顺序即列表顺序，也被
  * [AnimatedContent] 用来判断进入/返回方向，故 [POLICY] 须排在 [ABOUT] 之后。
  */
-private enum class SettingsPage(val title: String) {
+internal enum class SettingsPage(val title: String) {
     ROOT("设置"),
     PROVIDER("提供商"),
     CHAT("对话"),
     APPEARANCE("外观"),
     VOICE("语音"),
+    SCREEN_RECOGNITION("识屏"),
+    SCREEN_RECOGNITION_BLACKLIST("黑名单"),
+    DATA("数据与备份"),
     ABOUT("关于"),
     POLICY("隐私政策"),
+    DEVELOPER("开发者选项"),
 }
+
+/**
+ * 各子页的返回父页：黑名单回「识屏」、隐私政策回「关于」，其余子页回入口列表。
+ * 系统返回键与顶栏返回箭头都走这里，避免两处各写一套 when。
+ */
+private val SettingsPage.parent: SettingsPage
+    get() = when (this) {
+        SettingsPage.SCREEN_RECOGNITION_BLACKLIST -> SettingsPage.SCREEN_RECOGNITION
+        SettingsPage.POLICY -> SettingsPage.ABOUT
+        else -> SettingsPage.ROOT
+    }
 
 /**
  * 设置页面：入口列表 + 若干二级子页。
@@ -77,23 +101,78 @@ private enum class SettingsPage(val title: String) {
  *
  * 各子页的 Section 在同包的 `*Settings.kt`，公共件在 `SettingsCommon.kt`。
  *
+ * 「数据与备份」自带两个 ViewModel：[BackupViewModel] 管导入导出，
+ * [com.meapet.mobile.viewmodel.AtRestSecurityViewModel] 管常驻加密那一节。它们只读 container
+ * 上的存储对象，不掺进 SettingsViewModel 的状态流——两边同时改一条设置项会互相覆盖读到的值。
+ *
  * @param onBack 从根页返回（退出设置）
- * @param onExitApp 取消数据采集授权后终止进程
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
+    /** 引导指定要直接打开的二级页（null = 正常从根页进）。 */
+    requestedPage: SettingsPage? = null,
     onBack: () -> Unit,
-    onExitApp: () -> Unit = {},
-    settingsViewModel: SettingsViewModel = viewModel()
+    settingsViewModel: SettingsViewModel = viewModel(),
+    backupViewModel: BackupViewModel = viewModel(),
+    securityViewModel: com.meapet.mobile.viewmodel.AtRestSecurityViewModel = viewModel()
 ) {
     val state by settingsViewModel.state.collectAsState()
 
     // 深色与否跟随应用内主题设置（与页面整体配色取值一致），仅"跟随系统"时看系统
     val darkTheme = isDarkTheme(state.themeMode)
 
-    var page by remember { mutableStateOf(SettingsPage.ROOT) }
+    // 引导指定落地页时**直接从那页起手**：否则要先闪一下根页再滑进目标页，看着像卡了一下
+    var page by remember { mutableStateOf(requestedPage ?: SettingsPage.ROOT) }
 
+    // 引导中途改要落地页（如已经在设置里）
+    LaunchedEffect(requestedPage) {
+        if (requestedPage != null) page = requestedPage
+    }
+
+    // 引导靠"用户真的换了页"推进：每一步只认自己那一步等的那次跳转
+    LaunchedEffect(page) {
+        if (!OnboardingTour.active) return@LaunchedEffect
+        val waitingFor = when (OnboardingTour.step) {
+            TourStep.SETTINGS_PROVIDER -> SettingsPage.PROVIDER
+            TourStep.SETTINGS_VOICE -> SettingsPage.VOICE
+            TourStep.SETTINGS_SCREEN -> SettingsPage.SCREEN_RECOGNITION
+            TourStep.SETTINGS_CHAT -> SettingsPage.CHAT
+            TourStep.SETTINGS_APPEARANCE -> SettingsPage.APPEARANCE
+            TourStep.SETTINGS_DATA -> SettingsPage.DATA
+            TourStep.BACK_TO_ROOT -> SettingsPage.ROOT
+            else -> null
+        }
+        if (waitingFor != null && page == waitingFor) OnboardingTour.advance()
+    }
+
+    // 教设置那几步靠"设置真的改了"推进，并把现值喂给文案（模型装好了/服务开了，话要说实话）
+    LaunchedEffect(
+        OnboardingTour.active,
+        state.ttsModelState,
+        state.ttsMainEnabled,
+        state.ttsOverlayEnabled,
+        state.screenRecEnabled,
+        state.screenRecServiceEnabled,
+    ) {
+        OnboardingTour.reportReadiness(
+            ttsReady = state.ttsModelState is com.meapet.mobile.tts.model.TtsModelState.Ready,
+            screenOn = state.screenRecEnabled,
+            serviceOn = state.screenRecServiceEnabled,
+        )
+        // 只有**教设置段**才"做了就自动往下走"；介绍段照旧点「下一步」，
+        // 否则老用户一进来整段就被自己的现值推平了。
+        val teachingVoice = OnboardingTour.endStage == TOUR_STAGE_SCREEN_INTRO_DONE
+        val teachingScreen = OnboardingTour.endStage == TOUR_STAGE_ALL_DONE
+        if (teachingVoice) {
+            if (state.ttsMainEnabled) OnboardingTour.advanceIfAt(TourStep.VOICE_MAIN_SWITCH)
+            if (state.ttsOverlayEnabled) OnboardingTour.advanceIfAt(TourStep.VOICE_OVERLAY_SWITCH)
+        }
+        if (teachingScreen) {
+            if (state.screenRecEnabled) OnboardingTour.advanceIfAt(TourStep.SCREEN_MASTER)
+            if (state.screenRecServiceEnabled) OnboardingTour.advanceIfAt(TourStep.SCREEN_SERVICE)
+        }
+    }
     // 本地编辑状态（进入设置时取一次已存值，失焦/离开设置时才写回）。
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。
     val local = rememberSettingsLocalState(state)
@@ -113,10 +192,11 @@ fun SettingsScreen(
         if (page != SettingsPage.ABOUT) settingsViewModel.dismissUpdateMessage()
     }
 
-    // 子页优先拦截返回：政策页回"关于"，其余子页回入口列表。根页时本 handler 关闭，
-    // 交给 ChatScreen 那层的 BackHandler 退出设置（内层优先，见 Compose BackHandler 语义）。
+    // 子页优先拦截返回：政策页回"关于"、黑名单页回"识屏"，其余子页回入口列表。
+    // 根页时本 handler 关闭，交给 ChatScreen 那层的 BackHandler 退出设置
+    // （内层优先，见 Compose BackHandler 语义）。
     BackHandler(enabled = page != SettingsPage.ROOT) {
-        page = if (page == SettingsPage.POLICY) SettingsPage.ABOUT else SettingsPage.ROOT
+        page = page.parent
     }
 
     Scaffold(
@@ -125,14 +205,12 @@ fun SettingsScreen(
                 title = { Text(page.title) },
                 navigationIcon = {
                     IconButton(
+                        modifier = Modifier.tourHole(TourStep.BACK_TO_ROOT),
                         onClick = {
-                            page = when (page) {
-                                SettingsPage.ROOT -> {
-                                    onBack()
-                                    SettingsPage.ROOT
-                                }
-                                SettingsPage.POLICY -> SettingsPage.ABOUT
-                                else -> SettingsPage.ROOT
+                            if (page == SettingsPage.ROOT) {
+                                onBack()
+                            } else {
+                                page = page.parent
                             }
                         }
                     ) {
@@ -181,28 +259,61 @@ fun SettingsScreen(
                     }
 
                     SettingsPage.CHAT -> {
-                        SettingsCard { SystemPromptSection(settingsViewModel, local) }
-                        SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }
+                        TourHole(TourStep.CHAT_PROMPT) {
+                            SettingsCard { SystemPromptSection(settingsViewModel, local) }
+                        }
+                        TourHole(TourStep.CHAT_MEMORY) {
+                            SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }
+                        }
                     }
 
                     // AppearanceSection 内部已含背景壁纸 / 气泡透明度 / 主题三小节
                     SettingsPage.APPEARANCE -> {
-                        SettingsCard { AppearanceSection(state, settingsViewModel, darkTheme) }
+                        TourHole(TourStep.APPEARANCE_MAIN) {
+                            SettingsCard { AppearanceSection(state, settingsViewModel, darkTheme) }
+                        }
+                        SettingsCard { PetFormSection(state, settingsViewModel) }
                     }
 
                     SettingsPage.VOICE -> {
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
+                        SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
+                        SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
+                    }
+
+                    SettingsPage.DATA -> {
+                        TourHole(TourStep.DATA_SECURITY) {
+                            SettingsCard { AtRestSecuritySection(securityViewModel, darkTheme) }
+                        }
+                        TourHole(TourStep.DATA_BACKUP) {
+                            SettingsCard { DataSection(backupViewModel) }
+                        }
+                    }
+
+                    SettingsPage.SCREEN_RECOGNITION -> {
+                        SettingsCard {
+                            ScreenRecognitionSection(
+                                state = state,
+                                viewModel = settingsViewModel,
+                                local = local,
+                                darkTheme = darkTheme,
+                                onOpenBlacklist = { page = SettingsPage.SCREEN_RECOGNITION_BLACKLIST }
+                            )
+                        }
+                    }
+
+                    // 黑名单页自带应用清单滚动，不再套卡片
+                    SettingsPage.SCREEN_RECOGNITION_BLACKLIST -> {
+                        ScreenBlacklistPage(state = state, viewModel = settingsViewModel)
                     }
 
                     SettingsPage.ABOUT -> {
-                        SettingsCard { AppInfoSection() }
+                        SettingsCard { AppInfoSection(settingsViewModel) }
                         SettingsCard { UpdateSection(state, settingsViewModel, darkTheme) }
                         SettingsCard {
                             PrivacySection(
-                                state = state,
                                 viewModel = settingsViewModel,
-                                onOpenPrivacyPolicy = { page = SettingsPage.POLICY },
-                                onExitApp = onExitApp
+                                onOpenPrivacyPolicy = { page = SettingsPage.POLICY }
                             )
                         }
                         SettingsCard { AttributionSection() }
@@ -210,6 +321,10 @@ fun SettingsScreen(
 
                     // 政策全文不套卡片：长文本直接铺开更好读
                     SettingsPage.POLICY -> PrivacyPolicyContent()
+
+                    SettingsPage.DEVELOPER -> {
+                        SettingsCard { DeveloperSection(state, settingsViewModel) }
+                    }
                 }
 
                 Spacer(Modifier.height(24.dp))
@@ -218,41 +333,75 @@ fun SettingsScreen(
     }
 }
 
-/** 入口列表：五个功能域，每项显示当前状态摘要。 */
+/** 入口列表：六个功能域，每项显示当前状态摘要。 */
 @Composable
 private fun RootPage(
     state: SettingsUiState,
     onNavigate: (SettingsPage) -> Unit
 ) {
-    val entries = listOf(
-        SettingsEntry(
-            page = SettingsPage.PROVIDER,
-            iconRes = R.drawable.ic_settings_provider,
-            summary = state.model.ifBlank { "未设置模型" }
-        ),
-        SettingsEntry(
-            page = SettingsPage.CHAT,
-            iconRes = R.drawable.ic_settings_chat,
-            summary = "System Prompt、" + if (state.enableMemory) "记忆已开启" else "记忆已关闭"
-        ),
-        SettingsEntry(
-            page = SettingsPage.APPEARANCE,
-            iconRes = R.drawable.ic_settings_appearance,
-            summary = appearanceSummary(state)
-        ),
-        SettingsEntry(
-            page = SettingsPage.VOICE,
-            iconRes = R.drawable.ic_settings_voice,
-            summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) "发声已开启"
-                      else "发声已关闭"
-        ),
-        SettingsEntry(
-            page = SettingsPage.ABOUT,
-            iconRes = R.drawable.ic_settings_about,
-            summary = if (state.appVersion.isBlank()) "版本信息、隐私政策"
-                      else "版本 ${state.appVersion}"
-        ),
-    )
+    val entries = buildList {
+        add(
+            SettingsEntry(
+                page = SettingsPage.PROVIDER,
+                iconRes = R.drawable.ic_settings_provider,
+                summary = state.model.ifBlank { "未设置模型" }
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.CHAT,
+                iconRes = R.drawable.ic_settings_chat,
+                summary = "System Prompt、" + if (state.enableMemory) "记忆已开启" else "记忆已关闭"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.APPEARANCE,
+                iconRes = R.drawable.ic_settings_appearance,
+                summary = appearanceSummary(state)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.VOICE,
+                iconRes = R.drawable.ic_settings_voice,
+                summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) "发声已开启"
+                          else "发声已关闭"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.SCREEN_RECOGNITION,
+                iconRes = R.drawable.ic_settings_screen,
+                summary = if (state.screenRecEnabled) "识屏已开启" else "识屏已关闭"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.DATA,
+                iconRes = R.drawable.ic_settings_data,
+                summary = "加密导出与导入：设置、对话、记忆、壁纸"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.ABOUT,
+                iconRes = R.drawable.ic_settings_about,
+                summary = if (state.appVersion.isBlank()) "版本信息、隐私政策"
+                          else "版本 ${state.appVersion}"
+            )
+        )
+        // 开发者选项：关于页连点 5 下版本号解锁后才出现在入口列表
+        if (state.developerModeEnabled) {
+            add(
+                SettingsEntry(
+                    page = SettingsPage.DEVELOPER,
+                    iconRes = R.drawable.ic_settings_about,
+                    summary = "单击取诗概率 ${state.clickPoetryProbability}%"
+                )
+            )
+        }
+    }
 
     Surface(
         modifier = Modifier
@@ -263,7 +412,21 @@ private fun RootPage(
     ) {
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
-                SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
+                // 引导要抠这些入口（坐标在主窗口里，可靠）
+                val tourAt = when (entry.page) {
+                    SettingsPage.PROVIDER -> TourStep.SETTINGS_PROVIDER
+                    SettingsPage.VOICE -> TourStep.SETTINGS_VOICE
+                    SettingsPage.SCREEN_RECOGNITION -> TourStep.SETTINGS_SCREEN
+                    SettingsPage.CHAT -> TourStep.SETTINGS_CHAT
+                    SettingsPage.APPEARANCE -> TourStep.SETTINGS_APPEARANCE
+                    SettingsPage.DATA -> TourStep.SETTINGS_DATA
+                    else -> null
+                }
+                Box(
+                    modifier = tourAt?.let { Modifier.tourHole(it) } ?: Modifier
+                ) {
+                    SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
+                }
                 if (index != entries.lastIndex) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 56.dp),
@@ -276,9 +439,22 @@ private fun RootPage(
     }
 }
 
+/**
+ * 引导的「洞」：把这块内容登记成某一步要抠出来的目标控件。
+ *
+ * 引导没激活时 [OnboardingTour.register] 直接返回，这里只是多一层 Box，布局不变。
+ */
+@Composable
+internal fun TourHole(at: TourStep, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tourHole(at)
+    ) { content() }
+}
+
 /** 入口列表的一行数据。 */
-private data class SettingsEntry(
-    val page: SettingsPage,
+private data class SettingsEntry(    val page: SettingsPage,
     val iconRes: Int,
     val summary: String,
 )

@@ -1,0 +1,46 @@
+package com.meapet.mobile.screen
+
+/**
+ * 识屏走哪条通道（片 6′ 四态路由）。判断依据是**配置事实**，不是「探测一次的能力事实」——
+ * 探测只在支内决定「这次云端到底可不可用」，判不过就明说再退，不改路由档位。
+ */
+enum class ScreenRoute {
+    /** 没启用识图 ⇒ 仍走读/不读闸之后的老路径，但**不**整屏直发。 */
+    OFF,
+
+    /** ①启用识图＋聊天模型支持识图 ⇒ 多模态单模型支：整屏直发主模型。 */
+    CLOUD_UNIMODAL,
+
+    /** ②启用识图＋配置了云端识图模型 ⇒ 同构两模型支：识图模型出描述，再交主模型。 */
+    CLOUD_TWO_MODEL,
+
+    /** ③启用识图但 ①② 都没有（或已熔断）⇒ 本地分支整套。 */
+    LOCAL,
+}
+
+/** 云端识图累计失败达到这个数就不再逐次试探云端，彻底转本地。 */
+const val SCREEN_VISION_MAX_FAILURES = 3
+
+/**
+ * 四态路由。优先级即档位顺序：**没启用识图 > 熔断 > 单模型 > 两模型 > 本地**。
+ *
+ * - [visionEnabled] 为假 ⇒ [ScreenRoute.OFF]（不整屏直发；读不读屏仍由总开关/黑名单/熄屏闸决定）
+ * - 累计失败 ≥ [SCREEN_VISION_MAX_FAILURES] ⇒ [ScreenRoute.LOCAL]（熔断，直到用户改配置清零）
+ * - [chatVisionSupports] 为真 ⇒ [ScreenRoute.CLOUD_UNIMODAL]（①② 互斥，单模型优先）
+ * - 勾了「用单独的识图模型」且 [visionModel] 非空白 ⇒ [ScreenRoute.CLOUD_TWO_MODEL]
+ * - 否则 ⇒ [ScreenRoute.LOCAL]（启用了识图却没有可用云端档）
+ */
+fun resolveScreenRoute(
+    visionEnabled: Boolean,
+    chatVisionSupports: Boolean,
+    twoModelEnabled: Boolean,
+    visionModel: String?,
+    failureCount: Int,
+): ScreenRoute {
+    if (!visionEnabled) return ScreenRoute.OFF
+    if (failureCount >= SCREEN_VISION_MAX_FAILURES) return ScreenRoute.LOCAL
+    if (chatVisionSupports) return ScreenRoute.CLOUD_UNIMODAL
+    // 只听勾选：输入框里留着的旧模型名不该把流程悄悄切到云端。
+    if (twoModelEnabled && !visionModel.isNullOrBlank()) return ScreenRoute.CLOUD_TWO_MODEL
+    return ScreenRoute.LOCAL
+}

@@ -2,12 +2,14 @@ package com.meapet.mobile.settings
 
 import android.content.Context
 import android.util.Log
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,8 +32,13 @@ import kotlinx.coroutines.runBlocking
  * 该模块**不依赖**任何其他模块，可独立测试。
  *
  * @param context Application Context
+ * @param dataKeyProvider 常驻加密密钥档（null=值级不加密，明文时代全部行为不变；
+ *   API Key 读写经 [com.meapet.mobile.security.ValueCipher] 透明编解码）
  */
-class SettingsManager(context: Context) {
+class SettingsManager(
+    context: Context,
+    private val dataKeyProvider: com.meapet.mobile.security.DataKeyProvider? = null,
+) : com.meapet.mobile.security.ApiKeySettings {
 
     private val dataStore = context.appDataStore
 
@@ -52,6 +59,9 @@ class SettingsManager(context: Context) {
 
     companion object {
         private const val TAG = "SettingsManager"
+        // 黑名单显示名缓存的分隔符：包名与 label 拼成一个字符串存进 StringSet。
+        // 用 NUL——它不会出现在 Android 包名或应用显示名里。
+        private const val LABEL_SEP = '\u0000'
     }
 
     // ── Keys ──────────────────────────────────────────
@@ -75,9 +85,36 @@ class SettingsManager(context: Context) {
     private val KEY_TTS_LENGTH_SCALE = doublePreferencesKey(SettingsKeys.TTS_LENGTH_SCALE)
     private val KEY_CHAT_BUBBLE_ALPHA = doublePreferencesKey(SettingsKeys.CHAT_BUBBLE_ALPHA)
     private val KEY_ENABLE_AUTO_UPDATE_CHECK = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_UPDATE_CHECK)
+    private val KEY_ENABLE_CLICK_POETRY = booleanPreferencesKey(SettingsKeys.ENABLE_CLICK_POETRY)
+    private val KEY_CLICK_POETRY_PRIVACY_ACKED = booleanPreferencesKey(SettingsKeys.CLICK_POETRY_PRIVACY_ACKED)
+    private val KEY_ENABLE_CLICK_POETRY_SEARCH = booleanPreferencesKey(SettingsKeys.ENABLE_CLICK_POETRY_SEARCH)
+    private val KEY_CLICK_POETRY_SEARCH_PRIVACY_ACKED = booleanPreferencesKey(SettingsKeys.CLICK_POETRY_SEARCH_PRIVACY_ACKED)
+    private val KEY_CLICK_POETRY_SEARCH_KEYWORDS = stringPreferencesKey(SettingsKeys.CLICK_POETRY_SEARCH_KEYWORDS)
+    private val KEY_CLICK_POETRY_SEARCH_PROBABILITY = intPreferencesKey(SettingsKeys.CLICK_POETRY_SEARCH_PROBABILITY)
+    private val KEY_DEVELOPER_MODE_ENABLED = booleanPreferencesKey(SettingsKeys.DEVELOPER_MODE_ENABLED)
+    private val KEY_CLICK_POETRY_PROBABILITY = intPreferencesKey(SettingsKeys.CLICK_POETRY_PROBABILITY)
     private val KEY_WALLPAPER_PATH = stringPreferencesKey(SettingsKeys.WALLPAPER_PATH)
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
-    private val KEY_PRIVACY_VERSION_SHOWN = stringPreferencesKey(SettingsKeys.PRIVACY_VERSION_SHOWN)
+    private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
+    private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
+    private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
+    private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
+    private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
+    private val KEY_SCREEN_RECOGNITION_INTERVAL_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC)
+    private val KEY_SCREEN_RECOGNITION_JITTER_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC)
+    private val KEY_SCREEN_OCR_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_OCR_ENABLED)
+    private val KEY_SCREEN_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_ENABLED)
+    private val KEY_SCREEN_VISION_CHAT_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_CHAT_MODEL)
+    private val KEY_SCREEN_VISION_MODEL = stringPreferencesKey(SettingsKeys.SCREEN_VISION_MODEL)
+    private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
+    private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
+    private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
+    private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
+    private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
+    private val KEY_ONBOARDING_OPEN_COUNT = intPreferencesKey(SettingsKeys.ONBOARDING_OPEN_COUNT)
+
+    private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
+    private val KEY_AT_REST_ENCRYPTION_ENABLED = booleanPreferencesKey(SettingsKeys.AT_REST_ENCRYPTION_ENABLED)
 
     // ── Flows (响应式订阅) ────────────────────────────
 
@@ -171,19 +208,129 @@ class SettingsManager(context: Context) {
         prefs[KEY_ENABLE_AUTO_UPDATE_CHECK] ?: SettingsKeys.Defaults.ENABLE_AUTO_UPDATE_CHECK
     }
 
+    /** 点击取诗开关流（默认关闭）。 */
+    val enableClickPoetryFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_ENABLE_CLICK_POETRY] ?: SettingsKeys.Defaults.ENABLE_CLICK_POETRY
+    }
+
+    /** 点击取诗的启用隐私告知是否已确认流（默认未确认）。 */
+    val clickPoetryPrivacyAckedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_CLICK_POETRY_PRIVACY_ACKED] ?: SettingsKeys.Defaults.CLICK_POETRY_PRIVACY_ACKED
+    }
+
+    /** 检索线开关流（默认关闭）。 */
+    val enableClickPoetrySearchFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_ENABLE_CLICK_POETRY_SEARCH] ?: SettingsKeys.Defaults.ENABLE_CLICK_POETRY_SEARCH
+    }
+
+    /** 检索线启用告知是否已确认流（默认未确认）。 */
+    val clickPoetrySearchPrivacyAckedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_CLICK_POETRY_SEARCH_PRIVACY_ACKED] ?: SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PRIVACY_ACKED
+    }
+
+    /** 检索关键词原文流（逗号分隔字符串，UI 编辑用；解析见 [getClickPoetrySearchKeywords]）。 */
+    val clickPoetrySearchKeywordsFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_CLICK_POETRY_SEARCH_KEYWORDS] ?: SettingsKeys.Defaults.CLICK_POETRY_SEARCH_KEYWORDS
+    }
+
+    /** 检索线独立概率流（0–100，默认 100）。 */
+    val clickPoetrySearchProbabilityFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_CLICK_POETRY_SEARCH_PROBABILITY] ?: SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PROBABILITY
+    }
+
+    /** 开发者选项解锁状态流（默认未解锁）。 */
+    val developerModeEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_DEVELOPER_MODE_ENABLED] ?: SettingsKeys.Defaults.DEVELOPER_MODE_ENABLED
+    }
+
+    /** 单击取诗概率流（0–100，默认 100）。 */
+    val clickPoetryProbabilityFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_CLICK_POETRY_PROBABILITY] ?: SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY
+    }
+
     /** 主界面背景壁纸路径流（空串 = 默认纯色）。 */
     val wallpaperPathFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_WALLPAPER_PATH] ?: SettingsKeys.Defaults.WALLPAPER_PATH
     }
 
     /** 主界面背景壁纸模糊强度流（0~1，0 = 不模糊）。 */
+    val petFormFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_PET_FORM] ?: SettingsKeys.Defaults.PET_FORM
+    }
+
+    val petTextureMaxEdgeFlow: Flow<Int> = dataStore.data.map { prefs ->
+        com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(
+            prefs[KEY_PET_TEXTURE_MAX_EDGE] ?: SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE
+        )
+    }
+
     val wallpaperBlurFlow: Flow<Double> = dataStore.data.map { prefs ->
         prefs[KEY_WALLPAPER_BLUR] ?: SettingsKeys.Defaults.WALLPAPER_BLUR
     }
 
-    /** 已看过/已处理的隐私政策版本号流（默认空串 = 未处理）。 */
-    val privacyVersionShownFlow: Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_PRIVACY_VERSION_SHOWN] ?: SettingsKeys.Defaults.PRIVACY_VERSION_SHOWN
+    /** 识屏总开关流（默认关——装机不读）。 */
+    val screenRecognitionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_RECOGNITION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED
+    }
+
+    /** 识屏黑名单包名集合流（默认空——出厂不排除任何 App）。 */
+    val screenRecognitionBlacklistFlow: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
+    }
+
+    /** 识屏黑名单的「包名→显示名」缓存流（仅展示用，不参与闸判定）。 */
+    val screenRecognitionBlacklistLabelsFlow: Flow<Map<String, String>> = dataStore.data.map { prefs ->
+        labelsFromSet(prefs[KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS] ?: emptySet())
+    }
+
+    /** 识屏周期自动档触发间隔（秒）流。 */
+    val screenRecognitionIntervalSecFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_RECOGNITION_INTERVAL_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC
+    }
+
+    /** 识屏周期自动档随机偏移上限（秒）流。 */
+    val screenRecognitionJitterSecFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_RECOGNITION_JITTER_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC
+    }
+
+    /** 识屏图像通道（OCR）子开关流（默认关）。 */
+    val screenOcrEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED
+    }
+
+    /** 启用识图（整屏直发）开关流（默认关）。 */
+    val screenVisionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_VISION_ENABLED
+    }
+
+    /** 聊天模型自身支持识图（探测结果）流。 */
+    val screenVisionChatModelFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_CHAT_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_CHAT_MODEL
+    }
+
+    /** 云端识图模型名流。 */
+    val screenVisionModelFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_MODEL
+    }
+
+    /** 云端识图累计失败次数流。 */
+    val screenVisionFailCountFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_FAIL_COUNT] ?: SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT
+    }
+
+    /** 「用单独的识图模型」勾选流（默认关）。 */
+    val screenVisionTwoModelFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
+    }
+
+    /** 周期自动触发开关流（默认关）。 */
+    val screenAutoTriggerEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_AUTO_TRIGGER_ENABLED] ?: SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED
+    }
+
+    /** 本地识图（端侧 SmolVLM2）子开关流（默认关）。 */
+    val screenLocalVisionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
     }
 
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
@@ -192,7 +339,36 @@ class SettingsManager(context: Context) {
     private fun currentPrefs(): Preferences =
         cachedPrefs ?: runBlocking { dataStore.data.first() }.also { cachedPrefs = it }
 
-    fun getApiKey(): String = currentPrefs()[KEY_API_KEY] ?: ""
+    /** 导出采集用：当前全量快照。取舍（哪些键能进包）在 SettingsWhitelist 侧做，这里不筛。 */
+    fun exportSnapshot(): Preferences = currentPrefs()
+
+    /**
+     * 导入回灌用：在一个 DataStore 编辑事务里跑 [block]，返回**事务前**的全量快照。
+     *
+     * 把快照与写入放在同一次调用里，回滚才能拿到"被这次导入打扰之前"的真值
+     * （包括"这个键原本根本不存在"这种状态）。同步快照照常刷新，UI 下帧即生效。
+     */
+    suspend fun editForImport(block: (MutablePreferences) -> Unit): Preferences {
+        val before = currentPrefs()
+        cachedPrefs = dataStore.edit { prefs -> block(prefs) }
+        return before
+    }
+
+    /**
+     * API Key 现值。值带 `k1:` 前缀时经密钥档解密——**读侧不查开关**。
+     * 密钥丢失按未配置处理（空串）并把原因进日志：调用方遍布网络层，
+     * 抛出去会炸冷启动；解不开的密文当 Key 发出去更不可接受。
+     */
+    fun getApiKey(): String {
+        val stored = currentPrefs()[KEY_API_KEY] ?: ""
+        val provider = dataKeyProvider ?: return stored
+        return try {
+            com.meapet.mobile.security.ValueCipher.decode(stored, provider)
+        } catch (e: Exception) {
+            Log.e(TAG, "API key present but undecryptable (treated as unset): ${e.javaClass.simpleName}")
+            ""
+        }
+    }
     fun getApiUrl(): String = currentPrefs()[KEY_API_URL] ?: SettingsKeys.Defaults.API_URL
     fun getModel(): String = currentPrefs()[KEY_MODEL] ?: SettingsKeys.Defaults.MODEL
     fun getTemperature(): Double = currentPrefs()[KEY_TEMPERATURE] ?: SettingsKeys.Defaults.TEMPERATURE
@@ -230,26 +406,173 @@ class SettingsManager(context: Context) {
     fun isAutoUpdateCheckEnabled(): Boolean =
         currentPrefs()[KEY_ENABLE_AUTO_UPDATE_CHECK] ?: SettingsKeys.Defaults.ENABLE_AUTO_UPDATE_CHECK
 
+    /** 是否启用点击取诗（默认关闭）。 */
+    fun isClickPoetryEnabled(): Boolean =
+        currentPrefs()[KEY_ENABLE_CLICK_POETRY] ?: SettingsKeys.Defaults.ENABLE_CLICK_POETRY
+
+    /** 点击取诗的启用隐私告知是否已确认（默认未确认）。 */
+    fun isClickPoetryPrivacyAcked(): Boolean =
+        currentPrefs()[KEY_CLICK_POETRY_PRIVACY_ACKED] ?: SettingsKeys.Defaults.CLICK_POETRY_PRIVACY_ACKED
+
+    /** 检索线开关（默认关闭）。 */
+    fun isClickPoetrySearchEnabled(): Boolean =
+        currentPrefs()[KEY_ENABLE_CLICK_POETRY_SEARCH] ?: SettingsKeys.Defaults.ENABLE_CLICK_POETRY_SEARCH
+
+    /** 检索线启用告知是否已确认（默认未确认；未确认不许外发关键词，桌面双闸同形）。 */
+    fun isClickPoetrySearchPrivacyAcked(): Boolean =
+        currentPrefs()[KEY_CLICK_POETRY_SEARCH_PRIVACY_ACKED] ?: SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PRIVACY_ACKED
+
+    /** 检索关键词表：逗号/空白分隔解析、去空、按首次出现去重。 */
+    fun getClickPoetrySearchKeywords(): List<String> =
+        parseClickPoetryKeywords(getClickPoetrySearchKeywordsRaw())
+
+    /** 检索关键词表原文（设置页编辑框用）。 */
+    fun getClickPoetrySearchKeywordsRaw(): String =
+        currentPrefs()[KEY_CLICK_POETRY_SEARCH_KEYWORDS] ?: SettingsKeys.Defaults.CLICK_POETRY_SEARCH_KEYWORDS
+
+    /** 检索线独立概率（0–100，默认 100）：与随机线各掷各的签。 */
+    fun getClickPoetrySearchProbability(): Int =
+        currentPrefs()[KEY_CLICK_POETRY_SEARCH_PROBABILITY] ?: SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PROBABILITY
+
+    /** 开发者选项是否已解锁（默认未解锁）。 */
+    fun isDeveloperModeEnabled(): Boolean =
+        currentPrefs()[KEY_DEVELOPER_MODE_ENABLED] ?: SettingsKeys.Defaults.DEVELOPER_MODE_ENABLED
+
+    /** 单击取诗概率（0–100，默认 100）。悬浮窗单击时同步读，按概率决定是否取诗。 */
+    fun getClickPoetryProbability(): Int =
+        currentPrefs()[KEY_CLICK_POETRY_PROBABILITY] ?: SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY
+
     /** 主界面背景壁纸路径（空串 = 默认纯色）。 */
     fun getWallpaperPath(): String = currentPrefs()[KEY_WALLPAPER_PATH] ?: SettingsKeys.Defaults.WALLPAPER_PATH
 
     /** 主界面背景壁纸模糊强度（0~1，0 = 不模糊）。 */
     fun getWallpaperBlur(): Double = currentPrefs()[KEY_WALLPAPER_BLUR] ?: SettingsKeys.Defaults.WALLPAPER_BLUR
 
-    /** 已看过/已处理的隐私政策版本号（默认空串 = 未处理）。 */
-    fun getPrivacyVersionShown(): String =
-        currentPrefs()[KEY_PRIVACY_VERSION_SHOWN] ?: SettingsKeys.Defaults.PRIVACY_VERSION_SHOWN
+    /** 当前形象：空 = 内置；`live2d:<id>` = 导入目录。 */
+    fun getPetForm(): String = currentPrefs()[KEY_PET_FORM] ?: SettingsKeys.Defaults.PET_FORM
+
+    /** 导入时纹理单边上限；读出来一律夹进 [512, 2048]（不信存储里的值）。 */
+    fun getPetTextureMaxEdge(): Int = com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(
+        currentPrefs()[KEY_PET_TEXTURE_MAX_EDGE] ?: SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE
+    )
+
+    /** 「导出包里有什么」的告知是否已确认过（默认未确认，首次导出前必弹一次）。 */
+    fun isBackupNoticeAcked(): Boolean =
+        currentPrefs()[KEY_BACKUP_NOTICE_ACKED] ?: SettingsKeys.Defaults.BACKUP_NOTICE_ACKED
 
     /** 是否首次启动（同步读取；默认 true）。 */
     fun isFirstLaunch(): Boolean = currentPrefs()[KEY_FIRST_LAUNCH] ?: true
+
+    /** 识屏总开关（同步读取；默认关——无障碍服务据此决定"读还是不读"）。 */
+    fun isScreenRecognitionEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_RECOGNITION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED
+
+    /** 识屏黑名单包名集合（同步读取；默认空）。 */
+    fun getScreenRecognitionBlacklist(): Set<String> =
+        currentPrefs()[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
+
+    /** 识屏黑名单的显示名缓存（同步读取；默认空）。 */
+    fun getScreenRecognitionBlacklistLabels(): Map<String, String> =
+        labelsFromSet(currentPrefs()[KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS] ?: emptySet())
+
+    /** 识屏周期自动档触发间隔（秒）。 */
+    fun getScreenRecognitionIntervalSec(): Int =
+        currentPrefs()[KEY_SCREEN_RECOGNITION_INTERVAL_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC
+
+    /** 识屏周期自动档随机偏移上限（秒）。 */
+    fun getScreenRecognitionJitterSec(): Int =
+        currentPrefs()[KEY_SCREEN_RECOGNITION_JITTER_SEC] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC
+
+    /** 识屏图像通道（OCR）子开关（同步读取；默认关＝不截屏、不读像素）。 */
+    fun isScreenOcrEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED
+
+    /** 启用识图（整屏画面发给模型；默认关＝不离开设备）。 */
+    fun isScreenVisionEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_VISION_ENABLED
+
+    /** 聊天模型自身是否支持识图（探测题结果）。 */
+    fun isScreenVisionChatModel(): Boolean =
+        currentPrefs()[KEY_SCREEN_VISION_CHAT_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_CHAT_MODEL
+
+    /** 云端识图模型名（空＝未配置）。 */
+    fun getScreenVisionModel(): String =
+        currentPrefs()[KEY_SCREEN_VISION_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_MODEL
+
+    /** 云端识图累计失败次数。 */
+    fun getScreenVisionFailCount(): Int =
+        currentPrefs()[KEY_SCREEN_VISION_FAIL_COUNT] ?: SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT
+
+    /** 是否勾选「用单独的识图模型」（两模型支的唯一开关）。 */
+    fun isScreenVisionTwoModel(): Boolean =
+        currentPrefs()[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
+
+    /** 引导阶段（0..4，一段一个值，见 [SettingsKeys.ONBOARDING_STAGE]）。 */
+    fun getOnboardingStage(): Int =
+        currentPrefs()[KEY_ONBOARDING_STAGE] ?: SettingsKeys.Defaults.ONBOARDING_STAGE
+
+    /** 打开次数（每次进程启动 +1）。 */
+    fun getOnboardingOpenCount(): Int =
+        currentPrefs()[KEY_ONBOARDING_OPEN_COUNT] ?: SettingsKeys.Defaults.ONBOARDING_OPEN_COUNT
+
+    /** 周期自动触发开关（同步读取；默认关）。 */
+    fun isScreenAutoTriggerEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_AUTO_TRIGGER_ENABLED] ?: SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED
+
+    /** 本地识图子开关（端侧 SmolVLM2 出画面描述；默认关）。 */
+    fun isScreenLocalVisionEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
 
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
 
     suspend fun setApiKey(key: String) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_API_KEY] = key }
+        val provider = dataKeyProvider
+        val stored = if (provider != null && isAtRestEncryptionEnabled()) {
+            com.meapet.mobile.security.ValueCipher.encode(key, provider)
+        } else {
+            key
+        }
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_API_KEY] = stored }
         Log.d(TAG, "API Key updated")
     }
+
+    /** 常驻加密总开关（写侧口径；读侧看值的自描述，不查这里）。 */
+    fun isAtRestEncryptionEnabled(): Boolean =
+        currentPrefs()[KEY_AT_REST_ENCRYPTION_ENABLED] ?: SettingsKeys.Defaults.AT_REST_ENCRYPTION_ENABLED
+
+    /** 总开关落盘。迁移编排成功之前不写 true——失败保持原态由调用方兜。 */
+    suspend fun setAtRestEncryptionEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_AT_REST_ENCRYPTION_ENABLED] = enabled }
+        Log.i(TAG, "At-rest encryption toggle set to $enabled")
+    }
+
+    /** API Key 现值原样（不透明编解码）——迁移编排专用，双支路的"这一路"走它。 */
+    fun peekApiKeyRawStored(): String = currentPrefs()[KEY_API_KEY] ?: ""
+
+    /** 迁移编排专用：把存储值按给定变换改写（明文↔k1: 密文），不碰其他键。 */
+    suspend fun rewriteApiKeyStored(transform: (String) -> String) {
+        // 变换放进 edit 内：读-改-写是 DataStore 的一次原子事务，转换途中新设的 Key 不会被旧快照盖掉
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_API_KEY] = transform(prefs[KEY_API_KEY] ?: "")
+        }
+    }
+
+    // ── ApiKeySettings（迁移编排的三路接缝，委托上面三法） ──────────
+
+    override fun peekRawStored(): String = peekApiKeyRawStored()
+
+    override suspend fun rewriteStored(transform: (String) -> String) = rewriteApiKeyStored(transform)
+
+    override var atRestEnabled: Boolean
+        get() = isAtRestEncryptionEnabled()
+        set(value) {
+            // 接口要同步 setter，DataStore 只有异步 edit——冷启动快照已预热，
+            // 这里 runBlocking 的阻塞窗口只在一次性切换时出现（毫秒级）
+            cachedPrefs = kotlinx.coroutines.runBlocking {
+                dataStore.edit { prefs -> prefs[KEY_AT_REST_ENCRYPTION_ENABLED] = value }
+            }
+        }
 
     suspend fun setApiUrl(url: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_API_URL] = url }
@@ -324,17 +647,183 @@ class SettingsManager(context: Context) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ENABLE_AUTO_UPDATE_CHECK] = enabled }
     }
 
-    /** 记录已看过/已处理的隐私政策版本号。 */
-    suspend fun setPrivacyVersionShown(version: String) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PRIVACY_VERSION_SHOWN] = version }
+    /** 开关点击取诗（设置页每次拨动都落盘）。 */
+    suspend fun setClickPoetryEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ENABLE_CLICK_POETRY] = enabled }
+    }
+
+    /** 记录点击取诗的启用隐私告知已确认（只写 true，幂等）。 */
+    suspend fun setClickPoetryPrivacyAcked() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CLICK_POETRY_PRIVACY_ACKED] = true }
+    }
+
+    /** 开关检索线（设置页每次拨动都落盘）。 */
+    suspend fun setClickPoetrySearchEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ENABLE_CLICK_POETRY_SEARCH] = enabled }
+    }
+
+    /** 记录检索线的启用告知已确认（只写 true，幂等）。 */
+    suspend fun setClickPoetrySearchPrivacyAcked() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CLICK_POETRY_SEARCH_PRIVACY_ACKED] = true }
+    }
+
+    /** 写入检索关键词表（存原文，读时解析；空表不拦——生效判定在门控侧按"没词就不参与"处理）。 */
+    suspend fun setClickPoetrySearchKeywords(raw: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CLICK_POETRY_SEARCH_KEYWORDS] = raw }
+    }
+
+    /** 写入检索线概率，越界值钳到 [0, 100]（与随机线 setter 同形）。 */
+    suspend fun setClickPoetrySearchProbability(percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CLICK_POETRY_SEARCH_PROBABILITY] = clamped }
+    }
+
+    /** 解锁开发者选项（只写 true，幂等；不提供回关入口是有意口径）。 */
+    suspend fun setDeveloperModeEnabled() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DEVELOPER_MODE_ENABLED] = true }
+    }
+
+    /** 写入单击取诗概率，越界值钳到 [0, 100]。 */
+    suspend fun setClickPoetryProbability(percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CLICK_POETRY_PROBABILITY] = clamped }
     }
 
     suspend fun setWallpaperPath(path: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WALLPAPER_PATH] = path }
     }
 
+    suspend fun setPetForm(form: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_FORM] = form }
+    }
+
+    /** 写入口也夹：用户只能调低，不能超过默认上限。 */
+    suspend fun setPetTextureMaxEdge(edge: Int) {
+        val clamped = com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(edge)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_TEXTURE_MAX_EDGE] = clamped }
+    }
+
     suspend fun setWallpaperBlur(blur: Double) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WALLPAPER_BLUR] = blur }
+    }
+
+    suspend fun setScreenRecognitionEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_ENABLED] = enabled }
+        Log.i(TAG, "识屏总开关: $enabled")
+    }
+
+    suspend fun setScreenRecognitionBlacklist(packages: Set<String>) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] = packages }
+    }
+
+    /**
+     * 黑名单逐条增删 + 同步显示名缓存——一次 edit 原子写两键，避免集合与标签漂移。
+     * 排除时记下 label，撤销时删掉，标签只保留当前黑名单里的项。
+     */
+    suspend fun setScreenRecognitionBlacklistEntry(packageName: String, label: String, excluded: Boolean) {
+        cachedPrefs = dataStore.edit { prefs ->
+            val current = prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
+            prefs[KEY_SCREEN_RECOGNITION_BLACKLIST] =
+                if (excluded) current + packageName else current - packageName
+            val labels = (prefs[KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS] ?: emptySet()).toMutableSet()
+            labels.removeAll { it.substringBefore('\u0000') == packageName }
+            if (excluded) labels += "$packageName${LABEL_SEP}$label"
+            prefs[KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS] = labels
+        }
+    }
+
+    /** 把「包名\u0000显示名」集合还原成 map；无分隔符的脏项跳过。 */
+    private fun labelsFromSet(set: Set<String>): Map<String, String> =
+        set.mapNotNull {
+            val i = it.indexOf(LABEL_SEP)
+            if (i < 0) null else it.substring(0, i) to it.substring(i + 1)
+        }.toMap()
+
+    suspend fun setScreenRecognitionIntervalSec(sec: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_INTERVAL_SEC] = sec }
+    }
+
+    suspend fun setScreenRecognitionJitterSec(sec: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_JITTER_SEC] = sec }
+    }
+
+    suspend fun setScreenOcrEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_OCR_ENABLED] = enabled }
+    }
+
+    /** 开关识图。**切换开关同时清零失败计数**——用户重开即视为重新试探云端。 */
+    suspend fun setScreenVisionEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_VISION_ENABLED] = enabled
+            if (enabled) prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
+        }
+    }
+
+    /** 记录探测结果（聊天模型能否识图）。**改判同时清零失败计数**。 */
+    suspend fun setScreenVisionChatModel(supported: Boolean) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_VISION_CHAT_MODEL] = supported
+            prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
+        }
+    }
+
+    /** 设置云端识图模型名（空白＝未配置）。改配置同时清零失败计数。 */
+    suspend fun setScreenVisionModel(model: String) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_VISION_MODEL] = model.trim()
+            prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
+        }
+    }
+
+    /** 累加一次云端识图失败（返回累计值）。 */
+    suspend fun incrementScreenVisionFailCount(): Int {
+        var next = SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT
+        cachedPrefs = dataStore.edit { prefs ->
+            next = (prefs[KEY_SCREEN_VISION_FAIL_COUNT] ?: 0) + 1
+            prefs[KEY_SCREEN_VISION_FAIL_COUNT] = next
+        }
+        return next
+    }
+
+    /** 勾选/取消「用单独的识图模型」；切换即清零失败计数。 */
+    suspend fun setScreenVisionTwoModel(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_VISION_TWO_MODEL] = enabled
+            prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
+        }
+    }
+
+    suspend fun setOnboardingStage(stage: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_STAGE] = stage }
+    }
+
+    /** 打开次数 +1，返回累计值。 */
+    suspend fun incrementOnboardingOpenCount(): Int {
+        var next = 0
+        cachedPrefs = dataStore.edit { prefs ->
+            next = (prefs[KEY_ONBOARDING_OPEN_COUNT] ?: 0) + 1
+            prefs[KEY_ONBOARDING_OPEN_COUNT] = next
+        }
+        return next
+    }
+
+    suspend fun setScreenAutoTriggerEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_AUTO_TRIGGER_ENABLED] = enabled }
+    }
+
+    suspend fun setScreenLocalVisionEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] = enabled }
+    }
+
+    /** 云端识图成功一次：清零累计失败。 */
+    suspend fun resetScreenVisionFailCount() {
+        if (getScreenVisionFailCount() == SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT) return
+        cachedPrefs = dataStore.edit { prefs -> prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT) }
+    }
+
+    /** 记录导出告知已确认（只写 true，幂等）。 */
+    suspend fun setBackupNoticeAcked() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_BACKUP_NOTICE_ACKED] = true }
     }
 
     /** 清除所有设置（恢复出厂）。 */
@@ -343,3 +832,13 @@ class SettingsManager(context: Context) {
         Log.i(TAG, "All settings cleared")
     }
 }
+
+/**
+ * 解析检索关键词原文：接受中英文逗号、顿号与换行分隔，去空白项并按首次出现去重。
+ * 顶层纯函数便于单测；[SettingsManager.getClickPoetrySearchKeywords] 用同一口径。
+ */
+internal fun parseClickPoetryKeywords(raw: String): List<String> =
+    raw.split(',', '，', '、', '\n')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()

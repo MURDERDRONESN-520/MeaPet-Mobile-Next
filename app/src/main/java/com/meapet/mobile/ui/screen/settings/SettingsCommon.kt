@@ -98,6 +98,17 @@ internal const val PREVIEW_ASPECT_RATIO = 2f
 internal val TTS_SPEED_RANGE = 0.5f..2.0f
 internal const val TTS_SPEED_STEPS = 14
 
+/**
+ * 识屏周期自动档「间隔 x」滑杆：30~600 秒，steps=37 → 每格 15 秒（默认 150 落在格上）。
+ * 这只是**参数入口**——真正的周期触发在片 7 接入。
+ */
+internal val SCREEN_REC_INTERVAL_RANGE = 30f..600f
+internal const val SCREEN_REC_INTERVAL_STEPS = 37
+
+/** 识屏周期自动档「随机偏移 P」滑杆：0~30 秒，steps=5 → 每格 5 秒（默认 5 落在格上）。 */
+internal val SCREEN_REC_JITTER_RANGE = 0f..30f
+internal const val SCREEN_REC_JITTER_STEPS = 5
+
 /** 失焦时保存的扩展（统一 onFocusChanged 样板）。 */
 internal fun Modifier.saveOnFocusChange(action: () -> Unit): Modifier =
     onFocusChanged { if (!it.isFocused) action() }

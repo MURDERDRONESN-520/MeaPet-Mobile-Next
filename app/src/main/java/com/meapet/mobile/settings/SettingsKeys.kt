@@ -36,24 +36,147 @@ object SettingsKeys {
     /** 启动时自动检查更新（默认开启；关闭后仅在关于页手动检测）。 */
     const val ENABLE_AUTO_UPDATE_CHECK = "enable_auto_update_check"
 
-    // ── 隐私政策 ──────────────────────────────────────
+    // ── 点击取诗（hitokoto）─────────────────────────
     /**
-     * 用户最近一次已看过/已处理的隐私政策版本号。
-     * 启动时若该值不等于当前隐私政策版本（PrivacyPolicyContent.kt 的
-     * PRIVACY_POLICY_VERSION），则重新弹出隐私政策与「是否启用检查更新」弹窗。
+     * 单击悬浮桌宠时从 hitokoto 取一句诗（默认关闭，须在设置里显式开启；
+     * 每一档可独立关是本案长期口径，不是首版妥协）。
      */
-    const val PRIVACY_VERSION_SHOWN = "privacy_version_shown"
+    const val ENABLE_CLICK_POETRY = "enable_click_poetry"
+    /** 启用取诗那一刻的一次性隐私告知是否已确认（见 VoiceSettings 的弹窗）。 */
+    const val CLICK_POETRY_PRIVACY_ACKED = "click_poetry_privacy_acked"
+
+    // ── 点击取诗 · 检索线（Tavily 网页检索）──────────
+    /**
+     * 关键词检索线开关（默认关）。开启并确认告知后，点击取诗优先走检索线
+     * （人工裁决 2026-10-18：检索线失败交还分区语音并报错，不静默换随机线）。
+     */
+    const val ENABLE_CLICK_POETRY_SEARCH = "enable_click_poetry_search"
+    /** 检索线启用那一刻的一次性告知是否已确认——**关键词会作为检索词发往第三方**。 */
+    const val CLICK_POETRY_SEARCH_PRIVACY_ACKED = "click_poetry_search_privacy_acked"
+    /** 检索关键词表（逗号分隔，**默认为空**、用户自填；点击时不弹输入，承桌面 keywords[] 配置面形状）。 */
+    const val CLICK_POETRY_SEARCH_KEYWORDS = "click_poetry_search_keywords"
+    /**
+     * 检索线独立概率（0–100，开发者选项）。人工裁决 2026-10-18：两线各掷各的签——
+     * 共享一个概率会让检索线生效时把随机线挤成实际 0%。
+     */
+    const val CLICK_POETRY_SEARCH_PROBABILITY = "click_poetry_search_probability"
+
+    // ── 开发者选项 ────────────────────────────────────
+    /**
+     * 开发者选项是否已解锁（关于页连点 5 下版本号启用）。
+     * 解锁后设置根页出现「开发者选项」入口，内含实验性调节项。
+     */
+    const val DEVELOPER_MODE_ENABLED = "developer_mode_enabled"
+    /** 单击悬浮桌宠时实际取诗的概率（0–100），仅在点击取诗开关开启时生效。 */
+    const val CLICK_POETRY_PROBABILITY = "click_poetry_probability"
 
     // ── 背景壁纸 ────────────────────────────────────
     /** 主界面背景壁纸文件绝对路径；空串 = 默认纯色背景。 */
     const val WALLPAPER_PATH = "wallpaper_path"
     /** 主界面背景壁纸模糊强度：0.0~1.0，0 = 不模糊。 */
     const val WALLPAPER_BLUR = "wallpaper_blur"
+    /** 当前形象：空 = 内置；`live2d:<id>` = 用户导入的模型目录名。 */
+    const val PET_FORM = "pet_form"
+    /** 导入时纹理单边上限（用户只能往下调，见 PetFormStore.clampMaxEdge）。 */
+    const val PET_TEXTURE_MAX_EDGE = "pet_texture_max_edge"
+
+    // ── 数据与备份 ──────────────────────────────────
+    /**
+     * 「导出包里有什么、口令意味着什么」这份告知是否已确认过。
+     * 只写 true、幂等——告知只在首次导出时弹一次（与点击取诗的告知同形）。
+     */
+    const val BACKUP_NOTICE_ACKED = "backup_notice_acked"
+
+    /**
+     * 常驻加密总开关（封形 A：默认关）。磁盘形态看文件自描述，这个键只决定写侧；
+     * 不入 G4 白名单（封版清单 20 键不动）。
+     */
+    const val AT_REST_ENCRYPTION_ENABLED = "at_rest_encryption_enabled"
 
     // ── TTS 语音 ─────────────────────────────────────
     const val TTS_MAIN_ENABLED = "tts_main_enabled"        // 主界面语音开关
     const val TTS_OVERLAY_ENABLED = "tts_overlay_enabled"  // 悬浮窗语音开关
     const val TTS_LENGTH_SCALE = "tts_length_scale"        // 语速：0.5~2.0，1.0 为原速
+
+    // ── 识屏（screen recognition）─────────────────────
+    /**
+     * 识屏总开关——隐私面唯一入口。默认关：装机不读，用户亲手拨开才开始读。
+     * 关闭时，即使无障碍服务在场、前台是白名单 App 也不产生任何读取。
+     */
+    const val SCREEN_RECOGNITION_ENABLED = "screen_recognition_enabled"
+    /**
+     * 识屏黑名单——用户手动排除的应用包名集合。
+     * **绝对不看**：任何触发路径（含周期自动档）都不例外，是唯一一道读/不读闸。
+     * 白名单只决定走哪条通道、不决定是否可读，故不进设置项、只在应用内部用于取特化。
+     */
+    const val SCREEN_RECOGNITION_BLACKLIST = "screen_recognition_blacklist"
+    /**
+     * 黑名单的「包名→显示名」缓存（JSON map 字符串）。**仅展示用**，不参与闸判定。
+     * 排除某应用的当下顺手记下它的 label；撤销时删掉——只保留当前黑名单里的项。
+     * 这样即使枚举应用列表失败（权限被撤 / ROM 限制），「已排除」一节仍能显示可读的名字。
+     */
+    const val SCREEN_RECOGNITION_BLACKLIST_LABELS = "screen_recognition_blacklist_labels"
+    /** 周期自动档「主动看一眼」的触发间隔（秒，x 档）。默认 150、可调。 */
+    const val SCREEN_RECOGNITION_INTERVAL_SEC = "screen_recognition_interval_sec"
+    /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
+    const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
+    /**
+     * 图像通道（OCR）子开关。默认关：即使识屏总开关开，也只读无障碍节点文字，
+     * **不截屏、不读像素**。亲手拨开才允许 `takeScreenshot` 取帧并端侧 PP-OCR 识别——
+     * 把「读窗口文字」与「截全屏像素」这两级隐私面分开 opt-in。仅 Android 11+ 生效。
+     */
+    const val SCREEN_OCR_ENABLED = "screen_ocr_enabled"
+    /**
+     * 启用识图（片 6′）——第三级隐私面：把**整屏画面**作为图片发给用户配置的 API 由模型直接看。
+     * 与图像通道（OCR）不同，像素**离开设备**；故独立 opt-in、默认关，且只在用户主动触发时发生。
+     * 开启后按「三个配置事实」四态路由到云端分支或本地分支，见 `ScreenRoute.resolveRoute`。
+     */
+    const val SCREEN_VISION_ENABLED = "screen_vision_enabled"
+    /**
+     * 聊天模型自身支持识图（片 6′ 探测题结果）。为真＝多模态单模型支：整屏直发主模型。
+     * 由「检测识图能力」自动置位；与 [SCREEN_VISION_MODEL] 互斥（为真时后者置灰）。
+     */
+    const val SCREEN_VISION_CHAT_MODEL = "screen_vision_chat_model"
+    /**
+     * 云端识图模型名（片 6′ 同构两模型支）：先用它把画面描述成文字，再交主模型。
+     * 与 [SCREEN_VISION_CHAT_MODEL] 互斥；两者都空 ⇒ 退本地分支。
+     */
+    const val SCREEN_VISION_MODEL = "screen_vision_model"
+    /**
+     * 云端识图累计失败次数（片 6′）。失败一次落本地重试；累计 ≥3 ⇒ 路由彻底转本地、
+     * 不再逐次试探云端，直到用户改配置/重新检测/重开开关把计数清零。
+     */
+    const val SCREEN_VISION_FAIL_COUNT = "screen_vision_fail_count"
+    /**
+     * 用单独的识图模型（片 6′ 同构两模型支）——**只看这个勾选**，不看 [SCREEN_VISION_MODEL] 是否非空：
+     * 输入框里留着一个旧模型名不该悄悄把流程切到云端。
+     */
+    const val SCREEN_VISION_TWO_MODEL = "screen_vision_two_model"
+    /**
+     * 周期自动触发开关（片 7）——桌宠每隔 x±U(0,P) 秒主动看一眼。
+     * **独立开关、默认关**；熄屏跳过且不发声、失败静默；黑名单在任何触发路径上都不例外。
+     */
+    const val SCREEN_AUTO_TRIGGER_ENABLED = "screen_auto_trigger_enabled"
+
+    // ── 新手引导 ──────────────────────────────────────
+    /**
+     * 引导阶段（**分段引导**，跨启动推进，值域见 `ui/onboarding/OnboardingTour.kt` 的常量）：
+     * 0 = 还没开始；1 = 段1（提供商·介绍）完；2 = 段2（提供商·教设置 + 语音·介绍）完；
+     * 3 = 段3（语音·教设置 + 识屏·介绍）完；4 = 全部完成（或用户跳过/拒绝，不再打扰）。
+     * 段1 只在**第一次打开**自动播；之后每段都要等**下一次打开**先问「要不要继续」。
+     */
+    const val ONBOARDING_STAGE = "onboarding_stage"
+    /**
+     * 打开 App 的次数（每次进程启动 +1）。用来决定"继续引导"从第几次打开开始提示——
+     * 首次打开是完整引导，跳过/中断的用户从第二次打开起才给续播入口，避免首屏同时出现两个入口。
+     */
+    const val ONBOARDING_OPEN_COUNT = "onboarding_open_count"
+    /**
+     * 本地识图子开关（片 6）——端侧 SmolVLM2 给"这一屏长什么样"补一句描述。
+     * 与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
+     * 与 OCR 子开关同样分档：读字归 OCR，读画面归它。
+     */
+    const val SCREEN_LOCAL_VISION_ENABLED = "screen_local_vision_enabled"
 
     /** 合理的默认值。 */
     object Defaults {
@@ -75,18 +198,56 @@ object SettingsKeys {
         const val TTS_OVERLAY_ENABLED = false
         const val TTS_LENGTH_SCALE = 1.0
 
+        // 识屏——总开关默认关（装机不读）；周期档 x=150s、抖动 P=5s（自动档本身默认关，见 ViewModel）。
+        const val SCREEN_RECOGNITION_ENABLED = false
+        const val SCREEN_RECOGNITION_INTERVAL_SEC = 150
+        const val SCREEN_RECOGNITION_JITTER_SEC = 5
+        // 图像通道（OCR）默认关：不截屏、不读像素，须另行明示开启。
+        const val SCREEN_OCR_ENABLED = false
+        // 识图（整屏直发）默认关：像素要离开设备，须另行明示开启。
+        const val SCREEN_VISION_ENABLED = false
+        const val SCREEN_VISION_CHAT_MODEL = false
+        const val SCREEN_VISION_MODEL = ""
+        const val SCREEN_VISION_FAIL_COUNT = 0
+        const val SCREEN_LOCAL_VISION_ENABLED = false
+        const val SCREEN_VISION_TWO_MODEL = false
+        const val SCREEN_AUTO_TRIGGER_ENABLED = false
+        const val ONBOARDING_STAGE = 0
+        const val ONBOARDING_OPEN_COUNT = 0
+
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0
 
         // 更新
         const val ENABLE_AUTO_UPDATE_CHECK = true
 
-        // 隐私政策
-        /** 已看过/已处理的隐私政策版本号；空串表示从未处理（首次启动）。 */
-        const val PRIVACY_VERSION_SHOWN = ""
+        // 点击取诗（三源默认全关口径：新能力出厂关闭）
+        const val ENABLE_CLICK_POETRY = false
+        const val CLICK_POETRY_PRIVACY_ACKED = false
+
+        // 点击取诗 · 检索线（同样出厂关闭；告知未确认不允许外发关键词）
+        const val ENABLE_CLICK_POETRY_SEARCH = false
+        const val CLICK_POETRY_SEARCH_PRIVACY_ACKED = false
+        /** 默认不设关键词（人工裁决 2026-10-19「建议不设默认关键词」）——空表时这一路天然不参与，用户自填才生效。 */
+        const val CLICK_POETRY_SEARCH_KEYWORDS = ""
+        /** 检索线概率默认 100：开关一旦生效，行为与无概率门控时完全一致（与随机线同口径）。 */
+        const val CLICK_POETRY_SEARCH_PROBABILITY = 100
+
+        // 开发者选项
+        const val DEVELOPER_MODE_ENABLED = false
+        /** 取诗概率默认 100：开关一旦打开，行为与无概率门控时完全一致。 */
+        const val CLICK_POETRY_PROBABILITY = 100
 
         // 背景壁纸
         const val WALLPAPER_PATH = ""
         const val WALLPAPER_BLUR = 0.0
+        const val PET_FORM = ""
+        const val PET_TEXTURE_MAX_EDGE = 2048
+
+        // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
+        const val BACKUP_NOTICE_ACKED = false
+
+        // 常驻加密（封形 A 出厂默认关）
+        const val AT_REST_ENCRYPTION_ENABLED = false
     }
 }

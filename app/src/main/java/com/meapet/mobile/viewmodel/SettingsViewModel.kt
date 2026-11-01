@@ -7,12 +7,17 @@ import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.core.AppInfo
-import com.meapet.mobile.core.PrivacyConsentManager
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
+import com.meapet.mobile.screen.VisionProbe
+import com.meapet.mobile.screen.VisionProbeOutcome
+import com.meapet.mobile.screen.ocr.PpOcrModelManager
+import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.screen.vision.SmolVlmModelManager
+import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.update.UpdateCheckResult
 import com.meapet.mobile.update.UpdateChecker
 import kotlinx.coroutines.CancellationException
@@ -50,7 +55,6 @@ data class SettingsUiState(
     val themeMode: String = SettingsKeys.Defaults.THEME_MODE,
     val enableDynamicColor: Boolean = SettingsKeys.Defaults.ENABLE_DYNAMIC_COLOR,
     val colorPreset: String = SettingsKeys.Defaults.COLOR_PRESET,
-    val privacyAgreed: Boolean = false,
     val appVersion: String = "",
     val availableModels: List<String> = emptyList(),
     val isLoadingModels: Boolean = false,
@@ -70,19 +74,100 @@ data class SettingsUiState(
     val isCheckingUpdate: Boolean = false,
     val updateMessage: String? = null,
     val updateReleaseUrl: String? = null,
+    // ── 点击取诗 ──
+    val clickPoetryEnabled: Boolean = SettingsKeys.Defaults.ENABLE_CLICK_POETRY,
+    /** 启用取诗的第三方请求告知是否已确认过（首次开启弹窗用）。 */
+    val clickPoetryPrivacyAcked: Boolean = SettingsKeys.Defaults.CLICK_POETRY_PRIVACY_ACKED,
+    // ── 点击取诗 · 检索线（Tavily 网页检索）──
+    val clickPoetrySearchEnabled: Boolean = SettingsKeys.Defaults.ENABLE_CLICK_POETRY_SEARCH,
+    /** 检索线启用告知是否已确认——未确认不放行"关键词外发"这一路。 */
+    val clickPoetrySearchPrivacyAcked: Boolean = SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PRIVACY_ACKED,
+    /** 关键词表原文（逗号/顿号/换行分隔，设置页直接编辑这一格）。 */
+    val clickPoetrySearchKeywordsRaw: String = SettingsKeys.Defaults.CLICK_POETRY_SEARCH_KEYWORDS,
+    /** 检索线独立概率（0–100），仅检索线生效时参与掷签。 */
+    val clickPoetrySearchProbability: Int = SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PROBABILITY,
+    // ── 开发者选项 ──
+    /** 开发者选项是否已解锁（关于页连点 5 下版本号）。 */
+    val developerModeEnabled: Boolean = SettingsKeys.Defaults.DEVELOPER_MODE_ENABLED,
+    /** 单击取诗概率（0–100），仅在点击取诗开启时生效。 */
+    val clickPoetryProbability: Int = SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY,
     // ── 背景壁纸 ──
     /** 主界面背景壁纸文件绝对路径（空串 = 默认纯色）。 */
     val wallpaperPath: String = SettingsKeys.Defaults.WALLPAPER_PATH,
     /** 主界面背景壁纸模糊强度（0~1，0 = 不模糊）。 */
-    val wallpaperBlur: Double = SettingsKeys.Defaults.WALLPAPER_BLUR
+    val wallpaperBlur: Double = SettingsKeys.Defaults.WALLPAPER_BLUR,
+    // ── 形象（立绘线）──
+    /** 当前形象：空 = 内置；`live2d:<id>` = 导入的模型目录。 */
+    val petForm: String = SettingsKeys.Defaults.PET_FORM,
+    /** 导入时纹理单边上限（用户只能往下调）。 */
+    val petTextureMaxEdge: Int = SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE,
+    /** 已导入的形象清单。 */
+    val petForms: List<com.meapet.mobile.live2d.PetFormStore.Installed> = emptyList(),
+    val petImportBusy: Boolean = false,
+    /** 导入结果/失败原因（一次性文案，切页后清空）。 */
+    val petImportMessage: String? = null,
+    // ── 识屏 ──
+    /** 识屏总开关（默认关——装机不读）。 */
+    val screenRecEnabled: Boolean = SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED,
+    /** 识屏周期自动档触发间隔（秒，x 档），默认 150、可调。 */
+    val screenRecIntervalSec: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC,
+    /** 识屏周期自动档随机偏移上限（秒，P 档），默认 5、可调。 */
+    val screenRecJitterSec: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC,
+    /** 识屏黑名单包名集合（用户手动排除的应用；绝对不看）。 */
+    val screenRecBlacklist: Set<String> = emptySet(),
+    /** 黑名单的「包名→显示名」缓存（仅展示用；枚举失败时「已排除」一节靠它显示名字）。 */
+    val screenRecBlacklistLabels: Map<String, String> = emptyMap(),
+    /** 识屏无障碍服务在系统层是否已启用（决定前台检测是否真的在跑）。 */
+    val screenRecServiceEnabled: Boolean = false,
+    /** 图像通道 PP-OCRv4 模型导入状态（来自 PpOcrModelManager.state）。 */
+    val ppOcrModelState: PpOcrModelState = PpOcrModelState.NotImported,
+    /** 图像通道（OCR）子开关——截屏像素 + 端侧识字；默认关（总开关开也只走文本通道）。 */
+    val screenOcrEnabled: Boolean = SettingsKeys.Defaults.SCREEN_OCR_ENABLED,
+    /** 启用识图——整屏画面发给模型（像素离开设备）；默认关。 */
+    val screenVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_VISION_ENABLED,
+    /** 聊天模型自身支持识图（探测题结果；为真时「云端识图模型」档置灰）。 */
+    val screenVisionChatModel: Boolean = SettingsKeys.Defaults.SCREEN_VISION_CHAT_MODEL,
+    /** 云端识图模型名（同构两模型支用；空＝未配置）。 */
+    val screenVisionModel: String = SettingsKeys.Defaults.SCREEN_VISION_MODEL,
+    /** 云端识图累计失败次数（≥3 熔断转本地）。 */
+    val screenVisionFailCount: Int = SettingsKeys.Defaults.SCREEN_VISION_FAIL_COUNT,
+    /** 识图能力探测进行中。 */
+    val visionProbeRunning: Boolean = false,
+    /** 探测结果提示（一次一句话，下次探测前清空）。 */
+    val visionProbeMessage: String? = null,
+    /** 勾选「用单独的识图模型」（两模型支的唯一开关）。 */
+    val screenVisionTwoModel: Boolean = SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL,
+    /** 周期自动触发开关（默认关）。 */
+    val screenAutoTriggerEnabled: Boolean = SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED,
+    /** 本地识图子开关（端侧 SmolVLM2；默认关）。 */
+    val screenLocalVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
+    /** 本地识图模型导入状态。 */
+    val smolVlmModelState: SmolVlmModelState = SmolVlmModelState.NotImported,
 )
-
 open class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = MeaPetApplication.from(application)
     private val settingsManager: SettingsManager = container.settingsManager
     private val ttsModelManager: TtsModelManager = container.ttsModelManager
+    private val ppOcrModelManager: PpOcrModelManager = container.ppOcrModelManager
+    private val smolVlmModelManager: SmolVlmModelManager = container.smolVlmModelManager
     private val updateChecker: UpdateChecker = container.updateChecker
+    private val petFormStore = com.meapet.mobile.live2d.PetFormStore(application)
+
+    /** 前台包名 + 闸判定的实时快照，供识屏页展示"链路是否通"。 */
+    val screenRecForeground: StateFlow<com.meapet.mobile.screen.ForegroundState> =
+        container.screenRecognitionGate.state
+
+    private val _launchableApps = MutableStateFlow<List<com.meapet.mobile.screen.InstalledApp>>(emptyList())
+    /** 黑名单页的可启动应用清单（按需加载，见 [loadLaunchableApps]）。 */
+    val launchableApps: StateFlow<List<com.meapet.mobile.screen.InstalledApp>> = _launchableApps.asStateFlow()
+
+    private val _launchableAppsLoaded = MutableStateFlow(false)
+    /**
+     * 枚举是否已跑完一次（成功或失败都算跑完）。用来把「加载中」与「拿不到列表」分开——
+     * 空表在部分 ROM（如 MIUI 未授予「查看应用列表」）下是权限受限，而非还在加载。
+     */
+    val launchableAppsLoaded: StateFlow<Boolean> = _launchableAppsLoaded.asStateFlow()
 
     /** 手动检测更新的在途任务，重复点击时取消上一次。 */
     private var checkUpdateJob: Job? = null
@@ -104,7 +189,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             enableMemory = settingsManager.isMemoryEnabled(),
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
-            privacyAgreed = isPrivacyAgreed(),
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
             ttsOverlayEnabled = settingsManager.isTtsOverlayEnabled(),
             ttsLengthScale = settingsManager.getTtsLengthScale(),
@@ -112,8 +196,35 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
             enableAutoUpdateCheck = settingsManager.isAutoUpdateCheckEnabled(),
+            clickPoetryEnabled = settingsManager.isClickPoetryEnabled(),
+            clickPoetryPrivacyAcked = settingsManager.isClickPoetryPrivacyAcked(),
+            clickPoetrySearchEnabled = settingsManager.isClickPoetrySearchEnabled(),
+            clickPoetrySearchPrivacyAcked = settingsManager.isClickPoetrySearchPrivacyAcked(),
+            clickPoetrySearchKeywordsRaw = settingsManager.getClickPoetrySearchKeywordsRaw(),
+            clickPoetrySearchProbability = settingsManager.getClickPoetrySearchProbability(),
+            developerModeEnabled = settingsManager.isDeveloperModeEnabled(),
+            clickPoetryProbability = settingsManager.getClickPoetryProbability(),
             wallpaperPath = settingsManager.getWallpaperPath(),
-            wallpaperBlur = settingsManager.getWallpaperBlur()
+            wallpaperBlur = settingsManager.getWallpaperBlur(),
+            petForm = settingsManager.getPetForm(),
+            petTextureMaxEdge = settingsManager.getPetTextureMaxEdge(),
+            petForms = petFormStore.installed(),
+            screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
+            screenRecIntervalSec = settingsManager.getScreenRecognitionIntervalSec(),
+            screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
+            screenRecBlacklist = settingsManager.getScreenRecognitionBlacklist(),
+            screenRecBlacklistLabels = settingsManager.getScreenRecognitionBlacklistLabels(),
+            screenRecServiceEnabled = isScreenRecognitionServiceEnabled(),
+            ppOcrModelState = ppOcrModelManager.state.value,
+            screenOcrEnabled = settingsManager.isScreenOcrEnabled(),
+            screenVisionEnabled = settingsManager.isScreenVisionEnabled(),
+            screenVisionChatModel = settingsManager.isScreenVisionChatModel(),
+            screenVisionModel = settingsManager.getScreenVisionModel(),
+            screenVisionFailCount = settingsManager.getScreenVisionFailCount(),
+            screenVisionTwoModel = settingsManager.isScreenVisionTwoModel(),
+            screenAutoTriggerEnabled = settingsManager.isScreenAutoTriggerEnabled(),
+            screenLocalVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
+            smolVlmModelState = smolVlmModelManager.state.value
         )
     }
 
@@ -146,14 +257,43 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 更新
         subscribe(settingsManager.enableAutoUpdateCheckFlow) { s, e -> s.copy(enableAutoUpdateCheck = e) }
 
+        // 点击取诗
+        subscribe(settingsManager.enableClickPoetryFlow) { s, e -> s.copy(clickPoetryEnabled = e) }
+        subscribe(settingsManager.clickPoetryPrivacyAckedFlow) { s, e -> s.copy(clickPoetryPrivacyAcked = e) }
+        subscribe(settingsManager.enableClickPoetrySearchFlow) { s, e -> s.copy(clickPoetrySearchEnabled = e) }
+        subscribe(settingsManager.clickPoetrySearchPrivacyAckedFlow) { s, e -> s.copy(clickPoetrySearchPrivacyAcked = e) }
+        subscribe(settingsManager.clickPoetrySearchKeywordsFlow) { s, k -> s.copy(clickPoetrySearchKeywordsRaw = k) }
+        subscribe(settingsManager.clickPoetrySearchProbabilityFlow) { s, p -> s.copy(clickPoetrySearchProbability = p) }
+        subscribe(settingsManager.developerModeEnabledFlow) { s, e -> s.copy(developerModeEnabled = e) }
+        subscribe(settingsManager.clickPoetryProbabilityFlow) { s, p -> s.copy(clickPoetryProbability = p) }
+
         // 背景壁纸
         subscribe(settingsManager.wallpaperPathFlow) { s, p -> s.copy(wallpaperPath = p) }
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
-
-        // 隐私授权状态（响应式订阅：同意/撤销后 UI 即时反映）
-        subscribe(privacyAgreedFlow()) { s, agreed ->
-            s.copy(privacyAgreed = agreed)
+        subscribe(settingsManager.petFormFlow) { s, f -> s.copy(petForm = f) }
+        subscribe(settingsManager.petTextureMaxEdgeFlow) { s, e -> s.copy(petTextureMaxEdge = e) }
+        // 形象列表是目录快照，备份恢复会绕过本 VM 直接换掉整个目录，靠递增号重扫
+        subscribe(com.meapet.mobile.live2d.PetFormsRevision.value) { s, _ ->
+            s.copy(petForms = petFormStore.installed())
         }
+
+        // 识屏
+        subscribe(settingsManager.screenRecognitionEnabledFlow) { s, e -> s.copy(screenRecEnabled = e) }
+        subscribe(settingsManager.screenRecognitionIntervalSecFlow) { s, v -> s.copy(screenRecIntervalSec = v) }
+        subscribe(settingsManager.screenRecognitionJitterSecFlow) { s, v -> s.copy(screenRecJitterSec = v) }
+        subscribe(settingsManager.screenRecognitionBlacklistFlow) { s, set -> s.copy(screenRecBlacklist = set) }
+        subscribe(settingsManager.screenRecognitionBlacklistLabelsFlow) { s, m -> s.copy(screenRecBlacklistLabels = m) }
+        subscribe(ppOcrModelManager.state) { s, st -> s.copy(ppOcrModelState = st) }
+        subscribe(settingsManager.screenOcrEnabledFlow) { s, e -> s.copy(screenOcrEnabled = e) }
+        subscribe(settingsManager.screenVisionEnabledFlow) { s, e -> s.copy(screenVisionEnabled = e) }
+        subscribe(settingsManager.screenVisionChatModelFlow) { s, e -> s.copy(screenVisionChatModel = e) }
+        subscribe(settingsManager.screenVisionModelFlow) { s, v -> s.copy(screenVisionModel = v) }
+        subscribe(settingsManager.screenVisionFailCountFlow) { s, n -> s.copy(screenVisionFailCount = n) }
+        subscribe(settingsManager.screenVisionTwoModelFlow) { s, e -> s.copy(screenVisionTwoModel = e) }
+        subscribe(settingsManager.screenAutoTriggerEnabledFlow) { s, e -> s.copy(screenAutoTriggerEnabled = e) }
+        subscribe(settingsManager.screenLocalVisionEnabledFlow) { s, e -> s.copy(screenLocalVisionEnabled = e) }
+        subscribe(smolVlmModelManager.state) { s, st -> s.copy(smolVlmModelState = st) }
+
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
         _state.update { it.copy(appVersion = readAppVersion()) }
@@ -173,14 +313,12 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     // ── 静态依赖（可被测试 override，避免单测依赖 DataStore / PackageManager） ──
 
-    /** 隐私授权状态流（测试 override 返回假流）。 */
-    protected open fun privacyAgreedFlow(): Flow<Boolean> = PrivacyConsentManager.agreedFlow(getApplication())
-
-    /** 用户当前是否已授权友盟采集（测试 override 返回假值）。 */
-    protected open fun isPrivacyAgreed(): Boolean = PrivacyConsentManager.isAgreed(getApplication())
-
     /** 当前版本号（测试 override 返回假值）。 */
     protected open fun readAppVersion(): String = AppInfo.readVersion(getApplication())
+
+    /** 识屏无障碍服务在系统层是否已启用（读 ComponentName，须真实 Context，测试 override 返回假值）。 */
+    protected open fun isScreenRecognitionServiceEnabled(): Boolean =
+        com.meapet.mobile.screen.ScreenRecognitionAccess.isServiceEnabled(getApplication())
 
     // ── 更新方法 ──────────────────────────────────────
 
@@ -287,6 +425,52 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setEnableAutoUpdateCheck(enabled) }
     }
 
+    // ── 点击取诗 ────────────────────────────────────
+
+    /** 开关点击取诗（每次拨动落盘）。 */
+    fun updateClickPoetryEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setClickPoetryEnabled(enabled) }
+    }
+
+    /** 记录"启用取诗的第三方请求告知"已确认（只写 true）。 */
+    fun acknowledgeClickPoetryPrivacy() {
+        viewModelScope.launch { settingsManager.setClickPoetryPrivacyAcked() }
+    }
+
+    // ── 点击取诗 · 检索线 ────────────────────────────
+
+    /** 开关检索线（每次拨动落盘）。 */
+    fun updateClickPoetrySearchEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setClickPoetrySearchEnabled(enabled) }
+    }
+
+    /** 记录"检索线关键词外发告知"已确认（只写 true）。 */
+    fun acknowledgeClickPoetrySearchPrivacy() {
+        viewModelScope.launch { settingsManager.setClickPoetrySearchPrivacyAcked() }
+    }
+
+    /** 写入检索关键词表原文（存原文，生效判定在门控侧）。 */
+    fun updateClickPoetrySearchKeywords(raw: String) {
+        viewModelScope.launch { settingsManager.setClickPoetrySearchKeywords(raw) }
+    }
+
+    /** 写入检索线概率（开发者选项；与随机线各自独立）。 */
+    fun updateClickPoetrySearchProbability(percent: Int) {
+        viewModelScope.launch { settingsManager.setClickPoetrySearchProbability(percent) }
+    }
+
+    // ── 开发者选项 ──────────────────────────────────
+
+    /** 解锁开发者选项（关于页连点 5 下版本号触发；只写 true，幂等）。 */
+    fun enableDeveloperMode() {
+        viewModelScope.launch { settingsManager.setDeveloperModeEnabled() }
+    }
+
+    /** 写入单击取诗概率，越界值钳到 [0, 100]。 */
+    fun updateClickPoetryProbability(percent: Int) {
+        viewModelScope.launch { settingsManager.setClickPoetryProbability(percent) }
+    }
+
     /**
      * 关于页手动检测更新：始终反馈结果（有更新 / 已是最新 / 失败）。
      *
@@ -340,9 +524,252 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    // ── 形象（立绘线）──────────────────────────────
+
+    /**
+     * 导入一个 Live2D 模型 zip：解压 → 按当前画质档降采样纹理 → 落地。
+     * 成功即切过去（用户随时可换回内置或其它已导入形象）。
+     */
+    fun importPetLive2d(uri: android.net.Uri) {
+        if (_state.value.petImportBusy) return
+        viewModelScope.launch {
+            _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
+            val edge = settingsManager.getPetTextureMaxEdge()
+            val result = petFormStore.importLive2dZip(uri, edge)
+            result.onSuccess { report ->
+                val form = "live2d:${report.id}"
+                settingsManager.setPetForm(form)
+                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                _state.update {
+                    it.copy(
+                        petImportBusy = false,
+                        petForms = petFormStore.installed(),
+                        petImportMessage = "已导入「${report.displayName}」：纹理 ${report.textureCount} 张，" +
+                            "单边降到 ${report.textureEdge}px",
+                    )
+                }
+            }.onFailure { e ->
+                _state.update {
+                    it.copy(petImportBusy = false, petImportMessage = "导入失败：${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    /**
+     * 导入一张静态立绘（PNG）：按画质档把长边缩到上限后落地，成功即切过去。
+     * 与 Live2D 包共用同一套目录约定与清点路径。
+     */
+    fun importPetPng(uri: android.net.Uri) {
+        if (_state.value.petImportBusy) return
+        viewModelScope.launch {
+            _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
+            val edge = settingsManager.getPetTextureMaxEdge()
+            petFormStore.importPng(uri, edge).onSuccess { report ->
+                val form = "png:${report.id}"
+                settingsManager.setPetForm(form)
+                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                _state.update {
+                    it.copy(
+                        petImportBusy = false,
+                        petForms = petFormStore.installed(),
+                        petImportMessage = "已导入立绘「${report.displayName}」（长边上限 ${report.textureEdge}px）",
+                    )
+                }
+            }.onFailure { e ->
+                _state.update {
+                    it.copy(petImportBusy = false, petImportMessage = "导入失败：${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    /** 选中某个形象（空串 = 内置）。 */
+    fun selectPetForm(form: String) {
+        viewModelScope.launch {
+            settingsManager.setPetForm(form)
+            com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+            _state.update { it.copy(petImportMessage = null) }
+        }
+    }
+
+    /** 删除一个已导入的形象；删的是当前形象就退回内置。 */
+    fun deletePetForm(id: String) {
+        viewModelScope.launch {
+            val current = _state.value.petForm
+            val currentId = if (current.contains(':')) current.substringAfter(':') else ""
+            if (currentId == id) {
+                settingsManager.setPetForm("")
+                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), "")
+            }
+            petFormStore.delete(id)
+            _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
+        }
+    }
+
+    /** 画质档：只影响之后的导入；写入口在 SettingsManager 里夹到 [512, 2048]。 */
+    fun updatePetTextureMaxEdge(edge: Int) {
+        viewModelScope.launch {
+            settingsManager.setPetTextureMaxEdge(edge)
+            _state.update { it.copy(petImportMessage = null) }
+        }
+    }
+
     /** 更新背景壁纸模糊强度（0~1，0 = 不模糊）。 */
     fun updateWallpaperBlur(blur: Double) {
         viewModelScope.launch { settingsManager.setWallpaperBlur(blur) }
+    }
+
+    // ── 识屏 ──────────────────────────────────────────
+
+    /**
+     * 切换识屏总开关（默认关）。
+     *
+     * 顺序是"关着 → 用户亲手拨开 → 才可能读"：关着时闸对任何前台事件都判 MASTER_OFF，
+     * 服务即便在系统层启用也不读。这里只落盘开关，不代为启用无障碍服务（那须用户去系统设置）。
+     */
+    fun updateScreenRecognitionEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenRecognitionEnabled(enabled) }
+    }
+
+    fun updateScreenRecognitionIntervalSec(sec: Int) {
+        viewModelScope.launch { settingsManager.setScreenRecognitionIntervalSec(sec.coerceAtLeast(1)) }
+    }
+
+    fun updateScreenRecognitionJitterSec(sec: Int) {
+        viewModelScope.launch { settingsManager.setScreenRecognitionJitterSec(sec.coerceAtLeast(0)) }
+    }
+
+    /**
+     * 图像通道（OCR）子开关——截屏像素 + 端侧识字。默认关：总开关开也只走文本通道读节点文字；
+     * 打开后才允许在文字读空时截取当前屏幕像素、在本地识别。关闭时下一次识屏即短路，不再取帧。
+     */
+    fun updateScreenOcrEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenOcrEnabled(enabled) }
+    }
+
+    /**
+     * 启用识图（整屏直发）——第三级隐私面：把整屏画面发给你配置的 API，像素**离开设备**。
+     * 切换开关会清零失败计数（重开＝重新试探云端）。
+     */
+    fun updateScreenVisionEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsManager.setScreenVisionEnabled(enabled)
+            // 重开＝重新试探：把上一轮探测结论也清掉，逼用户（或下次探测）重新确认能力。
+            if (enabled) _state.update { it.copy(visionProbeMessage = null) }
+        }
+    }
+
+    /** 手动改「聊天模型支持识图」（探测会自动置位；置位后「云端识图模型」档置灰）。 */
+    fun updateScreenVisionChatModel(supported: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenVisionChatModel(supported) }
+    }
+
+    /** 云端识图模型名（同构两模型支）。 */
+    fun updateScreenVisionModel(model: String) {
+        viewModelScope.launch { settingsManager.setScreenVisionModel(model) }
+    }
+
+    /** 周期自动触发开关（默认关；熄屏跳过且不发声、失败静默）。 */
+    fun updateScreenAutoTriggerEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenAutoTriggerEnabled(enabled) }
+    }
+
+    /** 勾选「用单独的识图模型」——两模型支只认这个勾选，不看输入框是否留有名。 */
+    fun updateScreenVisionTwoModel(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenVisionTwoModel(enabled) }
+    }
+
+    /** 本地识图子开关（端侧 SmolVLM2 给画面补一句描述）。 */
+    fun updateScreenLocalVisionEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setScreenLocalVisionEnabled(enabled) }
+    }
+
+    /** 从本地 zip 导入 SmolVLM2 三件套 + 词表；导入前释放旧引擎。 */
+    fun importSmolVlmModelZip(uri: android.net.Uri) {
+        viewModelScope.launch {
+            container.releaseSmolVlmEngine()
+            smolVlmModelManager.importFromZip(uri)
+        }
+    }
+
+    fun deleteSmolVlmModel() {
+        viewModelScope.launch {
+            container.releaseSmolVlmEngine()
+            smolVlmModelManager.deleteModel()
+        }
+    }
+
+    /**
+     * 探测当前聊天模型能否识图（裁单 46①）。
+     * 通过 ⇒ 自动勾「聊天模型支持识图」（并把云端识图模型档置灰）；不通过 ⇒ 保持本地，不改配置；
+     * 判不了（网络/鉴权）⇒ 只提示，不改配置。
+     */
+    fun startVisionProbe() {
+        if (_state.value.visionProbeRunning) return
+        viewModelScope.launch {
+            _state.update { it.copy(visionProbeRunning = true, visionProbeMessage = null) }
+            val outcome = VisionProbe.probe(container.apiClient, settingsManager.getModel())
+            val message = when (outcome) {
+                is VisionProbeOutcome.Supported -> {
+                    settingsManager.setScreenVisionChatModel(true)
+                    "当前模型可以看图，已自动启用「聊天模型支持识图」。"
+                }
+                is VisionProbeOutcome.Unsupported ->
+                    "当前模型没有认出测试图${outcome.detail?.let { "（$it）" } ?: ""}，保持本地识屏。"
+                is VisionProbeOutcome.Failed ->
+                    "检测没能完成：${outcome.message}。请检查 API 地址与密钥后重试。"
+            }
+            _state.update { it.copy(visionProbeRunning = false, visionProbeMessage = message) }
+        }
+    }
+
+    /**
+     * 从本地 zip 资源包手动导入 PP-OCRv4 模型（det/rec/dict 三件）。
+     * 导入前先释放旧引擎，避免旧 session 占用即将被覆盖的模型文件。
+     */
+    fun importPpOcrModelZip(uri: android.net.Uri) {
+        viewModelScope.launch {
+            container.releaseOcrEngine()
+            ppOcrModelManager.importFromZip(uri)
+        }
+    }
+
+    /** 删除 OCR 模型并关掉图像通道子开关（引擎随之释放）。 */
+    fun deletePpOcrModel() {
+        viewModelScope.launch {
+            container.releaseOcrEngine()
+            ppOcrModelManager.deleteModel()
+            settingsManager.setScreenOcrEnabled(false)
+        }
+    }
+
+    /**
+     * 黑名单逐条增删——排除某 App＝加入黑名单（绝对不看）；取消排除＝移出。
+     * 传入 [label] 供原子写入显示名缓存，好让「已排除」一节在枚举失败时仍能显示名字。
+     */
+    fun setAppExcluded(packageName: String, label: String, excluded: Boolean) {
+        viewModelScope.launch {
+            settingsManager.setScreenRecognitionBlacklistEntry(packageName, label, excluded)
+        }
+    }
+
+    /** 重新读取系统层无障碍服务启用状态（用户从无障碍设置返回后调用）。 */
+    fun refreshScreenRecognitionServiceEnabled() {
+        val enabled = isScreenRecognitionServiceEnabled()
+        _state.update { it.copy(screenRecServiceEnabled = enabled) }
+    }
+
+    /** 按需加载可启动应用清单（黑名单页进入时调用；IO 线程枚举，避免主线程读盘）。 */
+    fun loadLaunchableApps() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _launchableAppsLoaded.value = false
+            val apps = runCatching {
+                com.meapet.mobile.screen.InstalledAppLister.listLaunchableApps(getApplication())
+            }.getOrDefault(emptyList())
+            _launchableApps.value = apps
+            _launchableAppsLoaded.value = true
+        }
     }
 
     /** 下载 TTS 模型（4 个 onnx）。地址未配置则进入 Error 提示。 */
@@ -480,14 +907,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 _exportingLog.value = false
             }
         }
-    }
-
-    // ── 隐私合规 ──────────────────────────────────────
-    // 授权状态已并入 [SettingsUiState.privacyAgreed]（init 订阅 agreedFlow 响应式维护）
-
-    /** 撤销友盟数据采集授权（同步落盘停止上报；App 随界面流程退出）。 */
-    fun revokePrivacyConsent() {
-        PrivacyConsentManager.setAgreed(getApplication(), false)
     }
 
     // ── 工具 ──────────────────────────────────────────

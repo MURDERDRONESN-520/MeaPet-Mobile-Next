@@ -27,8 +27,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
-import com.meapet.mobile.BuildConfig
-import com.meapet.mobile.core.PrivacyConsentManager
 import com.meapet.mobile.core.isDarkTheme
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
@@ -37,8 +35,10 @@ import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dRenderer
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
-import com.meapet.mobile.ui.component.PRIVACY_POLICY_VERSION
 import com.meapet.mobile.ui.screen.ChatScreenContent
+import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_NOT_STARTED
 import com.meapet.mobile.ui.theme.MeaPetTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -109,6 +109,9 @@ class MainActivity : ComponentActivity() {
             d.wallpaperBlur = container.settingsManager.getWallpaperBlur().toFloat()
         } catch (_: Exception) {}
 
+        // 主界面单击取诗：与悬浮窗同一道门控（开关 + 概率），命中即异步取诗走 tap 消息通路
+        container.wireMainScreenClickPoetry()
+
         insetsController = WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
@@ -156,61 +159,44 @@ class MainActivity : ComponentActivity() {
                     Live2dDelegate.getInstance().wallpaperBlur = wallpaperBlur.toFloat()
                 }
 
-                // ── 隐私/更新弹窗 ──
-                val context = androidx.compose.ui.platform.LocalContext.current
+                // ── 首启更新弹窗 ──
                 val scope = rememberCoroutineScope()
                 val settingsManager = container.settingsManager
-                val currentPrivacyVersion = PRIVACY_POLICY_VERSION
 
-                var showPrivacyDialog by remember { mutableStateOf(false) }
                 var showUpdateOptInDialog by remember { mutableStateOf(false) }
-                var privacyIsUpdate by remember { mutableStateOf(false) }
 
-                // 启动判定（首帧后异步执行，不阻塞渲染）：
-                // - 首次启动（first_launch）：先落 first_launch=false，再弹隐私政策 + 检查更新。
-                // - 非首次但隐私版本号变化：弹隐私政策，副标题提示「隐私政策更新」。
-                // - 隐私弹窗仅用于友盟统计采集授权：无统计 SDK 的构建（umeng.enabled=false）
-                //   无采集可言，弹窗失效——且**不记录已看版本号**，未来换回含 SDK 的构建时
-                //   版本不匹配会重新弹窗（若在此记录，同版本下换回 SDK 构建不再弹、授权又默认
-                //   未同意 → 统计永远不会初始化）。检查更新弹窗与统计无关，照常。
+                // 首次启动（first_launch）：先落 first_launch=false，再弹「是否启用检查更新」。
+                var startupChecked by remember { mutableStateOf(false) }
+                // 打开次数先落成 Compose 状态：引导要按"第几次打开"分流（第 1 次自动播，第 2 次起先问）
+                var openCount by remember { mutableStateOf(0) }
                 LaunchedEffect(Unit) {
-                    val firstLaunch = settingsManager.isFirstLaunch()
-                    if (firstLaunch) {
+                    openCount = settingsManager.incrementOnboardingOpenCount()
+                    if (settingsManager.isFirstLaunch()) {
                         settingsManager.markFirstLaunchDone()
                         showUpdateOptInDialog = true
-                        if (BuildConfig.UMENG_ENABLED) {
-                            settingsManager.setPrivacyVersionShown(currentPrivacyVersion)
-                            showPrivacyDialog = true
-                        }
-                    } else if (BuildConfig.UMENG_ENABLED && settingsManager.getPrivacyVersionShown() != currentPrivacyVersion) {
-                        privacyIsUpdate = true
-                        showPrivacyDialog = true
                     }
+                    // 启动判定跑完才允许后续逻辑读这两个弹窗状态——否则会读到"尚未置位"的 false
+                    startupChecked = true
                 }
 
-                /** 隐私弹窗关闭后的统一收尾：记录已看过版本号。 */
-                fun closePrivacyDialog() {
-                    showPrivacyDialog = false
-                    scope.launch { settingsManager.setPrivacyVersionShown(currentPrivacyVersion) }
+                // ── 首次引导（第一段：输入框→发送→报错→提供商页）──
+                // 只对"没配过 Key 的新用户"播一次；弹窗都关掉之后再起，避免两层遮罩叠在一起。
+                var tourChecked by remember { mutableStateOf(false) }
+                // 必须等启动判定跑完、且更新弹窗关掉，才起引导——用户实测过"引导和弹窗叠在一起"。
+                LaunchedEffect(startupChecked, showUpdateOptInDialog) {
+                    if (!startupChecked || showUpdateOptInDialog || tourChecked) return@LaunchedEffect
+                    tourChecked = true
+                    // 只有**第一次打开**自动播完整引导；之后（第 2 次起）由聊天页问"要不要继续"
+                    // 前段：阶段仍为 0（没开始/上次没走完）就自动播；走完会记成 1，不再重复
+                    if (settingsManager.getApiKey().isBlank() &&
+                        settingsManager.getOnboardingStage() == TOUR_STAGE_NOT_STARTED
+                    ) {
+                        OnboardingTour.start()
+                    }
                 }
 
                 MeaPetTheme(themeMode = themeMode, dynamicColor = enableDynamicColor, colorPreset = colorPreset) {
-                    if (showPrivacyDialog) {
-                        com.meapet.mobile.ui.component.PrivacyDialog(
-                            onAgree = {
-                                PrivacyConsentManager.setAgreed(context, true)
-                                (applicationContext as? MeaPetApplication)?.initUmengSdk()
-                                closePrivacyDialog()
-                            },
-                            onDisagree = {
-                                PrivacyConsentManager.setAgreed(context, false)
-                                closePrivacyDialog()
-                            },
-                            subtitle = if (privacyIsUpdate) "隐私政策更新" else ""
-                        )
-                    }
-                    // 等隐私弹窗关闭后再显示，避免首次启动两弹窗叠加
-                    if (showUpdateOptInDialog && !showPrivacyDialog) {
+                    if (showUpdateOptInDialog) {
                         AutoUpdateOptInDialog(
                             onEnable = {
                                 scope.launch { settingsManager.setEnableAutoUpdateCheck(true) }
@@ -222,7 +208,16 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                    ChatScreenContent(onToggleOverlay = { toggleOverlay() })
+                    ChatScreenContent(
+                        onToggleOverlay = { toggleOverlay() },
+                        openCount = openCount,
+                        onStageFinished = { stage ->
+                            scope.launch { settingsManager.setOnboardingStage(stage) }
+                        },
+                        onTourFinished = {
+                            scope.launch { settingsManager.setOnboardingStage(TOUR_STAGE_ALL_DONE) }
+                        }
+                    )
                 }
             }
         }

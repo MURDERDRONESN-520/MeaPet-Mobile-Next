@@ -32,6 +32,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TourStep
+import com.meapet.mobile.ui.onboarding.tourHole
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -68,6 +73,7 @@ internal fun ApiConfigSection(
         placeholder = { Text("sk-...") },
         modifier = Modifier
             .fillMaxWidth()
+            .tourHole(TourStep.PROVIDER_KEY)
             .saveOnFocusChange { viewModel.saveApiKey(local.apiKey) },
         singleLine = true,
         visualTransformation = if (local.apiKeyVisible)
@@ -97,6 +103,7 @@ internal fun ApiConfigSection(
         label = { Text("API 地址") },
         modifier = Modifier
             .fillMaxWidth()
+            .tourHole(TourStep.PROVIDER_URL)
             .saveOnFocusChange { viewModel.saveApiUrl(local.apiUrl) },
         singleLine = true,
         placeholder = { Text("https://api.deepseek.com/v1") }
@@ -119,6 +126,7 @@ internal fun ModelParamsSection(
         label = { Text("模型") },
         modifier = Modifier
             .fillMaxWidth()
+            .tourHole(TourStep.PROVIDER_MODEL)
             .saveOnFocusChange { viewModel.saveModel(local.model) },
         singleLine = true,
         placeholder = { Text("deepseek-v4-flash") }

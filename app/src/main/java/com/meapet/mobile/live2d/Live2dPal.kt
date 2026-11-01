@@ -72,6 +72,26 @@ object Live2dPal {
         }
     }
 
+    /**
+     * 列出一个模型目录下的全部文件，返回值可直接喂给 [loadFileAsBytes]：
+     * 内置模型（assets）给的是 assets 相对路径，导入模型（filesDir/pet 下）给的是绝对路径。
+     *
+     * 用途：VTS 这类工具导出的模型常把动作挂在目录里、model3.json 并不引用，
+     * 只能在导入后扫目录把它们找回来（用户 2026-10-30 裁：要扫目录）。
+     */
+    fun listFiles(dir: String): List<String> {
+        val normalized = if (dir.endsWith("/")) dir else "$dir/"
+        if (normalized.startsWith("/")) {
+            val root = java.io.File(normalized)
+            if (!root.isDirectory) return emptyList()
+            return root.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toList()
+        }
+        val ctx = Live2dDelegate.getInstance().appContext
+            ?: Live2dDelegate.getInstance().activity
+            ?: return emptyList()
+        return collectFiles(ctx.assets, normalized.removeSuffix("/"))
+    }
+
     /** 递归收集目录下所有文件路径（相对 assets 根）。 */
     private fun collectFiles(assets: android.content.res.AssetManager, path: String): List<String> {
         val names = assets.list(path) ?: return emptyList()
@@ -98,6 +118,15 @@ object Live2dPal {
     fun loadFileAsBytes(path: String): ByteArray {
         // 命中预热缓存：免 asset 读取，GL 线程只做解析
         byteCache[path]?.let { return it }
+
+        // 绝对路径 = 用户导入的形象；只放行 filesDir/pet 下（越界一律当读取失败）
+        if (path.startsWith("/")) {
+            val ctx = Live2dDelegate.getInstance().appContext ?: Live2dDelegate.getInstance().activity
+            val bytes = ctx?.let { PetFiles.readBytesInside(it, path) }
+            if (bytes != null) return bytes
+            Log.e(TAG, "拒绝读取 pet 根之外的绝对路径: $path")
+            return ByteArray(0)
+        }
 
         return try {
             // 用 application context（不随 Activity 销毁失效），Activity 不可用时回退

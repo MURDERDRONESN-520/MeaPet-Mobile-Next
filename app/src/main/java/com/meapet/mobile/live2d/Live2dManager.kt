@@ -61,7 +61,8 @@ class Live2dManager private constructor() {
 
     fun loadModel() {
         if (modelLoaded) return
-        val dir = "$MODEL_DIR_NAME/"
+        // 内置走 assets；导入的形象走文件系统（PetFiles 决定，见 modelDir）
+        val dir = PetFiles.modelDir("$MODEL_DIR_NAME/")
         Log.d(TAG, "Loading model from: $dir$MODEL_JSON_NAME")
         try {
             val m = Live2dModel(dir)
@@ -82,7 +83,8 @@ class Live2dManager private constructor() {
      * 命中缓存，GL 线程只做解析 + GL 上传，启动/切前后台不再长时间阻塞。
      */
     fun prewarmModel(context: android.content.Context) {
-        Live2dPal.prewarmDirectory(context, MODEL_DIR_NAME)
+        // 只用内置模型时才需要预热 assets；文件系统上的模型读取本来就快
+        if (!PetFiles.hasOverride()) Live2dPal.prewarmDirectory(context, MODEL_DIR_NAME)
     }
 
     fun onUpdate() {
