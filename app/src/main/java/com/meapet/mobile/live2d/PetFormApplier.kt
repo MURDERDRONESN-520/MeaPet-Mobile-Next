@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
@@ -82,5 +83,33 @@ object PetFormsRevision {
 
     fun bump() {
         _value.update { it + 1 }
+    }
+}
+
+/**
+ * 形象**加载失败**的可见性。
+ *
+ * 有了「原画质」这一档之后，"这台机器扛不住这个纹理尺寸"是预期结局之一。
+ * 静默退回内置会让人以为形象坏了或 App 有 bug，而真相只是档位选高了——
+ * 所以渲染侧只负责把原因写到这里，由设置页原样讲给用户。
+ *
+ * 这里只放**给用户看的一句话**，不放堆栈：堆栈进日志（`Live2dManager` 已经打了）。
+ */
+object PetFormLoadFailure {
+    private val _reason = MutableStateFlow<String?>(null)
+
+    /** 最近一次加载失败的说法；null = 没有未清算的失败。 */
+    val reason: StateFlow<String?> = _reason.asStateFlow()
+
+    /** [dir] 是出问题的模型目录（绝对路径 = 导入的形象，否则是内置）。 */
+    fun report(dir: String, error: Throwable) {
+        val who = if (dir.startsWith("/")) dir.trimEnd('/').substringAfterLast('/') else "内置模型"
+        _reason.value = "形象「$who」在这台机器上加载失败：${error.message ?: error.javaClass.simpleName}。" +
+            "已退回内置渲染，设置里选的仍是它——如果这套形象是选了「原画质」导入的，" +
+            "换低一档重新导入再试。"
+    }
+
+    fun clear() {
+        _reason.value = null
     }
 }

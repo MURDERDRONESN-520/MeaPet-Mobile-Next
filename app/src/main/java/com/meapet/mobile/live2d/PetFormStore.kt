@@ -27,11 +27,14 @@ import kotlin.math.sqrt
  */
 class PetFormStore(private val context: Context) {
 
-    /** 单边默认上限（用户可降低，不可提高）。 */
+    /** 档位常量与推档算式（默认保守、双向可改，唯一能越过默认上限的是原画质哨兵）。 */
     companion object {
         private const val TAG = "PetFormStore"
 
         const val DEFAULT_MAX_EDGE = 2048
+
+        /** 原画质：不按档位降采样，只受设备单张纹理硬上限约束。 */
+        const val ORIGINAL_EDGE = 0
 
         /** 目录内元信息文件名。 */
         const val META = "meta.json"
@@ -40,29 +43,45 @@ class PetFormStore(private val context: Context) {
         const val IMAGE = "image.png"
         const val MIN_MAX_EDGE = 512
 
+        /** 问不到设备上限时用的保守天花板（不把猜测写成"通用上限"当默认值）。 */
+        private const val FALLBACK_GL_MAX_EDGE = 2048
+
         /** 单个模型解码后纹理总量预算（含 mipmap 约 1/3 开销）。 */
         private const val TEXTURE_BUDGET_BYTES = 120L * 1024 * 1024
 
-        /** 每字节 RGB A 4 字节 + mipmap ~33%。 */
+        /** 每像素 RGBA 4 字节 + mipmap 约 1/3。 */
         private const val BYTES_PER_PIXEL_WITH_MIP = 5.32
 
-        /** 把用户选的上限夹进合法区间：永远不许超过默认上限。 */
+        /**
+         * 把用户选的档位夹进合法值。原画质是**唯一**能越过 [DEFAULT_MAX_EDGE] 的取值——
+         * 它推翻的是"不许调高"那条旧裁（2026-11-02 改判：设计要随实际变化，推翻裁决正常）。
+         */
         fun clampMaxEdge(requested: Int): Int =
-            requested.coerceIn(MIN_MAX_EDGE, DEFAULT_MAX_EDGE)
+            if (requested == ORIGINAL_EDGE) ORIGINAL_EDGE
+            else requested.coerceIn(MIN_MAX_EDGE, DEFAULT_MAX_EDGE)
 
         /**
-         * 按纹理张数与预算推一个"实际使用的单边"：取 [maxEdge] 与预算允许值的较小者，
-         * 向下取到 2 的幂（避免 NPOT 在高版本 GL 上的采样差异），下限 [MIN_MAX_EDGE]。
+         * 推一个"实际使用的单边"。
+         * - **原画质**：不受预算约束，只被设备单张纹理上限夹——超过硬上限是直接上传失败，
+         *   那属于格式合法性，不是画质取舍。
+         * - 其余档位：取档位与预算允许值的较小者，向下取 2 的幂（避免 NPOT 在高版本 GL 上的采样差异），
+         *   下限 [MIN_MAX_EDGE]，最后再被设备上限夹一次。
          */
-        fun effectiveEdge(maxEdge: Int, textureCount: Int): Int {
+        fun effectiveEdge(maxEdge: Int, textureCount: Int, glMaxEdge: Int): Int {
+            val glCap = if (glMaxEdge > 0) glMaxEdge else FALLBACK_GL_MAX_EDGE
+            if (maxEdge == ORIGINAL_EDGE) return glCap
             val count = textureCount.coerceAtLeast(1)
             val perTexture = TEXTURE_BUDGET_BYTES / count
             val byBudget = sqrt(perTexture / BYTES_PER_PIXEL_WITH_MIP).toInt()
             val capped = min(clampMaxEdge(maxEdge), byBudget)
             var pow = MIN_MAX_EDGE
             while (pow * 2 <= capped) pow *= 2
-            return pow
+            return min(pow, glCap)
         }
+
+        /** 显存占用估算：张数 × 单边² × 每像素字节。**算术，不是设备自述**，可以拿去给用户看。 */
+        fun estimatedVramBytes(textureCount: Int, edge: Int): Long =
+            (textureCount.coerceAtLeast(1).toLong() * edge * edge * BYTES_PER_PIXEL_WITH_MIP).toLong()
     }
 
     data class Installed(val id: String, val displayName: String, val bytes: Long, val type: String)
@@ -144,7 +163,7 @@ class PetFormStore(private val context: Context) {
                 }.filter { File(tmp, it).isFile }
                 if (textures.isEmpty()) throw IOException("没有可用的纹理文件")
 
-                val edge = effectiveEdge(requestedMaxEdge, textures.size)
+                val edge = effectiveEdge(requestedMaxEdge, textures.size, PetGlLimits.maxTextureSize)
                 downscaleTextures(tmp, textures, edge)
 
                 // 统一重命名：加载端只认 mea.model3.json（内部引用都是相对路径，改名安全）
@@ -206,7 +225,9 @@ class PetFormStore(private val context: Context) {
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("这不是一张能解码的图片")
 
-                val edge = clampMaxEdge(requestedMaxEdge)
+                // 单张图走同一条推档：count=1 时预算那一侧永远不 binding（byBudget≈4743），
+                // 结果就是 min(档位, 设备上限)，原画质档因此也能正确处理
+                val edge = effectiveEdge(requestedMaxEdge, 1, PetGlLimits.maxTextureSize)
                 val longest = maxOf(bounds.outWidth, bounds.outHeight)
                 val decoded = if (longest <= edge) {
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size,

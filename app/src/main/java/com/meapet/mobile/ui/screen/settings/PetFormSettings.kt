@@ -101,19 +101,34 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
             modifier = Modifier.padding(top = 8.dp)
         )
     }
+    // 加载失败不静默：现在屏幕上跑的是内置，而选中的还是那套形象，得说清是谁顶了谁
+    state.petFormLoadFailure?.let { why ->
+        Text(
+            text = why,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
 
-    // ── 画质档（只能往下调）──
+    // ── 画质档（默认保守，双向可改）──
     Spacer(Modifier.height(12.dp))
     SectionTitle("纹理画质档")
     Text(
-        "导入时把纹理等比缩到这个单边上限。默认 ${PetFormStore.DEFAULT_MAX_EDGE}px，" +
-            "可以继续调低（省显存、画质差一点），但不能再调高。只影响之后导入的形象。",
+        "导入时把纹理等比缩到这个单边上限。选「原画质」则不降，只被这台机器的单张纹理上限夹住" +
+            "——超过那个尺寸不是变糊而是直接上传失败，属于格式问题不是画质问题。" +
+            "档位在导入那一刻生效，而且会原地覆盖纹理文件：**换档要重新导入一次才见效**。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 4.dp)
     )
     Column(Modifier.selectableGroup()) {
-        listOf(512, 1024, 2048).forEach { edge ->
+        listOf(
+            PetFormStore.ORIGINAL_EDGE to "原画质（不降，显存代价最大）",
+            512 to "512 px",
+            1024 to "1024 px",
+            PetFormStore.DEFAULT_MAX_EDGE to "${PetFormStore.DEFAULT_MAX_EDGE} px（默认）"
+        ).forEach { (edge, label) ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -130,7 +145,7 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
                     onClick = null,
                 )
                 Text(
-                    text = if (edge == PetFormStore.DEFAULT_MAX_EDGE) "$edge px（默认上限）" else "$edge px",
+                    text = label,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(start = 8.dp)
                 )

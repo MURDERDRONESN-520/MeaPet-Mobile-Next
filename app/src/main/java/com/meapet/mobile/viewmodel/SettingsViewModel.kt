@@ -99,13 +99,15 @@ data class SettingsUiState(
     // ── 形象（立绘线）──
     /** 当前形象：空 = 内置；`live2d:<id>` = 导入的模型目录。 */
     val petForm: String = SettingsKeys.Defaults.PET_FORM,
-    /** 导入时纹理单边上限（用户只能往下调）。 */
+    /** 导入时纹理单边上限；0 = 原画质（不降），默认 2048 是保守档。 */
     val petTextureMaxEdge: Int = SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE,
     /** 已导入的形象清单。 */
     val petForms: List<com.meapet.mobile.live2d.PetFormStore.Installed> = emptyList(),
     val petImportBusy: Boolean = false,
     /** 导入结果/失败原因（一次性文案，切页后清空）。 */
     val petImportMessage: String? = null,
+    /** 渲染侧加载不动当前形象时的说法；null = 一切正常。持续存在直到下次加载成功。 */
+    val petFormLoadFailure: String? = null,
     // ── 识屏 ──
     /** 识屏总开关（默认关——装机不读）。 */
     val screenRecEnabled: Boolean = SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED,
@@ -275,6 +277,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 形象列表是目录快照，备份恢复会绕过本 VM 直接换掉整个目录，靠递增号重扫
         subscribe(com.meapet.mobile.live2d.PetFormsRevision.value) { s, _ ->
             s.copy(petForms = petFormStore.installed())
+        }
+        // 渲染侧加载失败要说给用户听——静默退回内置只会被读成"形象坏了"
+        subscribe(com.meapet.mobile.live2d.PetFormLoadFailure.reason) { s, r ->
+            s.copy(petFormLoadFailure = r)
         }
 
         // 识屏
@@ -544,8 +550,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                     it.copy(
                         petImportBusy = false,
                         petForms = petFormStore.installed(),
-                        petImportMessage = "已导入「${report.displayName}」：纹理 ${report.textureCount} 张，" +
-                            "单边降到 ${report.textureEdge}px",
+                        petImportMessage = "已导入「${report.displayName}」：纹理 ${report.textureCount} 张、" +
+                            "单边 ${report.textureEdge}px，解码后约占 " +
+                            "${com.meapet.mobile.live2d.PetFormStore.estimatedVramBytes(report.textureCount, report.textureEdge) / 1024 / 1024} MB",
                     )
                 }
             }.onFailure { e ->

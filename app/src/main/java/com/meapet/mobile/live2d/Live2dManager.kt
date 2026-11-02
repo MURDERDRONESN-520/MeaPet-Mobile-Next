@@ -69,9 +69,19 @@ class Live2dManager private constructor() {
             m.loadAssets(dir, MODEL_JSON_NAME)
             model = m
             modelLoaded = true
+            PetFormLoadFailure.clear()
             Log.d(TAG, "Model loaded successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load model", e)
+            PetFormLoadFailure.report(dir, e)
+            // 导入的形象加载不动时，渲染侧退回内置、但**不改用户设置的键**：
+            // 静默换掉会让人以为形象坏了；留着键 + 一句说明才谈得上"可回"。
+            // 已经内置还失败就不再起旗标，避免自我重载打转。
+            if (PetFiles.hasOverride()) {
+                PetFiles.setSource(PetFiles.Source.Builtin)
+                PetFormReload.requestForMain()
+                PetFormReload.requestForOverlay()
+            }
         }
     }
 

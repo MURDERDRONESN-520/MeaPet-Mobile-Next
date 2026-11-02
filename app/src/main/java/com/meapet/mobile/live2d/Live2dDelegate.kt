@@ -163,6 +163,8 @@ class Live2dDelegate private constructor() {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        // 只有这里能问设备"单张纹理最大多大"，导入侧在非 GL 线程问不到，只能缓存这一份
+        PetGlLimits.readFromContext()
 
         // 旧 GL 上下文已失效，彻底清理并重建（CSDN 文章指出的关键）
         textureManager.releaseInvalidTextures()

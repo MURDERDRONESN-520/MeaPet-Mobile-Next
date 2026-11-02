@@ -77,7 +77,7 @@ object SettingsKeys {
     const val WALLPAPER_BLUR = "wallpaper_blur"
     /** 当前形象：空 = 内置；`live2d:<id>` = 用户导入的模型目录名。 */
     const val PET_FORM = "pet_form"
-    /** 导入时纹理单边上限（用户只能往下调，见 PetFormStore.clampMaxEdge）。 */
+    /** 导入时纹理单边上限；0 = 原画质（不降），见 PetFormStore.clampMaxEdge。默认 2048 是保守档。 */
     const val PET_TEXTURE_MAX_EDGE = "pet_texture_max_edge"
 
     // ── 数据与备份 ──────────────────────────────────
