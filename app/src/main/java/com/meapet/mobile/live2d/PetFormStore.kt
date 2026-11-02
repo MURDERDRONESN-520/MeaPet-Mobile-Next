@@ -96,6 +96,22 @@ class PetFormStore(private val context: Context) {
 
     fun root(): File = PetFiles.root(context)
 
+    /**
+     * `meta.json` 的唯一写法。
+     *
+     * `edge` 记的是**实际生效的天花板**，不是文件真实尺寸——所以单看它分不出
+     * "2048 档没动" 和 "原画质被设备夹到 16383"。后者另记一笔 `original: true`，
+     * 将来要按原档重导时读那个字段，别去猜 edge。
+     */
+    private fun metaJson(name: String, type: String, edge: Int, original: Boolean): String {
+        val o = JSONObject()
+            .put("name", name)
+            .put("type", type)
+            .put("edge", edge)
+        if (original) o.put("original", true)
+        return o.put("importedAt", System.currentTimeMillis()).toString()
+    }
+
     fun dirOf(id: String): File = File(root(), id)
 
     /** 已导入（清点 meta.json；缺 meta 的目录一律不认，避免半成品被切过去）。 */
@@ -175,12 +191,12 @@ class PetFormStore(private val context: Context) {
                 val id = "live2d-${System.currentTimeMillis()}"
                 val name = modelFile.name.removeSuffix(".model3.json")
                 File(tmp, META).writeText(
-                    JSONObject()
-                        .put("name", name)
-                        .put("type", "live2d")
-                        .put("edge", edge)
-                        .put("importedAt", System.currentTimeMillis())
-                        .toString()
+                    metaJson(
+                        name = name,
+                        type = "live2d",
+                        edge = edge,
+                        original = requestedMaxEdge == ORIGINAL_EDGE
+                    )
                 )
 
                 val target = dirOf(id)
@@ -258,12 +274,12 @@ class PetFormStore(private val context: Context) {
                 decoded.recycle()
 
                 File(tmp, META).writeText(
-                    JSONObject()
-                        .put("name", name)
-                        .put("type", "png")
-                        .put("edge", edge)
-                        .put("importedAt", System.currentTimeMillis())
-                        .toString()
+                    metaJson(
+                        name = name,
+                        type = "png",
+                        edge = edge,
+                        original = requestedMaxEdge == ORIGINAL_EDGE
+                    )
                 )
 
                 val id = "png-${System.currentTimeMillis()}"
