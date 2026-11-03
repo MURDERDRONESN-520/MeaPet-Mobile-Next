@@ -1,5 +1,6 @@
 package com.meapet.mobile.viewmodel
 
+import androidx.lifecycle.viewModelScope
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.config.AppConfig
@@ -14,6 +15,7 @@ import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -196,14 +198,29 @@ class SettingsViewModelTest {
         whenever(settingsManager.screenRecognitionBlacklistLabelsFlow).thenReturn(MutableStateFlow(emptyMap()))
     }
 
+    /**
+     * 建一台 VM 并登记。
+     *
+     * VM 的 `viewModelScope` 平时只由 `clear()` 取消，而单测里没人调它（`clear()` 是 internal，也调不到）。
+     * 于是 VM 里那十几条 `subscribe(...)` 会一直 Active，攥着已 `resetMain()` 的 Dispatchers.Main；
+     * 后面任何一条用例碰到它们订阅的共享流（如 `PetFormLoadFailure.reason`），
+     * 派发就炸成 `DispatchException`，红在**别的类**上。2026-11-04 就是这条：
+     * 用例只换了一个增删、方法顺序一变，`PetFormLoadFailureTest` 替这里背了锅。
+     */
+    private val vms = mutableListOf<SettingsViewModel>()
+    private fun newVm(): SettingsViewModel = FakeSettingsViewModel(application).also { vms += it }
+
     @After
     fun tearDown() {
+        // 先收 VM 再 resetMain：顺序反过来正是要防的那个炸法
+        vms.forEach { it.viewModelScope.cancel() }
+        vms.clear()
         Dispatchers.resetMain()
     }
 
     @Test
     fun `保存不同 Key 落盘并重建客户端`() = runTest(dispatcher.scheduler) {
-        val vm = FakeSettingsViewModel(application)
+        val vm = newVm()
         vm.saveApiKey("new-key")
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -214,7 +231,7 @@ class SettingsViewModelTest {
     @Test
     fun `相同 Key 不重复落盘`() = runTest(dispatcher.scheduler) {
         whenever(settingsManager.getApiKey()).thenReturn("same")
-        val vm = FakeSettingsViewModel(application)
+        val vm = newVm()
 
         vm.saveApiKey("same")
         dispatcher.scheduler.advanceUntilIdle()
@@ -224,7 +241,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `空 API 地址拉取模型报错`() = runTest(dispatcher.scheduler) {
-        val vm = FakeSettingsViewModel(application)
+        val vm = newVm()
 
         vm.fetchModels("key", "")
 
@@ -247,7 +264,7 @@ class SettingsViewModelTest {
             }
             seed("png-1", "png")
 
-            val vm = FakeSettingsViewModel(application)
+            val vm = newVm()
             dispatcher.scheduler.advanceUntilIdle()
             val ids = { vm.state.value.petForms.map { it.id }.toSet() }
             assertEquals(setOf("png-1"), ids())
@@ -272,7 +289,7 @@ class SettingsViewModelTest {
      */
     @Test
     fun `捏合缩放按帧累乘并夹在两端`() = runTest(dispatcher.scheduler) {
-        val vm = FakeSettingsViewModel(application)
+        val vm = newVm()
         dispatcher.scheduler.advanceUntilIdle()
         vm.beginPetAdjust()
 
