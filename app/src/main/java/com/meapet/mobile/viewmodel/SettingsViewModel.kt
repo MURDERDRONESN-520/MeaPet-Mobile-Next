@@ -735,11 +735,17 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         publishPlacement()
     }
 
-    /** 捏合缩放：传**目标倍数**（不是增量），每套形象自己的值，不与其他形象共用。 */
-    fun updatePetScale(scale: Float) {
+    /**
+     * 捏合缩放：入参是**这一帧的倍率因子**（两指距离比），累乘后夹进 [MIN_SCALE, MAX_SCALE]。
+     *
+     * 存倍数而不是存目标值，是因为捏合天然是增量手势——一帧只知道自己比上一帧张开了多少。
+     * 顶到上限后继续外扩不记账（夹完就是 [MAX_SCALE]），所以往回收能立刻下来，
+     * 不需要先把"超出的那一段"捏回去。
+     */
+    fun zoomPetScale(factor: Float) {
         _state.update {
             it.copy(
-                petScale = scale.coerceIn(
+                petScale = (it.petScale * factor).coerceIn(
                     com.meapet.mobile.live2d.PetPlacement.MIN_SCALE,
                     com.meapet.mobile.live2d.PetPlacement.MAX_SCALE
                 )

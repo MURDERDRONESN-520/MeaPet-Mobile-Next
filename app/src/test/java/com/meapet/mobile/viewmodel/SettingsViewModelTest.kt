@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito
@@ -261,5 +262,42 @@ class SettingsViewModelTest {
         } finally {
             filesRoot.deleteRecursively()
         }
+    }
+
+    /**
+     * 第五片：捏合是**增量**手势，所以缩放按帧累乘、每帧各夹一次。
+     *
+     * 顶到 [MAX_SCALE] 时多出来的那一段不记账——于是往里收**立刻**能动。
+     * 若反过来攒一张"原始倍数"的账，用户得先把多捏的那段退完才有反馈，手感像卡住。
+     */
+    @Test
+    fun `捏合缩放按帧累乘并夹在两端`() = runTest(dispatcher.scheduler) {
+        val vm = FakeSettingsViewModel(application)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.beginPetAdjust()
+
+        vm.zoomPetScale(2f)
+        assertEquals(2f, vm.state.value.petScale, 0.001f)
+
+        vm.zoomPetScale(2f)
+        assertEquals(
+            com.meapet.mobile.live2d.PetPlacement.MAX_SCALE,
+            vm.state.value.petScale,
+            0.001f
+        )
+
+        vm.zoomPetScale(1.2f)                     // 已经顶格，再多捏不涨
+        assertEquals(com.meapet.mobile.live2d.PetPlacement.MAX_SCALE, vm.state.value.petScale, 0.001f)
+
+        vm.zoomPetScale(0.5f)                     // 但往回缩立刻能动，不用先退掉多捏的那段
+        assertTrue(vm.state.value.petScale < com.meapet.mobile.live2d.PetPlacement.MAX_SCALE)
+
+        repeat(4) { vm.zoomPetScale(0.1f) }       // 下限同理
+        assertEquals(com.meapet.mobile.live2d.PetPlacement.MIN_SCALE, vm.state.value.petScale, 0.001f)
+
+        // 调位态是个全局门闩，不收掉会把 adjusting/缩放的尾巴留给同 JVM 的下一条用例
+        vm.endPetAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+        com.meapet.mobile.live2d.PetPlacement.reset()
     }
 }

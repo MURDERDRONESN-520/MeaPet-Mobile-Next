@@ -387,6 +387,7 @@ private fun ChatPage(
             BackHandler { settingsViewModel.endPetAdjust() }
             PetAdjustLayer(
                 onDragBy = { dx, dy -> settingsViewModel.dragPetOffset(dx, dy) },
+                onScaleBy = { factor -> settingsViewModel.zoomPetScale(factor) },
                 onExit = { settingsViewModel.endPetAdjust() },
                 modifier = Modifier.align(Alignment.TopStart)
             )
