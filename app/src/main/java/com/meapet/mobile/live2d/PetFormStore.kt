@@ -64,8 +64,12 @@ class PetFormStore(private val context: Context) {
          * 推一个"实际使用的单边"。
          * - **原画质**：不受预算约束，只被设备单张纹理上限夹——超过硬上限是直接上传失败，
          *   那属于格式合法性，不是画质取舍。
-         * - 其余档位：取档位与预算允许值的较小者，向下取 2 的幂（避免 NPOT 在高版本 GL 上的采样差异），
-         *   下限 [MIN_MAX_EDGE]，最后再被设备上限夹一次。
+         * - 其余档位：取档位与预算允许值的较小者，向下取 2 的幂，下限 [MIN_MAX_EDGE]，最后再被设备上限夹一次。
+         *
+         * 取 2 的幂是为了配合 ES2 上下文下的 mipmap 采样：`MainActivity` 要的是版本 2，
+         * `Live2dTextureManager` 用 GL_REPEAT + GL_LINEAR_MIPMAP_LINEAR，规范下 NPOT 配这套是 incomplete 纹理。
+         * 但这里**只夹最长边**、短边按比例算，所以非正方图集缩完仍可能是 NPOT——这道地板防不住那一格。
+         * 实况与后果记在工作项 `pet-texture-npot-floor`，别把这里读成"NPOT 已规避"。
          */
         fun effectiveEdge(maxEdge: Int, textureCount: Int, glMaxEdge: Int): Int {
             val glCap = if (glMaxEdge > 0) glMaxEdge else FALLBACK_GL_MAX_EDGE
