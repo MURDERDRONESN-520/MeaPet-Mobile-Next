@@ -720,12 +720,25 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             )
         }
         publishPlacement()
+        com.meapet.mobile.live2d.PetPlacement.setAdjusting(true)
     }
 
     /** 拖动：只改草稿并立刻推给渲染，落盘等 ❎。 */
     fun updatePetOffset(dx: Float, dy: Float) {
         val p = com.meapet.mobile.live2d.PetPlacement
         _state.update { it.copy(petOffsetX = p.clampOffset(dx), petOffsetY = p.clampOffset(dy)) }
+        publishPlacement()
+    }
+
+    /** 拖动手势走这里：入参是**屏幕比例增量**，与持久化的量纲一致，累加后再夹。 */
+    fun dragPetOffset(deltaX: Float, deltaY: Float) {
+        val p = com.meapet.mobile.live2d.PetPlacement
+        _state.update {
+            it.copy(
+                petOffsetX = p.clampOffset(it.petOffsetX + deltaX),
+                petOffsetY = p.clampOffset(it.petOffsetY + deltaY)
+            )
+        }
         publishPlacement()
     }
 
@@ -770,6 +783,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             _state.update {
                 it.copy(petAdjusting = false, petForms = petFormStore.installed())
             }
+            com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
             publishPlacement()
         }
     }
@@ -799,6 +813,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                     petAdjusting = false,
                 )
             }
+            com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
             publishPlacement()
         }
     }

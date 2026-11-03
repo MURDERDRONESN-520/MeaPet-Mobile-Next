@@ -43,6 +43,17 @@ object PetPlacement {
         private set
 
     /**
+     * 是否处于主界面调位态。
+     *
+     * 放在这里而不是给 `Live2dDelegate` 加字段，是因为 `MainActivity` 那条旁路观察器
+     * 会把每一次触摸（包括点在气泡与输入框上的）都喂给命中判定——调位期间不闸掉，
+     * 松手那一下就会顺带触发取诗或分区语音。两边读同一个门闩，不会各记各的。
+     */
+    @Volatile
+    var adjusting = false
+        private set
+
+    /**
      *  recomposition 触发器。
      *
      * 值本身走上面的 @Volatile（GL 线程与命中都读那些），这个 tick 只负责让 Compose
@@ -63,6 +74,11 @@ object PetPlacement {
 
     fun setShowTapZones(enabled: Boolean) {
         showTapZones = enabled
+        _tick.update { it + 1 }
+    }
+
+    fun setAdjusting(on: Boolean) {
+        adjusting = on
         _tick.update { it + 1 }
     }
 

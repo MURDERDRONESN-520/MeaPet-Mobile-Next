@@ -265,6 +265,9 @@ class Live2dDelegate private constructor() {
     // 像素坐标 → 归一化 [-1, 1]（Y 轴翻转：Android 顶部=0，OpenGL 底部=-1）
 
     fun onTouchBegan(x: Float, y: Float) {
+        // 调位期间整条旁路闸掉：这条观察器不分层级地喂每个事件，
+        // 不闸的话拖形象的同时会触发视角跟随、松手还会放出取诗或分区语音。
+        if (PetPlacement.adjusting) return
         mouseX = x; mouseY = y
         touchDownX = x; touchDownY = y; touchDownTime = System.currentTimeMillis()
         isCaptured = true
@@ -277,6 +280,7 @@ class Live2dDelegate private constructor() {
     }
 
     fun onTouchMoved(x: Float, y: Float) {
+        if (PetPlacement.adjusting) return
         mouseX = x; mouseY = y
         if (isCaptured && windowWidth > 0 && windowHeight > 0) {
             Live2dManager.getInstance().onDrag(
@@ -411,6 +415,12 @@ class Live2dDelegate private constructor() {
     }
 
     fun onTouchEnd(x: Float, y: Float) {
+        // 调位期间不放任何反馈，但要把捕获态收干净——不然摆位是在一次拖拽中途开始的，
+        // isCaptured 会一直挂着，退出调位后第一次触摸表现得像还在拖。
+        if (PetPlacement.adjusting) {
+            isCaptured = false
+            return
+        }
         mouseX = x; mouseY = y
         isCaptured = false
         Live2dManager.getInstance().onDrag(0.0f, 0.0f)

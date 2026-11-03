@@ -83,6 +83,19 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
             modifier = Modifier.weight(1f)
         ) { Text(if (state.petImportBusy) "导入中…" else "导入模型（zip）") }
     }
+
+    // 复位放在设置页、不放在调位态里：调位态只有 ❎（用户 2026-11-02 定的形态），
+    // 而形象一旦被拖出可视区，屏幕上就没有任何把手了——这条是不依赖形象的退路。
+    Spacer(Modifier.height(4.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { viewModel.resetPetPlacement() }) { Text("复位位置与大小") }
+        Text(
+            "把偏移、缩放与分区交点退回默认，并连持久化一起清掉（只改显示不改存储等于没复位）。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp)
+        )
+    }
     if (state.petImportBusy) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
