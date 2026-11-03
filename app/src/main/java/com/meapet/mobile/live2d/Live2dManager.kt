@@ -123,14 +123,25 @@ class Live2dManager private constructor() {
             projection.scale(1.0f / aspect, 1.0f)
         }
 
-        // 用户摆位。这是 place() 那个像素变换在 clip 空间的等价仿射（推导见 PortraitFit.clipAffine），
-        // 两边共用同一份 Live2dBaseRect 常量与同一组 (dx,dy,scale)，所以画面与命中框不会分家。
-        // scaleRelative / translateRelative 都是后乘，顺序必须是先缩放再平移：p' = s·p + t。
+        // 用户摆位。clipAffine 给出 place() 在 clip 空间的等价仿射 p' = s·p + t。
+        //
+        // **必须用绝对版的 scale/translate，不能用 scaleRelative/translateRelative**：
+        // CubismMatrix44.multiply(a,b) 的约定是"a 先 b 后"，所以 translateRelative 会被此前
+        // 那句 projection.scale(1.0f, aspect) 的 0.45 乘一次——纵向就只走手指的 0.45，
+        // 症状是"拖动不跟手、像匀速爬向手指"，同时命中框与模型分家。
+        // scale()/translate() 是直接写矩阵元素，不受已有缩放影响。
         val (placeScale, placeTx, placeTy) = PortraitFit.clipAffine(
             PortraitFit.live2dBaseRect(width, height), width, height, PetPlacement.placement()
         )
-        if (placeScale != 1f) projection.scaleRelative(placeScale, placeScale)
-        if (placeTx != 0f || placeTy != 0f) projection.translateRelative(placeTx, placeTy)
+        if (placeScale != 1f) {
+            projection.scale(
+                projection.getScaleX() * placeScale,
+                projection.getScaleY() * placeScale
+            )
+        }
+        if (placeTx != 0f || placeTy != 0f) {
+            projection.translate(placeTx, placeTy)
+        }
 
         delegate.view.preModelDraw(m)
         m.update()

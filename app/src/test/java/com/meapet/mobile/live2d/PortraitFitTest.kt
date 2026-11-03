@@ -187,4 +187,28 @@ class PortraitFitTest {
         assertEquals(1152f, r.bottom, 1f)  // ny=-0.44
         assertTrue(r.bottom < 1600f)       // 不贴屏幕底，与 PNG 的 contain 不同
     }
+
+    /**
+     * 摆位的平移必须**不被已有缩放二次乘**。这条钉住"拖动不跟手"的真因。
+     *
+     * `Live2dManager` 先做 `projection.scale(1.0f, aspect)`（aspect = 720/1600 = 0.45），
+     * 再叠摆位。`CubismMatrix44.multiply(a, b)` 的约定是"a 先 b 后"，所以
+     * `translateRelative` 会被那句已有的 0.45 乘一次——纵向只走手指的 0.45，
+     * 于是画面爬得比手指慢、命中框与模型分家。`translate` 直接写矩阵元素，不受影响。
+     */
+    @Test
+    fun placementTranslateMustNotBeRescaledByTheExistingAspect() {
+        val aspect = 720f / 1600f
+        val want = 0.2f
+
+        val wrong = CubismMatrix44.create()
+        wrong.scale(1f, aspect)
+        wrong.translateRelative(0f, want)
+        assertEquals(want * aspect, wrong.getTranslateY(), 1e-5f)
+
+        val right = CubismMatrix44.create()
+        right.scale(1f, aspect)
+        right.translate(0f, want)
+        assertEquals(want, right.getTranslateY(), 1e-5f)
+    }
 }
