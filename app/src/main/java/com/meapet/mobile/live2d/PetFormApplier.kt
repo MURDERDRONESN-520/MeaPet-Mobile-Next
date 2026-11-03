@@ -62,14 +62,18 @@ object PetFormApplier {
      *
      * 启动、切形象、备份恢复都要走这里——否则用户存好的偏移要等他打开设置页才生效。
      * 读取只在这一份，VM 与 Application 不再各写一遍解析 form 键的逻辑。
+     *
+     * 归属与 [resolve] 保持同一判据：**目录真的在**才用它自己的缩放，
+     * 否则画面回落内置，缩放也就跟着读内置那一格（否则会拿一套不存在的形象的倍数）。
      */
     fun applyPlacement(context: Context, offsetX: Float, offsetY: Float, form: String) {
-        val id = if (form.contains(':')) form.substringAfter(':') else ""
-        val mine = if (id.isEmpty()) null else PetFormStore(context).installed().firstOrNull { it.id == id }
+        val store = PetFormStore(context)
+        val rawId = if (form.contains(':')) form.substringAfter(':') else ""
+        val id = if (store.hasFormDir(rawId)) rawId else PetFormStore.BUILTIN
         PetPlacement.set(
             PetPlacement.clampOffset(offsetX),
             PetPlacement.clampOffset(offsetY),
-            mine?.scale ?: 1f,
+            store.scaleOf(id),
         )
     }
 }

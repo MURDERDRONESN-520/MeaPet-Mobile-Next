@@ -39,6 +39,22 @@ class PetFormStore(private val context: Context) {
         /** 目录内元信息文件名。 */
         const val META = "meta.json"
 
+        /**
+         * 内置形象没有目录，所以给它单开一格摆位落点（用户 2026-11-04 裁）。
+         * 之前内置的缩放无处存：按 ❎ 时找不到写入对象就什么都不写，
+         * 重进调位态就回 1，用户读作"缩放重置"。
+         */
+        const val BUILTIN = "builtin"
+
+        /**
+         * 内置形象摆位的文件名（在 `filesDir` 根，**不在 [root] 里面**）。
+         *
+         * 放外面是有理由的：备份恢复对形象做的是**整目录替换**
+         * （`AppBackupApplier` 把 `files/pet` 改名进暂存目录再解包），
+         * 放进 pet 根就会被一起换走。它本来也不进备份——内置资源不在包里，缩放是这台机器上的观感微调。
+         */
+        private const val BUILTIN_PLACEMENT = "pet_builtin.json"
+
         /** PNG 立绘在目录内的文件名。 */
         const val IMAGE = "image.png"
         const val MIN_MAX_EDGE = 512
@@ -98,9 +114,10 @@ class PetFormStore(private val context: Context) {
     /**
      * 一套已导入的形象。
      *
-     * `scale` 与交点是**每套自己**的（用户 2026-11-03 裁）：各形态基准范围不同，
-     * 一个全局缩放服不了两边。它们存在形象自己的 meta.json 里，
-     * 于是自动跟着 PET_FORM 的备份 bundle 走，不必动设置白名单。
+     * `scale` 是**每套自己**的（用户 2026-11-03 裁）：各形态基准范围不同，一个全局缩放服不了两边。
+     * 导入形象把它存在自己的 meta.json 里，于是自动跟着 PET_FORM 的备份 bundle 走，不必动设置白名单；
+     * 内置没有目录，走 [BUILTIN] 那份独立文件（不进备份）。
+     * 分区交点不在这里——它恒为矩形中心（用户 2026-11-04 裁 A）。
      */
     data class Installed(
         val id: String,
@@ -172,20 +189,42 @@ class PetFormStore(private val context: Context) {
     }
 
     /**
+     * 某套形象**现在生效的缩放**——读取的唯一出口，内置与导入走同一句。
+     *
+     * 内置没有 meta.json，所以它不看目录而看 [BUILTIN_PLACEMENT]；文件不存在就是默认 1。
+     * 导入形象直接读自己那份 meta，不必先扫全表（`installed()` 是给界面列表用的快照，
+     * 摆位要的是磁盘现值，用它反而多一格"列表没刷新"的旧账）。
+     */
+    fun scaleOf(id: String): Float = runCatching {
+        JSONObject(placementFileOf(id).readText())
+            .optDouble("scale", 1.0)
+            .toFloat()
+            .coerceIn(PetPlacement.MIN_SCALE, PetPlacement.MAX_SCALE)
+    }.getOrDefault(1f)
+
+    /** 摆位文件的落点。内置那份刻意在 pet 根**外面**，躲开备份的整目录替换。 */
+    private fun placementFileOf(id: String): File =
+        if (id == BUILTIN) File(context.filesDir, BUILTIN_PLACEMENT) else File(dirOf(id), META)
+
+    /** 这个 id 是不是一个真的能用的导入形象（目录在、meta 在）。 */
+    fun hasFormDir(id: String): Boolean = id.isNotEmpty() && File(dirOf(id), META).isFile
+
+    /**
      * 写回某套形象**自己**的缩放。分区交点不在这里——它恒为矩形中心（用户 2026-11-04 裁 A）。
      *
      * 读改写而不是整份重建：meta 里还有 name/type/edge/original/importedAt，
      * 在这里再抄一遍字段清单就又造出第二处真值了。
+     * 内置那份文件允许不存在（第一次按 ❎ 就是它诞生之时），只保证父目录在。
      * 写失败返回 false，让调用方把话说清楚——不静默吞。
      */
     fun updatePlacement(id: String, scale: Float): Boolean {
-        val dir = dirOf(id)
-        val meta = File(dir, META)
-        if (!insideRoot(dir) || !meta.isFile) return false
+        val file = placementFileOf(id)
+        if (id != BUILTIN && (!insideRoot(file.parentFile) || !file.isFile)) return false
         return runCatching {
-            val o = JSONObject(meta.readText())
+            val o = if (file.isFile) JSONObject(file.readText()) else JSONObject()
             o.put("scale", scale.coerceIn(PetPlacement.MIN_SCALE, PetPlacement.MAX_SCALE).toDouble())
-            meta.writeText(o.toString())
+            file.parentFile?.mkdirs()
+            file.writeText(o.toString())
             true
         }.getOrElse {
             Log.e(TAG, "写回摆位失败：$id", it)
