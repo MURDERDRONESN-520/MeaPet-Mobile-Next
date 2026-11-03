@@ -25,15 +25,6 @@ class Live2dDelegate private constructor() {
         private const val VOICE_DIR_LOWER_L  = "voice/lower_left"
         private const val VOICE_DIR_LOWER_R  = "voice/lower_right"
 
-        /**
-         * Live2D 的**基准**命中矩形，归一化 GL 坐标（x 右正、y 上正）。
-         * 它是手调出来近似"Cubism 投影把模型画到哪"的，不是 containRect 的结果。
-         * 摆位变换暂时只施加到 PNG，理由见 [currentRect]。
-         */
-        private const val LIVE2D_HIT_NX_HALF = 0.45f
-        private const val LIVE2D_HIT_NY_TOP = 0.66f
-        private const val LIVE2D_HIT_NY_BOTTOM = -0.44f
-
         /** 从文件名提取显示文本："jp_哼。.wav" → "哼。" */
         fun textFromFilename(name: String): String =
             name.substringAfter("_").substringBeforeLast(".")
@@ -353,15 +344,14 @@ class Live2dDelegate private constructor() {
     }
 
     /**
-     * 形象当前占屏的矩形——命中判定与分区 T 都从它推，绘制侧也认它（PNG 一路）。
+     * 形象当前占屏的矩形——命中判定与分区 T 都从它推。
      *
      * **基准每种形态各一个**：PNG 是 `containRect`（贴底最大内接框）；
-     * Live2D 是下面那组手调常量，它近似的是 `Live2dManager` 的 Cubism 投影把模型画到哪，
-     * 根本不经过 containRect。摆位变换则只有一份：`PortraitFit.place(基准, 屏幕, Placement)`。
-     *
-     * **摆位当前只施加到 PNG。** Live2D 要跟着动必须同时改投影矩阵，
-     * 而矩阵复合在没有设备可看的情况下写进来，正好会造出"画面不动、只有命中框在动"——
-     * 那是要避免的东西本身，不是过渡态。所以 Live2D 这一半单独成一片（见 pet-position-adjust）。
+     * Live2D 是 `PortraitFit.live2dBaseRect`，它近似的是 `Live2dManager` 的 Cubism 投影
+     * 把模型画到哪，根本不经过 containRect。
+     * 摆位变换只有一份：`PortraitFit.place(基准, 屏幕, Placement)`；
+     * Live2D 的绘制侧用 `PortraitFit.clipAffine` 把同一个变换表达成 clip 仿射喂给投影，
+     * 两边同源，所以画面与命中框不会分家（这条不变量有单测直接断言）。
      */
     private fun currentRect(): PortraitFit.Rect? = hitRect()
 
@@ -377,11 +367,9 @@ class Live2dDelegate private constructor() {
             val base = PortraitFit.containRect(windowWidth, windowHeight, aspect)
             PortraitFit.place(base, windowWidth, windowHeight, PetPlacement.placement())
         } else {
-            PortraitFit.Rect(
-                left = (1f - LIVE2D_HIT_NX_HALF) * 0.5f * windowWidth,
-                top = (1f - LIVE2D_HIT_NY_TOP) * 0.5f * windowHeight,
-                right = (1f + LIVE2D_HIT_NX_HALF) * 0.5f * windowWidth,
-                bottom = (1f - LIVE2D_HIT_NY_BOTTOM) * 0.5f * windowHeight,
+            PortraitFit.place(
+                PortraitFit.live2dBaseRect(windowWidth, windowHeight),
+                windowWidth, windowHeight, PetPlacement.placement()
             )
         }
     }

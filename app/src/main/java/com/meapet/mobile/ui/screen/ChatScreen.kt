@@ -388,7 +388,6 @@ private fun ChatPage(
             PetAdjustLayer(
                 onDragBy = { dx, dy -> settingsViewModel.dragPetOffset(dx, dy) },
                 onExit = { settingsViewModel.endPetAdjust() },
-                placementNotApplied = !petSettings.petForm.startsWith("png:"),
                 modifier = Modifier.align(Alignment.TopStart)
             )
         }

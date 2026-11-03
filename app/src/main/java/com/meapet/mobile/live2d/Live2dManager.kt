@@ -123,6 +123,15 @@ class Live2dManager private constructor() {
             projection.scale(1.0f / aspect, 1.0f)
         }
 
+        // 用户摆位。这是 place() 那个像素变换在 clip 空间的等价仿射（推导见 PortraitFit.clipAffine），
+        // 两边共用同一份 Live2dBaseRect 常量与同一组 (dx,dy,scale)，所以画面与命中框不会分家。
+        // scaleRelative / translateRelative 都是后乘，顺序必须是先缩放再平移：p' = s·p + t。
+        val (placeScale, placeTx, placeTy) = PortraitFit.clipAffine(
+            PortraitFit.live2dBaseRect(width, height), width, height, PetPlacement.placement()
+        )
+        if (placeScale != 1f) projection.scaleRelative(placeScale, placeScale)
+        if (placeTx != 0f || placeTy != 0f) projection.translateRelative(placeTx, placeTy)
+
         delegate.view.preModelDraw(m)
         m.update()
         m.draw(projection)

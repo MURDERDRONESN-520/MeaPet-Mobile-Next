@@ -1,6 +1,8 @@
 package com.meapet.mobile.live2d
 
+import com.live2d.sdk.cubism.framework.math.CubismMatrix44
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 立绘 contain 几何：绘制与命中共用，钉住"底部对齐、水平居中、长边铺满"。 */
@@ -118,5 +120,71 @@ class PortraitFitTest {
         assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 0.2f, 0.9f, 50f, 50f))
         assertEquals(PortraitFit.TapZone.LOWER_LEFT, PortraitFit.zoneOf(r, 0.2f, 0.9f, 10f, 95f))
         assertEquals(PortraitFit.TapZone.LOWER_RIGHT, PortraitFit.zoneOf(r, 0.2f, 0.9f, 30f, 95f))
+    }
+
+    /**
+     * 第四片的核心不变量：`place()` 在像素空间的变换，与 `clipAffine()` 喂给 Cubism 投影的
+     * 仿射，**必须是同一个变换**。两边不一致就是"画面不动、只有命中框在动"。
+     *
+     * 断言方式是不变量而不是数值：取基准矩形四个角，各自走"像素变换"与"clip 矩阵变换"两条路，
+     * 要求落到同一个屏幕位置。矩阵用的是真的 `CubismMatrix44.transformX/transformY`，
+     * 不在测试里再抄一遍近似公式——否则测试只会重复实现里的错。
+     */
+    @Test
+    fun clipAffineIsTheSameTransformAsPlaceForLive2d() {
+        val w = 720
+        val h = 1600
+        val base = PortraitFit.live2dBaseRect(w, h)
+        val placements = listOf(
+            PortraitFit.Placement(),
+            PortraitFit.Placement(dx = 0.1f, dy = -0.05f),
+            PortraitFit.Placement(scale = 1.5f),
+            PortraitFit.Placement(dx = -0.2f, dy = 0.3f, scale = 0.6f),
+        )
+        for (p in placements) {
+            val placed = PortraitFit.place(base, w, h, p)
+            val (s, tx, ty) = PortraitFit.clipAffine(base, w, h, p)
+            val m = CubismMatrix44.create()
+            m.scale(s, s)
+            m.translate(tx, ty)
+
+            val expected = listOf(
+                placed.left to placed.top, placed.right to placed.top,
+                placed.left to placed.bottom, placed.right to placed.bottom,
+            )
+            val actual = listOf(
+                base.left to base.top, base.right to base.top,
+                base.left to base.bottom, base.right to base.bottom,
+            ).map { (px, py) ->
+                val nx = (px / w) * 2f - 1f
+                val ny = 1f - 2f * (py / h)
+                ((m.transformX(nx) + 1f) / 2f * w) to ((1f - m.transformY(ny)) / 2f * h)
+            }
+            for (i in 0..3) {
+                assertEquals("第 $i 个角 x（摆位 $p）", expected[i].first, actual[i].first, 0.6f)
+                assertEquals("第 $i 个角 y（摆位 $p）", expected[i].second, actual[i].second, 0.6f)
+            }
+        }
+    }
+
+    /** 摆位是恒等时，投影侧不该被改动——否则等于给所有用户凭空加一层浮点误差。 */
+    @Test
+    fun identityPlacementLeavesClipAffineNeutral() {
+        val base = PortraitFit.live2dBaseRect(720, 1600)
+        val (s, tx, ty) = PortraitFit.clipAffine(base, 720, 1600, PortraitFit.Placement())
+        assertEquals(1f, s, 0f)
+        assertEquals(0f, tx, 1e-5f)
+        assertEquals(0f, ty, 1e-5f)
+    }
+
+    /** 基准矩形与 containRect 是两套东西，别混：Live2D 的框不贴底、也不铺满宽。 */
+    @Test
+    fun live2dBaseRectIsTheCalibratedOneNotContain() {
+        val r = PortraitFit.live2dBaseRect(720, 1600)
+        assertEquals(198f, r.left, 1f)     // (1-0.45)/2 × 720
+        assertEquals(522f, r.right, 1f)
+        assertEquals(272f, r.top, 1f)      // ny=0.66
+        assertEquals(1152f, r.bottom, 1f)  // ny=-0.44
+        assertTrue(r.bottom < 1600f)       // 不贴屏幕底，与 PNG 的 contain 不同
     }
 }

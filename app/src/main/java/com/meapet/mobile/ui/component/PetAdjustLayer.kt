@@ -35,8 +35,6 @@ fun PetAdjustLayer(
     onDragBy: (dxFraction: Float, dyFraction: Float) -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
-    /** 当前是 Live2D 形象：摆位暂时只接了 PNG，拖动不会让画面动，得说清楚。 */
-    placementNotApplied: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -51,18 +49,6 @@ fun PetAdjustLayer(
                 }
             }
     ) {
-        if (placementNotApplied) {
-            Text(
-                text = "这套形象是 Live2D，摆位还没接到它的投影上——拖动会改命中框，画面暂时不动。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .safeDrawingPadding()
-                    .padding(16.dp)
-            )
-        }
-
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.errorContainer,
