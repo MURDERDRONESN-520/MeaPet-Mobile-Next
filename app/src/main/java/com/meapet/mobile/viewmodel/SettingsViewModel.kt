@@ -551,8 +551,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                         petImportBusy = false,
                         petForms = petFormStore.installed(),
                         petImportMessage = "已导入「${report.displayName}」：纹理 ${report.textureCount} 张、" +
-                            "单边 ${report.textureEdge}px，解码后约占 " +
-                            "${com.meapet.mobile.live2d.PetFormStore.estimatedVramBytes(report.textureCount, report.textureEdge) / 1024 / 1024} MB",
+                            "单边 ${report.textureEdge}px，解码后约占 ${report.estimatedVramBytes / 1024 / 1024} MB",
                     )
                 }
             }.onFailure { e ->

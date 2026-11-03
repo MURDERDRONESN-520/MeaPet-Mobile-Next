@@ -25,6 +25,15 @@ class Live2dDelegate private constructor() {
         private const val VOICE_DIR_LOWER_L  = "voice/lower_left"
         private const val VOICE_DIR_LOWER_R  = "voice/lower_right"
 
+        /**
+         * Live2D 的**基准**命中矩形，归一化 GL 坐标（x 右正、y 上正）。
+         * 它是手调出来近似"Cubism 投影把模型画到哪"的，不是 containRect 的结果。
+         * 摆位变换暂时只施加到 PNG，理由见 [currentRect]。
+         */
+        private const val LIVE2D_HIT_NX_HALF = 0.45f
+        private const val LIVE2D_HIT_NY_TOP = 0.66f
+        private const val LIVE2D_HIT_NY_BOTTOM = -0.44f
+
         /** 从文件名提取显示文本："jp_哼。.wav" → "哼。" */
         fun textFromFilename(name: String): String =
             name.substringAfter("_").substringBeforeLast(".")
@@ -323,19 +332,12 @@ class Live2dDelegate private constructor() {
      * @return (显示文本, 子目录名, 文件名)，语音目录为空则 null
      */
     private fun detectZone(x: Float, y: Float): Triple<String, String, String>? {
-        if (windowWidth <= 0 || windowHeight <= 0) return null
-        val nx = (x / windowWidth) * 2f - 1f
-        val ny = -((y / windowHeight) * 2f - 1f)
-
-        // 从上往下 6/10 分割线
-        val splitY = 0.00f
-
-        val dir = if (ny > splitY) {
-            VOICE_DIR_UPPER
-        } else if (nx < 0f) {
-            VOICE_DIR_LOWER_L
-        } else {
-            VOICE_DIR_LOWER_R
+        val rect = currentRect() ?: return null
+        val zone = PortraitFit.zoneOf(rect, PetPlacement.junctionX, PetPlacement.junctionY, x, y)
+        val dir = when (zone) {
+            PortraitFit.TapZone.UPPER -> VOICE_DIR_UPPER
+            PortraitFit.TapZone.LOWER_LEFT -> VOICE_DIR_LOWER_L
+            PortraitFit.TapZone.LOWER_RIGHT -> VOICE_DIR_LOWER_R
         }
 
         val vp = ensureVoicePlayer(dir) ?: return null
@@ -347,21 +349,36 @@ class Live2dDelegate private constructor() {
     }
 
     /**
-     * 形象实际占屏区域（触摸分区与单击取诗的判定基准）。
+     * 形象当前占屏的矩形——命中判定与分区 T 都从它推，绘制侧也认它（PNG 一路）。
      *
-     * 静态立绘按**实际显示框**判（图与判定共用 PortraitFit，比例任意都点得准）；
-     * 内置/导入的 Live2D 沿用原来那个手调归一化矩形（模型占屏是这套常量调出来的）。
+     * **基准每种形态各一个**：PNG 是 `containRect`（贴底最大内接框）；
+     * Live2D 是下面那组手调常量，它近似的是 `Live2dManager` 的 Cubism 投影把模型画到哪，
+     * 根本不经过 containRect。摆位变换则只有一份：`PortraitFit.place(基准, 屏幕, Placement)`。
+     *
+     * **摆位当前只施加到 PNG。** Live2D 要跟着动必须同时改投影矩阵，
+     * 而矩阵复合在没有设备可看的情况下写进来，正好会造出"画面不动、只有命中框在动"——
+     * 那是要避免的东西本身，不是过渡态。所以 Live2D 这一半单独成一片（见 pet-position-adjust）。
      */
-    private fun isInsideModel(x: Float, y: Float): Boolean {
-        if (windowWidth <= 0 || windowHeight <= 0) return false
-        if (PetFiles.imageFile() != null) {
-            val aspect = portrait.imageAspect ?: return false
-            val r = PortraitFit.containRect(windowWidth, windowHeight, aspect)
-            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+    private fun currentRect(): PortraitFit.Rect? {
+        if (windowWidth <= 0 || windowHeight <= 0) return null
+        return if (PetFiles.imageFile() != null) {
+            val aspect = portrait.imageAspect ?: return null
+            val base = PortraitFit.containRect(windowWidth, windowHeight, aspect)
+            PortraitFit.place(base, windowWidth, windowHeight, PetPlacement.placement())
+        } else {
+            PortraitFit.Rect(
+                left = (1f - LIVE2D_HIT_NX_HALF) * 0.5f * windowWidth,
+                top = (1f - LIVE2D_HIT_NY_TOP) * 0.5f * windowHeight,
+                right = (1f + LIVE2D_HIT_NX_HALF) * 0.5f * windowWidth,
+                bottom = (1f - LIVE2D_HIT_NY_BOTTOM) * 0.5f * windowHeight,
+            )
         }
-        val nx = (x / windowWidth) * 2f - 1f
-        val ny = -((y / windowHeight) * 2f - 1f)
-        return nx in -0.45f..0.45f && ny in -0.44f..0.66f
+    }
+
+    /** 分区与取诗的命中判定基准（PNG 走摆位后的实际显示框，Live2D 走手调矩形）。 */
+    private fun isInsideModel(x: Float, y: Float): Boolean {
+        val r = currentRect() ?: return false
+        return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
     }
 
     /**

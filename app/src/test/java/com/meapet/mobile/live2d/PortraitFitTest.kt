@@ -99,4 +99,24 @@ class PortraitFitTest {
         val grownJ = PortraitFit.junctionPoint(grown, 0.5f, 0.5f)
         assertEquals(520f, grownJ.second, 0.5f)
     }
+
+    /** T 的三块：横线之上整块算上半身，之下才左右分。 */
+    @Test
+    fun zoneOfSplitsAsAT() {
+        val r = PortraitFit.Rect(0f, 0f, 100f, 100f)
+        assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 0.5f, 0.5f, 10f, 10f))
+        assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 0.5f, 0.5f, 90f, 10f))
+        assertEquals(PortraitFit.TapZone.LOWER_LEFT, PortraitFit.zoneOf(r, 0.5f, 0.5f, 10f, 90f))
+        assertEquals(PortraitFit.TapZone.LOWER_RIGHT, PortraitFit.zoneOf(r, 0.5f, 0.5f, 90f, 90f))
+    }
+
+    /** 交点挪到哪，线就跟着挪到哪——这是"让用户自己放交点"的全部语义。 */
+    @Test
+    fun movingTheJunctionMovesBothSplitLines() {
+        val r = PortraitFit.Rect(0f, 0f, 100f, 100f)
+        // 交点压到很靠下：中上部仍算上半身，左右分界只剩最底下一条
+        assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 0.2f, 0.9f, 50f, 50f))
+        assertEquals(PortraitFit.TapZone.LOWER_LEFT, PortraitFit.zoneOf(r, 0.2f, 0.9f, 10f, 95f))
+        assertEquals(PortraitFit.TapZone.LOWER_RIGHT, PortraitFit.zoneOf(r, 0.2f, 0.9f, 30f, 95f))
+    }
 }

@@ -83,12 +83,34 @@ class PetFormStore(private val context: Context) {
             return min(pow, glCap)
         }
 
-        /** 显存占用估算：张数 × 单边² × 每像素字节。**算术，不是设备自述**，可以拿去给用户看。 */
+        /**
+         * 显存占用的**唯一**算式：像素数 × 每像素字节。
+         * 这是算术不是设备自述，可以拿去给用户看。
+         */
+        fun estimatedVramForPixels(pixels: Long): Long =
+            (pixels * BYTES_PER_PIXEL_WITH_MIP).toLong()
+
+        /** 正方纹理图集的便捷写法（Live2D 那边按张数 × 边²）。 */
         fun estimatedVramBytes(textureCount: Int, edge: Int): Long =
-            (textureCount.coerceAtLeast(1).toLong() * edge * edge * BYTES_PER_PIXEL_WITH_MIP).toLong()
+            estimatedVramForPixels(textureCount.coerceAtLeast(1).toLong() * edge * edge)
     }
 
-    data class Installed(val id: String, val displayName: String, val bytes: Long, val type: String)
+    /**
+     * 一套已导入的形象。
+     *
+     * `scale` 与交点是**每套自己**的（用户 2026-11-03 裁）：各形态基准范围不同，
+     * 一个全局缩放服不了两边。它们存在形象自己的 meta.json 里，
+     * 于是自动跟着 PET_FORM 的备份 bundle 走，不必动设置白名单。
+     */
+    data class Installed(
+        val id: String,
+        val displayName: String,
+        val bytes: Long,
+        val type: String,
+        val scale: Float = 1f,
+        val junctionX: Float = PortraitFit.DEFAULT_JUNCTION_X,
+        val junctionY: Float = PortraitFit.DEFAULT_JUNCTION_Y,
+    )
 
     data class ImportReport(
         val id: String,
@@ -128,16 +150,55 @@ class PetFormStore(private val context: Context) {
                     displayName = meta?.optString("name").orEmpty().ifBlank { dir.name },
                     bytes = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() },
                     type = meta?.optString("type").orEmpty().ifBlank { "live2d" },
+                    // 每套形象自己的摆位；缺字段一律按默认，不要求旧导入重跑
+                    scale = meta?.optDouble("scale", 1.0)?.toFloat()?.coerceIn(
+                        PetPlacement.MIN_SCALE, PetPlacement.MAX_SCALE
+                    ) ?: 1f,
+                    junctionX = meta?.optDouble("junctionX", PortraitFit.DEFAULT_JUNCTION_X.toDouble())
+                        ?.toFloat()?.coerceIn(0f, 1f) ?: PortraitFit.DEFAULT_JUNCTION_X,
+                    junctionY = meta?.optDouble("junctionY", PortraitFit.DEFAULT_JUNCTION_Y.toDouble())
+                        ?.toFloat()?.coerceIn(0f, 1f) ?: PortraitFit.DEFAULT_JUNCTION_Y,
                 )
             }
             ?.sortedByDescending { it.id }
             ?: emptyList()
     }.getOrElse { emptyList() }
 
+    /** 目录必须真的落在 pet 根里面——id 来自界面，但写路径不赌它干净。 */
+    private fun insideRoot(dir: File): Boolean = try {
+        dir.canonicalPath.startsWith(root().canonicalPath + File.separator)
+    } catch (_: java.io.IOException) {
+        false
+    }
+
     fun delete(id: String): Boolean {
         val dir = dirOf(id)
-        if (!dir.canonicalPath.startsWith(root().canonicalPath + File.separator)) return false
+        if (!insideRoot(dir)) return false
         return dir.deleteRecursively()
+    }
+
+    /**
+     * 写回某套形象**自己**的摆位（缩放与分区交点）。
+     *
+     * 读改写而不是整份重建：meta 里还有 name/type/edge/original/importedAt，
+     * 在这里再抄一遍字段清单就又造出第二处真值了。
+     * 写失败返回 false，让调用方把话说清楚——不静默吞。
+     */
+    fun updatePlacement(id: String, scale: Float, junctionX: Float, junctionY: Float): Boolean {
+        val dir = dirOf(id)
+        val meta = File(dir, META)
+        if (!insideRoot(dir) || !meta.isFile) return false
+        return runCatching {
+            val o = JSONObject(meta.readText())
+            o.put("scale", scale.coerceIn(PetPlacement.MIN_SCALE, PetPlacement.MAX_SCALE).toDouble())
+            o.put("junctionX", junctionX.coerceIn(0f, 1f).toDouble())
+            o.put("junctionY", junctionY.coerceIn(0f, 1f).toDouble())
+            meta.writeText(o.toString())
+            true
+        }.getOrElse {
+            Log.e(TAG, "写回摆位失败：$id", it)
+            false
+        }
     }
 
     /**
@@ -214,7 +275,7 @@ class PetFormStore(private val context: Context) {
                         displayName = name,
                         textureEdge = edge,
                         textureCount = textures.size,
-                        estimatedVramBytes = textures.size.toLong() * edge.toLong() * edge * 4L * 4L / 3L,
+                        estimatedVramBytes = estimatedVramBytes(textures.size, edge),
                     )
                 )
             } catch (t: Throwable) {
@@ -297,7 +358,8 @@ class PetFormStore(private val context: Context) {
                         displayName = name,
                         textureEdge = edge,
                         textureCount = 1,
-                        estimatedVramBytes = w.toLong() * h * 4L,
+                        // 立绘不是正方图，按真实像素算（edge 只是最长边的上限）
+                        estimatedVramBytes = estimatedVramForPixels(w.toLong() * h),
                     )
                 )
             } catch (t: Throwable) {

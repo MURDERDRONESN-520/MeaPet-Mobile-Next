@@ -79,6 +79,13 @@ object SettingsKeys {
     const val PET_FORM = "pet_form"
     /** 导入时纹理单边上限；0 = 原画质（不降），见 PetFormStore.clampMaxEdge。默认 2048 是保守档。 */
     const val PET_TEXTURE_MAX_EDGE = "pet_texture_max_edge"
+    /**
+     * 形象摆位的全局偏移，单位是**屏幕宽/高的比例**（正=右/下），不是像素——
+     * 换分辨率与换机之后同一个值仍成立。两者合起来是"一套位置对所有形象通用"
+     * （用户 2026-11-03 裁）；大小与分区交点归每套形象自己，存在它的 meta.json 里。
+     */
+    const val PET_OFFSET_X = "pet_offset_x"
+    const val PET_OFFSET_Y = "pet_offset_y"
 
     // ── 数据与备份 ──────────────────────────────────
     /**
@@ -243,6 +250,8 @@ object SettingsKeys {
         const val WALLPAPER_BLUR = 0.0
         const val PET_FORM = ""
         const val PET_TEXTURE_MAX_EDGE = 2048
+        const val PET_OFFSET_X = 0f
+        const val PET_OFFSET_Y = 0f
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false

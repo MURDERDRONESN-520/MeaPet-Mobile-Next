@@ -82,4 +82,20 @@ object PortraitFit {
         val y = rect.top + ry * (rect.bottom - rect.top)
         return x to y
     }
+
+    /** 分区语音的三块：一横在上、竖分在下，合起来是个 T。 */
+    enum class TapZone { UPPER, LOWER_LEFT, LOWER_RIGHT }
+
+    /**
+     * 落在 T 的哪一块。交点由**摆位后的矩形**推出，所以模型一动，分区跟着动。
+     *
+     * 这是纯函数：命中判定只认它，不再各自散着写 nx/ny 比较——
+     * 免得日后分区规则又要改三个地方（今天已经为这事修过两轮）。
+     */
+    fun zoneOf(rect: Rect, junctionX: Float, junctionY: Float, x: Float, y: Float): TapZone {
+        val (jx, jy) = junctionPoint(rect, junctionX, junctionY)
+        return if (y < jy) TapZone.UPPER
+        else if (x < jx) TapZone.LOWER_LEFT
+        else TapZone.LOWER_RIGHT
+    }
 }
