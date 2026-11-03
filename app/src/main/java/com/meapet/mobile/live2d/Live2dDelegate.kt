@@ -356,6 +356,16 @@ class Live2dDelegate private constructor() {
     private fun currentRect(): PortraitFit.Rect? = hitRect()
 
     /**
+     * GL surface 的尺寸。**摆位的所有比例都以它为基准**，手势侧也必须用它换算。
+     *
+     * 之前调位层拿自己的 `size` 去除增量，而命中框拿这个尺寸去乘——两者一旦不等
+     * （inset、父容器 padding、分屏都可能造成），框跟着手指走、画面按另一个速率走，
+     * 症状就是"不跟手、像匀速爬向手指"加上"交点脱离模型"。用同一个数就没这个变量了。
+     */
+    fun surfaceSize(): Pair<Int, Int>? =
+        if (windowWidth > 0 && windowHeight > 0) windowWidth to windowHeight else null
+
+    /**
      * 命中判定实际用的矩形。公开只给开发者选项的「显示触摸 T 字」覆盖层用——
      * 它必须画**这个函数算出来的东西**，而不是自己再算一遍，
      * 否则这个调试工具本身就成了第二个真值。
