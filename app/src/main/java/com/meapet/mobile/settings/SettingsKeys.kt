@@ -69,6 +69,8 @@ object SettingsKeys {
     const val DEVELOPER_MODE_ENABLED = "developer_mode_enabled"
     /** 单击悬浮桌宠时实际取诗的概率（0–100），仅在点击取诗开关开启时生效。 */
     const val CLICK_POETRY_PROBABILITY = "click_poetry_probability"
+    /** 把命中框与分区 T 画在主界面上——所见即命中，用于核对"看得见却点不到"。 */
+    const val SHOW_TAP_ZONES = "show_tap_zones"
 
     // ── 背景壁纸 ────────────────────────────────────
     /** 主界面背景壁纸文件绝对路径；空串 = 默认纯色背景。 */
@@ -244,6 +246,7 @@ object SettingsKeys {
         const val DEVELOPER_MODE_ENABLED = false
         /** 取诗概率默认 100：开关一旦打开，行为与无概率门控时完全一致。 */
         const val CLICK_POETRY_PROBABILITY = 100
+        const val SHOW_TAP_ZONES = false
 
         // 背景壁纸
         const val WALLPAPER_PATH = ""

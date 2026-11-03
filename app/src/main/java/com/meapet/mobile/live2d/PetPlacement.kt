@@ -1,5 +1,10 @@
 package com.meapet.mobile.live2d
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
 /**
  * 当前生效的摆位。设置页写入，绘制与命中都读这里。
  *
@@ -32,12 +37,33 @@ object PetPlacement {
     var junctionY = PortraitFit.DEFAULT_JUNCTION_Y
         private set
 
+    /** 开发者选项「显示触摸 T 字」：命中框与分区线画在屏幕上，所见即命中。 */
+    @Volatile
+    var showTapZones = false
+        private set
+
+    /**
+     *  recomposition 触发器。
+     *
+     * 值本身走上面的 @Volatile（GL 线程与命中都读那些），这个 tick 只负责让 Compose
+     * 覆盖层知道"该重读了"。覆盖层**不自己算几何**，它读的就是命中判定读的同一个对象——
+     * 否则这个调试工具本身就成了第二个真值，正是它要防的东西。
+     */
+    private val _tick = MutableStateFlow(0)
+    val tick: StateFlow<Int> = _tick.asStateFlow()
+
     fun set(offsetX: Float, offsetY: Float, scale: Float, junctionX: Float, junctionY: Float) {
         this.offsetX = offsetX
         this.offsetY = offsetY
         this.scale = scale.coerceIn(MIN_SCALE, MAX_SCALE)
         this.junctionX = junctionX.coerceIn(0f, 1f)
         this.junctionY = junctionY.coerceIn(0f, 1f)
+        _tick.update { it + 1 }
+    }
+
+    fun setShowTapZones(enabled: Boolean) {
+        showTapZones = enabled
+        _tick.update { it + 1 }
     }
 
     /** 切回内置形象：位置与大小一律回默认。 */

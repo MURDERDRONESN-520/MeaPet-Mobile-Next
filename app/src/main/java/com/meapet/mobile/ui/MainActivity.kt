@@ -57,6 +57,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 class MainActivity : ComponentActivity() {
 
     private lateinit var glSurfaceView: GLSurfaceView
+
+    /** 开发者选项「显示触摸 T 字」的覆盖层，与 glSurfaceView 同坐标空间。 */
+    private lateinit var tapZoneOverlay: com.meapet.mobile.live2d.TapZoneOverlayView
     private lateinit var container: AppContainer
     private var insetsController: WindowInsetsControllerCompat? = null
 
@@ -123,6 +126,11 @@ class MainActivity : ComponentActivity() {
             setRenderer(Live2dRenderer())
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
             setPreserveEGLContextOnPause(true)
+        }
+
+        // 调试覆盖层：默认藏起来，等设置的流把它打开
+        tapZoneOverlay = com.meapet.mobile.live2d.TapZoneOverlayView(this).apply {
+            visibility = android.view.View.GONE
         }
 
         // ComposeView
@@ -248,9 +256,19 @@ class MainActivity : ComponentActivity() {
         }.apply {
             addView(glSurfaceView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            // 调试覆盖层与 glSurfaceView 用同一套 LayoutParams，才能保证坐标一致；
+            // 它不可点击，所以不会吞掉自己要观测的那次触摸。
+            addView(tapZoneOverlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
 
         setContentView(root)
+
+        lifecycleScope.launch {
+            container.settingsManager.showTapZonesFlow.collect { on ->
+                tapZoneOverlay.visibility = if (on) android.view.View.VISIBLE else android.view.View.GONE
+                tapZoneOverlay.invalidate()
+            }
+        }
     }
 
     override fun onStart() {

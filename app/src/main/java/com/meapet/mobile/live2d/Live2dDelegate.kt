@@ -359,7 +359,14 @@ class Live2dDelegate private constructor() {
      * 而矩阵复合在没有设备可看的情况下写进来，正好会造出"画面不动、只有命中框在动"——
      * 那是要避免的东西本身，不是过渡态。所以 Live2D 这一半单独成一片（见 pet-position-adjust）。
      */
-    private fun currentRect(): PortraitFit.Rect? {
+    private fun currentRect(): PortraitFit.Rect? = hitRect()
+
+    /**
+     * 命中判定实际用的矩形。公开只给开发者选项的「显示触摸 T 字」覆盖层用——
+     * 它必须画**这个函数算出来的东西**，而不是自己再算一遍，
+     * 否则这个调试工具本身就成了第二个真值。
+     */
+    fun hitRect(): PortraitFit.Rect? {
         if (windowWidth <= 0 || windowHeight <= 0) return null
         return if (PetFiles.imageFile() != null) {
             val aspect = portrait.imageAspect ?: return null

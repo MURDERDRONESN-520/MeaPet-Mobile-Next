@@ -89,6 +89,8 @@ data class SettingsUiState(
     // ── 开发者选项 ──
     /** 开发者选项是否已解锁（关于页连点 5 下版本号）。 */
     val developerModeEnabled: Boolean = SettingsKeys.Defaults.DEVELOPER_MODE_ENABLED,
+    /** 开发者选项：把命中框与分区 T 画在主界面上（所见即命中）。 */
+    val showTapZones: Boolean = SettingsKeys.Defaults.SHOW_TAP_ZONES,
     /** 单击取诗概率（0–100），仅在点击取诗开启时生效。 */
     val clickPoetryProbability: Int = SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY,
     // ── 背景壁纸 ──
@@ -214,6 +216,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             clickPoetrySearchKeywordsRaw = settingsManager.getClickPoetrySearchKeywordsRaw(),
             clickPoetrySearchProbability = settingsManager.getClickPoetrySearchProbability(),
             developerModeEnabled = settingsManager.isDeveloperModeEnabled(),
+            showTapZones = settingsManager.isShowTapZonesEnabled(),
             clickPoetryProbability = settingsManager.getClickPoetryProbability(),
             wallpaperPath = settingsManager.getWallpaperPath(),
             wallpaperBlur = settingsManager.getWallpaperBlur(),
@@ -278,6 +281,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.clickPoetrySearchKeywordsFlow) { s, k -> s.copy(clickPoetrySearchKeywordsRaw = k) }
         subscribe(settingsManager.clickPoetrySearchProbabilityFlow) { s, p -> s.copy(clickPoetrySearchProbability = p) }
         subscribe(settingsManager.developerModeEnabledFlow) { s, e -> s.copy(developerModeEnabled = e) }
+        // 覆盖层开关要同时进运行时：主界面那层读的是 PetPlacement，不是 DataStore
+        viewModelScope.launch {
+            settingsManager.showTapZonesFlow.collect { on ->
+                com.meapet.mobile.live2d.PetPlacement.setShowTapZones(on)
+                _state.update { it.copy(showTapZones = on) }
+            }
+        }
         subscribe(settingsManager.clickPoetryProbabilityFlow) { s, p -> s.copy(clickPoetryProbability = p) }
 
         // 背景壁纸
@@ -491,6 +501,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 写入单击取诗概率，越界值钳到 [0, 100]。 */
     fun updateClickPoetryProbability(percent: Int) {
         viewModelScope.launch { settingsManager.setClickPoetryProbability(percent) }
+    }
+
+    /** 开发者选项：开/关主界面上的命中框与分区 T 覆盖层。 */
+    fun updateShowTapZones(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setShowTapZones(enabled) }
     }
 
     /**

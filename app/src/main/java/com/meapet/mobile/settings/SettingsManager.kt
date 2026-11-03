@@ -94,6 +94,7 @@ class SettingsManager(
     private val KEY_CLICK_POETRY_SEARCH_PROBABILITY = intPreferencesKey(SettingsKeys.CLICK_POETRY_SEARCH_PROBABILITY)
     private val KEY_DEVELOPER_MODE_ENABLED = booleanPreferencesKey(SettingsKeys.DEVELOPER_MODE_ENABLED)
     private val KEY_CLICK_POETRY_PROBABILITY = intPreferencesKey(SettingsKeys.CLICK_POETRY_PROBABILITY)
+    private val KEY_SHOW_TAP_ZONES = booleanPreferencesKey(SettingsKeys.SHOW_TAP_ZONES)
     private val KEY_WALLPAPER_PATH = stringPreferencesKey(SettingsKeys.WALLPAPER_PATH)
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
@@ -249,6 +250,11 @@ class SettingsManager(
     /** 单击取诗概率流（0–100，默认 100）。 */
     val clickPoetryProbabilityFlow: Flow<Int> = dataStore.data.map { prefs ->
         prefs[KEY_CLICK_POETRY_PROBABILITY] ?: SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY
+    }
+
+    /** 「显示触摸 T 字」流（开发者选项里的调试覆盖层，默认关）。 */
+    val showTapZonesFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SHOW_TAP_ZONES] ?: SettingsKeys.Defaults.SHOW_TAP_ZONES
     }
 
     /** 主界面背景壁纸路径流（空串 = 默认纯色）。 */
@@ -457,6 +463,10 @@ class SettingsManager(
     /** 单击取诗概率（0–100，默认 100）。悬浮窗单击时同步读，按概率决定是否取诗。 */
     fun getClickPoetryProbability(): Int =
         currentPrefs()[KEY_CLICK_POETRY_PROBABILITY] ?: SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY
+
+    /** 是否把命中框与分区 T 画在主界面上（默认关）。 */
+    fun isShowTapZonesEnabled(): Boolean =
+        currentPrefs()[KEY_SHOW_TAP_ZONES] ?: SettingsKeys.Defaults.SHOW_TAP_ZONES
 
     /** 主界面背景壁纸路径（空串 = 默认纯色）。 */
     fun getWallpaperPath(): String = currentPrefs()[KEY_WALLPAPER_PATH] ?: SettingsKeys.Defaults.WALLPAPER_PATH
@@ -713,6 +723,10 @@ class SettingsManager(
     suspend fun setClickPoetryProbability(percent: Int) {
         val clamped = percent.coerceIn(0, 100)
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CLICK_POETRY_PROBABILITY] = clamped }
+    }
+
+    suspend fun setShowTapZones(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SHOW_TAP_ZONES] = enabled }
     }
 
     suspend fun setWallpaperPath(path: String) {
