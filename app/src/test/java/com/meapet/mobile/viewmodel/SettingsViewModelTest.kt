@@ -15,7 +15,9 @@ import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -26,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito
+import org.mockito.stubbing.Answer
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -52,6 +55,26 @@ class SettingsViewModelTest {
 
     private val dispatcher: TestDispatcher = StandardTestDispatcher()
 
+    /**
+     * SettingsManager 替身：**Flow 类型的成员一律给一条空流**。
+     *
+     * 理由不是省事。这个测试已经第三次因为"VM 新订阅了一条设置流、setUp 没点到它"
+     * 而整体挂掉——plain mock 对未 stub 的 Flow 返回 null，`subscribe(null)` 直接 NPE，
+     * 四条不相干的用例一起红。加一条流就得改一次 setUp，那是把生产代码的形状抄进测试。
+     *
+     * 只兜"没点名的"：下面显式 stub 过的那些仍然优先，行为不变。
+     */
+    private fun newSettingsManagerDouble(): SettingsManager = Mockito.mock(
+        SettingsManager::class.java,
+        Answer { invocation ->
+            if (Flow::class.java.isAssignableFrom(invocation.method.returnType)) {
+                emptyFlow<Any>()
+            } else {
+                org.mockito.Mockito.RETURNS_DEFAULTS.answer(invocation)
+            }
+        }
+    )
+
     private lateinit var application: MeaPetApplication
     private lateinit var container: AppContainer
     private lateinit var settingsManager: SettingsManager
@@ -65,7 +88,7 @@ class SettingsViewModelTest {
         Dispatchers.setMain(dispatcher)
         application = mock()
         container = mock()
-        settingsManager = mock()
+        settingsManager = newSettingsManagerDouble()
         ttsModelManager = mock()
         ppOcrModelManager = mock()
         smolVlmModelManager = mock()

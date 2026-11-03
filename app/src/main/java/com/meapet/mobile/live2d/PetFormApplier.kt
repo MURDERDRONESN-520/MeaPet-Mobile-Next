@@ -56,6 +56,24 @@ object PetFormApplier {
         is PetFiles.Source.Live2d -> "Live2D ${java.io.File(src.dir).name}"
         is PetFiles.Source.Png -> "图片 ${java.io.File(src.file).parentFile?.name}"
     }
+
+    /**
+     * 把"全局偏移 + 当前形象自己的缩放与交点"推到运行时。
+     *
+     * 启动、切形象、备份恢复都要走这里——否则用户存好的偏移要等他打开设置页才生效。
+     * 读取只在这一份，VM 与 Application 不再各写一遍解析 form 键的逻辑。
+     */
+    fun applyPlacement(context: Context, offsetX: Float, offsetY: Float, form: String) {
+        val id = if (form.contains(':')) form.substringAfter(':') else ""
+        val mine = if (id.isEmpty()) null else PetFormStore(context).installed().firstOrNull { it.id == id }
+        PetPlacement.set(
+            PetPlacement.clampOffset(offsetX),
+            PetPlacement.clampOffset(offsetY),
+            mine?.scale ?: 1f,
+            mine?.junctionX ?: PortraitFit.DEFAULT_JUNCTION_X,
+            mine?.junctionY ?: PortraitFit.DEFAULT_JUNCTION_Y,
+        )
+    }
 }
 
 /** 两个渲染循环各自消费的"重建模型"旗标。 */
