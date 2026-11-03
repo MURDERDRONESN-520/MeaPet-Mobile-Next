@@ -64,7 +64,7 @@ class TapZoneOverlayView(context: Context) : View(context) {
         val r = Live2dDelegate.getInstance().hitRect() ?: return
         canvas.drawRect(r.left, r.top, r.right, r.bottom, border)
 
-        val (jx, jy) = PortraitFit.junctionPoint(r, PetPlacement.junctionX, PetPlacement.junctionY)
+        val (jx, jy) = PortraitFit.junctionPoint(r)
         // 横线：整幅宽，因为它就是分界
         canvas.drawLine(r.left, jy, r.right, jy, split)
         // 竖线只在下半：一横加一竖分，合起来是个 T

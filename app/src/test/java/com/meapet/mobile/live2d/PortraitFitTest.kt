@@ -66,39 +66,36 @@ class PortraitFitTest {
         assertEquals(1440f, p.right - p.left, 1f)
     }
 
+    /** 交点没有独立存储：它**就是**矩形中点（用户 2026-11-04 裁 A）。 */
     @Test
-    fun junctionDefaultsToRectCenter() {
+    fun junctionIsTheRectCenter() {
         val r = PortraitFit.Rect(0f, 520f, 720f, 1600f)
-        val (x, y) = PortraitFit.junctionPoint(
-            r,
-            PortraitFit.DEFAULT_JUNCTION_X,
-            PortraitFit.DEFAULT_JUNCTION_Y
-        )
+        val (x, y) = PortraitFit.junctionPoint(r)
         assertEquals(360f, x, 0.5f)
         assertEquals(1060f, y, 0.5f)
     }
 
     /**
-     * 这条是本项的核心判据：交点存相对量，所以**拖动与缩放之后它跟着模型走**。
+     * 这条是本项的核心判据：交点从矩形**现算**，所以拖动与缩放之后它跟着模型走。
      *
-     * 反面对照是今天的实现——交点钉在屏幕中心（y=800），模型一往上拖，
+     * 反面对照是中途那版实现——交点钉在屏幕中心（y=800），模型一往上拖，
      * 分区线不动，最后整个形象都落到线以下，每次点击都成"下半身"。
      */
     @Test
     fun junctionTravelsWithTheModel() {
         val base = PortraitFit.Rect(0f, 520f, 720f, 1600f)
-        val before = PortraitFit.junctionPoint(base, 0.5f, 0.5f)
+        val before = PortraitFit.junctionPoint(base)
         assertEquals(1060f, before.second, 0.5f)
 
         // 往上拖 10% 屏高（160px）
         val moved = PortraitFit.place(base, 720, 1600, PortraitFit.Placement(dy = -0.1f))
-        val after = PortraitFit.junctionPoint(moved, 0.5f, 0.5f)
+        val after = PortraitFit.junctionPoint(moved)
         assertEquals(900f, after.second, 0.5f)                   // 跟着上移 160px
         assertEquals(-160f, after.second - before.second, 0.5f)
 
         // 再放大一倍：交点仍落在身体的同一相对位置
         val grown = PortraitFit.place(base, 720, 1600, PortraitFit.Placement(scale = 2f))
-        val grownJ = PortraitFit.junctionPoint(grown, 0.5f, 0.5f)
+        val grownJ = PortraitFit.junctionPoint(grown)
         assertEquals(520f, grownJ.second, 0.5f)
     }
 
@@ -106,20 +103,29 @@ class PortraitFitTest {
     @Test
     fun zoneOfSplitsAsAT() {
         val r = PortraitFit.Rect(0f, 0f, 100f, 100f)
-        assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 0.5f, 0.5f, 10f, 10f))
-        assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 0.5f, 0.5f, 90f, 10f))
-        assertEquals(PortraitFit.TapZone.LOWER_LEFT, PortraitFit.zoneOf(r, 0.5f, 0.5f, 10f, 90f))
-        assertEquals(PortraitFit.TapZone.LOWER_RIGHT, PortraitFit.zoneOf(r, 0.5f, 0.5f, 90f, 90f))
+        assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 10f, 10f))
+        assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 90f, 10f))
+        assertEquals(PortraitFit.TapZone.LOWER_LEFT, PortraitFit.zoneOf(r, 10f, 90f))
+        assertEquals(PortraitFit.TapZone.LOWER_RIGHT, PortraitFit.zoneOf(r, 90f, 90f))
     }
 
-    /** 交点挪到哪，线就跟着挪到哪——这是"让用户自己放交点"的全部语义。 */
+    /**
+     * 同一根手指、同一个屏幕坐标，模型一挪分区就变——这正是"依附于模型"的意思。
+     *
+     * 若交点钉死在屏幕中心，这一对断言会给出同一个答案，而那个答案对拖高了的形象是错的。
+     */
     @Test
-    fun movingTheJunctionMovesBothSplitLines() {
-        val r = PortraitFit.Rect(0f, 0f, 100f, 100f)
-        // 交点压到很靠下：中上部仍算上半身，左右分界只剩最底下一条
-        assertEquals(PortraitFit.TapZone.UPPER, PortraitFit.zoneOf(r, 0.2f, 0.9f, 50f, 50f))
-        assertEquals(PortraitFit.TapZone.LOWER_LEFT, PortraitFit.zoneOf(r, 0.2f, 0.9f, 10f, 95f))
-        assertEquals(PortraitFit.TapZone.LOWER_RIGHT, PortraitFit.zoneOf(r, 0.2f, 0.9f, 30f, 95f))
+    fun zonesMoveWithTheModelNotWithTheScreen() {
+        val base = PortraitFit.Rect(0f, 520f, 720f, 1600f)
+        val moved = PortraitFit.place(base, 720, 1600, PortraitFit.Placement(dy = -0.1f))
+        assertEquals(
+            PortraitFit.TapZone.UPPER,
+            PortraitFit.zoneOf(base, 300f, 1000f)
+        )
+        assertEquals(
+            PortraitFit.TapZone.LOWER_LEFT,
+            PortraitFit.zoneOf(moved, 300f, 1000f)
+        )
     }
 
     /**

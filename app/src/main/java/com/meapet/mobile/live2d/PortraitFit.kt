@@ -28,10 +28,6 @@ object PortraitFit {
      */
     data class Placement(val dx: Float = 0f, val dy: Float = 0f, val scale: Float = 1f)
 
-    /** 分区 T 的默认交点：矩形自身中心。 */
-    const val DEFAULT_JUNCTION_X = 0.5f
-    const val DEFAULT_JUNCTION_Y = 0.5f
-
     /**
      * contain：长边铺满、短边留白，**底部对齐、水平居中**。这是 PNG 立绘的基准框。
      *
@@ -70,18 +66,14 @@ object PortraitFit {
     }
 
     /**
-     * 交点从**相对矩形**的归一坐标换算到屏幕坐标。
+     * 分区 T 的交点（屏幕坐标）。
      *
-     * 存相对量而不是存屏幕坐标，是为了让它跟着模型走：
-     * 拖动或缩放之后分区线仍切在身体的同一个位置上。
-     * 默认 (0.5, 0.5) = 矩形中心——不同比例的形象中点本来就不同，
-     * 那个"漂"是分区语义在正常工作，不是不稳定（用户 2026-11-03 裁）。
+     * **恒为矩形中心**（用户 2026-11-04 裁 A：「交点是矩形中点，依附于模型，何来独立」）。
+     * 之前把它做成每套形象可独立存放的两个字段，等于凭空加一个自由度——
+     * 不同比例的形象中点本来就不同，那个"漂"正是分区语义在正常工作。
      */
-    fun junctionPoint(rect: Rect, rx: Float, ry: Float): Pair<Float, Float> {
-        val x = rect.left + rx * (rect.right - rect.left)
-        val y = rect.top + ry * (rect.bottom - rect.top)
-        return x to y
-    }
+    fun junctionPoint(rect: Rect): Pair<Float, Float> =
+        ((rect.left + rect.right) * 0.5f) to ((rect.top + rect.bottom) * 0.5f)
 
     /** 分区语音的三块：一横在上、竖分在下，合起来是个 T。 */
     enum class TapZone { UPPER, LOWER_LEFT, LOWER_RIGHT }
@@ -127,13 +119,13 @@ object PortraitFit {
     }
 
     /**
-     * 落在 T 的哪一块。交点由**摆位后的矩形**推出，所以模型一动，分区跟着动。
+     * 落在 T 的哪一块。交点由**当前矩形**推出，所以拖动与缩放之后分区跟着模型一起走。
      *
      * 这是纯函数：命中判定只认它，不再各自散着写 nx/ny 比较——
      * 免得日后分区规则又要改三个地方（今天已经为这事修过两轮）。
      */
-    fun zoneOf(rect: Rect, junctionX: Float, junctionY: Float, x: Float, y: Float): TapZone {
-        val (jx, jy) = junctionPoint(rect, junctionX, junctionY)
+    fun zoneOf(rect: Rect, x: Float, y: Float): TapZone {
+        val (jx, jy) = junctionPoint(rect)
         return if (y < jy) TapZone.UPPER
         else if (x < jx) TapZone.LOWER_LEFT
         else TapZone.LOWER_RIGHT

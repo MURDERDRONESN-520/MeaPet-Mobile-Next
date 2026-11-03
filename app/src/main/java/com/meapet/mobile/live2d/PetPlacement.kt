@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.update
  *   那正是"看得见却点不到"的成因。
  *
  * 组成：`dx/dy` 是**全局**的（用户 2026-11-03 裁，一套位置对所有形象通用）；
- * `scale` 与交点是**每套形象自己的**（存在它的 meta.json 里，随备份 bundle 走）。
+ * `scale` 是**每套形象自己的**（存在它的 meta.json 里，随备份 bundle 走）。
+ * 分区交点不在这里：它恒为矩形中心，依附于模型（用户 2026-11-04 裁 A）。
  */
 object PetPlacement {
     @Volatile
@@ -27,14 +28,6 @@ object PetPlacement {
 
     @Volatile
     var scale = 1f
-        private set
-
-    @Volatile
-    var junctionX = PortraitFit.DEFAULT_JUNCTION_X
-        private set
-
-    @Volatile
-    var junctionY = PortraitFit.DEFAULT_JUNCTION_Y
         private set
 
     /** 开发者选项「显示触摸 T 字」：命中框与分区线画在屏幕上，所见即命中。 */
@@ -63,12 +56,10 @@ object PetPlacement {
     private val _tick = MutableStateFlow(0)
     val tick: StateFlow<Int> = _tick.asStateFlow()
 
-    fun set(offsetX: Float, offsetY: Float, scale: Float, junctionX: Float, junctionY: Float) {
+    fun set(offsetX: Float, offsetY: Float, scale: Float) {
         this.offsetX = offsetX
         this.offsetY = offsetY
         this.scale = scale.coerceIn(MIN_SCALE, MAX_SCALE)
-        this.junctionX = junctionX.coerceIn(0f, 1f)
-        this.junctionY = junctionY.coerceIn(0f, 1f)
         _tick.update { it + 1 }
     }
 
@@ -84,7 +75,7 @@ object PetPlacement {
 
     /** 切回内置形象：位置与大小一律回默认。 */
     fun reset() {
-        set(0f, 0f, 1f, PortraitFit.DEFAULT_JUNCTION_X, PortraitFit.DEFAULT_JUNCTION_Y)
+        set(0f, 0f, 1f)
     }
 
     fun placement(): PortraitFit.Placement = PortraitFit.Placement(offsetX, offsetY, scale)

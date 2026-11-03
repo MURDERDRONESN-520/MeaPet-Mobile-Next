@@ -58,7 +58,7 @@ object PetFormApplier {
     }
 
     /**
-     * 把"全局偏移 + 当前形象自己的缩放与交点"推到运行时。
+     * 把"全局偏移 + 当前形象自己的缩放"推到运行时。
      *
      * 启动、切形象、备份恢复都要走这里——否则用户存好的偏移要等他打开设置页才生效。
      * 读取只在这一份，VM 与 Application 不再各写一遍解析 form 键的逻辑。
@@ -70,8 +70,6 @@ object PetFormApplier {
             PetPlacement.clampOffset(offsetX),
             PetPlacement.clampOffset(offsetY),
             mine?.scale ?: 1f,
-            mine?.junctionX ?: PortraitFit.DEFAULT_JUNCTION_X,
-            mine?.junctionY ?: PortraitFit.DEFAULT_JUNCTION_Y,
         )
     }
 }

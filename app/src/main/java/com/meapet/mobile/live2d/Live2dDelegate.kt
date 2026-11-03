@@ -328,7 +328,7 @@ class Live2dDelegate private constructor() {
      */
     private fun detectZone(x: Float, y: Float): Triple<String, String, String>? {
         val rect = currentRect() ?: return null
-        val zone = PortraitFit.zoneOf(rect, PetPlacement.junctionX, PetPlacement.junctionY, x, y)
+        val zone = PortraitFit.zoneOf(rect, x, y)
         val dir = when (zone) {
             PortraitFit.TapZone.UPPER -> VOICE_DIR_UPPER
             PortraitFit.TapZone.LOWER_LEFT -> VOICE_DIR_LOWER_L

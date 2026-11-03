@@ -42,19 +42,10 @@ fun PetAdjustLayer(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.06f))
             .pointerInput(Unit) {
-                var basisLogged = false
                 detectDragGestures { change, dragAmount ->
                     // 以 GL surface 尺寸为基准换算，与命中框/投影乘的是同一个数。
                     // 用覆盖层自己的 size 会在两者不等时让框与画面分速——症状就是"不跟手"。
                     val surface = Live2dDelegate.getInstance().surfaceSize() ?: return@detectDragGestures
-                    if (!basisLogged) {
-                        basisLogged = true
-                        android.util.Log.i(
-                            "PetAdjust",
-                            "拖动基准换算：覆盖层 ${size.width}x${size.height} / GL surface ${surface.first}x${surface.second}" +
-                                if (size.width == surface.first && size.height == surface.second) "（一致）" else "（不一致）"
-                        )
-                    }
                     change.consume()
                     onDragBy(dragAmount.x / surface.first, dragAmount.y / surface.second)
                 }

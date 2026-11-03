@@ -108,8 +108,6 @@ class PetFormStore(private val context: Context) {
         val bytes: Long,
         val type: String,
         val scale: Float = 1f,
-        val junctionX: Float = PortraitFit.DEFAULT_JUNCTION_X,
-        val junctionY: Float = PortraitFit.DEFAULT_JUNCTION_Y,
     )
 
     data class ImportReport(
@@ -154,10 +152,6 @@ class PetFormStore(private val context: Context) {
                     scale = meta?.optDouble("scale", 1.0)?.toFloat()?.coerceIn(
                         PetPlacement.MIN_SCALE, PetPlacement.MAX_SCALE
                     ) ?: 1f,
-                    junctionX = meta?.optDouble("junctionX", PortraitFit.DEFAULT_JUNCTION_X.toDouble())
-                        ?.toFloat()?.coerceIn(0f, 1f) ?: PortraitFit.DEFAULT_JUNCTION_X,
-                    junctionY = meta?.optDouble("junctionY", PortraitFit.DEFAULT_JUNCTION_Y.toDouble())
-                        ?.toFloat()?.coerceIn(0f, 1f) ?: PortraitFit.DEFAULT_JUNCTION_Y,
                 )
             }
             ?.sortedByDescending { it.id }
@@ -178,21 +172,19 @@ class PetFormStore(private val context: Context) {
     }
 
     /**
-     * 写回某套形象**自己**的摆位（缩放与分区交点）。
+     * 写回某套形象**自己**的缩放。分区交点不在这里——它恒为矩形中心（用户 2026-11-04 裁 A）。
      *
      * 读改写而不是整份重建：meta 里还有 name/type/edge/original/importedAt，
      * 在这里再抄一遍字段清单就又造出第二处真值了。
      * 写失败返回 false，让调用方把话说清楚——不静默吞。
      */
-    fun updatePlacement(id: String, scale: Float, junctionX: Float, junctionY: Float): Boolean {
+    fun updatePlacement(id: String, scale: Float): Boolean {
         val dir = dirOf(id)
         val meta = File(dir, META)
         if (!insideRoot(dir) || !meta.isFile) return false
         return runCatching {
             val o = JSONObject(meta.readText())
             o.put("scale", scale.coerceIn(PetPlacement.MIN_SCALE, PetPlacement.MAX_SCALE).toDouble())
-            o.put("junctionX", junctionX.coerceIn(0f, 1f).toDouble())
-            o.put("junctionY", junctionY.coerceIn(0f, 1f).toDouble())
             meta.writeText(o.toString())
             true
         }.getOrElse {

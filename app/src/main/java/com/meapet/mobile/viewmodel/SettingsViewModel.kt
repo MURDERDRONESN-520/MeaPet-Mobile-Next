@@ -113,10 +113,8 @@ data class SettingsUiState(
     /** 全局摆位偏移（屏幕宽/高的比例，正=右/下）。 */
     val petOffsetX: Float = 0f,
     val petOffsetY: Float = 0f,
-    /** **当前形象自己**的缩放与分区交点（相对矩形，0.5,0.5 = 中心）。 */
+    /** **当前形象自己**的缩放。分区 T 的交点恒为矩形中点，没有独立存储（用户 2026-11-03 裁 A）。 */
     val petScale: Float = 1f,
-    val petJunctionX: Float = 0.5f,
-    val petJunctionY: Float = 0.5f,
     /** 是否处于主界面调位态。true 时输入框与三点菜单让位、旁路触摸闸掉。 */
     val petAdjusting: Boolean = false,
     // ── 识屏 ──
@@ -679,8 +677,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             p.clampOffset(s.petOffsetX),
             p.clampOffset(s.petOffsetY),
             s.petScale,
-            s.petJunctionX,
-            s.petJunctionY,
         )
     }
 
@@ -700,8 +696,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         val p = com.meapet.mobile.live2d.PetPlacement
         _state.update {
             it.copy(
-                petOffsetX = p.offsetX, petOffsetY = p.offsetY, petScale = p.scale,
-                petJunctionX = p.junctionX, petJunctionY = p.junctionY
+                petOffsetX = p.offsetX, petOffsetY = p.offsetY, petScale = p.scale
             )
         }
     }
@@ -715,8 +710,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 petOffsetX = settingsManager.getPetOffsetX(),
                 petOffsetY = settingsManager.getPetOffsetY(),
                 petScale = form?.scale ?: 1f,
-                petJunctionX = form?.junctionX ?: com.meapet.mobile.live2d.PortraitFit.DEFAULT_JUNCTION_X,
-                petJunctionY = form?.junctionY ?: com.meapet.mobile.live2d.PortraitFit.DEFAULT_JUNCTION_Y,
             )
         }
         publishPlacement()
@@ -755,17 +748,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         publishPlacement()
     }
 
-    /** 放置分区 T 的交点，入参是**相对矩形**的归一坐标。 */
-    fun updatePetJunction(rx: Float, ry: Float) {
-        _state.update {
-            it.copy(
-                petJunctionX = rx.coerceIn(0f, 1f),
-                petJunctionY = ry.coerceIn(0f, 1f)
-            )
-        }
-        publishPlacement()
-    }
-
     /**
      * ❎：把草稿落盘。
      *
@@ -778,7 +760,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             settingsManager.setPetOffsetX(s.petOffsetX)
             settingsManager.setPetOffsetY(s.petOffsetY)
             currentFormPlacement()?.let { form ->
-                petFormStore.updatePlacement(form.id, s.petScale, s.petJunctionX, s.petJunctionY)
+                petFormStore.updatePlacement(form.id, s.petScale)
             }
             _state.update {
                 it.copy(petAdjusting = false, petForms = petFormStore.installed())
@@ -789,7 +771,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * 复位：全局偏移与当前形象的缩放/交点一起回默认，并**立刻落盘**。
+     * 复位：全局偏移与当前形象的缩放一起回默认，并**立刻落盘**。
      *
      * 必须连持久化一起清——只改显示的话下次启动又回来，等于没复位。
      */
@@ -798,17 +780,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             settingsManager.setPetOffsetX(0f)
             settingsManager.setPetOffsetY(0f)
             currentFormPlacement()?.let { form ->
-                petFormStore.updatePlacement(
-                    form.id, 1f,
-                    com.meapet.mobile.live2d.PortraitFit.DEFAULT_JUNCTION_X,
-                    com.meapet.mobile.live2d.PortraitFit.DEFAULT_JUNCTION_Y
-                )
+                petFormStore.updatePlacement(form.id, 1f)
             }
             _state.update {
                 it.copy(
                     petOffsetX = 0f, petOffsetY = 0f, petScale = 1f,
-                    petJunctionX = com.meapet.mobile.live2d.PortraitFit.DEFAULT_JUNCTION_X,
-                    petJunctionY = com.meapet.mobile.live2d.PortraitFit.DEFAULT_JUNCTION_Y,
                     petForms = petFormStore.installed(),
                     petAdjusting = false,
                 )
