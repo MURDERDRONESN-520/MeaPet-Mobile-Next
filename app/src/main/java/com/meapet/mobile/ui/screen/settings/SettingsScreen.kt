@@ -45,7 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.meapet.mobile.ui.onboarding.OnboardingTour
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_DATA_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.ui.onboarding.tourHole
@@ -163,7 +163,7 @@ internal fun SettingsScreen(
         // 只有**教设置段**才"做了就自动往下走"；介绍段照旧点「下一步」，
         // 否则老用户一进来整段就被自己的现值推平了。
         val teachingVoice = OnboardingTour.endStage == TOUR_STAGE_SCREEN_INTRO_DONE
-        val teachingScreen = OnboardingTour.endStage == TOUR_STAGE_ALL_DONE
+        val teachingScreen = OnboardingTour.endStage == TOUR_STAGE_DATA_INTRO_DONE
         if (teachingVoice) {
             if (state.ttsMainEnabled) OnboardingTour.advanceIfAt(TourStep.VOICE_MAIN_SWITCH)
             if (state.ttsOverlayEnabled) OnboardingTour.advanceIfAt(TourStep.VOICE_OVERLAY_SWITCH)

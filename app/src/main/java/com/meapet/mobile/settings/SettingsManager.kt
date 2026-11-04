@@ -890,13 +890,17 @@ class SettingsManager(
     }
 
     /**
-     * 打开次数清 0（开发者选项用）。
+     * 打开次数与进度段一起清 0（开发者选项用，用户 2026-11-05 裁「要连 stage 一起清」）。
      *
-     * 只清次数，**不动 `onboarding_stage`**：走完过引导的人光清次数不会重播
-     * （要不要连 stage 一起清是另一格，等裁）。
+     * 只清次数不够：分流看次数，**播到哪一段看 stage**——走完过整段的人 stage 停在终点，
+     * 光清次数下次打开会"按第一次走"却从链尾起步，看起来像没生效。
+     * 两个一起清才是用户要的那件事：下一次打开从头重放整段引导。
      */
-    suspend fun resetOnboardingOpenCount() {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_OPEN_COUNT] = 0 }
+    suspend fun resetOnboardingProgress() {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_ONBOARDING_OPEN_COUNT] = 0
+            prefs[KEY_ONBOARDING_STAGE] = 0
+        }
     }
 
     /** 打开次数 +1，返回累计值。 */

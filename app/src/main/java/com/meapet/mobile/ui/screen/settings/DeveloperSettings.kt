@@ -133,20 +133,19 @@ internal fun DeveloperSection(
     var openCountReset by remember { mutableStateOf(false) }
     Text(
         "引导按「第几次打开」分流：第 1 次自动从头播，第 2 次起先全屏问要不要继续。" +
-            "清成 0 之后下一次打开就按第一次走，不用重装。" +
-            "只清次数、不动进度段——已经走完过整段的人光清次数不会重播；" +
-            "本次会话也不受影响（次数在进程启动时就定了），要重启才见效。",
+            "这一键把次数和进度段一起清 0，下一次打开就从头重放整段引导，不用重装。" +
+            "本次会话不受影响（次数在进程启动时就定了），要重启才见效。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedButton(onClick = { viewModel.resetOnboardingOpenCount(); openCountReset = true }) {
-        Text("重置打开次数为 0")
+    OutlinedButton(onClick = { viewModel.resetOnboardingProgress(); openCountReset = true }) {
+        Text("重置引导进度（次数与段号归 0）")
     }
     if (openCountReset) {
         Spacer(Modifier.height(4.dp))
         Text(
-            "已置 0（当前进度段没动）。重启应用后按第一次打开走。",
+            "已清零：次数与进度段都回到起点。重启应用后会从头重放引导。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary
         )

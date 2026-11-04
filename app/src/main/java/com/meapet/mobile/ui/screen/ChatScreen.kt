@@ -58,6 +58,7 @@ import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
 import com.meapet.mobile.ui.onboarding.OnboardingSpotlight
 import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_DATA_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_PROVIDER_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_VOICE_INTRO_DONE
@@ -82,13 +83,15 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 private enum class Page { CHAT, SETTINGS }
 
 /**
- * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在提供商页、段3 起在语音页、
- * 段4 起在识屏页。入口步不用给——每段都从自己那条链的链首起步（见 [OnboardingTour.startAt]）。
+ * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在提供商页、段3 起在语音页、段4 起在识屏页。
+ * 段5 讲的是聊天页自己的三点菜单，**不离开聊天页**——所以返回 null，调用方保持 Page.CHAT。
+ * 入口步不用给——每段都从自己那条链的链首起步（见 [OnboardingTour.startAt]）。
  */
-private fun resumeLandingPage(stage: Int): SettingsPage = when (stage) {
+private fun resumeLandingPage(stage: Int): SettingsPage? = when (stage) {
     TOUR_STAGE_PROVIDER_INTRO_DONE -> SettingsPage.PROVIDER
     TOUR_STAGE_VOICE_INTRO_DONE -> SettingsPage.VOICE
-    else -> SettingsPage.SCREEN_RECOGNITION
+    TOUR_STAGE_SCREEN_INTRO_DONE -> SettingsPage.SCREEN_RECOGNITION
+    else -> null
 }
 
 /**
@@ -216,7 +219,8 @@ fun ChatScreenContent(
     val askResume = !resumeAsked &&
         !OnboardingTour.active &&
         openCount >= 2 &&
-        tourStage in TOUR_STAGE_PROVIDER_INTRO_DONE..TOUR_STAGE_SCREEN_INTRO_DONE
+        // 段5 是新加的最后一段：上次走完段4（stage=4）的人也要被问一次，否则那段永远没人看到
+        tourStage in TOUR_STAGE_PROVIDER_INTRO_DONE..TOUR_STAGE_DATA_INTRO_DONE
 
     if (askResume) {
         TourResumePrompt(
@@ -225,9 +229,11 @@ fun ChatScreenContent(
                 resumeAsked = true
                 // 同一次点击里启动引导并切页：设置页第一次组合就落在这一段的入口页，
                 // 提示卡等坐标登记好才画（见 OnboardingSpotlight），不需要再等帧。
-                tourLanding = resumeLandingPage(tourStage)
+                val landing = resumeLandingPage(tourStage)
+                tourLanding = landing
                 OnboardingTour.startAt(tourStage + 1)
-                currentPage = Page.SETTINGS
+                // 段5 落在聊天页本身（讲的就是这页的菜单），其余段落切进设置页
+                currentPage = if (landing == null) Page.CHAT else Page.SETTINGS
             },
             onDismiss = {
                 resumeAsked = true

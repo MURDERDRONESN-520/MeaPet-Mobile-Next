@@ -307,8 +307,11 @@ class OverlayMenuWindow(
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { leftMargin = dp(8) }
             )
+            // MATCH_PARENT：卡片宽度由最宽那一行定，行本身只按文字那么宽的话，
+            // 「锁定」「透明度」右边那一段看着是菜单、点上去不响应（用户 2026-11-05 报"依旧有看起来像触摸区的非触摸区"）。
+            // 上一轮修的是主界面的下拉菜单，是同一个病形的另一处。
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(ITEM_HEIGHT_DP)
             )
         }

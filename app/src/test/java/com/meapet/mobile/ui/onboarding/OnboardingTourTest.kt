@@ -73,7 +73,7 @@ class OnboardingTourTest {
 
     @Test
     fun stageFourChainWalksAllRemainingPages() {
-        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_DATA_INTRO_DONE)
         assertEquals(
             listOf(
                 TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_OCR,
@@ -90,12 +90,12 @@ class OnboardingTourTest {
             ),
             walkToEnd(),
         )
-        assertEquals("段4 收尾记阶段 4（全完）", TOUR_STAGE_ALL_DONE, OnboardingTour.endStage)
+        assertEquals("段4 收尾记阶段 4", TOUR_STAGE_DATA_INTRO_DONE, OnboardingTour.endStage)
     }
 
     @Test
     fun numberingFollowsTheChain() {
-        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_DATA_INTRO_DONE)
         assertEquals("续播从链首起步", TourStep.SCREEN_MASTER, OnboardingTour.step)
         assertEquals(1, OnboardingTour.stepIndex)
         assertEquals(24, OnboardingTour.stepTotal)
@@ -131,7 +131,7 @@ class OnboardingTourTest {
 
     @Test
     fun advanceIfAtOnlyMovesWhenStandingOnThatStep() {
-        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_DATA_INTRO_DONE)
         OnboardingTour.advanceIfAt(TourStep.VOICE_MAIN_SWITCH)
         assertEquals("不是当前这一步，不该被别的信号推走", TourStep.SCREEN_MASTER, OnboardingTour.step)
         OnboardingTour.advanceIfAt(TourStep.SCREEN_MASTER)
@@ -156,7 +156,7 @@ class OnboardingTourTest {
             TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_SCREEN_INTRO_DONE).contains("默认关")
         )
         assertTrue(
-            TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_ALL_DONE).contains("把它打开")
+            TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_DATA_INTRO_DONE).contains("把它打开")
         )
     }
 
@@ -209,9 +209,9 @@ class OnboardingTourTest {
             TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_SCREEN_INTRO_DONE).contains("除黑名单"),
         )
         // 授权那一步要说清 Android 13+ 那道闸，否则照引导走的人在系统页里找不到开关
-        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        OnboardingTour.startAt(TOUR_STAGE_DATA_INTRO_DONE)
         OnboardingTour.reportReadiness(ttsReady = false, screenOn = true, serviceOn = false)
-        assertTrue(TourCopy.body(TourStep.SCREEN_SERVICE, TOUR_STAGE_ALL_DONE).contains("受限设置"))
+        assertTrue(TourCopy.body(TourStep.SCREEN_SERVICE, TOUR_STAGE_DATA_INTRO_DONE).contains("受限设置"))
     }
 
     @Test
@@ -220,5 +220,33 @@ class OnboardingTourTest {
         assertTrue(TourCopy.stageEndBody(TOUR_STAGE_VOICE_INTRO_DONE).contains("语音模型"))
         assertTrue(TourCopy.stageEndBody(TOUR_STAGE_SCREEN_INTRO_DONE).contains("识屏"))
         assertTrue(TourCopy.resumePromptBody(TOUR_STAGE_SCREEN_INTRO_DONE).contains("识屏"))
+    }
+
+    /**
+     * 段5：聊天页的三点菜单。用户 2026-11-05 给的理由是这几项不需要跳出应用，
+     * 所以单独成一段放在 4 之后，而不是塞进段4 尾巴。
+     *
+     * 钉三件事：链就是这四步；收尾记阶段 5（那才是"全走完"）；
+     * 弹窗里的项沿用菜单按钮的坐标登记——菜单是独立窗口，坐标换算不可靠（MENU_SETTINGS 早就是这个做法）。
+     */
+    @Test
+    fun stageFiveCoversTheChatPageMenu() {
+        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        assertEquals(
+            listOf(
+                TourStep.MENU_BUTTON, TourStep.MENU_PLACEMENT, TourStep.MENU_OTHERS, TourStep.STAGE_END,
+            ),
+            walkToEnd(),
+        )
+        assertEquals("段5 收尾才是全走完", TOUR_STAGE_ALL_DONE, OnboardingTour.endStage)
+
+        // 没登记菜单按钮坐标时，这两步取不到自己的洞——它们借的是 MENU_BUTTON
+        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        assertEquals(TourStep.MENU_BUTTON, OnboardingTour.step)
+        assertTrue("讲解步不该吞掉「下一步」", TourCopy.modeOf(TourStep.MENU_PLACEMENT, TOUR_STAGE_ALL_DONE) == TourMode.TEACH)
+        assertTrue(
+            "正文要说到复位退路，否则用户拖出屏幕后不知道去哪找回",
+            TourCopy.body(TourStep.MENU_PLACEMENT, TOUR_STAGE_ALL_DONE).contains("复位位置与大小")
+        )
     }
 }

@@ -60,8 +60,10 @@ const val TOUR_STAGE_PROVIDER_INTRO_DONE = 1
 const val TOUR_STAGE_VOICE_INTRO_DONE = 2
 /** 段3：语音·教设置 + 识屏·介绍。 */
 const val TOUR_STAGE_SCREEN_INTRO_DONE = 3
-/** 段4：识屏·教设置 + 对话/外观/数据与备份·介绍——全走完。 */
-const val TOUR_STAGE_ALL_DONE = 4
+/** 段4：识屏·教设置 + 对话/外观/数据与备份·介绍。 */
+const val TOUR_STAGE_DATA_INTRO_DONE = 4
+/** 段5：聊天页三点菜单那几项（位置大小、查看记忆、清除对话、悬浮窗）——全走完。 */
+const val TOUR_STAGE_ALL_DONE = 5
 
 /**
  * 引导里的**一步**，同时也就是**要抠出来的那个控件的登记名**：
@@ -84,6 +86,10 @@ enum class TourStep {
     MENU_BUTTON,
     /** 菜单里的「设置」。 */
     MENU_SETTINGS,
+    /** 段5：菜单里的「位置大小」——调桌宠的位置与大小。 */
+    MENU_PLACEMENT,
+    /** 段5：菜单里剩下几样（查看记忆、清除对话、悬浮窗）。 */
+    MENU_OTHERS,
 
     /** 设置根页：提供商入口。 */
     SETTINGS_PROVIDER,
@@ -232,7 +238,7 @@ object OnboardingTour {
             TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_CLOUD, TourStep.SCREEN_BLACKLIST,
             TourStep.STAGE_END,
         )
-        else -> listOf(
+        TOUR_STAGE_DATA_INTRO_DONE -> listOf(
             TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_OCR,
             TourStep.SCREEN_CLOUD, TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY,
@@ -244,6 +250,15 @@ object OnboardingTour {
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_PETFORM,
             TourStep.STAGE_END,
         )
+        // 段5：聊天页的三点菜单。用户 2026-11-05 的理由——这几项不需要跳出应用，
+        // 所以单独成一段放在 4 之后，而不是塞进段4 尾巴。
+        // 菜单弹窗是独立窗口、坐标换算不可靠（沿用 MENU_SETTINGS 那手：指菜单按钮），
+        // 讲解用 TEACH 吞点推进，不靠弹窗内的坐标。
+        TOUR_STAGE_ALL_DONE -> listOf(
+            TourStep.MENU_BUTTON, TourStep.MENU_PLACEMENT, TourStep.MENU_OTHERS,
+            TourStep.STAGE_END,
+        )
+        else -> listOf(TourStep.STAGE_END)
     }
 
     private var chain: List<TourStep> = emptyList()
@@ -258,7 +273,8 @@ object OnboardingTour {
     fun targetFor(at: TourStep): Rect? = when (at) {
         // 菜单弹窗在独立窗口里，坐标换算不可靠；这一步沿用菜单按钮的位置，
         // 推进靠"用户真的点了设置"，不靠弹窗里的坐标。
-        TourStep.MENU_SETTINGS -> targets[TourStep.MENU_BUTTON]
+        TourStep.MENU_SETTINGS, TourStep.MENU_PLACEMENT, TourStep.MENU_OTHERS ->
+            targets[TourStep.MENU_BUTTON]
         TourStep.WAIT_ERROR -> targets[TourStep.SEND]
         else -> targets[at]
     }
@@ -434,6 +450,8 @@ object TourCopy {
         TourStep.ERROR -> "它报错了，这很正常"
         TourStep.MENU_BUTTON -> "先点右上角这个菜单"
         TourStep.MENU_SETTINGS -> "点这里的「设置」"
+        TourStep.MENU_PLACEMENT -> "把它摆到不挡字的地方"
+        TourStep.MENU_OTHERS -> "菜单里还有几样"
         TourStep.SETTINGS_PROVIDER -> "点「提供商」"
         TourStep.SETTINGS_VOICE -> "点「语音」"
         TourStep.SETTINGS_SCREEN -> "点「识屏」"
@@ -550,6 +568,14 @@ object TourCopy {
                 "画质档在导入那一刻定，换档要重新导入一次才见效。选「原画质」不降采样，" +
                 "显存扛不住时会加载失败：那时退回内置渲染、这里出一行字说清是谁顶了谁，你选的项不会被改。" +
                 "位置和大小不在这一页——在聊天页右上角三点菜单里的「位置大小」，单指拖动、双指捏合。"
+        TourStep.MENU_PLACEMENT ->
+            "这个菜单里的「位置大小」是调桌宠本身：进去以后输入框和右上角菜单会暂时让开，" +
+                "单指拖动换位置、双指捏合改大小，右下角的叉或返回键退出。" +
+                "位置和大小是全局一份、所有形象共用；万一把它拖出屏幕，回设置页「外观 → 形象」点「复位位置与大小」。"
+        TourStep.MENU_OTHERS ->
+            "另外几样：「查看记忆」看它记住了什么；「清除对话」清掉当前对话（记忆不会被清）；" +
+                "「悬浮窗」把桌宠变成浮在别人应用上的那一颗——那颗直接就能拖、也能双指缩放，" +
+                "所以位置和大小那格只管主界面。"
         TourStep.VOICE_POETRY ->
             "这两格是「轻触桌宠换一句话」。随机线从一言的诗词类目取一句、以气泡展示，念不念由上面的悬浮窗语音开关决定；" +
                 "检索线是按你填的关键词去网页检索、把资料交给对话模型总结成一句——" +
@@ -585,7 +611,7 @@ object TourCopy {
         // 识屏：段3 只带人认门（吞触摸、点任意处继续）；段4 才要人真开真去授权
         TourStep.SCREEN_MASTER, TourStep.SCREEN_OCR, TourStep.SCREEN_CLOUD,
         TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST, TourStep.SCREEN_SERVICE ->
-            if (stage == TOUR_STAGE_ALL_DONE) TourMode.SOFT else TourMode.TEACH
+            if (stage == TOUR_STAGE_DATA_INTRO_DONE) TourMode.SOFT else TourMode.TEACH
 
         else -> TourMode.TEACH
     }
@@ -611,6 +637,7 @@ object TourCopy {
         TOUR_STAGE_PROVIDER_INTRO_DONE -> "接着把它配好吗？还剩提供商怎么填，顺带看一眼语音。"
         TOUR_STAGE_VOICE_INTRO_DONE -> "接着走？这次教你把语音真正打开，再看一眼识屏这一节。"
         TOUR_STAGE_SCREEN_INTRO_DONE -> "接着走？这次把识屏配好，末尾还有对话、外观、数据三节要看一眼。"
+        TOUR_STAGE_DATA_INTRO_DONE -> "接着走？最后一段不长：聊天页右上角那个三点菜单里还有几样。"
         else -> "接着把它走完。"
     }
 
@@ -625,8 +652,11 @@ object TourCopy {
         TOUR_STAGE_SCREEN_INTRO_DONE ->
             "引导还没结束：下次打开 App 会接着把识屏配起来（去系统里开那个服务、把黑名单挑一遍），" +
                 "末尾还有对话、外观、数据三节要认个门。卡住了就来群里问。"
+        TOUR_STAGE_DATA_INTRO_DONE ->
+            "引导还没结束：下次打开 App 会接着讲聊天页右上角那个三点菜单——" +
+                "位置大小、查看记忆、清除对话、悬浮窗都在里面，这一段不用离开应用。"
         else ->
-            "四段全走完了：能说话、能识屏、知道数据在哪儿。" +
+            "五段全走完了：能说话、能识屏、知道数据在哪儿，桌宠也摆得正。" +
                 "想改哪节就回设置页找它；卡住了就来群里问，大家都在这儿。"
     }
 }
