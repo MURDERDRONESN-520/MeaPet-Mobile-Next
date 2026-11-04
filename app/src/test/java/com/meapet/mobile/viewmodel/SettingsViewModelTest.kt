@@ -1,5 +1,6 @@
 package com.meapet.mobile.viewmodel
 
+import androidx.lifecycle.viewModelScope
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.config.AppConfig
@@ -14,8 +15,11 @@ import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -23,9 +27,11 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito
+import org.mockito.stubbing.Answer
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -44,13 +50,41 @@ import org.mockito.kotlin.whenever
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
 
-    /** 屏蔽静态依赖的测试替身。 */
+    /**
+     * 屏蔽静态依赖的测试替身。
+     *
+     * `geometry` 是摆位可达带的口子：默认 null = 拿不到几何，走硬轨回退。
+     * 必须可注入，因为生产的实现要问 `Live2dDelegate`，而它的构造加载 Cubism 的 JNI，
+     * JVM 上没有那个 `.so`（今天就是这么炸的：UnsatisfiedLinkError）。
+     */
     private class FakeSettingsViewModel(application: MeaPetApplication) : SettingsViewModel(application) {
         override fun readAppVersion() = "1.0.0"
         override fun isScreenRecognitionServiceEnabled() = false
+        var geometry: Pair<com.meapet.mobile.live2d.PortraitFit.Rect, Pair<Int, Int>>? = null
+        override fun placementGeometry() = geometry
     }
 
     private val dispatcher: TestDispatcher = StandardTestDispatcher()
+
+    /**
+     * SettingsManager 替身：**Flow 类型的成员一律给一条空流**。
+     *
+     * 理由不是省事。这个测试已经第三次因为"VM 新订阅了一条设置流、setUp 没点到它"
+     * 而整体挂掉——plain mock 对未 stub 的 Flow 返回 null，`subscribe(null)` 直接 NPE，
+     * 四条不相干的用例一起红。加一条流就得改一次 setUp，那是把生产代码的形状抄进测试。
+     *
+     * 只兜"没点名的"：下面显式 stub 过的那些仍然优先，行为不变。
+     */
+    private fun newSettingsManagerDouble(): SettingsManager = Mockito.mock(
+        SettingsManager::class.java,
+        Answer { invocation ->
+            if (Flow::class.java.isAssignableFrom(invocation.method.returnType)) {
+                emptyFlow<Any>()
+            } else {
+                org.mockito.Mockito.RETURNS_DEFAULTS.answer(invocation)
+            }
+        }
+    )
 
     private lateinit var application: MeaPetApplication
     private lateinit var container: AppContainer
@@ -65,7 +99,7 @@ class SettingsViewModelTest {
         Dispatchers.setMain(dispatcher)
         application = mock()
         container = mock()
-        settingsManager = mock()
+        settingsManager = newSettingsManagerDouble()
         ttsModelManager = mock()
         ppOcrModelManager = mock()
         smolVlmModelManager = mock()
@@ -172,14 +206,29 @@ class SettingsViewModelTest {
         whenever(settingsManager.screenRecognitionBlacklistLabelsFlow).thenReturn(MutableStateFlow(emptyMap()))
     }
 
+    /**
+     * 建一台 VM 并登记。
+     *
+     * VM 的 `viewModelScope` 平时只由 `clear()` 取消，而单测里没人调它（`clear()` 是 internal，也调不到）。
+     * 于是 VM 里那十几条 `subscribe(...)` 会一直 Active，攥着已 `resetMain()` 的 Dispatchers.Main；
+     * 后面任何一条用例碰到它们订阅的共享流（如 `PetFormLoadFailure.reason`），
+     * 派发就炸成 `DispatchException`，红在**别的类**上。2026-11-04 就是这条：
+     * 用例只换了一个增删、方法顺序一变，`PetFormLoadFailureTest` 替这里背了锅。
+     */
+    private val vms = mutableListOf<FakeSettingsViewModel>()
+    private fun newVm(): FakeSettingsViewModel = FakeSettingsViewModel(application).also { vms += it }
+
     @After
     fun tearDown() {
+        // 先收 VM 再 resetMain：顺序反过来正是要防的那个炸法
+        vms.forEach { it.viewModelScope.cancel() }
+        vms.clear()
         Dispatchers.resetMain()
     }
 
     @Test
     fun `保存不同 Key 落盘并重建客户端`() = runTest(dispatcher.scheduler) {
-        val vm = FakeSettingsViewModel(application)
+        val vm = newVm()
         vm.saveApiKey("new-key")
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -190,7 +239,7 @@ class SettingsViewModelTest {
     @Test
     fun `相同 Key 不重复落盘`() = runTest(dispatcher.scheduler) {
         whenever(settingsManager.getApiKey()).thenReturn("same")
-        val vm = FakeSettingsViewModel(application)
+        val vm = newVm()
 
         vm.saveApiKey("same")
         dispatcher.scheduler.advanceUntilIdle()
@@ -200,7 +249,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `空 API 地址拉取模型报错`() = runTest(dispatcher.scheduler) {
-        val vm = FakeSettingsViewModel(application)
+        val vm = newVm()
 
         vm.fetchModels("key", "")
 
@@ -223,7 +272,7 @@ class SettingsViewModelTest {
             }
             seed("png-1", "png")
 
-            val vm = FakeSettingsViewModel(application)
+            val vm = newVm()
             dispatcher.scheduler.advanceUntilIdle()
             val ids = { vm.state.value.petForms.map { it.id }.toSet() }
             assertEquals(setOf("png-1"), ids())
@@ -238,5 +287,83 @@ class SettingsViewModelTest {
         } finally {
             filesRoot.deleteRecursively()
         }
+    }
+
+    /**
+     * 第五片：捏合是**增量**手势，所以缩放按帧累乘、每帧各夹一次。
+     *
+     * 顶到 [MAX_SCALE] 时多出来的那一段不记账——于是往里收**立刻**能动。
+     * 若反过来攒一张"原始倍数"的账，用户得先把多捏的那段退完才有反馈，手感像卡住。
+     */
+    @Test
+    fun `捏合缩放按帧累乘并夹在两端`() = runTest(dispatcher.scheduler) {
+        val vm = newVm()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.beginPetAdjust()
+
+        vm.zoomPetScale(2f)
+        assertEquals(2f, vm.state.value.petScale, 0.001f)
+
+        vm.zoomPetScale(2f)
+        assertEquals(
+            com.meapet.mobile.live2d.PetPlacement.MAX_SCALE,
+            vm.state.value.petScale,
+            0.001f
+        )
+
+        vm.zoomPetScale(1.2f)                     // 已经顶格，再多捏不涨
+        assertEquals(com.meapet.mobile.live2d.PetPlacement.MAX_SCALE, vm.state.value.petScale, 0.001f)
+
+        vm.zoomPetScale(0.5f)                     // 但往回缩立刻能动，不用先退掉多捏的那段
+        assertTrue(vm.state.value.petScale < com.meapet.mobile.live2d.PetPlacement.MAX_SCALE)
+
+        repeat(4) { vm.zoomPetScale(0.1f) }       // 下限同理
+        assertEquals(com.meapet.mobile.live2d.PetPlacement.MIN_SCALE, vm.state.value.petScale, 0.001f)
+
+        // 调位态是个全局门闩，不收掉会把 adjusting/缩放的尾巴留给同 JVM 的下一条用例
+        vm.endPetAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+        com.meapet.mobile.live2d.PetPlacement.reset()
+    }
+
+    /**
+     * 用户 2026-11-04 报的「向上拖无法到顶」：VM 必须用**可达带**夹拖拽，而不是只有 ±1.0 那条硬轨。
+     *
+     * 本机几何（720x1600、Live2D 基准框 y[272,1152]、缩放 0.3）的带端是 -0.62，
+     * 旧的固定 ±0.4 就是在这里把形象钉在半屏高的地方。
+     */
+    @Test
+    fun `拖拽被可达带夹住而不是硬轨`() = runTest(dispatcher.scheduler) {
+        val vm = newVm()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.geometry = com.meapet.mobile.live2d.PortraitFit.live2dBaseRect(720, 1600) to (720 to 1600)
+        vm.beginPetAdjust()
+
+        vm.dragPetOffset(0f, -2f)
+        val band = com.meapet.mobile.live2d.PortraitFit.offsetBand(
+            vm.geometry!!.first, 720, 1600, vm.state.value.petScale
+        )
+        assertEquals("应停在带端而不是硬轨 -1", band.yMin, vm.state.value.petOffsetY, 0.0001f)
+        assertTrue("带端必须比旧轨 -0.4 更靠上（这就是那条 bug）", band.yMin < -0.4f)
+
+        vm.dragPetOffset(0f, 2f)
+        assertEquals(band.yMax, vm.state.value.petOffsetY, 0.0001f)
+
+        vm.endPetAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+        com.meapet.mobile.live2d.PetPlacement.reset()
+    }
+
+    /** 拿不到几何（GL 还没起）时退回硬轨，不能兜一个假带把用户夹在更小的范围里。 */
+    @Test
+    fun `没有几何时拖拽退回硬轨`() = runTest(dispatcher.scheduler) {
+        val vm = newVm()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.beginPetAdjust()
+        vm.dragPetOffset(0f, -2f)
+        assertEquals(-com.meapet.mobile.live2d.PetPlacement.MAX_OFFSET, vm.state.value.petOffsetY, 0.0001f)
+        vm.endPetAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+        com.meapet.mobile.live2d.PetPlacement.reset()
     }
 }

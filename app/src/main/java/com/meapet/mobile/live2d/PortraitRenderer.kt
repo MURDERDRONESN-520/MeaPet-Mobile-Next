@@ -106,13 +106,16 @@ class PortraitRenderer {
         GLES20.glUseProgram(sh.programId)
         val sp = sprite ?: Live2dSprite(0f, 0f, 0f, 0f, 0, sh.programId).also { sprite = it }
 
-        // 与命中判定共用同一份 contain 几何（PortraitFit），避免"看得见点不到"
-        val r = PortraitFit.containRect(w, h, a)
+        // 与命中判定共用同一份几何：先 contain 出基准框，再套用户摆位（PortraitFit）。
+        // 两边必须同进同退，否则一进调位态就变成"点得到、画不动"。
+        val base = PortraitFit.containRect(w, h, a)
+        val r = PortraitFit.place(base, w, h, PetPlacement.placement())
         val targetW = r.right - r.left
         val targetH = r.bottom - r.top
-        // sprite 的 y 轴向上为正、y=0 是屏幕底
+        // sprite 的 y 轴向上为正、y=0 是屏幕底，所以这里要给的是"矩形中心离屏幕底多远"。
+        // 不写死 targetH*0.5f：摆位之后矩形底边不一定还在屏幕底上。
         val cx = (r.left + r.right) * 0.5f
-        val cy = targetH * 0.5f
+        val cy = h - (r.top + r.bottom) * 0.5f
         sp.resize(cx, cy, targetW, targetH)
         sp.setColor(1f, 1f, 1f, 1f)
         sp.setWindowSize(w, h)

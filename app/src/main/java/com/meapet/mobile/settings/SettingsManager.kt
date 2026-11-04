@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -93,10 +94,13 @@ class SettingsManager(
     private val KEY_CLICK_POETRY_SEARCH_PROBABILITY = intPreferencesKey(SettingsKeys.CLICK_POETRY_SEARCH_PROBABILITY)
     private val KEY_DEVELOPER_MODE_ENABLED = booleanPreferencesKey(SettingsKeys.DEVELOPER_MODE_ENABLED)
     private val KEY_CLICK_POETRY_PROBABILITY = intPreferencesKey(SettingsKeys.CLICK_POETRY_PROBABILITY)
+    private val KEY_SHOW_TAP_ZONES = booleanPreferencesKey(SettingsKeys.SHOW_TAP_ZONES)
     private val KEY_WALLPAPER_PATH = stringPreferencesKey(SettingsKeys.WALLPAPER_PATH)
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
+    private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
+    private val KEY_PET_OFFSET_Y = floatPreferencesKey(SettingsKeys.PET_OFFSET_Y)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
@@ -248,6 +252,11 @@ class SettingsManager(
         prefs[KEY_CLICK_POETRY_PROBABILITY] ?: SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY
     }
 
+    /** 「显示触摸 T 字」流（开发者选项里的调试覆盖层，默认关）。 */
+    val showTapZonesFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SHOW_TAP_ZONES] ?: SettingsKeys.Defaults.SHOW_TAP_ZONES
+    }
+
     /** 主界面背景壁纸路径流（空串 = 默认纯色）。 */
     val wallpaperPathFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_WALLPAPER_PATH] ?: SettingsKeys.Defaults.WALLPAPER_PATH
@@ -261,6 +270,19 @@ class SettingsManager(
     val petTextureMaxEdgeFlow: Flow<Int> = dataStore.data.map { prefs ->
         com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(
             prefs[KEY_PET_TEXTURE_MAX_EDGE] ?: SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE
+        )
+    }
+
+    /** 形象摆位的全局偏移（屏幕比例，正=右/下）。读出来一律夹进合法区间，不信存储里的值。 */
+    val petOffsetXFlow: Flow<Float> = dataStore.data.map { prefs ->
+        com.meapet.mobile.live2d.PetPlacement.clampOffset(
+            prefs[KEY_PET_OFFSET_X] ?: SettingsKeys.Defaults.PET_OFFSET_X
+        )
+    }
+
+    val petOffsetYFlow: Flow<Float> = dataStore.data.map { prefs ->
+        com.meapet.mobile.live2d.PetPlacement.clampOffset(
+            prefs[KEY_PET_OFFSET_Y] ?: SettingsKeys.Defaults.PET_OFFSET_Y
         )
     }
 
@@ -442,6 +464,10 @@ class SettingsManager(
     fun getClickPoetryProbability(): Int =
         currentPrefs()[KEY_CLICK_POETRY_PROBABILITY] ?: SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY
 
+    /** 是否把命中框与分区 T 画在主界面上（默认关）。 */
+    fun isShowTapZonesEnabled(): Boolean =
+        currentPrefs()[KEY_SHOW_TAP_ZONES] ?: SettingsKeys.Defaults.SHOW_TAP_ZONES
+
     /** 主界面背景壁纸路径（空串 = 默认纯色）。 */
     fun getWallpaperPath(): String = currentPrefs()[KEY_WALLPAPER_PATH] ?: SettingsKeys.Defaults.WALLPAPER_PATH
 
@@ -451,9 +477,19 @@ class SettingsManager(
     /** 当前形象：空 = 内置；`live2d:<id>` = 导入目录。 */
     fun getPetForm(): String = currentPrefs()[KEY_PET_FORM] ?: SettingsKeys.Defaults.PET_FORM
 
-    /** 导入时纹理单边上限；读出来一律夹进 [512, 2048]（不信存储里的值）。 */
+    /** 导入时纹理单边上限；读出来一律夹进合法值（0 = 原画质，否则 [512, 2048]，不信存储里的值）。 */
     fun getPetTextureMaxEdge(): Int = com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(
         currentPrefs()[KEY_PET_TEXTURE_MAX_EDGE] ?: SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE
+    )
+
+    /** 形象摆位的全局偏移 X（屏幕宽的比例，正=向右）。 */
+    fun getPetOffsetX(): Float = com.meapet.mobile.live2d.PetPlacement.clampOffset(
+        currentPrefs()[KEY_PET_OFFSET_X] ?: SettingsKeys.Defaults.PET_OFFSET_X
+    )
+
+    /** 形象摆位的全局偏移 Y（屏幕高的比例，正=向下）。 */
+    fun getPetOffsetY(): Float = com.meapet.mobile.live2d.PetPlacement.clampOffset(
+        currentPrefs()[KEY_PET_OFFSET_Y] ?: SettingsKeys.Defaults.PET_OFFSET_Y
     )
 
     /** 「导出包里有什么」的告知是否已确认过（默认未确认，首次导出前必弹一次）。 */
@@ -689,6 +725,10 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CLICK_POETRY_PROBABILITY] = clamped }
     }
 
+    suspend fun setShowTapZones(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SHOW_TAP_ZONES] = enabled }
+    }
+
     suspend fun setWallpaperPath(path: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WALLPAPER_PATH] = path }
     }
@@ -697,10 +737,21 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_FORM] = form }
     }
 
-    /** 写入口也夹：用户只能调低，不能超过默认上限。 */
+    /** 写入口也夹：合法值只有 512/1024/2048 与 0（原画质），随手填的大数一律回到默认上限。 */
     suspend fun setPetTextureMaxEdge(edge: Int) {
         val clamped = com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(edge)
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_TEXTURE_MAX_EDGE] = clamped }
+    }
+
+    /** 全局摆位偏移。夹在 ±0.4 屏比例——再往外就整个形象出屏，而唯一的把手就是形象自己。 */
+    suspend fun setPetOffsetX(offset: Float) {
+        val clamped = com.meapet.mobile.live2d.PetPlacement.clampOffset(offset)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_OFFSET_X] = clamped }
+    }
+
+    suspend fun setPetOffsetY(offset: Float) {
+        val clamped = com.meapet.mobile.live2d.PetPlacement.clampOffset(offset)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_OFFSET_Y] = clamped }
     }
 
     suspend fun setWallpaperBlur(blur: Double) {

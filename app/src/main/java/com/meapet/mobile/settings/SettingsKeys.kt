@@ -69,6 +69,8 @@ object SettingsKeys {
     const val DEVELOPER_MODE_ENABLED = "developer_mode_enabled"
     /** 单击悬浮桌宠时实际取诗的概率（0–100），仅在点击取诗开关开启时生效。 */
     const val CLICK_POETRY_PROBABILITY = "click_poetry_probability"
+    /** 把命中框与分区 T 画在主界面上——所见即命中，用于核对"看得见却点不到"。 */
+    const val SHOW_TAP_ZONES = "show_tap_zones"
 
     // ── 背景壁纸 ────────────────────────────────────
     /** 主界面背景壁纸文件绝对路径；空串 = 默认纯色背景。 */
@@ -77,8 +79,15 @@ object SettingsKeys {
     const val WALLPAPER_BLUR = "wallpaper_blur"
     /** 当前形象：空 = 内置；`live2d:<id>` = 用户导入的模型目录名。 */
     const val PET_FORM = "pet_form"
-    /** 导入时纹理单边上限（用户只能往下调，见 PetFormStore.clampMaxEdge）。 */
+    /** 导入时纹理单边上限；0 = 原画质（不降），见 PetFormStore.clampMaxEdge。默认 2048 是保守档。 */
     const val PET_TEXTURE_MAX_EDGE = "pet_texture_max_edge"
+    /**
+     * 形象摆位的全局偏移，单位是**屏幕宽/高的比例**（正=右/下），不是像素——
+     * 换分辨率与换机之后同一个值仍成立。两者合起来是"一套位置对所有形象通用"
+     * （用户 2026-11-03 裁）；大小与分区交点归每套形象自己，存在它的 meta.json 里。
+     */
+    const val PET_OFFSET_X = "pet_offset_x"
+    const val PET_OFFSET_Y = "pet_offset_y"
 
     // ── 数据与备份 ──────────────────────────────────
     /**
@@ -237,12 +246,15 @@ object SettingsKeys {
         const val DEVELOPER_MODE_ENABLED = false
         /** 取诗概率默认 100：开关一旦打开，行为与无概率门控时完全一致。 */
         const val CLICK_POETRY_PROBABILITY = 100
+        const val SHOW_TAP_ZONES = false
 
         // 背景壁纸
         const val WALLPAPER_PATH = ""
         const val WALLPAPER_BLUR = 0.0
         const val PET_FORM = ""
         const val PET_TEXTURE_MAX_EDGE = 2048
+        const val PET_OFFSET_X = 0f
+        const val PET_OFFSET_Y = 0f
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false

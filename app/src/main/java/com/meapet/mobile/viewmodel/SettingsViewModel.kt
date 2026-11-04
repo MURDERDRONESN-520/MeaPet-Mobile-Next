@@ -89,6 +89,8 @@ data class SettingsUiState(
     // ── 开发者选项 ──
     /** 开发者选项是否已解锁（关于页连点 5 下版本号）。 */
     val developerModeEnabled: Boolean = SettingsKeys.Defaults.DEVELOPER_MODE_ENABLED,
+    /** 开发者选项：把命中框与分区 T 画在主界面上（所见即命中）。 */
+    val showTapZones: Boolean = SettingsKeys.Defaults.SHOW_TAP_ZONES,
     /** 单击取诗概率（0–100），仅在点击取诗开启时生效。 */
     val clickPoetryProbability: Int = SettingsKeys.Defaults.CLICK_POETRY_PROBABILITY,
     // ── 背景壁纸 ──
@@ -99,13 +101,22 @@ data class SettingsUiState(
     // ── 形象（立绘线）──
     /** 当前形象：空 = 内置；`live2d:<id>` = 导入的模型目录。 */
     val petForm: String = SettingsKeys.Defaults.PET_FORM,
-    /** 导入时纹理单边上限（用户只能往下调）。 */
+    /** 导入时纹理单边上限；0 = 原画质（不降），默认 2048 是保守档。 */
     val petTextureMaxEdge: Int = SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE,
     /** 已导入的形象清单。 */
     val petForms: List<com.meapet.mobile.live2d.PetFormStore.Installed> = emptyList(),
     val petImportBusy: Boolean = false,
     /** 导入结果/失败原因（一次性文案，切页后清空）。 */
     val petImportMessage: String? = null,
+    /** 渲染侧加载不动当前形象时的说法；null = 一切正常。持续存在直到下次加载成功。 */
+    val petFormLoadFailure: String? = null,
+    /** 全局摆位偏移（屏幕宽/高的比例，正=右/下）。 */
+    val petOffsetX: Float = 0f,
+    val petOffsetY: Float = 0f,
+    /** **当前形象自己**的缩放。分区 T 的交点恒为矩形中点，没有独立存储（用户 2026-11-03 裁 A）。 */
+    val petScale: Float = 1f,
+    /** 是否处于主界面调位态。true 时输入框与三点菜单让位、旁路触摸闸掉。 */
+    val petAdjusting: Boolean = false,
     // ── 识屏 ──
     /** 识屏总开关（默认关——装机不读）。 */
     val screenRecEnabled: Boolean = SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED,
@@ -203,12 +214,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             clickPoetrySearchKeywordsRaw = settingsManager.getClickPoetrySearchKeywordsRaw(),
             clickPoetrySearchProbability = settingsManager.getClickPoetrySearchProbability(),
             developerModeEnabled = settingsManager.isDeveloperModeEnabled(),
+            showTapZones = settingsManager.isShowTapZonesEnabled(),
             clickPoetryProbability = settingsManager.getClickPoetryProbability(),
             wallpaperPath = settingsManager.getWallpaperPath(),
             wallpaperBlur = settingsManager.getWallpaperBlur(),
             petForm = settingsManager.getPetForm(),
             petTextureMaxEdge = settingsManager.getPetTextureMaxEdge(),
             petForms = petFormStore.installed(),
+            petOffsetX = settingsManager.getPetOffsetX(),
+            petOffsetY = settingsManager.getPetOffsetY(),
             screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
             screenRecIntervalSec = settingsManager.getScreenRecognitionIntervalSec(),
             screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
@@ -265,6 +279,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.clickPoetrySearchKeywordsFlow) { s, k -> s.copy(clickPoetrySearchKeywordsRaw = k) }
         subscribe(settingsManager.clickPoetrySearchProbabilityFlow) { s, p -> s.copy(clickPoetrySearchProbability = p) }
         subscribe(settingsManager.developerModeEnabledFlow) { s, e -> s.copy(developerModeEnabled = e) }
+        // 覆盖层开关要同时进运行时：主界面那层读的是 PetPlacement，不是 DataStore
+        viewModelScope.launch {
+            settingsManager.showTapZonesFlow.collect { on ->
+                com.meapet.mobile.live2d.PetPlacement.setShowTapZones(on)
+                _state.update { it.copy(showTapZones = on) }
+            }
+        }
         subscribe(settingsManager.clickPoetryProbabilityFlow) { s, p -> s.copy(clickPoetryProbability = p) }
 
         // 背景壁纸
@@ -272,9 +293,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
         subscribe(settingsManager.petFormFlow) { s, f -> s.copy(petForm = f) }
         subscribe(settingsManager.petTextureMaxEdgeFlow) { s, e -> s.copy(petTextureMaxEdge = e) }
+        subscribe(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
+        subscribe(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
         // 形象列表是目录快照，备份恢复会绕过本 VM 直接换掉整个目录，靠递增号重扫
         subscribe(com.meapet.mobile.live2d.PetFormsRevision.value) { s, _ ->
             s.copy(petForms = petFormStore.installed())
+        }
+        // 渲染侧加载失败要说给用户听——静默退回内置只会被读成"形象坏了"
+        subscribe(com.meapet.mobile.live2d.PetFormLoadFailure.reason) { s, r ->
+            s.copy(petFormLoadFailure = r)
         }
 
         // 识屏
@@ -297,6 +324,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
         _state.update { it.copy(appVersion = readAppVersion()) }
+
+        // 摆位读回来一次：状态初值只有全局偏移，缩放与交点还得从当前形象的 meta 里取
+        reloadPetPlacement()
     }
 
     /**
@@ -471,6 +501,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setClickPoetryProbability(percent) }
     }
 
+    /** 开发者选项：开/关主界面上的命中框与分区 T 覆盖层。 */
+    fun updateShowTapZones(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setShowTapZones(enabled) }
+    }
+
     /**
      * 关于页手动检测更新：始终反馈结果（有更新 / 已是最新 / 失败）。
      *
@@ -540,12 +575,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 val form = "live2d:${report.id}"
                 settingsManager.setPetForm(form)
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                reloadPetPlacement()
                 _state.update {
                     it.copy(
                         petImportBusy = false,
                         petForms = petFormStore.installed(),
-                        petImportMessage = "已导入「${report.displayName}」：纹理 ${report.textureCount} 张，" +
-                            "单边降到 ${report.textureEdge}px",
+                        petImportMessage = "已导入「${report.displayName}」：纹理 ${report.textureCount} 张、" +
+                            "单边 ${report.textureEdge}px，解码后约占 ${report.estimatedVramBytes / 1024 / 1024} MB",
                     )
                 }
             }.onFailure { e ->
@@ -569,6 +605,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 val form = "png:${report.id}"
                 settingsManager.setPetForm(form)
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                reloadPetPlacement()
                 _state.update {
                     it.copy(
                         petImportBusy = false,
@@ -589,6 +626,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             settingsManager.setPetForm(form)
             com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+            reloadPetPlacement()
             _state.update { it.copy(petImportMessage = null) }
         }
     }
@@ -603,6 +641,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), "")
             }
             petFormStore.delete(id)
+            reloadPetPlacement()
             _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
         }
     }
@@ -612,6 +651,183 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             settingsManager.setPetTextureMaxEdge(edge)
             _state.update { it.copy(petImportMessage = null) }
+        }
+    }
+
+    // ── 形象摆位（调位态）──────────────────────────────
+
+    /**
+     * 当前这套摆位**归谁**：导入形象用它自己的 id，内置（含目录已丢失的情况）归 `BUILTIN`。
+     *
+     * 判据跟着 [com.meapet.mobile.live2d.PetFormApplier.resolve] 走——画面回落内置时，
+     * 缩放也读写内置那一格，不能拿一套不存在形象的倍数去画眼前的东西。
+     * 读磁盘现值而不是状态里那份列表快照：快照是给界面用的，摆位要的是盘上现在是什么。
+     */
+    private fun currentPlacementId(): String {
+        val id = _state.value.petForm.substringAfter(':', "")
+        return if (petFormStore.hasFormDir(id)) id
+        else com.meapet.mobile.live2d.PetFormStore.BUILTIN
+    }
+
+    /**
+     * 把状态里的摆位推给渲染侧。
+     *
+     * GL 线程与命中判定读的是 [com.meapet.mobile.live2d.PetPlacement]，不是 DataStore——
+     * 所以调位过程中每一帧都要经这里，否则屏幕不动、只有命中框在动。
+     */
+    private fun publishPlacement() {
+        val s = _state.value
+        val p = com.meapet.mobile.live2d.PetPlacement
+        p.set(
+            p.clampOffset(s.petOffsetX),
+            p.clampOffset(s.petOffsetY),
+            s.petScale,
+        )
+    }
+
+    /**
+     * 反方向：从设置与 meta 读回摆位，推给渲染侧并镜像进状态。
+     *
+     * 用在初始化与切形象/删形象之后——那时状态里的值是**上一套**形象的，
+     * 不重读就会出现"切到白毛宝宝、用的还是刚才 PNG 的缩放"。
+     */
+    private fun reloadPetPlacement() {
+        com.meapet.mobile.live2d.PetFormApplier.applyPlacement(
+            getApplication(),
+            settingsManager.getPetOffsetX(),
+            settingsManager.getPetOffsetY(),
+            settingsManager.getPetForm()
+        )
+        val p = com.meapet.mobile.live2d.PetPlacement
+        _state.update {
+            it.copy(
+                petOffsetX = p.offsetX, petOffsetY = p.offsetY, petScale = p.scale
+            )
+        }
+    }
+
+    /** 进调位态：把当前形象的摆位读回来当草稿起点。 */
+    fun beginPetAdjust() {
+        val startScale = petFormStore.scaleOf(currentPlacementId())
+        _state.update {
+            it.copy(
+                petAdjusting = true,
+                petOffsetX = settingsManager.getPetOffsetX(),
+                petOffsetY = settingsManager.getPetOffsetY(),
+                petScale = startScale,
+            )
+        }
+        publishPlacement()
+        com.meapet.mobile.live2d.PetPlacement.setAdjusting(true)
+    }
+
+    /** 拖动手势走这里：入参是**屏幕比例增量**，与持久化的量纲一致，累加后再夹。 */
+    fun dragPetOffset(deltaX: Float, deltaY: Float) {
+        val p = com.meapet.mobile.live2d.PetPlacement
+        val band = placementBand(_state.value.petScale)
+        _state.update {
+            val nx = it.petOffsetX + deltaX
+            val ny = it.petOffsetY + deltaY
+            it.copy(
+                petOffsetX = p.clampOffset(band?.clampX(nx) ?: nx),
+                petOffsetY = p.clampOffset(band?.clampY(ny) ?: ny)
+            )
+        }
+        publishPlacement()
+    }
+
+    /**
+     * 可达带要的两样：当前形态的**基准矩形**与画布尺寸。
+     *
+     * 做成 protected open 不是为了好看——单测里直接问 `Live2dDelegate` 会当场炸：
+     * 它的构造要加载 Cubism 的 JNI，JVM 上没有那个 `.so`。生产实现就是去问渲染器。
+     * 返回 null 表示拿不到几何（GL 还没起、立绘还没读出宽高比），调用方退回硬轨；
+     * **不许**在这里兜一个默认带，那等于把旧的固定 ±0.4 换个名字再犯一次。
+     */
+    protected open fun placementGeometry(): Pair<com.meapet.mobile.live2d.PortraitFit.Rect, Pair<Int, Int>>? {
+        val delegate = com.meapet.mobile.live2d.Live2dDelegate.getInstance()
+        val base = delegate.baseRect() ?: return null
+        val size = delegate.surfaceSize() ?: return null
+        return base to size
+    }
+
+    private fun placementBand(scale: Float): com.meapet.mobile.live2d.PortraitFit.OffsetBand? {
+        val (base, size) = placementGeometry() ?: return null
+        return com.meapet.mobile.live2d.PortraitFit.offsetBand(base, size.first, size.second, scale)
+    }
+
+    /**
+     * 捏合缩放：入参是**这一帧的倍率因子**（两指距离比），累乘后夹进 [MIN_SCALE, MAX_SCALE]。
+     *
+     * 存倍数而不是存目标值，是因为捏合天然是增量手势——一帧只知道自己比上一帧张开了多少。
+     * 顶到上限后继续外扩不记账（夹完就是 [MAX_SCALE]），所以往回收能立刻下来，
+     * 不需要先把"超出的那一段"捏回去。
+     */
+    fun zoomPetScale(factor: Float) {
+        val p = com.meapet.mobile.live2d.PetPlacement
+        val next = (_state.value.petScale * factor).coerceIn(
+            com.meapet.mobile.live2d.PetPlacement.MIN_SCALE,
+            com.meapet.mobile.live2d.PetPlacement.MAX_SCALE
+        )
+        // 用**新缩放**的带重夹偏移：身子压到下沿时露在屏里的是上缘，
+        // 不重夹的话继续缩小能把整截把手一起收掉（形象整个没了）。
+        val band = placementBand(next)
+        _state.update {
+            it.copy(
+                petScale = next,
+                petOffsetX = p.clampOffset(band?.clampX(it.petOffsetX) ?: it.petOffsetX),
+                petOffsetY = p.clampOffset(band?.clampY(it.petOffsetY) ?: it.petOffsetY)
+            )
+        }
+        publishPlacement()
+    }
+
+    /**
+     * ❎：把草稿落盘。
+     *
+     * 调位态里**没有"取消"**——返回键等价于 ❎（用户 2026-11-02 定的形态），
+     * 所以这里就是唯一的提交点；没走到这里就进程被杀，丢的是没按 ❎ 的那次拖动，可接受。
+     */
+    fun endPetAdjust() {
+        val s = _state.value
+        val owner = currentPlacementId()
+        viewModelScope.launch {
+            settingsManager.setPetOffsetX(s.petOffsetX)
+            settingsManager.setPetOffsetY(s.petOffsetY)
+            val saved = petFormStore.updatePlacement(owner, s.petScale)
+            _state.update {
+                it.copy(petAdjusting = false, petForms = petFormStore.installed())
+            }
+            // 写不进去一定要出声：静默失败的下一次就是用户报的"按了 ❎ 又重置了"
+            if (!saved) {
+                _state.update {
+                    it.copy(petImportMessage = "缩放没有写进去，这次调的大小不会被保存。")
+                }
+            }
+            com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
+            publishPlacement()
+        }
+    }
+
+    /**
+     * 复位：全局偏移与当前形象的缩放一起回默认，并**立刻落盘**。
+     *
+     * 必须连持久化一起清——只改显示的话下次启动又回来，等于没复位。
+     */
+    fun resetPetPlacement() {
+        viewModelScope.launch {
+            settingsManager.setPetOffsetX(0f)
+            settingsManager.setPetOffsetY(0f)
+            petFormStore.updatePlacement(currentPlacementId(), 1f)
+            _state.update {
+                it.copy(
+                    petOffsetX = 0f, petOffsetY = 0f, petScale = 1f,
+                    petForms = petFormStore.installed(),
+                    petAdjusting = false,
+                )
+            }
+            com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
+            publishPlacement()
         }
     }
 

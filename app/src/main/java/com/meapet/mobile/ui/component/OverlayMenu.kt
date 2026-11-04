@@ -53,6 +53,8 @@ fun OverlayMenu(
     onClearConversation: () -> Unit = {},
     onShowMemories: () -> Unit = {},
     onToggleOverlay: () -> Unit = {},
+    /** 进主界面调位态（摆位置与大小）。 */
+    onAdjustPlacement: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** 菜单按钮的屏幕位置（引导用）。 */
     onMenuButtonBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
@@ -156,6 +158,8 @@ fun OverlayMenu(
                             MenuEntry("清除对话", R.drawable.ic_menu_clear) { menuExpanded = false; showClearConfirm = true }
                             HorizontalDivider()
                             MenuEntry("查看记忆", R.drawable.ic_menu_memory) { menuExpanded = false; onShowMemories() }
+                            HorizontalDivider()
+                            MenuEntry("位置大小", R.drawable.ic_drag) { menuExpanded = false; onAdjustPlacement() }
                             HorizontalDivider()
                             MenuEntry("悬浮窗", R.drawable.ic_menu_overlay) { menuExpanded = false; onToggleOverlay() }
                         }

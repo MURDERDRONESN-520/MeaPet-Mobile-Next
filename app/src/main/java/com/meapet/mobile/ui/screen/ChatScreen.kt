@@ -73,8 +73,10 @@ import com.meapet.mobile.ui.component.ChatBubble
 import com.meapet.mobile.ui.component.ChatInputBar
 import com.meapet.mobile.ui.component.ErrorBubble
 import com.meapet.mobile.ui.component.OverlayMenu
+import com.meapet.mobile.ui.component.PetAdjustLayer
 import com.meapet.mobile.ui.screen.settings.SettingsScreen
 import com.meapet.mobile.viewmodel.ChatViewModel
+import com.meapet.mobile.viewmodel.SettingsViewModel
 
 /** 内部页面导航。 */
 private enum class Page { CHAT, SETTINGS }
@@ -103,7 +105,14 @@ fun ChatScreenContent(
     onTourFinished: () -> Unit = {},
     /** 本次是第几次打开 App（1 = 首次）。 */
     openCount: Int = 0,
-    chatViewModel: ChatViewModel = viewModel()
+    chatViewModel: ChatViewModel = viewModel(),
+    /**
+     * 与设置页共用 activity-scoped 的同一个实例（同一个 ViewModelStoreOwner）。
+     *
+     * 调位态必须由主界面发起、又要把值写进形象那套设置，两边拿同一个 VM 比再造一个
+     * 全局状态对象干净：`OnboardingTour` 那种全局件是因为要跨 Activity 生命周期，这里不需要。
+     */
+    settingsViewModel: SettingsViewModel = viewModel()
 ) {
     var currentPage by remember { mutableStateOf(Page.CHAT) }
 
@@ -191,6 +200,7 @@ fun ChatScreenContent(
 
             Page.CHAT -> ChatPage(
                 chatViewModel = chatViewModel,
+                settingsViewModel = settingsViewModel,
                 onToggleOverlay = onToggleOverlay,
                 onOpenSettings = {
                     OnboardingTour.advanceIfAt(TourStep.MENU_SETTINGS)
@@ -257,10 +267,13 @@ fun ChatScreenContent(
 @Composable
 private fun ChatPage(
     chatViewModel: ChatViewModel,
+    settingsViewModel: SettingsViewModel,
     onToggleOverlay: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val state by chatViewModel.state.collectAsState()
+    val petSettings by settingsViewModel.state.collectAsState()
+    val petAdjusting = petSettings.petAdjusting
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -336,8 +349,8 @@ private fun ChatPage(
             onRetry = { chatViewModel.onEvent(ChatEvent.RetryLastMessage) }
         )
 
-        // ── Layer 2: 顶部菜单 ──
-        OverlayMenu(
+        // ── Layer 2: 顶部菜单（调位态让位，只留 ❎）──
+        if (!petAdjusting) OverlayMenu(
             onToggleOverlay = onToggleOverlay,
             onClearConversation = {
                 chatViewModel.onEvent(ChatEvent.ClearConversation)
@@ -346,6 +359,7 @@ private fun ChatPage(
                 chatViewModel.onEvent(ChatEvent.ShowMemories)
             },
             onSettings = onOpenSettings,
+            onAdjustPlacement = { settingsViewModel.beginPetAdjust() },
             modifier = Modifier.align(Alignment.TopEnd),
             onMenuButtonBounds = { OnboardingTour.register(TourStep.MENU_BUTTON, it) },
 
@@ -356,8 +370,8 @@ private fun ChatPage(
             },
         )
 
-        // ── Layer 3: 底部输入栏 ──
-        ChatInputBar(
+        // ── Layer 3: 底部输入栏（调位态让位）──
+        if (!petAdjusting) ChatInputBar(
             inputText = state.inputText,
             onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
             onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
@@ -366,6 +380,18 @@ private fun ChatPage(
             onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
             onSendBounds = { OnboardingTour.register(TourStep.SEND, it) },
         )
+
+        // ── Layer 3.5: 调位态 ──
+        // 返回键等价于 ❎（用户 2026-11-02 定的形态）：调位态里没有"取消"，❎ 是唯一提交点。
+        if (petAdjusting) {
+            BackHandler { settingsViewModel.endPetAdjust() }
+            PetAdjustLayer(
+                onDragBy = { dx, dy -> settingsViewModel.dragPetOffset(dx, dy) },
+                onScaleBy = { factor -> settingsViewModel.zoomPetScale(factor) },
+                onExit = { settingsViewModel.endPetAdjust() },
+                modifier = Modifier.align(Alignment.TopStart)
+            )
+        }
 
         // ── Layer 4: Snackbar ──
         // 动作文案（如「查看」）跟随主题 primary，避免默认 inversePrimary 固定偏蓝

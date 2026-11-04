@@ -1,16 +1,20 @@
 package com.meapet.mobile.ui.screen.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
@@ -104,4 +108,22 @@ internal fun DeveloperSection(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
     )
+
+    Spacer(Modifier.height(16.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("显示触摸 T 字", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "把主界面的命中框与分区线画出来：红框 = 点得到才算点到的区域，" +
+                    "绿线 = 上半身的分界与左右下半的分界，交点可摆位。" +
+                    "画的就是判定用的那一份几何，所以框和角色对不上就是真对不上。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = state.showTapZones,
+            onCheckedChange = { viewModel.updateShowTapZones(it) }
+        )
+    }
 }

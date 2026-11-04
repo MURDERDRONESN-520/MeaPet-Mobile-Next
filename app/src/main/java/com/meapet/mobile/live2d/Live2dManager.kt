@@ -69,9 +69,19 @@ class Live2dManager private constructor() {
             m.loadAssets(dir, MODEL_JSON_NAME)
             model = m
             modelLoaded = true
+            PetFormLoadFailure.clear()
             Log.d(TAG, "Model loaded successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load model", e)
+            PetFormLoadFailure.report(dir, e)
+            // 导入的形象加载不动时，渲染侧退回内置、但**不改用户设置的键**：
+            // 静默换掉会让人以为形象坏了；留着键 + 一句说明才谈得上"可回"。
+            // 已经内置还失败就不再起旗标，避免自我重载打转。
+            if (PetFiles.hasOverride()) {
+                PetFiles.setSource(PetFiles.Source.Builtin)
+                PetFormReload.requestForMain()
+                PetFormReload.requestForOverlay()
+            }
         }
     }
 
@@ -111,6 +121,26 @@ class Live2dManager private constructor() {
         } else {
             mm.setHeight(2.4f)
             projection.scale(1.0f / aspect, 1.0f)
+        }
+
+        // 用户摆位。clipAffine 给出 place() 在 clip 空间的等价仿射 p' = s·p + t。
+        //
+        // **必须用绝对版的 scale/translate，不能用 scaleRelative/translateRelative**：
+        // CubismMatrix44.multiply(a,b) 的约定是"a 先 b 后"，所以 translateRelative 会被此前
+        // 那句 projection.scale(1.0f, aspect) 的 0.45 乘一次——纵向就只走手指的 0.45，
+        // 症状是"拖动不跟手、像匀速爬向手指"，同时命中框与模型分家。
+        // scale()/translate() 是直接写矩阵元素，不受已有缩放影响。
+        val (placeScale, placeTx, placeTy) = PortraitFit.clipAffine(
+            PortraitFit.live2dBaseRect(width, height), width, height, PetPlacement.placement()
+        )
+        if (placeScale != 1f) {
+            projection.scale(
+                projection.getScaleX() * placeScale,
+                projection.getScaleY() * placeScale
+            )
+        }
+        if (placeTx != 0f || placeTy != 0f) {
+            projection.translate(placeTx, placeTy)
         }
 
         delegate.view.preModelDraw(m)
