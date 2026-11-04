@@ -327,8 +327,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
         _state.update { it.copy(appVersion = readAppVersion()) }
 
-        // 摆位读回来一次：状态初值只有全局偏移，缩放与交点还得从当前形象的 meta 里取
-        reloadPetPlacement()
     }
 
     /**
@@ -577,7 +575,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 val form = "live2d:${report.id}"
                 settingsManager.setPetForm(form)
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
-                reloadPetPlacement()
                 _state.update {
                     it.copy(
                         petImportBusy = false,
@@ -607,7 +604,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 val form = "png:${report.id}"
                 settingsManager.setPetForm(form)
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
-                reloadPetPlacement()
                 _state.update {
                     it.copy(
                         petImportBusy = false,
@@ -628,7 +624,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             settingsManager.setPetForm(form)
             com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
-            reloadPetPlacement()
             _state.update { it.copy(petImportMessage = null) }
         }
     }
@@ -643,7 +638,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), "")
             }
             petFormStore.delete(id)
-            reloadPetPlacement()
             _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
         }
     }
@@ -671,27 +665,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         )
     }
 
-    /**
-     * 反方向：从设置与 meta 读回摆位，推给渲染侧并镜像进状态。
-     *
-     * 用在初始化与切形象/删形象之后——那时状态里的值是**上一套**形象的，
-     * 不重读就会出现"切到白毛宝宝、用的还是刚才 PNG 的缩放"。
-     */
-    private fun reloadPetPlacement() {
-        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(
-            settingsManager.getPetOffsetX(),
-            settingsManager.getPetOffsetY(),
-            settingsManager.getPetScale()
-        )
-        val p = com.meapet.mobile.live2d.PetPlacement
-        _state.update {
-            it.copy(
-                petOffsetX = p.offsetX, petOffsetY = p.offsetY, petScale = p.scale
-            )
-        }
-    }
-
-    /** 进调位态：把当前形象的摆位读回来当草稿起点。 */
+    /** 进调位态：把三个全局值读回来当草稿起点（缩放不再按形象，2026-11-04 裁）。 */
     fun beginPetAdjust() {
         val startScale = settingsManager.getPetScale()
         _state.update {

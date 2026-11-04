@@ -327,7 +327,7 @@ class SettingsViewModelTest {
         // 调位态是个全局门闩，不收掉会把 adjusting/缩放的尾巴留给同 JVM 的下一条用例
         vm.endPetAdjust()
         dispatcher.scheduler.advanceUntilIdle()
-        com.meapet.mobile.live2d.PetPlacement.reset()
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
     }
 
     /**
@@ -355,7 +355,7 @@ class SettingsViewModelTest {
 
         vm.endPetAdjust()
         dispatcher.scheduler.advanceUntilIdle()
-        com.meapet.mobile.live2d.PetPlacement.reset()
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
     }
 
     /** 拿不到几何（GL 还没起）时退回硬轨，不能兜一个假带把用户夹在更小的范围里。 */
@@ -368,6 +368,6 @@ class SettingsViewModelTest {
         assertEquals(-com.meapet.mobile.live2d.PetPlacement.MAX_OFFSET, vm.state.value.petOffsetY, 0.0001f)
         vm.endPetAdjust()
         dispatcher.scheduler.advanceUntilIdle()
-        com.meapet.mobile.live2d.PetPlacement.reset()
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
     }
 }

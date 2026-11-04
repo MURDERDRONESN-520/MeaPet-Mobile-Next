@@ -83,11 +83,6 @@ object PetPlacement {
         _tick.update { it + 1 }
     }
 
-    /** 切回内置形象：位置与大小一律回默认。 */
-    fun reset() {
-        set(0f, 0f, 1f)
-    }
-
     fun placement(): PortraitFit.Placement = PortraitFit.Placement(offsetX, offsetY, scale)
 
     /**
