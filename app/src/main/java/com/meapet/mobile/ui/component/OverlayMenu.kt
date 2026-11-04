@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
@@ -192,6 +193,10 @@ fun OverlayMenu(
 @Composable
 private fun MenuEntry(label: String, iconRes: Int, onClick: () -> Unit) {
     DropdownMenuItem(
+        // 撑满菜单宽度：不填的话每一项只按自己文字那么宽，
+        // 「设置」这种两字项右边会空出约三分之一，点在空白处不响应（用户 2026-11-04 报"很容易没点到"）。
+        // 视觉上是同一条菜单，触摸面就必须一样宽——不然死区看起来就是菜单的一部分。
+        modifier = Modifier.fillMaxWidth(),
         text = { Text(label, style = MaterialTheme.typography.bodyMedium) },
         onClick = onClick,
         leadingIcon = {
