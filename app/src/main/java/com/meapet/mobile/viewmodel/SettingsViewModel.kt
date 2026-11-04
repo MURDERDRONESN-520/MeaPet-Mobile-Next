@@ -115,6 +115,8 @@ data class SettingsUiState(
     val petOffsetY: Float = 0f,
     /** **当前形象自己**的缩放。分区 T 的交点恒为矩形中点，没有独立存储（用户 2026-11-03 裁 A）。 */
     val petScale: Float = 1f,
+    /** 更新检查的 releases API 地址；空 = 不检查（用户 2026-11-04 裁自填）。 */
+    val updateCheckUrl: String = SettingsKeys.Defaults.UPDATE_CHECK_URL,
     /** 是否处于主界面调位态。true 时输入框与三点菜单让位、旁路触摸闸掉。 */
     val petAdjusting: Boolean = false,
     // ── 识屏 ──
@@ -224,6 +226,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             petOffsetX = settingsManager.getPetOffsetX(),
             petOffsetY = settingsManager.getPetOffsetY(),
             petScale = settingsManager.getPetScale(),
+            updateCheckUrl = settingsManager.getUpdateCheckUrl(),
             screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
             screenRecIntervalSec = settingsManager.getScreenRecognitionIntervalSec(),
             screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
@@ -297,6 +300,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
         subscribe(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
         subscribe(settingsManager.petScaleFlow) { s, v -> s.copy(petScale = v) }
+        subscribe(settingsManager.updateCheckUrlFlow) { s, v -> s.copy(updateCheckUrl = v) }
         // 形象列表是目录快照，备份恢复会绕过本 VM 直接换掉整个目录，靠递增号重扫
         subscribe(com.meapet.mobile.live2d.PetFormsRevision.value) { s, _ ->
             s.copy(petForms = petFormStore.installed())
@@ -518,8 +522,20 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         _state.update {
             it.copy(isCheckingUpdate = true, updateMessage = null, updateReleaseUrl = null)
         }
+        val releasesUrl = settingsManager.getUpdateCheckUrl()
+        if (releasesUrl.isBlank()) {
+            // 没填地址就不是"检测失败"，是"没有可检测的地方"——回执要说清这一点，
+            // 否则用户会以为是自己网络坏了。
+            _state.update {
+                it.copy(
+                    isCheckingUpdate = false,
+                    updateMessage = "还没填更新检查地址（在下方填 releases API 地址）。空着 = 不检查。",
+                )
+            }
+            return
+        }
         checkUpdateJob = viewModelScope.launch {
-            val (message, url) = when (val result = updateChecker.check()) {
+            val (message, url) = when (val result = updateChecker.check(releasesUrl)) {
                 is UpdateCheckResult.UpdateAvailable ->
                     "发现新版本 v${result.release.versionName}" to result.release.htmlUrl
                 is UpdateCheckResult.UpToDate ->
@@ -531,6 +547,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 it.copy(isCheckingUpdate = false, updateMessage = message, updateReleaseUrl = url)
             }
         }
+    }
+
+    /** 更新检查地址（完整 releases API URL）。空串 = 不检查。 */
+    fun updateUpdateCheckUrl(url: String) {
+        viewModelScope.launch { settingsManager.setUpdateCheckUrl(url) }
     }
 
     /** 清掉手动检测结果文案（离开关于页时调用，避免下次进入残留）。 */

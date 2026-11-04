@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -125,6 +128,19 @@ internal fun UpdateSection(
         checked = state.enableAutoUpdateCheck,
         darkTheme = darkTheme,
         onCheckedChange = { viewModel.updateEnableAutoUpdateCheck(it) }
+    )
+
+    // 更新检查地址：用户自填，空着就是不检查。出厂不再替任何人指向仓库。
+    var updateUrlText by remember(state.updateCheckUrl) { mutableStateOf(state.updateCheckUrl) }
+    OutlinedTextField(
+        value = updateUrlText,
+        onValueChange = { updateUrlText = it },
+        label = { Text("更新检查地址（releases API）") },
+        placeholder = { Text("留空 = 不检查更新") },
+        singleLine = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .saveOnFocusChange { viewModel.updateUpdateCheckUrl(updateUrlText) },
     )
 
     Row(

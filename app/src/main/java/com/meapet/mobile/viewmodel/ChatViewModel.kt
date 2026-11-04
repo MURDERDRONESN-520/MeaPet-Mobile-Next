@@ -154,9 +154,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         // 启动时静默检测一次：仅在有新版本时提示，失败不打扰。
         // 受设置页「启动自动检查更新」开关控制（默认开启）。
-        if (container.settingsManager.isAutoUpdateCheckEnabled()) {
+        // 地址一格是用户自填的（空 = 不检查）：没填就连请求都不发，静默是这里的默认。
+        val updateUrl = container.settingsManager.getUpdateCheckUrl()
+        if (updateUrl.isNotBlank() && container.settingsManager.isAutoUpdateCheckEnabled()) {
             viewModelScope.launch {
-                when (val result = updateChecker.check()) {
+                when (val result = updateChecker.check(updateUrl)) {
                     is UpdateCheckResult.UpdateAvailable -> {
                         _state.update {
                             it.copy(

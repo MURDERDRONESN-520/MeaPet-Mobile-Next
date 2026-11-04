@@ -15,20 +15,20 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * 从 GitHub Releases 检测应用更新。
  *
- * 接口：`GET <仓库地址>/releases/latest`
- * 仅返回最新的非 draft、非 prerelease 正式版。
+ * 地址由用户在关于页自填（完整 releases API URL），**空 = 不检查**——
+ * 这里不再有出厂默认值：上一版由 BuildConfig.GIT_REPO_URL 派生并回落到上游作者的仓库，
+ * 于是这个 fork 的更新请求默认发去了别人的仓库（用户 2026-11-04 裁「让用户自己填」）。
  */
 class UpdateChecker(
     private val currentVersionProvider: () -> String,
     private val engine: HttpClientEngine = KtorHttpClientEngine(),
-    private val releasesUrl: String = DEFAULT_RELEASES_URL
 ) {
 
     /**
      * 查询最新正式版并与本地 [currentVersionProvider] 比较。
      * 网络/解析失败时返回 [UpdateCheckResult.Failed]，不抛异常。
      */
-    suspend fun check(): UpdateCheckResult {
+    suspend fun check(releasesUrl: String): UpdateCheckResult {
         val current = currentVersionProvider().ifBlank { "0.0.0" }
         return try {
             val response = engine.execute(
@@ -69,19 +69,6 @@ class UpdateChecker(
 
     companion object {
         private const val TAG = "UpdateChecker"
-
-        /** 默认发布接口地址：由仓库地址在构建时注入生成。 */
-        val DEFAULT_RELEASES_URL: String = run {
-            val repo = com.meapet.mobile.BuildConfig.GIT_REPO_URL
-                .removePrefix("https://github.com/")
-                .removePrefix("http://github.com/")
-                .removeSuffix("/")
-            if (repo.isBlank()) {
-                "https://api.github.com/repos/llz121517/mea-pet-mobile/releases/latest"
-            } else {
-                "https://api.github.com/repos/$repo/releases/latest"
-            }
-        }
 
         private val json = Json { ignoreUnknownKeys = true }
 

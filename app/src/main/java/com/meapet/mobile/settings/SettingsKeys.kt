@@ -96,6 +96,14 @@ object SettingsKeys {
     /** 形象摆位的全局缩放（倍数，正数）。与偏移同族：一个值服所有形象。 */
     const val PET_SCALE = "pet_scale"
 
+    /**
+     * 更新检查的 releases API 完整地址（用户 2026-11-04 裁「更新检查让用户自己填」）。
+     *
+     * **空 = 不检查**。出厂不再指向任何人的仓库——上一版硬编码指向上游作者，
+     * 于是这个 fork 的检查请求与报障链接都发去了别人的仓库。
+     */
+    const val UPDATE_CHECK_URL = "update_check_url"
+
     // ── 数据与备份 ──────────────────────────────────
     /**
      * 「导出包里有什么、口令意味着什么」这份告知是否已确认过。
@@ -260,6 +268,7 @@ object SettingsKeys {
         const val WALLPAPER_BLUR = 0.0
         const val PET_FORM = ""
         const val PET_TEXTURE_MAX_EDGE = 2048
+        const val UPDATE_CHECK_URL = ""
         const val PET_OFFSET_X = 0f
         const val PET_OFFSET_Y = 0f
         const val PET_SCALE = 1f

@@ -80,6 +80,11 @@ class SettingsViewModelTest {
         Answer { invocation ->
             if (Flow::class.java.isAssignableFrom(invocation.method.returnType)) {
                 emptyFlow<Any>()
+            } else if (invocation.method.returnType == String::class.java) {
+                // 同步 getter 的兜底：新加一格设置而忘了点名 stub 时，null 会在 initialState
+                // 的非空参数上炸成 NPE，红一整片互不相关的用例（今天第四次撞同一形状）。
+                // 空串正是"这台机器上还没人设过这一项"的样子，与出厂默认同一侧。
+                ""
             } else {
                 org.mockito.Mockito.RETURNS_DEFAULTS.answer(invocation)
             }

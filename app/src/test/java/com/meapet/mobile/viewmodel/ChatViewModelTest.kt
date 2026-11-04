@@ -32,7 +32,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 
@@ -77,7 +79,10 @@ class ChatViewModelTest {
         Mockito.doReturn(ttsManager).`when`(container).ttsManager
         Mockito.doReturn(settingsManager).`when`(container).settingsManager
         Mockito.doReturn(Job().apply { complete() }).`when`(container).warmUpJob
-        wheneverBlocking { updateChecker.check() }.thenReturn(UpdateCheckResult.UpToDate("1.0.0"))
+        // 地址一格现在是用户自填的：默认桩给空串 = 不检查，
+        // 于是这条 check 桩在多数用例里根本不会被消费（这正是新默认值的语义：出厂不指向任何人）。
+        whenever(settingsManager.getUpdateCheckUrl()).thenReturn("")
+        wheneverBlocking { updateChecker.check(any()) }.thenReturn(UpdateCheckResult.UpToDate("1.0.0"))
         wheneverBlocking { memoryManager.getStats() }.thenReturn(MemoryStats())
         wheneverBlocking { memoryManager.getAllMemories() }.thenReturn(emptyList())
 
@@ -321,5 +326,33 @@ class ChatViewModelTest {
 
         org.mockito.kotlin.verify(chatService, org.mockito.kotlin.never())
             .retryMessage(any<ChatMessage>())
+    }
+
+    /**
+     * 地址改成用户自填（空 = 不检查）之后，"没填就不发请求"这条要有机器判据。
+     *
+     * 上一版是出厂硬编码指向上游作者的仓库——静默跳过与真的检查过，从外部看不出来；
+     * 现在默认不指向任何人，这一格必须钉得住，否则"改成了自填"只是句口头承诺。
+     */
+    @Test
+    fun `没填更新检查地址时启动不发请求`() = runTest(dispatcher.scheduler) {
+        whenever(settingsManager.isAutoUpdateCheckEnabled()).thenReturn(true)
+        whenever(settingsManager.getUpdateCheckUrl()).thenReturn("")
+
+        ChatViewModel(application).advance()
+
+        verify(updateChecker, never()).check(any())
+    }
+
+    /** 填了才检查，而且用的就是用户填的那个地址——不留第二处出厂默认。 */
+    @Test
+    fun `填了地址时启动按它检查一次`() = runTest(dispatcher.scheduler) {
+        val url = "https://api.github.com/repos/example/my-fork/releases/latest"
+        whenever(settingsManager.isAutoUpdateCheckEnabled()).thenReturn(true)
+        whenever(settingsManager.getUpdateCheckUrl()).thenReturn(url)
+
+        ChatViewModel(application).advance()
+
+        verifyBlocking(updateChecker) { check(url) }
     }
 }

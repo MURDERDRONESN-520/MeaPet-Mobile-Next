@@ -23,6 +23,8 @@ class SettingsWhitelistTest {
         this[stringPreferencesKey("theme_mode")] = "dark"
         this[stringPreferencesKey("color_preset")] = "ocean"
         this[stringPreferencesKey("click_poetry_search_keywords")] = "春风,明月"
+        this[stringPreferencesKey("update_check_url")] =
+            "https://api.github.com/repos/example/my-fork/releases/latest"
         this[intPreferencesKey("max_tokens")] = 4096
         this[intPreferencesKey("summary_interval")] = 10
         this[doublePreferencesKey("temperature")] = 0.7

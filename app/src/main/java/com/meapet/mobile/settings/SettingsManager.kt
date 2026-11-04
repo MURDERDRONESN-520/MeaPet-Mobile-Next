@@ -102,6 +102,7 @@ class SettingsManager(
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
     private val KEY_PET_OFFSET_Y = floatPreferencesKey(SettingsKeys.PET_OFFSET_Y)
     private val KEY_PET_SCALE = floatPreferencesKey(SettingsKeys.PET_SCALE)
+    private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
@@ -285,6 +286,11 @@ class SettingsManager(
         com.meapet.mobile.live2d.PetPlacement.clampOffset(
             prefs[KEY_PET_OFFSET_Y] ?: SettingsKeys.Defaults.PET_OFFSET_Y
         )
+    }
+
+    /** 更新检查地址（完整 releases API URL）。空串 = 不检查。 */
+    val updateCheckUrlFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_UPDATE_CHECK_URL] ?: SettingsKeys.Defaults.UPDATE_CHECK_URL
     }
 
     /** 形象摆位的全局缩放（倍数）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -499,6 +505,10 @@ class SettingsManager(
     fun getPetOffsetY(): Float = com.meapet.mobile.live2d.PetPlacement.clampOffset(
         currentPrefs()[KEY_PET_OFFSET_Y] ?: SettingsKeys.Defaults.PET_OFFSET_Y
     )
+
+    /** 更新检查的 releases API 地址；空串 = 不检查。 */
+    fun getUpdateCheckUrl(): String =
+        currentPrefs()[KEY_UPDATE_CHECK_URL] ?: SettingsKeys.Defaults.UPDATE_CHECK_URL
 
     /** 形象摆位的全局缩放倍数。 */
     fun getPetScale(): Float = com.meapet.mobile.live2d.PetPlacement.clampScale(
@@ -772,6 +782,14 @@ class SettingsManager(
     }
 
     /** 全局缩放倍数（一份值服所有形象，用户 2026-11-04 裁）。 */
+    /**
+     * 更新检查地址。存前 trim——用户多半是从浏览器地址栏粘来的，尾部空白不是他想要的值。
+     * 不做格式校验：填错了让检测自己报 HTTP 失败，比在这里猜"什么算合法 URL"诚实。
+     */
+    suspend fun setUpdateCheckUrl(url: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_UPDATE_CHECK_URL] = url.trim() }
+    }
+
     suspend fun setPetScale(scale: Float) {
         val clamped = com.meapet.mobile.live2d.PetPlacement.clampScale(scale)
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_SCALE] = clamped }
