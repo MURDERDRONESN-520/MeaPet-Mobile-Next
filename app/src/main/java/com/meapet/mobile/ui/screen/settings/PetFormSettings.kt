@@ -90,7 +90,7 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { viewModel.resetPetPlacement() }) { Text("复位位置与大小") }
         Text(
-            "把位置与大小退回默认，并连持久化一起清掉（只改显示不改存储等于没复位）。大小按形象各存各的。",
+            "把位置与大小退回默认，并连持久化一起清掉（只改显示不改存储等于没复位）。位置与大小都是全局一份，所有形象共用。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 8.dp)

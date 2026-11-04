@@ -101,6 +101,7 @@ class SettingsManager(
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
     private val KEY_PET_OFFSET_Y = floatPreferencesKey(SettingsKeys.PET_OFFSET_Y)
+    private val KEY_PET_SCALE = floatPreferencesKey(SettingsKeys.PET_SCALE)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
@@ -283,6 +284,13 @@ class SettingsManager(
     val petOffsetYFlow: Flow<Float> = dataStore.data.map { prefs ->
         com.meapet.mobile.live2d.PetPlacement.clampOffset(
             prefs[KEY_PET_OFFSET_Y] ?: SettingsKeys.Defaults.PET_OFFSET_Y
+        )
+    }
+
+    /** 形象摆位的全局缩放（倍数）。读出来一律夹进合法区间，不信存储里的值。 */
+    val petScaleFlow: Flow<Float> = dataStore.data.map { prefs ->
+        com.meapet.mobile.live2d.PetPlacement.clampScale(
+            prefs[KEY_PET_SCALE] ?: SettingsKeys.Defaults.PET_SCALE
         )
     }
 
@@ -490,6 +498,11 @@ class SettingsManager(
     /** 形象摆位的全局偏移 Y（屏幕高的比例，正=向下）。 */
     fun getPetOffsetY(): Float = com.meapet.mobile.live2d.PetPlacement.clampOffset(
         currentPrefs()[KEY_PET_OFFSET_Y] ?: SettingsKeys.Defaults.PET_OFFSET_Y
+    )
+
+    /** 形象摆位的全局缩放倍数。 */
+    fun getPetScale(): Float = com.meapet.mobile.live2d.PetPlacement.clampScale(
+        currentPrefs()[KEY_PET_SCALE] ?: SettingsKeys.Defaults.PET_SCALE
     )
 
     /** 「导出包里有什么」的告知是否已确认过（默认未确认，首次导出前必弹一次）。 */
@@ -743,7 +756,11 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_TEXTURE_MAX_EDGE] = clamped }
     }
 
-    /** 全局摆位偏移。夹在 ±0.4 屏比例——再往外就整个形象出屏，而唯一的把手就是形象自己。 */
+    /**
+     * 全局摆位偏移。这里只夹脏值轨（±1.0 屏比例），不是可达范围——
+     * 真正的可达带随形态与缩放变，见 `PortraitFit.offsetBand`，它只在拖拽那一路施加。
+     * 读盘侧不能拿带夹：带要几何，而启动时 GL 还没起。
+     */
     suspend fun setPetOffsetX(offset: Float) {
         val clamped = com.meapet.mobile.live2d.PetPlacement.clampOffset(offset)
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_OFFSET_X] = clamped }
@@ -752,6 +769,12 @@ class SettingsManager(
     suspend fun setPetOffsetY(offset: Float) {
         val clamped = com.meapet.mobile.live2d.PetPlacement.clampOffset(offset)
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_OFFSET_Y] = clamped }
+    }
+
+    /** 全局缩放倍数（一份值服所有形象，用户 2026-11-04 裁）。 */
+    suspend fun setPetScale(scale: Float) {
+        val clamped = com.meapet.mobile.live2d.PetPlacement.clampScale(scale)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_SCALE] = clamped }
     }
 
     suspend fun setWallpaperBlur(blur: Double) {

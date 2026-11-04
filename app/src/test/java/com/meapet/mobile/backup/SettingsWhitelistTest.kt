@@ -32,6 +32,7 @@ class SettingsWhitelistTest {
         // 摆位偏移（2026-11-04 进白名单）。0.1f 是刻意挑的：它是最容易在 Double 上回不来的一类值
         this[floatPreferencesKey("pet_offset_x")] = 0.1f
         this[floatPreferencesKey("pet_offset_y")] = -0.62f
+        this[floatPreferencesKey("pet_scale")] = 0.5259f
         this[booleanPreferencesKey("enable_memory")] = true
         this[booleanPreferencesKey("enable_auto_summary")] = false
         this[booleanPreferencesKey("enable_dynamic_color")] = true

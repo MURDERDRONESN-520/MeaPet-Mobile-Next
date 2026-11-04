@@ -33,11 +33,10 @@ class MeaPetApplication : Application() {
         // 2) 形象来源（导入模型要在 GL 起来之前定好）
         com.meapet.mobile.live2d.PetFormApplier.applyInitialForm(this, container.settingsManager.getPetForm())
         // 2b) 摆位也要在 GL 起来之前推好，否则存着的偏移要等用户打开设置页才生效
-        com.meapet.mobile.live2d.PetFormApplier.applyPlacement(
-            this,
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(
             container.settingsManager.getPetOffsetX(),
             container.settingsManager.getPetOffsetY(),
-            container.settingsManager.getPetForm()
+            container.settingsManager.getPetScale()
         )
 
         // 3) 注册生命周期回调

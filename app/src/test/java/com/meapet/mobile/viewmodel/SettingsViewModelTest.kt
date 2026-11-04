@@ -141,6 +141,9 @@ class SettingsViewModelTest {
         whenever(settingsManager.getWallpaperBlur()).thenReturn(0.0)
         whenever(settingsManager.getPetForm()).thenReturn("")
         whenever(settingsManager.getPetTextureMaxEdge()).thenReturn(2048)
+        // 缩放的全局默认是 1 而不是 0：mock 的 float 默认值 0f 会被 clampScale 抬成 MIN_SCALE，
+        // 于是"从 1 起捏"的用例一开场就站在 0.3 上（今天就是这么红的）
+        whenever(settingsManager.getPetScale()).thenReturn(1f)
         whenever(settingsManager.isScreenOcrEnabled()).thenReturn(false)
         whenever(settingsManager.isScreenVisionEnabled()).thenReturn(false)
         whenever(settingsManager.isScreenVisionChatModel()).thenReturn(false)
@@ -189,6 +192,7 @@ class SettingsViewModelTest {
         whenever(settingsManager.wallpaperBlurFlow).thenReturn(MutableStateFlow(0.0))
         whenever(settingsManager.petFormFlow).thenReturn(MutableStateFlow(""))
         whenever(settingsManager.petTextureMaxEdgeFlow).thenReturn(MutableStateFlow(2048))
+        whenever(settingsManager.petScaleFlow).thenReturn(MutableStateFlow(1f))
         whenever(settingsManager.screenOcrEnabledFlow).thenReturn(MutableStateFlow(false))
         whenever(settingsManager.screenVisionEnabledFlow).thenReturn(MutableStateFlow(false))
         whenever(settingsManager.screenVisionChatModelFlow).thenReturn(MutableStateFlow(false))
@@ -323,7 +327,7 @@ class SettingsViewModelTest {
         // 调位态是个全局门闩，不收掉会把 adjusting/缩放的尾巴留给同 JVM 的下一条用例
         vm.endPetAdjust()
         dispatcher.scheduler.advanceUntilIdle()
-        com.meapet.mobile.live2d.PetPlacement.reset()
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
     }
 
     /**
@@ -351,7 +355,7 @@ class SettingsViewModelTest {
 
         vm.endPetAdjust()
         dispatcher.scheduler.advanceUntilIdle()
-        com.meapet.mobile.live2d.PetPlacement.reset()
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
     }
 
     /** 拿不到几何（GL 还没起）时退回硬轨，不能兜一个假带把用户夹在更小的范围里。 */
@@ -364,6 +368,6 @@ class SettingsViewModelTest {
         assertEquals(-com.meapet.mobile.live2d.PetPlacement.MAX_OFFSET, vm.state.value.petOffsetY, 0.0001f)
         vm.endPetAdjust()
         dispatcher.scheduler.advanceUntilIdle()
-        com.meapet.mobile.live2d.PetPlacement.reset()
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
     }
 }

@@ -223,6 +223,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             petForms = petFormStore.installed(),
             petOffsetX = settingsManager.getPetOffsetX(),
             petOffsetY = settingsManager.getPetOffsetY(),
+            petScale = settingsManager.getPetScale(),
             screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
             screenRecIntervalSec = settingsManager.getScreenRecognitionIntervalSec(),
             screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
@@ -295,6 +296,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.petTextureMaxEdgeFlow) { s, e -> s.copy(petTextureMaxEdge = e) }
         subscribe(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
         subscribe(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
+        subscribe(settingsManager.petScaleFlow) { s, v -> s.copy(petScale = v) }
         // 形象列表是目录快照，备份恢复会绕过本 VM 直接换掉整个目录，靠递增号重扫
         subscribe(com.meapet.mobile.live2d.PetFormsRevision.value) { s, _ ->
             s.copy(petForms = petFormStore.installed())
@@ -325,8 +327,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
         _state.update { it.copy(appVersion = readAppVersion()) }
 
-        // 摆位读回来一次：状态初值只有全局偏移，缩放与交点还得从当前形象的 meta 里取
-        reloadPetPlacement()
     }
 
     /**
@@ -575,7 +575,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 val form = "live2d:${report.id}"
                 settingsManager.setPetForm(form)
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
-                reloadPetPlacement()
                 _state.update {
                     it.copy(
                         petImportBusy = false,
@@ -605,7 +604,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 val form = "png:${report.id}"
                 settingsManager.setPetForm(form)
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
-                reloadPetPlacement()
                 _state.update {
                     it.copy(
                         petImportBusy = false,
@@ -626,7 +624,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             settingsManager.setPetForm(form)
             com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
-            reloadPetPlacement()
             _state.update { it.copy(petImportMessage = null) }
         }
     }
@@ -641,7 +638,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), "")
             }
             petFormStore.delete(id)
-            reloadPetPlacement()
             _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
         }
     }
@@ -657,19 +653,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     // ── 形象摆位（调位态）──────────────────────────────
 
     /**
-     * 当前这套摆位**归谁**：导入形象用它自己的 id，内置（含目录已丢失的情况）归 `BUILTIN`。
-     *
-     * 判据跟着 [com.meapet.mobile.live2d.PetFormApplier.resolve] 走——画面回落内置时，
-     * 缩放也读写内置那一格，不能拿一套不存在形象的倍数去画眼前的东西。
-     * 读磁盘现值而不是状态里那份列表快照：快照是给界面用的，摆位要的是盘上现在是什么。
-     */
-    private fun currentPlacementId(): String {
-        val id = _state.value.petForm.substringAfter(':', "")
-        return if (petFormStore.hasFormDir(id)) id
-        else com.meapet.mobile.live2d.PetFormStore.BUILTIN
-    }
-
-    /**
      * 把状态里的摆位推给渲染侧。
      *
      * GL 线程与命中判定读的是 [com.meapet.mobile.live2d.PetPlacement]，不是 DataStore——
@@ -677,38 +660,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      */
     private fun publishPlacement() {
         val s = _state.value
-        val p = com.meapet.mobile.live2d.PetPlacement
-        p.set(
-            p.clampOffset(s.petOffsetX),
-            p.clampOffset(s.petOffsetY),
-            s.petScale,
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(
+            s.petOffsetX, s.petOffsetY, s.petScale
         )
     }
 
-    /**
-     * 反方向：从设置与 meta 读回摆位，推给渲染侧并镜像进状态。
-     *
-     * 用在初始化与切形象/删形象之后——那时状态里的值是**上一套**形象的，
-     * 不重读就会出现"切到白毛宝宝、用的还是刚才 PNG 的缩放"。
-     */
-    private fun reloadPetPlacement() {
-        com.meapet.mobile.live2d.PetFormApplier.applyPlacement(
-            getApplication(),
-            settingsManager.getPetOffsetX(),
-            settingsManager.getPetOffsetY(),
-            settingsManager.getPetForm()
-        )
-        val p = com.meapet.mobile.live2d.PetPlacement
-        _state.update {
-            it.copy(
-                petOffsetX = p.offsetX, petOffsetY = p.offsetY, petScale = p.scale
-            )
-        }
-    }
-
-    /** 进调位态：把当前形象的摆位读回来当草稿起点。 */
+    /** 进调位态：把三个全局值读回来当草稿起点（缩放不再按形象，2026-11-04 裁）。 */
     fun beginPetAdjust() {
-        val startScale = petFormStore.scaleOf(currentPlacementId())
+        val startScale = settingsManager.getPetScale()
         _state.update {
             it.copy(
                 petAdjusting = true,
@@ -790,27 +749,18 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      */
     fun endPetAdjust() {
         val s = _state.value
-        val owner = currentPlacementId()
         viewModelScope.launch {
             settingsManager.setPetOffsetX(s.petOffsetX)
             settingsManager.setPetOffsetY(s.petOffsetY)
-            val saved = petFormStore.updatePlacement(owner, s.petScale)
-            _state.update {
-                it.copy(petAdjusting = false, petForms = petFormStore.installed())
-            }
-            // 写不进去一定要出声：静默失败的下一次就是用户报的"按了 ❎ 又重置了"
-            if (!saved) {
-                _state.update {
-                    it.copy(petImportMessage = "缩放没有写进去，这次调的大小不会被保存。")
-                }
-            }
+            settingsManager.setPetScale(s.petScale)
+            _state.update { it.copy(petAdjusting = false) }
             com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
             publishPlacement()
         }
     }
 
     /**
-     * 复位：全局偏移与当前形象的缩放一起回默认，并**立刻落盘**。
+     * 复位：全局偏移与全局缩放一起回默认，并**立刻落盘**。
      *
      * 必须连持久化一起清——只改显示的话下次启动又回来，等于没复位。
      */
@@ -818,7 +768,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             settingsManager.setPetOffsetX(0f)
             settingsManager.setPetOffsetY(0f)
-            petFormStore.updatePlacement(currentPlacementId(), 1f)
+            settingsManager.setPetScale(1f)
             _state.update {
                 it.copy(
                     petOffsetX = 0f, petOffsetY = 0f, petScale = 1f,

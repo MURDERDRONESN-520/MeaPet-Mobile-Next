@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.update
  * - 绘制与命中必须拿到**同一帧的同一组值**，分两次读就可能一个新一旧——
  *   那正是"看得见却点不到"的成因。
  *
- * 组成：`dx/dy` 是**全局**的（用户 2026-11-03 裁，一套位置对所有形象通用）；
- * `scale` 是**每套形象自己的**（存在它的 meta.json 里，随备份 bundle 走）。
+ * 组成：`dx/dy/scale` **三样都是全局一份**（用户 2026-11-03 裁偏移、2026-11-04 裁缩放
+ * 「缩放是全局的，没有内置一说」），各自存在设置里，随备份白名单走。
  * 分区交点不在这里：它恒为矩形中心，依附于模型（用户 2026-11-04 裁 A）。
  */
 object PetPlacement {
@@ -63,6 +63,16 @@ object PetPlacement {
         _tick.update { it + 1 }
     }
 
+    /**
+     * 从设置里的三个全局值装配一次。启动、切形象、备份恢复都走这里。
+     *
+     * 收成一个出口的理由：这三样必须**同帧一起生效**。分三处 set 的话，
+     * 中途读到半新半旧的组合，就是"看得见却点不到"那一类 bug 的形状。
+     */
+    fun applyFromSettings(offsetX: Float, offsetY: Float, scale: Float) {
+        set(clampOffset(offsetX), clampOffset(offsetY), scale)
+    }
+
     fun setShowTapZones(enabled: Boolean) {
         showTapZones = enabled
         _tick.update { it + 1 }
@@ -71,11 +81,6 @@ object PetPlacement {
     fun setAdjusting(on: Boolean) {
         adjusting = on
         _tick.update { it + 1 }
-    }
-
-    /** 切回内置形象：位置与大小一律回默认。 */
-    fun reset() {
-        set(0f, 0f, 1f)
     }
 
     fun placement(): PortraitFit.Placement = PortraitFit.Placement(offsetX, offsetY, scale)
@@ -94,4 +99,7 @@ object PetPlacement {
     const val MAX_SCALE = 3f
 
     fun clampOffset(v: Float): Float = v.coerceIn(-MAX_OFFSET, MAX_OFFSET)
+
+    /** 缩放的脏值轨：与可达带无关，任何一路读进来都先过这一手。 */
+    fun clampScale(v: Float): Float = v.coerceIn(MIN_SCALE, MAX_SCALE)
 }
