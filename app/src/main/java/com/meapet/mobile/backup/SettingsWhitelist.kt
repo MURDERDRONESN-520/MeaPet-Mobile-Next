@@ -24,7 +24,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * - 设备绑定/运行态：`developer_mode_enabled`、`first_launch`、`exchange_count`（计数器）、`wallpaper_path`（壁纸类自行重定位）
  * - 开发者选项：`click_poetry_probability`、`click_poetry_search_probability`
  *
- * 2026-11-04 由 20 键扩到 22 键（人工裁「建议进备份」）：新增 `pet_offset_x`、`pet_offset_y`。
+ * 2026-11-04 由 20 键扩到 **23 键**（人工裁「建议进备份」，随后裁「缩放是全局的，没有内置一说」）：
+ * 新增 `pet_offset_x`、`pet_offset_y`、`pet_scale`——摆位三件套一起进，缺一个就是"位置对了大小不对"。
  * 这两个是**屏幕比例**而不是像素，换机与不同分辨率下仍然成立，所以进包是自愈的；
  * 不进的话换机恢复后形象会回到默认位置，正好把「摆位」这一功能白做。
  * 同一条理由不适用于 `pet_texture_max_edge`——那是**这台机器**扛不扛得住的档位，
@@ -49,7 +50,7 @@ object SettingsWhitelist {
     ).map(::doublePreferencesKey)
 
     private val FLOAT_KEYS = listOf(
-        "pet_offset_x", "pet_offset_y",
+        "pet_offset_x", "pet_offset_y", "pet_scale",
     ).map(::floatPreferencesKey)
 
     private val BOOL_KEYS = listOf(
@@ -73,8 +74,8 @@ object SettingsWhitelist {
 
     private val ALL: List<Preferences.Key<*>> = TYPED.map { it.first }
 
-    /** 防漂移哨兵：封版清单=22 键。键集变动必须同步改这个数（即再过一次 G4）。 */
-    const val KEY_COUNT = 22
+    /** 防漂移哨兵：封版清单=23 键。键集变动必须同步改这个数（即再过一次 G4）。 */
+    const val KEY_COUNT = 23
 
     private val json = Json { prettyPrint = false }
 

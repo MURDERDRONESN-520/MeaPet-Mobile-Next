@@ -83,11 +83,18 @@ object SettingsKeys {
     const val PET_TEXTURE_MAX_EDGE = "pet_texture_max_edge"
     /**
      * 形象摆位的全局偏移，单位是**屏幕宽/高的比例**（正=右/下），不是像素——
-     * 换分辨率与换机之后同一个值仍成立。两者合起来是"一套位置对所有形象通用"
-     * （用户 2026-11-03 裁）；大小与分区交点归每套形象自己，存在它的 meta.json 里。
+     * 换分辨率与换机之后同一个值仍成立。
+     *
+     * 三样都是**全局一份**（用户 2026-11-04 裁「缩放是全局的，没有内置一说」）。
+     * 先前做过一版"缩放每套形象自己、存进它的 meta.json"，代价是内置形象没有目录也没有 meta，
+     * 缩放无处落、按 ❎ 静默不保存；更要紧的是用户从来没把"这套形象该多大"当成按形象存的量。
+     * 分区交点则早在裁 A 就收回成矩形中点，不是存储项。
      */
     const val PET_OFFSET_X = "pet_offset_x"
     const val PET_OFFSET_Y = "pet_offset_y"
+
+    /** 形象摆位的全局缩放（倍数，正数）。与偏移同族：一个值服所有形象。 */
+    const val PET_SCALE = "pet_scale"
 
     // ── 数据与备份 ──────────────────────────────────
     /**
@@ -255,6 +262,7 @@ object SettingsKeys {
         const val PET_TEXTURE_MAX_EDGE = 2048
         const val PET_OFFSET_X = 0f
         const val PET_OFFSET_Y = 0f
+        const val PET_SCALE = 1f
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false
