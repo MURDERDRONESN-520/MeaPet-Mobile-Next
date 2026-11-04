@@ -724,13 +724,36 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 拖动手势走这里：入参是**屏幕比例增量**，与持久化的量纲一致，累加后再夹。 */
     fun dragPetOffset(deltaX: Float, deltaY: Float) {
         val p = com.meapet.mobile.live2d.PetPlacement
+        val band = placementBand(_state.value.petScale)
         _state.update {
+            val nx = it.petOffsetX + deltaX
+            val ny = it.petOffsetY + deltaY
             it.copy(
-                petOffsetX = p.clampOffset(it.petOffsetX + deltaX),
-                petOffsetY = p.clampOffset(it.petOffsetY + deltaY)
+                petOffsetX = p.clampOffset(band?.clampX(nx) ?: nx),
+                petOffsetY = p.clampOffset(band?.clampY(ny) ?: ny)
             )
         }
         publishPlacement()
+    }
+
+    /**
+     * 可达带要的两样：当前形态的**基准矩形**与画布尺寸。
+     *
+     * 做成 protected open 不是为了好看——单测里直接问 `Live2dDelegate` 会当场炸：
+     * 它的构造要加载 Cubism 的 JNI，JVM 上没有那个 `.so`。生产实现就是去问渲染器。
+     * 返回 null 表示拿不到几何（GL 还没起、立绘还没读出宽高比），调用方退回硬轨；
+     * **不许**在这里兜一个默认带，那等于把旧的固定 ±0.4 换个名字再犯一次。
+     */
+    protected open fun placementGeometry(): Pair<com.meapet.mobile.live2d.PortraitFit.Rect, Pair<Int, Int>>? {
+        val delegate = com.meapet.mobile.live2d.Live2dDelegate.getInstance()
+        val base = delegate.baseRect() ?: return null
+        val size = delegate.surfaceSize() ?: return null
+        return base to size
+    }
+
+    private fun placementBand(scale: Float): com.meapet.mobile.live2d.PortraitFit.OffsetBand? {
+        val (base, size) = placementGeometry() ?: return null
+        return com.meapet.mobile.live2d.PortraitFit.offsetBand(base, size.first, size.second, scale)
     }
 
     /**
@@ -741,12 +764,19 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      * 不需要先把"超出的那一段"捏回去。
      */
     fun zoomPetScale(factor: Float) {
+        val p = com.meapet.mobile.live2d.PetPlacement
+        val next = (_state.value.petScale * factor).coerceIn(
+            com.meapet.mobile.live2d.PetPlacement.MIN_SCALE,
+            com.meapet.mobile.live2d.PetPlacement.MAX_SCALE
+        )
+        // 用**新缩放**的带重夹偏移：身子压到下沿时露在屏里的是上缘，
+        // 不重夹的话继续缩小能把整截把手一起收掉（形象整个没了）。
+        val band = placementBand(next)
         _state.update {
             it.copy(
-                petScale = (it.petScale * factor).coerceIn(
-                    com.meapet.mobile.live2d.PetPlacement.MIN_SCALE,
-                    com.meapet.mobile.live2d.PetPlacement.MAX_SCALE
-                )
+                petScale = next,
+                petOffsetX = p.clampOffset(band?.clampX(it.petOffsetX) ?: it.petOffsetX),
+                petOffsetY = p.clampOffset(band?.clampY(it.petOffsetY) ?: it.petOffsetY)
             )
         }
         publishPlacement()

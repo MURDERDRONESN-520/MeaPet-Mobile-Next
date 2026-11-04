@@ -129,6 +129,97 @@ class PortraitFitTest {
     }
 
     /**
+     * 用户 2026-11-04 报的那一条：小形态向上拖不到顶。
+     * 旧轨是固定 ±0.4 屏高，本机只让它把底边走到 512；而 0.3 倍的身子只有 264px 高，
+     * 整个贴到上沿需要底边落在 ≥264 处。可达带给到 -0.62，这一格才打得开。
+     */
+    @Test
+    fun bandLetsASmallFormReachTheTop() {
+        val base = PortraitFit.live2dBaseRect(720, 1600)          // y[272,1152]，身子基准 880px
+        val band = PortraitFit.offsetBand(base, 720, 1600, 0.3f)  // 缩放后 264px
+        val needToSitAtTop = (264f - 1152f) / 1600f               // ≈ -0.555
+        assertTrue("带应覆盖 $needToSitAtTop，实际 yMin=${band.yMin}", band.yMin <= needToSitAtTop)
+        assertTrue(
+            "旧轨 -0.4 本就该被这条判据否掉", needToSitAtTop < -0.4f
+        )
+    }
+
+    /** 带的判据是"至少留一成屏当把手"，所以带端点上摆出来的矩形必须正好剩一成。 */
+    @Test
+    fun bandEndsKeepOneTenthOfTheScreenAsHandle() {
+        val base = PortraitFit.live2dBaseRect(720, 1600)
+        val scale = 0.3f
+        val band = PortraitFit.offsetBand(base, 720, 1600, scale)
+
+        val top = PortraitFit.place(base, 720, 1600, PortraitFit.Placement(dy = band.yMin, scale = scale))
+        assertEquals("顶到 yMin 时底边应停在 0.1 屏高", 160f, top.bottom, 1f)
+
+        val bottom = PortraitFit.place(base, 720, 1600, PortraitFit.Placement(dy = band.yMax, scale = scale))
+        assertEquals("压到 yMax 时头顶应停在 0.9 屏高", 1440f, bottom.top, 1f)
+
+        val right = PortraitFit.place(base, 720, 1600, PortraitFit.Placement(dx = band.xMax, scale = scale))
+        assertEquals("推到 xMax 时左沿应停在 0.9 屏宽", 648f, right.left, 1f)
+    }
+
+    /** 恒等摆位永远在带里——不然第一次进调位态就会被夹走用户存好的值。 */
+    @Test
+    fun bandAlwaysContainsIdentity() {
+        val sizes = listOf(720 to 1600, 1080 to 2400, 540 to 1200)
+        for ((w, h) in sizes) {
+            for (scale in listOf(0.3f, 1f, 3f)) {
+                val band = PortraitFit.offsetBand(PortraitFit.live2dBaseRect(w, h), w, h, scale)
+                assertTrue("Live2D ${w}x$h s=$scale 应含 0", band.xMin <= 0f && 0f <= band.xMax)
+                assertTrue("Live2D ${w}x$h s=$scale 应含 0", band.yMin <= 0f && 0f <= band.yMax)
+                val png = PortraitFit.offsetBand(
+                    PortraitFit.containRect(w, h, 2f / 3f), w, h, scale
+                )
+                assertTrue("PNG ${w}x$h s=$scale 应含 0", png.xMin <= 0f && 0f <= png.xMax)
+                assertTrue("PNG ${w}x$h s=$scale 应含 0", png.yMin <= 0f && 0f <= png.yMax)
+            }
+        }
+    }
+
+    /** PNG 的基准框底边贴屏幕底，要顶到头需要 -0.9 屏——硬轨 ±1.0 必须容得下它。 */
+    @Test
+    fun pngBandFitsInsideTheHardRail() {
+        val band = PortraitFit.offsetBand(
+            PortraitFit.containRect(720, 1600, 2f / 3f), 720, 1600, 1f
+        )
+        assertTrue("yMin=${band.yMin}", band.yMin >= -com.meapet.mobile.live2d.PetPlacement.MAX_OFFSET)
+        assertTrue("yMax=${band.yMax}", band.yMax <= com.meapet.mobile.live2d.PetPlacement.MAX_OFFSET)
+    }
+
+    /**
+     * 压到下沿之后继续缩小，必须用**新缩放**重夹一次偏移。
+     *
+     * 不重夹会怎样：s=0.3 时 yMax 让身子占 y[1440,1704]，露在屏里的是一截上缘；
+     * 再缩到 s=0.1（88px 高）时那截上缘被一起收掉，整只形象落到 y[1616,1704]——全在屏外，
+     * 屏幕上连把手都不剩。重夹到新的 yMax 之后顶边回到 1440 以下，永远留一成。
+     */
+    @Test
+    fun shrinkingAtTheBottomEndReclampsToKeepAHandle() {
+        val base = PortraitFit.live2dBaseRect(720, 1600)
+        val wide = PortraitFit.offsetBand(base, 720, 1600, 0.3f)
+        val small = PortraitFit.offsetBand(base, 720, 1600, 0.1f)
+
+        val stranded = PortraitFit.place(
+            base, 720, 1600, PortraitFit.Placement(dy = wide.yMax, scale = 0.1f)
+        )
+        assertTrue(
+            "不重夹就该整个跑出屏外：top=${stranded.top}",
+            stranded.top > 1600f
+        )
+
+        val reclamped = small.clampY(wide.yMax)
+        assertTrue("重夹必须真的夹走一段", reclamped < wide.yMax)
+        val kept = PortraitFit.place(
+            base, 720, 1600, PortraitFit.Placement(dy = reclamped, scale = 0.1f)
+        )
+        assertTrue("重夹后要留一成屏高的把手：top=${kept.top}", kept.top <= 1440f)
+        assertTrue("且底边还在屏内：bottom=${kept.bottom}", kept.bottom < 1600f)
+    }
+
+    /**
      * 第四片的核心不变量：`place()` 在像素空间的变换，与 `clipAffine()` 喂给 Cubism 投影的
      * 仿射，**必须是同一个变换**。两边不一致就是"画面不动、只有命中框在动"。
      *

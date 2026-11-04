@@ -80,8 +80,14 @@ object PetPlacement {
 
     fun placement(): PortraitFit.Placement = PortraitFit.Placement(offsetX, offsetY, scale)
 
-    /** 再往外拖就完全看不见自己了——留 20% 的屏宽/屏高当把手。 */
-    const val MAX_OFFSET = 0.4f
+    /**
+     * 偏移的**脏值轨**，不是可达范围。真正的可达带由 [PortraitFit.offsetBand] 现算
+     * （判据=身子至少留一成屏在画面里当把手）。
+     *
+     * 这里只兜"设置里进来一个不合理的数"：读盘、写盘、启动应用都过这一手，
+     * 而拖拽那一路是带轨 + 硬轨两层各夹一次。
+     */
+    const val MAX_OFFSET = 1f
 
     /** 缩到 0.3 以下基本点不着，放大到 3 倍则纹理糊得没法看。 */
     const val MIN_SCALE = 0.3f

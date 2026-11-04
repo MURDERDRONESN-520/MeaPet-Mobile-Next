@@ -119,6 +119,42 @@ object PortraitFit {
     }
 
     /**
+     * 摆位偏移的**可达带**。判据是"身子至少留一成屏宽/屏高在画面里当把手"，
+     * 不是"偏移不超过屏幕的某个固定比例"。
+     *
+     * 为什么不能用固定比例：`place()` 把缩放锚在**底边**，所以 `dy` 每走 1 屏高，
+     * 是**底边**走 1 屏高，而头顶出去多少取决于身子多高多矮。本机内置 Live2D 的基准框
+     * 占 y∈[272,1152]，要把 0.3 倍（身子 264px）整个贴到上沿，底边得走到 ≈264
+     * ⇒ dy ≈ -0.555；旧的固定轨 ±0.4 只让它走到 512，上面空着一大片也拖不上去
+     * （用户 2026-11-04 报「向上拖无法到顶，向下没有这个问题」——向下本来就只需要 0.35，所以没露馅）。
+     *
+     * 带随**形态、画布与当前缩放**变，所以它是现算的，不是又一个常量。
+     *
+     * 缩放一变就要用**新缩放**重夹一次（`zoomPetScale` 里做）：底边锚定的身子往下压到带端时，
+     * 露在屏里的是一截**上缘**，此时再缩小会把那一截一起收掉——不重夹就能把形象整个拖没。
+     * 往上端与左右两端没有这个问题（放大只让身子多往屏里长），但重夹对它们是无害的恒等。
+     */
+    data class OffsetBand(val xMin: Float, val xMax: Float, val yMin: Float, val yMax: Float) {
+        fun clampX(v: Float): Float = v.coerceIn(xMin, xMax)
+        fun clampY(v: Float): Float = v.coerceIn(yMin, yMax)
+    }
+
+    fun offsetBand(base: Rect, w: Int, h: Int, scale: Float): OffsetBand {
+        val nw = (base.right - base.left) * scale
+        val nh = (base.bottom - base.top) * scale
+        val cx = (base.left + base.right) * 0.5f
+        val keepX = 0.1f * w
+        val keepY = 0.1f * h
+        // 左右：锚点是水平中心，要求至少 keepX 的身子还在屏内
+        val xMin = (keepX - nw * 0.5f - cx) / w
+        val xMax = (w - keepX + nw * 0.5f - cx) / w
+        // 上下：锚点是底边。往上顶到"底边离上沿只剩 keepY"，往下压到"头顶离下沿只剩 keepY"
+        val yMin = (keepY - base.bottom) / h
+        val yMax = (h - keepY + nh - base.bottom) / h
+        return OffsetBand(xMin, xMax, yMin, yMax)
+    }
+
+    /**
      * 落在 T 的哪一块。交点由**当前矩形**推出，所以拖动与缩放之后分区跟着模型一起走。
      *
      * 这是纯函数：命中判定只认它，不再各自散着写 nx/ny 比较——

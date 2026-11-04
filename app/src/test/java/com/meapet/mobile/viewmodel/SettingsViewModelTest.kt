@@ -50,10 +50,18 @@ import org.mockito.kotlin.whenever
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
 
-    /** 屏蔽静态依赖的测试替身。 */
+    /**
+     * 屏蔽静态依赖的测试替身。
+     *
+     * `geometry` 是摆位可达带的口子：默认 null = 拿不到几何，走硬轨回退。
+     * 必须可注入，因为生产的实现要问 `Live2dDelegate`，而它的构造加载 Cubism 的 JNI，
+     * JVM 上没有那个 `.so`（今天就是这么炸的：UnsatisfiedLinkError）。
+     */
     private class FakeSettingsViewModel(application: MeaPetApplication) : SettingsViewModel(application) {
         override fun readAppVersion() = "1.0.0"
         override fun isScreenRecognitionServiceEnabled() = false
+        var geometry: Pair<com.meapet.mobile.live2d.PortraitFit.Rect, Pair<Int, Int>>? = null
+        override fun placementGeometry() = geometry
     }
 
     private val dispatcher: TestDispatcher = StandardTestDispatcher()
@@ -207,8 +215,8 @@ class SettingsViewModelTest {
      * 派发就炸成 `DispatchException`，红在**别的类**上。2026-11-04 就是这条：
      * 用例只换了一个增删、方法顺序一变，`PetFormLoadFailureTest` 替这里背了锅。
      */
-    private val vms = mutableListOf<SettingsViewModel>()
-    private fun newVm(): SettingsViewModel = FakeSettingsViewModel(application).also { vms += it }
+    private val vms = mutableListOf<FakeSettingsViewModel>()
+    private fun newVm(): FakeSettingsViewModel = FakeSettingsViewModel(application).also { vms += it }
 
     @After
     fun tearDown() {
@@ -313,6 +321,47 @@ class SettingsViewModelTest {
         assertEquals(com.meapet.mobile.live2d.PetPlacement.MIN_SCALE, vm.state.value.petScale, 0.001f)
 
         // 调位态是个全局门闩，不收掉会把 adjusting/缩放的尾巴留给同 JVM 的下一条用例
+        vm.endPetAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+        com.meapet.mobile.live2d.PetPlacement.reset()
+    }
+
+    /**
+     * 用户 2026-11-04 报的「向上拖无法到顶」：VM 必须用**可达带**夹拖拽，而不是只有 ±1.0 那条硬轨。
+     *
+     * 本机几何（720x1600、Live2D 基准框 y[272,1152]、缩放 0.3）的带端是 -0.62，
+     * 旧的固定 ±0.4 就是在这里把形象钉在半屏高的地方。
+     */
+    @Test
+    fun `拖拽被可达带夹住而不是硬轨`() = runTest(dispatcher.scheduler) {
+        val vm = newVm()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.geometry = com.meapet.mobile.live2d.PortraitFit.live2dBaseRect(720, 1600) to (720 to 1600)
+        vm.beginPetAdjust()
+
+        vm.dragPetOffset(0f, -2f)
+        val band = com.meapet.mobile.live2d.PortraitFit.offsetBand(
+            vm.geometry!!.first, 720, 1600, vm.state.value.petScale
+        )
+        assertEquals("应停在带端而不是硬轨 -1", band.yMin, vm.state.value.petOffsetY, 0.0001f)
+        assertTrue("带端必须比旧轨 -0.4 更靠上（这就是那条 bug）", band.yMin < -0.4f)
+
+        vm.dragPetOffset(0f, 2f)
+        assertEquals(band.yMax, vm.state.value.petOffsetY, 0.0001f)
+
+        vm.endPetAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+        com.meapet.mobile.live2d.PetPlacement.reset()
+    }
+
+    /** 拿不到几何（GL 还没起）时退回硬轨，不能兜一个假带把用户夹在更小的范围里。 */
+    @Test
+    fun `没有几何时拖拽退回硬轨`() = runTest(dispatcher.scheduler) {
+        val vm = newVm()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.beginPetAdjust()
+        vm.dragPetOffset(0f, -2f)
+        assertEquals(-com.meapet.mobile.live2d.PetPlacement.MAX_OFFSET, vm.state.value.petOffsetY, 0.0001f)
         vm.endPetAdjust()
         dispatcher.scheduler.advanceUntilIdle()
         com.meapet.mobile.live2d.PetPlacement.reset()

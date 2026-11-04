@@ -366,22 +366,29 @@ class Live2dDelegate private constructor() {
         if (windowWidth > 0 && windowHeight > 0) windowWidth to windowHeight else null
 
     /**
+     * 当前形态的**基准**矩形（还没施加摆位）。
+     *
+     * 调位的可达带要的是它：带随形态（PNG 的 contain 框 vs Live2D 的手调框）、
+     * 画布尺寸与当前缩放一起变，写死任何一个数都会在另一种形态上算错。
+     */
+    fun baseRect(): PortraitFit.Rect? {
+        if (windowWidth <= 0 || windowHeight <= 0) return null
+        return if (PetFiles.imageFile() != null) {
+            val aspect = portrait.imageAspect ?: return null
+            PortraitFit.containRect(windowWidth, windowHeight, aspect)
+        } else {
+            PortraitFit.live2dBaseRect(windowWidth, windowHeight)
+        }
+    }
+
+    /**
      * 命中判定实际用的矩形。公开只给开发者选项的「显示触摸 T 字」覆盖层用——
      * 它必须画**这个函数算出来的东西**，而不是自己再算一遍，
      * 否则这个调试工具本身就成了第二个真值。
      */
     fun hitRect(): PortraitFit.Rect? {
-        if (windowWidth <= 0 || windowHeight <= 0) return null
-        return if (PetFiles.imageFile() != null) {
-            val aspect = portrait.imageAspect ?: return null
-            val base = PortraitFit.containRect(windowWidth, windowHeight, aspect)
-            PortraitFit.place(base, windowWidth, windowHeight, PetPlacement.placement())
-        } else {
-            PortraitFit.place(
-                PortraitFit.live2dBaseRect(windowWidth, windowHeight),
-                windowWidth, windowHeight, PetPlacement.placement()
-            )
-        }
+        val base = baseRect() ?: return null
+        return PortraitFit.place(base, windowWidth, windowHeight, PetPlacement.placement())
     }
 
     /** 分区与取诗的命中判定基准（PNG 走摆位后的实际显示框，Live2D 走手调矩形）。 */
