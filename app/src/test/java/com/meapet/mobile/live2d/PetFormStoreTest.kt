@@ -138,4 +138,106 @@ class PetFormStoreTest {
             PetFormStore.effectiveEdge(PetFormStore.ORIGINAL_EDGE, 1, glMax, pow2Floor = false)
         )
     }
+
+    // ── 多套模型包（live2d-zip-multi-model-import，用户裁 A）──────────
+    // modelsInZip 是纯函数：不碰 org.json、不碰文件系统，所以这一格在 JVM 上测得成
+    // （对比之下"写 meta 再读回"那类只能上机——android.jar 里 org.json 是桩）。
+
+    /** 狐坂那个真实包的关键条目（102MB，两套：新版 8192×2、旧版 4096×2）。 */
+    private val kosakaEntries = listOf(
+        "Wakamo_New/新版若藻模型/若藻.model3.json",
+        "Wakamo_New/新版若藻模型/若藻.moc3",
+        "Wakamo_New/新版若藻模型/若藻.8192/texture_00.png",
+        "Wakamo_New/新版若藻模型/1.motion3.json",
+        "Wakamo_Old/旧版若藻模型/mark.model3.json",
+        "Wakamo_Old/旧版若藻模型/mark.moc3",
+        "Wakamo_Old/旧版若藻模型/mark.4096/texture_00.png",
+    )
+
+    @Test
+    fun multiModelZipYieldsOneFormPerModel3Json() {
+        val models = PetFormStore.modelsInZip(kosakaEntries)
+        assertEquals(2, models.size)
+        assertEquals("Wakamo_New/新版若藻模型/", models[0].prefix)
+        assertEquals("新版若藻模型", models[0].dirHint)
+        assertEquals("若藻.model3.json", models[0].modelFileName)
+        assertEquals("Wakamo_Old/旧版若藻模型/", models[1].prefix)
+        assertEquals("旧版若藻模型", models[1].dirHint)
+        // 两套互不嵌套 ⇒ 谁都不该排除对方
+        assertTrue(models.all { it.excludedPrefixes.isEmpty() })
+    }
+
+    /** 单套包必须与改判前逐字节同形：前缀就是它自己的目录，没有排除项。 */
+    @Test
+    fun singleModelZipKeepsTheOldShape() {
+        val models = PetFormStore.modelsInZip(
+            listOf("白毛宝宝.2048/texture_00.png", "mea.model3.json", "白毛宝宝.moc3")
+        )
+        assertEquals(1, models.size)
+        assertEquals("", models[0].prefix)
+        assertEquals("mea.model3.json", models[0].modelFileName)
+    }
+
+    /** 嵌套包：父模型不能把子模型整支拷进来，否则两套共用纹理、删一套会带走另一套的文件。 */
+    @Test
+    fun nestedModelDirectoriesAreExcludedFromTheParentSubtree() {
+        val models = PetFormStore.modelsInZip(
+            listOf(
+                "A/a.model3.json",
+                "A/shared/tex.png",
+                "A/B/b.model3.json",
+                "A/B/tex.png",
+            )
+        )
+        assertEquals(2, models.size)
+        // 顺序按路径排（"A/B/…" 排在 "A/a.…" 之前），所以按前缀取，不按下标赌顺序
+        val parent = models.first { it.prefix == "A/" }
+        val child = models.first { it.prefix == "A/B/" }
+        assertEquals(listOf("A/B/"), parent.excludedPrefixes)
+        assertTrue("子模型不该反过来排除父目录", child.excludedPrefixes.isEmpty())
+        assertEquals("b.model3.json", child.modelFileName)
+    }
+
+    /** 一个 model3 都没有 ⇒ 空列表，由导入侧报"不是 Live2D 模型"，而不是在这里抛第二种异常。 */
+    @Test
+    fun zipWithoutModel3YieldsEmptyList() {
+        assertTrue(PetFormStore.modelsInZip(listOf("readme.txt", "textures/a.png")).isEmpty())
+    }
+
+    /**
+     * 条目名字符集：中文打包的模型 zip 常常是 **GBK 名 + EFS 位未置**，
+     * 默认按 UTF-8 解会得到一串替换字符，落地文件名与 model3.json 内部的 UTF-8 引用对不上，
+     * 症状是"缺少 moc3：若藻.moc3"（狐坂那个 102MB 包实测，raw 字节 d0c2b0e6c8f4…）。
+     */
+    private fun zipWith(charset: java.nio.charset.Charset, name: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out, charset).use { zos ->
+            zos.putNextEntry(java.util.zip.ZipEntry(name))
+            zos.write("{}".toByteArray())
+            zos.closeEntry()
+        }
+        return out.toByteArray()
+    }
+
+    private fun firstEntryName(bytes: ByteArray): String {
+        var name = "<没读到条目>"
+        PetFormStore.openZipStream(java.io.ByteArrayInputStream(bytes)).use { zis ->
+            val e = zis.nextEntry
+            if (e != null) { name = e.name; zis.closeEntry() }
+        }
+        return name
+    }
+
+    @Test
+    fun gbkNamedEntriesDecodeToRealNames() {
+        val bytes = zipWith(java.nio.charset.Charset.forName("GBK"), "新版若藻模型/若藻.moc3")
+        assertEquals("新版若藻模型/若藻.moc3", firstEntryName(bytes))
+    }
+
+    /** UTF-8 命名的包（EFS 位置位）不能因为这条改动而变化——白毛宝宝那套就是这么导进来的。 */
+    @Test
+    fun utf8FlaggedEntriesStillDecodeAsUtf8() {
+        val bytes = zipWith(Charsets.UTF_8, "白毛宝宝.2048/texture_00.png")
+        assertEquals("白毛宝宝.2048/texture_00.png", firstEntryName(bytes))
+    }
 }

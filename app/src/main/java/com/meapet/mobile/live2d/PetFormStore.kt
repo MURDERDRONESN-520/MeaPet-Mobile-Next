@@ -36,6 +36,25 @@ class PetFormStore(private val context: Context) {
         /** 原画质：不按档位降采样，只受设备单张纹理硬上限约束。 */
         const val ORIGINAL_EDGE = 0
 
+        /**
+         * 条目名解码字符集。
+         *
+         * **不是笔误，是 GBK。** `ZipInputStream` 的规则是：条目的 general-purpose bit 11（EFS）置位时
+         * 一律按 UTF-8 解，未置位时用这里给的字符集。中文打包的模型 zip 常常是 **GBK 名 + EFS 未置位**
+         * （实测狐坂那个包：`flag=0x0000`，raw 名字节 `d0c2b0e6c8f4d4e5c4a3d0cd` 只有 GBK 能解成「新版若藻模型」）。
+         * 按默认 UTF-8 解会得到一串替换字符，于是**磁盘上的文件名是乱码的**，
+         * 而 model3.json 内部的 `"Moc": "若藻.moc3"` 是真 UTF-8 文本——两边对不上，
+         * 症状就是"缺少 moc3：若藻.moc3"：文件明明在包里，只是落地时名字被解坏了。
+         *
+         * 换成 GBK 之后：EFS 置位的包照旧走 UTF-8（不受影响），未置位的中文包终于能对上。
+         */
+        private val ENTRY_NAME_CHARSET: java.nio.charset.Charset =
+            runCatching { java.nio.charset.Charset.forName("GBK") }.getOrDefault(Charsets.UTF_8)
+
+        /** 唯一的 zip 打开口：条目名解码规则只允许这一处定义。 */
+        fun openZipStream(input: java.io.InputStream): java.util.zip.ZipInputStream =
+            java.util.zip.ZipInputStream(input, ENTRY_NAME_CHARSET)
+
         /** 目录内元信息文件名。 */
         const val META = "meta.json"
 
@@ -97,6 +116,45 @@ class PetFormStore(private val context: Context) {
          */
         fun estimatedVramForPixels(pixels: Long): Long =
             (pixels * BYTES_PER_PIXEL_WITH_MIP).toLong()
+
+        /**
+         * 一个 zip 里**一套自包含模型**的切分结果。
+         *
+         * 纯数据 + 纯函数，JVM 单测能直接跑：这一步不需要 org.json，也不需要文件系统，
+         * 而它恰恰是今天出错的地方（"恰好一个"这条约定把双版本包整个拒掉）。
+         */
+        data class ModelInZip(
+            /** 包内相对前缀（含尾斜杠）；"" = 就在包根。 */
+            val prefix: String,
+            /** 去掉前缀后的 model3 文件名（落地后统一改名成 mea.model3.json）。 */
+            val modelFileName: String,
+            /** 命名线索：model3 的父目录名；在包根时为空串。 */
+            val dirHint: String,
+            /** 子树里嵌着的**别人**的前缀，拷贝时要整支排除，否则父模型把子模型吞进来。 */
+            val excludedPrefixes: List<String>,
+        )
+
+        /**
+         * 从条目清单切出"每套模型一个子树"。
+         *
+         * 判据只有一条：一个 `*.model3.json` = 一套模型。
+         * 子树 = 它所在目录往下，**但**要剔掉里面嵌着的其他模型的目录。
+         * 排序按路径，保证同一份包每次导入产出的顺序一致。
+         */
+        fun modelsInZip(entries: List<String>): List<ModelInZip> {
+            val models = entries.filter { it.endsWith(".model3.json", ignoreCase = true) }.sorted()
+            val bases = models.map { it.substringBeforeLast('/', "") }
+            return models.mapIndexed { i, rel ->
+                val base = bases[i]
+                val excluded = bases.filter { it != base && it.startsWith("$base/") }.map { "$it/" }
+                ModelInZip(
+                    prefix = if (base.isEmpty()) "" else "$base/",
+                    modelFileName = rel.substringAfterLast('/'),
+                    dirHint = base.substringAfterLast('/', ""),
+                    excludedPrefixes = excluded,
+                )
+            }
+        }
 
         /** 正方纹理图集的便捷写法（Live2D 那边按张数 × 边²）。 */
         fun estimatedVramBytes(textureCount: Int, edge: Int): Long =
@@ -177,91 +235,118 @@ class PetFormStore(private val context: Context) {
     }
 
     /**
-     * 导入一个 Live2D 模型 zip。
+     * 导入一个 Live2D 模型 zip：**包里有几套就导成几套形象**。
      *
-     * 约定：包内必须**恰好一个** `*.model3.json`（允许外面套一层目录），
-     * 其余资源相对它；不存在"官方格式"以外的额外命名要求——VTS 那种带
-     * `待机动画/`、`按键/` 子目录的包照原样落地（动作由 Live2dModel 扫目录回收）。
+     * 判据从"恰好一个 `*.model3.json`"放宽成"每个 model3 各自一套"——
+     * 公益包/新旧双版本包（实测：狐坂那套 102MB 包里 `Wakamo_New/新版…` 与 `Wakamo_Old/旧版…`
+     * 各一套）撞的就是旧约定，当时直接抛"无法确定用哪个"。
+     * 不存在"官方格式"以外的额外命名要求——VTS 那种带 `待机动画/`、`按键/` 子目录的包照原样落地
+     * （动作由 Live2dModel 扫目录回收）。
+     *
+     * 原子性：任何一套失败就回滚本次已落地的全部目录，不留半套导入。
      */
-    suspend fun importLive2dZip(uri: Uri, requestedMaxEdge: Int): Result<ImportReport> =
+    suspend fun importLive2dZip(uri: Uri, requestedMaxEdge: Int): Result<List<ImportReport>> =
         withContext(Dispatchers.IO) {
-            val tmp = File(root(), ".tmp-${System.currentTimeMillis()}")
+            val stamp = System.currentTimeMillis()
+            val tmps = mutableListOf<File>()
+            val landed = mutableListOf<File>()
             try {
                 if (!root().exists() && !root().mkdirs()) throw IOException("建目录失败")
-                if (tmp.exists()) tmp.deleteRecursively()
-                if (!tmp.mkdirs()) throw IOException("建临时目录失败")
 
                 val entries = openEntries(uri)
-                val models = entries.filter { it.endsWith(".model3.json", ignoreCase = true) }
+                val models = modelsInZip(entries)
                 if (models.isEmpty()) throw IOException("包里没有 .model3.json，不是 Live2D 模型")
-                if (models.size > 1) throw IOException("包里有 ${models.size} 个 .model3.json，无法确定用哪个")
-                val modelRel = models.first()
-                val base = modelRel.substringBeforeLast('/', "")
-                val prefix = if (base.isEmpty()) "" else "$base/"
 
-                extract(uri, tmp, prefix)
-
-                val modelFile = File(tmp, modelRel.removePrefix(prefix))
-                if (!modelFile.isFile) throw IOException("解压后找不到 ${modelFile.name}")
-
-                val json = JSONObject(modelFile.readText())
-                val refs = json.optJSONObject("FileReferences")
-                    ?: throw IOException("model3.json 缺少 FileReferences")
-                val moc = refs.optString("Moc")
-                if (moc.isBlank() || !File(tmp, moc).isFile) throw IOException("缺少 moc3：$moc")
-
-                val textures = buildList {
-                    val arr = refs.optJSONArray("Textures") ?: return@buildList
-                    for (i in 0 until arr.length()) {
-                        val name = arr.optString(i)
-                        if (name.isNotBlank()) add(name)
-                    }
-                }.filter { File(tmp, it).isFile }
-                if (textures.isEmpty()) throw IOException("没有可用的纹理文件")
-
-                // Live2D 走 mipmap + 默认 REPEAT ⇒ 需要 2 的幂地板
-                val edge = effectiveEdge(
-                    requestedMaxEdge, textures.size, PetGlLimits.maxTextureSize, pow2Floor = true
-                )
-                downscaleTextures(tmp, textures, edge)
-
-                // 统一重命名：加载端只认 mea.model3.json（内部引用都是相对路径，改名安全）
-                if (modelFile.name != "mea.model3.json") {
-                    val renamed = File(tmp, "mea.model3.json")
-                    if (!modelFile.renameTo(renamed)) throw IOException("重命名 model3.json 失败")
+                val zipName = displayNameOf(uri)
+                val reports = models.mapIndexed { i, m ->
+                    val tmp = File(root(), ".tmp-$stamp-$i")
+                    if (tmp.exists()) tmp.deleteRecursively()
+                    if (!tmp.mkdirs()) throw IOException("建临时目录失败")
+                    tmps += tmp
+                    val id = if (models.size == 1) "live2d-$stamp" else "live2d-$stamp-$i"
+                    val report = importOneModel(
+                        uri, tmp, m, requestedMaxEdge, id, zipName, single = models.size == 1
+                    )
+                    val target = dirOf(id)
+                    if (!tmp.renameTo(target)) throw IOException("落地失败（目标已存在？）")
+                    landed += target
+                    report
                 }
-
-                val id = "live2d-${System.currentTimeMillis()}"
-                val name = modelFile.name.removeSuffix(".model3.json")
-                File(tmp, META).writeText(
-                    metaJson(
-                        name = name,
-                        type = "live2d",
-                        edge = edge,
-                        original = requestedMaxEdge == ORIGINAL_EDGE
-                    )
-                )
-
-                val target = dirOf(id)
-                if (!tmp.renameTo(target)) throw IOException("落地失败（目标已存在？）")
-
-                val bytes = target.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                Log.i(TAG, "导入 Live2D：$name → ${target.name}，纹理 ${textures.size} 张/单边 $edge，落地 ${bytes / 1024 / 1024}MB")
-                Result.success(
-                    ImportReport(
-                        id = id,
-                        displayName = name,
-                        textureEdge = edge,
-                        textureCount = textures.size,
-                        estimatedVramBytes = estimatedVramBytes(textures.size, edge),
-                    )
-                )
+                Result.success(reports)
             } catch (t: Throwable) {
                 Log.e(TAG, "导入失败", t)
-                runCatching { tmp.deleteRecursively() }
+                // 半套导入比整套失败更糟：列表里多出一套没有 meta 配套的目录，用户无从判断导进了什么
+                runCatching { landed.forEach { it.deleteRecursively() } }
+                runCatching { tmps.forEach { it.deleteRecursively() } }
                 Result.failure(t)
             }
         }
+
+    /** 一套模型：切子树 → 校验 → 按自己的张数推档 → 改名 → 写 meta → 交给调用方 rename 落地。 */
+    private suspend fun importOneModel(
+        uri: Uri,
+        tmp: File,
+        m: ModelInZip,
+        requestedMaxEdge: Int,
+        id: String,
+        zipName: String,
+        single: Boolean,
+    ): ImportReport {
+        extract(uri, tmp, m.prefix, m.excludedPrefixes)
+
+        val modelFile = File(tmp, m.modelFileName)
+        if (!modelFile.isFile) throw IOException("解压后找不到 ${m.modelFileName}")
+
+        val json = JSONObject(modelFile.readText())
+        val refs = json.optJSONObject("FileReferences")
+            ?: throw IOException("model3.json 缺少 FileReferences")
+        val moc = refs.optString("Moc")
+        if (moc.isBlank() || !File(tmp, moc).isFile) throw IOException("缺少 moc3：$moc")
+
+        val textures = buildList {
+            val arr = refs.optJSONArray("Textures") ?: return@buildList
+            for (i in 0 until arr.length()) {
+                val name = arr.optString(i)
+                if (name.isNotBlank()) add(name)
+            }
+        }.filter { File(tmp, it).isFile }
+        if (textures.isEmpty()) throw IOException("没有可用的纹理文件")
+
+        // Live2D 走 mipmap + 默认 REPEAT ⇒ 需要 2 的幂地板
+        val edge = effectiveEdge(
+            requestedMaxEdge, textures.size, PetGlLimits.maxTextureSize, pow2Floor = true
+        )
+        downscaleTextures(tmp, textures, edge)
+
+        // 统一重命名：加载端只认 mea.model3.json（内部引用都是相对路径，改名安全）
+        if (modelFile.name != "mea.model3.json") {
+            val renamed = File(tmp, "mea.model3.json")
+            if (!modelFile.renameTo(renamed)) throw IOException("重命名 model3.json 失败")
+        }
+
+        // 名字要能区分：单套沿用 model3 的文件名（与改判前逐字节一致）；
+        // 多套时文件名常常是没意义的 "mark"，父目录名才是"新版/旧版"这一层信息。
+        val stem = m.modelFileName.removeSuffix(".model3.json")
+        val name = if (single || m.dirHint.isBlank()) stem.ifBlank { zipName } else m.dirHint
+        File(tmp, META).writeText(
+            metaJson(
+                name = name,
+                type = "live2d",
+                edge = edge,
+                original = requestedMaxEdge == ORIGINAL_EDGE
+            )
+        )
+
+        val bytes = tmp.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        Log.i(TAG, "导入 Live2D：$name → $id，纹理 ${textures.size} 张/单边 $edge，落地 ${bytes / 1024 / 1024}MB")
+        return ImportReport(
+            id = id,
+            displayName = name,
+            textureEdge = edge,
+            textureCount = textures.size,
+            estimatedVramBytes = estimatedVramBytes(textures.size, edge),
+        )
+    }
 
     /**
      * 导入一张静态立绘（PNG）。
@@ -365,7 +450,7 @@ class PetFormStore(private val context: Context) {
     private fun openEntries(uri: Uri): List<String> {
         val stream = context.contentResolver.openInputStream(uri)
             ?: throw IOException("读不到所选文件")
-        return ZipInputStream(stream).use { zis ->
+        return openZipStream(stream).use { zis ->
             buildList {
                 while (true) {
                     val e = zis.nextEntry ?: break
@@ -385,17 +470,19 @@ class PetFormStore(private val context: Context) {
         return name
     }
 
-    private fun extract(uri: Uri, outDir: File, prefix: String) {
+    private fun extract(uri: Uri, outDir: File, prefix: String, excludedPrefixes: List<String> = emptyList()) {
         val outRoot = outDir.canonicalFile
         val stream = context.contentResolver.openInputStream(uri)
             ?: throw IOException("读不到所选文件")
-        ZipInputStream(stream).use { zis ->
+        openZipStream(stream).use { zis ->
             val buf = ByteArray(64 * 1024)
             while (true) {
                 val e = zis.nextEntry ?: break
                 if (e.isDirectory) { zis.closeEntry(); continue }
                 val name = sanitizeEntry(e.name)
                 if (!name.startsWith(prefix)) { zis.closeEntry(); continue }
+                // 子树里嵌着别人的模型目录 ⇒ 整支跳过（那套会由它自己的 model3 单独导成一个形象）
+                if (excludedPrefixes.any { name.startsWith(it) }) { zis.closeEntry(); continue }
                 val rel = name.removePrefix(prefix)
                 if (rel.isEmpty()) { zis.closeEntry(); continue }
                 val target = File(outDir, rel)

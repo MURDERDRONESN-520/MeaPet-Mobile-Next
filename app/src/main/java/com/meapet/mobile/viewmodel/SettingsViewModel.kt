@@ -563,7 +563,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     /**
      * 导入一个 Live2D 模型 zip：解压 → 按当前画质档降采样纹理 → 落地。
-     * 成功即切过去（用户随时可换回内置或其它已导入形象）。
+     * 包里几套就导成几套（用户 2026-11-04 裁 A），**默认切到第一套**，其余进列表随时可切。
      */
     fun importPetLive2d(uri: android.net.Uri) {
         if (_state.value.petImportBusy) return
@@ -571,16 +571,26 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
             val edge = settingsManager.getPetTextureMaxEdge()
             val result = petFormStore.importLive2dZip(uri, edge)
-            result.onSuccess { report ->
-                val form = "live2d:${report.id}"
+            result.onSuccess { reports ->
+                val first = reports.first()
+                val form = "live2d:${first.id}"
                 settingsManager.setPetForm(form)
                 com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                val names = reports.joinToString("、") { "「${it.displayName}」" }
+                val detail = if (reports.size == 1) {
+                    "纹理 ${first.textureCount} 张、单边 ${first.textureEdge}px，" +
+                        "解码后约占 ${first.estimatedVramBytes / 1024 / 1024} MB"
+                } else {
+                    // 每套自己的张数与边长不同（实测同一包里有 8192×2 与 4096×2 两套），不能合并成一个数
+                    reports.joinToString("；") {
+                        "${it.displayName} ${it.textureCount}张×${it.textureEdge}px≈${it.estimatedVramBytes / 1024 / 1024}MB"
+                    }
+                }
                 _state.update {
                     it.copy(
                         petImportBusy = false,
                         petForms = petFormStore.installed(),
-                        petImportMessage = "已导入「${report.displayName}」：纹理 ${report.textureCount} 张、" +
-                            "单边 ${report.textureEdge}px，解码后约占 ${report.estimatedVramBytes / 1024 / 1024} MB",
+                        petImportMessage = "已导入 ${reports.size} 套形象：$names。$detail",
                     )
                 }
             }.onFailure { e ->
