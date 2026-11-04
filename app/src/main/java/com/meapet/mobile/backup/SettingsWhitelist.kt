@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -18,10 +19,19 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * 设置类导出的**字段级白名单**（G4 封版，人工裁决 2026-10-20 02:45「开发者选项不计入导出」）。
  *
- * 只列纯用户配置 20 键；以下归属**永不入包**（清单=敏感边界的实际载体，改动须人再点名）：
+ * 只列纯用户配置 22 键；以下归属**永不入包**（清单=敏感边界的实际载体，改动须人再点名）：
  * - 敏感：`api_key`、两条取诗隐私确认态
  * - 设备绑定/运行态：`developer_mode_enabled`、`first_launch`、`exchange_count`（计数器）、`wallpaper_path`（壁纸类自行重定位）
  * - 开发者选项：`click_poetry_probability`、`click_poetry_search_probability`
+ *
+ * 2026-11-04 由 20 键扩到 22 键（人工裁「建议进备份」）：新增 `pet_offset_x`、`pet_offset_y`。
+ * 这两个是**屏幕比例**而不是像素，换机与不同分辨率下仍然成立，所以进包是自愈的；
+ * 不进的话换机恢复后形象会回到默认位置，正好把「摆位」这一功能白做。
+ * 同一条理由不适用于 `pet_texture_max_edge`——那是**这台机器**扛不扛得住的档位，
+ * 带过去只会在新设备上加载失败，所以它继续留在包外（重新导入时按新设备重推）。
+ *
+ * 加键的代价如实记着：`decodeTo` 对非白名单键**整包拒绝**，所以这个版本导出的包
+ * 拿到旧版本上导入会失败。方向反过来（旧包进新代码）没事，因为编码侧本来就允许缺键。
  */
 object SettingsWhitelist {
 
@@ -38,6 +48,10 @@ object SettingsWhitelist {
         "temperature", "chat_bubble_alpha", "wallpaper_blur", "tts_length_scale",
     ).map(::doublePreferencesKey)
 
+    private val FLOAT_KEYS = listOf(
+        "pet_offset_x", "pet_offset_y",
+    ).map(::floatPreferencesKey)
+
     private val BOOL_KEYS = listOf(
         "enable_memory", "enable_auto_summary", "enable_dynamic_color",
         "enable_auto_update_check", "enable_click_poetry", "enable_click_poetry_search",
@@ -48,17 +62,19 @@ object SettingsWhitelist {
         data object Str : Kind
         data object Int : Kind
         data object Dbl : Kind
+        data object Flt : Kind
         data object Bool : Kind
     }
 
     private val TYPED: List<Pair<Preferences.Key<*>, Kind>> =
         STRING_KEYS.map { it to Kind.Str } + INT_KEYS.map { it to Kind.Int } +
-            DOUBLE_KEYS.map { it to Kind.Dbl } + BOOL_KEYS.map { it to Kind.Bool }
+            DOUBLE_KEYS.map { it to Kind.Dbl } + FLOAT_KEYS.map { it to Kind.Flt } +
+            BOOL_KEYS.map { it to Kind.Bool }
 
     private val ALL: List<Preferences.Key<*>> = TYPED.map { it.first }
 
-    /** 防漂移哨兵：封版清单=20 键。键集变动必须同步改这个数（即再过一次 G4）。 */
-    const val KEY_COUNT = 20
+    /** 防漂移哨兵：封版清单=22 键。键集变动必须同步改这个数（即再过一次 G4）。 */
+    const val KEY_COUNT = 22
 
     private val json = Json { prettyPrint = false }
 
@@ -78,6 +94,7 @@ object SettingsWhitelist {
                 Kind.Str -> JsonPrimitive(value as String)
                 Kind.Int -> JsonPrimitive(value as Int)
                 Kind.Dbl -> JsonPrimitive(value as Double)
+                Kind.Flt -> JsonPrimitive(value as Number)
                 Kind.Bool -> JsonPrimitive(value as Boolean)
             }
         }
@@ -98,6 +115,9 @@ object SettingsWhitelist {
                 Kind.Str -> primitive.content
                 Kind.Int -> primitive.int
                 Kind.Dbl -> primitive.double
+                // Float 走文本再回 Float，不走 primitive.double：后者是 Double，
+                // 0.1f 这类值会先被展成 0.10000000149011612 再收窄，来回一趟未必落回原值。
+                Kind.Flt -> primitive.content.toFloat()
                 Kind.Bool -> primitive.boolean
             }
             out[key] = value

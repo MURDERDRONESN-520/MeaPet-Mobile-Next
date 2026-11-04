@@ -3,6 +3,7 @@ package com.meapet.mobile.backup
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -28,6 +29,9 @@ class SettingsWhitelistTest {
         this[doublePreferencesKey("chat_bubble_alpha")] = 0.85
         this[doublePreferencesKey("wallpaper_blur")] = 0.3
         this[doublePreferencesKey("tts_length_scale")] = 1.25
+        // 摆位偏移（2026-11-04 进白名单）。0.1f 是刻意挑的：它是最容易在 Double 上回不来的一类值
+        this[floatPreferencesKey("pet_offset_x")] = 0.1f
+        this[floatPreferencesKey("pet_offset_y")] = -0.62f
         this[booleanPreferencesKey("enable_memory")] = true
         this[booleanPreferencesKey("enable_auto_summary")] = false
         this[booleanPreferencesKey("enable_dynamic_color")] = true
@@ -48,7 +52,7 @@ class SettingsWhitelistTest {
     }
 
     @Test
-    fun whitelist_isExactly20Keys() {
+    fun whitelist_matchesTheKeyCountSentinel() {
         assertEquals(SettingsWhitelist.KEY_COUNT, SettingsWhitelist.keys().size)
         assertEquals(
             SettingsWhitelist.KEY_COUNT.toLong(),
@@ -92,5 +96,23 @@ class SettingsWhitelistTest {
         } catch (expected: ManifestRejectException) {
             assertTrue(expected.message!!.contains("api_key"))
         }
+    }
+
+    /**
+     * Float 必须**逐位**回来。
+     *
+     * 走 `primitive.double` 再 `toFloat()` 的那版实现，0.1f 会先被展成
+     * 0.10000000149011612 再收窄——不保证落回原值。偏移是每帧累加的量，
+     * 一次导入丢一点虽然看不出来，但那是把"导出→导入=同一份设置"这条等式改成近似。
+     */
+    @Test
+    fun floatKeysRoundTripBitForBit() {
+        val text = SettingsWhitelist.encodeFrom(snapshot())
+        val back = SettingsWhitelist.decodeTo(text)
+        val x = back[floatPreferencesKey("pet_offset_x")]
+        val y = back[floatPreferencesKey("pet_offset_y")]
+        assertEquals(0.1f, x!!, 0f)
+        assertEquals(-0.62f, y!!, 0f)
+        assertTrue("必须逐位相等，不是近似", x == 0.1f && y == -0.62f)
     }
 }
