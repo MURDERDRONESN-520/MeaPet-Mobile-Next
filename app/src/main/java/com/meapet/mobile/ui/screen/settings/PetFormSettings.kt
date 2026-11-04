@@ -35,12 +35,18 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  */
 @Composable
 internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel) {
-    val pickZip = rememberLauncherForActivityResult(
+    // 两个导入入口合并成一个（用户 2026-11-04）：选文件那一步本来就该由系统挑，
+    // 而不是先让用户替系统回答"这是图片还是模型包"——答错的代价是一次失败导入。
+    // 分派只看扩展名：猜错的代价是各自那句明确报错（zip 走图片解码会说"不是能解码的图片"，
+    // 图片走模型包会说"包里没有 .model3.json"），不会静默导成别的东西。
+    val pickForm = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { viewModel.importPetLive2d(it) } }
-    val pickImage = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { viewModel.importPetPng(it) } }
+    ) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        val name = uri.lastPathSegment.orEmpty()
+        if (name.endsWith(".zip", ignoreCase = true)) viewModel.importPetLive2d(uri)
+        else viewModel.importPetPng(uri)
+    }
 
     Text(
         "形象：内置 Live2D 或你导入的模型。导入的模型只在本机使用，不会上传。",
@@ -70,26 +76,19 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     }
 
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = { pickImage.launch(arrayOf("image/*")) },
-            enabled = !state.petImportBusy,
-            modifier = Modifier.weight(1f)
-        ) { Text("导入图片（PNG）") }
-        Spacer(Modifier.size(8.dp))
-        OutlinedButton(
-            onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) },
-            enabled = !state.petImportBusy,
-            modifier = Modifier.weight(1f)
-        ) { Text(if (state.petImportBusy) "导入中…" else "导入模型（zip）") }
-    }
+    OutlinedButton(
+        onClick = { pickForm.launch(arrayOf("image/*", "application/zip", "application/octet-stream")) },
+        enabled = !state.petImportBusy,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text(if (state.petImportBusy) "导入中…" else "导入形象（PNG 立绘或 Live2D 模型 zip）") }
 
     // 复位放在设置页、不放在调位态里：调位态只有 ❎（用户 2026-11-02 定的形态），
     // 而形象一旦被拖出可视区，屏幕上就没有任何把手了——这条是不依赖形象的退路。
     Spacer(Modifier.height(4.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { viewModel.resetPetPlacement() }) { Text("复位位置与大小") }
-    }
+    OutlinedButton(
+        onClick = { viewModel.resetPetPlacement() },
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("复位位置与大小") }
     if (state.petImportBusy) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
