@@ -89,12 +89,6 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     Spacer(Modifier.height(4.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { viewModel.resetPetPlacement() }) { Text("复位位置与大小") }
-        Text(
-            "把位置与大小退回默认，并连持久化一起清掉（只改显示不改存储等于没复位）。位置与大小都是全局一份，所有形象共用。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp)
-        )
     }
     if (state.petImportBusy) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -127,14 +121,6 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     // ── 画质档（默认保守，双向可改）──
     Spacer(Modifier.height(12.dp))
     SectionTitle("纹理画质档")
-    Text(
-        "导入时把纹理等比缩到这个单边上限。选「原画质」则不降，只被这台机器的单张纹理上限夹住" +
-            "——超过那个尺寸不是变糊而是直接上传失败，属于格式问题不是画质问题。" +
-            "档位在导入那一刻生效，而且会原地覆盖纹理文件：**换档要重新导入一次才见效**。",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 4.dp)
-    )
     Column(Modifier.selectableGroup()) {
         listOf(
             PetFormStore.ORIGINAL_EDGE to "原画质（不降，显存代价最大）",

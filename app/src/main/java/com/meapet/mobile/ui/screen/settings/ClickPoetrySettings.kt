@@ -46,8 +46,6 @@ internal fun ClickPoetrySection(
 
     SettingsSwitchRow(
         label = "单击悬浮桌宠取一句诗",
-        description = "轻触悬浮窗桌宠 → 从一言(hitokoto.cn)诗词类目随机取一句，以气泡展示；" +
-            "朗读遵循悬浮窗语音开关",
         checked = state.clickPoetryEnabled,
         darkTheme = darkTheme,
         onCheckedChange = { enabled ->
@@ -84,9 +82,6 @@ internal fun ClickPoetrySearchSection(
 
     SettingsSwitchRow(
         label = "检索线（按关键词检索网页）",
-        description = "开启后单击从关键词表里随机抽一个词做 Tavily 网页检索，取回的资料片段交给对话模型" +
-            "总结成不超过 60 字的一句进气泡——关键词不限于诗题，任意你感兴趣的词都可以；" +
-            "任一环失败时交还分区语音并报错，不静默换随机线、也不直接念检索原文",
         checked = state.clickPoetrySearchEnabled,
         darkTheme = darkTheme,
         onCheckedChange = { enabled ->

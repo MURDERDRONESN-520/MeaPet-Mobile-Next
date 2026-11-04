@@ -38,11 +38,6 @@ internal fun AtRestSecuritySection(viewModel: AtRestSecurityViewModel, darkTheme
 
     Column(Modifier.fillMaxWidth()) {
         SectionTitle("本机数据常驻加密")
-        Body(
-            "开启后，聊天、记忆与 API Key 在本机磁盘上以硬件绑定的密钥落密文（密钥不出芯片，不额外记口令）。" +
-                "范围之外：壁纸、其余设置项、导出包内的内容——导出件仍是明文 JSON 加 zip 口令。"
-        )
-
         SettingsSwitchRow(
             label = "常驻加密",
             description = when {

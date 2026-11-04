@@ -226,7 +226,9 @@ internal fun SectionTitle(title: String) {
 @Composable
 internal fun SettingsSwitchRow(
     label: String,
-    description: String,
+    /** 说明行。默认空 = 不画——设置页只放"这格是什么 + 打开会发生什么"，
+     *  长解释归新手引导（用户 2026-11-04 逐条点名五处后定下的形状）。 */
+    description: String = "",
     checked: Boolean,
     darkTheme: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -245,12 +247,14 @@ internal fun SettingsSwitchRow(
                 color = if (enabled) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
             )
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-            )
+            if (description.isNotBlank()) {
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                )
+            }
         }
         Switch(
             checked = checked,
