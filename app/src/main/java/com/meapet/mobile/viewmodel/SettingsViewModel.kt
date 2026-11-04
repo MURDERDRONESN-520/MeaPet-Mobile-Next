@@ -812,6 +812,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /** 开发者选项：把打开次数清 0（下一次打开算第一次，走"自动播"那一支）。 */
+    fun resetOnboardingOpenCount() {
+        viewModelScope.launch { settingsManager.resetOnboardingOpenCount() }
+    }
+
     /** 更新背景壁纸模糊强度（0~1，0 = 不模糊）。 */
     fun updateWallpaperBlur(blur: Double) {
         viewModelScope.launch { settingsManager.setWallpaperBlur(blur) }

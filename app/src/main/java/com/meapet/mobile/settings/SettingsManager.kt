@@ -889,6 +889,16 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_STAGE] = stage }
     }
 
+    /**
+     * 打开次数清 0（开发者选项用）。
+     *
+     * 只清次数，**不动 `onboarding_stage`**：走完过引导的人光清次数不会重播
+     * （要不要连 stage 一起清是另一格，等裁）。
+     */
+    suspend fun resetOnboardingOpenCount() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_OPEN_COUNT] = 0 }
+    }
+
     /** 打开次数 +1，返回累计值。 */
     suspend fun incrementOnboardingOpenCount(): Int {
         var next = 0

@@ -117,6 +117,8 @@ enum class TourStep {
     VOICE_OVERLAY_SWITCH,
     /** 语音页：语速滑杆。 */
     VOICE_SPEED,
+    /** 语音页：单击取诗 + 检索线两张卡。 */
+    VOICE_POETRY,
 
     /** 识屏页：总开关。 */
     SCREEN_MASTER,
@@ -137,6 +139,8 @@ enum class TourStep {
     CHAT_MEMORY,
     /** 外观页：AppearanceSection 卡。 */
     APPEARANCE_MAIN,
+    /** 外观页：形象卡（内置/导入、画质档、位置大小入口）。 */
+    APPEARANCE_PETFORM,
     /** 数据与备份页：常驻加密卡。 */
     DATA_SECURITY,
     /** 数据与备份页：导出/导入卡。 */
@@ -234,6 +238,10 @@ object OnboardingTour {
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_MAIN,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_DATA, TourStep.DATA_SECURITY, TourStep.DATA_BACKUP,
+            // 追加在段末而不是插在中间：插在链中间会让"上次走到段4 半路"的人回来时跳过一步。
+            // 代价是段4 尾部要再进一次语音页与外观页——链里本来就有三次 BACK_TO_ROOT，同形。
+            TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE, TourStep.VOICE_POETRY,
+            TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_PETFORM,
             TourStep.STAGE_END,
         )
     }
@@ -450,6 +458,8 @@ object TourCopy {
         TourStep.CHAT_PROMPT -> "它怎么说话：System Prompt"
         TourStep.CHAT_MEMORY -> "它记得多少"
         TourStep.APPEARANCE_MAIN -> "它的样子"
+        TourStep.APPEARANCE_PETFORM -> "换成你自己的形象"
+        TourStep.VOICE_POETRY -> "轻触换一句话"
         TourStep.DATA_SECURITY -> "落在手机里的数据"
         TourStep.DATA_BACKUP -> "搬家与备份"
         TourStep.STAGE_END -> "这一段先到这儿"
@@ -535,6 +545,16 @@ object TourCopy {
         TourStep.CHAT_PROMPT -> "这一段写的是「它是谁、该怎么说话」。改这里就能换人设、换语气，也会一并影响到桌宠气泡。"
         TourStep.CHAT_MEMORY -> "记忆决定它记不记得之前聊过什么。开了会占一点上下文，关掉它就只看得见最近几轮。"
         TourStep.APPEARANCE_MAIN -> "主题（浅色/深色/跟随系统）、配色预设、背景壁纸，还有气泡透明度。桌宠本体和界面配色都在这节。"
+        TourStep.APPEARANCE_PETFORM ->
+            "形象可以换成你自己的：导入一张 PNG 立绘，或导入一个 Live2D 模型 zip——一个包里几套就导几套。" +
+                "画质档在导入那一刻定，换档要重新导入一次才见效。选「原画质」不降采样，" +
+                "显存扛不住时会加载失败：那时退回内置渲染、这里出一行字说清是谁顶了谁，你选的项不会被改。" +
+                "位置和大小不在这一页——在聊天页右上角三点菜单里的「位置大小」，单指拖动、双指捏合。"
+        TourStep.VOICE_POETRY ->
+            "这两格是「轻触桌宠换一句话」。随机线从一言的诗词类目取一句、以气泡展示，念不念由上面的悬浮窗语音开关决定；" +
+                "检索线是按你填的关键词去网页检索、把资料交给对话模型总结成一句——" +
+                "这条会把关键词和检索结果发到你配置的 API 地址，也就是出网，不想出网就别开它。" +
+                "任一环失败它会报错并交还分区语音，不会静默换回另一条线。"
         TourStep.DATA_SECURITY -> "常驻加密：聊天、记忆与 API Key 以硬件绑定的密钥落密文（密钥不出芯片，也不额外记口令）。" +
             "壁纸、其余设置项和导出包不在这范围里——导出件仍是明文 JSON 加 zip 口令。" +
             "开着更稳，代价是读写会慢一点，要不要开由你定。"

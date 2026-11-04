@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,7 +116,7 @@ internal fun DeveloperSection(
             Text("显示触摸 T 字", style = MaterialTheme.typography.bodyLarge)
             Text(
                 "把主界面的命中框与分区线画出来：红框 = 点得到才算点到的区域，" +
-                    "绿线 = 上半身的分界与左右下半的分界，交点可摆位。" +
+                    "绿线 = 上半身的分界与左右下半的分界，交点恒为矩形中心（随形象一起走，不可单独摆）。" +
                     "画的就是判定用的那一份几何，所以框和角色对不上就是真对不上。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -124,6 +125,30 @@ internal fun DeveloperSection(
         Switch(
             checked = state.showTapZones,
             onCheckedChange = { viewModel.updateShowTapZones(it) }
+        )
+    }
+
+    Spacer(Modifier.height(16.dp))
+    SectionTitle("新手引导")
+    var openCountReset by remember { mutableStateOf(false) }
+    Text(
+        "引导按「第几次打开」分流：第 1 次自动从头播，第 2 次起先全屏问要不要继续。" +
+            "清成 0 之后下一次打开就按第一次走，不用重装。" +
+            "只清次数、不动进度段——已经走完过整段的人光清次数不会重播；" +
+            "本次会话也不受影响（次数在进程启动时就定了），要重启才见效。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(onClick = { viewModel.resetOnboardingOpenCount(); openCountReset = true }) {
+        Text("重置打开次数为 0")
+    }
+    if (openCountReset) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "已置 0（当前进度段没动）。重启应用后按第一次打开走。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary
         )
     }
 }

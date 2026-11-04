@@ -272,13 +272,18 @@ internal fun SettingsScreen(
                         TourHole(TourStep.APPEARANCE_MAIN) {
                             SettingsCard { AppearanceSection(state, settingsViewModel, darkTheme) }
                         }
-                        SettingsCard { PetFormSection(state, settingsViewModel) }
+                        TourHole(TourStep.APPEARANCE_PETFORM) {
+                            SettingsCard { PetFormSection(state, settingsViewModel) }
+                        }
                     }
 
                     SettingsPage.VOICE -> {
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
-                        SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
-                        SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
+                        // 取诗两张卡一起框：引导讲的就是"这两格是一件事的两条线"
+                        TourHole(TourStep.VOICE_POETRY) {
+                            SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
+                            SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
+                        }
                     }
 
                     SettingsPage.DATA -> {

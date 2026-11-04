@@ -81,6 +81,11 @@ class OnboardingTourTest {
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY,
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_MAIN,
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_DATA, TourStep.DATA_SECURITY, TourStep.DATA_BACKUP,
+                // 追加在段末（用户 2026-11-04 定的规则：不跳出、一次性走完的追加即可）：
+                // 插在链中间会让上次走到段4 半路的人回来时跳过一步。
+                // 代价是语音页与外观页各要再进一次——链里本来就有三次 BACK_TO_ROOT，同形。
+                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE, TourStep.VOICE_POETRY,
+                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_PETFORM,
                 TourStep.STAGE_END,
             ),
             walkToEnd(),
@@ -93,7 +98,7 @@ class OnboardingTourTest {
         OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
         assertEquals("续播从链首起步", TourStep.SCREEN_MASTER, OnboardingTour.step)
         assertEquals(1, OnboardingTour.stepIndex)
-        assertEquals(18, OnboardingTour.stepTotal)
+        assertEquals(24, OnboardingTour.stepTotal)
         repeat(6) { OnboardingTour.advance() }
         assertEquals(TourStep.BACK_TO_ROOT, OnboardingTour.step)
         assertEquals(7, OnboardingTour.stepIndex)
@@ -104,7 +109,11 @@ class OnboardingTourTest {
         assertEquals("倒数第二步才换成「知道了」", false, OnboardingTour.leadsToStageEnd())
         repeat(6) { OnboardingTour.advance() }
         assertEquals(TourStep.DATA_BACKUP, OnboardingTour.step)
-        assertTrue(OnboardingTour.leadsToStageEnd())
+        // 段末追加的两节把"倒数第二步"往后推了——DATA_BACKUP 现在不再是收尾前一步
+        assertEquals("链尾追加后这里不该再是倒数第二步", false, OnboardingTour.leadsToStageEnd())
+        repeat(6) { OnboardingTour.advance() }
+        assertEquals(TourStep.APPEARANCE_PETFORM, OnboardingTour.step)
+        assertTrue("新链尾才是倒数第二步", OnboardingTour.leadsToStageEnd())
     }
 
     @Test
