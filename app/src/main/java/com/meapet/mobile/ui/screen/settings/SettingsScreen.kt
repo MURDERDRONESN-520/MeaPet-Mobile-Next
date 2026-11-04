@@ -77,7 +77,7 @@ internal enum class SettingsPage(val title: String) {
     SCREEN_RECOGNITION_BLACKLIST("黑名单"),
     DATA("数据与备份"),
     ABOUT("关于"),
-    POLICY("隐私政策"),
+    POLICY("隐私策略"),
     DEVELOPER("开发者选项"),
 }
 
@@ -387,7 +387,7 @@ private fun RootPage(
             SettingsEntry(
                 page = SettingsPage.ABOUT,
                 iconRes = R.drawable.ic_settings_about,
-                summary = if (state.appVersion.isBlank()) "版本信息、隐私政策"
+                summary = if (state.appVersion.isBlank()) "版本信息、隐私策略"
                           else "版本 ${state.appVersion}"
             )
         )

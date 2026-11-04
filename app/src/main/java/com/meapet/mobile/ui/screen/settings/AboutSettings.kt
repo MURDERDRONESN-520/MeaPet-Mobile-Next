@@ -180,7 +180,7 @@ internal fun PrivacySection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "查看隐私政策",
+                text = "查看隐私策略",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)

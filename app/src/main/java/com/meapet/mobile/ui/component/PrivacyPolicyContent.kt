@@ -56,7 +56,7 @@ private fun PrivacyPolicyWithoutSdk() {
 
     PrivacySection("一、概述") {
         Text(
-            "本隐私政策由 ${AppInfo.devName}（下称「开发者」）制定并生效，适用于 MeaPet（梅尔桌宠）应用。本应用未包含任何统计 SDK，不采集任何使用数据。本隐私政策说明应用的数据处理情况与你的权利。",
+            "本隐私策略由 ${AppInfo.devName}（下称「开发者」）制定并生效，适用于 MeaPet（梅尔桌宠）应用。本应用未包含任何统计 SDK，不采集任何使用数据。本隐私策略说明应用的数据处理情况与你的权利。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -75,7 +75,7 @@ private fun PrivacyPolicyWithoutSdk() {
 
     PrivacySection("五、联系我们") {
         Text(
-            "本隐私政策主体为 ${AppInfo.devName}。如有任何关于隐私与数据处理的疑问，可通过 GitHub 仓库（${AppInfo.gitRepoUrl}）Issues 联系开发者。",
+            "本隐私策略主体为 ${AppInfo.devName}。如有任何关于隐私与数据处理的疑问，可通过 GitHub 仓库（${AppInfo.gitRepoUrl}）Issues 联系开发者。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
