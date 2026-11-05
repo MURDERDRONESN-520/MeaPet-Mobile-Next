@@ -14,9 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-<!-- 下一轮。本轮内容已随 2026-11-05 定版到 [1.8.0]。 -->
+<!-- 下一轮。1.8.0 的内容已定版；本轮之后的改动往这里写，出包时再开新节。 -->
 
-## [1.8.0] - 2026-11-05
+## [1.8.0] - 2026-11-06
 
 ### Added
 
