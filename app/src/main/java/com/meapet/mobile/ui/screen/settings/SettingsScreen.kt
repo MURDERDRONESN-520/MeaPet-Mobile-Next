@@ -279,10 +279,14 @@ internal fun SettingsScreen(
 
                     SettingsPage.VOICE -> {
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
-                        // 取诗两张卡一起框：引导讲的就是"这两格是一件事的两条线"
+                        // 取诗两张卡一起框：引导讲的就是"这两格是一件事的两条线"。
+                        // 必须套 Column——TourHole 内部是 Box，Box 会把两个子节点叠在同一处画，
+                        // 于是「任意关键词」压在「古诗词」上、两行标签互相穿字（2026-11-05 真机截屏所见）。
                         TourHole(TourStep.VOICE_POETRY) {
-                            SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
-                            SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
+                            Column {
+                                SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
+                                SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
+                            }
                         }
                     }
 

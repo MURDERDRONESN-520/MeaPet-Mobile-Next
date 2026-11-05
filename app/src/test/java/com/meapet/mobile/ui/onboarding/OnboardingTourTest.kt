@@ -233,8 +233,10 @@ class OnboardingTourTest {
     fun stageFiveCoversTheChatPageMenu() {
         OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
         assertEquals(
+            // 链首没有 MENU_BUTTON：菜单是 Popup（独立窗口、画在引导遮罩之上），
+            // 一打开就把讲解卡盖住——这一段不需要人动手，所以不要求点开它
             listOf(
-                TourStep.MENU_BUTTON, TourStep.MENU_PLACEMENT, TourStep.MENU_OTHERS, TourStep.STAGE_END,
+                TourStep.MENU_PLACEMENT, TourStep.MENU_OTHERS, TourStep.STAGE_END,
             ),
             walkToEnd(),
         )
@@ -242,7 +244,7 @@ class OnboardingTourTest {
 
         // 没登记菜单按钮坐标时，这两步取不到自己的洞——它们借的是 MENU_BUTTON
         OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
-        assertEquals(TourStep.MENU_BUTTON, OnboardingTour.step)
+        assertEquals(TourStep.MENU_PLACEMENT, OnboardingTour.step)
         assertTrue("讲解步不该吞掉「下一步」", TourCopy.modeOf(TourStep.MENU_PLACEMENT, TOUR_STAGE_ALL_DONE) == TourMode.TEACH)
         assertTrue(
             "正文要说到复位退路，否则用户拖出屏幕后不知道去哪找回",
