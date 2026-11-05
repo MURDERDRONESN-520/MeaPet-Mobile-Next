@@ -41,15 +41,15 @@ Android 上的 Live2D AI 桌宠：在主页与系统悬浮窗里渲染 Live2D �
 
 #### 方式一：下载发行版（推荐）
 
-从 [Releases](https://github.com/llz121517/mea-pet-mobile/releases) 页面下载最新的 APK 直接安装，无需自行编译。
+从 [Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 页面下载最新的 APK 直接安装，无需自行编译。
 
 #### 方式二：手动编译
 
 **1. 克隆仓库**
 
 ```bash
-git clone https://github.com/llz121517/mea-pet-mobile.git
-cd mea-pet-mobile
+git clone https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr.git
+cd mea-pet-mobile-fork-fo-pr
 ```
 
 **2. 下载 Live2D Cubism Core**
@@ -161,7 +161,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 | **悬浮窗语音** | 悬浮窗回复朗读 |
 | **语速** | 滑杆调节朗读速度 0.5x–2.0x（半速 / 原速 / 双倍速） |
 
-**资源包获取**：从 [Releases · tts-resource-pack](https://github.com/llz121517/mea-pet-mobile/releases/tag/tts-resource-pack) 下载 `TTS-Resource-Pack.zip` 到手机后选择导入。
+**资源包获取**：从本版发布线的 [Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 里取 `TTS-Resource-Pack.zip`（历史上挂在 `tts-resource-pack` 这个 tag 下），下载到手机后在应用内选择导入。
 
 资源包 zip 约定格式（平铺、无目录）：
 
@@ -217,10 +217,10 @@ Live2D Cubism  ·  Jetpack Compose  ·  Ktor  ·  Markwon  ·  Coroutines  ·  G
 
 ## 贡献
 
-感谢所有为 MeaPet 做出贡献的开发者，名单见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。欢迎通过 [Issues](https://github.com/llz121517/mea-pet-mobile/issues) 或 [Pull Request](https://github.com/llz121517/mea-pet-mobile/pulls) 参与贡献。
+感谢所有为 MeaPet 做出贡献的开发者，名单见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。欢迎通过 [Issues](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/issues) 或 [Pull Request](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/pulls) 参与贡献。
 
 ## 许可证
 
-本项目基于 [MIT](LICENSE) 许可证开源。
+本项目基于 [MIT](LICENSE) 许可证开源。版权按贡献分段持有：原版代码归 llz121517，本社区版发布线上的修改与新增归 FlexiAtom，两行版权声明都保留在 `LICENSE` 里（MIT 要求原版权声明随副本一起分发，所以是追加而不是替换）。
 
 本项目包含 Live2D 等第三方组件，其许可证条款详见 [NOTICE.md](NOTICE.md)。使用 Live2D Cubism Core 需要单独下载并接受 Live2D 专有软件许可协议。应用内 Live2D 角色模型来源见上文「Live2D 模型来源」。
