@@ -98,7 +98,7 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
     Spacer(Modifier.height(3.dp))
     LinkItem("Live2D 模型来源", LIVE2D_MODEL_SOURCE_URL, uriHandler, linkStyle)
     Spacer(Modifier.height(3.dp))
-    LinkItem("GitHub 仓库", AppInfo.gitRepoUrl, uriHandler, linkStyle)
+    LinkItem("代码仓库", AppInfo.gitRepoUrl, uriHandler, linkStyle)
     Spacer(Modifier.height(3.dp))
     LinkItem("交流 QQ 群", AppInfo.qqGroupUrl, uriHandler, linkStyle)
 

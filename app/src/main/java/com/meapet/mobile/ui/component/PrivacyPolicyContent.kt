@@ -75,7 +75,7 @@ private fun PrivacyPolicyWithoutSdk() {
 
     PrivacySection("五、联系我们") {
         Text(
-            "本隐私策略主体为 ${AppInfo.devName}。如有任何关于隐私与数据处理的疑问，可通过 GitHub 仓库（${AppInfo.gitRepoUrl}）Issues 联系开发者。",
+            "本隐私策略主体为 ${AppInfo.devName}。如有任何关于隐私与数据处理的疑问，可通过代码仓库（${AppInfo.gitRepoUrl}）Issues 联系开发者。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

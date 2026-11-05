@@ -10,21 +10,28 @@ import com.meapet.mobile.BuildConfig
  * [BuildConfig] 在构建时注入（来源为 local.properties），
  * 源码中不硬编码，便于开源分叉时替换为自己的信息。
  *
- * 注入缺失时回退到 MeaPet 原作者的默认值，保证功能可用。
+ * 注入缺失时回落到**本社区版**的默认值——上游作者已停更且拒绝提供签名证书，
+ * 发布线在本仓库，所以兜底不能再指向 llz121517：那会把用户的问题导去别人的仓库，
+ * 也让隐私策略把数据处理者署成别人（2026-11-05 裁「改作者」）。
  */
 object AppInfo {
 
     private const val DEFAULT_VERSION = "1.0.0"
 
     /** 开发者名称。 */
-    val devName: String = BuildConfig.DEV_NAME.ifBlank { "llz121517" }
+    val devName: String = BuildConfig.DEV_NAME.ifBlank { "FlexiAtom" }
 
-    /** GitHub 仓库主页地址。 */
+    /** 代码仓库主页地址。 */
     val gitRepoUrl: String = BuildConfig.GIT_REPO_URL.ifBlank {
-        "https://github.com/llz121517/mea-pet-mobile"
+        "https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr"
     }
 
-    /** 交流 QQ 群地址。 */
+    /**
+     * 交流 QQ 群地址。
+     *
+     * 这一个**不随仓库搬家**：群归本社区版维护者所有，上游作者已不在群里
+     * （用户 2026-11-05 原话），所以看着像上游留下的值也不是要改掉的遗漏。
+     */
     val qqGroupUrl: String = BuildConfig.QQ_GROUP_URL.ifBlank {
         "https://qm.qq.com/q/pD9vpN6zKg"
     }
