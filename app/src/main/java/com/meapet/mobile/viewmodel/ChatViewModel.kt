@@ -257,7 +257,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.DeleteMemory -> deleteMemory(event.id)
             is ChatEvent.RetryLastMessage -> retryLastMessage()
             is ChatEvent.RetryMessage -> retryMessageById(event.id)
-            is ChatEvent.Regenerate -> regenerate(event.assistantId)
+            is ChatEvent.Regenerate -> regenerate(event.messageId)
             is ChatEvent.RecallMessage -> recallMessages(listOf(event.id))
             is ChatEvent.RecallMessages -> recallMessages(event.ids)
             is ChatEvent.EditAndResend -> editAndResend(event.id, event.content)
@@ -411,10 +411,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * 对应提问按"该回复之前最近的一条 user 消息"找——中间可能夹着识屏注入那条，
      * 它同样是 user 角色，但那正是这次回答所依据的输入，所以不特殊排除。
      */
-    private fun regenerate(assistantId: String) {
+    private fun regenerate(messageId: String) {
         val current = _state.value.messages
-        val idx = current.indexOfFirst { it.id == assistantId }
+        val idx = current.indexOfFirst { it.id == messageId }
         if (idx < 0) return
+        // 最新一条本身就是那句失败的提问时，"重新生成"= 重发这一句。
+        // 不往回找上一条提问——那会把另一句话重发一遍，用户按的是这一条。
+        if (current[idx].isUser) {
+            retryMessageById(messageId)
+            return
+        }
         val userIdx = current.take(idx).indexOfLast { it.isUser }
         if (userIdx < 0) return
         val userMsg = current[userIdx]

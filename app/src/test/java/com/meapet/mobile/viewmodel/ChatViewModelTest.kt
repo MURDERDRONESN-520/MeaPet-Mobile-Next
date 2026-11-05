@@ -227,11 +227,11 @@ class ChatViewModelTest {
     }
 
     /**
-     * 失败后重试必须重发**界面上那条**消息。
+     * 重试必须重发**界面上那条**消息。
      *
-     * 失败的消息已被 `ChatService.sendMessage` 回滚出历史，若服务端侧再去取"历史里
-     * 最后一条 user"，拿到的是上一条早已成功的消息：它会被重发一遍，并因为原副本还在
-     * UI 列表里而造出同一个 id 的两份 → LazyColumn 重复 key → 整个应用崩溃。
+     * 失败的那句现在留在历史里（标 failed，2026-11-05 改的口径），但"往回猜一条 user"
+     * 仍然是错的：列表里可能夹着更早的成功消息，猜中它就把它重发一遍，并因为原副本还在
+     * UI 里而造出同一个 id 的两份 → LazyColumn 重复 key → 整个应用崩溃。
      */
     @Test
     fun `失败后重试传的是界面最后一条用户消息且不产生重复 id`() = runTest(dispatcher.scheduler) {
@@ -342,6 +342,83 @@ class ChatViewModelTest {
         ChatViewModel(application).advance()
 
         verify(updateChecker, never()).check(any())
+    }
+
+    @Test
+    fun `撤回一条提问会把它引发的回复一起撤掉`() = runTest(dispatcher.scheduler) {
+        val q1 = ChatMessage(role = ChatRole.user, content = "第一问")
+        val a1 = ChatMessage(role = ChatRole.assistant, content = "第一答")
+        val q2 = ChatMessage(role = ChatRole.user, content = "第二问")
+        whenever(chatService.getHistory()).thenReturn(listOf(q1, a1, q2))
+
+        val vm = ChatViewModel(application)
+        vm.advance()
+
+        vm.onEvent(ChatEvent.RecallMessage(q1.id))
+        vm.advance()
+
+        verify(chatService).recall(argThat<Set<String>> { this == setOf(q1.id, a1.id) })
+        assertEquals(
+            "撤回后界面只该剩下第二问: " + vm.state.value.messages.map { it.content },
+            listOf("第二问"), vm.state.value.messages.map { it.content }
+        )
+    }
+
+    @Test
+    fun `批量撤回把选中的都撤掉`() = runTest(dispatcher.scheduler) {
+        val m1 = ChatMessage(role = ChatRole.user, content = "一")
+        val m2 = ChatMessage(role = ChatRole.assistant, content = "二")
+        whenever(chatService.getHistory()).thenReturn(listOf(m1, m2))
+
+        val vm = ChatViewModel(application)
+        vm.advance()
+
+        vm.onEvent(ChatEvent.RecallMessages(listOf(m1.id, m2.id)))
+        vm.advance()
+
+        assertTrue("界面应清空", vm.state.value.messages.isEmpty())
+    }
+
+    @Test
+    fun `修改重发先截旧回复再按新文本重发同一条`() = runTest(dispatcher.scheduler) {
+        val q = ChatMessage(role = ChatRole.user, content = "原文")
+        val a = ChatMessage(role = ChatRole.assistant, content = "旧答复")
+        whenever(chatService.getHistory()).thenReturn(listOf(q, a))
+        wheneverBlocking { chatService.retryMessage(any<ChatMessage>()) }
+            .thenReturn(Result.success(q to a))
+
+        val vm = ChatViewModel(application)
+        vm.advance()
+
+        vm.onEvent(ChatEvent.EditAndResend(q.id, "改后的话"))
+        vm.advance()
+
+        verify(chatService).removeAfter(q.id)
+        verify(chatService).replaceContent(q.id, "改后的话")
+        verify(chatService).retryMessage(argThat<ChatMessage> { id == q.id && content == "改后的话" })
+    }
+
+    /**
+     * 最新一条是**发送失败的那句提问**时，「重新生成」必须重发这一句。
+     *
+     * 往回找上一条提问会重发另一句话——用户按的是这一条的气泡。
+     */
+    @Test
+    fun `重新生成对失败的那句提问是重发它自己`() = runTest(dispatcher.scheduler) {
+        val ok = ChatMessage(role = ChatRole.user, content = "早就成功的一句")
+        val okReply = ChatMessage(role = ChatRole.assistant, content = "它的答复")
+        val failed = ChatMessage(role = ChatRole.user, content = "没送达的一句", failed = true)
+        whenever(chatService.getHistory()).thenReturn(listOf(ok, okReply, failed))
+        wheneverBlocking { chatService.retryMessage(any<ChatMessage>()) }
+            .thenReturn(Result.success(failed to okReply))
+
+        val vm = ChatViewModel(application)
+        vm.advance()
+
+        vm.onEvent(ChatEvent.Regenerate(failed.id))
+        vm.advance()
+
+        verify(chatService).retryMessage(argThat<ChatMessage> { id == failed.id })
     }
 
     /** 填了才检查，而且用的就是用户填的那个地址——不留第二处出厂默认。 */

@@ -31,8 +31,14 @@ sealed interface ChatEvent {
     /** 重发**指定**那条用户消息（失败气泡上的重试；id 由 UI 给，不再"猜最后一条"）。 */
     data class RetryMessage(val id: String) : ChatEvent
 
-    /** 重新生成某条助手回复：找到它对应的那句提问，丢掉旧回复后重发。 */
-    data class Regenerate(val assistantId: String) : ChatEvent
+    /**
+     * 重新生成：挂在最新一条气泡下的按键。
+     *
+     * 目标是助手回复时，找到它对应的那句提问、丢掉旧回复后重发；
+     * 目标本身就是**发送失败的那句提问**时（这一版失败不再回滚，它会留在列表里当最新一条），
+     * 「重新生成」就是把这句重发一次——不能往回找上一条提问，那是另一句话。
+     */
+    data class Regenerate(val messageId: String) : ChatEvent
 
     /** 撤回一条消息（连同它引发的回复一起从历史与显示里移除）。 */
     data class RecallMessage(val id: String) : ChatEvent
