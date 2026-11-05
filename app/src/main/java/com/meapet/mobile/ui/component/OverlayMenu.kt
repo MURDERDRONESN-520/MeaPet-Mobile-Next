@@ -54,6 +54,8 @@ fun OverlayMenu(
     onClearConversation: () -> Unit = {},
     onShowMemories: () -> Unit = {},
     onToggleOverlay: () -> Unit = {},
+    /** 压缩当前对话上下文（/compact 的菜单入口）。 */
+    onCompact: () -> Unit = {},
     /** 进主界面调位态（摆位置与大小）。 */
     onAdjustPlacement: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -159,6 +161,10 @@ fun OverlayMenu(
                             MenuEntry("清除对话", R.drawable.ic_menu_clear) { menuExpanded = false; showClearConfirm = true }
                             HorizontalDivider()
                             MenuEntry("查看记忆", R.drawable.ic_menu_memory) { menuExpanded = false; onShowMemories() }
+                            HorizontalDivider()
+                            // 名字就叫 compact：它是输入框里那条 /compact 的菜单入口，
+                            // 翻成「压缩上下文」反而对不上用户已经记住的那条命令
+                            MenuEntry("compact", R.drawable.ic_menu_compact) { menuExpanded = false; onCompact() }
                             HorizontalDivider()
                             MenuEntry("位置大小", R.drawable.ic_drag) { menuExpanded = false; onAdjustPlacement() }
                             HorizontalDivider()

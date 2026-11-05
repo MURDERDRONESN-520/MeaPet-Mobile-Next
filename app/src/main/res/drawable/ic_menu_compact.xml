@@ -1,0 +1,14 @@
+<!-- 自绘（非 MDI 转制）：上下两条边 + 相向的两个箭头 = 把中间那段收拢。
+     与 tools/icons.txt 里那些从 Iconify SVG 转来的图标不同，这一只是手画的，
+     所以它不受 Apache-2.0 的 MDI 授权约束，也不该被算进 NOTICE 里的 MDI 图标数。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FF000000" android:pathData="M4,3h16v2h-16z" />
+    <path android:fillColor="#FF000000" android:pathData="M4,19h16v2h-16z" />
+    <path android:fillColor="#FF000000" android:pathData="M11,9h2v6h-2z" />
+    <path android:fillColor="#FF000000" android:pathData="M12,7l4,4h-8z" />
+    <path android:fillColor="#FF000000" android:pathData="M12,17l-4,-4h8z" />
+</vector>

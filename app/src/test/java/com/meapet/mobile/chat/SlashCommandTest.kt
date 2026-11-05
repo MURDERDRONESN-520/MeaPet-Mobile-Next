@@ -1,0 +1,40 @@
+package com.meapet.mobile.chat
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * `/compact` 的判据（用户 2026-11-05 原话：是「/compact」，不是「*compact*」）。
+ *
+ * 这一格值得单独钉：判据写成"包含"也能跑通演示，但它会把正常句子吞掉——
+ * 用户打「帮我 compact 一下」期望的是模型回答，结果界面只弹一句"已压缩"，
+ * 那句话既没发出去也没进历史，读起来就像应用没听见。
+ */
+class SlashCommandTest {
+
+    @Test
+    fun `整条输入正好是命令才算命令`() {
+        assertTrue(SlashCommand.isCompact("/compact"))
+        assertTrue("首尾空白是输入框常态", SlashCommand.isCompact("  /compact  "))
+        assertTrue("手机键盘会首字母大写", SlashCommand.isCompact("/Compact"))
+    }
+
+    @Test
+    fun `句子里出现 compact 不算命令`() {
+        assertFalse(SlashCommand.isCompact("帮我 compact 一下"))
+        assertFalse(SlashCommand.isCompact("什么是 compact"))
+        assertFalse(SlashCommand.isCompact("mycompact"))
+        assertFalse(SlashCommand.isCompact("compact"))
+        assertFalse("命令后面还带话，说明用户想说的不是这条命令", SlashCommand.isCompact("/compact 顺便说说天气"))
+        assertFalse(SlashCommand.isCompact("请 /compact"))
+    }
+
+    @Test
+    fun `未知斜杠命令不当成命令吞掉`() {
+        // 打错命令时宁可当普通句子发出去，也不要静默吞掉——静默吞掉会被读成应用坏了
+        assertFalse(SlashCommand.isKnownCommand("/comapct"))
+        assertFalse(SlashCommand.isKnownCommand("/compact 顺便"))
+        assertTrue(SlashCommand.isKnownCommand("/compact"))
+    }
+}

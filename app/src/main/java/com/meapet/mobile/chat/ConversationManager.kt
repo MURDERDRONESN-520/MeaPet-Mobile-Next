@@ -225,6 +225,14 @@ class ConversationManager(
         }
     }
 
+    /**
+     * 为 /compact 留一份可回退副本：把即将被摘要替换掉的那段原文交给存储器落盘。
+     *
+     * @return 文件名（要说给用户看）；没接存储器或写失败时 null
+     */
+    suspend fun writeCompactCopy(snapshot: List<ChatMessage>, stamp: String): String? =
+        store?.writeCompactCopy(snapshot, stamp)
+
     /** 就地改写正文（修改重发用）；失败标记一并清掉，否则改完还挂着"未送达"。 */
     fun replaceContent(id: String, content: String): Boolean = synchronized(lock) {
         val idx = messages.indexOfLast { it.id == id }

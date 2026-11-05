@@ -62,7 +62,7 @@ const val TOUR_STAGE_VOICE_INTRO_DONE = 2
 const val TOUR_STAGE_SCREEN_INTRO_DONE = 3
 /** 段4：识屏·教设置 + 对话/外观/数据与备份·介绍。 */
 const val TOUR_STAGE_DATA_INTRO_DONE = 4
-/** 段5：聊天页三点菜单那几项（位置大小、查看记忆、清除对话、悬浮窗）——全走完。 */
+/** 段5：聊天页三点菜单那几项（compact、位置大小、查看记忆、清除对话、悬浮窗）——全走完。 */
 const val TOUR_STAGE_ALL_DONE = 5
 
 /**
@@ -88,6 +88,8 @@ enum class TourStep {
     MENU_SETTINGS,
     /** 段5：菜单里的「位置大小」——调桌宠的位置与大小。 */
     MENU_PLACEMENT,
+    /** 段5：菜单里的「compact」——把旧对话压成前情摘要（等价于输入框里打 /compact）。 */
+    MENU_COMPACT,
     /** 段5：菜单里剩下几样（查看记忆、清除对话、悬浮窗）。 */
     MENU_OTHERS,
 
@@ -259,7 +261,7 @@ object OnboardingTour {
         // 一打开就把讲解卡整块盖住（用户 2026-11-05 报"段5 会被右上角三点菜单遮挡"）。
         // 这一段本来也不需要他动手——两步都是 TEACH，指着那个按钮讲清楚里面有什么就够。
         TOUR_STAGE_ALL_DONE -> listOf(
-            TourStep.MENU_PLACEMENT, TourStep.MENU_OTHERS,
+            TourStep.MENU_PLACEMENT, TourStep.MENU_COMPACT, TourStep.MENU_OTHERS,
             TourStep.STAGE_END,
         )
         else -> listOf(TourStep.STAGE_END)
@@ -277,7 +279,7 @@ object OnboardingTour {
     fun targetFor(at: TourStep): Rect? = when (at) {
         // 菜单弹窗在独立窗口里，坐标换算不可靠；这一步沿用菜单按钮的位置，
         // 推进靠"用户真的点了设置"，不靠弹窗里的坐标。
-        TourStep.MENU_SETTINGS, TourStep.MENU_PLACEMENT, TourStep.MENU_OTHERS ->
+        TourStep.MENU_SETTINGS, TourStep.MENU_PLACEMENT, TourStep.MENU_COMPACT, TourStep.MENU_OTHERS ->
             targets[TourStep.MENU_BUTTON]
         TourStep.WAIT_ERROR -> targets[TourStep.SEND]
         else -> targets[at]
@@ -455,6 +457,7 @@ object TourCopy {
         TourStep.MENU_BUTTON -> "先点右上角这个菜单"
         TourStep.MENU_SETTINGS -> "点这里的「设置」"
         TourStep.MENU_PLACEMENT -> "把它摆到不挡字的地方"
+        TourStep.MENU_COMPACT -> "对话太长时压一次"
         TourStep.MENU_OTHERS -> "菜单里还有几样"
         TourStep.SETTINGS_PROVIDER -> "点「提供商」"
         TourStep.SETTINGS_VOICE -> "点「语音」"
@@ -576,6 +579,11 @@ object TourCopy {
             "右上角这个菜单点开有一样叫「位置大小」，是调桌宠本身的：进去以后输入框和右上角菜单会暂时让开，" +
                 "单指拖动换位置、双指捏合改大小，右下角的叉或返回键退出。" +
                 "位置和大小是全局一份、所有形象共用；万一把它拖出屏幕，回设置页「外观 → 形象」点「复位位置与大小」。"
+        TourStep.MENU_COMPACT ->
+            "菜单里那行 compact 与在输入框里打 /compact 是同一件事：把较早的对话交给模型压成一条「前情摘要」，" +
+                "最近几轮原样留着，被替换掉的原文另存一份可回退副本，副本文件名会写在提示里。" +
+                "省的是后面每次请求带出去的上下文长度；命令要**整条输入正好是 /compact** 才算，" +
+                "句子里出现 compact 这个词照常发出去，不会被当命令吞掉。"
         TourStep.MENU_OTHERS ->
             "同一个菜单里另外几样：「查看记忆」看它记住了什么；「清除对话」清掉当前对话（记忆不会被清）；" +
                 "「悬浮窗」把桌宠变成浮在别人应用上的那一颗——那颗直接就能拖、也能双指缩放，" +

@@ -251,6 +251,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.SendMessage -> sendMessage(event.content)
             is ChatEvent.UpdateInput -> updateInput(event.text)
             is ChatEvent.ClearConversation -> clearConversation()
+            is ChatEvent.CompactContext -> compactContext()
             is ChatEvent.ClearMemory -> clearMemory()
             is ChatEvent.ShowMemories -> showMemories()
             is ChatEvent.DismissMemories -> dismissMemories()
@@ -272,6 +273,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun sendMessage(content: String) {
         if (content.isBlank()) return
+
+        // 斜杠命令**精确匹配**才算命令（用户 2026-11-05：是「/compact」，不是「*compact*」）。
+        // 命令不是话：不发进模型、不入历史，只清掉输入框并执行。
+        // 反过来，句子里出现 compact 一词必须照常发出去——把它当命令吞掉会让人以为应用没听见。
+        if (com.meapet.mobile.chat.SlashCommand.isCompact(content)) {
+            _state.update { it.copy(inputText = "") }
+            compactContext()
+            return
+        }
 
         // 关键词命中「你看*屏幕上」：即时读一次屏，读到就把这一句换成增强消息发出；
         // 读不到（黑名单/熄屏/未连接/空屏）按原句照常发——绝不谎称读了。
@@ -478,6 +488,44 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         retryMessageById(id)
+    }
+
+    /**
+     * 压缩当前对话上下文。
+     *
+     * 与发送共用 isLoading：压缩期间界面显示"正在思考"是准确的——它确实在等一次模型返回。
+     * 成功走 notice（一句就够，不要弹窗），失败走 error（复用错误气泡的重试位）。
+     */
+    private fun compactContext() {
+        _state.update { it.copy(isLoading = true, error = null, notice = null) }
+        viewModelScope.launch {
+            chatService.compactContext().fold(
+                onSuccess = { outcome ->
+                    _state.update { current ->
+                        current.copy(
+                            isLoading = false,
+                            // 历史已被整体替换，界面必须以服务端为准，不能继续显示旧副本
+                            messages = chatService.getHistory(),
+                            notice = buildString {
+                                append("已把 ${outcome.replacedCount} 条旧对话压成前情摘要，最近 ${outcome.keptCount} 条原样留着")
+                                append(
+                                    if (outcome.copyFile != null) "；原文副本：${outcome.copyFile}"
+                                    else "；副本没能写下（本机未接存储器），这段原文不可回退"
+                                )
+                            }
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            error = error.message ?: "压缩失败，历史原样保留"
+                        )
+                    }
+                }
+            )
+        }
     }
 
     private fun updateInput(text: String) {

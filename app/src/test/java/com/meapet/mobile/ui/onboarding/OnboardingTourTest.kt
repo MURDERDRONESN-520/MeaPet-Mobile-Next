@@ -226,7 +226,7 @@ class OnboardingTourTest {
      * 段5：聊天页的三点菜单。用户 2026-11-05 给的理由是这几项不需要跳出应用，
      * 所以单独成一段放在 4 之后，而不是塞进段4 尾巴。
      *
-     * 钉三件事：链就是这四步；收尾记阶段 5（那才是"全走完"）；
+     * 钉三件事：链就是这五步（含 compact）；收尾记阶段 5（那才是"全走完"）；
      * 弹窗里的项沿用菜单按钮的坐标登记——菜单是独立窗口，坐标换算不可靠（MENU_SETTINGS 早就是这个做法）。
      */
     @Test
@@ -236,7 +236,7 @@ class OnboardingTourTest {
             // 链首没有 MENU_BUTTON：菜单是 Popup（独立窗口、画在引导遮罩之上），
             // 一打开就把讲解卡盖住——这一段不需要人动手，所以不要求点开它
             listOf(
-                TourStep.MENU_PLACEMENT, TourStep.MENU_OTHERS, TourStep.STAGE_END,
+                TourStep.MENU_PLACEMENT, TourStep.MENU_COMPACT, TourStep.MENU_OTHERS, TourStep.STAGE_END,
             ),
             walkToEnd(),
         )
@@ -249,6 +249,19 @@ class OnboardingTourTest {
         assertTrue(
             "正文要说到复位退路，否则用户拖出屏幕后不知道去哪找回",
             TourCopy.body(TourStep.MENU_PLACEMENT, TOUR_STAGE_ALL_DONE).contains("复位位置与大小")
+        )
+
+        // compact 那步：文案必须同时讲清"命令与菜单是同一件事"和"精确匹配"，
+        // 否则用户会以为句子里出现 compact 也会被吞掉（用户 2026-11-05 特意强调过这条判据）
+        OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
+        while (OnboardingTour.step != TourStep.MENU_COMPACT) OnboardingTour.advance()
+        assertTrue(
+            "compact 的正文要写明 /compact 是整条输入精确匹配",
+            TourCopy.body(TourStep.MENU_COMPACT, TOUR_STAGE_ALL_DONE).contains("整条输入正好是 /compact")
+        )
+        assertTrue(
+            "要提到可回退副本——不留副本这句裁过要做，文案不能漏",
+            TourCopy.body(TourStep.MENU_COMPACT, TOUR_STAGE_ALL_DONE).contains("可回退副本")
         )
     }
 }

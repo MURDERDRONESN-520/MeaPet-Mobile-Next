@@ -46,6 +46,9 @@ class ConversationStore(
     companion object {
         private const val TAG = "ConversationStore"
         private const val FILE_NAME = "meapet_conversation.json"
+
+        /** /compact 的可回退副本前缀：同目录、同格式，读法与正式历史一致。 */
+        private const val COMPACT_COPY_PREFIX = "meapet_conversation_compact_"
     }
 
     private val json = Json {
@@ -147,31 +150,55 @@ class ConversationStore(
     // ── 内部 ──────────────────────────────────────────
 
     /** 必须在持有 [mutex] 时调用。 */
-    private fun persistLocked(snapshot: List<ChatMessage>) {
+    private fun persistLocked(snapshot: List<ChatMessage>) = writeSnapshotLocked(file, snapshot, "tmp")
+
+    /**
+     * 把一份快照写到指定文件——正式历史与压缩副本共用这一条写路。
+     *
+     * 共用不是为了少写几行：**常驻加密开着时，任何落在盘上的对话副本都必须是密的**。
+     * 给副本单开一条 `writeText` 就等于绕着用户的加密设置把整段明文写进 filesDir，
+     * 那正是"加密只保护主文件"这种半吊子实现最容易出现的地方。
+     *
+     * @param tmpTag 临时文件后缀，正式写与副本写各用一个，避免互踩同名 tmp
+     */
+    private fun writeSnapshotLocked(target: File, snapshot: List<ChatMessage>, tmpTag: String) {
         try {
             val text = json.encodeToString(snapshot)
             dir.mkdirs()
             val crypto = this.crypto
             if (crypto != null && crypto.enabled) {
                 // 密文写自带原子替换；tmp 名分态，避免与明文路共用互踩
-                val reason = crypto.tryWrite(file, "$FILE_NAME.enc.tmp", text.encodeToByteArray())
+                val reason = crypto.tryWrite(target, "${target.name}.$tmpTag.enc.tmp", text.encodeToByteArray())
                 if (reason != null) {
                     Log.e(TAG, "Failed to persist encrypted conversation: $reason")
                 }
                 return
             }
             // 先写临时文件再 rename，避免写入中途崩溃导致文件截断
-            val tmp = File(dir, "$FILE_NAME.tmp")
+            val tmp = File(dir, "${target.name}.$tmpTag")
             tmp.writeText(text)
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                if (!tmp.renameTo(file)) {
+            if (!tmp.renameTo(target)) {
+                target.delete()
+                if (!tmp.renameTo(target)) {
                     Log.e(TAG, "Failed to replace conversation file")
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to persist conversation", e)
         }
+    }
+
+    /**
+     * 为 /compact 留一份**可回退副本**：把即将被摘要替换掉的那段原文单独落盘。
+     *
+     * @return 文件名（给用户看的那一句里要报出来），失败返回 null
+     */
+    suspend fun writeCompactCopy(snapshot: List<ChatMessage>, stamp: String): String? = mutex.withLock {
+        if (snapshot.isEmpty()) return@withLock null
+        val name = "$COMPACT_COPY_PREFIX$stamp.json"
+        val target = File(dir, name)
+        writeSnapshotLocked(target, snapshot, "compact")
+        if (target.isFile) name else null
     }
 
     /** 读侧解码：明文直读；密文走文件格（**密钥丢失抛 [KeyUnavailableException]**）。 */

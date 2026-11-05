@@ -93,6 +93,10 @@ Interface icons converted to `VectorDrawable`.
   `tools/svg2vd.py` (see `tools/icons.txt`). Apache 2.0 does not require
   attribution, but credit is given on the in-app About page as good
   practice.
+- **Not MDI:** `ic_menu_compact` (the `/compact` menu entry, added in
+  1.8.0) is hand-drawn by this project's maintainer. It is deliberately
+  listed here so the 33-icon MDI count above stays honest, and it carries
+  no third-party license obligation.
 
 ---
 

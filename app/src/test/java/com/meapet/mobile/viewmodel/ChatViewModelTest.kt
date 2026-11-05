@@ -421,6 +421,74 @@ class ChatViewModelTest {
         verify(chatService).retryMessage(argThat<ChatMessage> { id == failed.id })
     }
 
+    /**
+     * /compact 的判据在 VM 这一层的落点：整条输入是命令才执行压缩。
+     *
+     * 走偏的两种写法都"看起来能用"：把命令当普通消息发出去（模型会去解释 /compact 是什么），
+     * 或者反过来把含 compact 的正常句子当命令吞掉（用户那句话既没发出也没入史）。
+     */
+    @Test
+    fun `输入框里的 compact 命令走压缩而不是发一条消息`() = runTest(dispatcher.scheduler) {
+        wheneverBlocking { chatService.compactContext() }.thenReturn(
+            Result.success(
+                ChatService.CompactOutcome(
+                    summary = ChatMessage(role = ChatRole.assistant, content = "【前情摘要】…"),
+                    replacedCount = 8,
+                    keptCount = 6,
+                    copyFile = "meapet_conversation_compact_20261105T120000Z.json"
+                )
+            )
+        )
+
+        val vm = ChatViewModel(application)
+        vm.onEvent(ChatEvent.SendMessage("/compact"))
+        vm.advance()
+
+        verify(chatService, never()).sendMessage(any<ChatMessage>(), anyOrNull())
+        verifyBlocking(chatService) { compactContext() }
+        assertTrue(
+            "提示里要报出可回退副本的文件名，否则用户不知道去哪找回原文: " + vm.state.value.notice,
+            vm.state.value.notice!!.contains("meapet_conversation_compact_")
+        )
+    }
+
+    @Test
+    fun `句子里带 compact 这个词照常发给模型`() = runTest(dispatcher.scheduler) {
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
+            .thenReturn(
+                Result.success(
+                    ChatMessage(ChatRole.user, "帮我 compact 一下") to reply(ChatMessage(ChatRole.user, "帮我 compact 一下"))
+                )
+            )
+
+        val vm = ChatViewModel(application)
+        vm.onEvent(ChatEvent.SendMessage("帮我 compact 一下"))
+        vm.advance()
+
+        verify(chatService).sendMessage(
+            argThat<ChatMessage> { content == "帮我 compact 一下" },
+            anyOrNull()
+        )
+        verify(chatService, never()).compactContext()
+    }
+
+    @Test
+    fun `菜单里的 compact 与命令走同一条路`() = runTest(dispatcher.scheduler) {
+        wheneverBlocking { chatService.compactContext() }.thenReturn(
+            Result.failure(IllegalStateException("对话还短（4 条），压缩省不出什么"))
+        )
+
+        val vm = ChatViewModel(application)
+        vm.onEvent(ChatEvent.CompactContext)
+        vm.advance()
+
+        verifyBlocking(chatService) { compactContext() }
+        assertTrue(
+            "失败要原话报给用户，不能吞掉: " + vm.state.value.error,
+            vm.state.value.error!!.contains("还短")
+        )
+    }
+
     /** 填了才检查，而且用的就是用户填的那个地址——不留第二处出厂默认。 */
     @Test
     fun `填了地址时启动按它检查一次`() = runTest(dispatcher.scheduler) {

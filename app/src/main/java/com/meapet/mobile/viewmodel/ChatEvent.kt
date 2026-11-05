@@ -13,6 +13,12 @@ sealed interface ChatEvent {
     /** 清除对话历史。 */
     data object ClearConversation : ChatEvent
 
+    /**
+     * 压缩上下文（/compact 与三点菜单里的「compact」都走这里）：
+     * 把旧对话压成一条前情摘要替换掉，最近几轮原样留着，被替换的原文留一份可回退副本。
+     */
+    data object CompactContext : ChatEvent
+
     /** 清除记忆。 */
     data object ClearMemory : ChatEvent
 

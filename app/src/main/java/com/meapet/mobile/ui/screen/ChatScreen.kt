@@ -383,6 +383,9 @@ private fun ChatPage(
             onShowMemories = {
                 chatViewModel.onEvent(ChatEvent.ShowMemories)
             },
+            onCompact = {
+                chatViewModel.onEvent(ChatEvent.CompactContext)
+            },
             onSettings = onOpenSettings,
             onAdjustPlacement = { settingsViewModel.beginPetAdjust() },
             modifier = Modifier.align(Alignment.TopEnd),

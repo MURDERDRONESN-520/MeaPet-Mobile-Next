@@ -60,3 +60,6 @@ mdi/drag-vertical               ic_drag
 
 # ── 参数说明帮助图标（ProviderSettings）──
 mdi/help-circle-outline         ic_help_outline
+
+# ── 自绘图标（不是 MDI 转制，别按 Apache-2.0 计入 NOTICE 的图标数）──
+hand-drawn                      ic_menu_compact        # 上下两边 + 相向双箭头 = 收拢中间那段
