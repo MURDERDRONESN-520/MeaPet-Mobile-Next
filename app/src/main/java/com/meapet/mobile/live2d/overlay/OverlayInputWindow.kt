@@ -100,7 +100,7 @@ class OverlayInputWindow(
     private val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private val editText: EditText
+    private val editText: FloatingInputEditText
     private val sendButton: ImageButton
     private val loadingView: ProgressBar
     private val rootView: View
@@ -141,13 +141,14 @@ class OverlayInputWindow(
 
     init {
         // 透明无下划线的输入框，紧凑单行
-        editText = EditText(ctx).apply {
+        editText = FloatingInputEditText(ctx).apply {
             setHint(PLACEHOLDER)
             setHintTextColor(palette.onSurfaceVariant.withAlpha(0x99))  // ≈ 60% 透明
             setTextColor(palette.onSurface)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             background = null
-            setSingleLine(true)
+            // 不再 setSingleLine：那把框锁成永远一行、只能横向滚，长句读不完。
+            // 浮动与封顶在 FloatingInputEditText 里做；imeOptions 仍是 SEND，回车照旧发送。
             imeOptions = EditorInfo.IME_ACTION_SEND
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEND) {
@@ -272,7 +273,7 @@ class OverlayInputWindow(
             elevation = 8f * density
             setPadding(dp(6), dp(6), dp(6), dp(6))
             addView(grip, LinearLayout.LayoutParams(dp(32), dp(40)))
-            addView(editText, LinearLayout.LayoutParams(0, dp(40), 1f))
+            addView(editText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(sendContainer, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP)))
             addView(closeButton, LinearLayout.LayoutParams(dp(32), dp(36)))
         }
@@ -488,4 +489,47 @@ class OverlayInputWindow(
     private fun dp(v: Number): Int = (v.toFloat() * density).roundToInt()
 
     private fun Int.withAlpha(a: Int): Int = this and 0x00FFFFFF or (a shl 24)
+}
+
+/**
+ * 悬浮窗输入框：随内容浮动的多行框（人 2026-11-05 裁「最多 3.5 行」，2026-11-06 补上露顶的账）。
+ *
+ * 旧版是 `setSingleLine(true)` + 固定 40dp 高，两个毛病长在同一处：一句话折不下只能横向滚，
+ * 而 `background = null` 把平台默认内边距一起摘掉之后，首行 line box 顶到 y=0——CJK 走
+ * Noto/DroidSansFallback 那类回退字体，**墨迹上沿高于排版用的 `fontMetrics.top`**，
+ * 高出那几像素正好没地方去，看着就是"中文顶部被裁"。
+ *
+ * 量级要说准：14sp 的 line box ≈ 37px，而框是 80px（40dp @320dpi），空隙全在**下面**——
+ * 所以"框高 1.5 行、默认滚到底、只剩半行提示"这个形状在代码里撑不住；真被切的是 line box
+ * 之上那几个 px 的墨迹，**远小于半行**（半行 ≈ 18px）。治法也不是加高，而是**给上沿留量**：
+ * 上下各 [PAD_DP] 内边距，首行不再贴 y=0。
+ *
+ * 高度：最小整行 + 上下内边距（单行时整条 bar 仍是 40dp 那档外观，与改动前一致），
+ * 随内容长高，封顶 [MAX_LINES_FRACTION] 行**文字高**，再多就在框内纵向滚。
+ */
+private class FloatingInputEditText(context: Context) : EditText(context) {
+
+    init {
+        maxLines = MAX_LINES_FRACTION.toInt() + 1
+        includeFontPadding = true
+        // 关掉横向滚动 → 按宽度折行。SDK 暴露的是单参版（双参那支是 @hide），
+        // 行数由上面的 maxLines 管；不关的话 EditText 仍可能走单行 boring 布局。
+        setHorizontallyScrolling(false)
+        val pad = (PAD_DP * resources.displayMetrics.density).roundToInt()
+        setPadding(paddingLeft, pad, paddingRight, pad)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val limit = (lineHeight * MAX_LINES_FRACTION).roundToInt() + paddingTop + paddingBottom
+        if (measuredHeight > limit) setMeasuredDimension(measuredWidth, limit)
+    }
+
+    companion object {
+        /** 封顶行数：3.5 是**文字行**的 3.5，多出的半行故意留着——露出下一行的头，让人知道还能滚。 */
+        private const val MAX_LINES_FRACTION = 3.5f
+
+        /** 上下内边距（dp）：首行墨迹上沿的量从这里出，也保住单行时 bar 的原外观。 */
+        private const val PAD_DP = 10f
+    }
 }
