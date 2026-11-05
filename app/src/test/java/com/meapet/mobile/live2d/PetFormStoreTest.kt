@@ -240,4 +240,24 @@ class PetFormStoreTest {
         val bytes = zipWith(Charsets.UTF_8, "白毛宝宝.2048/texture_00.png")
         assertEquals("白毛宝宝.2048/texture_00.png", firstEntryName(bytes))
     }
+
+    /**
+     * 单层目录的模型也要拿到目录名当线索。
+     *
+     * 探针包实测到的错：`A/a.model3.json` 与 `A/B/b.model3.json` 同包，
+     * 出来却叫 "a" 和 "B"——因为 `base.substringAfterLast('/', "")` 在 base="A"（没有斜杠）时
+     * 返回的是兜底值空串，于是那一套掉回"用文件名"那一支，大小写就跟着文件名走了。
+     * 名字是用户在列表里唯一能分辨两套的东西，不能靠兜底值碰巧。
+     */
+    @Test
+    fun singleSegmentDirectoryStillYieldsItsName() {
+        val models = PetFormStore.modelsInZip(
+            listOf("A/a.model3.json", "A/B/b.model3.json")
+        )
+        val byPrefix = models.associateBy { it.prefix }
+        assertEquals("A", byPrefix.getValue("A/").dirHint)
+        assertEquals("B", byPrefix.getValue("A/B/").dirHint)
+        // 只有 model3 直接躺在包根时才没有目录线索，那时才该退回文件名
+        assertTrue(PetFormStore.modelsInZip(listOf("mea.model3.json")).single().dirHint.isEmpty())
+    }
 }

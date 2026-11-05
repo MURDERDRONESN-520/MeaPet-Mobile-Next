@@ -150,7 +150,10 @@ class PetFormStore(private val context: Context) {
                 ModelInZip(
                     prefix = if (base.isEmpty()) "" else "$base/",
                     modelFileName = rel.substringAfterLast('/'),
-                    dirHint = base.substringAfterLast('/', ""),
+                    // 兜底值必须是 base 本身而不是空串：单层目录（"A"）里没有斜杠，
+                    // substringAfterLast 拿不到分隔符时会返回 missingDelimiterValue，
+                    // 传空串就让 A 那套掉回文件名、显示成小写 "a"（2026-11-05 探针包实测到）。
+                    dirHint = base.substringAfterLast('/', base),
                     excludedPrefixes = excluded,
                 )
             }
