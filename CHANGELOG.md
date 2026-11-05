@@ -92,6 +92,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **移除友盟+ 统计 SDK** — 依赖、`BuildConfig.UMENG_*`、`ACCESS_WIFI_STATE` 权限、预初始化/正式初始化、首启隐私授权弹窗、关于页「统计数据采集」卡片、`PrivacyConsentManager` 与 ProGuard 规则全部删除；隐私政策收敛为「无统计 SDK」单版（v1.4，2026-10-22 修订），首启仅保留「是否启用检查更新」弹窗；CI 不再需要 `-Pumeng.enabled=false`。移除动机：友盟 SDK 走自有网络栈，绕开应用层新增的 8-SPKI 证书黑名单（2026-10 eMudhra 事件），且无 GMS 的国产 ROM 无法假定收到 Play Services 的证书封禁。
 
+### Notes
+
+- **升级要先卸载（这一版特有的破坏性）** — `applicationId` 仍是 `com.meapet.mobile`，但**签名证书换了**：
+  本版用新自签证书（`CN=FlexiAtom, OU=MeaPet Community Edition`，证书 SHA-256 指纹
+  `14da204fb9e47e08386de39701ef483a9c12b1991511fce4fab0ac261a639d31`），上游作者的证书由原作者持有且
+  明确拒绝提供。所以**从上游 1.7.x 直接覆盖安装会因签名不同失败**——正解是：先用「数据与备份」
+  导出加密包（建议放到 SD 卡上，卸载不丢），卸载旧包，装 1.8.0，再导入。
+  本版内部（1.8.0 与其后的测试包）同键，可直接覆盖。
+- `versionCode = 15`（1.7.3 是 14）。
+- 本版功能与修复的大部分来自社区接管后的两轮工作；第三方组件的许可与署名以仓库根 `NOTICE.md`
+  为准，装在手机上也能在「关于 → 开源许可」里读到同一份（构建时逐字节复制）。
+
 ## [1.7.3] - 2026-10-26
 
 ### Changed
