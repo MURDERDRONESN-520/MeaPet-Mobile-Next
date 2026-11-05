@@ -93,6 +93,11 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             chatFile = container.conversationStore.backupFile(),
             memoryFile = container.memoryRepository.backupFile(),
             wallpaperFile = container.wallpaperStore.backupFileFor(settings.getWallpaperPath()),
+            // 头像只在图片档时有成品可导；文本档那格是设置值，已随 SETTINGS 走
+            avatarFile = container.avatarStore.backupFileFor(
+                (com.meapet.mobile.avatar.AvatarSpec.decode(settings.getAvatar())
+                    as? com.meapet.mobile.avatar.AvatarSpec.Image)?.path
+            ),
             atRestCrypto = container.atRestCrypto,
             petFormsDir = java.io.File(container.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR)
                 .takeIf { it.isDirectory },

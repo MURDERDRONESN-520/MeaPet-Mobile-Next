@@ -38,6 +38,7 @@ object BackupFormat {
         "chat" to 1,
         "wallpaper" to 1,
         "pet_form" to 1,
+        "avatar" to 1,
     )
 
     private val json = Json {
@@ -73,6 +74,9 @@ enum class BackupCategory(val entryName: String) {
 
     /** 导入的形象（Live2D 包 / 静态立绘）。一个条目装整个 `filesDir/pet` 的内嵌 bundle。 */
     PET_FORM("pet_form"),
+
+    /** 助手头像的图片成品（裁好的正方形 PNG）。人 2026-11-06 裁「头像进备份」。 */
+    AVATAR("avatar"),
     ;
 
     companion object {

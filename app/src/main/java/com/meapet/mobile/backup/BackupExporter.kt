@@ -45,6 +45,9 @@ object BackupExporter {
 
     fun wallpaperEntryPath(diskFileName: String): String = "files/wallpaper/$diskFileName"
 
+    /** 头像成品在包内的路径（与壁纸同形：按磁盘现名，导入侧据此认回类别）。 */
+    fun avatarEntryPath(diskFileName: String): String = "files/avatar/$diskFileName"
+
     fun defaultFileName(utcCompact: String): String = "${utcCompact}_MeaPet-Android.zip"
 
     /**

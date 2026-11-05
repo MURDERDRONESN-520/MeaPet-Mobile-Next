@@ -319,6 +319,13 @@ private fun ChatPage(
 
     val bubbleAlpha = bubbleAlphaState.value.toFloat()
 
+    // 助手头像（外观 → 头像 那两档）：订阅同一格设置，实时跟着改
+    val avatarFlow = remember(context) {
+        (context.applicationContext as MeaPetApplication).container.settingsManager.avatarFlow
+    }
+    val avatarRaw by avatarFlow.collectAsState(initial = SettingsKeys.Defaults.AVATAR)
+    val avatar = com.meapet.mobile.avatar.AvatarSpec.decode(avatarRaw)
+
     // 新消息或错误卡片出现时自动滚动到底部。
     // 错误卡片是列表末尾的额外 item，所以它出现时也要滚一次，否则用户看不到重试按钮。
     LaunchedEffect(state.messages.size, state.error) {
@@ -377,6 +384,7 @@ private fun ChatPage(
             state = state,
             listState = listState,
             bubbleAlpha = bubbleAlpha,
+            avatar = avatar,
             onDismissError = { chatViewModel.onEvent(ChatEvent.DismissError) },
             onRetry = { chatViewModel.onEvent(ChatEvent.RetryLastMessage) },
             onRetryById = { chatViewModel.onEvent(ChatEvent.RetryMessage(it)) },
@@ -479,6 +487,7 @@ private fun MessageList(
     state: ChatUiState,
     listState: LazyListState,
     bubbleAlpha: Float,
+    avatar: com.meapet.mobile.avatar.AvatarSpec,
     onDismissError: () -> Unit,
     onRetry: () -> Unit,
     onRetryById: (String) -> Unit,
@@ -535,6 +544,7 @@ private fun MessageList(
                     message = message,
                     isLast = message.id == uniqueMessages.last().id,
                     bubbleAlpha = bubbleAlpha,
+                    avatar = avatar,
                     selecting = selecting,
                     checked = message.id in picked,
                     onToggleCheck = { onTogglePick(message.id) },

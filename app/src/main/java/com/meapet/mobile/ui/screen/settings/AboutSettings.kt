@@ -223,7 +223,7 @@ internal fun LegalDocsSection(
  * "同一个页面里两行长得不一样、点起来手感也不同"。
  */
 @Composable
-private fun NavRow(
+internal fun NavRow(
     label: String,
     onClick: () -> Unit,
     busy: Boolean = false

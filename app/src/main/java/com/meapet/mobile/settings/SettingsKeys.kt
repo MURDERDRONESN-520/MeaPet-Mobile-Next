@@ -79,6 +79,16 @@ object SettingsKeys {
     const val WALLPAPER_BLUR = "wallpaper_blur"
     /** 当前形象：空 = 内置；`live2d:<id>` = 用户导入的模型目录名。 */
     const val PET_FORM = "pet_form"
+    /**
+     * 助手头像（聊天列表那颗圆点）。**一格存两档**：空串 = 出厂 `M`；
+     * 其它文本 = 用户自定义的那 1 个字素；`image:<绝对路径>` = 图片档。
+     *
+     * 为什么不拆成「档位 + 文本 + 路径」三键：图片路径是设备绑定值（与 `wallpaper_path` 同列，
+     * 永不入导出清单），一旦拆键，备份里就只有档位和文本、恢复出来指着不存在的文件。
+     * 合成一格后，文本档整值进包、图片档整值留在包外（图本体走 AVATAR 类别，导入时重落位并回写本格），
+     * 导出键数也就仍按人点名的 25 走。
+     */
+    const val AVATAR = "avatar"
     /** 导入时纹理单边上限；0 = 原画质（不降），见 PetFormStore.clampMaxEdge。默认 2048 是保守档。 */
     const val PET_TEXTURE_MAX_EDGE = "pet_texture_max_edge"
     /**
@@ -267,6 +277,7 @@ object SettingsKeys {
         const val WALLPAPER_PATH = ""
         const val WALLPAPER_BLUR = 0.0
         const val PET_FORM = ""
+        const val AVATAR = ""
         const val PET_TEXTURE_MAX_EDGE = 2048
         const val UPDATE_CHECK_URL = ""
         const val PET_OFFSET_X = 0f

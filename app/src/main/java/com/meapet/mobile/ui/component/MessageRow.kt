@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.avatar.AvatarSpec
 import com.meapet.mobile.chat.ChatMessage
 
 /** 长按菜单的宽度估计（dp）——用来把菜单夹回屏幕内，不追求精确。 */
@@ -64,6 +65,7 @@ fun MessageRow(
     onRecall: () -> Unit,
     onEdit: (ChatMessage) -> Unit,
     onEnterSelecting: () -> Unit,
+    avatar: AvatarSpec = AvatarSpec.Default,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var copyOpen by remember { mutableStateOf(false) }
@@ -119,6 +121,7 @@ fun MessageRow(
                     message = message,
                     alpha = bubbleAlpha,
                     onRetry = onRetry,
+                    avatar = avatar,
                     // 助手正文是 View：它给的是窗口坐标，先换成根坐标再减去行的位置
                     onLongPress = { windowPos ->
                         val viewInWindow = IntArray(2)

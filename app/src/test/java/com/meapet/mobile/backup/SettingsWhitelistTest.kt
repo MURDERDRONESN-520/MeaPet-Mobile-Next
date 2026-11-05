@@ -23,6 +23,7 @@ class SettingsWhitelistTest {
         this[stringPreferencesKey("theme_mode")] = "dark"
         this[stringPreferencesKey("color_preset")] = "ocean"
         this[stringPreferencesKey("click_poetry_search_keywords")] = "春风,明月"
+        this[stringPreferencesKey("avatar")] = "喵"
         this[stringPreferencesKey("update_check_url")] =
             "https://api.github.com/repos/example/my-fork/releases/latest"
         this[intPreferencesKey("max_tokens")] = 4096
@@ -75,6 +76,28 @@ class SettingsWhitelistTest {
         }
         assertTrue(text.contains("https://example.test/v1"))
         assertTrue(text.contains("春风,明月"))
+    }
+
+    /**
+     * 头像一格存两档：文本档整值进包（那是用户配置），图片档的值是**本机绝对路径**——
+     * 原样进包等于把路径交给拿到包的人，还会让新机器指着不存在的文件。
+     * 所以导出侧只留 `image:` 标记，全路径由 AVATAR 类别落地后回写。
+     */
+    @Test
+    fun export_dropsDevicePathFromAvatarImageMode() {
+        val withPrefix = mutablePreferencesOf().apply {
+            this[stringPreferencesKey("avatar")] =
+                SettingsWhitelist.IMAGE_PREFIX + "/data/user/0/x/files/avatar/avatar_1793898721.png"
+        }
+        val textMode = mutablePreferencesOf().apply {
+            this[stringPreferencesKey("avatar")] = "喵"
+        }
+
+        val imageText = SettingsWhitelist.encodeFrom(withPrefix)
+        assertTrue("图片档要留下档位标记: $imageText", imageText.contains(SettingsWhitelist.IMAGE_PREFIX))
+        assertFalse("本机路径不该进包: $imageText", imageText.contains("avatar_1793898721"))
+
+        assertTrue("文本档整值进包", SettingsWhitelist.encodeFrom(textMode).contains("喵"))
     }
 
     @Test

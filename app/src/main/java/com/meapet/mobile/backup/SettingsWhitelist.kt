@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.meapet.mobile.settings.SettingsKeys
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -19,7 +20,8 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * 设置类导出的**字段级白名单**（G4 封版，人工裁决 2026-10-20 02:45「开发者选项不计入导出」）。
  *
- * 只列纯用户配置 22 键；以下归属**永不入包**（清单=敏感边界的实际载体，改动须人再点名）：
+ * 现列 25 键（22 键封版 → 2026-11-04 摆位三件套 → 2026-11-06 头像）；
+ * 以下归属**永不入包**（清单=敏感边界的实际载体，改动须人再点名）：
  * - 敏感：`api_key`、两条取诗隐私确认态
  * - 设备绑定/运行态：`developer_mode_enabled`、`first_launch`、`exchange_count`（计数器）、`wallpaper_path`（壁纸类自行重定位）
  * - 开发者选项：`click_poetry_probability`、`click_poetry_search_probability`
@@ -28,6 +30,11 @@ import kotlinx.serialization.json.jsonPrimitive
  * 新增 `pet_offset_x`、`pet_offset_y`、`pet_scale`——摆位三件套一起进，缺一个就是"位置对了大小不对"。
  * 这两个是**屏幕比例**而不是像素，换机与不同分辨率下仍然成立，所以进包是自愈的；
  * 不进的话换机恢复后形象会回到默认位置，正好把「摆位」这一功能白做。
+ * `avatar` 是 2026-11-06 人点名的第 25 键（「头像进备份，哨兵升到 25」）。它**一格存两档**
+ * （空=出厂 M / 一个字素 / `image:<路径>`），拆成「档位+文本+路径」三键反而会坏：图片路径属设备绑定值
+ * 不能进包，那样恢复出来就指着不存在的文件。合成一格后文本档整值进包、图片档的值留在包外，
+ * 图本体走 `BackupCategory.AVATAR`，导入时重新落位并回写本格。
+ *
  * 同一条理由不适用于 `pet_texture_max_edge`——那是**这台机器**扛不扛得住的档位，
  * 带过去只会在新设备上加载失败，所以它继续留在包外（重新导入时按新设备重推）。
  *
@@ -38,7 +45,7 @@ object SettingsWhitelist {
 
     private val STRING_KEYS = listOf(
         "api_url", "model", "system_prompt", "theme_mode", "color_preset",
-        "click_poetry_search_keywords", "update_check_url",
+        "click_poetry_search_keywords", "update_check_url", "avatar",
     ).map(::stringPreferencesKey)
 
     private val INT_KEYS = listOf(
@@ -74,8 +81,11 @@ object SettingsWhitelist {
 
     private val ALL: List<Preferences.Key<*>> = TYPED.map { it.first }
 
-    /** 防漂移哨兵：封版清单=24 键。键集变动必须同步改这个数（即再过一次 G4）。 */
-    const val KEY_COUNT = 24
+    /** 防漂移哨兵：封版清单=25 键。键集变动必须同步改这个数（即再过一次 G4）。 */
+    const val KEY_COUNT = 25
+
+    /** 图片档的标记前缀：导出侧只留它、不带路径。 */
+    const val IMAGE_PREFIX = "image:"
 
     private val json = Json { prettyPrint = false }
 
@@ -90,7 +100,15 @@ object SettingsWhitelist {
     fun encodeFrom(prefs: Preferences): String {
         val properties = mutableMapOf<String, JsonPrimitive>()
         for ((key, kind) in TYPED) {
-            val value = prefs[key] ?: continue
+            val raw = prefs[key] ?: continue
+            // 头像一格存两档，图片档的值是**本机绝对路径**（设备绑定，与 wallpaper_path 同列）。
+            // 整值进包会把路径交给拿到包的人，还会让新机器指着不存在的文件；所以进包的只有
+            // 「这是图片档」那半句，图本体走 AVATAR 类别，落地后由 applier 回写全值。
+            val value = if (key.name == SettingsKeys.AVATAR && raw is String) {
+                if (raw.startsWith(IMAGE_PREFIX)) IMAGE_PREFIX else raw
+            } else {
+                raw
+            }
             properties[key.name] = when (kind) {
                 Kind.Str -> JsonPrimitive(value as String)
                 Kind.Int -> JsonPrimitive(value as Int)

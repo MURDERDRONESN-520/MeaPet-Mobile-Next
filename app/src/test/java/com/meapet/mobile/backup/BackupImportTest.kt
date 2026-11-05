@@ -27,6 +27,7 @@ class BackupImportTest {
 
     private fun makePackage(selected: Set<BackupCategory> = BackupCategory.values().toSet()): File {
         val wallpaper = File(dir, "wallpaper_42.jpg").apply { writeBytes(ByteArray(11) { 9 }) }
+        val avatar = File(dir, "avatar_42.png").apply { writeBytes(ByteArray(7) { 3 }) }
         // 形象：一套导入的 Live2D（目录 + meta.json），导出会打成一个内嵌 bundle
         val petRoot = File(dir, "pet").apply { mkdirs() }
         File(petRoot, "live2d-7").apply { mkdirs() }
@@ -42,6 +43,7 @@ class BackupImportTest {
                 chatFile = File(dir, "meapet_conversation.json").apply { writeText(chatText) },
                 memoryFile = File(dir, "meapet_memories.json").apply { writeText("[]") },
                 wallpaperFile = wallpaper,
+                avatarFile = avatar,
                 petFormsDir = petRoot,
                 selectedPetForm = "live2d:live2d-7",
                 cacheDir = dir,
@@ -73,6 +75,15 @@ class BackupImportTest {
             petBundleBytes = bundle.readBytes()
             landed += BackupCategory.PET_FORM
             return suspend { rolledBack += BackupCategory.PET_FORM }
+        }
+
+        var avatarBytes: ByteArray? = null
+
+        override suspend fun applyAvatar(source: File): BackupUndo? {
+            if (failOn == BackupCategory.AVATAR) throw IllegalStateException("boom-avatar")
+            avatarBytes = source.readBytes()
+            landed += BackupCategory.AVATAR
+            return suspend { rolledBack += BackupCategory.AVATAR }
         }
 
         override suspend fun applyWallpaper(fileName: String, source: File): BackupUndo? {
@@ -107,6 +118,7 @@ class BackupImportTest {
         assertTrue(applier.petBundleBytes!!.isNotEmpty())
         assertEquals("wallpaper_42.jpg", applier.wallpaperName)
         assertEquals(11, applier.wallpaperBytes!!.size)
+        assertEquals("头像成品应整份落到 applier", 7, applier.avatarBytes!!.size)
         // 解出的中间体不留在暂存目录
         assertNull(File(zip.parentFile, "wallpaper_in_wallpaper_42.jpg").takeIf { it.exists() })
     }

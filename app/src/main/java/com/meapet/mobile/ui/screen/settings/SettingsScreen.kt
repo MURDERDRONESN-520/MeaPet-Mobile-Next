@@ -73,6 +73,7 @@ internal enum class SettingsPage(val title: String) {
     PROVIDER("提供商"),
     CHAT("对话"),
     APPEARANCE("外观"),
+    AVATAR("头像"),
     VOICE("语音"),
     SCREEN_RECOGNITION("识屏"),
     SCREEN_RECOGNITION_BLACKLIST("黑名单"),
@@ -91,6 +92,7 @@ internal enum class SettingsPage(val title: String) {
 private val SettingsPage.parent: SettingsPage
     get() = when (this) {
         SettingsPage.SCREEN_RECOGNITION_BLACKLIST -> SettingsPage.SCREEN_RECOGNITION
+        SettingsPage.AVATAR -> SettingsPage.APPEARANCE
         SettingsPage.POLICY, SettingsPage.LICENSE_DOC, SettingsPage.NOTICE_DOC -> SettingsPage.ABOUT
         else -> SettingsPage.ROOT
     }
@@ -278,6 +280,14 @@ internal fun SettingsScreen(
                         TourHole(TourStep.APPEARANCE_PETFORM) {
                             SettingsCard { PetFormSection(state, settingsViewModel) }
                         }
+                        // 头像单开一页：两档 + 选图 + 裁剪，塞进外观主页会把那一页撑得太长
+                        SettingsCard {
+                            NavRow("助手头像", onClick = { page = SettingsPage.AVATAR })
+                        }
+                    }
+
+                    SettingsPage.AVATAR -> {
+                        SettingsCard { AvatarSection(state, settingsViewModel) }
                     }
 
                     SettingsPage.VOICE -> {

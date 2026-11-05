@@ -21,6 +21,9 @@ interface BackupApplier {
 
     /** 形象：整目录替换（bundle 里含各套模型与导出时选中的键）。 */
     suspend fun applyPetForms(bundle: File): BackupUndo?
+
+    /** 头像成品：装进 `filesDir/avatar` 并把 `avatar` 设回 `image:<新路径>`。 */
+    suspend fun applyAvatar(source: File): BackupUndo?
 }
 
 /** 导入结果：实际回灌的类别与字节数（UI 文案用）。 */
@@ -48,6 +51,7 @@ class BackupImporter(private val applier: BackupApplier) {
         BackupCategory.CHAT,
         BackupCategory.WALLPAPER,
         BackupCategory.PET_FORM,
+        BackupCategory.AVATAR,
     )
 
     suspend fun import(
@@ -87,6 +91,14 @@ class BackupImporter(private val applier: BackupApplier) {
                             throw BackupImportException("壁纸条目解出失败: $path")
                         }
                         applier.applyWallpaper(name, out)
+                    }
+                    BackupCategory.AVATAR -> {
+                        val out = File(stageFile.parentFile, "avatar_in_" + path.substringAfterLast('/'))
+                        tempFiles += out
+                        if (!BackupInspector.extractTo(contents, category, stageFile, password, out)) {
+                            throw BackupImportException("头像条目解出失败: $path")
+                        }
+                        applier.applyAvatar(out)
                     }
                 }
                 if (undo != null) undos += category to undo

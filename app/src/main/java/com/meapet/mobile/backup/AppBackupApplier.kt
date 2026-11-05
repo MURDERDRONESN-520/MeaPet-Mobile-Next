@@ -1,5 +1,7 @@
 package com.meapet.mobile.backup
 
+import com.meapet.mobile.avatar.AvatarSpec
+import com.meapet.mobile.avatar.AvatarStore
 import com.meapet.mobile.chat.ConversationManager
 import com.meapet.mobile.chat.ConversationStore
 import com.meapet.mobile.core.WallpaperStore
@@ -25,6 +27,8 @@ class AppBackupApplier(
     private val conversationManager: ConversationManager,
     private val memory: MemoryRepository,
     private val wallpaper: WallpaperStore,
+    /** 头像成品目录（`filesDir/avatar`）。与壁纸同形，但生效要回写 `avatar` 那一格。 */
+    private val avatar: AvatarStore,
     private val stashDir: File,
     /** 形象根目录（`filesDir/pet`）：整目录替换，旧的先挪进 [stashDir]。 */
     private val petRoot: File,
@@ -113,6 +117,35 @@ class AppBackupApplier(
                 wallpaper.installLocally(it, it.name.removePrefix("wallpaper_prev_"))
             }
             settings.setWallpaperPath(restored ?: "")
+            stash?.delete()
+        }
+    }
+
+    /**
+     * 头像成品落地：形状照壁纸那支（旧图先存进 [stashDir]，装新的，撤销装回旧的），
+     * 差别在**生效方式**——头像的档位与内容合并在 `avatar` 这一格里，所以落地之后必须把
+     * `image:<新路径>` 回写进去；导出侧那份只带 `image:` 标记、不带路径，正是由这一格补齐。
+     */
+    override suspend fun applyAvatar(source: File): BackupUndo? {
+        val prevValue = settings.getAvatar()
+        val prevPath = (AvatarSpec.decode(prevValue) as? AvatarSpec.Image)?.path
+        val oldFile = avatar.backupFileFor(prevPath)
+        val stash = oldFile?.let { prev ->
+            File(stashDir, "avatar_prev_${prev.name}").also { prev.copyTo(it, overwrite = true) }
+        }
+        val newPath = avatar.installLocally(source)
+            ?: run {
+                stash?.delete()
+                throw BackupImportException("头像落地失败: ${source.name}")
+            }
+        settings.setAvatar(SettingsWhitelist.IMAGE_PREFIX + newPath)
+        val landed = File(newPath)
+        return suspend {
+            landed.delete()
+            val restored = stash?.takeIf { it.isFile }?.let { avatar.installLocally(it) }
+            settings.setAvatar(
+                if (restored != null) SettingsWhitelist.IMAGE_PREFIX + restored else prevValue
+            )
             stash?.delete()
         }
     }

@@ -18,6 +18,8 @@ data class BackupSources(
     val chatFile: File? = null,
     val memoryFile: File? = null,
     val wallpaperFile: File? = null,
+    /** 助手头像成品（图片档才有）；与壁纸同为"当前生效的那一份"。 */
+    val avatarFile: File? = null,
     val atRestCrypto: AtRestCrypto? = null,
     /** 形象目录（`filesDir/pet`）；没有导入过形象时为 null。 */
     val petFormsDir: File? = null,
@@ -84,6 +86,12 @@ object BackupCollector {
                 )
             }
         }
+        if (BackupCategory.AVATAR in selected) {
+            sources.avatarFile?.backupOrNull()?.let {
+                // 落地名由 AvatarStore 生成（avatar_<毫秒>.png），不含用户输入，不必再安全化
+                items += BackupItem.FileSource(BackupExporter.avatarEntryPath(it.name), it)
+            }
+        }
         return items
     }
 
@@ -116,6 +124,7 @@ object BackupCollector {
         if (sources.chatFile?.backupOrNull() != null) available += BackupCategory.CHAT
         if (sources.memoryFile?.backupOrNull() != null) available += BackupCategory.MEMORY
         if (sources.wallpaperFile?.backupOrNull() != null) available += BackupCategory.WALLPAPER
+        if (sources.avatarFile?.backupOrNull() != null) available += BackupCategory.AVATAR
         if (sources.petFormsDir?.listFiles { f -> f.isDirectory && File(f, "meta.json").isFile }?.isNotEmpty() == true) {
             available += BackupCategory.PET_FORM
         }

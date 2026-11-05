@@ -228,6 +228,11 @@ class AppContainer(
         WallpaperStore(context)
     }
 
+    /** 助手头像（图片档）的取图、裁剪落地与清理。 */
+    val avatarStore: com.meapet.mobile.avatar.AvatarStore by lazy {
+        com.meapet.mobile.avatar.AvatarStore(context)
+    }
+
     /**
      * 识屏「读 / 不读」闸（总开关 + 黑名单）。
      *
@@ -348,6 +353,7 @@ class AppContainer(
         conversationManager = conversationManager,
         memory = memoryRepository,
         wallpaper = wallpaperStore,
+        avatar = avatarStore,
         stashDir = stashDir,
         petRoot = File(context.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR),
         onPetFormChanged = {

@@ -12,6 +12,7 @@ import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
+import com.meapet.mobile.backup.SettingsWhitelist
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.VisionProbe
 import com.meapet.mobile.screen.VisionProbeOutcome
@@ -133,12 +134,22 @@ data class SettingsUiState(
     val screenRecBlacklistLabels: Map<String, String> = emptyMap(),
     /** 识屏无障碍服务在系统层是否已启用（决定前台检测是否真的在跑）。 */
     val screenRecServiceEnabled: Boolean = false,
+    /** 助手头像整值（空=出厂 M / 一个字素 / `image:<路径>`），口径见 `SettingsKeys.AVATAR`。 */
+    val avatar: String = SettingsKeys.Defaults.AVATAR,
+    /**
+     * 正在裁剪的原图（一次性态，不进设置）。图片档导入流程：选图 → 这里挂原图 →
+     * 裁剪界面出正方形取块 → 落地成成品后清空。放 UI 态而不是磁盘路径，
+     * 是因为裁剪要能立刻画在屏幕上，二次解码只会多一遍 IO。
+     */
+    val avatarCropSource: android.graphics.Bitmap? = null,
     /**
      * 识屏无障碍服务在本进程**是否真连上了**。与上一格不等价：系统那一格开着而
      * `system_server` 绑不上我们时（每进程 service connection 上限占满），这里就是 false，
      * 而这时说「去系统无障碍里启用」是指责没做错的人。
      */
     val screenRecServiceBound: Boolean = false,
+    /** 头像流程的一次性提示（读图失败、保存失败）。用完即清。 */
+    val avatarMessage: String? = null,
     /** 图像通道 PP-OCRv4 模型导入状态（来自 PpOcrModelManager.state）。 */
     val ppOcrModelState: PpOcrModelState = PpOcrModelState.NotImported,
     /** 图像通道（OCR）子开关——截屏像素 + 端侧识字；默认关（总开关开也只走文本通道）。 */
@@ -246,6 +257,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
             screenRecBlacklist = settingsManager.getScreenRecognitionBlacklist(),
             screenRecBlacklistLabels = settingsManager.getScreenRecognitionBlacklistLabels(),
+            avatar = settingsManager.getAvatar(),
             screenRecServiceEnabled = isScreenRecognitionServiceEnabled(),
             screenRecServiceBound = isScreenRecognitionServiceBound(),
             ppOcrModelState = ppOcrModelManager.state.value,
@@ -285,6 +297,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(ttsModelManager.state) { s, st -> s.copy(ttsModelState = st) }
 
         // 界面外观
+        subscribe(settingsManager.avatarFlow) { s, v -> s.copy(avatar = v) }
         subscribe(settingsManager.chatBubbleAlphaFlow) { s, v -> s.copy(chatBubbleAlpha = v) }
 
         // 更新
@@ -576,6 +589,65 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 清掉手动检测结果文案（离开关于页时调用，避免下次进入残留）。 */
     fun dismissUpdateMessage() {
         _state.update { it.copy(updateMessage = null, updateReleaseUrl = null) }
+    }
+
+    // ── 助手头像 ──────────────────────────────────────
+
+    /**
+     * 文本档：写入用户自定义的那 1 个字素（空串 = 回落出厂 `M`）。
+     *
+     * 判据按**字素**而不是 UTF-16 长度——`👨‍🎓` 是 5 个 code unit 却是一个字符，
+     * 按长度判会拒掉合法的"一个字符"。超出时取第一个字素，不整串吞下（用户多打的那部分
+     * 本就不是想要更多字，多半只是没删干净）。
+     */
+    fun updateAvatarLetter(raw: String) {
+        val kept = com.meapet.mobile.avatar.firstGrapheme(raw.trim())
+        viewModelScope.launch { settingsManager.setAvatar(kept) }
+    }
+
+    /** 切到图片档前的取图：解码 + EXIF 转正，挂到 [SettingsUiState.avatarCropSource] 等裁剪。 */
+    fun pickAvatarImage(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val bitmap = runCatching { container.avatarStore.decodeForCrop(uri) }.getOrNull()
+            _state.update {
+                it.copy(
+                    avatarCropSource = bitmap,
+                    avatarMessage = if (bitmap == null) "读不出这张图，换一张试试" else null
+                )
+            }
+        }
+    }
+
+    /** 裁剪确认：[square] 是源图坐标里的正方形取块，落地后把 `avatar` 指向成品。 */
+    fun saveAvatarCrop(square: com.meapet.mobile.avatar.IntSquare) {
+        val source = _state.value.avatarCropSource ?: return
+        viewModelScope.launch {
+            val path = runCatching { container.avatarStore.installCropped(source, square) }.getOrNull()
+            if (path != null) {
+                settingsManager.setAvatar(SettingsWhitelist.IMAGE_PREFIX + path)
+            }
+            _state.update {
+                it.copy(
+                    avatarCropSource = null,
+                    avatarMessage = if (path == null) "头像保存失败，再试一次" else null
+                )
+            }
+        }
+    }
+
+    /** 取消裁剪：只清掉待裁的原图，设置一个字都不动。 */
+    fun cancelAvatarCrop() {
+        _state.update { it.copy(avatarCropSource = null) }
+    }
+
+    /** 切回文本档：设置值改回字母（出厂是空串＝`M`）。已导入的成品留在目录里不删——换回图片档还能用。 */
+    fun useTextAvatar() {
+        viewModelScope.launch { settingsManager.setAvatar("") }
+    }
+
+    /** 一次性提示用完即清（与聊天页 notice 同一口径）。 */
+    fun dismissAvatarMessage() {
+        _state.update { it.copy(avatarMessage = null) }
     }
 
     // ── 背景壁纸 ──────────────────────────────────────

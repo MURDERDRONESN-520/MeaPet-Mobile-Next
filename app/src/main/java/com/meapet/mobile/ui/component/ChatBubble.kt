@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxSize
+import com.meapet.mobile.avatar.AvatarSpec
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 
@@ -68,6 +72,7 @@ private fun bubbleMaxWidth(): Dp =
  * @param onRetry 重试发送失败的那条提问
  * @param onLongPress 长按正文时上报**窗口坐标**（助手正文是 View，会把触摸吃掉，够不到消息行
  *   的长按检测，所以要一路递到这里；用户 2026-11-05 第 2 格）
+ * @param avatar 助手头像（文本档 = 一个字素，图片档 = 裁好的方图）；两档由「外观 → 头像」定
  */
 @Composable
 fun ChatBubble(
@@ -76,6 +81,7 @@ fun ChatBubble(
     alpha: Float = 1f,
     onRetry: () -> Unit = {},
     onLongPress: (Offset) -> Unit = { },
+    avatar: AvatarSpec = AvatarSpec.Default,
 ) {
     when (message.role) {
         // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
@@ -83,7 +89,7 @@ fun ChatBubble(
         // 前情摘要虽然挂在 assistant 角色上（否则不会被发回模型），但它不是模型说的话：
         // 走自己的居中圆角气泡，不占 LLM 那一侧、也不挂那颗"M"头像（用户 2026-11-05 第 8 格）
         ChatRole.assistant -> if (message.summary) SummaryBubble(message, modifier, alpha)
-                               else AssistantBubble(message, modifier, alpha, onLongPress)
+                               else AssistantBubble(message, modifier, alpha, onLongPress, avatar)
         ChatRole.system -> SystemBanner(message, modifier, alpha)
     }
 }
@@ -238,6 +244,7 @@ private fun AssistantBubble(
     modifier: Modifier,
     alpha: Float,
     onLongPress: (Offset) -> Unit,
+    avatar: AvatarSpec,
 ) {
     Row(
         modifier = modifier
@@ -248,21 +255,7 @@ private fun AssistantBubble(
         // 于是尖角指向空白、头像飘在下面（用户 2026-11-05 第 9 格）
         verticalAlignment = Alignment.Top
     ) {
-        // 助手头像（小圆点装饰）
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = alpha)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "M",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = alpha)
-            )
-        }
+        AssistantAvatar(avatar = avatar, alpha = alpha)
 
         Spacer(modifier = Modifier.width(8.dp))
 
@@ -302,6 +295,42 @@ private fun AssistantBubble(
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
+        }
+    }
+}
+
+/**
+ * 助手头像圆点（人 2026-11-06 裁的两档）。
+ *
+ * 图片档存的是**裁好的正方形 PNG**，圆由这里的容器裁——文件本身不带圆角，
+ * 裁剪界面里那圈遮罩只是预览。图没解出来（首次解码在 IO 线程、文件被删、坏图）
+ * 一律回落成文本档，不留一颗空圆：空圆会被读成"头像坏了"，而字母永远画得出来。
+ */
+@Composable
+private fun AssistantAvatar(avatar: AvatarSpec, alpha: Float) {
+    val letter = (avatar as? AvatarSpec.Letter)?.text?.trim()?.takeIf { it.isNotEmpty() } ?: "M"
+    val image = (avatar as? AvatarSpec.Image)?.path.let { rememberAvatarBitmap(it) }
+
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = alpha)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (image != null) {
+            Image(
+                bitmap = image,
+                contentDescription = "助手头像",
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Text(
+                text = letter,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = alpha)
+            )
         }
     }
 }

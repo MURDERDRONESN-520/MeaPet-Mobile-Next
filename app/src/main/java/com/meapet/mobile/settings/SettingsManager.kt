@@ -98,6 +98,7 @@ class SettingsManager(
     private val KEY_WALLPAPER_PATH = stringPreferencesKey(SettingsKeys.WALLPAPER_PATH)
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
+    private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
     private val KEY_PET_OFFSET_Y = floatPreferencesKey(SettingsKeys.PET_OFFSET_Y)
@@ -202,6 +203,11 @@ class SettingsManager(
     /** 语速流（length_scale，1.0 原速）。 */
     val ttsLengthScaleFlow: Flow<Double> = dataStore.data.map { prefs ->
         prefs[KEY_TTS_LENGTH_SCALE] ?: SettingsKeys.Defaults.TTS_LENGTH_SCALE
+    }
+
+    /** 助手头像流（文本档是那 1 个字素或空串；图片档是 `image:<路径>`）。 */
+    val avatarFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_AVATAR] ?: SettingsKeys.Defaults.AVATAR
     }
 
     /** 主页聊天气泡透明度流（0.2~1.0，1.0 不透明）。 */
@@ -754,6 +760,13 @@ class SettingsManager(
 
     suspend fun setWallpaperPath(path: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WALLPAPER_PATH] = path }
+    }
+
+    /** 助手头像整值（见 `SettingsKeys.AVATAR` 的三态编码）。 */
+    fun getAvatar(): String = currentPrefs()[KEY_AVATAR] ?: SettingsKeys.Defaults.AVATAR
+
+    suspend fun setAvatar(value: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_AVATAR] = value }
     }
 
     suspend fun setPetForm(form: String) {
