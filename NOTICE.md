@@ -179,7 +179,10 @@ Consequences for this project, stated plainly:
   (`-font-greek`) which this project does not depend on.
 
 Dropping `ext-latex` would remove this component entirely, at the cost of `$$…$$` rendering
-as literal LaTeX source in chat. That is a product trade-off, no longer a licensing one.
+as literal LaTeX source in chat — a product trade-off, not a licensing one.
+
+**Decision (2026-11-05, maintainer): keep it.** With the Classpath exception in force there is
+nothing to fix, so formula rendering stays as it is.
 
 ---
 
