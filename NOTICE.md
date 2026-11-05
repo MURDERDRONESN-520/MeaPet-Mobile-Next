@@ -117,9 +117,8 @@ memory. Re-derive the resolved set with:
 | okio | transitive via Ktor | Apache-2.0 | POM `<licenses>` |
 | **ONNX Runtime Android** | 1.24.3 | **MIT** | POM `<licenses>`; `libonnxruntime.so` is packaged into the APK (since 1.7.2) rather than downloaded at runtime |
 | zip4j | 2.11.5 | Apache-2.0 | POM `<licenses>`; used by the encrypted export bundle |
-| **jlatexmath-android** | 0.2.0 | **GPL-2.0-only** | POM `<licenses>` says `GNU General Public License, version 2`. Pulled in transitively by `markwon:ext-latex`, which is registered in `MarkdownText.kt` (`JLatexMathPlugin.create`), and 77 of its class/font entries are present in the built APK. **See the next section.** |
-
 | slf4j-api | 2.0.16 (transitive via Ktor) | MIT | `META-INF/LICENSE.txt` inside the jar (QOS.ch, permission notice) |
+| **jlatexmath-android** | 0.2.0 | **GPL-2.0-or-later WITH the Classpath linking exception** | 上游仓库 `LICENSE` 原文为准（见下一节）；它自己的 **POM 只写了 `GNU General Public License, version 2`**，把 "or later" 和链接例外都丢了。经 `markwon:ext-latex` 传递引入，插件在 `MarkdownText.kt` 里注册（`JLatexMathPlugin.create`），debug 与 release 两个 APK 各含 77 个它的 class/字体条目 |
 
 Three artifacts ship as jars that carry no license file, and the local module
 cache holds no POM for them, so their terms could not be read from the artifact
@@ -132,27 +131,55 @@ check their upstream repositories before each release:
 
 ---
 
-## Copyleft component — needs a maintainer decision
 
-`markwon:ext-latex` (chat bubbles render `$$…$$` math) pulls in
-**`ru.noties:jlatexmath-android`, whose own POM declares GPL version 2.**
-It is compiled into the distributed APK, so this is not a build-time-only
-dependency.
+## About jlatexmath-android (chat formula rendering)
 
-This is a pre-existing condition inherited from upstream, not something this
-fork introduced — but the fork is the distributor now, and the obligation
-attaches to whoever distributes the combined binary. Two honest ways out:
+`markwon:ext-latex` renders `$$…$$` math through **`ru.noties:jlatexmath-android`**.
+This section exists because its license is easy to misread, and I misread it once.
 
-1. **Keep it and comply**: ship the corresponding source for the GPL-2 portion
-   alongside the APK (the Markwon LaTeX plugin and jlatexmath-android are both
-   open source; point at the exact versions), and stop describing the project
-   as plain "MIT" in prose that implies the whole binary is MIT.
-2. **Remove it**: drop `markwon-ext-latex` from `app/build.gradle.kts` and the
-   `JLatexMathPlugin` registration in `MarkdownText.kt`; `$$…$$` then renders
-   as literal text. This deletes the only GPL-2 code in the APK.
+Two sources disagree:
 
-Which one to take is a licensing decision for the maintainer; it is recorded
-here rather than decided silently.
+| Source | What it says |
+|---|---|
+| The POM published to Maven Central (and mirrored in the local Gradle cache) | `GNU General Public License, version 2` — nothing else |
+| The repository's own `LICENSE` file, branch `android` | GPL **"either version 2 of the License, or (at your option) any later version"**, **plus** the Classpath linking exception |
+
+The repository text governs; the POM metadata simply under-declares it. The exception,
+verbatim from that `LICENSE`:
+
+> Linking this library statically or dynamically with other modules is making a combined
+> work based on this library. Thus, the terms and conditions of the GNU General Public
+> License cover the whole combination.
+>
+> As a special exception, the copyright holders of this library give you permission to link
+> this library with independent modules to produce an executable, **regardless of the license
+> terms of these independent modules**, and to copy and distribute the resulting executable
+> **under terms of your choice**, provided that you also meet, for each linked independent
+> module, the terms and conditions of the license of that module. An independent module is a
+> module which is not derived from or based on this library.
+
+Consequences for this project, stated plainly:
+
+- **This APK may stay MIT.** Our code does not derive from jlatexmath, so it is an
+  "independent module", and the exception expressly allows distributing the resulting
+  executable under terms of our choice. This also means the project does **not** need to
+  relicense to GPL, and does not need to rely on a "mere aggregation" argument — the
+  exception grants what that argument would have had to win.
+- **What we still owe**: nothing for unmodified use beyond keeping this notice and pointing
+  at the source. If we ever **patch** jlatexmath itself, the modified library stays under
+  GPL-2.0-or-later (no exception on our side unless we extend it, which the text permits),
+  and its corresponding source must be made available.
+- Version pinned by the build: `ru.noties:jlatexmath-android:0.2.0`
+  (source: https://github.com/noties/jlatexmath-android, branch `android`).
+  Its own parent is `opencollab/jlatexmath`; the "LGPL" sometimes cited for it is not what
+  these two documents say.
+- **Bundled fonts** inside the AAR (`assets/org/scilab/forge/jlatexmath/fonts/licences/`):
+  the shipped licence texts are the Knuth License, the `dsrom` free license and an OFL 1.1
+  text. None of them is copyleft. The GPL-licensed Greek fonts live in a separate artifact
+  (`-font-greek`) which this project does not depend on.
+
+Dropping `ext-latex` would remove this component entirely, at the cost of `$$…$$` rendering
+as literal LaTeX source in chat. That is a product trade-off, no longer a licensing one.
 
 ---
 

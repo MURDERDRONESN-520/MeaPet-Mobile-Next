@@ -1,4 +1,7 @@
 import java.util.Properties
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.Copy
+import org.gradle.api.tasks.OutputDirectory
 
 plugins {
     alias(libs.plugins.android.application)
@@ -47,7 +50,29 @@ val canSignRelease: Boolean =
         !releaseKeyAlias.isNullOrEmpty() &&
         !releaseKeyPassword.isNullOrEmpty()
 
+// 「关于 → 开源许可」要在应用里读到 LICENSE 与 NOTICE 全文。文本只有一份真值——仓库根那两个文件；
+// 打包时原样复制进一个生成的 assets 目录，而不是往 src/main/assets 里手抄一份副本：
+// 手抄的那份改了根文件不会跟着改，用户在应用里读到的许可条款就成了过期文本（比没有更难堪）。
+val copyLegalDocs = tasks.register<LegalDocsTask>("copyLegalDocs") {
+    description = "把仓库根的 LICENSE / NOTICE.md 原样打进 assets/legal/"
+    outputDir.set(layout.buildDirectory.dir("generated/legalAssets"))
+    into(outputDir)
+    from(rootProject.file("LICENSE")) { into("legal") }
+    from(rootProject.file("NOTICE.md")) { into("legal") }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        // AGP 9 的写法：生成的 assets 目录必须走 Sources 接口注册，
+        // 直接 assets.srcDir(Provider) 会被拒（它无法替你带上任务依赖，构建会静默少文件）。
+        // 这条调用同时把 copyLegalDocs 挂成 mergeAssets 的前置，所以不需要再手写 dependsOn。
+        variant.sources.assets?.addGeneratedSourceDirectory(copyLegalDocs, LegalDocsTask::outputDir)
+    }
+}
+
 android {
+
     signingConfigs {
         if (canSignRelease) {
             create("release") {
@@ -118,8 +143,9 @@ android {
     // ONNX Runtime 原生库（libonnxruntime.so）随 AAR 打包进 APK，由上方 abiFilters
     // 限制为仅 arm64-v8a / armeabi-v7a 两份；ONNX 模型仍走运行时下载 / 本地导入。
     // OpenJTalk 词典/拼音表等大文本 assets 需禁压缩（否则 aapt 压缩后某些读取路径会失败）
-    aaptOptions {
-        noCompress += listOf("bin", "dic", "txt")
+    androidResources {
+        // AGP 9 把 aaptOptions 升成编译错误级废弃，这里的 noCompress 是它的替代品
+        noCompress("bin", "dic", "txt")
     }
     testOptions {
         unitTests {
@@ -191,4 +217,15 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockito.kotlin)
+}
+/**
+ * 带 `@OutputDirectory` 的 Copy 任务。
+ *
+ * AGP 的 `addGeneratedSourceDirectory` 只认返回 `DirectoryProperty` 的产物访问器
+ * （签名实测自 gradle-api：`Function1<TASK, DirectoryProperty>`），
+ * 内置 `Copy` 暴露的是 `destinationDir: File`，套不上，所以包一层。
+ */
+abstract class LegalDocsTask : Copy() {
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
 }

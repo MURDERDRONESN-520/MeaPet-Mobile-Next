@@ -188,45 +188,50 @@ internal fun PrivacySection(
     viewModel: SettingsViewModel,
     onOpenPrivacyPolicy: () -> Unit
 ) {
-    // 查看隐私协议
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onOpenPrivacyPolicy() },
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "查看隐私策略",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier
-                    .size(20.dp)
-                    .graphicsLayer { rotationZ = 180f }
-            )
-        }
-    }
+    NavRow("查看隐私策略", onOpenPrivacyPolicy)
 
     Spacer(Modifier.height(8.dp))
 
     // 导出日志（拉起系统分享，发给开发者排查问题）
     val exportingLog by viewModel.exportingLog.collectAsState()
+    NavRow(
+        label = if (exportingLog) "正在导出日志…" else "导出日志",
+        busy = exportingLog,
+        onClick = { viewModel.exportLog() }
+    )
+
+    Spacer(Modifier.height(8.dp))
+}
+
+/** 开源许可：MIT 全文与第三方声明都读随包的那一份（构建时从仓库根复制）。 */
+@Composable
+internal fun LegalDocsSection(
+    onOpenLicense: () -> Unit,
+    onOpenNotice: () -> Unit
+) {
+    SectionTitle("开源许可")
+    NavRow("MIT 许可证全文", onOpenLicense)
+    Spacer(Modifier.height(8.dp))
+    NavRow("第三方组件声明", onOpenNotice)
+    Spacer(Modifier.height(8.dp))
+}
+
+/**
+ * 设置页里那种「一行文字 + 右箭头」的可点行。
+ *
+ * 抽出来是因为同一段 Surface/Row/箭头在这里写了四遍，而漏改其中一处就会出现
+ * "同一个页面里两行长得不一样、点起来手感也不同"。
+ */
+@Composable
+private fun NavRow(
+    label: String,
+    onClick: () -> Unit,
+    busy: Boolean = false
+) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !exportingLog) { viewModel.exportLog() },
+            .clickable(enabled = !busy) { onClick() },
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
         shape = RoundedCornerShape(12.dp)
     ) {
@@ -237,12 +242,12 @@ internal fun PrivacySection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (exportingLog) "正在导出日志…" else "导出日志",
+                text = label,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
-            if (exportingLog) {
+            if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             } else {
                 Icon(
@@ -256,8 +261,6 @@ internal fun PrivacySection(
             }
         }
     }
-
-    Spacer(Modifier.height(8.dp))
 }
 
 /** 图标来源署名：MDI 是 Apache 2.0，署名非强制但属良好实践。 */

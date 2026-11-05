@@ -54,6 +54,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.R
+import com.meapet.mobile.ui.component.LegalDocumentContent
 import com.meapet.mobile.ui.component.PrivacyPolicyContent
 import com.meapet.mobile.ui.theme.findPreset
 import com.meapet.mobile.ui.theme.isDarkTheme
@@ -78,17 +79,19 @@ internal enum class SettingsPage(val title: String) {
     DATA("数据与备份"),
     ABOUT("关于"),
     POLICY("隐私策略"),
+    LICENSE_DOC("开源许可证"),
+    NOTICE_DOC("第三方组件声明"),
     DEVELOPER("开发者选项"),
 }
 
 /**
- * 各子页的返回父页：黑名单回「识屏」、隐私政策回「关于」，其余子页回入口列表。
+ * 各子页的返回父页：黑名单回「识屏」，隐私政策与两份许可文本都回「关于」，其余子页回入口列表。
  * 系统返回键与顶栏返回箭头都走这里，避免两处各写一套 when。
  */
 private val SettingsPage.parent: SettingsPage
     get() = when (this) {
         SettingsPage.SCREEN_RECOGNITION_BLACKLIST -> SettingsPage.SCREEN_RECOGNITION
-        SettingsPage.POLICY -> SettingsPage.ABOUT
+        SettingsPage.POLICY, SettingsPage.LICENSE_DOC, SettingsPage.NOTICE_DOC -> SettingsPage.ABOUT
         else -> SettingsPage.ROOT
     }
 
@@ -325,11 +328,28 @@ internal fun SettingsScreen(
                                 onOpenPrivacyPolicy = { page = SettingsPage.POLICY }
                             )
                         }
+                        SettingsCard {
+                            LegalDocsSection(
+                                onOpenLicense = { page = SettingsPage.LICENSE_DOC },
+                                onOpenNotice = { page = SettingsPage.NOTICE_DOC }
+                            )
+                        }
                         SettingsCard { AttributionSection() }
                     }
 
                     // 政策全文不套卡片：长文本直接铺开更好读
                     SettingsPage.POLICY -> PrivacyPolicyContent()
+
+                    // 许可文本同理：全文铺开，可长按选中复制
+                    SettingsPage.LICENSE_DOC -> LegalDocumentContent(
+                        assetPath = "legal/LICENSE",
+                        intro = "本应用以 MIT 许可证开源，下面是随包全文（构建时从仓库根原样复制，与仓库里那份逐字节相同）"
+                    )
+
+                    SettingsPage.NOTICE_DOC -> LegalDocumentContent(
+                        assetPath = "legal/NOTICE.md",
+                        intro = "第三方组件不受上面的 MIT 许可覆盖，逐条声明如下（同样从仓库根原样复制）"
+                    )
 
                     SettingsPage.DEVELOPER -> {
                         SettingsCard { DeveloperSection(state, settingsViewModel) }
