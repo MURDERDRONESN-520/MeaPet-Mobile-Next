@@ -19,14 +19,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.chat.ChatMessage
-import kotlin.math.roundToInt
 
 /** 长按菜单的宽度估计（dp）——用来把菜单夹回屏幕内，不追求精确。 */
 private const val MENU_WIDTH_ESTIMATE_DP = 200
+
+/** 菜单一项的高度估计（dp）：手指靠近屏幕下沿时按它把菜单整体上提。 */
+private const val MENU_ITEM_HEIGHT_DP = 48
 
 /**
  * 一条消息在列表里的行：气泡 + 最新一条回复下面的快捷按键 + 长按菜单 + 多选勾选框。
@@ -35,11 +38,15 @@ private const val MENU_WIDTH_ESTIMATE_DP = 200
  * - 最新一条**助手回复**下面只有「重新生成」「复制」两个按键，**靠左**；
  *   最后一条是还没得到回复的提问时整排不出现（「重新生成」没有对象）。
  * - **长按**开统一完整菜单（复制 / 修改 / 撤回 / 多选），每条一致，
- *   菜单左上角落在**气泡左下角**附近。
+ *   菜单左上角落在**手指**上（用户 2026-11-06 回执；先前锚在"气泡左下角"）。
  *
- * 菜单锚点要自己算：`DropdownMenu` 默认贴在锚点（整行，宽度 = 屏幕宽）的左上角，
- * 于是菜单会跑到屏幕左边、离气泡很远。这里把行内量到的气泡左边界与底边换算成 offset，
- * 再按屏幕宽度夹一次——菜单不能因为气泡靠右就溢出屏幕右缘。
+ * 锚点要自己算：`DropdownMenu` 的 offset 相对锚点节点（这里就是整行，宽度 = 屏幕宽）的
+ * 左上角，什么都不算菜单就恒在屏幕左沿——上一版量的是那层 `weight(1f)` 的包裹 Column，
+ * 它横向撑满，差值恒为 0，症状正是"菜单不在手指附近"。现在直接记长按落点：
+ * Compose 侧的 `detectTapGestures` 给的就是行内局部坐标；助手正文是 `TextView`，
+ * 它吃掉触摸、只能给窗口坐标，于是先减掉 Compose 根视图在窗口里的位置换成根坐标，
+ * 再减掉行自己的位置——两路最后都归到"行内局部坐标"这一个口径。
+ * 再按屏幕宽/高各夹一次——菜单不能因为手指靠右缘或下沿就跑出屏幕。
  *
  * 点击只在多选模式里用于勾选；非多选模式下这里用 `detectTapGestures` 而不是一枚
  * `clickable`：聊天列表背后就是立绘，"点立绘取诗 / 分区语音"那条旁路不能被气泡吃掉。
@@ -61,20 +68,25 @@ fun MessageRow(
     var menuExpanded by remember { mutableStateOf(false) }
     var copyOpen by remember { mutableStateOf(false) }
 
-    // 行与气泡在根坐标系里的位置（像素）。菜单要贴在气泡左下角，就得自己把这两个数换算成 offset。
+    // 长按落点（行内局部坐标，px）与行在 Compose 根里的位置
+    var pressLocal by remember { mutableStateOf(Offset.Zero) }
     var rowOrigin by remember { mutableStateOf(Offset.Zero) }
-    var bubbleOrigin by remember { mutableStateOf(Offset.Zero) }
-    var bubbleHeightPx by remember { mutableStateOf(0f) }
+    val composeView = LocalView.current
 
     val density = LocalDensity.current
-    val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    val configuration = LocalConfiguration.current
+    val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
+    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
     val menuWidthPx = with(density) { MENU_WIDTH_ESTIMATE_DP.dp.toPx() }
+    // 识屏注入那条没有「修改」这一项
+    val menuHeightPx = with(density) {
+        (MENU_ITEM_HEIGHT_DP.dp * if (message.injected) 3 else 4).toPx()
+    }
 
-    // 左上角贴气泡左下角；再按屏幕宽度夹一次，气泡靠右时菜单不能溢出右缘
-    val menuOffsetPx = androidx.compose.ui.geometry.Offset(
-        x = (bubbleOrigin.x - rowOrigin.x)
-            .coerceAtMost((screenWidthPx - menuWidthPx - rowOrigin.x).coerceAtLeast(0f)),
-        y = (bubbleOrigin.y + bubbleHeightPx - rowOrigin.y).coerceAtLeast(0f)
+    // 左上角贴手指；再按屏幕宽高各夹一次，靠近右缘与下沿时菜单留在屏内
+    val menuOffsetPx = Offset(
+        x = pressLocal.x.coerceAtMost(screenWidthPx - menuWidthPx).coerceAtLeast(0f),
+        y = pressLocal.y.coerceAtMost(screenHeightPx - menuHeightPx).coerceAtLeast(0f)
     )
     val menuOffset = with(density) {
         DpOffset(menuOffsetPx.x.toDp(), menuOffsetPx.y.toDp())
@@ -83,11 +95,14 @@ fun MessageRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { rowOrigin = it.positionInRoot() }
+            .onGloballyPositioned { coords -> rowOrigin = coords.positionInRoot() }
             .pointerInput(selecting) {
                 detectTapGestures(
                     onTap = { if (selecting) onToggleCheck() },
-                    onLongPress = { menuExpanded = true }
+                    onLongPress = { pos ->
+                        pressLocal = pos
+                        menuExpanded = true
+                    }
                 )
             }
     ) {
@@ -99,19 +114,21 @@ fun MessageRow(
                 Checkbox(checked = checked, onCheckedChange = { onToggleCheck() })
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .onGloballyPositioned { coords ->
-                        bubbleOrigin = coords.positionInRoot()
-                        bubbleHeightPx = coords.size.height.toFloat()
-                    }
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 ChatBubble(
                     message = message,
                     alpha = bubbleAlpha,
                     onRetry = onRetry,
-                    onLongPress = { menuExpanded = true }
+                    // 助手正文是 View：它给的是窗口坐标，先换成根坐标再减去行的位置
+                    onLongPress = { windowPos ->
+                        val viewInWindow = IntArray(2)
+                        composeView.getLocationInWindow(viewInWindow)
+                        pressLocal = Offset(
+                            x = windowPos.x - viewInWindow[0] - rowOrigin.x,
+                            y = windowPos.y - viewInWindow[1] - rowOrigin.y
+                        )
+                        menuExpanded = true
+                    }
                 )
 
                 // 这两个键是对"刚得到的这句回复"做的：最后一条还是提问时没有对象，

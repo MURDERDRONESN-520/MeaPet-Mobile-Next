@@ -311,10 +311,13 @@ internal fun splitMarkdownTables(src: String): List<MarkdownSegment> {
  *
  * 链接点击不依赖 selectable：它由 `LinkMovementMethod` 与 URL touchable span 驱动，
  * 与文字选择无关，关掉之后照常可点。
+ *
+ * [onLongPress] 收到的是**窗口坐标**：菜单要锚在手指上，而 `performLongClick` 不带落点，
+ * 所以用一个不吃事件的 touch 监听把按下那点记下来，长按时连同 View 自己的窗口位置一起报出去。
  */
 private fun createMarkdownTextView(
     ctx: Context,
-    onLongPress: (() -> Unit)?,
+    onLongPress: ((Offset) -> Unit)?,
 ): TextView = TextView(ctx).apply {
     movementMethod = LinkMovementMethod.getInstance()
     typeface = Typeface.SANS_SERIF
@@ -322,8 +325,23 @@ private fun createMarkdownTextView(
     // 选中高亮：半透明主题蓝（复制弹窗里仍会选到字，颜色留着）
     setHighlightColor(0x553F51B5)
     if (onLongPress != null) {
+        var downX = 0f
+        var downY = 0f
+        // 返回 false：只记落点，链接点击与表格横滚一律不拦
+        setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                downX = event.x
+                downY = event.y
+            }
+            false
+        }
         // 返回 true：长按只归操作菜单，不再走系统的选择/上下文菜单
-        setOnLongClickListener { onLongPress(); true }
+        setOnLongClickListener {
+            val inWindow = IntArray(2)
+            getLocationInWindow(inWindow)
+            onLongPress(Offset(inWindow[0] + downX, inWindow[1] + downY))
+            true
+        }
     }
 }
 
@@ -343,8 +361,8 @@ private fun createMarkdownTextView(
  * @param horizontalPadding 正文左右内边距。**由本组件而非气泡施加**：横向滚动的表格
  *   要一路滑到气泡边缘才不会显得"被气泡边缘吃掉一截"，所以这段内边距对表格是画在
  *   TextView 内部（跟着内容滚），对普通段落才是外部 padding
- * @param onLongPress 长按正文时上报（消息行用它弹操作菜单）。null = 正文自己处理长按，
- *   但已不再挂系统文字选择，所以长按会没有反应——调用方基本都该传
+ * @param onLongPress 长按正文时上报**窗口坐标**（消息行用它把操作菜单锚在手指上）。
+ *   null = 长按没人管，因为正文已不再挂系统文字选择，症状是长按没反应——调用方基本都该传
  */
 @Composable
 fun MarkdownText(
@@ -355,7 +373,7 @@ fun MarkdownText(
     isStreaming: Boolean = false,
     availableWidth: Dp = Dp.Unspecified,
     horizontalPadding: Dp = 0.dp,
-    onLongPress: (() -> Unit)? = null,
+    onLongPress: ((Offset) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -439,7 +457,7 @@ private fun MarkdownBody(
     source: String,
     textColor: Color,
     codeBg: Color,
-    onLongPress: (() -> Unit)?,
+    onLongPress: ((Offset) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     // 解析结果按 (markwon, source) 缓存：主题/气泡透明度变化只走 update 改色，
@@ -480,7 +498,7 @@ private fun ScrollableMarkdownBody(
     codeBg: Color,
     contentWidth: Dp,
     horizontalPadding: Dp,
-    onLongPress: (() -> Unit)?,
+    onLongPress: ((Offset) -> Unit)?,
 ) {
     val density = LocalDensity.current
     val contentWidthPx = with(density) { contentWidth.roundToPx() }

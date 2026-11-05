@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -65,8 +66,8 @@ private fun bubbleMaxWidth(): Dp =
  * @param modifier Modifier
  * @param alpha 气泡整体透明度（0.2~1.0，1.0 不透明），主页聊天列表可调
  * @param onRetry 重试发送失败的那条提问
- * @param onLongPress 长按正文时上报（助手正文是 View，会把触摸吃掉，够不到消息行的
- *   长按检测，所以要一路递到这里；用户 2026-11-05 第 2 格）
+ * @param onLongPress 长按正文时上报**窗口坐标**（助手正文是 View，会把触摸吃掉，够不到消息行
+ *   的长按检测，所以要一路递到这里；用户 2026-11-05 第 2 格）
  */
 @Composable
 fun ChatBubble(
@@ -74,7 +75,7 @@ fun ChatBubble(
     modifier: Modifier = Modifier,
     alpha: Float = 1f,
     onRetry: () -> Unit = {},
-    onLongPress: () -> Unit = {},
+    onLongPress: (Offset) -> Unit = { },
 ) {
     when (message.role) {
         // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
@@ -236,7 +237,7 @@ private fun AssistantBubble(
     message: ChatMessage,
     modifier: Modifier,
     alpha: Float,
-    onLongPress: () -> Unit,
+    onLongPress: (Offset) -> Unit,
 ) {
     Row(
         modifier = modifier
