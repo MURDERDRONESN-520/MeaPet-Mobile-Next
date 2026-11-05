@@ -76,7 +76,10 @@ fun ChatBubble(
     when (message.role) {
         // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
         ChatRole.user -> if (message.injected) InjectedNotice(message, modifier) else UserBubble(message, modifier, alpha, onRetry)
-        ChatRole.assistant -> AssistantBubble(message, modifier, alpha)
+        // 前情摘要虽然挂在 assistant 角色上（否则不会被发回模型），但它不是模型说的话：
+        // 走自己的居中圆角气泡，不占 LLM 那一侧、也不挂那颗"M"头像（用户 2026-11-05 第 8 格）
+        ChatRole.assistant -> if (message.summary) SummaryBubble(message, modifier, alpha)
+                               else AssistantBubble(message, modifier, alpha)
         ChatRole.system -> SystemBanner(message, modifier, alpha)
     }
 }
@@ -105,16 +108,12 @@ private fun UserBubble(
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                // 长按弹出系统文字选择菜单（复制 / 全选）。SelectionContainer 只接管
-                // 长按选择，普通触摸仍在根布局透传给背后 Live2D，不影响立绘点击。
-                SelectionContainer {
-                    Text(
-                        text = message.content,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha),
-                        style = MaterialTheme.typography.bodyMedium,
-                        lineHeight = 22.sp
-                    )
-                }
+                Text(
+                    text = message.content,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha),
+                    style = MaterialTheme.typography.bodyMedium,
+                    lineHeight = 22.sp
+                )
             }
         }
 
@@ -191,6 +190,46 @@ private fun InjectedNotice(message: ChatMessage, modifier: Modifier) {
     }
 }
 
+/**
+ * 前情摘要气泡：居中、整圈圆角、无头像。
+ *
+ * 摘要虽然存在 assistant 角色上（`buildApiMessages` 会过滤 system，存成 system 等于压了个寂寞），
+ * 但它是**应用替对话写的备忘**，不是 Mea 说的话。用助手气泡会让人以为模型主动总结了一遍，
+ * 而"修改"那格又会让人以为改的是模型的回复（用户 2026-11-05 第 8 格）。
+ */
+@Composable
+private fun SummaryBubble(message: ChatMessage, modifier: Modifier, alpha: Float) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "前情摘要",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f * alpha)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .widthIn(max = bubbleMaxWidth())
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f * alpha))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            // 正文去掉【前情摘要】抬头——抬头已经由这格样式本身表达了
+            Text(
+                text = message.content.removePrefix("【前情摘要】\n").trim(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
+                style = MaterialTheme.typography.bodySmall,
+                lineHeight = 20.sp
+            )
+        }
+    }
+}
+
 @Composable
 private fun AssistantBubble(
     message: ChatMessage,
@@ -202,7 +241,9 @@ private fun AssistantBubble(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.Start,
-        verticalAlignment = Alignment.Bottom
+        // 头像必须与气泡的尖角同侧：尖角在 topStart，头像原先底部对齐，
+        // 于是尖角指向空白、头像飘在下面（用户 2026-11-05 第 9 格）
+        verticalAlignment = Alignment.Top
     ) {
         // 助手头像（小圆点装饰）
         Box(

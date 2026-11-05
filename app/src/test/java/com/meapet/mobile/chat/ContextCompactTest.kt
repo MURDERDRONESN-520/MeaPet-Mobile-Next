@@ -91,6 +91,10 @@ class ContextCompactTest {
         val summary = after.first()
         assertEquals("摘要挂在 assistant 上——system 角色不会被发给模型", ChatRole.assistant, summary.role)
         assertTrue("摘要要有可辨认的抬头: " + summary.content, summary.content.startsWith("【前情摘要】"))
+        assertTrue(
+            "摘要必须带 summary 标记——UI 靠它走自己的居中圆角气泡，而不是套一层助手气泡冒充模型在说话",
+            summary.summary
+        )
         assertTrue("模型给的正文要在里面", summary.content.contains("约定了 X"))
         assertEquals("最近一条原样留着", "第 11 句", after.last().content)
         assertEquals(12 - 6, outcome.replacedCount)

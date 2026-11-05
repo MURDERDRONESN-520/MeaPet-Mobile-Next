@@ -379,23 +379,49 @@ class ChatViewModelTest {
         assertTrue("界面应清空", vm.state.value.messages.isEmpty())
     }
 
+    /**
+     * 修改只改文本：不截断后面的对话、不再发一次请求。
+     *
+     * 旧口径"修改并重发"会把这条之后的整段丢掉——用户 2026-11-05 明确否掉：
+     * 改文本的动机是"这句写错了"，不是"再问一遍"。
+     */
     @Test
-    fun `修改重发先截旧回复再按新文本重发同一条`() = runTest(dispatcher.scheduler) {
+    fun `修改只替换文本不重发也不截断`() = runTest(dispatcher.scheduler) {
         val q = ChatMessage(role = ChatRole.user, content = "原文")
         val a = ChatMessage(role = ChatRole.assistant, content = "旧答复")
-        whenever(chatService.getHistory()).thenReturn(listOf(q, a))
-        wheneverBlocking { chatService.retryMessage(any<ChatMessage>()) }
-            .thenReturn(Result.success(q to a))
+        val later = ChatMessage(role = ChatRole.user, content = "后来聊的")
+        whenever(chatService.getHistory()).thenReturn(listOf(q, a, later))
+        whenever(chatService.replaceContent(q.id, "改后的话")).thenReturn(true)
 
         val vm = ChatViewModel(application)
         vm.advance()
 
-        vm.onEvent(ChatEvent.EditAndResend(q.id, "改后的话"))
+        vm.onEvent(ChatEvent.EditMessage(q.id, "改后的话"))
         vm.advance()
 
-        verify(chatService).removeAfter(q.id)
         verify(chatService).replaceContent(q.id, "改后的话")
-        verify(chatService).retryMessage(argThat<ChatMessage> { id == q.id && content == "改后的话" })
+        verify(chatService, never()).removeAfter(any())
+        verify(chatService, never()).retryMessage(any<ChatMessage>())
+        assertEquals(
+            "后面的对话必须原样留着: " + vm.state.value.messages.map { it.content },
+            listOf("改后的话", "旧答复", "后来聊的"), vm.state.value.messages.map { it.content }
+        )
+    }
+
+    @Test
+    fun `改回复也走同一条路`() = runTest(dispatcher.scheduler) {
+        val q = ChatMessage(role = ChatRole.user, content = "提问")
+        val a = ChatMessage(role = ChatRole.assistant, content = "模型说错了")
+        whenever(chatService.getHistory()).thenReturn(listOf(q, a))
+        whenever(chatService.replaceContent(a.id, "改成对的")).thenReturn(true)
+
+        val vm = ChatViewModel(application)
+        vm.advance()
+
+        vm.onEvent(ChatEvent.EditMessage(a.id, "改成对的"))
+        vm.advance()
+
+        assertEquals("改成对的", vm.state.value.messages.last().content)
     }
 
     /**

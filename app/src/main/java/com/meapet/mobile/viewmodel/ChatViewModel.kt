@@ -261,7 +261,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.Regenerate -> regenerate(event.messageId)
             is ChatEvent.RecallMessage -> recallMessages(listOf(event.id))
             is ChatEvent.RecallMessages -> recallMessages(event.ids)
-            is ChatEvent.EditAndResend -> editAndResend(event.id, event.content)
+            is ChatEvent.EditMessage -> editMessage(event.id, event.content)
             is ChatEvent.DismissError -> dismissError()
             is ChatEvent.DismissMemoryInfo -> dismissMemoryInfo()
             is ChatEvent.DismissUpdateNotice -> dismissUpdateNotice()
@@ -465,36 +465,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 修改某条用户消息并重发。
+     * 修改一条消息的正文：就地替换，不重发、不截断后面的对话。
      *
-     * 先丢掉这条之后的整段对话（旧回复是对旧文本说的，留着等于让模型同时看到两个版本的后续），
-     * 再走与失败重试同一条发送路（同 id、同 retryMessage 语义）。
+     * 旧版本叫"修改并重发"，会把这条之后的整段丢掉再问一次模型。用户 2026-11-05 明确否掉：
+     * 改文本的动机是"这句写错了"，不是"再问一遍"——顺手重发会覆盖掉后面已经聊出来的内容，
+     * 那是拿一次编辑换来一段丢失。想重问有「重新生成」那一格。
      */
-    private fun editAndResend(id: String, content: String) {
-        if (content.isBlank()) return
-        val target = _state.value.messages.firstOrNull { it.id == id } ?: return
-        if (!target.isUser) return
-
-        chatService.removeAfter(id)
-        chatService.replaceContent(id, content)
-        val edited = target.copy(content = content, failed = false)
-
-        _state.update { current ->
-            val cut = current.messages.indexOfFirst { it.id == id }
-            current.copy(
-                messages = if (cut >= 0) current.messages.take(cut) + edited else current.messages,
-                isLoading = true,
-                error = null
-            )
-        }
-        retryMessageById(id)
-    }
-
     /**
-     * 压缩当前对话上下文。
+     * 压缩当前对话上下文（/compact 与菜单里那行 compact 共用）。
      *
      * 与发送共用 isLoading：压缩期间界面显示"正在思考"是准确的——它确实在等一次模型返回。
-     * 成功走 notice（一句就够，不要弹窗），失败走 error（复用错误气泡的重试位）。
+     * 成功走 notice（一句就够，不弹窗），失败走 error（复用错误气泡的重试位）。
      */
     private fun compactContext() {
         _state.update { it.copy(isLoading = true, error = null, notice = null) }
@@ -524,6 +505,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 }
+            )
+        }
+    }
+
+    private fun editMessage(id: String, content: String) {
+        if (content.isBlank()) return
+        val target = _state.value.messages.firstOrNull { it.id == id } ?: return
+        if (!chatService.replaceContent(id, content)) return
+        _state.update { current ->
+            current.copy(
+                messages = current.messages.map {
+                    if (it.id == id) it.copy(content = content, failed = false) else it
+                },
+                // 改的是最新一条助手回复时，界面不该还挂着"正在思考"
+                notice = "已修改这条${if (target.isUser) "提问" else "回复"}"
             )
         }
     }

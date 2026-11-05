@@ -52,8 +52,13 @@ sealed interface ChatEvent {
     /** 批量撤回多选模式里选中的若干条。 */
     data class RecallMessages(val ids: List<String>) : ChatEvent
 
-    /** 修改某条用户消息并重发：旧提问之后的整段（含旧回复）一并丢掉。 */
-    data class EditAndResend(val id: String, val content: String) : ChatEvent
+    /**
+     * 修改一条消息的正文——**只改，不重发**（用户 2026-11-05 第 6 格）。
+     *
+     * 提问与回复都能改：改回复的场合是模型说错了、用户想把它纠正成正确说法留在历史里，
+     * 那不需要一次新的请求；重发是「重新生成」那一格的事，两件事不搅在一起。
+     */
+    data class EditMessage(val id: String, val content: String) : ChatEvent
 
     /** 清除错误。 */
     data object DismissError : ChatEvent

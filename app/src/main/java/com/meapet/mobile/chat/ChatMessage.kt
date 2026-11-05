@@ -28,6 +28,9 @@ enum class ChatRole { system, user, assistant }
  *   它留在历史里并照常持久化——用户说过的话不该因为一次失败就蒸发；
  *   但被 [ConversationManager.buildApiMessages] 排除：没发出去过的话不能冒充发出去过，
  *   那正是当初"失败即回滚"想挡住的幽灵消息污染。
+ * @property summary /compact 产出的前情摘要。它**必须挂在 assistant 角色上**才会被发回模型
+ *   （组装请求时 system 只留开头那条系统提示），但它不是模型说的话——所以 UI 给它单独一种
+ *   居中圆角气泡，不占 LLM 那一侧、也不带头像（用户 2026-11-05 第 8 格）。
  * @property injected 这条 user 消息是**应用替用户**把屏幕内容塞进去的（识屏文本通道 / 云端视觉）。
  *   它进上下文（那正是识屏的意义），但不进聊天列表显示——屏上文字动辄几百行，
  *   混在对话里既读不懂也滚不动（用户 2026-11-05 裁：标记并隐藏）。
@@ -41,7 +44,8 @@ data class ChatMessage(
     val timestamp: Long = System.currentTimeMillis(),
     @Transient val isStreaming: Boolean = false,
     val failed: Boolean = false,
-    val injected: Boolean = false
+    val injected: Boolean = false,
+    val summary: Boolean = false
 ) {
     /** 是否为用户消息。 */
     val isUser: Boolean get() = role == ChatRole.user

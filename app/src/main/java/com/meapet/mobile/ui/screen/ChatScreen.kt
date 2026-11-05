@@ -296,6 +296,17 @@ private fun ChatPage(
     val petSettings by settingsViewModel.state.collectAsState()
     val petAdjusting = petSettings.petAdjusting
     val listState = rememberLazyListState()
+
+    // 多选（批量撤回）态。放这一层是因为进入它要同时隐藏底部输入栏——
+    // 状态压在 MessageList 里管不到隔壁那一层
+    var recalling by remember { mutableStateOf(false) }
+    val pickedIds = remember { mutableStateListOf<String>() }
+
+    // 消息被撤回或清除后，选择态里不能留着已经不存在的 id
+    LaunchedEffect(state.messages) {
+        val alive = state.messages.mapTo(HashSet()) { it.id }
+        pickedIds.removeAll { it !in alive }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     // 主页聊天气泡透明度：订阅设置流（默认 1.0 不透明），实时反映设置页的滑杆
@@ -370,8 +381,20 @@ private fun ChatPage(
             onRetry = { chatViewModel.onEvent(ChatEvent.RetryLastMessage) },
             onRetryById = { chatViewModel.onEvent(ChatEvent.RetryMessage(it)) },
             onRegenerate = { chatViewModel.onEvent(ChatEvent.Regenerate(it)) },
-            onRecall = { chatViewModel.onEvent(ChatEvent.RecallMessages(it)) },
-            onEditAndResend = { id, content -> chatViewModel.onEvent(ChatEvent.EditAndResend(id, content)) },
+            onRecall = { ids ->
+                chatViewModel.onEvent(ChatEvent.RecallMessages(ids))
+                recalling = false
+                pickedIds.clear()
+            },
+            onEditMessage = { id, content -> chatViewModel.onEvent(ChatEvent.EditMessage(id, content)) },
+            selecting = recalling,
+            pickedIds = pickedIds.toList(),
+            onTogglePick = { id -> if (id in pickedIds) pickedIds.remove(id) else pickedIds.add(id) },
+            onEnterSelecting = { recalling = true },
+            onExitSelecting = {
+                recalling = false
+                pickedIds.clear()
+            },
         )
 
         // ── Layer 2: 顶部菜单（调位态让位，只留 ❎）──
@@ -398,8 +421,9 @@ private fun ChatPage(
             },
         )
 
-        // ── Layer 3: 底部输入栏（调位态让位）──
-        if (!petAdjusting) ChatInputBar(
+        // ── Layer 3: 底部输入栏（调位态让位；多选态也让位）──
+        // 多选里要的是"挑哪几条撤回"，输入框杵在下面会让人以为还能边选边发
+        if (!petAdjusting && !recalling) ChatInputBar(
             inputText = state.inputText,
             onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
             onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
@@ -460,25 +484,22 @@ private fun MessageList(
     onRetryById: (String) -> Unit,
     onRegenerate: (String) -> Unit,
     onRecall: (List<String>) -> Unit,
-    onEditAndResend: (String, String) -> Unit,
+    onEditMessage: (String, String) -> Unit,
+    selecting: Boolean,
+    pickedIds: List<String>,
+    onTogglePick: (String) -> Unit,
+    onEnterSelecting: () -> Unit,
+    onExitSelecting: () -> Unit,
 ) {
     // 兜底去重：消息列表出现重复 id 一定是上游 bug，但 LazyColumn 撞到重复 key 是
     // 直接抛 IllegalArgumentException 崩掉整个应用（不是渲染错乱），代价过高，
     // 所以在唯一的消费点加一道保险。真正的修复始终在产生 state 的地方。
     val uniqueMessages = remember(state.messages) { state.messages.distinctBy { it.id } }
 
-    // 批量撤回的多选态。picked 用 SnapshotStateList：撤回后要按 id 剔除，
-    // 而"选中的那条已经被撤掉"是常态，不是异常。
-    var selecting by remember { mutableStateOf(false) }
-    val picked = remember { mutableStateListOf<String>() }
+    // 编辑弹窗是"这一条"的局部状态，留在本组件；多选态在 ChatScreen 那一层
+    //（进入多选要同时隐藏底部输入栏，状态不放高一点就管不到那一层）
     var editing by remember { mutableStateOf<ChatMessage?>(null) }
-
-    // 消息被撤回/清除后，选择态里不能留着已经不存在的 id
-    LaunchedEffect(uniqueMessages) {
-        val alive = uniqueMessages.mapTo(HashSet()) { it.id }
-        picked.removeAll { it !in alive }
-        if (picked.isEmpty() && selecting && uniqueMessages.isEmpty()) selecting = false
-    }
+    val picked = pickedIds
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -516,14 +537,12 @@ private fun MessageList(
                     bubbleAlpha = bubbleAlpha,
                     selecting = selecting,
                     checked = message.id in picked,
-                    onToggleCheck = {
-                        if (message.id in picked) picked.remove(message.id) else picked.add(message.id)
-                    },
+                    onToggleCheck = { onTogglePick(message.id) },
+                    onEnterSelecting = onEnterSelecting,
                     onRegenerate = { onRegenerate(message.id) },
                     onRetry = { onRetryById(message.id) },
                     onRecall = { onRecall(listOf(message.id)) },
-                    onEdit = { editing = message },
-                    onEnterSelecting = { selecting = true },
+                    onEdit = { editing = it },
                 )
             }
 
@@ -569,12 +588,9 @@ private fun MessageList(
                     selectedCount = picked.size,
                     onRecall = {
                         onRecall(picked.toList())
-                        selecting = false
+                        onExitSelecting()
                     },
-                    onCancel = {
-                        selecting = false
-                        picked.clear()
-                    }
+                    onCancel = onExitSelecting
                 )
             }
         }
@@ -585,7 +601,7 @@ private fun MessageList(
                 onDismiss = { editing = null },
                 onSubmit = { content ->
                     editing = null
-                    onEditAndResend(target.id, content)
+                    onEditMessage(target.id, content)
                 }
             )
         }

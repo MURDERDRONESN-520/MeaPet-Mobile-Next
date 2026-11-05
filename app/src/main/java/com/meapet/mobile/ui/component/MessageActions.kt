@@ -2,12 +2,17 @@ package com.meapet.mobile.ui.component
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -28,36 +33,42 @@ import androidx.compose.ui.unit.dp
 import com.meapet.mobile.chat.ChatMessage
 
 /**
- * 消息级操作的四件外壳：完整菜单、最新一条下面的快捷按键、批量撤回底栏、编辑框。
+ * 消息级操作的外壳：长按菜单、最新一条下面的快捷按键、多选底栏、自由复制与编辑弹窗。
  *
- * 入口口径按用户 2026-11-05 定的两条走，不自造新手势：
- * - **最新一条气泡下面**只放两个按键：「重新生成」与「复制」；
- * - **统一完整菜单**（复制 / 修改并重发 / 撤回 / 多选）走长按，每条消息都一样。
+ * 入口口径按用户 2026-11-05 的两条裁定走，不自造手势：
+ * - 最新一条气泡**下面**两个按键，**靠左**（不跟着气泡靠右跑）：「重新生成」「自由复制」；
+ * - **长按**是统一完整菜单（自由复制 / 修改 / 撤回 / 多选），每条一致，
+ *   菜单左上角落在**气泡左下角**附近，且不超出屏幕。
  *
- * 长按挂在气泡**外圈**：正文里长按仍是系统文字选择（复制 / 全选），那是既有能力，
- * 不能被操作菜单吃掉。于是"正文长按=选择、气泡边缘长按=菜单"这一条要靠真机验一次，
- * 别假设两种长按能同时舒服地落在同一块像素上。
+ * 正文里的 `SelectionContainer` 已经摘掉：它会把长按变成系统选择菜单 + 气泡浮标，
+ * 与操作菜单抢同一块像素。想慢慢选字，用菜单里的「自由复制」——那是一个弹窗，
+ * 里面才是可以放心长按选择的地方。
  */
 
-/** 统一完整菜单。`onEdit` 只对用户亲手打的那句给——识屏注入不是用户的话，没有"改它重发"这回事。 */
+/** 统一完整菜单。修改对 user 与 assistant 都开（回复也能改），识屏注入那条除外。 */
 @Composable
 fun MessageActionMenu(
     message: ChatMessage,
     expanded: Boolean,
+    offset: androidx.compose.ui.unit.DpOffset,
     onDismiss: () -> Unit,
-    onCopy: () -> Unit,
+    onFreeCopy: () -> Unit,
     onEdit: () -> Unit,
     onRecall: () -> Unit,
     onMultiSelect: () -> Unit,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        offset = offset,
+    ) {
         DropdownMenuItem(
-            text = { Text("复制") },
-            onClick = { onDismiss(); onCopy() }
+            text = { Text("自由复制") },
+            onClick = { onDismiss(); onFreeCopy() }
         )
-        if (message.isUser && !message.injected) {
+        if (!message.injected) {
             DropdownMenuItem(
-                text = { Text("修改并重发") },
+                text = { Text("修改") },
                 onClick = { onDismiss(); onEdit() }
             )
         }
@@ -66,7 +77,7 @@ fun MessageActionMenu(
             onClick = { onDismiss(); onRecall() }
         )
         DropdownMenuItem(
-            text = { Text("多选（批量撤回）") },
+            text = { Text("多选") },
             onClick = { onDismiss(); onMultiSelect() }
         )
     }
@@ -75,26 +86,28 @@ fun MessageActionMenu(
 /**
  * 最新一条消息下面的两个快捷按键。
  *
- * 做成文字而不是 Button：这一排紧贴气泡，按钮会把视觉重量压到对话正文之上。
- * 最后一条若是发送失败的那句提问，「重新生成」就是"把这句再发一次"——同一件事的
- * 两种说法，不多长第三个按键。
+ * **靠左**：这两个动作是对"整轮对话"做的，不是那条气泡的一部分，
+ * 跟着气泡靠右跑会让用户以为它们只属于那一句话（而用户消息靠右、助手消息靠左，
+ * 跟随气泡意味着同一对按键每轮换一次位置）。
+ * 最新一条若是发送失败的那句提问，「重新生成」就是把这句重发一次——同一件事的两种说法，
+ * 不多长第三个按键。
  */
 @Composable
 fun MessageQuickActions(
     onRegenerate: () -> Unit,
-    onCopy: () -> Unit,
+    onFreeCopy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.End,
+        horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
         QuickActionText("重新生成", onRegenerate)
         Spacer(modifier = Modifier.width(16.dp))
-        QuickActionText("复制", onCopy)
+        QuickActionText("自由复制", onFreeCopy)
     }
 }
 
@@ -111,7 +124,7 @@ private fun QuickActionText(label: String, onClick: () -> Unit) {
     )
 }
 
-/** 批量撤回底栏：多选模式下浮在列表底部。 */
+/** 多选底栏。名字就叫多选，不写"批量撤回"——进入这一态之后撤回只是收尾动作之一。 */
 @Composable
 fun BatchRecallBar(
     selectedCount: Int,
@@ -140,7 +153,40 @@ fun BatchRecallBar(
     }
 }
 
-/** 修改并重发的编辑框。文本没改动时不给提交——"改"了却没改不该触发一次重发。 */
+/**
+ * 自由复制：正文在这里才可以放心长按选择。
+ *
+ * 系统选择菜单与浮标只在这个弹窗里出现——列表里的正文不再挂 `SelectionContainer`，
+ * 否则长按会先被系统抢去，操作菜单根本弹不出来（用户 2026-11-05 报的第 2 格）。
+ */
+@Composable
+fun FreeCopyDialog(
+    message: ChatMessage,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (message.isUser) "复制这条提问" else "复制这条回复") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                SelectionContainer {
+                    Text(
+                        text = message.content,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+    )
+}
+
+/** 编辑弹窗：只改文本，**不重发**（用户 2026-11-05 第 6 格）。 */
 @Composable
 fun EditMessageDialog(
     original: ChatMessage,
@@ -151,7 +197,7 @@ fun EditMessageDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("修改并重发") },
+        title = { Text(if (original.isUser) "修改这条提问" else "修改这条回复") },
         text = {
             OutlinedTextField(
                 value = text,
@@ -164,7 +210,7 @@ fun EditMessageDialog(
             TextButton(
                 onClick = { onSubmit(text) },
                 enabled = text.isNotBlank() && text != original.content
-            ) { Text("重发") }
+            ) { Text("保存") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }

@@ -383,9 +383,12 @@ class ChatService(
             }
             val stamp = compactStamp()
             val copyFile = conversationManager.writeCompactCopy(older, stamp)
+            // 角色必须是 assistant（否则不会被发回模型），但 summary=true 让它走自己的
+            // 居中圆角气泡，不冒充模型在说话、也不挂那个"M"头像
             val summary = ChatMessage(
                 role = ChatRole.assistant,
-                content = "【前情摘要】\n" + text.trim()
+                content = "【前情摘要】\n" + text.trim(),
+                summary = true
             )
             conversationManager.replaceAll(listOf(summary) + kept)
             Result.success(
