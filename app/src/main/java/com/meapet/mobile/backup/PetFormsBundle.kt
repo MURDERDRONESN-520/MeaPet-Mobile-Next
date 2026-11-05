@@ -21,6 +21,9 @@ object PetFormsBundle {
     /** 选中的形象键所在条目（包内相对路径）。 */
     const val SELECTED_ENTRY = "meta/selected.txt"
 
+    /** [readSelected] 最多读这么多字节——那一格只是一个形象键。 */
+    private const val SELECTED_READ_LIMIT = 8 * 1024
+
     /**
      * 把 [petRoot] 打成 [out]。
      * @return 是否写出（目录里没有任何已导入形象时返回 false）
@@ -51,13 +54,27 @@ object PetFormsBundle {
         return true
     }
 
-    /** 读导出时选中的形象键；没有或为空则 null。 */
+    /**
+     * 读导出时选中的形象键；没有或为空则 null。
+     *
+     * 只读前 [SELECTED_READ_LIMIT] 字节：这一格装的是一个形象键（几十字节），
+     * 而整包的体积校验已经按人裁撤掉了（2026-11-05），`readBytes()` 在这里就等于
+     * "包方指多大我就往堆里读多大"。截断不是拒绝——超量本身说明这个条目不是我们的
+     * 形象键，按"没记"处理，形象目录照常解出来，选中态由调用方的 exists() 兜。
+     */
     fun readSelected(bundle: File): String? = runCatching {
         ZipInputStream(bundle.inputStream().buffered()).use { zis ->
             while (true) {
                 val e = zis.nextEntry ?: break
                 if (e.name == SELECTED_ENTRY) {
-                    return@use zis.readBytes().toString(Charsets.UTF_8).trim().ifBlank { null }
+                    val buf = ByteArray(SELECTED_READ_LIMIT)
+                    var read = 0
+                    while (read < buf.size) {
+                        val n = zis.read(buf, read, buf.size - read)
+                        if (n < 0) break
+                        read += n
+                    }
+                    return@use String(buf, 0, read, Charsets.UTF_8).trim().ifBlank { null }
                 }
                 zis.closeEntry()
             }

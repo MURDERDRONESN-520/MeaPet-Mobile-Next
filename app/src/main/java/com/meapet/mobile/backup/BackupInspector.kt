@@ -26,19 +26,24 @@ data class BackupContents(
 object BackupInspector {
 
     /**
-     * 单条目**解压后**的上限。
+     * **文本**条目解压后的上限——这是内存闸，不是对用户包体积的裁判。
      *
-     * 暂存的 128 MiB 只卡住压缩体积：deflate 极限约 1000:1，manifest 的 `bytes` 与
-     * zip 头里的 `uncompressedSize` 又都是包方自报（两者对账只保证它们互相一致）。
-     * 所以闸必须按**实际读到的字节**下——否则一句 `readBytes()` 就把堆撑爆，
-     * 而包是用户从任意位置选来的外部输入。
+     * 文本条目走 `readBytes` 整读进堆（manifest 与 设置/对话/记忆 三类 JSON），
+     * 而 manifest 的 `bytes` 与 zip 头里的 `uncompressedSize` 都是包方自报
+     * （两者对账只保证互相一致，不保证真实），deflate 对全零正文能压到千倍级——
+     * 不设这道闸，一个几百 KB 的包就能把堆撑爆。
+     *
+     * 二进制条目（壁纸、形象内嵌 bundle）**不受这个上限管**：它们流式写盘，
+     * 吃的磁盘不是堆。形象是一个条目装整个 `filesDir/pet`，原画质一套 8192×2 纹理
+     * 实测就在 100 MB 上下——给它套 64 MiB 等于「用户自己的包导不回自己的机器」，
+     * 所以 2026-11-05 按人裁把体积校验从导入侧整个撤掉（见 BackupService.stageForRead）。
      */
-    private const val MAX_ENTRY_BYTES = 64L * 1024 * 1024
+    private const val MAX_TEXT_ENTRY_BYTES = 64L * 1024 * 1024
 
     private const val COPY_BUFFER_BYTES = 8 * 1024
 
     private fun oversize(): Nothing = throw ManifestRejectException(
-        "条目解压后超过 ${MAX_ENTRY_BYTES / 1024 / 1024} MiB 上限，拒绝"
+        "文本条目解压后超过 ${MAX_TEXT_ENTRY_BYTES / 1024 / 1024} MiB，拒绝整读进内存"
     )
 
     /** 边读边计数，越界即抛（调用方的中间体清理由 [BackupImporter] 的 finally 负责）。 */
@@ -50,24 +55,15 @@ object BackupInspector {
             val n = read(buf)
             if (n < 0) break
             total += n
-            if (total > MAX_ENTRY_BYTES) oversize()
+            if (total > MAX_TEXT_ENTRY_BYTES) oversize()
             out.write(buf, 0, n)
         }
         return out.toByteArray()
     }
 
-    private fun InputStream.copyBoundedTo(target: File) {
-        target.outputStream().use { sink ->
-            val buf = ByteArray(COPY_BUFFER_BYTES)
-            var total = 0L
-            while (true) {
-                val n = read(buf)
-                if (n < 0) break
-                total += n
-                if (total > MAX_ENTRY_BYTES) oversize()
-                sink.write(buf, 0, n)
-            }
-        }
+    /** 二进制条目：流式写盘，不设字节上限（磁盘才是它的边界，写不下会自己出声）。 */
+    private fun InputStream.extractStreamTo(target: File) {
+        target.outputStream().use { sink -> this.copyTo(sink) }
     }
 
     fun inspect(stageFile: File, password: CharArray): BackupContents {
@@ -125,7 +121,7 @@ object BackupInspector {
         val pair = contents.perCategory[category] ?: return false
         ZipFile(stageFile, password).use { zip ->
             zip.getInputStream(zip.getFileHeader(pair.first)).use { input ->
-                input.copyBoundedTo(target)
+                input.extractStreamTo(target)
             }
         }
         return true

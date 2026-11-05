@@ -210,12 +210,15 @@ class BackupImportTest {
     }
 
     /**
-     * 解压上限：128 MiB 的暂存闸只卡住**压缩后**的体积，deflate 对全零正文能压到千倍级，
-     * 几百 KB 的包就够解出 GB 级；manifest 的 bytes 与 zip 头里的 uncompressedSize
-     * 都是包方自报（对账只保证两者互相一致，不保证真实）。所以闸必须按实际读到的字节下。
+     * 文本条目的内存闸：manifest 的 `bytes` 与 zip 头里的 `uncompressedSize` 都是包方自报
+     * （对账只保证两者互相一致，不保证真实），deflate 对全零正文能压到千倍级，几百 KB 的包
+     * 就够解出 GB 级；文本走 `readBytes` 整读进堆，所以这道闸必须按**实际读到的字节**下。
+     *
+     * 2026-11-05 撤掉的是**整包与二进制条目**的体积校验（形象一个条目就 100 MB 上下，
+     * 卡体积等于让用户自己的包导不回自己的机器），文本这道内存闸留着——它管的是堆，不是用户的包。
      */
     @Test
-    fun read_rejectsEntryExpandingPastTheCap() {
+    fun read_rejectsTextEntryExpandingPastTheHeapGuard() {
         val total = 65L * 1024 * 1024
         val zip = File(dir, "expands_past_cap.zip")
         val zeros = ByteArray(1024 * 1024)
@@ -242,7 +245,40 @@ class BackupImportTest {
             BackupInspector.readText(contents, BackupCategory.CHAT, zip, "口令1".toCharArray())
             fail("65 MiB 的正文竟然被整读进内存")
         } catch (expected: ManifestRejectException) {
-            assertTrue(expected.message!!.contains("上限"))
+            assertTrue("说法要讲清这是内存闸：${expected.message}", expected.message!!.contains("文本条目"))
         }
+    }
+
+    /**
+     * 二进制条目不看体积——这条钉的是人裁的那一格：形象类别是**一个条目装整个 `filesDir/pet`**，
+     * 原画质一套 8192×2 纹理实测 100 MB 上下，旧的 64 MiB 条目闸会把用户自己的包挡在门外。
+     * 它走流式写盘，吃的磁盘不是堆，所以不该有字节上限。
+     */
+    @Test
+    fun extract_writesBinaryEntryLargerThanTheOldCap() {
+        val total = 65L * 1024 * 1024
+        val zip = File(dir, "big_pet_form.zip")
+        val zeros = ByteArray(1024 * 1024)
+        FileOutputStream(zip).use { sink ->
+            ZipOutputStream(sink, "口令1".toCharArray()).use { zipOut ->
+                zipOut.putNextEntry(entryParams("files/pet_form", total))
+                repeat((total / zeros.size).toInt()) { zipOut.write(zeros) }
+                zipOut.closeEntry()
+                val mb = BackupFormat.encode(
+                    BackupManifest(
+                        format = BackupFormat.SUPPORTED_FORMAT,
+                        createdAt = "t",
+                        entries = listOf(ManifestEntry("pet_form", 1, total, "files/pet_form")),
+                    )
+                ).toByteArray(Charsets.UTF_8)
+                zipOut.putNextEntry(entryParams(BackupExporter.MANIFEST_ENTRY, mb.size.toLong()))
+                zipOut.write(mb)
+                zipOut.closeEntry()
+            }
+        }
+        val contents = BackupInspector.inspect(zip, "口令1".toCharArray())
+        val out = File(dir, "big_pet_form_out.zip")
+        assertTrue(BackupInspector.extractTo(contents, BackupCategory.PET_FORM, zip, "口令1".toCharArray(), out))
+        assertEquals("解出的字节数必须整份到位，不是被截断", total, out.length())
     }
 }

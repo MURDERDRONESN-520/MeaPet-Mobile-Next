@@ -21,10 +21,6 @@ class BackupService(context: Context) {
     val stagingDir: File = File(context.cacheDir, "backup").apply { mkdirs() }
 
     companion object {
-        /** 暂存包上限：壁纸重编码后单张只有几百 KB，128 MiB 已经非常宽松，
-         *  装的是"用户手选了一个超大文件"这一格——那是外部输入，必须设边界。 */
-        const val MAX_PACKAGE_BYTES = 128L * 1024 * 1024
-
         private val UTC_COMPACT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HHmmss'Z'")
             .withZone(ZoneOffset.UTC)
 
@@ -32,22 +28,19 @@ class BackupService(context: Context) {
         fun utcCompactNow(): String = UTC_COMPACT.format(Instant.now())
     }
 
-    /** 把 SAF 选来的 zip 整份暂存到 cacheDir，返回本地文件（可随机重读，供中央目录解析）。 */
+    /**
+     * 把 SAF 选来的 zip 整份暂存到 cacheDir，返回本地文件（可随机重读，供中央目录解析）。
+     *
+     * **不校验体积**（用户 2026-11-05 裁「已经不应该校验体积了」）。原来这里有两道 128 MiB 的闸，
+     * 而 1.8.0 的包把导入形象一起装了进来——原画质一套 8192×2 纹理实测 102 MB 上下，
+     * 两套就必然越界，于是**用户自己的包导不回自己的机器**。暂存只是往 cacheDir 拷字节，
+     * 吃的不是堆而是磁盘；磁盘真不够时会从写入本身出声，不需要一个凭经验拍的常数替它挡。
+     */
     fun stageForRead(uri: Uri): File {
-        val size = querySize(uri)
-        if (size != null && size > MAX_PACKAGE_BYTES) {
-            throw ManifestRejectException(
-                "待导入文件过大: ${size / 1024 / 1024} MiB（上限 ${MAX_PACKAGE_BYTES / 1024 / 1024} MiB）"
-            )
-        }
         val target = File(stagingDir, "in_${System.currentTimeMillis()}.zip")
         resolver.openInputStream(uri).use { input ->
             requireNotNull(input) { "无法打开所选文件" }
             target.outputStream().use { input.copyTo(it) }
-        }
-        if (target.length() > MAX_PACKAGE_BYTES) {
-            target.delete()
-            throw ManifestRejectException("待导入文件超过上限（读取后才确认）")
         }
         return target
     }
@@ -74,12 +67,6 @@ class BackupService(context: Context) {
     fun displayName(uri: Uri): String? = runCatching {
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
-        }
-    }.getOrNull()
-
-    private fun querySize(uri: Uri): Long? = runCatching {
-        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getLong(0).takeIf { it > 0 } else null
         }
     }.getOrNull()
 }
