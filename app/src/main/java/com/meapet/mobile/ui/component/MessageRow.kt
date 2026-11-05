@@ -29,11 +29,12 @@ import kotlin.math.roundToInt
 private const val MENU_WIDTH_ESTIMATE_DP = 200
 
 /**
- * 一条消息在列表里的行：气泡 + 最新一条下面的快捷按键 + 长按菜单 + 多选勾选框。
+ * 一条消息在列表里的行：气泡 + 最新一条回复下面的快捷按键 + 长按菜单 + 多选勾选框。
  *
  * 手势口径（用户 2026-11-05 定，主流做法两条都用，不自造第三种）：
- * - 最新一条气泡**下面**只有「重新生成」「自由复制」两个按键，**靠左**；
- * - **长按**开统一完整菜单（自由复制 / 修改 / 撤回 / 多选），每条一致，
+ * - 最新一条**助手回复**下面只有「重新生成」「复制」两个按键，**靠左**；
+ *   最后一条是还没得到回复的提问时整排不出现（「重新生成」没有对象）。
+ * - **长按**开统一完整菜单（复制 / 修改 / 撤回 / 多选），每条一致，
  *   菜单左上角落在**气泡左下角**附近。
  *
  * 菜单锚点要自己算：`DropdownMenu` 默认贴在锚点（整行，宽度 = 屏幕宽）的左上角，
@@ -58,7 +59,7 @@ fun MessageRow(
     onEnterSelecting: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    var freeCopyOpen by remember { mutableStateOf(false) }
+    var copyOpen by remember { mutableStateOf(false) }
 
     // 行与气泡在根坐标系里的位置（像素）。菜单要贴在气泡左下角，就得自己把这两个数换算成 offset。
     var rowOrigin by remember { mutableStateOf(Offset.Zero) }
@@ -106,12 +107,21 @@ fun MessageRow(
                         bubbleHeightPx = coords.size.height.toFloat()
                     }
             ) {
-                ChatBubble(message = message, alpha = bubbleAlpha, onRetry = onRetry)
+                ChatBubble(
+                    message = message,
+                    alpha = bubbleAlpha,
+                    onRetry = onRetry,
+                    onLongPress = { menuExpanded = true }
+                )
 
-                if (isLast && !selecting && !message.injected) {
+                // 这两个键是对"刚得到的这句回复"做的：最后一条还是提问时没有对象，
+                // 摘要与流式中的那半句也不该被重新生成（用户 2026-11-05 第 3 格）
+                if (isLast && !selecting && message.isAssistant && !message.summary &&
+                    !message.isStreaming
+                ) {
                     MessageQuickActions(
                         onRegenerate = onRegenerate,
-                        onFreeCopy = { freeCopyOpen = true }
+                        onCopy = { copyOpen = true }
                     )
                 }
             }
@@ -122,7 +132,7 @@ fun MessageRow(
             expanded = menuExpanded,
             offset = menuOffset,
             onDismiss = { menuExpanded = false },
-            onFreeCopy = { freeCopyOpen = true },
+            onCopy = { copyOpen = true },
             onEdit = { onEdit(message) },
             onRecall = onRecall,
             onMultiSelect = {
@@ -131,8 +141,8 @@ fun MessageRow(
             }
         )
 
-        if (freeCopyOpen) {
-            FreeCopyDialog(message = message, onDismiss = { freeCopyOpen = false })
+        if (copyOpen) {
+            CopyDialog(message = message, onDismiss = { copyOpen = false })
         }
     }
 }

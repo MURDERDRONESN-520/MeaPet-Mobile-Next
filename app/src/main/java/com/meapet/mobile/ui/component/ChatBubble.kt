@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +64,9 @@ private fun bubbleMaxWidth(): Dp =
  * @param message 消息
  * @param modifier Modifier
  * @param alpha 气泡整体透明度（0.2~1.0，1.0 不透明），主页聊天列表可调
+ * @param onRetry 重试发送失败的那条提问
+ * @param onLongPress 长按正文时上报（助手正文是 View，会把触摸吃掉，够不到消息行的
+ *   长按检测，所以要一路递到这里；用户 2026-11-05 第 2 格）
  */
 @Composable
 fun ChatBubble(
@@ -72,6 +74,7 @@ fun ChatBubble(
     modifier: Modifier = Modifier,
     alpha: Float = 1f,
     onRetry: () -> Unit = {},
+    onLongPress: () -> Unit = {},
 ) {
     when (message.role) {
         // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
@@ -79,7 +82,7 @@ fun ChatBubble(
         // 前情摘要虽然挂在 assistant 角色上（否则不会被发回模型），但它不是模型说的话：
         // 走自己的居中圆角气泡，不占 LLM 那一侧、也不挂那颗"M"头像（用户 2026-11-05 第 8 格）
         ChatRole.assistant -> if (message.summary) SummaryBubble(message, modifier, alpha)
-                               else AssistantBubble(message, modifier, alpha)
+                               else AssistantBubble(message, modifier, alpha, onLongPress)
         ChatRole.system -> SystemBanner(message, modifier, alpha)
     }
 }
@@ -150,7 +153,7 @@ private fun UserBubble(
  *
  * 这类消息**进模型上下文**（那正是识屏的意义），但默认不进聊天列表正文——
  * 一屏节点文字动辄几百行，摊在对话里既读不懂也滚不动（用户 2026-11-05 裁：标记并隐藏）。
- * 点一下展开原文，展开后仍可长按复制。
+ * 点一下展开原文；展开后长按走消息行的菜单，要复制就用菜单里的「复制」。
  */
 @Composable
 private fun InjectedNotice(message: ChatMessage, modifier: Modifier) {
@@ -173,19 +176,17 @@ private fun InjectedNotice(message: ChatMessage, modifier: Modifier) {
                 .padding(horizontal = 10.dp, vertical = 3.dp)
         )
         if (expanded) {
-            SelectionContainer {
-                Text(
-                    text = message.content,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                    style = MaterialTheme.typography.bodySmall,
-                    lineHeight = 18.sp,
-                    maxLines = 12,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                )
-            }
+            Text(
+                text = message.content,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                style = MaterialTheme.typography.bodySmall,
+                lineHeight = 18.sp,
+                maxLines = 12,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+            )
         }
     }
 }
@@ -234,7 +235,8 @@ private fun SummaryBubble(message: ChatMessage, modifier: Modifier, alpha: Float
 private fun AssistantBubble(
     message: ChatMessage,
     modifier: Modifier,
-    alpha: Float
+    alpha: Float,
+    onLongPress: () -> Unit,
 ) {
     Row(
         modifier = modifier
@@ -275,7 +277,8 @@ private fun AssistantBubble(
                     .padding(vertical = 10.dp)
             ) {
                 // 助手消息走 Markdown 渲染（代码块/公式/表格/链接），流式时自动补全未闭合围栏。
-                // TextView 已开启原生文字选择：长按弹出复制/全选菜单，与链接点击并存。
+                // 正文**不开**原生文字选择：长按归消息行的操作菜单（View 吃掉触摸，所以长按
+                // 回调要显式递下去），逐字选字请用菜单里的「复制」弹窗。
                 MarkdownText(
                     markdown = message.content,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -283,7 +286,8 @@ private fun AssistantBubble(
                     isStreaming = message.isStreaming,
                     // 扣掉左右内边距后的正文宽度，供宽表格判断是否需要横向滚动
                     availableWidth = bubbleMaxWidth() - BUBBLE_HORIZONTAL_PADDING * 2,
-                    horizontalPadding = BUBBLE_HORIZONTAL_PADDING
+                    horizontalPadding = BUBBLE_HORIZONTAL_PADDING,
+                    onLongPress = onLongPress
                 )
             }
 

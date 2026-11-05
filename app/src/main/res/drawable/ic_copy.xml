@@ -1,0 +1,21 @@
+<!-- 自绘（非 MDI 转制）：一只纸叠在另一只上 = 「复制」。
+     源稿由本项目维护者提供（~/svg/flexiatom-svg-icons/outputs/copy.svg，2026-11-06），
+     viewBox 与两条 path 的坐标**逐字照搬**，没有加重画。
+     唯一改动是线宽：源稿 stroke-width="4"（占画布高 1.4%），而旁边那只「重新生成」是 10/240（4.2%），
+     两个键并排摆着时 4 会淡成一条看不见的发丝（24dp 下约 0.33dp），所以这里按等比换算提到 12
+     （12/290 = 4.1%，渲染出来与那只的 1dp 线宽对齐）。要恢复作者原粗度，把两处 12 改回 4 即可。
+     颜色写死黑色，实际着色在 Compose 侧 Icon(tint = ...) 跟随主题（与其余图标同一口径）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="19dp"
+    android:height="24dp"
+    android:viewportWidth="230"
+    android:viewportHeight="290">
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="12"
+        android:pathData="M70,70 H190 V250 H70 Z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="12"
+        android:pathData="M160,40 H40 V220" />
+</vector>

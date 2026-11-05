@@ -302,18 +302,29 @@ internal fun splitMarkdownTables(src: String): List<MarkdownSegment> {
     return segments
 }
 
-/** 创建承载 Markdown 的 TextView（选择/链接/行距等一次性配置）。 */
-private fun createMarkdownTextView(ctx: Context): TextView = TextView(ctx).apply {
-    // 原生文字选择：长按弹出系统选择菜单（复制 / 全选）。
-    // 先开 selectable（系统会把 movementMethod 置为 ArrowKeyMovementMethod），
-    // 再覆盖回 LinkMovementMethod——长按选择由 textIsSelectable 标志驱动，
-    // 与 movementMethod 无关，因此选择与链接点击可以并存。
-    setTextIsSelectable(true)
+/**
+ * 创建承载 Markdown 的 TextView（链接/行距等一次性配置）。
+ *
+ * **不开** `setTextIsSelectable`：原生文字选择在长按时弹出系统菜单 + 气泡浮标，
+ * 会把这块像素从消息操作菜单手里抢走（用户 2026-11-05 报的第 2 格）。长按改由
+ * [onLongPress] 上报给消息行；要逐字选，用菜单里的「复制」——那才是可以放心选择的地方。
+ *
+ * 链接点击不依赖 selectable：它由 `LinkMovementMethod` 与 URL touchable span 驱动，
+ * 与文字选择无关，关掉之后照常可点。
+ */
+private fun createMarkdownTextView(
+    ctx: Context,
+    onLongPress: (() -> Unit)?,
+): TextView = TextView(ctx).apply {
     movementMethod = LinkMovementMethod.getInstance()
     typeface = Typeface.SANS_SERIF
     setLineSpacing(0f, 1.2f)
-    // 选中高亮：半透明主题蓝，选择时可见（不再用全透明，否则选区看不见）
+    // 选中高亮：半透明主题蓝（复制弹窗里仍会选到字，颜色留着）
     setHighlightColor(0x553F51B5)
+    if (onLongPress != null) {
+        // 返回 true：长按只归操作菜单，不再走系统的选择/上下文菜单
+        setOnLongClickListener { onLongPress(); true }
+    }
 }
 
 /**
@@ -332,6 +343,8 @@ private fun createMarkdownTextView(ctx: Context): TextView = TextView(ctx).apply
  * @param horizontalPadding 正文左右内边距。**由本组件而非气泡施加**：横向滚动的表格
  *   要一路滑到气泡边缘才不会显得"被气泡边缘吃掉一截"，所以这段内边距对表格是画在
  *   TextView 内部（跟着内容滚），对普通段落才是外部 padding
+ * @param onLongPress 长按正文时上报（消息行用它弹操作菜单）。null = 正文自己处理长按，
+ *   但已不再挂系统文字选择，所以长按会没有反应——调用方基本都该传
  */
 @Composable
 fun MarkdownText(
@@ -342,6 +355,7 @@ fun MarkdownText(
     isStreaming: Boolean = false,
     availableWidth: Dp = Dp.Unspecified,
     horizontalPadding: Dp = 0.dp,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -375,6 +389,7 @@ fun MarkdownText(
             source = safe,
             textColor = textColor,
             codeBg = codeBg,
+            onLongPress = onLongPress,
             modifier = modifier.padding(horizontal = horizontalPadding)
         )
         return
@@ -395,7 +410,8 @@ fun MarkdownText(
                     textColor = textColor,
                     codeBg = codeBg,
                     contentWidth = tableWidth,
-                    horizontalPadding = horizontalPadding
+                    horizontalPadding = horizontalPadding,
+                    onLongPress = onLongPress
                 )
             } else {
                 MarkdownBody(
@@ -403,6 +419,7 @@ fun MarkdownText(
                     source = segment.contentText(),
                     textColor = textColor,
                     codeBg = codeBg,
+                    onLongPress = onLongPress,
                     modifier = Modifier.padding(horizontal = horizontalPadding)
                 )
             }
@@ -422,6 +439,7 @@ private fun MarkdownBody(
     source: String,
     textColor: Color,
     codeBg: Color,
+    onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     // 解析结果按 (markwon, source) 缓存：主题/气泡透明度变化只走 update 改色，
@@ -429,7 +447,7 @@ private fun MarkdownBody(
     val parsed = remember(markwon, source) { markwon.toMarkdown(source) }
     AndroidView(
         modifier = modifier,
-        factory = { ctx -> createMarkdownTextView(ctx) },
+        factory = { ctx -> createMarkdownTextView(ctx, onLongPress) },
         update = { tv ->
             tv.setTextColor(textColor.toArgb())
             tv.setHintTextColor(codeBg.toArgb())
@@ -462,6 +480,7 @@ private fun ScrollableMarkdownBody(
     codeBg: Color,
     contentWidth: Dp,
     horizontalPadding: Dp,
+    onLongPress: (() -> Unit)?,
 ) {
     val density = LocalDensity.current
     val contentWidthPx = with(density) { contentWidth.roundToPx() }
@@ -486,7 +505,7 @@ private fun ScrollableMarkdownBody(
                     FixedContentWidthScrollView(ctx).apply {
                         isHorizontalScrollBarEnabled = false
                         addView(
-                            createMarkdownTextView(ctx),
+                            createMarkdownTextView(ctx, onLongPress),
                             FrameLayout.LayoutParams(
                                 ViewGroup.LayoutParams.WRAP_CONTENT,
                                 ViewGroup.LayoutParams.WRAP_CONTENT

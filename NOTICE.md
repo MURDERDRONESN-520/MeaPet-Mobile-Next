@@ -94,9 +94,11 @@ Interface icons converted to `VectorDrawable`.
   attribution, but credit is given on the in-app About page as good
   practice.
 - **Not MDI:** `ic_menu_compact` (the `/compact` menu entry, added in
-  1.8.0) is hand-drawn by this project's maintainer. It is deliberately
-  listed here so the 33-icon MDI count above stays honest, and it carries
-  no third-party license obligation.
+  1.8.0) is hand-drawn by this project's maintainer, and so are
+  `ic_regenerate` / `ic_copy` (the two quick-action icons under the latest
+  assistant reply, added in 1.8.0). They are deliberately listed here so the
+  33-icon MDI count above stays honest, and they carry no third-party
+  license obligation.
 
 ---
 

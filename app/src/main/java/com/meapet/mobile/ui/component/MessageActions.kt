@@ -1,5 +1,6 @@
 package com.meapet.mobile.ui.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -29,19 +32,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import com.meapet.mobile.chat.ChatMessage
 
 /**
- * 消息级操作的外壳：长按菜单、最新一条下面的快捷按键、多选底栏、自由复制与编辑弹窗。
+ * 消息级操作的外壳：长按菜单、最新一条下面的快捷按键、多选底栏、复制与编辑弹窗。
  *
- * 入口口径按用户 2026-11-05 的两条裁定走，不自造手势：
- * - 最新一条气泡**下面**两个按键，**靠左**（不跟着气泡靠右跑）：「重新生成」「自由复制」；
- * - **长按**是统一完整菜单（自由复制 / 修改 / 撤回 / 多选），每条一致，
+ * 入口口径按用户 2026-11-05 的几条裁定走，不自造手势：
+ * - 最新一条**助手回复**下面两个按键，**靠左**（不跟着气泡靠右跑）：「重新生成」「复制」；
+ *   最后一条还是没回复的提问时这两个按键都不出现——那时"重新生成"根本没有对象。
+ * - **长按**是统一完整菜单（复制 / 修改 / 撤回 / 多选），每条一致，
  *   菜单左上角落在**气泡左下角**附近，且不超出屏幕。
  *
- * 正文里的 `SelectionContainer` 已经摘掉：它会把长按变成系统选择菜单 + 气泡浮标，
- * 与操作菜单抢同一块像素。想慢慢选字，用菜单里的「自由复制」——那是一个弹窗，
+ * 列表里的正文一律不再挂文字选择：`SelectionContainer` 与 TextView 的
+ * `setTextIsSelectable` 都会把长按变成系统选择菜单 + 气泡浮标，和操作菜单抢同一块像素
+ * （用户 2026-11-05 第 2 格）。要选字就走菜单里的「复制」——那是一个弹窗，
  * 里面才是可以放心长按选择的地方。
  */
 
@@ -52,7 +59,7 @@ fun MessageActionMenu(
     expanded: Boolean,
     offset: androidx.compose.ui.unit.DpOffset,
     onDismiss: () -> Unit,
-    onFreeCopy: () -> Unit,
+    onCopy: () -> Unit,
     onEdit: () -> Unit,
     onRecall: () -> Unit,
     onMultiSelect: () -> Unit,
@@ -63,8 +70,8 @@ fun MessageActionMenu(
         offset = offset,
     ) {
         DropdownMenuItem(
-            text = { Text("自由复制") },
-            onClick = { onDismiss(); onFreeCopy() }
+            text = { Text("复制") },
+            onClick = { onDismiss(); onCopy() }
         )
         if (!message.injected) {
             DropdownMenuItem(
@@ -84,18 +91,23 @@ fun MessageActionMenu(
 }
 
 /**
- * 最新一条消息下面的两个快捷按键。
+ * 最新一条**助手回复**下面的两个快捷按键。
  *
  * **靠左**：这两个动作是对"整轮对话"做的，不是那条气泡的一部分，
  * 跟着气泡靠右跑会让用户以为它们只属于那一句话（而用户消息靠右、助手消息靠左，
  * 跟随气泡意味着同一对按键每轮换一次位置）。
- * 最新一条若是发送失败的那句提问，「重新生成」就是把这句重发一次——同一件事的两种说法，
- * 不多长第三个按键。
+ *
+ * 只在助手回复下面出现：最后一条若是**还没得到回复的提问**（含发送失败那句），
+ * 「重新生成」没有对象，「复制」也只复制到用户自己刚打的那句——提问的复制与重试
+ * 各有去处（长按菜单、气泡里的「重试」），这里就整排不出现（用户 2026-11-05 第 3 格）。
+ *
+ * 键面是图标而不是文字（维护者 2026-11-06 提供了两只 SVG）。`contentDescription`
+ * 不因为"看不见"就砍掉：那是这枚键唯一的可读名字，读屏与自动化都靠它。
  */
 @Composable
 fun MessageQuickActions(
     onRegenerate: () -> Unit,
-    onFreeCopy: () -> Unit,
+    onCopy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -105,22 +117,28 @@ fun MessageQuickActions(
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        QuickActionText("重新生成", onRegenerate)
-        Spacer(modifier = Modifier.width(16.dp))
-        QuickActionText("自由复制", onFreeCopy)
+        QuickActionIcon(R.drawable.ic_regenerate, "重新生成", onRegenerate)
+        Spacer(modifier = Modifier.width(12.dp))
+        QuickActionIcon(R.drawable.ic_copy, "复制", onCopy)
     }
 }
 
 @Composable
-private fun QuickActionText(label: String, onClick: () -> Unit) {
-    Text(
-        text = label,
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.labelMedium,
+private fun QuickActionIcon(
+    @DrawableRes icon: Int,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Icon(
+        painter = painterResource(icon),
+        contentDescription = description,
+        tint = MaterialTheme.colorScheme.primary,
+        // 图标本体 24dp，四周再让出 6dp 给命中区（纯图标最容易点不中）
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(6.dp)
+            .size(24.dp)
     )
 }
 
@@ -154,13 +172,14 @@ fun BatchRecallBar(
 }
 
 /**
- * 自由复制：正文在这里才可以放心长按选择。
+ * 复制：正文在这里才可以放心长按选择。
  *
- * 系统选择菜单与浮标只在这个弹窗里出现——列表里的正文不再挂 `SelectionContainer`，
- * 否则长按会先被系统抢去，操作菜单根本弹不出来（用户 2026-11-05 报的第 2 格）。
+ * 系统选择菜单与浮标只在这个弹窗里出现——列表里的正文既不挂 `SelectionContainer`，
+ * 也不开 TextView 的原生选择，否则长按会先被系统抢去，操作菜单根本弹不出来
+ * （用户 2026-11-05 报的第 2 格）。
  */
 @Composable
-fun FreeCopyDialog(
+fun CopyDialog(
     message: ChatMessage,
     onDismiss: () -> Unit,
 ) {
