@@ -137,6 +137,13 @@ internal fun UpdateSection(
         onValueChange = { updateUrlText = it },
         label = { Text("更新检查地址（releases API）") },
         placeholder = { Text("留空 = 不检查更新") },
+        supportingText = {
+            Text(
+                "Gitee：https://gitee.com/api/v5/repos/所有者/仓库/releases　" +
+                    "GitHub：https://api.github.com/repos/所有者/仓库/releases/latest",
+                style = MaterialTheme.typography.bodySmall
+            )
+        },
         singleLine = true,
         modifier = Modifier
             .fillMaxWidth()
