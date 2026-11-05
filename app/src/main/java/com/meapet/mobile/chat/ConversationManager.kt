@@ -151,7 +151,9 @@ class ConversationManager(
         }
 
         val recentMessages = synchronized(lock) {
-            messages.filter { it.role != ChatRole.system }.takeLast(maxMessages)
+            // failed 的那条留在历史里给用户看，但**不进请求**：没送达过的话不能冒充送达过，
+            // 否则下一轮模型会去"回答"一句它从没收到的提问（旧实现靠回滚挡这个，代价是用户的话蒸发）。
+            messages.filter { it.role != ChatRole.system && !it.failed }.takeLast(maxMessages)
         }
 
         val body = echoMemoryOps(recentMessages, memoryOpsEchoTurns).toMutableList()
@@ -190,6 +192,66 @@ class ConversationManager(
         val removed = messages.removeAll { it.id == id }
         if (removed) persistLocked()
         removed
+    }
+
+    /**
+     * 批量撤回：一次移除多条。@return 实际移除的条数。
+     *
+     * 与逐条 [removeMessage] 的区别只在落盘次数——撤回 20 条不该写 20 次盘。
+     */
+    fun removeByIds(ids: Set<String>): Int = synchronized(lock) {
+        val before = messages.size
+        messages.removeAll { it.id in ids }
+        val removed = before - messages.size
+        if (removed > 0) persistLocked()
+        removed
+    }
+
+    /**
+     * 把一条已入史的消息标成发送失败（同 id 就地替换，不产生副本）。
+     *
+     * 这一手取代原来的「失败即回滚」。回滚把用户自己那句话一起抹了：UI 上因为还留着
+     * 乐观副本而看不出异常，重启后那句话就没了——用户读到的就是"聊天记录不会保存"
+     * （2026-11-05 报，最严重那一格）。标失败既保住这句话，又不让它进下一轮上下文
+     * （见 [buildApiMessages]），回滚原本想挡的幽灵消息污染并没有因此回来。
+     */
+    fun markFailed(id: String): Boolean = synchronized(lock) {
+        val idx = messages.indexOfLast { it.id == id }
+        if (idx < 0) false
+        else {
+            messages[idx] = messages[idx].copy(failed = true)
+            persistLocked()
+            true
+        }
+    }
+
+    /** 就地改写正文（修改重发用）；失败标记一并清掉，否则改完还挂着"未送达"。 */
+    fun replaceContent(id: String, content: String): Boolean = synchronized(lock) {
+        val idx = messages.indexOfLast { it.id == id }
+        if (idx < 0) false
+        else {
+            messages[idx] = messages[idx].copy(content = content, failed = false)
+            persistLocked()
+            true
+        }
+    }
+
+    /**
+     * 截断：移除 [id] 那条**之后**的所有消息。@return 移除条数。
+     *
+     * 修改重发的前提——旧提问的后半段对话（含旧回复）与新文本矛盾，留着等于让模型
+     * 同时看到两个版本的后续。
+     */
+    fun removeAfter(id: String): Int = synchronized(lock) {
+        val idx = messages.indexOfLast { it.id == id }
+        if (idx < 0) 0 else {
+            val removed = messages.size - (idx + 1)
+            if (removed > 0) {
+                messages.subList(idx + 1, messages.size).clear()
+                persistLocked()
+            }
+            removed
+        }
     }
 
     /** 获取最后一条 user 消息（不含 assistant / system）。 */

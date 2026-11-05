@@ -1,6 +1,7 @@
 package com.meapet.mobile.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,10 +70,12 @@ private fun bubbleMaxWidth(): Dp =
 fun ChatBubble(
     message: ChatMessage,
     modifier: Modifier = Modifier,
-    alpha: Float = 1f
+    alpha: Float = 1f,
+    onRetry: () -> Unit = {},
 ) {
     when (message.role) {
-        ChatRole.user -> UserBubble(message, modifier, alpha)
+        // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
+        ChatRole.user -> if (message.injected) InjectedNotice(message, modifier) else UserBubble(message, modifier, alpha, onRetry)
         ChatRole.assistant -> AssistantBubble(message, modifier, alpha)
         ChatRole.system -> SystemBanner(message, modifier, alpha)
     }
@@ -78,29 +85,106 @@ fun ChatBubble(
 private fun UserBubble(
     message: ChatMessage,
     modifier: Modifier,
-    alpha: Float
+    alpha: Float,
+    onRetry: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.End
+        horizontalAlignment = Alignment.End
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = bubbleMaxWidth())
-                .clip(RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
         ) {
-            // 长按弹出系统文字选择菜单（复制 / 全选）。SelectionContainer 只接管
-            // 长按选择，普通触摸仍在根布局透传给背后 Live2D，不影响立绘点击。
+            Box(
+                modifier = Modifier
+                    .widthIn(max = bubbleMaxWidth())
+                    .clip(RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                // 长按弹出系统文字选择菜单（复制 / 全选）。SelectionContainer 只接管
+                // 长按选择，普通触摸仍在根布局透传给背后 Live2D，不影响立绘点击。
+                SelectionContainer {
+                    Text(
+                        text = message.content,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha),
+                        style = MaterialTheme.typography.bodyMedium,
+                        lineHeight = 22.sp
+                    )
+                }
+            }
+        }
+
+        // 发送失败：话留着、标出来、就地可重试。旧实现是失败即回滚，用户那句话在
+        // 重启后凭空消失（2026-11-05 报的最严重那一格），这里就是它的替代品。
+        if (message.failed) {
+            Row(
+                modifier = Modifier.padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "未送达",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "重试",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { onRetry() }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 识屏注入消息的折叠提示条。
+ *
+ * 这类消息**进模型上下文**（那正是识屏的意义），但默认不进聊天列表正文——
+ * 一屏节点文字动辄几百行，摊在对话里既读不懂也滚不动（用户 2026-11-05 裁：标记并隐藏）。
+ * 点一下展开原文，展开后仍可长按复制。
+ */
+@Composable
+private fun InjectedNotice(message: ChatMessage, modifier: Modifier) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = if (expanded) "识屏注入 · 屏幕内容（收起）" else "识屏注入 · 屏幕内容（点开查看）",
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+        )
+        if (expanded) {
             SelectionContainer {
                 Text(
                     text = message.content,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha),
-                    style = MaterialTheme.typography.bodyMedium,
-                    lineHeight = 22.sp
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    style = MaterialTheme.typography.bodySmall,
+                    lineHeight = 18.sp,
+                    maxLines = 12,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
                 )
             }
         }

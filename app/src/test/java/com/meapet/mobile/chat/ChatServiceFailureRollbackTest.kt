@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.mock
@@ -61,18 +62,19 @@ class ChatServiceFailureRollbackTest {
     )
 
     @Test
-    fun `请求失败后用户消息不应残留在会话历史`() = runTest {
+    fun `请求失败后用户消息应留在历史里并标失败`() = runTest {
         val engine = FakeHttpClientEngine { errorResponse() }
         val cm = ConversationManager()
 
         val result = service(cm, engine).sendMessage("这条发送会失败")
 
         assertTrue("请求应当失败", result.isFailure)
-        assertEquals(
-            "失败后历史里不该留下用户消息，实际残留: " + cm.getMessages().map { it.content },
-            emptyList<String>(),
-            cm.getMessages().map { it.content }
+        val kept = cm.getMessages().singleOrNull { it.content == "这条发送会失败" }
+        assertNotNull(
+            "失败不该让用户说过的话凭空消失（旧口径是回滚出历史，重启后那句话就再也找不回来）",
+            kept
         )
+        assertTrue("留下的这条必须带失败标记", kept!!.failed)
     }
 
     @Test
@@ -93,8 +95,13 @@ class ChatServiceFailureRollbackTest {
         )
     }
 
+    /**
+     * 失败那条现在留在历史里（标 failed），所以"重试到底重发哪一句"必须有明确读数：
+     * 重发的是失败的那句，不是它之前早已成功的一句——后者会把成功的话再发一遍并在
+     * UI 里造出同 id 的两份副本（LazyColumn 重复 key 直接崩）。
+     */
     @Test
-    fun `重试目标已被回滚时应重发该消息而不是历史里上一条 user`() = runTest {
+    fun `重试应重发失败那句而不是历史里更早成功的 user 消息`() = runTest {
         var fail = false
         val engine = FakeHttpClientEngine { if (fail) errorResponse() else okResponse() }
         val cm = ConversationManager()
@@ -102,13 +109,13 @@ class ChatServiceFailureRollbackTest {
 
         // 先成功发一条，历史里留下 [老消息, 回复]
         svc.sendMessage("老消息")
-        // 再发一条并失败 → 被回滚出历史
+        // 再发一条并失败 → 留在历史里、标 failed
         fail = true
         val failed = ChatMessage(role = ChatRole.user, content = "新消息")
         svc.sendMessage(failed)
-        assertFalse("失败的消息应已回滚", cm.getMessages().any { it.id == failed.id })
+        assertTrue("失败的消息应留在历史里", cm.getMessages().any { it.id == failed.id && it.failed })
 
-        // 重试：目标不在历史里，也必须重发「新消息」本身
+        // 重试失败那一句
         fail = false
         val result = svc.retryMessage(failed)
 

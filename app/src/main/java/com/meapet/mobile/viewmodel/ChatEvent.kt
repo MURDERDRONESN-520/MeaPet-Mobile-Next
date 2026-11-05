@@ -28,6 +28,21 @@ sealed interface ChatEvent {
     /** 重新发送上一条消息（失败后重试）。 */
     data object RetryLastMessage : ChatEvent
 
+    /** 重发**指定**那条用户消息（失败气泡上的重试；id 由 UI 给，不再"猜最后一条"）。 */
+    data class RetryMessage(val id: String) : ChatEvent
+
+    /** 重新生成某条助手回复：找到它对应的那句提问，丢掉旧回复后重发。 */
+    data class Regenerate(val assistantId: String) : ChatEvent
+
+    /** 撤回一条消息（连同它引发的回复一起从历史与显示里移除）。 */
+    data class RecallMessage(val id: String) : ChatEvent
+
+    /** 批量撤回多选模式里选中的若干条。 */
+    data class RecallMessages(val ids: List<String>) : ChatEvent
+
+    /** 修改某条用户消息并重发：旧提问之后的整段（含旧回复）一并丢掉。 */
+    data class EditAndResend(val id: String, val content: String) : ChatEvent
+
     /** 清除错误。 */
     data object DismissError : ChatEvent
 

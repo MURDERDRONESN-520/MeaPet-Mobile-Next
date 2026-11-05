@@ -24,6 +24,13 @@ enum class ChatRole { system, user, assistant }
  * @property id 唯一标识（UUID）
  * @property timestamp 消息时间戳
  * @property isStreaming 是否正在流式输出中（运行时状态，不持久化）
+ * @property failed 这条 user 消息**没能送达模型**（网络断、额度、响应无内容、被取消）。
+ *   它留在历史里并照常持久化——用户说过的话不该因为一次失败就蒸发；
+ *   但被 [ConversationManager.buildApiMessages] 排除：没发出去过的话不能冒充发出去过，
+ *   那正是当初"失败即回滚"想挡住的幽灵消息污染。
+ * @property injected 这条 user 消息是**应用替用户**把屏幕内容塞进去的（识屏文本通道 / 云端视觉）。
+ *   它进上下文（那正是识屏的意义），但不进聊天列表显示——屏上文字动辄几百行，
+ *   混在对话里既读不懂也滚不动（用户 2026-11-05 裁：标记并隐藏）。
  */
 @Serializable
 data class ChatMessage(
@@ -32,7 +39,9 @@ data class ChatMessage(
     val memoryOpsBlock: String? = null,
     val id: String = UUID.randomUUID().toString(),
     val timestamp: Long = System.currentTimeMillis(),
-    @Transient val isStreaming: Boolean = false
+    @Transient val isStreaming: Boolean = false,
+    val failed: Boolean = false,
+    val injected: Boolean = false
 ) {
     /** 是否为用户消息。 */
     val isUser: Boolean get() = role == ChatRole.user

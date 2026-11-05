@@ -256,6 +256,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.DismissMemories -> dismissMemories()
             is ChatEvent.DeleteMemory -> deleteMemory(event.id)
             is ChatEvent.RetryLastMessage -> retryLastMessage()
+            is ChatEvent.RetryMessage -> retryMessageById(event.id)
+            is ChatEvent.Regenerate -> regenerate(event.assistantId)
+            is ChatEvent.RecallMessage -> recallMessages(listOf(event.id))
+            is ChatEvent.RecallMessages -> recallMessages(event.ids)
+            is ChatEvent.EditAndResend -> editAndResend(event.id, event.content)
             is ChatEvent.DismissError -> dismissError()
             is ChatEvent.DismissMemoryInfo -> dismissMemoryInfo()
             is ChatEvent.DismissUpdateNotice -> dismissUpdateNotice()
@@ -317,8 +322,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     container.ttsManager.speak(assistantMsg, com.meapet.mobile.tts.TtsManager.Source.MAIN)
                 },
                 onFailure = { error ->
-                    _state.update {
-                        it.copy(
+                    _state.update { current ->
+                        current.copy(
+                            // 乐观副本就地标失败，与 ChatService 那边同一口径（它标 failed、不回滚）。
+                            // 不标就会出现"屏幕上这句话看起来正常、重启后它带着未送达标记回来"
+                            // 这种前后不一；标了才谈得上就地重试。
+                            messages = current.messages.map {
+                                if (it.id == userMessage.id) it.copy(failed = true) else it
+                            },
                             isLoading = false,
                             error = error.message ?: "发送失败，请检查网络和 API Key"
                         )
@@ -329,8 +340,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun retryLastMessage() {
-        val lastUserMsg = _state.value.messages.lastOrNull { it.isUser }
-            ?: return
+        val lastUserMsg = _state.value.messages.lastOrNull { it.isUser } ?: return
+        retryMessageById(lastUserMsg.id)
+    }
+
+    /**
+     * 重发指定 id 的用户消息（失败气泡上的「重试」与 ErrorBubble 共用这一条）。
+     *
+     * 原先只有"取最后一条 user"这一个入口，而失败的消息当时已被回滚出历史，
+     * 那句注释担心的"重发一条早已成功的消息"就是这么来的。失败消息现在留在历史里
+     * （标 failed，见 ChatMessage.failed），按 id 定位才是诚实的做法。
+     */
+    private fun retryMessageById(id: String) {
+        val target = _state.value.messages.firstOrNull { it.id == id } ?: return
+        val lastUserMsg = target.copy(failed = false)
 
         _state.update {
             it.copy(
@@ -340,8 +363,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         sendJob = viewModelScope.launch {
-            // 重试目标由 UI 指定：失败的消息已被回滚出历史，服务端侧再去"取历史里最后
-            // 一条 user"会重发另一条早已成功的消息
             val result = chatService.retryMessage(lastUserMsg)
             result.fold(
                 onSuccess = { (userMsg, assistantMsg) ->
@@ -368,8 +389,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 },
                 onFailure = { error ->
-                    _state.update {
-                        it.copy(
+                    _state.update { current ->
+                        current.copy(
+                            // 重试又失败：这条继续挂"未送达"，别让它看起来像送出去了
+                            messages = current.messages.map {
+                                if (it.id == lastUserMsg.id) it.copy(failed = true) else it
+                            },
                             isLoading = false,
                             error = error.message ?: "重试失败"
                         )
@@ -377,6 +402,76 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
+    }
+
+    /**
+     * 重新生成：撤掉这条助手回复**及其对应提问之后的整段**，按那句提问重发一次。
+     *
+     * 挂在最新一条回复下面（用户 2026-11-05 定的按键口径：只有「重新生成」与「复制」）。
+     * 对应提问按"该回复之前最近的一条 user 消息"找——中间可能夹着识屏注入那条，
+     * 它同样是 user 角色，但那正是这次回答所依据的输入，所以不特殊排除。
+     */
+    private fun regenerate(assistantId: String) {
+        val current = _state.value.messages
+        val idx = current.indexOfFirst { it.id == assistantId }
+        if (idx < 0) return
+        val userIdx = current.take(idx).indexOfLast { it.isUser }
+        if (userIdx < 0) return
+        val userMsg = current[userIdx]
+        // 只撤那句提问**之后**的内容（提问本身留着：retryMessageById 要从状态里按 id 找到它，
+        // 连它一起撤就会走到"目标不在历史、按新消息重发"那一支，id 语义反而丢了）
+        recallMessages(current.drop(userIdx + 1).map { it.id })
+        retryMessageById(userMsg.id)
+    }
+
+    /**
+     * 撤回（单条或批量）。
+     *
+     * 撤一条 user 消息会把它**紧跟其后的那些 assistant 回复**一起撤掉：问题没了、"对你这句话的
+     * 回答"还留着，读起来比不撤更怪。逐条独立判断，不跨越下一条 user 去吞更早的回复。
+     */
+    private fun recallMessages(ids: List<String>) {
+        if (ids.isEmpty()) return
+        val current = _state.value.messages
+        val dropIds = ids.toMutableSet()
+        ids.forEach { id ->
+            val idx = current.indexOfFirst { it.id == id }
+            if (idx >= 0 && current[idx].isUser) {
+                var next = idx + 1
+                while (next < current.size && current[next].isAssistant) {
+                    dropIds += current[next].id
+                    next++
+                }
+            }
+        }
+        chatService.recall(dropIds)
+        _state.update { it.copy(messages = it.messages.filterNot { m -> m.id in dropIds }) }
+    }
+
+    /**
+     * 修改某条用户消息并重发。
+     *
+     * 先丢掉这条之后的整段对话（旧回复是对旧文本说的，留着等于让模型同时看到两个版本的后续），
+     * 再走与失败重试同一条发送路（同 id、同 retryMessage 语义）。
+     */
+    private fun editAndResend(id: String, content: String) {
+        if (content.isBlank()) return
+        val target = _state.value.messages.firstOrNull { it.id == id } ?: return
+        if (!target.isUser) return
+
+        chatService.removeAfter(id)
+        chatService.replaceContent(id, content)
+        val edited = target.copy(content = content, failed = false)
+
+        _state.update { current ->
+            val cut = current.messages.indexOfFirst { it.id == id }
+            current.copy(
+                messages = if (cut >= 0) current.messages.take(cut) + edited else current.messages,
+                isLoading = true,
+                error = null
+            )
+        }
+        retryMessageById(id)
     }
 
     private fun updateInput(text: String) {

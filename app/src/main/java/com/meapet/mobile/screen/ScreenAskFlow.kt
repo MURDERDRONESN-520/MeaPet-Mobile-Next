@@ -48,6 +48,7 @@ class ScreenAskFlow(
         if (read !is ScreenRead.Ok) return ScreenAskOutcome.NotRead(read)
         val msg = userMessage.copy(
             content = ScreenRecognitionController.buildScreenMessage(read.text, ask),
+            injected = true,
         )
         return chatService.sendMessage(msg).fold(
             onSuccess = { (u, a) -> ScreenAskOutcome.Replied(u, a, fellBack) },
@@ -63,6 +64,7 @@ class ScreenAskFlow(
 
         val msg = userMessage.copy(
             content = ScreenRecognitionController.buildVisionMessage(ask, read.sceneNote),
+            injected = true,
         )
         return chatService.sendMessage(msg, read.dataUrl).fold(
             onSuccess = { (u, a) -> ScreenAskOutcome.Replied(u, a, fellBackLocal = false) },
@@ -82,6 +84,7 @@ class ScreenAskFlow(
         val description = described.getOrElse { return local(userMessage, ask, fellBack = true) }
         val msg = userMessage.copy(
             content = ScreenRecognitionController.buildVisionDescriptionMessage(description, ask, read.sceneNote),
+            injected = true,
         )
         return chatService.sendMessage(msg).fold(
             onSuccess = { (u, a) -> ScreenAskOutcome.Replied(u, a, fellBackLocal = false) },

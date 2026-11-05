@@ -79,8 +79,9 @@ class ChatService(
             val content = userMessage.content
             try {
                 // 1) 用户消息先入史：apiMessages 由历史构建，当前消息必须已在其中。
-                //    代价是任何失败路径都必须回滚，否则留下从未发出的"幽灵消息"
-                //    （污染后续请求上下文，且会被持久化）。
+                //    失败路径不再把它回滚出历史，而是标 failed（见 ChatMessage.failed）：
+                //    回滚会让用户说过的话在重启后凭空消失（2026-11-05 报的最严重那一格），
+                //    而"幽灵消息污染上下文"由 buildApiMessages 排除 failed 来挡，两件事不必互为代价。
                 conversationManager.addMessage(userMessage)
 
                 // 2) 获取记忆上下文（拆成稳定段与每轮都变的尾部段，见 MemoryContext）
@@ -147,7 +148,7 @@ class ChatService(
                 if (assistantContent == null) {
                     val reasoningOnly = ApiResponse.chatCompletionOnlyHasReasoning(responseJson)
                     Log.w(TAG, "Unexpected API response: missing content (reasoningOnly=$reasoningOnly)")
-                    conversationManager.removeMessage(userMessage.id)
+                    conversationManager.markFailed(userMessage.id)
                     return@withContext Result.failure(
                         IllegalStateException(
                             if (reasoningOnly) {
@@ -188,12 +189,13 @@ class ChatService(
                 Result.success(userMessage to assistantMessage)
 
             } catch (e: CancellationException) {
-                // 取消同样要回滚：清空会话会取消在途请求，留下的消息既无回复也无人清理
-                conversationManager.removeMessage(userMessage.id)
+                // 取消也标失败，不再回滚：这句话用户确实说过，只是这次没送到。
+                // 清空会话那条路随后会整体清掉历史，这里标了也不留残迹。
+                conversationManager.markFailed(userMessage.id)
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send message", e)
-                conversationManager.removeMessage(userMessage.id)
+                conversationManager.markFailed(userMessage.id)
                 if (imageDataUrl != null) {
                     // 云端识图失败要记账：累计到阈值后路由彻底转本地，不再逐次试探。
                     val n = settingsManager.incrementScreenVisionFailCount()
@@ -259,9 +261,10 @@ class ChatService(
      * **重试不带整屏图**：图只活在触发那一轮（见 [sendMessage] 的 `imageDataUrl`），重试按文本重发；
      * 消息里已留「【屏幕画面】」标记，模型知道那句引用的是当时的画面。
      *
-     * **重试目标必须由调用方给出**，不能在这里"取历史里最后一条 user"——发送失败时
-     * 该消息已被回滚出历史，那样取到的是**上一条早已成功的消息**，会把它重发一遍，
-     * 并在 UI 列表里造出同一个 id 的两份副本（LazyColumn 重复 key 直接崩溃）。
+     * **重试目标必须由调用方给出**，不能在这里"取历史里最后一条 user"——
+     * 失败那条现在确实留在历史里（标了 failed），但历史也可能被裁剪或清空，
+     * 猜一条就可能重发一句早已成功的话，并在 UI 里造出同 id 的两份副本
+     * （LazyColumn 重复 key 直接崩溃）。
      *
      * @param userMessage 要重发的用户消息（沿用原 id 与 timestamp）
      */
@@ -278,13 +281,25 @@ class ChatService(
                 .forEach { conversationManager.removeMessage(it.id) }
             conversationManager.removeMessage(userMessage.id)
         } else {
-            // 正常情况：发送失败已把它回滚出历史。也可能是历史被裁剪或清空。
-            // 直接按新消息重发即可。
+            // 历史里没有这条（被裁剪/清空过，或调用方给的是乐观副本的 id）。按新消息重发。
             Log.d(TAG, "Retry target not in history, sending as a new message")
         }
 
         return sendMessage(userMessage)
     }
+
+    /**
+     * 撤回：一次移除若干条（含调用方算好的"它引发的回复"）。@return 实际移除条数。
+     *
+     * 撤回即"当没说过"——历史、显示、下一轮的上下文三处一起没有，不留半截。
+     */
+    fun recall(ids: Set<String>): Int = conversationManager.removeByIds(ids)
+
+    /** 就地改写一条消息的正文（修改重发用）。 */
+    fun replaceContent(id: String, content: String): Boolean = conversationManager.replaceContent(id, content)
+
+    /** 移除某条消息之后的全部内容（修改重发的前半段）。 */
+    fun removeAfter(id: String): Int = conversationManager.removeAfter(id)
 
     /** 获取当前会话历史。 */
     fun getHistory(): List<ChatMessage> = conversationManager.getMessages()

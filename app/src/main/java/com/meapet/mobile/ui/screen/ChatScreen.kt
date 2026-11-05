@@ -79,6 +79,12 @@ import com.meapet.mobile.ui.component.PetAdjustLayer
 import com.meapet.mobile.ui.screen.settings.SettingsScreen
 import com.meapet.mobile.viewmodel.ChatViewModel
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.foundation.layout.imePadding
+import com.meapet.mobile.chat.ChatMessage
+import com.meapet.mobile.ui.component.MessageRow
+import com.meapet.mobile.ui.component.BatchRecallBar
+import com.meapet.mobile.ui.component.EditMessageDialog
 
 /** 内部页面导航。 */
 private enum class Page { CHAT, SETTINGS }
@@ -361,7 +367,11 @@ private fun ChatPage(
             listState = listState,
             bubbleAlpha = bubbleAlpha,
             onDismissError = { chatViewModel.onEvent(ChatEvent.DismissError) },
-            onRetry = { chatViewModel.onEvent(ChatEvent.RetryLastMessage) }
+            onRetry = { chatViewModel.onEvent(ChatEvent.RetryLastMessage) },
+            onRetryById = { chatViewModel.onEvent(ChatEvent.RetryMessage(it)) },
+            onRegenerate = { chatViewModel.onEvent(ChatEvent.Regenerate(it)) },
+            onRecall = { chatViewModel.onEvent(ChatEvent.RecallMessages(it)) },
+            onEditAndResend = { id, content -> chatViewModel.onEvent(ChatEvent.EditAndResend(id, content)) },
         )
 
         // ── Layer 2: 顶部菜单（调位态让位，只留 ❎）──
@@ -436,86 +446,148 @@ private fun ChatPage(
     }
 }
 
-/** 消息列表：空态提示 + 消息气泡 + 加载中。 */
+/** 消息列表：空态提示 + 消息气泡（含消息级操作）+ 加载中 + 错误卡片。 */
 @Composable
 private fun MessageList(
     state: ChatUiState,
     listState: LazyListState,
     bubbleAlpha: Float,
     onDismissError: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onRetryById: (String) -> Unit,
+    onRegenerate: (String) -> Unit,
+    onRecall: (List<String>) -> Unit,
+    onEditAndResend: (String, String) -> Unit,
 ) {
     // 兜底去重：消息列表出现重复 id 一定是上游 bug，但 LazyColumn 撞到重复 key 是
     // 直接抛 IllegalArgumentException 崩掉整个应用（不是渲染错乱），代价过高，
     // 所以在唯一的消费点加一道保险。真正的修复始终在产生 state 的地方。
     val uniqueMessages = remember(state.messages) { state.messages.distinctBy { it.id } }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 88.dp)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.Bottom
-    ) {
-        if (state.messages.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "开始和 Mea 对话吧！\n发送一条消息开始聊天 🐾",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+    // 批量撤回的多选态。picked 用 SnapshotStateList：撤回后要按 id 剔除，
+    // 而"选中的那条已经被撤掉"是常态，不是异常。
+    var selecting by remember { mutableStateOf(false) }
+    val picked = remember { mutableStateListOf<String>() }
+    var editing by remember { mutableStateOf<ChatMessage?>(null) }
+
+    // 消息被撤回/清除后，选择态里不能留着已经不存在的 id
+    LaunchedEffect(uniqueMessages) {
+        val alive = uniqueMessages.mapTo(HashSet()) { it.id }
+        picked.removeAll { it !in alive }
+        if (picked.isEmpty() && selecting && uniqueMessages.isEmpty()) selecting = false
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 88.dp)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            if (state.messages.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "开始和 Mea 对话吧！\n发送一条消息开始聊天 🐾",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                }
+            }
+
+            items(
+                items = uniqueMessages,
+                key = { it.id }
+            ) { message ->
+                MessageRow(
+                    message = message,
+                    isLast = message.id == uniqueMessages.last().id,
+                    bubbleAlpha = bubbleAlpha,
+                    selecting = selecting,
+                    checked = message.id in picked,
+                    onToggleCheck = {
+                        if (message.id in picked) picked.remove(message.id) else picked.add(message.id)
+                    },
+                    onRegenerate = { onRegenerate(message.id) },
+                    onRetry = { onRetryById(message.id) },
+                    onRecall = { onRecall(listOf(message.id)) },
+                    onEdit = { editing = message },
+                    onEnterSelecting = { selecting = true },
+                )
+            }
+
+            if (state.isLoading) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Mea 正在思考...",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                }
+            }
+
+            // 错误卡片跟在最后一条消息之后，随对话一起滚动。
+            // 只从 state.error 渲染，不进 messages，因此不会被写入会话历史。
+            state.error?.let { message ->
+                item(key = "error-bubble") {
+                    Box(modifier = Modifier.tourHole(TourStep.ERROR)) {
+                        ErrorBubble(
+                            message = message,
+                            onDismiss = onDismissError,
+                            onRetry = onRetry,
+                            alpha = bubbleAlpha
+                        )
+                    }
                 }
             }
         }
 
-        // 兜底去重见函数开头 uniqueMessages
-        items(
-            items = uniqueMessages,
-            key = { it.id }
-        ) { message ->
-            ChatBubble(message = message, alpha = bubbleAlpha)
-        }
-
-        if (state.isLoading) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Mea 正在思考...",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
+        if (selecting) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .imePadding()
+            ) {
+                BatchRecallBar(
+                    selectedCount = picked.size,
+                    onRecall = {
+                        onRecall(picked.toList())
+                        selecting = false
+                    },
+                    onCancel = {
+                        selecting = false
+                        picked.clear()
+                    }
+                )
             }
         }
 
-        // 错误卡片跟在最后一条消息之后，随对话一起滚动。
-        // 只从 state.error 渲染，不进 messages，因此不会被写入会话历史。
-        state.error?.let { message ->
-            item(key = "error-bubble") {
-                Box(modifier = Modifier.tourHole(TourStep.ERROR)) {
-                    ErrorBubble(
-                        message = message,
-                        onDismiss = onDismissError,
-                        onRetry = onRetry,
-                        alpha = bubbleAlpha
-                    )
+        editing?.let { target ->
+            EditMessageDialog(
+                original = target,
+                onDismiss = { editing = null },
+                onSubmit = { content ->
+                    editing = null
+                    onEditAndResend(target.id, content)
                 }
-            }
+            )
         }
     }
 }
-
 
 /**
  * 记忆查看对话框：统计 + 条目列表 + 单条删除 + 清除全部（带确认）。
