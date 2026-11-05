@@ -31,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +51,6 @@ import com.meapet.mobile.ui.component.rememberAvatarBitmap
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /**
  * 「外观 → 头像」子页（人 2026-11-06 裁的两档）。
@@ -62,11 +60,11 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel) {
-    val scope = rememberCoroutineScope()
     val pickImage = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { target -> scope.launch { viewModel.pickAvatarImage(target) } }
+        // ViewModel 自己起协程（解码在 IO），这里不再套一层 launch
+        uri?.let { target -> viewModel.pickAvatarImage(target) }
     }
 
     val spec = AvatarSpec.decode(state.avatar)

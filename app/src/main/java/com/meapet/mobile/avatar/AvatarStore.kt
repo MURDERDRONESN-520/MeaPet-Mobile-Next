@@ -70,12 +70,11 @@ class AvatarStore(private val context: Context) {
         val x = square.x.coerceIn(0, (source.width - square.side).coerceAtLeast(0))
         val y = square.y.coerceIn(0, (source.height - square.side).coerceAtLeast(0))
         val side = square.side.coerceAtMost(minOf(source.width - x, source.height - y)).coerceAtLeast(1)
+        // 取满幅正方形时 createBitmap 会**原样返回 source**，所以回收只能挑自己造的那份：
+        // 把调用方还在用的位图 recycle 掉，裁剪界面下一帧就炸在已回收的 bitmap 上。
         val cropped = Bitmap.createBitmap(source, x, y, side, side)
-
         val scaled = if (cropped.width > EDGE_PX) {
-            Bitmap.createScaledBitmap(cropped, EDGE_PX, EDGE_PX, true).also {
-                if (it !== cropped) cropped.recycle()
-            }
+            Bitmap.createScaledBitmap(cropped, EDGE_PX, EDGE_PX, true)
         } else {
             cropped
         }
@@ -85,10 +84,10 @@ class AvatarStore(private val context: Context) {
             FileOutputStream(out).use { scaled.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } catch (_: Exception) {
             out.delete()
-            scaled.recycle()
+            if (scaled !== source) scaled.recycle()
             return@withContext null
         }
-        scaled.recycle()
+        if (scaled !== source) scaled.recycle()
 
         dir.listFiles()?.filter { it != out && it.isFile }?.forEach { it.delete() }
         out.absolutePath
