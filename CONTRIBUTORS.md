@@ -2,12 +2,17 @@
 
 感谢每一位为 MeaPet 付出时间与精力的人，以下名单按加入贡献的时间排序。
 
+**这个仓库是社区接管的社区版**：1.7.3 起上游停止维护、原签名证书也不随项目移交，本项目由
+[@FlexiAtom](https://github.com/FlexiAtom) 接手作为社区版持续维护，发布线在本仓库（Gitee）。
+因此下表里标着 `PR #n` 的条目属于**上游仓库的历史记录**，在本仓库里查不到那些编号；
+1.7.3 之后的工作以版本号标注。
+
 
 |                                                         头像                                                          | GitHub                                     | 贡献                                                                                                       |
 |:-------------------------------------------------------------------------------------------------------------------:|--------------------------------------------|----------------------------------------------------------------------------------------------------------|
-| <img src="https://github.com/llz121517.png?s=48" style="width:48px;height:48px;border-radius:50%;" alt="llz121517"> | [@llz121517](https://github.com/llz121517) | 项目作者，整体架构、功能开发与维护 |
+| <img src="https://github.com/llz121517.png?s=48" style="width:48px;height:48px;border-radius:50%;" alt="llz121517"> | [@llz121517](https://github.com/llz121517) | 上游项目作者（1.7.2 及更早），整体架构、功能开发与维护 |
 | <img src="https://github.com/starmiaoa.png?s=48" style="width:48px;height:48px;border-radius:50%;" alt="starmiaoa"> | [@starmiaoa](https://github.com/starmiaoa) | 记忆 / 聊天 / 悬浮窗 / 设置链路关键缺陷修复，获取模型列表，`/v1` API 路径自动拼接（PR #5 等）                                              |
-| <img src="https://github.com/FlexiAtom.png?s=48" style="width:48px;height:48px;border-radius:50%;" alt="FlexiAtom"> | [@FlexiAtom](https://github.com/FlexiAtom) | System Prompt 恢复默认（PR #7）                                                                                |
+| <img src="https://github.com/FlexiAtom.png?s=48" style="width:48px;height:48px;border-radius:50%;" alt="FlexiAtom"> | [@FlexiAtom](https://github.com/FlexiAtom) | System Prompt 恢复默认（PR #7）；**1.7.3 起本社区版维护者**：社区版接手与发布线迁移（署名、仓库地址、更新检查地址改为用户自填并吃 Gitee 返回形状、新签名证书），1.8.0 的识屏（三通道 + 端侧 OCR / 本地识图 + 隐私边界）、自带形象导入（PNG / Live2D zip、画质档、一包多套、GBK 条目名）、常驻加密与加密导出导入（含形象进备份、导入不再被体积闸挡住）、五段新手引导、主界面摆位、`/compact` 压缩上下文、消息级操作（撤回 / 修改 / 多选 / 复制）与发送失败保留、关于页可读 MIT 与第三方声明、移除友盟统计、构建可移植性（CJK 资源名、AGP 9 生成 assets 通路）与 476 项单元测试 |
 | <img src="https://github.com/furina315.png?s=48" style="width:48px;height:48px;border-radius:50%;" alt="furina315"> | [@furina315](https://github.com/furina315) | 助手消息 Markdown / LaTeX 渲染 + 气泡文字选择复制（PR #11）；设置界面二级导航重构、ErrorBubble 错误卡片、浅色配色 WCAG 对比度修复、21 个矢量图标（PR #12）；Temperature 参数说明气泡（PR #16）；48 项代码审查的问题复核与修复（PR #18、#20）：系统气泡寿命反向延长、失败消息回滚与重试重复、网关错误详情可见性、宽表格分段横向滚动等；代码审查进度与待办文档（PR #21） |
 
 ---
@@ -24,4 +29,10 @@
 
 ## 如何贡献
 
-欢迎通过 [Issues](https://github.com/llz121517/mea-pet-mobile/issues) 反馈问题、提出建议，或直接提交 [Pull Request](https://github.com/llz121517/mea-pet-mobile/pulls)。被合并的贡献会出现在上面的名单中。
+欢迎通过 [Issues](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/issues) 反馈问题、提出建议，
+或直接提交 [Pull Request](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/pulls)；
+报障与请求都发到**本社区版**的仓库——上游已停更，把 Issues 导去别人的仓库只会没人应答。
+被合并的贡献会出现在上面的名单中。
+
+报障前请先核对「关于」页的版本号与本仓库发布线一致：本社区版与上游的包**签名证书不同**，
+两者不能互相覆盖安装，混着装时看到的差异不是 bug。
