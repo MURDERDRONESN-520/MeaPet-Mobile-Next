@@ -16,6 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- 下一轮。1.8.0 的内容已定版；本轮之后的改动往这里写，出包时再开新节。 -->
 
+### Fixed
+
+- **识屏那句「服务未连接」不再把系统侧绑不上说成用户没开** — 两层问题一起修：
+  ① 设置页开关那行原先只读总开关，服务缺席时照样写「已开启：除黑名单外默认可读」，
+  而同一页下一行是「前台检测：未启用」、触发时又报「去系统无障碍里启用」——三句互相打脸，
+  用户按第一句理解自己的设备（用户 2026-11-06 报：提示为假，实际已经启用）。
+  ② 真机读数坐实了第二种病确实存在：`W ActivityManager: bindService exceeded max service
+  connection number per process, callerApp:system intent:{cmp=com.meapet.mobile/.screen.ScreenRecognitionService}`
+  ——系统那一格是开着的，而 `system_server` 自己的每进程服务连接数占满，绑定当场被拒，
+  我们的 `onServiceConnected` 永远不会来。这与本包无关，也不是设置问题。
+  现在服务态拆成三档（未启用 / 已启用但没绑上 / 已连上），由「系统授权串」与「进程内服务在场」
+  两个独立事实合成；状态卡、开关说明、悬浮菜单触发失败那句都按档说实话。绑不上那一档给的是
+  重启一次、或在无障碍列表里把本服务关掉再打开，而不是把用户支回他已经打开过的那一格。
+
 ## [1.8.0] - 2026-11-06
 
 ### Added

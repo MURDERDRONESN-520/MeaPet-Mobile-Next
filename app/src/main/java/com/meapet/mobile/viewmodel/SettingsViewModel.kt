@@ -12,6 +12,7 @@ import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
+import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.VisionProbe
 import com.meapet.mobile.screen.VisionProbeOutcome
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
@@ -132,6 +133,12 @@ data class SettingsUiState(
     val screenRecBlacklistLabels: Map<String, String> = emptyMap(),
     /** 识屏无障碍服务在系统层是否已启用（决定前台检测是否真的在跑）。 */
     val screenRecServiceEnabled: Boolean = false,
+    /**
+     * 识屏无障碍服务在本进程**是否真连上了**。与上一格不等价：系统那一格开着而
+     * `system_server` 绑不上我们时（每进程 service connection 上限占满），这里就是 false，
+     * 而这时说「去系统无障碍里启用」是指责没做错的人。
+     */
+    val screenRecServiceBound: Boolean = false,
     /** 图像通道 PP-OCRv4 模型导入状态（来自 PpOcrModelManager.state）。 */
     val ppOcrModelState: PpOcrModelState = PpOcrModelState.NotImported,
     /** 图像通道（OCR）子开关——截屏像素 + 端侧识字；默认关（总开关开也只走文本通道）。 */
@@ -156,7 +163,14 @@ data class SettingsUiState(
     val screenLocalVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
     /** 本地识图模型导入状态。 */
     val smolVlmModelState: SmolVlmModelState = SmolVlmModelState.NotImported,
-)
+) {
+    /**
+     * 前台检测服务的三态（未启用 / 已启用但没绑上 / 已连上）——两个事实合出来的现值，
+     * 所有识屏文案都按它说实话，不再只看系统那一格。
+     */
+    val screenServiceState: ScreenRecognitionAccess.ServiceState
+        get() = ScreenRecognitionAccess.stateOf(screenRecServiceEnabled, screenRecServiceBound)
+}
 open class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = MeaPetApplication.from(application)
@@ -233,6 +247,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenRecBlacklist = settingsManager.getScreenRecognitionBlacklist(),
             screenRecBlacklistLabels = settingsManager.getScreenRecognitionBlacklistLabels(),
             screenRecServiceEnabled = isScreenRecognitionServiceEnabled(),
+            screenRecServiceBound = isScreenRecognitionServiceBound(),
             ppOcrModelState = ppOcrModelManager.state.value,
             screenOcrEnabled = settingsManager.isScreenOcrEnabled(),
             screenVisionEnabled = settingsManager.isScreenVisionEnabled(),
@@ -352,7 +367,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     /** 识屏无障碍服务在系统层是否已启用（读 ComponentName，须真实 Context，测试 override 返回假值）。 */
     protected open fun isScreenRecognitionServiceEnabled(): Boolean =
-        com.meapet.mobile.screen.ScreenRecognitionAccess.isServiceEnabled(getApplication())
+        ScreenRecognitionAccess.isServiceEnabled(getApplication())
+
+    /** 识屏无障碍服务在本进程是否真连上（控制器的现场事实，测试 override 返回假值）。 */
+    protected open fun isScreenRecognitionServiceBound(): Boolean =
+        container.screenRecognitionController.isServiceAttached
 
     // ── 更新方法 ──────────────────────────────────────
 
@@ -962,10 +981,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /** 重新读取系统层无障碍服务启用状态（用户从无障碍设置返回后调用）。 */
+    /**
+     * 重新读取前台检测服务的两个事实（用户从无障碍设置返回后调用）：系统那一格开没开、
+     * 服务在本进程绑上没有。分开读是因为它们会分开坏——授权在而 `system_server` 占满
+     * service connection 时，只有第二个是 false。
+     */
     fun refreshScreenRecognitionServiceEnabled() {
         val enabled = isScreenRecognitionServiceEnabled()
-        _state.update { it.copy(screenRecServiceEnabled = enabled) }
+        val bound = isScreenRecognitionServiceBound()
+        _state.update { it.copy(screenRecServiceEnabled = enabled, screenRecServiceBound = bound) }
     }
 
     /** 按需加载可启动应用清单（黑名单页进入时调用；IO 线程枚举，避免主线程读盘）。 */

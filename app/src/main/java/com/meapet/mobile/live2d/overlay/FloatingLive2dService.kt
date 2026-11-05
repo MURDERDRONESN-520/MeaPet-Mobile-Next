@@ -22,6 +22,7 @@ import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.screen.ScreenCaptureGuard
+import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.app.AppContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -619,7 +620,19 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                         ScreenRead.Blacklisted -> "这个应用在黑名单里，不看"
                         ScreenRead.SelfWindow -> "请先切到要看的应用，再让我识屏"
                         ScreenRead.NotInteractive -> "屏幕熄灭时不支持识屏"
-                        ScreenRead.ServiceUnavailable -> "识屏服务未连接，去系统无障碍里启用"
+                        // 「未连接」有两种病，下一步完全不同：系统那一格没开，还是开了却绑不上
+                        // （system_server 每进程服务连接数占满）。到这一步服务必然不在场，
+                        // 所以只看授权串那一半。
+                        ScreenRead.ServiceUnavailable -> when (
+                            ScreenRecognitionAccess.stateOf(
+                                applicationContext,
+                                container.screenRecognitionController.isServiceAttached,
+                            )
+                        ) {
+                            ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
+                                "系统里已启用，但服务没绑上——重启一次手机，或在无障碍里把「梅尔识屏」关掉再开"
+                            else -> "识屏服务未连接，去系统无障碍里启用"
+                        }
                         else -> "没读到屏幕上的文字"
                     }
                 )

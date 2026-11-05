@@ -60,6 +60,9 @@ class SettingsViewModelTest {
     private class FakeSettingsViewModel(application: MeaPetApplication) : SettingsViewModel(application) {
         override fun readAppVersion() = "1.0.0"
         override fun isScreenRecognitionServiceEnabled() = false
+
+        // 生产的实现要问控制器的现场事实，JVM 上没有那台服务
+        override fun isScreenRecognitionServiceBound() = false
         var geometry: Pair<com.meapet.mobile.live2d.PortraitFit.Rect, Pair<Int, Int>>? = null
         override fun placementGeometry() = geometry
     }

@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.meapet.mobile.screen.InstalledApp
 import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
+import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.ui.onboarding.TourStep
@@ -87,7 +88,7 @@ internal fun ScreenRecognitionSection(
     TourHole(TourStep.SCREEN_MASTER) {
         SettingsSwitchRow(
             label = "识屏总开关",
-            description = screenMasterNotice(state.screenRecEnabled),
+            description = screenMasterNotice(state.screenRecEnabled, state.screenServiceState),
             checked = state.screenRecEnabled,
             darkTheme = darkTheme,
             onCheckedChange = { viewModel.updateScreenRecognitionEnabled(it) }
@@ -98,7 +99,7 @@ internal fun ScreenRecognitionSection(
     Spacer(Modifier.height(8.dp))
     TourHole(TourStep.SCREEN_SERVICE) {
         ServiceStatusCard(
-            enabled = state.screenRecServiceEnabled,
+            state = state.screenServiceState,
             onOpenAccessibilitySettings = {
                 runCatching {
                     context.startActivity(
@@ -379,10 +380,31 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
  * 识屏总开关那一行的说明。**开启后的后果写在关闭态这一支**——告知要落在拨开关之前，
  * 不是拨完之后（用户 2026-10-30 裁：「文案已经承担了弹窗的功能，不应该强行分割」）。
  */
-internal fun screenMasterNotice(enabled: Boolean): String = if (enabled)
-    "已开启：除黑名单外默认可读"
-else
-    "关闭中：桌宠不读取任何屏幕内容；打开后，除黑名单里的应用外，前台应用默认可读"
+internal fun screenMasterNotice(enabled: Boolean, service: ScreenRecognitionAccess.ServiceState): String =
+    when {
+        !enabled ->
+            "关闭中：桌宠不读取任何屏幕内容；打开后，除黑名单里的应用外，前台应用默认可读"
+        // 只有服务真在场，"可读"才是现值而不是许诺
+        service == ScreenRecognitionAccess.ServiceState.BOUND -> "已开启：除黑名单外默认可读"
+        service == ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
+            "已开启，但前台检测服务没绑上——现在一个字也读不到。系统里那一格是开着的，" +
+                "这一步不用再去设置，见下方「前台检测」"
+        else -> "已开启，但前台检测服务未启用——现在一个字也读不到，见下方「前台检测」"
+    }
+
+/**
+ * 系统里已启用、服务却没绑上时的指引。与 [accessibilityEnableNotice] 是两种病，
+ * 不能拿同一句话糊：那道是「你还没开」，这句是「你开了，是系统绑不动」。
+ *
+ * 实测形态：`W ActivityManager: bindService exceeded max service connection number per
+ * process, callerApp:system intent:{cmp=com.meapet.mobile/.screen.ScreenRecognitionService}`
+ * ——system_server 自己的每进程服务连接数占满了，任何新服务都绑不上，与本包无关。
+ */
+internal fun accessibilityBoundNotice(): String =
+    "系统里这一格已经打开，但服务没绑上：不是你的设置问题，是系统侧绑不动它——" +
+        "常见于开机久了服务连接数占满（这台机器上同时挂着不少无障碍与悬浮服务时尤其明显）。\n" +
+        "可行的两步：重启一次手机；或在系统无障碍列表里把「梅尔识屏」关掉再打开一次。" +
+        "仍不行就先关掉几个不用的无障碍服务，再回来开本服务。"
 
 /**
  * 无障碍未授权时的指引，含 Android 13+「受限设置」那一步——非商店安装的包默认被这道闸挡住，
@@ -393,9 +415,18 @@ internal fun accessibilityEnableNotice(): String =
         "找不到这一项？不是从应用商店装的包（adb 装的、文件管理器点开装的都算）在 Android 13 及以上默认被「受限设置」挡住：" +
         "先在无障碍页里允许本应用的受限设置（一般在右上角菜单里，或长按应用名），这个开关才会出现。"
 
-/** 前台检测服务状态卡：显示是否已启用 + 「去系统设置」跳转。 */
+/**
+ * 前台检测服务状态卡：三态读数 + 「去系统设置」跳转。
+ *
+ * 三档必须分开报，因为下一步动作不同：`ABSENT` 要人去开，`ENABLED_NOT_BOUND` 开了也没用
+ * （系统绑不动），`BOUND` 才是真能读。
+ */
 @Composable
-private fun ServiceStatusCard(enabled: Boolean, onOpenAccessibilitySettings: () -> Unit) {
+private fun ServiceStatusCard(
+    state: ScreenRecognitionAccess.ServiceState,
+    onOpenAccessibilitySettings: () -> Unit,
+) {
+    val enabled = state != ScreenRecognitionAccess.ServiceState.ABSENT
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
@@ -403,15 +434,23 @@ private fun ServiceStatusCard(enabled: Boolean, onOpenAccessibilitySettings: () 
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                text = if (enabled) "前台检测：已启用" else "前台检测：未启用",
+                text = when (state) {
+                    ScreenRecognitionAccess.ServiceState.BOUND -> "前台检测：已启用"
+                    ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND -> "前台检测：已启用，但没连上"
+                    ScreenRecognitionAccess.ServiceState.ABSENT -> "前台检测：未启用"
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = if (enabled)
-                    "无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）"
-                else
-                    accessibilityEnableNotice(),
+                text = when (state) {
+                    ScreenRecognitionAccess.ServiceState.BOUND ->
+                        "无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）"
+                    ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
+                        accessibilityBoundNotice()
+                    ScreenRecognitionAccess.ServiceState.ABSENT ->
+                        accessibilityEnableNotice()
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
                 modifier = Modifier.padding(top = 4.dp)

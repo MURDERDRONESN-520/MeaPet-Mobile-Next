@@ -111,6 +111,13 @@ class ScreenRecognitionController(
     private var service: ScreenRecognitionService? = null
 
     /**
+     * 服务在不在场（进程侧事实）。**它为空不代表用户没启用**——系统那一格开着、
+     * `system_server` 却因每进程 service connection 上限占满而绑不上时，这里同样是空。
+     * 要给用户说实话得两个事实一起看，见 [ScreenRecognitionAccess.stateOf]。
+     */
+    val isServiceAttached: Boolean get() = service != null
+
+    /**
      * 截屏自窗排除钩子（片 2b 修订）：由悬浮窗宿主在窗建好时注册、销毁时置空。
      * [ScreenRecognitionService.captureScreenBitmap] 取帧前后读取它，在 `takeScreenshot` 前把
      * 自家常驻浮层（人物 GL 窗 / 气泡）摘除或透明化，防被 OCR 读成屏上文字。跨服务经此进程级单例相遇。
