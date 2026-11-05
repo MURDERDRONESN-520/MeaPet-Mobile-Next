@@ -230,6 +230,9 @@ object OnboardingTour {
             TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE,
             TourStep.VOICE_MODEL, TourStep.VOICE_SWITCH, TourStep.VOICE_SPEED,
+            // 取诗与关键词没有自己的设置页，就跟着语音页一起讲（用户 2026-11-05 定的规则）。
+            // 先前把它追加在段4 尾巴，等于同一页进两次、同一类事讲两遍——用户报的"重叠"就是这个。
+            TourStep.VOICE_POETRY,
             TourStep.STAGE_END,
         )
         TOUR_STAGE_SCREEN_INTRO_DONE -> listOf(
@@ -243,11 +246,9 @@ object OnboardingTour {
             TourStep.SCREEN_CLOUD, TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_MAIN,
+            // 形象卡就在外观页里，跟着那一页一起讲；不再单开一步重进外观
+            TourStep.APPEARANCE_PETFORM,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_DATA, TourStep.DATA_SECURITY, TourStep.DATA_BACKUP,
-            // 追加在段末而不是插在中间：插在链中间会让"上次走到段4 半路"的人回来时跳过一步。
-            // 代价是段4 尾部要再进一次语音页与外观页——链里本来就有三次 BACK_TO_ROOT，同形。
-            TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE, TourStep.VOICE_POETRY,
-            TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_PETFORM,
             TourStep.STAGE_END,
         )
         // 段5：聊天页的三点菜单。用户 2026-11-05 的理由——这几项不需要跳出应用，

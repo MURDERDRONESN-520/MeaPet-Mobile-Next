@@ -58,6 +58,7 @@ import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
 import com.meapet.mobile.ui.onboarding.OnboardingSpotlight
 import com.meapet.mobile.ui.onboarding.OnboardingTour
+import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_DATA_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_PROVIDER_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
@@ -157,8 +158,16 @@ fun ChatScreenContent(
     // 不然洞留在已经不存在的控件坐标上，遮罩盖着一张对不上号的框。
     LaunchedEffect(OnboardingTour.active, OnboardingTour.step, OnboardingTour.endStage, currentPage) {
         if (!OnboardingTour.active) return@LaunchedEffect
-        val inSettings = OnboardingTour.endStage > TOUR_STAGE_PROVIDER_INTRO_DONE ||
-            OnboardingTour.step in setOf(TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL)
+        // 段5 是个例外：它全程讲聊天页自己的三点菜单，洞登记在聊天页上。
+        // 上面那条"续播段一律钉在设置页"的规则按段号判断，会把段5 也拽进设置页——
+        // 那正是这段兜底当初要防的反面：洞在聊天页、人却被送进设置页，框对不上任何东西。
+        val stageStaysOnChat = OnboardingTour.endStage == TOUR_STAGE_ALL_DONE
+        val inSettings = !stageStaysOnChat && (
+            OnboardingTour.endStage > TOUR_STAGE_PROVIDER_INTRO_DONE ||
+                OnboardingTour.step in setOf(
+                    TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL
+                )
+            )
         if (inSettings) currentPage = Page.SETTINGS
     }
     // 输入框有字 → 进入"点发送"这一步

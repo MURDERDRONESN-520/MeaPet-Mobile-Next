@@ -51,6 +51,8 @@ class OnboardingTourTest {
                 TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE,
                 TourStep.VOICE_MODEL, TourStep.VOICE_SWITCH, TourStep.VOICE_SPEED,
+                // 取诗与关键词没有自己的设置页 ⇒ 跟着语音页一起讲（用户 2026-11-05 定的规则）
+                TourStep.VOICE_POETRY,
                 TourStep.STAGE_END,
             ),
             walkToEnd(),
@@ -80,12 +82,10 @@ class OnboardingTourTest {
                 TourStep.SCREEN_CLOUD, TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST,
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY,
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_MAIN,
+                // 形象卡就在外观页里 ⇒ 跟着那一页一起讲；先前那种"链尾再进一次外观"的写法
+                // 会让同一页进两次、同一类事讲两遍（用户 2026-11-05 报的"重叠"）
+                TourStep.APPEARANCE_PETFORM,
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_DATA, TourStep.DATA_SECURITY, TourStep.DATA_BACKUP,
-                // 追加在段末（用户 2026-11-04 定的规则：不跳出、一次性走完的追加即可）：
-                // 插在链中间会让上次走到段4 半路的人回来时跳过一步。
-                // 代价是语音页与外观页各要再进一次——链里本来就有三次 BACK_TO_ROOT，同形。
-                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE, TourStep.VOICE_POETRY,
-                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_PETFORM,
                 TourStep.STAGE_END,
             ),
             walkToEnd(),
@@ -98,7 +98,7 @@ class OnboardingTourTest {
         OnboardingTour.startAt(TOUR_STAGE_DATA_INTRO_DONE)
         assertEquals("续播从链首起步", TourStep.SCREEN_MASTER, OnboardingTour.step)
         assertEquals(1, OnboardingTour.stepIndex)
-        assertEquals(24, OnboardingTour.stepTotal)
+        assertEquals(19, OnboardingTour.stepTotal)
         repeat(6) { OnboardingTour.advance() }
         assertEquals(TourStep.BACK_TO_ROOT, OnboardingTour.step)
         assertEquals(7, OnboardingTour.stepIndex)
@@ -106,14 +106,14 @@ class OnboardingTourTest {
         repeat(4) { OnboardingTour.advance() }
         assertEquals(TourStep.BACK_TO_ROOT, OnboardingTour.step)
         assertEquals(11, OnboardingTour.stepIndex)
-        assertEquals("倒数第二步才换成「知道了」", false, OnboardingTour.leadsToStageEnd())
-        repeat(6) { OnboardingTour.advance() }
-        assertEquals(TourStep.DATA_BACKUP, OnboardingTour.step)
-        // 段末追加的两节把"倒数第二步"往后推了——DATA_BACKUP 现在不再是收尾前一步
-        assertEquals("链尾追加后这里不该再是倒数第二步", false, OnboardingTour.leadsToStageEnd())
-        repeat(6) { OnboardingTour.advance() }
+        // 11 → 14 是外观页那三步（APPEARANCE_MAIN 之后紧跟形象卡）
+        repeat(3) { OnboardingTour.advance() }
         assertEquals(TourStep.APPEARANCE_PETFORM, OnboardingTour.step)
-        assertTrue("新链尾才是倒数第二步", OnboardingTour.leadsToStageEnd())
+        assertEquals(14, OnboardingTour.stepIndex)
+        assertEquals("同页连着讲，不该再回头重进一次", false, OnboardingTour.leadsToStageEnd())
+        repeat(4) { OnboardingTour.advance() }
+        assertEquals(TourStep.DATA_BACKUP, OnboardingTour.step)
+        assertTrue("链尾才是倒数第二步", OnboardingTour.leadsToStageEnd())
     }
 
     @Test
