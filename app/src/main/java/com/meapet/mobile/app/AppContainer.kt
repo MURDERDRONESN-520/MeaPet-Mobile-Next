@@ -351,6 +351,8 @@ class AppContainer(
         stashDir = stashDir,
         petRoot = File(context.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR),
         onPetFormChanged = {
+            // 备份换掉的正是「选中的那套」，上一套的加载失败说明到此到期（见 PetFormLoadFailure）。
+            com.meapet.mobile.live2d.PetFormLoadFailure.clear()
             com.meapet.mobile.live2d.PetFormApplier.apply(context, settingsManager.getPetForm())
             com.meapet.mobile.live2d.PetFormsRevision.bump()
         },

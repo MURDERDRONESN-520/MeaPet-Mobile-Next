@@ -69,7 +69,8 @@ class Live2dManager private constructor() {
             m.loadAssets(dir, MODEL_JSON_NAME)
             model = m
             modelLoaded = true
-            PetFormLoadFailure.clear()
+            // 这里**不清**失败说明：选中那套坏掉时，回落内置走的正是这条成功分支，
+            // 一清就"一闪而逝"。红字归选中态管——换了形象才消失（见 SettingsViewModel）。
             Log.d(TAG, "Model loaded successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load model", e)

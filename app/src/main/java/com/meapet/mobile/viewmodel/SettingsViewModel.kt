@@ -594,9 +594,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             val result = petFormStore.importLive2dZip(uri, edge)
             result.onSuccess { reports ->
                 val first = reports.first()
-                val form = "live2d:${first.id}"
-                settingsManager.setPetForm(form)
-                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                switchPetForm("live2d:${first.id}")
                 val names = reports.joinToString("、") { "「${it.displayName}」" }
                 val detail = if (reports.size == 1) {
                     "纹理 ${first.textureCount} 张、单边 ${first.textureEdge}px，" +
@@ -632,9 +630,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
             val edge = settingsManager.getPetTextureMaxEdge()
             petFormStore.importPng(uri, edge).onSuccess { report ->
-                val form = "png:${report.id}"
-                settingsManager.setPetForm(form)
-                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+                switchPetForm("png:${report.id}")
                 _state.update {
                     it.copy(
                         petImportBusy = false,
@@ -653,8 +649,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 选中某个形象（空串 = 内置）。 */
     fun selectPetForm(form: String) {
         viewModelScope.launch {
-            settingsManager.setPetForm(form)
-            com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+            switchPetForm(form)
             _state.update { it.copy(petImportMessage = null) }
         }
     }
@@ -664,13 +659,24 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             val current = _state.value.petForm
             val currentId = if (current.contains(':')) current.substringAfter(':') else ""
-            if (currentId == id) {
-                settingsManager.setPetForm("")
-                com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), "")
-            }
+            if (currentId == id) switchPetForm("")
             petFormStore.delete(id)
             _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
         }
+    }
+
+    /**
+     * 改变选中的形象：先撤掉上一套的加载失败说明，再落盘并让渲染侧切过去。
+     *
+     * 红字归**选中态**管（2026-11-05 真机所见："一闪而逝"）：渲染侧加载成功时不清它——
+     * 选中那套坏掉时的回落内置正是一次成功加载，在那儿清就等于把解释抹掉。
+     * 只有换了选中对象这句话才到期，所以清的动作必须和 `setPetForm` 绑在一起、且**先清后 apply**
+     * （反过来会把新这套自己加载失败的说明一并抹掉）。
+     */
+    private suspend fun switchPetForm(form: String) {
+        com.meapet.mobile.live2d.PetFormLoadFailure.clear()
+        settingsManager.setPetForm(form)
+        com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
     }
 
     /** 画质档：只影响之后的导入；写入口在 SettingsManager 里夹到 [512, 2048]。 */
