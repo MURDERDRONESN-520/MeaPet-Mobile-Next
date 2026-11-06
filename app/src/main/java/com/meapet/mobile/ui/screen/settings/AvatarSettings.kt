@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -51,7 +49,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.meapet.mobile.avatar.AvatarCrop
@@ -170,19 +171,23 @@ private fun AvatarPreview(spec: AvatarSpec, size: Dp) {
 }
 
 /**
- * 裁剪界面：**固定正方形取框 + 圆形遮罩预览**，用户动的是图（拖动 + 捏合缩放），不是框。
+ * 裁剪界面：**固定取景框 + 单一变换**（成熟裁剪器都是这个形状——AOSP/CanHub 的
+ * `CropImageView` 用一个 imageMatrix 做唯一真值，`fixTranslate` 保证图盖住框，取块走逆矩阵；
+ * Compose 侧的库则把那个矩阵交给 `graphicsLayer`）。
  *
- * 为什么锁框不锁图：这样「强制正方形」由视口保证，用户不可能拉出一个非方的结果；而圆外的角
- * 在实际显示处本来就被圆容器裁掉，所以遮罩只是把最终效果提前给你看——预览所见即最终所见
- * （人 2026-11-06 的原话）。
+ * 口径只有一条：`view = source·scale + (dx, dy)`，其中
+ *   · 布局盒 = 位图按 `baseScale = side / 长边` 摆的**不超过取景框**的盒子（不参与任何缩放语义）；
+ *   · `graphicsLayer` 的 origin 钉在左上角，scaleX/Y = `scale / baseScale`，translation = `(dx, dy)`；
+ *   · 于是绘制结果 = `source·baseScale·(scale/baseScale) + (dx, dy)` = 模型那条式子，
+ *     [AvatarCrop.squareInSource] 反过来的就是画在框里的那一块，两者不可能错开。
  *
- * **只允许一层坐标系**：圆窗自己那层。图、遮罩的洞、取框、`squareInSource` 全按它算。
- * 前两版把图按"整片预览区"摆位（自己算 circleLeft/circleTop）、取块按"圆窗"算，两处各算一次中心，
- * 任何一次重组或尺寸不一致都会让它们悄悄错开——就是人回执的"剪裁与预览不匹配、红圈与遮罩错位"。
- * 现在圆窗与洞都由 `align(Alignment.Center)` 交给布局摆位，同一个中心点不再算两遍。
+ * 为什么之前会错开：前两版都让**布局参与变换**（`offset` + `size`/`requiredSize`）。布局盒会被
+ * 父约束改写入，而 contentScale 又按改写后的盒子铺满——画出来的位置与模型不是同一个坐标系，
+ * 表现就是"靠不到左上沿、能越过右下沿、剪裁与预览不匹配"（人 2026-11-06 三连回执）。
+ * 夹取与取块本身是对的，`AvatarCropGestureTest` 45 组手势全过，坏的只有渲染那一侧。
  *
- * 遮罩压暗的是**同一张图**而不是空处：图整片画在圆窗里，圆窗外的部分由这层半透明黑盖暗，
- * 所以四个角"看得见但不属于最终圆"，与取块（外切方）说的是同一件事。
+ * 遮罩与描边都画在取景框这一层里：洞的圆心就是框中心，四角压暗的仍是同一张图
+ * （角属于取块，只是显示处会被圆容器裁掉——人裁的"强制正方形 + 遮罩只是预览"）。
  */
 @Composable
 private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
@@ -206,15 +211,19 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                 viewportPx = sidePx
                 val current = transform
                     ?: AvatarCrop.initial(source.width, source.height, sidePx).also { transform = it }
+                val baseScale = sidePx / maxOf(source.width, source.height)
+                val userZoom = current.scale / baseScale
 
+                // 取景框：居中由布局摆位，内部坐标就是裁剪坐标，只此一层
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .align(Alignment.Center)
+                        .size(side)
                         .clipToBounds()
                         .pointerInput(source, sidePx) {
                             detectTransformGestures { _, pan, zoom, _ ->
-                                // 读**状态当前值**，不读组合期捕获的 current：一次连续手势里每颗事件
-                                // 都拿同一份旧值乘增量 zoom（≈1.00x），结果捏合几乎不动、pan 不累加
+                                // 读状态当前值：每颗事件都拿组合期捕获的旧值乘增量 zoom（≈1.00x），
+                                // 结果捏合几乎不动、pan 也不累加
                                 val t = transform ?: return@detectTransformGestures
                                 val center = sidePx / 2f
                                 val scaled = AvatarCrop.Transform(
@@ -226,31 +235,27 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                             }
                         }
                 ) {
-                    // 圆窗：居中由布局给，内部坐标就是裁剪坐标
-                    Box(
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
                         modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(side)
-                            .clipToBounds()
-                    ) {
-                        // requiredSize 而不是 size：放大后图比圆窗大是常态，size() 会被父 max 夹回去，
-                        // 画布退化成"圆窗那么大"而 FillBounds 仍铺满，两轴被夹的比例不同就拉伸
-                        Image(
-                            bitmap = bitmap,
-                            contentDescription = null,
-                            contentScale = ContentScale.FillBounds,
-                            modifier = Modifier
-                                .offset { IntOffset(current.dx.roundToInt(), current.dy.roundToInt()) }
-                                .requiredSize(
-                                    width = with(density) { (source.width * current.scale).toDp() },
-                                    height = with(density) { (source.height * current.scale).toDp() }
-                                )
-                        )
-                    }
+                            .size(
+                                width = with(density) { (source.width * baseScale).toDp() },
+                                height = with(density) { (source.height * baseScale).toDp() }
+                            )
+                            .graphicsLayer {
+                                transformOrigin = TransformOrigin(0f, 0f)
+                                scaleX = userZoom
+                                scaleY = userZoom
+                                translationX = current.dx
+                                translationY = current.dy
+                            }
+                    )
 
-                    // 遮罩：洞的圆心 = 预览区中心 = 圆窗中心（同一个点由 align(Center) 保证，不再算两遍）
+                    // 遮罩：洞 = 框的内切圆；洞外压暗的是同一张图的四个角
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val radius = sidePx / 2f
+                        val radius = size.minDimension / 2f
                         val hole = Offset(size.width / 2f, size.height / 2f)
                         clipPath(
                             Path().apply {
@@ -267,11 +272,10 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                         }
                     }
 
-                    // 取框描边：外切正方形，同样 align(Center)——它标的就是 squareInSource 那一块
+                    // 取框描边：这一层的边界就是 squareInSource 的边界
                     Box(
                         modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(side)
+                            .matchParentSize()
                             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
                     )
                 }
