@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -217,16 +218,24 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                         .clipToBounds()
                         .pointerInput(source) {
                             detectTransformGestures { _, pan, zoom, _ ->
+                                // 必须读**状态当前值**，不能读组合期捕获的 current：一次连续手势里
+                                // 每颗事件都拿同一份旧值去乘增量 zoom（≈1.00x），乘出来的结果几乎不动，
+                                // 表现就是"捏合没反应"；pan 同理不累加，拖着像橡皮筋。
+                                val t = transform ?: return@detectTransformGestures
                                 val center = sidePx / 2f
                                 val scaled = AvatarCrop.Transform(
-                                    scale = current.scale * zoom,
-                                    dx = center - (center - current.dx) * zoom + pan.x,
-                                    dy = center - (center - current.dy) * zoom + pan.y,
+                                    scale = t.scale * zoom,
+                                    dx = center - (center - t.dx) * zoom + pan.x,
+                                    dy = center - (center - t.dy) * zoom + pan.y,
                                 )
                                 transform = AvatarCrop.clamp(scaled, source.width, source.height, sidePx)
                             }
                         }
                 ) {
+                    // requiredSize 而不是 size：放大后图比预览区大是常态，size() 会被父容器的
+                    // max 夹回去，于是画布变成"预览区那么大"而 contentScale 仍按 FillBounds 铺满
+                    // ——宽高被夹的比例不同，图就拉伸/挤压了（人 2026-11-06 回执）。
+                    // requiredSize 无视父约束，超出的部分由外层 clipToBounds 收掉。
                     Image(
                         bitmap = bitmap,
                         contentDescription = null,
@@ -238,7 +247,7 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                                     (current.dy + circleTop).roundToInt()
                                 )
                             }
-                            .size(
+                            .requiredSize(
                                 width = with(density) { (source.width * current.scale).toDp() },
                                 height = with(density) { (source.height * current.scale).toDp() }
                             )
