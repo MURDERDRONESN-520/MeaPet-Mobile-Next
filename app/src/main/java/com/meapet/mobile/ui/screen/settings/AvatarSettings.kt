@@ -273,11 +273,16 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                         }
                     }
 
-                    // 取框描边：正方形 = 圆的外切方，让人看清最终存下来的是哪一块
+                    // 取框描边：**正方形**（= 圆的外切方）且必须显式居中。
+                    // 上一版两处都错：形状给了 CircleShape（border 不传 shape 默认就是矩形，那格本该是方），
+                    // 又没给 align——内层 Box 默认 TopStart，描边就落在左上角，与正中的亮圆对不上，
+                    // 看着像"剪裁与预览不匹配"（人 2026-11-06 回执：红圈与非遮罩部分错位）。
+                    // 外层 BoxWithConstraints 的 contentAlignment 只管它自己的孩子，不管孙辈。
                     Box(
                         modifier = Modifier
+                            .align(Alignment.Center)
                             .size(side)
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), CircleShape)
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
                     )
                 }
             }
