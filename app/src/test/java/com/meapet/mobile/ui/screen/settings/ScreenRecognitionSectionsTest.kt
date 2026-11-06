@@ -1,6 +1,8 @@
 package com.meapet.mobile.ui.screen.settings
 
+import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
 import com.meapet.mobile.screen.localVisionActive
+import com.meapet.mobile.screen.localVisionAfterCloudOn
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.viewmodel.SettingsUiState
@@ -73,6 +75,23 @@ class ScreenRecognitionSectionsTest {
         assertEquals("关闭中", autoTriggerSummary(state()))
         val on = autoTriggerSummary(state(auto = true, interval = 150, jitter = 20))
         assertTrue(on, on.contains("150") && on.contains("20"))
+    }
+
+    /**
+     * 画面通道**二选一**（人 2026-11-06 裁：选一个自动关对方）。
+     * 反向不成立：关掉云端不该顺手把本地打开——那是用户没做过的一次选择。
+     */
+    @Test
+    fun cloudAndLocalAreMutuallyExclusive() {
+        assertFalse("开云端 ⇒ 本地自动关", localVisionAfterCloudOn(cloudOn = true, localVision = true))
+        assertTrue("关云端 ⇒ 本地保持原样（开着就还开着）",
+            localVisionAfterCloudOn(cloudOn = false, localVision = true))
+        assertFalse(localVisionAfterCloudOn(cloudOn = false, localVision = false))
+
+        assertEquals(false to false, cloudFlagsAfterLocalOn(localOn = true, chatModel = true, twoModel = false))
+        assertEquals(false to false, cloudFlagsAfterLocalOn(localOn = true, chatModel = false, twoModel = true))
+        // 关本地不动云端
+        assertEquals(true to false, cloudFlagsAfterLocalOn(localOn = false, chatModel = true, twoModel = false))
     }
 
     /** 伞开关关掉时，端侧那一路必须也不跑——哪怕它自己那格还开着、模型也导入了。 */

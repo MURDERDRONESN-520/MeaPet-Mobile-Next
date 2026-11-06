@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,7 +39,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,19 +64,22 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 // ═══════════════════════════════════════════════════
 
 /**
- * 识屏设置页（单开的一级页，裁单 16「单开识屏页」）。
+ * 识屏页的**四块**（人 2026-11-06 裁：对照对话两块、语音三块，识屏原先整页一张卡，
+ * 视觉上把「前台检测 / 图像通道 / 周期看 / 黑名单」全做成了「识屏总开关」的子项）。
+ * 调用方每块套一张 SettingsCard，这里只负责各块的内容。
+ */
+
+/**
+ * 块一：总开关 + 前台检测。
  *
- * 承载三件事：**总开关**（默认关，隐私面唯一入口）、**前台检测服务的启用状态与跳转**、
- * **周期自动档的参数入口**（间隔 x / 抖动 P；真正的周期触发在片 7 落地）。
- * 第三级「黑名单页」从这里进——没有它，闸就是空的。
+ * 总开关自己**永远不灰**（灰了就没法开）；前台检测是它的下游，关着就变灰不可点。
+ * 从系统无障碍页回来时重读服务态——三档读数（未启用 / 已启用但没绑上 / 已连上）都在卡片里说。
  */
 @Composable
-internal fun ScreenRecognitionSection(
+internal fun ScreenRecognitionMasterCard(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
-    local: SettingsLocalState,
     darkTheme: Boolean,
-    onOpenBlacklist: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -86,7 +93,6 @@ internal fun ScreenRecognitionSection(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 页面标题已经是「识屏」，不再重复一个小节标题（人 2026-11-06 给的树里点名砍掉那格）
     TourHole(TourStep.SCREEN_MASTER) {
         SettingsSwitchRow(
             label = "识屏总开关",
@@ -97,28 +103,56 @@ internal fun ScreenRecognitionSection(
         )
     }
 
-    // 前台检测（无障碍）服务状态：只报数 + 给跳转，不代为开关（须用户去系统设置手动启用）。
     Spacer(Modifier.height(8.dp))
-    TourHole(TourStep.SCREEN_SERVICE) {
-        ServiceStatusCard(
-            state = state.screenServiceState,
-            onOpenAccessibilitySettings = {
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
+    Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
+        TourHole(TourStep.SCREEN_SERVICE) {
+            ServiceStatusCard(
+                state = state.screenServiceState,
+                onOpenAccessibilitySettings = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
-    // ── 图像通道（人 2026-11-06 重排的树）：OCR 与识图都收在这节里，默认折起 ──
-    Spacer(Modifier.height(12.dp))
-    // 引导指到哪儿就展开到哪儿：小节默认折起，而洞框的是整节——不替用户展开的话，引导会指在
-    // 一个收起的标题上，讲的东西全在折叠线以下（2026-10-30 那条真机反馈在折叠布局下的复发）
+    if (!state.screenRecEnabled) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "总开关关着：下面三块（图像通道 / 周期看 / 黑名单）都已变灰，" +
+                "要点它们得先把这一格打开。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * 块二：图像通道（OCR 与画面两路）。
+ *
+ * 「启用识图」是**伞开关**：它关掉时，云端与本地两枝都不存在（不渲染），
+ * 画面既不发出去也不在本机看。伞开着时，云端与本地**二选一**（人 2026-11-06 裁）：
+ * 开云端任一档会自动关本地，开本地会自动关云端两档；没被选中的那一枝整块变灰不可点，
+ * 并给一句为什么——灰而不说原因，用户会以为那一枝坏了。
+ */
+@Composable
+internal fun ScreenImageChannelCard(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    local: SettingsLocalState,
+    darkTheme: Boolean,
+) {
+    val cloudPicked = state.screenVisionChatModel || state.screenVisionTwoModel
+    val localPicked = state.screenLocalVisionEnabled
+
+    // 引导指到哪儿就展开到哪儿：小节默认折起，不替用户展开，洞会指在一个收起的标题上
     val tourWants: (TourStep) -> Boolean = { step -> OnboardingTour.active && OnboardingTour.step == step }
     var channelOpen by rememberSaveable { mutableStateOf(false) }
+
     TourHole(TourStep.SCREEN_OCR) {
         CollapsibleSection(
             title = "图像通道",
@@ -144,17 +178,13 @@ internal fun ScreenRecognitionSection(
             Spacer(Modifier.height(8.dp))
             OcrModelCard(state, viewModel)
 
-            // 「启用识图」是**伞开关**（人 2026-11-06 裁）：云端那路与端侧那路都归它管。
-            // 语义落点：currentRoute() 本来就吃这一格；端侧那路在控制器里再与它自己的开关相与，
-            // 所以关掉伞 = 画面既不出设备、也不在本机看。
             Spacer(Modifier.height(12.dp))
-            // 洞框在**伞开关**这一行，不框「云端识图」小节：那一节要伞拨开才存在，
-            // 洞框不住一个当前不存在的节点，引导会卡在那一步
+            // 洞框在伞开关这一行：云端/本地两枝要伞拨开才存在，洞框不住不存在的节点
             TourHole(TourStep.SCREEN_CLOUD) {
                 SettingsSwitchRow(
                     label = "启用识图",
                     description = if (state.screenVisionEnabled)
-                        "已开启：可以看画面了——云端那路会把整屏画面发到你配置的 API，端侧那路只在本机看图"
+                        "已开启：可以看画面了。云端与本地二选一——云端把整屏画面发到你配置的 API，本地只在本机看"
                     else
                         "关闭中：只看窗口文字与本地 OCR，画面一律不看",
                     checked = state.screenVisionEnabled,
@@ -164,190 +194,241 @@ internal fun ScreenRecognitionSection(
             }
 
             if (state.screenVisionEnabled) {
-                // ── 云端识图（原「云端视觉（整屏直发）」）：唯一让像素离开设备的通道 ──
                 Spacer(Modifier.height(8.dp))
                 var cloudOpen by rememberSaveable { mutableStateOf(true) }
-            CollapsibleSection(
-                title = "云端识图",
-                summary = cloudVisionSummary(state),
-                expanded = cloudOpen,
-                onToggle = { cloudOpen = !cloudOpen }
-            ) {
-                    SettingsSwitchRow(
-                        label = "聊天模型支持识图",
-                        description = "由「检测识图能力」自动判定；开启时整屏直发主模型，下面的转发档不可用",
-                        checked = state.screenVisionChatModel,
-                        darkTheme = darkTheme,
-                        onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    SettingsSwitchRow(
-                        label = "独立识图模型转发",
-                        description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
-                        checked = state.screenVisionTwoModel,
-                        darkTheme = darkTheme,
-                        onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
-                        enabled = !state.screenVisionChatModel
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = local.visionModel,
-                        onValueChange = { local.visionModel = it },
-                        label = { Text("云端识图模型") },
-                        placeholder = { Text("如 qwen-vl-max；留空则不走两模型支") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
-                        singleLine = true,
-                        enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { viewModel.startVisionProbe() },
-                        enabled = !state.visionProbeRunning,
-                        modifier = Modifier.fillMaxWidth()
+                Column(modifier = Modifier.blockedWhen(localPicked)) {
+                    CollapsibleSection(
+                        title = "云端识图",
+                        summary = cloudVisionSummary(state),
+                        expanded = cloudOpen,
+                        onToggle = { cloudOpen = !cloudOpen }
                     ) {
-                        Text(if (state.visionProbeRunning) "检测中…" else "检测识图能力")
-                    }
-                    state.visionProbeMessage?.let { msg ->
-                        Text(
-                            text = msg,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp)
+                        SettingsSwitchRow(
+                            label = "聊天模型支持识图",
+                            description = "由「检测识图能力」自动判定；开启时整屏直发主模型，下面的转发档不可用",
+                            checked = state.screenVisionChatModel,
+                            darkTheme = darkTheme,
+                            onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
                         )
-                    }
-                    if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
-                        Text(
-                            text = "云端识图已连续失败 ${state.screenVisionFailCount} 次，已回退本地识屏。" +
-                                "修改配置或重新检测可恢复。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 6.dp)
+                        Spacer(Modifier.height(8.dp))
+                        SettingsSwitchRow(
+                            label = "独立识图模型转发",
+                            description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
+                            checked = state.screenVisionTwoModel,
+                            darkTheme = darkTheme,
+                            onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
+                            enabled = !state.screenVisionChatModel
                         )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = local.visionModel,
+                            onValueChange = { local.visionModel = it },
+                            label = { Text("云端识图模型") },
+                            placeholder = { Text("如 qwen-vl-max；留空则不走两模型支") },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
+                            singleLine = true,
+                            enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { viewModel.startVisionProbe() },
+                            enabled = !state.visionProbeRunning,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (state.visionProbeRunning) "检测中…" else "检测识图能力")
+                        }
+                        state.visionProbeMessage?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                        if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
+                            Text(
+                                text = "云端识图已连续失败 ${state.screenVisionFailCount} 次，已回退本地识屏。" +
+                                    "修改配置或重新检测可恢复。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
                     }
                 }
+                if (localPicked) {
+                    Text(
+                        text = "已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
 
-                // ── 导入本地识图模型（原「本地识图（端侧）」）：画面不出设备的那一路 ──
                 Spacer(Modifier.height(8.dp))
                 var localVisionOpen by rememberSaveable { mutableStateOf(true) }
-                CollapsibleSection(
-                    title = "导入本地识图模型",
-                    summary = localVisionSummary(state),
-                    expanded = localVisionOpen,
-                    onToggle = { localVisionOpen = !localVisionOpen }
-                ) {
-                    SmolVlmModelCard(state, viewModel)
-                    Spacer(Modifier.height(8.dp))
-                    val visionModelReady = state.smolVlmModelState is SmolVlmModelState.Ready
-                    // 这一格在你的树里没有，但我留着：它是"要不要在本机多花 10–30 秒看图"的
-                    // 唯一 opt-in。伞开关只管"能不能看画面"，导入完就自动看等于把成本与隐私
-                    // 决定权交给了"装过模型"这件事，所以按现值说实话的口径它得单独在。
-                    SettingsSwitchRow(
-                        label = "启用本地识图",
-                        description = when {
-                            !visionModelReady -> "需先从本地导入识图模型"
-                            state.screenLocalVisionEnabled ->
-                                "已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）"
-                            else -> "关闭中：只读文字，不看画面"
-                        },
-                        checked = state.screenLocalVisionEnabled && visionModelReady,
-                        darkTheme = darkTheme,
-                        onCheckedChange = { viewModel.updateScreenLocalVisionEnabled(it) },
-                        enabled = visionModelReady
-                    )
+                Column(modifier = Modifier.blockedWhen(cloudPicked)) {
+                    CollapsibleSection(
+                        title = "导入本地识图模型",
+                        summary = localVisionSummary(state),
+                        expanded = localVisionOpen,
+                        onToggle = { localVisionOpen = !localVisionOpen }
+                    ) {
+                        SmolVlmModelCard(state, viewModel)
+                        Spacer(Modifier.height(8.dp))
+                        val visionModelReady = state.smolVlmModelState is SmolVlmModelState.Ready
+                        // 这一格在你的树里没有，但我留着：它是"要不要在本机多花 10–30 秒看图"的
+                        // 唯一 opt-in。导入了模型就自动看图，等于把成本与隐私决定权交给"装过模型"
+                        SettingsSwitchRow(
+                            label = "启用本地识图",
+                            description = when {
+                                !visionModelReady -> "需先从本地导入识图模型"
+                                state.screenLocalVisionEnabled ->
+                                    "已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）"
+                                else -> "关闭中：只读文字，不看画面"
+                            },
+                            checked = state.screenLocalVisionEnabled && visionModelReady,
+                            darkTheme = darkTheme,
+                            onCheckedChange = { viewModel.updateScreenLocalVisionEnabled(it) },
+                            enabled = visionModelReady
+                        )
+                    }
                 }
-            }
-        }
-    }
-
-    // ── 周期看（原「周期自动档」）：独立开关 + 节奏参数 ──
-    Spacer(Modifier.height(12.dp))
-    var autoOpen by rememberSaveable { mutableStateOf(false) }
-    TourHole(TourStep.SCREEN_AUTO) {
-        CollapsibleSection(
-            title = "周期看",
-            summary = autoTriggerSummary(state),
-            expanded = autoOpen || tourWants(TourStep.SCREEN_AUTO),
-            onToggle = { autoOpen = !autoOpen }
-        ) {
-            SettingsSwitchRow(
-                label = "启用周期看",
-                description = if (state.screenAutoTriggerEnabled)
-                    "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
-                else
-                    "关闭中：只有你让它看的时候才看",
-                checked = state.screenAutoTriggerEnabled,
-                darkTheme = darkTheme,
-                onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
-            )
-            Spacer(Modifier.height(6.dp))
-            val interval = state.screenRecIntervalSec.toFloat().coerceIn(SCREEN_REC_INTERVAL_RANGE)
-            var intervalDraft by remember(state.screenRecIntervalSec) { mutableStateOf(interval) }
-            Text(
-                text = "间隔 x：约 ${intervalDraft.toInt()} 秒",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Slider(
-                value = intervalDraft,
-                onValueChange = { intervalDraft = it },
-                onValueChangeFinished = { viewModel.updateScreenRecognitionIntervalSec(intervalDraft.toInt()) },
-                valueRange = SCREEN_REC_INTERVAL_RANGE,
-                steps = SCREEN_REC_INTERVAL_STEPS,
-                modifier = Modifier.fillMaxWidth(),
-                colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
-            )
-            val jitter = state.screenRecJitterSec.toFloat().coerceIn(SCREEN_REC_JITTER_RANGE)
-            var jitterDraft by remember(state.screenRecJitterSec) { mutableStateOf(jitter) }
-            Text(
-                text = "随机偏移 P：± ${jitterDraft.toInt()} 秒",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Slider(
-                value = jitterDraft,
-                onValueChange = { jitterDraft = it },
-                onValueChangeFinished = { viewModel.updateScreenRecognitionJitterSec(jitterDraft.toInt()) },
-                valueRange = SCREEN_REC_JITTER_RANGE,
-                steps = SCREEN_REC_JITTER_STEPS,
-                modifier = Modifier.fillMaxWidth(),
-                colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
-            )
-        }
-    }
-
-    // 进第三级黑名单页
-    Spacer(Modifier.height(12.dp))
-    TourHole(TourStep.SCREEN_BLACKLIST) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBlacklist),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("黑名单", style = MaterialTheme.typography.bodyLarge)
+                if (cloudPicked) {
                     Text(
-                        text = if (state.screenRecBlacklist.isEmpty()) "未排除任何应用（默认可读）"
-                        else "已排除 ${state.screenRecBlacklist.size} 个应用（绝不读取）",
+                        text = "已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
         }
     }
 }
+
+/** 块三：周期看（原「周期自动档」）。总开关关着时整块变灰不可点。 */
+@Composable
+internal fun ScreenAutoTriggerCard(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    darkTheme: Boolean,
+) {
+    var autoOpen by rememberSaveable { mutableStateOf(false) }
+    val tourWants = OnboardingTour.active && OnboardingTour.step == TourStep.SCREEN_AUTO
+
+    Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
+        TourHole(TourStep.SCREEN_AUTO) {
+            CollapsibleSection(
+                title = "周期看",
+                summary = autoTriggerSummary(state),
+                expanded = autoOpen || tourWants,
+                onToggle = { autoOpen = !autoOpen }
+            ) {
+                SettingsSwitchRow(
+                    label = "启用周期看",
+                    description = if (state.screenAutoTriggerEnabled)
+                        "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
+                    else
+                        "关闭中：只有你让它看的时候才看",
+                    checked = state.screenAutoTriggerEnabled,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
+                )
+                Spacer(Modifier.height(6.dp))
+                val interval = state.screenRecIntervalSec.toFloat().coerceIn(SCREEN_REC_INTERVAL_RANGE)
+                var intervalDraft by remember(state.screenRecIntervalSec) { mutableStateOf(interval) }
+                Text(
+                    text = "间隔 x：约 ${intervalDraft.toInt()} 秒",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = intervalDraft,
+                    onValueChange = { intervalDraft = it },
+                    onValueChangeFinished = { viewModel.updateScreenRecognitionIntervalSec(intervalDraft.toInt()) },
+                    valueRange = SCREEN_REC_INTERVAL_RANGE,
+                    steps = SCREEN_REC_INTERVAL_STEPS,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+                )
+                val jitter = state.screenRecJitterSec.toFloat().coerceIn(SCREEN_REC_JITTER_RANGE)
+                var jitterDraft by remember(state.screenRecJitterSec) { mutableStateOf(jitter) }
+                Text(
+                    text = "随机偏移 P：± ${jitterDraft.toInt()} 秒",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = jitterDraft,
+                    onValueChange = { jitterDraft = it },
+                    onValueChangeFinished = { viewModel.updateScreenRecognitionJitterSec(jitterDraft.toInt()) },
+                    valueRange = SCREEN_REC_JITTER_RANGE,
+                    steps = SCREEN_REC_JITTER_STEPS,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+                )
+            }
+        }
+    }
+}
+
+/** 块四：进第三级黑名单页的入口。总开关关着时同样变灰不可点。 */
+@Composable
+internal fun ScreenBlacklistCard(state: SettingsUiState, onOpenBlacklist: () -> Unit) {
+    Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
+        TourHole(TourStep.SCREEN_BLACKLIST) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBlacklist),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("黑名单", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = if (state.screenRecBlacklist.isEmpty()) "未排除任何应用（默认可读）"
+                            else "已排除 ${state.screenRecBlacklist.size} 个应用（绝不读取）",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 变灰**且不吃触摸**（人 2026-11-06 裁：总开关关着时下面各项"变灰且不可点"）。
+ *
+ * 只加 alpha 不够——里面的开关照样能点，那等于灰给用户看、行为上却允许他改；
+ * 这里在 Initial 通道把这一子树的每颗事件都吞掉，触摸到不了里面的控件。
+ */
+@Composable
+internal fun Modifier.blockedWhen(blocked: Boolean): Modifier =
+    if (!blocked) this
+    else this
+        .alpha(0.4f)
+        .pointerInput(blocked) {
+            awaitEachGesture {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                }
+            }
+        }
 
 /**
  * 本地识图模型卡（SmolVLM2 三件套 + 词表，约 262MB）。

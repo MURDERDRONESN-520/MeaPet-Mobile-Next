@@ -313,14 +313,19 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.SCREEN_RECOGNITION -> {
+                        // 四块四张卡（人 2026-11-06 对照对话两块、语音三块后裁）：
+                        // 整页一张卡会把后面几块看起来做成总开关的子项
                         SettingsCard {
-                            ScreenRecognitionSection(
-                                state = state,
-                                viewModel = settingsViewModel,
-                                local = local,
-                                darkTheme = darkTheme,
-                                onOpenBlacklist = { page = SettingsPage.SCREEN_RECOGNITION_BLACKLIST }
-                            )
+                            ScreenRecognitionMasterCard(state, settingsViewModel, darkTheme)
+                        }
+                        SettingsCard {
+                            ScreenImageChannelCard(state, settingsViewModel, local, darkTheme)
+                        }
+                        SettingsCard {
+                            ScreenAutoTriggerCard(state, settingsViewModel, darkTheme)
+                        }
+                        SettingsCard {
+                            ScreenBlacklistCard(state) { page = SettingsPage.SCREEN_RECOGNITION_BLACKLIST }
                         }
                     }
 

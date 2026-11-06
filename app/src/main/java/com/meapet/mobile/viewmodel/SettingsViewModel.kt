@@ -14,6 +14,8 @@ import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
 import com.meapet.mobile.backup.SettingsWhitelist
 import com.meapet.mobile.screen.ScreenRecognitionAccess
+import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
+import com.meapet.mobile.screen.localVisionAfterCloudOn
 import com.meapet.mobile.screen.VisionProbe
 import com.meapet.mobile.screen.VisionProbeOutcome
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
@@ -961,7 +963,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     /** 手动改「聊天模型支持识图」（探测会自动置位；置位后「云端识图模型」档置灰）。 */
     fun updateScreenVisionChatModel(supported: Boolean) {
-        viewModelScope.launch { settingsManager.setScreenVisionChatModel(supported) }
+        viewModelScope.launch {
+            settingsManager.setScreenVisionChatModel(supported)
+            // 二选一：打开云端这一档，本地那路自动关（人 2026-11-06 裁）
+            val localNow = settingsManager.isScreenLocalVisionEnabled()
+            val localNext = localVisionAfterCloudOn(supported, localNow)
+            if (localNext != localNow) settingsManager.setScreenLocalVisionEnabled(localNext)
+        }
     }
 
     /** 云端识图模型名（同构两模型支）。 */
@@ -976,12 +984,25 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     /** 勾选「用单独的识图模型」——两模型支只认这个勾选，不看输入框是否留有名。 */
     fun updateScreenVisionTwoModel(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setScreenVisionTwoModel(enabled) }
+        viewModelScope.launch {
+            settingsManager.setScreenVisionTwoModel(enabled)
+            val localNow = settingsManager.isScreenLocalVisionEnabled()
+            val localNext = localVisionAfterCloudOn(enabled, localNow)
+            if (localNext != localNow) settingsManager.setScreenLocalVisionEnabled(localNext)
+        }
     }
 
     /** 本地识图子开关（端侧 SmolVLM2 给画面补一句描述）。 */
     fun updateScreenLocalVisionEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setScreenLocalVisionEnabled(enabled) }
+        viewModelScope.launch {
+            settingsManager.setScreenLocalVisionEnabled(enabled)
+            // 二选一：打开本地，云端两档自动关
+            val (chat, two) = cloudFlagsAfterLocalOn(
+                enabled, settingsManager.isScreenVisionChatModel(), settingsManager.isScreenVisionTwoModel()
+            )
+            if (chat != settingsManager.isScreenVisionChatModel()) settingsManager.setScreenVisionChatModel(chat)
+            if (two != settingsManager.isScreenVisionTwoModel()) settingsManager.setScreenVisionTwoModel(two)
+        }
     }
 
     /** 从本地 zip 导入 SmolVLM2 三件套 + 词表；导入前释放旧引擎。 */

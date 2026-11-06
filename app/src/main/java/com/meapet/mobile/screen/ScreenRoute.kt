@@ -39,6 +39,17 @@ const val SCREEN_VISION_MAX_FAILURES = 3
 fun localVisionActive(visionEnabled: Boolean, localVisionEnabled: Boolean): Boolean =
     visionEnabled && localVisionEnabled
 
+/**
+ * 画面通道**二选一**（人 2026-11-06 裁）：开云端任一档，本地那一路自动关。
+ * 只在"这次把云端打开"时改对方；关云端不该顺手把本地打开。
+ */
+fun localVisionAfterCloudOn(cloudOn: Boolean, localVision: Boolean): Boolean =
+    if (cloudOn) false else localVision
+
+/** 画面通道二选一：开本地，云端两档自动关；关本地不动云端（那是另一刀）。 */
+fun cloudFlagsAfterLocalOn(localOn: Boolean, chatModel: Boolean, twoModel: Boolean): Pair<Boolean, Boolean> =
+    if (localOn) false to false else chatModel to twoModel
+
 fun resolveScreenRoute(
     visionEnabled: Boolean,
     chatVisionSupports: Boolean,
