@@ -3,6 +3,7 @@ package com.meapet.mobile.ui.screen.settings
 import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
 import com.meapet.mobile.screen.localVisionActive
 import com.meapet.mobile.screen.localVisionAfterCloudOn
+import com.meapet.mobile.screen.visionBranchLocks
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.viewmodel.SettingsUiState
@@ -92,6 +93,22 @@ class ScreenRecognitionSectionsTest {
         assertEquals(false to false, cloudFlagsAfterLocalOn(localOn = true, chatModel = false, twoModel = true))
         // 关本地不动云端
         assertEquals(true to false, cloudFlagsAfterLocalOn(localOn = false, chatModel = true, twoModel = false))
+    }
+
+    /**
+     * 锁的方向不对称（人 2026-11-06 指出"自动关对方不存在，因为变灰天然阻止"之后查出的死锁）：
+     * 两枝同时为真是改版前的合法状态（老配置、老备份恢复都可能带过来），
+     * 双向都锁会把设置页锁死——两枝一起灰、谁也点不动。云端必须留活口。
+     */
+    @Test
+    fun neverLocksBothBranches() {
+        assertEquals(false to true, visionBranchLocks(cloudPicked = true, localPicked = false))
+        assertEquals(true to false, visionBranchLocks(cloudPicked = false, localPicked = true))
+        assertEquals(false to false, visionBranchLocks(cloudPicked = false, localPicked = false))
+        // 旧状态 both-on：云端仍可操作（一被操作就把本地关掉），本地锁住
+        assertEquals(false to true, visionBranchLocks(cloudPicked = true, localPicked = true))
+        assertFalse("任何组合都不许两枝同时锁",
+            visionBranchLocks(true, true).first && visionBranchLocks(true, true).second)
     }
 
     /** 伞开关关掉时，端侧那一路必须也不跑——哪怕它自己那格还开着、模型也导入了。 */

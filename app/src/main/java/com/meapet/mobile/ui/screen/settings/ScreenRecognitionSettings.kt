@@ -51,6 +51,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.meapet.mobile.screen.InstalledApp
 import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
+import com.meapet.mobile.screen.visionBranchLocks
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
@@ -138,6 +139,10 @@ internal fun ScreenRecognitionMasterCard(
  * 画面既不发出去也不在本机看。伞开着时，云端与本地**二选一**（人 2026-11-06 裁）：
  * 开云端任一档会自动关本地，开本地会自动关云端两档；没被选中的那一枝整块变灰不可点，
  * 并给一句为什么——灰而不说原因，用户会以为那一枝坏了。
+ *
+ * 锁的方向**不对称**：本地枝"云端一开就锁"，云端枝只在"本地独占"时锁。因为两枝同时为真在
+ * 改版前是合法状态（老配置与老备份都可能带过来），双向都锁等于把页面锁死；给云端留活口，
+ * 它一被操作就把本地关掉，旧状态就此收拢，优先级也和 `resolveScreenRoute` 一致。
  */
 @Composable
 internal fun ScreenImageChannelCard(
@@ -148,6 +153,8 @@ internal fun ScreenImageChannelCard(
 ) {
     val cloudPicked = state.screenVisionChatModel || state.screenVisionTwoModel
     val localPicked = state.screenLocalVisionEnabled
+    // 锁的方向不对称，理由见 visionBranchLocks 的注释
+    val (cloudLocked, localLocked) = visionBranchLocks(cloudPicked, localPicked)
 
     // 引导指到哪儿就展开到哪儿：小节默认折起，不替用户展开，洞会指在一个收起的标题上
     val tourWants: (TourStep) -> Boolean = { step -> OnboardingTour.active && OnboardingTour.step == step }
@@ -196,7 +203,12 @@ internal fun ScreenImageChannelCard(
             if (state.screenVisionEnabled) {
                 Spacer(Modifier.height(8.dp))
                 var cloudOpen by rememberSaveable { mutableStateOf(true) }
-                Column(modifier = Modifier.blockedWhen(localPicked)) {
+                // 云端这枝只在"本地独占"时才锁。不能写成 blockedWhen(localPicked)：
+                // 改之前两格本来就允许同时开（老配置、老备份恢复出来都可能是 both-on），
+                // 双向都锁就成了死锁——两枝一起灰，用户谁也点不动，只能去关伞开关。
+                // 优先级与 resolveScreenRoute 一致：云端赢，所以 both-on 时云端仍可操作，
+                // 用户在这里动一下云端任一档，就顺带把本地那格自动关掉（互斥单选收拢旧状态）。
+                Column(modifier = Modifier.blockedWhen(cloudLocked)) {
                     CollapsibleSection(
                         title = "云端识图",
                         summary = cloudVisionSummary(state),
@@ -258,7 +270,7 @@ internal fun ScreenImageChannelCard(
                         }
                     }
                 }
-                if (localPicked) {
+                if (cloudLocked) {
                     Text(
                         text = "已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。",
                         style = MaterialTheme.typography.bodySmall,
@@ -269,7 +281,7 @@ internal fun ScreenImageChannelCard(
 
                 Spacer(Modifier.height(8.dp))
                 var localVisionOpen by rememberSaveable { mutableStateOf(true) }
-                Column(modifier = Modifier.blockedWhen(cloudPicked)) {
+                Column(modifier = Modifier.blockedWhen(localLocked)) {
                     CollapsibleSection(
                         title = "导入本地识图模型",
                         summary = localVisionSummary(state),
@@ -296,7 +308,7 @@ internal fun ScreenImageChannelCard(
                         )
                     }
                 }
-                if (cloudPicked) {
+                if (localLocked) {
                     Text(
                         text = "已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。",
                         style = MaterialTheme.typography.bodySmall,

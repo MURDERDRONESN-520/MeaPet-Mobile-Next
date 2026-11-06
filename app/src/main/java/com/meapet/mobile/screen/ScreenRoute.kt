@@ -50,6 +50,17 @@ fun localVisionAfterCloudOn(cloudOn: Boolean, localVision: Boolean): Boolean =
 fun cloudFlagsAfterLocalOn(localOn: Boolean, chatModel: Boolean, twoModel: Boolean): Pair<Boolean, Boolean> =
     if (localOn) false to false else chatModel to twoModel
 
+/**
+ * 画面通道两枝各自**该不该锁**（`true` = 锁住、变灰不可点）。返回 `云端锁 to 本地锁`。
+ *
+ * 方向故意不对称：本地枝"云端一开就锁"，云端枝只在"本地独占"时锁。因为两枝同时为真在
+ * 改版前是合法状态（老配置、老备份恢复都可能带过来），双向都锁等于把设置页锁死——
+ * 两枝一起灰、谁也点不动，用户只能去关伞开关。留云端一个活口：它一被操作就把本地自动关掉
+ * （见 `localVisionAfterCloudOn`），旧状态就此收拢。优先级与 [resolveScreenRoute] 一致：云端赢。
+ */
+fun visionBranchLocks(cloudPicked: Boolean, localPicked: Boolean): Pair<Boolean, Boolean> =
+    (localPicked && !cloudPicked) to cloudPicked
+
 fun resolveScreenRoute(
     visionEnabled: Boolean,
     chatVisionSupports: Boolean,
