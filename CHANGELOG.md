@@ -70,6 +70,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **旧 both-on 状态不再把识屏设置页锁死**（人 2026-11-06 点破：「自动关对方情况不存在，因为会变灰，
+  不可点，天然阻止同时的情况」——但那说的是新流程；老配置/老备份恢复里两枝同时为真是合法遗留状态，
+  双向都锁＝两枝全灰、谁也关不掉，页面冻死）。锁向改为**不对称**：本地枝"云端被选就锁"，
+  云端枝只在"本地独占"时锁——云端永远留一条出路，操作它时自动关掉对方，把遗留状态捋回二选一。
+  锁向抽成纯函数 `visionBranchLocks`，真值表里专门有一条断言：**任何组合都不许两枝同时锁**，
+  锁定的优先级与运行侧 `resolveScreenRoute`（云端赢）一致。
 - **悬浮窗输入框中文顶部被裁**（`overlay-input-cjk-top-clipped`，10-26 登记后一直没查成因）——
   成因不是字体内边距、也不是行高小于 CJK 的 ascent，而是 **`background = null` 把平台默认内边距
   一起摘掉，首行 line box 顶到 y=0**：CJK 走 Noto/DroidSansFallback 那类回退字体，
