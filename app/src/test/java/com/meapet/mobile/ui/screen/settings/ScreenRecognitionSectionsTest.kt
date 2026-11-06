@@ -1,0 +1,86 @@
+package com.meapet.mobile.ui.screen.settings
+
+import com.meapet.mobile.screen.localVisionActive
+import com.meapet.mobile.settings.SettingsKeys
+import com.meapet.mobile.screen.vision.SmolVlmModelState
+import com.meapet.mobile.viewmodel.SettingsUiState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 识屏页重排（人 2026-11-06 给的树）之后，折叠小节的摘要与伞开关语义的钉子。
+ *
+ * 摘要不是装饰：小节收起时它是那一节唯一的读数面，所以必须**只报现值**——
+ * 「已选转发但没填模型」不能显示成"走两模型支"，那等于把没配好的东西报成配好了。
+ */
+class ScreenRecognitionSectionsTest {
+
+    private fun state(
+        ocr: Boolean = false,
+        vision: Boolean = false,
+        chat: Boolean = false,
+        twoModel: Boolean = false,
+        model: String = "",
+        localVision: Boolean = false,
+        smolVlmReady: Boolean = false,
+        auto: Boolean = false,
+        interval: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC,
+        jitter: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC,
+    ) = SettingsUiState(
+        screenOcrEnabled = ocr,
+        screenVisionEnabled = vision,
+        screenVisionChatModel = chat,
+        screenVisionTwoModel = twoModel,
+        screenVisionModel = model,
+        screenLocalVisionEnabled = localVision,
+        smolVlmModelState = if (smolVlmReady) SmolVlmModelState.Ready else SmolVlmModelState.NotImported,
+        screenAutoTriggerEnabled = auto,
+        screenRecIntervalSec = interval,
+        screenRecJitterSec = jitter,
+    )
+
+    @Test
+    fun imageChannelSummaryReportsBothSwitches() {
+        assertEquals("OCR 未开 · 识图未开", imageChannelSummary(state()))
+        assertEquals("OCR 已开 · 识图未开", imageChannelSummary(state(ocr = true)))
+        assertEquals("OCR 未开 · 识图已开", imageChannelSummary(state(vision = true)))
+    }
+
+    @Test
+    fun cloudSummaryNeverClaimsAnUnconfiguredRoute() {
+        assertEquals("整屏直发聊天模型", cloudVisionSummary(state(chat = true)))
+        assertEquals("转发给 qwen-vl-max", cloudVisionSummary(state(twoModel = true, model = "qwen-vl-max")))
+        assertTrue(
+            "选了转发却没填模型，必须说出来",
+            cloudVisionSummary(state(twoModel = true)).contains("还没填")
+        )
+        assertTrue(cloudVisionSummary(state()).contains("暂不走云端"))
+    }
+
+    @Test
+    fun localSummaryDistinguishesMissingModelFromSwitchOff() {
+        assertTrue(localVisionSummary(state()).startsWith("模型未导入"))
+        assertTrue(localVisionSummary(state(smolVlmReady = true)).contains("本机看图未开"))
+        assertTrue(
+            localVisionSummary(state(smolVlmReady = true, localVision = true)).contains("本机看图已开")
+        )
+    }
+
+    @Test
+    fun autoSummaryGivesTheCadenceOnlyWhenItIsOn() {
+        assertEquals("关闭中", autoTriggerSummary(state()))
+        val on = autoTriggerSummary(state(auto = true, interval = 150, jitter = 20))
+        assertTrue(on, on.contains("150") && on.contains("20"))
+    }
+
+    /** 伞开关关掉时，端侧那一路必须也不跑——哪怕它自己那格还开着、模型也导入了。 */
+    @Test
+    fun umbrellaOffStopsLocalVisionToo() {
+        assertTrue(localVisionActive(visionEnabled = true, localVisionEnabled = true))
+        assertFalse(localVisionActive(visionEnabled = false, localVisionEnabled = true))
+        assertFalse(localVisionActive(visionEnabled = true, localVisionEnabled = false))
+        assertFalse(localVisionActive(visionEnabled = false, localVisionEnabled = false))
+    }
+}

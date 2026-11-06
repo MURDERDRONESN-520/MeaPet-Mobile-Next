@@ -35,6 +35,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -84,7 +86,7 @@ internal fun ScreenRecognitionSection(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    SectionTitle("识屏")
+    // 页面标题已经是「识屏」，不再重复一个小节标题（人 2026-11-06 给的树里点名砍掉那格）
     TourHole(TourStep.SCREEN_MASTER) {
         SettingsSwitchRow(
             label = "识屏总开关",
@@ -111,17 +113,23 @@ internal fun ScreenRecognitionSection(
         )
     }
 
-    // 图像通道（OCR）——第二级隐私面：截屏像素 + 端侧识字，独立子开关、默认关。
+    // ── 图像通道（人 2026-11-06 重排的树）：OCR 与识图都收在这节里，默认折起 ──
     Spacer(Modifier.height(12.dp))
-    SectionTitle("图像通道（OCR）")
+    // 引导指到哪儿就展开到哪儿：小节默认折起，而洞框的是整节——不替用户展开的话，引导会指在
+    // 一个收起的标题上，讲的东西全在折叠线以下（2026-10-30 那条真机反馈在折叠布局下的复发）
+    val tourWants: (TourStep) -> Boolean = { step -> OnboardingTour.active && OnboardingTour.step == step }
+    var channelOpen by rememberSaveable { mutableStateOf(false) }
     TourHole(TourStep.SCREEN_OCR) {
-        Column {
-            OcrModelCard(state, viewModel)
-            Spacer(Modifier.height(8.dp))
+        CollapsibleSection(
+            title = "图像通道",
+            summary = imageChannelSummary(state),
+            expanded = channelOpen || tourWants(TourStep.SCREEN_OCR),
+            onToggle = { channelOpen = !channelOpen }
+        ) {
             val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
             SettingsSwitchRow(
-                label = "启用图像通道（截取屏幕像素）",
+                label = "启用图像通道",
                 description = when {
                     !ocrApiSupported -> "需 Android 11 及以上"
                     !ocrModelReady -> "需先从本地导入 OCR 模型"
@@ -133,159 +141,187 @@ internal fun ScreenRecognitionSection(
                 onCheckedChange = { viewModel.updateScreenOcrEnabled(it) },
                 enabled = ocrApiSupported && ocrModelReady
             )
-        }
-    }
+            Spacer(Modifier.height(8.dp))
+            OcrModelCard(state, viewModel)
 
-    // ── 云端视觉（片 6′）：整屏画面交给模型看 ──
-    // 这是第三级隐私面：与 OCR 的「本地识字」不同，像素**离开设备**，故独立 opt-in、默认关。
-    Spacer(Modifier.height(12.dp))
-    // 洞框住**整节**：下面那几栏要等这一档拨开才出现，只框开关那一行的话，
-    // 用户拨完之后新露出来的东西还在框外（2026-10-30 真机反馈）。
-    TourHole(TourStep.SCREEN_CLOUD) {
-        Column {
-            SectionTitle("云端视觉（整屏直发）")
-            SettingsSwitchRow(
-                label = "启用识图",
-                description = if (state.screenVisionEnabled)
-                    "已开启：触发识屏时把整屏画面发送到你配置的 API（仅主动触发时）"
-                else
-                    "关闭中：截图像素不离开设备",
-                checked = state.screenVisionEnabled,
-                darkTheme = darkTheme,
-                onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
-            )
+            // 「启用识图」是**伞开关**（人 2026-11-06 裁）：云端那路与端侧那路都归它管。
+            // 语义落点：currentRoute() 本来就吃这一格；端侧那路在控制器里再与它自己的开关相与，
+            // 所以关掉伞 = 画面既不出设备、也不在本机看。
+            Spacer(Modifier.height(12.dp))
+            // 洞框在**伞开关**这一行，不框「云端识图」小节：那一节要伞拨开才存在，
+            // 洞框不住一个当前不存在的节点，引导会卡在那一步
+            TourHole(TourStep.SCREEN_CLOUD) {
+                SettingsSwitchRow(
+                    label = "启用识图",
+                    description = if (state.screenVisionEnabled)
+                        "已开启：可以看画面了——云端那路会把整屏画面发到你配置的 API，端侧那路只在本机看图"
+                    else
+                        "关闭中：只看窗口文字与本地 OCR，画面一律不看",
+                    checked = state.screenVisionEnabled,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
+                )
+            }
+
             if (state.screenVisionEnabled) {
+                // ── 云端识图（原「云端视觉（整屏直发）」）：唯一让像素离开设备的通道 ──
                 Spacer(Modifier.height(8.dp))
-                SettingsSwitchRow(
-                    label = "聊天模型支持识图",
-                    description = "由「检测识图能力」自动判定；开启时整屏直发主模型，下面的识图模型档不可用",
-                    checked = state.screenVisionChatModel,
-                    darkTheme = darkTheme,
-                    onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
-                )
-                Spacer(Modifier.height(8.dp))
-                SettingsSwitchRow(
-                    label = "用单独的识图模型",
-                    description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
-                    checked = state.screenVisionTwoModel,
-                    darkTheme = darkTheme,
-                    onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
-                    enabled = !state.screenVisionChatModel
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = local.visionModel,
-                    onValueChange = { local.visionModel = it },
-                    label = { Text("云端识图模型") },
-                    placeholder = { Text("如 qwen-vl-max；留空则不走两模型支") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
-                    singleLine = true,
-                    enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { viewModel.startVisionProbe() },
-                    enabled = !state.visionProbeRunning,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (state.visionProbeRunning) "检测中…" else "检测识图能力")
-                }
-                state.visionProbeMessage?.let { msg ->
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp)
+                var cloudOpen by rememberSaveable { mutableStateOf(true) }
+            CollapsibleSection(
+                title = "云端识图",
+                summary = cloudVisionSummary(state),
+                expanded = cloudOpen,
+                onToggle = { cloudOpen = !cloudOpen }
+            ) {
+                    SettingsSwitchRow(
+                        label = "聊天模型支持识图",
+                        description = "由「检测识图能力」自动判定；开启时整屏直发主模型，下面的转发档不可用",
+                        checked = state.screenVisionChatModel,
+                        darkTheme = darkTheme,
+                        onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
                     )
+                    Spacer(Modifier.height(8.dp))
+                    SettingsSwitchRow(
+                        label = "独立识图模型转发",
+                        description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
+                        checked = state.screenVisionTwoModel,
+                        darkTheme = darkTheme,
+                        onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
+                        enabled = !state.screenVisionChatModel
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = local.visionModel,
+                        onValueChange = { local.visionModel = it },
+                        label = { Text("云端识图模型") },
+                        placeholder = { Text("如 qwen-vl-max；留空则不走两模型支") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
+                        singleLine = true,
+                        enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { viewModel.startVisionProbe() },
+                        enabled = !state.visionProbeRunning,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (state.visionProbeRunning) "检测中…" else "检测识图能力")
+                    }
+                    state.visionProbeMessage?.let { msg ->
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
+                        Text(
+                            text = "云端识图已连续失败 ${state.screenVisionFailCount} 次，已回退本地识屏。" +
+                                "修改配置或重新检测可恢复。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                 }
-                if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
-                    Text(
-                        text = "云端识图已连续失败 ${state.screenVisionFailCount} 次，已回退本地识屏。" +
-                            "修改配置或重新检测可恢复。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 6.dp)
+
+                // ── 导入本地识图模型（原「本地识图（端侧）」）：画面不出设备的那一路 ──
+                Spacer(Modifier.height(8.dp))
+                var localVisionOpen by rememberSaveable { mutableStateOf(true) }
+                CollapsibleSection(
+                    title = "导入本地识图模型",
+                    summary = localVisionSummary(state),
+                    expanded = localVisionOpen,
+                    onToggle = { localVisionOpen = !localVisionOpen }
+                ) {
+                    SmolVlmModelCard(state, viewModel)
+                    Spacer(Modifier.height(8.dp))
+                    val visionModelReady = state.smolVlmModelState is SmolVlmModelState.Ready
+                    // 这一格在你的树里没有，但我留着：它是"要不要在本机多花 10–30 秒看图"的
+                    // 唯一 opt-in。伞开关只管"能不能看画面"，导入完就自动看等于把成本与隐私
+                    // 决定权交给了"装过模型"这件事，所以按现值说实话的口径它得单独在。
+                    SettingsSwitchRow(
+                        label = "启用本地识图",
+                        description = when {
+                            !visionModelReady -> "需先从本地导入识图模型"
+                            state.screenLocalVisionEnabled ->
+                                "已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）"
+                            else -> "关闭中：只读文字，不看画面"
+                        },
+                        checked = state.screenLocalVisionEnabled && visionModelReady,
+                        darkTheme = darkTheme,
+                        onCheckedChange = { viewModel.updateScreenLocalVisionEnabled(it) },
+                        enabled = visionModelReady
                     )
                 }
             }
         }
     }
 
-    // ── 本地识图（片 6）：端侧 SmolVLM2 给画面补一句描述 ──
+    // ── 周期看（原「周期自动档」）：独立开关 + 节奏参数 ──
     Spacer(Modifier.height(12.dp))
-    SectionTitle("本地识图（端侧）")
-    SmolVlmModelCard(state, viewModel)
-    Spacer(Modifier.height(8.dp))
-    val visionModelReady = state.smolVlmModelState is SmolVlmModelState.Ready
-    SettingsSwitchRow(
-        label = "启用本地识图",
-        description = when {
-            !visionModelReady -> "需先从本地导入识图模型"
-            state.screenLocalVisionEnabled -> "已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）"
-            else -> "关闭中：只读文字，不看画面"
-        },
-        checked = state.screenLocalVisionEnabled && visionModelReady,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateScreenLocalVisionEnabled(it) },
-        enabled = visionModelReady
-    )
-
-    // 周期自动档（片 7）：独立开关 + 节奏参数。
-    Spacer(Modifier.height(12.dp))
-    SectionTitle("周期自动档")
+    var autoOpen by rememberSaveable { mutableStateOf(false) }
     TourHole(TourStep.SCREEN_AUTO) {
-        SettingsSwitchRow(
-            label = "让它自己主动看一眼",
-            description = if (state.screenAutoTriggerEnabled)
-                "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
-            else
-                "关闭中：只有你让它看的时候才看",
-            checked = state.screenAutoTriggerEnabled,
-            darkTheme = darkTheme,
-            onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
-        )
+        CollapsibleSection(
+            title = "周期看",
+            summary = autoTriggerSummary(state),
+            expanded = autoOpen || tourWants(TourStep.SCREEN_AUTO),
+            onToggle = { autoOpen = !autoOpen }
+        ) {
+            SettingsSwitchRow(
+                label = "启用周期看",
+                description = if (state.screenAutoTriggerEnabled)
+                    "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
+                else
+                    "关闭中：只有你让它看的时候才看",
+                checked = state.screenAutoTriggerEnabled,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
+            )
+            Spacer(Modifier.height(6.dp))
+            val interval = state.screenRecIntervalSec.toFloat().coerceIn(SCREEN_REC_INTERVAL_RANGE)
+            var intervalDraft by remember(state.screenRecIntervalSec) { mutableStateOf(interval) }
+            Text(
+                text = "间隔 x：约 ${intervalDraft.toInt()} 秒",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = intervalDraft,
+                onValueChange = { intervalDraft = it },
+                onValueChangeFinished = { viewModel.updateScreenRecognitionIntervalSec(intervalDraft.toInt()) },
+                valueRange = SCREEN_REC_INTERVAL_RANGE,
+                steps = SCREEN_REC_INTERVAL_STEPS,
+                modifier = Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+            )
+            val jitter = state.screenRecJitterSec.toFloat().coerceIn(SCREEN_REC_JITTER_RANGE)
+            var jitterDraft by remember(state.screenRecJitterSec) { mutableStateOf(jitter) }
+            Text(
+                text = "随机偏移 P：± ${jitterDraft.toInt()} 秒",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = jitterDraft,
+                onValueChange = { jitterDraft = it },
+                onValueChangeFinished = { viewModel.updateScreenRecognitionJitterSec(jitterDraft.toInt()) },
+                valueRange = SCREEN_REC_JITTER_RANGE,
+                steps = SCREEN_REC_JITTER_STEPS,
+                modifier = Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+            )
+        }
     }
-    Spacer(Modifier.height(6.dp))
-    Text(
-        "触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
-    )
-    Spacer(Modifier.height(6.dp))
-    val interval = state.screenRecIntervalSec.toFloat().coerceIn(SCREEN_REC_INTERVAL_RANGE)
-    var intervalDraft by remember(state.screenRecIntervalSec) { mutableStateOf(interval) }
-    Text(
-        text = "间隔 x：约 ${intervalDraft.toInt()} 秒",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Slider(
-        value = intervalDraft,
-        onValueChange = { intervalDraft = it },
-        onValueChangeFinished = { viewModel.updateScreenRecognitionIntervalSec(intervalDraft.toInt()) },
-        valueRange = SCREEN_REC_INTERVAL_RANGE,
-        steps = SCREEN_REC_INTERVAL_STEPS,
-        modifier = Modifier.fillMaxWidth(),
-        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
-    )
-    val jitter = state.screenRecJitterSec.toFloat().coerceIn(SCREEN_REC_JITTER_RANGE)
-    var jitterDraft by remember(state.screenRecJitterSec) { mutableStateOf(jitter) }
-    Text(
-        text = "随机偏移 P：± ${jitterDraft.toInt()} 秒",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Slider(
-        value = jitterDraft,
-        onValueChange = { jitterDraft = it },
-        onValueChangeFinished = { viewModel.updateScreenRecognitionJitterSec(jitterDraft.toInt()) },
-        valueRange = SCREEN_REC_JITTER_RANGE,
-        steps = SCREEN_REC_JITTER_STEPS,
-        modifier = Modifier.fillMaxWidth(),
-        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
-    )
 
     // 进第三级黑名单页
     Spacer(Modifier.height(12.dp))
@@ -414,6 +450,34 @@ internal fun accessibilityEnableNotice(): String =
     "识屏需要无障碍服务在场才能知道当前在哪个应用。去系统设置里启用「梅尔识屏 · 前台检测」。\n" +
         "找不到这一项？不是从应用商店装的包（adb 装的、文件管理器点开装的都算）在 Android 13 及以上默认被「受限设置」挡住：" +
         "先在无障碍页里允许本应用的受限设置（一般在右上角菜单里，或长按应用名），这个开关才会出现。"
+
+// ── 折叠小节的现值摘要：收起时也要读得出"这一节现在是什么情形"，且只报现值不报许诺 ──
+
+/** 图像通道：OCR 与识图两路各自的现值。 */
+internal fun imageChannelSummary(state: SettingsUiState): String =
+    (if (state.screenOcrEnabled) "OCR 已开" else "OCR 未开") + " · " +
+        (if (state.screenVisionEnabled) "识图已开" else "识图未开")
+
+/** 云端识图：走哪条支就说什么，「已选转发但没填模型」不冒充两模型支。 */
+internal fun cloudVisionSummary(state: SettingsUiState): String = when {
+    state.screenVisionChatModel -> "整屏直发聊天模型"
+    state.screenVisionTwoModel && state.screenVisionModel.isNotBlank() ->
+        "转发给 " + state.screenVisionModel
+    state.screenVisionTwoModel -> "已选转发，但还没填识图模型"
+    else -> "两条支都没选，暂不走云端"
+}
+
+/** 端侧识图：模型状态 + 那一路的开关。成本（10–30 秒）写在开关描述里，这里只报有没有。 */
+internal fun localVisionSummary(state: SettingsUiState): String {
+    val ready = state.smolVlmModelState is SmolVlmModelState.Ready
+    return (if (ready) "模型已导入" else "模型未导入") + " · " +
+        if (ready && state.screenLocalVisionEnabled) "本机看图已开" else "本机看图未开"
+}
+
+/** 周期看：关着就只说关，开着把节奏一起报出来。 */
+internal fun autoTriggerSummary(state: SettingsUiState): String =
+    if (!state.screenAutoTriggerEnabled) "关闭中"
+    else "每 ${state.screenRecIntervalSec}±${state.screenRecJitterSec} 秒"
 
 /**
  * 前台检测服务状态卡：三态读数 + 「去系统设置」跳转。

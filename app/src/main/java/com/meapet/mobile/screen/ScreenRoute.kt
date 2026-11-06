@@ -30,6 +30,15 @@ const val SCREEN_VISION_MAX_FAILURES = 3
  * - 勾了「用单独的识图模型」且 [visionModel] 非空白 ⇒ [ScreenRoute.CLOUD_TWO_MODEL]
  * - 否则 ⇒ [ScreenRoute.LOCAL]（启用了识图却没有可用云端档）
  */
+/**
+ * 端侧识图这一路这次跑不跑——**伞开关与它自己的开关都要开**（人 2026-11-06 裁「启用识图」
+ * 是同时管云端与本地两路的伞开关）。模型在不在场由调用方先判，这里只判两格意愿。
+ *
+ * 少这一条与门会坏在：伞关了，只要用户以前开过端侧识图、又导入过模型，画面照样在本机被看。
+ */
+fun localVisionActive(visionEnabled: Boolean, localVisionEnabled: Boolean): Boolean =
+    visionEnabled && localVisionEnabled
+
 fun resolveScreenRoute(
     visionEnabled: Boolean,
     chatVisionSupports: Boolean,

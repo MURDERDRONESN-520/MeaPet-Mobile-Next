@@ -161,7 +161,12 @@ class ScreenRecognitionController(
         val ocrLines: List<String>? =
             if (settingsManager.isScreenOcrEnabled()) readOcrLines(pre.svc, entry?.roi, pre.fgPkg) else null
 
-        val visionDesc = if (settingsManager.isScreenLocalVisionEnabled()) {
+        // 伞开关（「启用识图」）先管住能不能看画面，端侧这一路再要自己那格同意
+        val visionDesc = if (localVisionActive(
+                visionEnabled = settingsManager.isScreenVisionEnabled(),
+                localVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
+            )
+        ) {
             readLocalVision(pre.svc, pre.fgPkg)
         } else null
 

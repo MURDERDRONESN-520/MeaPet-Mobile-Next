@@ -334,7 +334,7 @@ private fun BackupCategory.label(): String = when (this) {
 
 /** 可展开栏的标题行：标题 + 当前状态摘要 + 展开箭头（收起时也读得懂这一节现在是什么情形）。 */
 @Composable
-private fun CollapsibleSection(
+internal fun CollapsibleSection(
     title: String,
     summary: String,
     expanded: Boolean,
