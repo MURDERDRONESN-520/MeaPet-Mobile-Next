@@ -35,6 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -167,6 +175,10 @@ private fun AvatarPreview(spec: AvatarSpec, size: Dp) {
  * 在实际显示处本来就被圆容器裁掉，所以遮罩只是把最终效果提前给你看——预览所见即最终所见
  * （人 2026-11-06 的原话）。
  *
+ * 遮罩是**压暗的同一张图**，不是盖在空处的一层黑：图整片铺开，再用 `ClipOp.Difference`
+ * 只在圆外那圈画半透明黑。上一版图只画在圆内、圆外铺黑底，那层黑底下没有可压暗的东西，
+ * 看起来就成了实心罩（人 2026-11-06 回执「预览用阴影不是半透明的」）。
+ *
  * 几何全在 [AvatarCrop] 那组纯函数里（夹取范围、视口→源图的换算都能脱离 Android 单测），
  * 这里只做手势与绘制。视口边长要等测量才知道，所以存下来给确认按钮换算取块。
  */
@@ -193,17 +205,16 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                 val current = transform
                     ?: AvatarCrop.initial(source.width, source.height, sidePx).also { transform = it }
 
-                // 遮罩：整片压暗，圆窗里的图才亮——圆外那圈在实际显示处根本不可见
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
-                )
+                // 图先整片铺开（按圆窗坐标算，再整体挪到圆窗在预览区里的位置）——
+                // 上一版把图只画在圆里、圆外铺一层黑，结果那层黑罩在下面根本没有图可压暗，
+                // 看着就是实心不透明的罩（人 2026-11-06 回执）。现在圆外是"被压暗的同一张图"。
+                val circleLeft = (constraints.maxWidth - sidePx) / 2f
+                val circleTop = (constraints.maxHeight - sidePx) / 2f
 
                 Box(
                     modifier = Modifier
-                        .size(side)
-                        .clip(CircleShape)
+                        .fillMaxSize()
+                        .clipToBounds()
                         .pointerInput(source) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 val center = sidePx / 2f
@@ -221,11 +232,43 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                         contentDescription = null,
                         contentScale = ContentScale.FillBounds,
                         modifier = Modifier
-                            .offset { IntOffset(current.dx.roundToInt(), current.dy.roundToInt()) }
+                            .offset {
+                                IntOffset(
+                                    (current.dx + circleLeft).roundToInt(),
+                                    (current.dy + circleTop).roundToInt()
+                                )
+                            }
                             .size(
                                 width = with(density) { (source.width * current.scale).toDp() },
                                 height = with(density) { (source.height * current.scale).toDp() }
                             )
+                    )
+
+                    // 遮罩：半透明黑，用 Difference 剪掉圆窗那一块——圆内亮、圆外暗，
+                    // 而圆外那块本来就是同一张图，只是被压暗，不是空的
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val radius = sidePx / 2f
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        clipPath(
+                            Path().apply {
+                                addOval(
+                                    Rect(
+                                        center.x - radius, center.y - radius,
+                                        center.x + radius, center.y + radius
+                                    )
+                                )
+                            },
+                            clipOp = ClipOp.Difference
+                        ) {
+                            drawRect(Color.Black.copy(alpha = SCRIM_ALPHA))
+                        }
+                    }
+
+                    // 取框描边：正方形 = 圆的外切方，让人看清最终存下来的是哪一块
+                    Box(
+                        modifier = Modifier
+                            .size(side)
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), CircleShape)
                     )
                 }
             }
@@ -249,3 +292,6 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
 
 /** 取框占可用区的比例。 */
 private const val VIEWPORT_FRACTION = 0.8f
+
+/** 圆外遮罩的不透明度：压得住但不吞图——圆外仍认得出是什么。 */
+private const val SCRIM_ALPHA = 0.55f
