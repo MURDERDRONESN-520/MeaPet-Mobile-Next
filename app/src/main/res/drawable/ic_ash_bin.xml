@@ -1,0 +1,24 @@
+<!-- 垃圾桶（删除持有中的组件）。源：~/svg/flexiatom-svg-icons/outputs/ash-bin.svg（人 2026-11-08 备），
+     描边式 180×230，stroke→VectorDrawable 原样保留；颜色在使用处 tint。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="30dp"
+    android:viewportWidth="180"
+    android:viewportHeight="230">
+    <path
+        android:pathData="M20.2521,60 L40,210 L140,210 L159.748,60"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10.3782,40.2521 L169.622,40.2521"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M80.1261,20.5043 h19.7479 v19.7479 h-19.7479 z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round" />
+</vector>

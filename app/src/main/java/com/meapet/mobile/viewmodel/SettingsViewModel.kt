@@ -119,6 +119,10 @@ data class SettingsUiState(
     val petOffsetY: Float = 0f,
     /** **当前形象自己**的缩放。分区 T 的交点恒为矩形中点，没有独立存储（用户 2026-11-03 裁 A）。 */
     val petScale: Float = 1f,
+    /** 主界面内嵌小组件摆位表（消毒后；空 = 没摆任何组件）。 */
+    val widgets: List<com.meapet.mobile.widget.WidgetPlacement> = emptyList(),
+    /** 首日时间戳（epoch 毫秒；0 = 还没落）。相处组件的唯一数据源。 */
+    val firstChatDate: Long = 0L,
     /** 更新检查的 releases API 地址；空 = 不检查（用户 2026-11-04 裁自填）。 */
     val updateCheckUrl: String = SettingsKeys.Defaults.UPDATE_CHECK_URL,
     /** 是否处于主界面调位态。true 时输入框与三点菜单让位、旁路触摸闸掉。 */
@@ -129,6 +133,11 @@ data class SettingsUiState(
      * 第一个 ❎ 提交并回到预备态，第二个 ❎ 才退出。
      */
     val petAdjustArmed: Boolean = false,
+    /**
+     * 调位界面里**持有中的组件 id**（人 2026-11-08 口径：持有=长按选中）。
+     * 与 petAdjustArmed 互斥——同一时刻只有一个持有目标（Live2D 或某组件），null=谁都没抓。
+     */
+    val heldWidgetId: String? = null,
     // ── 识屏 ──
     /** 识屏总开关（默认关——装机不读）。 */
     val screenRecEnabled: Boolean = SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED,
@@ -333,6 +342,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
         subscribe(settingsManager.petFormFlow) { s, f -> s.copy(petForm = f) }
         subscribe(settingsManager.petTextureMaxEdgeFlow) { s, e -> s.copy(petTextureMaxEdge = e) }
+        subscribe(settingsManager.widgetsFlow) { s, w -> s.copy(widgets = w) }
+        subscribe(settingsManager.firstChatDateFlow) { s, t -> s.copy(firstChatDate = t) }
         subscribe(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
         subscribe(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
         subscribe(settingsManager.petScaleFlow) { s, v -> s.copy(petScale = v) }

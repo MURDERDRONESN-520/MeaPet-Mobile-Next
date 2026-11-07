@@ -476,6 +476,19 @@ private fun ChatPage(
         // 淡出收尾（alpha→0）后整块撤出组合，避免隐形列表拦截触摸；淡出过程中仍保留。
         val chatVisible = chatAlpha > 0f || effectiveTier != DisplayTier.TIER1
 
+        // ── Layer 0.8: 内嵌小组件（人 2026-11-08 裁「与 Live2D 同处理」）──
+        // 放在过渡带与白区**之前**（z 序在下）：档2 的白区/渐变自然盖住组件，
+        // 档3 整层不组合。调位界面（恒档1）里带选中框，摆位命中见 PetAdjustLayer。
+        if (effectiveTier != DisplayTier.TIER3) {
+            com.meapet.mobile.widget.WidgetLayer(
+                placements = petSettings.widgets,
+                firstChatDate = petSettings.firstChatDate,
+                showFrames = petAdjusting,
+                heldId = petSettings.heldWidgetId,
+                modifier = Modifier.align(Alignment.TopStart).fillMaxSize()
+            )
+        }
+
         // ── Layer 0.9: 过渡带（白区上沿之外：白与立绘之间的渐变只在这带里；
         //    档3 白区顶到屏幕顶时整带移出屏幕，自然消失）──
         if (chatVisible) {
