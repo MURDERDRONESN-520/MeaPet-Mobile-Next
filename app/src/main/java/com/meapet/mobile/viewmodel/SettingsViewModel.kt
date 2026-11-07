@@ -839,18 +839,23 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     // ── 组件摆位（抽屉添加 / 长按持有 / 拖捏 / 放下 / 删除）──────────
 
     /**
-     * 抽屉长按条目：加一个组件到默认位（屏中央偏上）并落盘，**随即自动持有**（人 2026-11-08 裁）。
+     * 抽屉长按拿起：组件加到**手指处**（屏幕比例中心）并落盘，**随即自动持有**（人 2026-11-08 裁）。
      *
-     * 长按条目=添加+持有+收起，手指抬起后直接拖就能摆位——再要求长按第二遍是平白多一步。
+     * 长按=拿起+持有+收起，同一根手指由 UI 根层接力拖拽，全程形态不变；
      * 点按空出，为后续组件个性化铺路；画布上长按持有已有组件的入口不变。
      * 已在表里的 id 忽略——目录项加过的就消失出抽屉，重复调用只可能是陈旧 UI，
      * 与其合并摆位（会静默改掉用户调好的位置）不如原样返回。
      */
-    fun addWidget(id: String) {
+    fun addWidget(id: String, x: Float, y: Float) {
         if (com.meapet.mobile.widget.WidgetCatalog.byId(id) == null) return
         val s = _state.value
         if (s.widgets.any { it.id == id }) return
-        val next = s.widgets + com.meapet.mobile.widget.WidgetPlacement(id, x = 0.5f, y = 0.35f, scale = 1f)
+        val next = s.widgets + com.meapet.mobile.widget.WidgetPlacement(
+            id,
+            x = com.meapet.mobile.widget.WidgetCatalog.clampPos(x),
+            y = com.meapet.mobile.widget.WidgetCatalog.clampPos(y),
+            scale = 1f,
+        )
         _state.update { it.copy(widgets = next, heldWidgetId = id, petAdjustArmed = false) }
         com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
         viewModelScope.launch { settingsManager.setWidgets(next) }

@@ -6,7 +6,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,17 +32,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.widget.WidgetCatalog
+import com.meapet.mobile.widget.WidgetContent
 import com.meapet.mobile.widget.WidgetPlacement
 import com.meapet.mobile.widget.hitWidget
 import kotlinx.coroutines.withTimeoutOrNull
@@ -62,8 +64,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * **全屏抽屉**（人 2026-11-08 改）：预备态**任意位置上划**唤出（灰条已砍，
  * 原位只留 ic_up 视觉提示）；抽屉盖满全屏、内容可滚动，**内容到顶后任意位置
- * 下划即收起**（滚到顶与收起是同一手势的顺势）；条目**仅长按**=添加+持有+收起
- * （点按空出，为后续组件个性化铺路）。持有态上划仍归拖拽，不唤抽屉。
+ * 下划即收起**（滚到顶与收起是同一手势的顺势）。组件在抽屉里**原形态展示**
+ * （与画布共用 WidgetContent），**长按拿起**=加到手指处+持有+收起，同一根手指
+ * 由根层 Initial-pass 接力拖拽（无缝，不抬指）；点按空出，为后续个性化铺路。
+ * 持有态上划仍归拖拽，不唤抽屉。
  *
  * 两个按钮都必须用 **Initial-pass 自写点击**（[Modifier.tapOnInitialPass]）：
  * 激活态底层 detectTransformGestures 在 Main pass 消费指针序列，
@@ -74,9 +78,10 @@ fun PetAdjustLayer(
     armed: Boolean,
     heldWidgetId: String?,
     widgets: List<WidgetPlacement>,
+    firstChatDate: Long,
     onArm: () -> Unit,
     onHoldWidget: (String) -> Unit,
-    onAddWidget: (String) -> Unit,
+    onAddWidget: (id: String, x: Float, y: Float) -> Unit,
     onDragBy: (dxFraction: Float, dyFraction: Float) -> Unit,
     onScaleBy: (factor: Float) -> Unit,
     onDragWidget: (id: String, dxFraction: Float, dyFraction: Float) -> Unit,
@@ -91,11 +96,44 @@ fun PetAdjustLayer(
     // 持有目标进 key：切换目标时重装检测器，断掉旧手势序列。
     val holdKey = if (armed) "pet" else heldWidgetId ?: "none"
     var drawerOpen by remember { mutableStateOf(false) }
+    // 拿起接力：抽屉长按命中后，同一根手指的后续位移由根层接力成拖拽（无缝，不抬指）。
+    // 值=指针 id + 上一帧位置（根层本地坐标）；null=无接力。
+    val pickup = remember { mutableStateOf<Pair<Long, Offset>?>(null) }
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    val currentHeldWidget by rememberUpdatedState(heldWidgetId)
+    val currentOnDragWidget by rememberUpdatedState(onDragWidget)
 
     // 抽屉开着时返回键先收抽屉；内层 BackHandler 优先于 ChatScreen 的调位分流。
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
 
-    Box(modifier) {
+    Box(
+        modifier
+            .onGloballyPositioned { rootBounds = it.boundsInRoot() }
+            .pointerInput(Unit) {
+                // Initial pass 先于抽屉滚动与按钮看到事件：接力期间消费该指针，
+                // 退场动画里的抽屉抢不走这根手指，抬起也不会误触叉。
+                awaitPointerEventScope {
+                    while (true) {
+                        val evt = awaitPointerEvent(PointerEventPass.Initial)
+                        val p = pickup.value ?: continue
+                        val c = evt.changes.firstOrNull { it.id.value == p.first } ?: continue
+                        if (!c.pressed) {
+                            pickup.value = null
+                            c.consume()
+                            continue
+                        }
+                        val delta = c.position - p.second
+                        pickup.value = p.first to c.position
+                        val surface = Live2dDelegate.getInstance().surfaceSize()
+                        val wid = currentHeldWidget
+                        if (surface != null && wid != null && delta != Offset.Zero) {
+                            currentOnDragWidget(wid, delta.x / surface.first, delta.y / surface.second)
+                        }
+                        c.consume()
+                    }
+                }
+            }
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -190,8 +228,8 @@ fun PetAdjustLayer(
                 tint = Color.Unspecified,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
-                    .size(width = 60.dp, height = 20.dp),
+                    .padding(bottom = 17.dp)
+                    .size(width = 30.dp, height = 10.dp),
             )
         }
 
@@ -270,7 +308,7 @@ fun PetAdjustLayer(
                 ) {
                     Text("添加组件", style = MaterialTheme.typography.labelLarge)
                     Text(
-                        "长按条目添加并摆位",
+                        "长按拿起摆位",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
@@ -284,30 +322,49 @@ fun PetAdjustLayer(
                         )
                     } else {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.padding(top = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 16.dp),
                         ) {
                             for (e in available) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                var boundsInRoot by remember(e.id) { mutableStateOf(Rect.Zero) }
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
+                                        .size(width = e.baseWidthDp.dp, height = e.baseHeightDp.dp)
+                                        .onGloballyPositioned { boundsInRoot = it.boundsInRoot() }
                                         .pointerInput(e.id) {
-                                            // 仅长按：点按空出，为后续组件个性化铺路（人 2026-11-08 裁）。
-                                            detectTapGestures(
-                                                onLongPress = {
-                                                    onAddWidget(e.id)
-                                                    drawerOpen = false
+                                            // 仅长按拿起；移动/被滚动消费/提前抬起都落空（点按空出铺路个性化）。
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    val downEvt = awaitPointerEvent(PointerEventPass.Main)
+                                                    val down = downEvt.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                                        ?: continue
+                                                    var cancelled = false
+                                                    val resolved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                                        while (true) {
+                                                            val evt = awaitPointerEvent(PointerEventPass.Main)
+                                                            val c = evt.changes.firstOrNull { it.id == down.id }
+                                                            if (c == null || c.isConsumed || !c.pressed) { cancelled = true; break }
+                                                            val d = c.position - down.position
+                                                            val slop = viewConfiguration.touchSlop
+                                                            if (d.x * d.x + d.y * d.y > slop * slop) { cancelled = true; break }
+                                                        }
+                                                    }
+                                                    if (resolved == null && !cancelled) {
+                                                        // 拿起：组件中心放到手指处并持有，同一手指交棒根层接力。
+                                                        val center = boundsInRoot.topLeft + down.position - rootBounds.topLeft
+                                                        onAddWidget(e.id, center.x / rootBounds.width, center.y / rootBounds.height)
+                                                        pickup.value = down.id.value to center
+                                                        drawerOpen = false
+                                                        break
+                                                    }
                                                 }
-                                            )
+                                            }
                                         },
                                 ) {
-                                    Text(
-                                        e.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                                    )
+                                    WidgetContent(e.id, firstChatDate, held = false)
                                 }
                             }
                         }

@@ -81,8 +81,9 @@ fun WidgetLayer(
     }
 }
 
+/** 组件形态唯一真值：画布与抽屉共用（人 2026-11-08 裁：抽屉里原形态展示，全程形态不变）。 */
 @Composable
-private fun WidgetContent(id: String, firstChatDate: Long, held: Boolean) {
+fun WidgetContent(id: String, firstChatDate: Long, held: Boolean) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),

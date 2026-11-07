@@ -5,15 +5,15 @@
   原图两条 <line> 绕顶点 (120,12) 转 ±64°：端点 = (120±120·sin64°, 12+120·cos64°)。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="60dp"
-    android:height="20dp"
+    android:width="30dp"
+    android:height="10dp"
     android:viewportWidth="240"
     android:viewportHeight="80">
     <path
         android:pathData="M12.145,64.605 L120,12 L227.855,64.605"
         android:fillColor="#00000000"
         android:strokeColor="#808080"
-        android:strokeWidth="4"
+        android:strokeWidth="10"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>
