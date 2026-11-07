@@ -1,0 +1,100 @@
+package com.meapet.mobile.ui.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.meapet.mobile.chat.SlashCommand
+
+/**
+ * 最多可见几条命令；超出部分弹层内部滚动（对齐 pi-tui SelectList 的 5 条可见窗）。
+ */
+private const val PREVIEW_MAX_VISIBLE = 5
+
+/**
+ * 斜杠命令预览弹层（参照 dsh-tui / pi-tui SelectList 的两列形态，移动端点按选择）。
+ *
+ * - 触发：输入以 `/` 开头且尚无空格（判据在 [SlashCommand.isPreviewShown]）；
+ * - 过滤：**纯前缀**，不做模糊（第一版人裁）；
+ * - 两列：左列命令名、右列灰字 `argumentHint — description`；
+ * - 点按一条 → 回填 `/name` 到输入框（后随一个空格，进下一步参数输入）。
+ *
+ * 弹层出现在输入栏正上方，高度封顶 5 条，不至于把输入框顶出屏。
+ */
+@Composable
+fun SlashPreviewPopup(
+    input: String,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val candidates = SlashCommand.previewEntries(input)
+    if (candidates.isEmpty()) return
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 4.dp)
+                .heightIn(max = (PREVIEW_MAX_VISIBLE * 40).dp)
+        ) {
+            candidates.take(PREVIEW_MAX_VISIBLE).forEach { entry ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPick(entry.name) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = entry.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.widthIn(min = 84.dp)
+                    )
+                    Text(
+                        text = buildString {
+                            entry.argumentHint?.let {
+                                append(it)
+                                append(" — ")
+                            }
+                            append(entry.description)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 12.dp)
+                    )
+                }
+            }
+        }
+    }
+}

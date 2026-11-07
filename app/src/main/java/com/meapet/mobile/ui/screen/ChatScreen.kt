@@ -100,6 +100,7 @@ import com.meapet.mobile.ui.component.ChatInputBar
 import com.meapet.mobile.ui.component.ErrorBubble
 import com.meapet.mobile.ui.component.OverlayMenu
 import com.meapet.mobile.ui.component.PetAdjustLayer
+import com.meapet.mobile.ui.component.SlashPreviewPopup
 import com.meapet.mobile.ui.screen.settings.SettingsScreen
 import com.meapet.mobile.viewmodel.ChatViewModel
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -540,16 +541,26 @@ private fun ChatPage(
 
         // ── Layer 3: 底部输入栏药丸（随 chatAlpha 淡；调位态/多选态让位）──
         // 多选里要的是"挑哪几条撤回"，输入框杵在下面会让人以为还能边选边发
-        if (!petAdjusting && !recalling && chatVisible) ChatInputBar(
-            inputText = state.inputText,
-            onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
-            onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
-            isLoading = state.isLoading,
+        // 斜杠预览与输入栏同列（Column 底对齐）：弹层长高向上顶，不会把输入框顶出屏
+        if (!petAdjusting && !recalling && chatVisible) Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .graphicsLayer { alpha = chatAlpha },
-            onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
-        )
+                .graphicsLayer { alpha = chatAlpha }
+        ) {
+            if (com.meapet.mobile.chat.SlashCommand.isPreviewShown(state.inputText)) {
+                SlashPreviewPopup(
+                    input = state.inputText,
+                    onPick = { name -> chatViewModel.onEvent(ChatEvent.UpdateInput("$name ")) },
+                )
+            }
+            ChatInputBar(
+                inputText = state.inputText,
+                onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
+                onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
+                isLoading = state.isLoading,
+                onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
+            )
+        }
 
         // ── Layer 3.1: 纸飞机（发送按钮）——三档固定 BottomEnd 同坐标，不淡、不重挂载 ──
         // 档1 点它进档2；档2/档3 它就是 bar 的右端发送钮。调位态/多选态随输入栏一起让位。
