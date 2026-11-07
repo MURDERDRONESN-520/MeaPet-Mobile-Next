@@ -2,7 +2,6 @@ package com.meapet.mobile.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -18,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.live2d.Live2dDelegate
@@ -110,28 +108,29 @@ fun PetAdjustLayer(
                 modifier = Modifier
                     .padding(14.dp)
                     // 必须自写 Initial-pass 点击，不能用 detectTapGestures：
-                    // 激活态底层是 detectTransformGestures，它在 DOWN 时就消费指针
-                    // （多指拖捏必需），上层 tap 检测见到"down 被消费"即取消——
-                    // 症状就是激活态 ❎ 点不动。Initial pass 先于一切手势跑，
-                    // 成 tap 后立即消费，预备态（onLongPress 不吃 DOWN）也一并免疫。
+                    // 激活态底层的 detectTransformGestures 会消费这一指针序列，
+                    // 上层 tap 检测见"被消费"即取消——症状就是激活态 ❎ 点不动。
+                    // Initial pass 先于底层手势跑；不能用 awaitEachGesture 包——
+                    // 它自己先在 Main pass 吞掉 DOWN，块里再等 Initial 就只剩 UP 了。
                     .pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitPointerEvent(PointerEventPass.Initial).changes
-                                .firstOrNull { it.pressed } ?: return@awaitEachGesture
-                            var up: PointerInputChange? = null
-                            var moved = false
+                        awaitPointerEventScope {
                             while (true) {
-                                val evt = awaitPointerEvent(PointerEventPass.Initial)
-                                val c = evt.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!c.pressed) { up = c; break }
-                                val dx = c.position.x - down.position.x
-                                val dy = c.position.y - down.position.y
-                                val slop = viewConfiguration.touchSlop
-                                if (dx * dx + dy * dy > slop * slop) { moved = true; break }
-                            }
-                            if (!moved && up != null) {
-                                down.consume(); up.consume()
-                                onExit()
+                                val downEvt = awaitPointerEvent(PointerEventPass.Initial)
+                                val down = downEvt.changes
+                                    .firstOrNull { it.pressed && !it.previousPressed }
+                                    ?: continue
+                                var tapped = false
+                                while (true) {
+                                    val evt = awaitPointerEvent(PointerEventPass.Initial)
+                                    val c = evt.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (c.isConsumed) break
+                                    if (!c.pressed) { tapped = true; break }
+                                    val dx = c.position.x - down.position.x
+                                    val dy = c.position.y - down.position.y
+                                    val slop = viewConfiguration.touchSlop
+                                    if (dx * dx + dy * dy > slop * slop) break
+                                }
+                                if (tapped) onExit()
                             }
                         }
                     }
