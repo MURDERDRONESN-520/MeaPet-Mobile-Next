@@ -103,7 +103,6 @@ import com.meapet.mobile.ui.component.ErrorBubble
 import com.meapet.mobile.ui.component.OverlayMenu
 import com.meapet.mobile.ui.component.PetAdjustLayer
 import com.meapet.mobile.ui.component.SlashPreviewPopup
-import com.meapet.mobile.live2d.Live2dManager
 import com.meapet.mobile.ui.screen.settings.SettingsScreen
 import com.meapet.mobile.viewmodel.ChatViewModel
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -350,13 +349,6 @@ private fun ChatPage(
         pickedIds.removeAll { it !in alive }
     }
     val snackbarHostState = remember { SnackbarHostState() }
-
-    // 主界面长按桌宠 → 进调位态（GL 线程发的请求流；单击取诗/分区语音不受影响）
-    LaunchedEffect(Unit) {
-        Live2dManager.adjustRequestEvent.collect {
-            settingsViewModel.beginPetAdjust()
-        }
-    }
 
     // /export：exportRequest 计数器自增时拉起 SAF「创建文档」，用户选完落点把 uri 送回 VM 写文件
     val context = LocalContext.current

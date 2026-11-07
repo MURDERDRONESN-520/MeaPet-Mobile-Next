@@ -39,18 +39,6 @@ class Live2dManager private constructor() {
         fun emitTapMessage(text: String) {
             _tapMessage.tryEmit(text)
         }
-
-        /**
-         * 主界面长按桌宠 → 进调位态的请求流（GL 线程发，聊天页 Compose 收）。
-         * 只做请求不直接翻设置：SettingsViewModel/state 单例在 Compose 侧，
-         * GL 线程越过它去写 UI 状态会把线程约定搅乱。
-         */
-        private val _adjustRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-        val adjustRequestEvent = _adjustRequest.asSharedFlow()
-
-        fun emitAdjustRequest() {
-            _adjustRequest.tryEmit(Unit)
-        }
     }
 
     /** GL 线程写入（loadModel/resetModel），UI 线程可能读取（onUpdate 经 Live2dView.render）。
