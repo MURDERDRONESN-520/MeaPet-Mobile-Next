@@ -88,6 +88,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { current ->
                     current.copy(messages = mergeWithHistory(restored, current.messages))
                 }
+                // 首日回填：FIRST_CHAT_DATE 是本轮才加的键，老用户早就有对话却从没落过首日，
+                // 相处组件会永远显示占位「—」（人 2026-11-08 装机报出）。
+                // 取历史最早时间戳补落一次；ensureFirstChatDate 只在未落时写，反复启动幂等。
+                val earliest = restored.minOfOrNull { it.timestamp }
+                if (earliest != null && earliest > 0L) {
+                    container.settingsManager.ensureFirstChatDate(earliest)
+                }
             }
         }
 

@@ -6,13 +6,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -184,29 +184,44 @@ fun PetAdjustLayer(
                     }
                 }
             }
+            // 把手条：通宽 44dp 高的命中区（视觉仍是居中小药丸）。
+            // 先前 14dp 小药丸+两个 pointerInput（tap 与拖各自等序列）的结果是
+            // "上划唤不出、只能点"（人 2026-11-08 报）——合并成单一手势：
+            // 位移过阈判方向（上=开、下=关），没过阈按抬起算点按=切换。
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(bottom = 6.dp)
-                    .size(width = 64.dp, height = 14.dp)
+                    .fillMaxWidth()
+                    .height(44.dp)
                     .pointerInput(Unit) {
-                        detectTapGestures { drawerOpen = !drawerOpen }
-                    }
-                    .pointerInput(Unit) {
-                        var acc = 0f
-                        detectVerticalDragGestures(
-                            onDragEnd = { acc = 0f },
-                            onVerticalDrag = { _, dy ->
-                                acc += dy
-                                if (acc < -60f) drawerOpen = true
-                                if (acc > 60f) drawerOpen = false
+                        awaitPointerEventScope {
+                            while (true) {
+                                val downEvt = awaitPointerEvent(PointerEventPass.Main)
+                                val down = downEvt.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                    ?: continue
+                                var dyTotal = 0f
+                                var lastY = down.position.y
+                                var decided = false
+                                while (true) {
+                                    val evt = awaitPointerEvent(PointerEventPass.Main)
+                                    val c = evt.changes.firstOrNull { it.id == down.id }
+                                    if (c == null || !c.pressed) break
+                                    dyTotal += c.position.y - lastY
+                                    lastY = c.position.y
+                                    if (!decided && kotlin.math.abs(dyTotal) > viewConfiguration.touchSlop * 2) {
+                                        decided = true
+                                        drawerOpen = dyTotal < 0f
+                                    }
+                                    c.consume()
+                                }
+                                if (!decided) drawerOpen = !drawerOpen
                             }
-                        )
-                    }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .size(width = 64.dp, height = 14.dp)
                         .background(
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
                             RoundedCornerShape(7.dp),
