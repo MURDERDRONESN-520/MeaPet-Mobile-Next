@@ -80,7 +80,7 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         onClick = { pickForm.launch(arrayOf("image/*", "application/zip", "application/octet-stream")) },
         enabled = !state.petImportBusy,
         modifier = Modifier.fillMaxWidth()
-    ) { Text(if (state.petImportBusy) "导入中…" else "导入形象（PNG 立绘或 Live2D 模型 zip）") }
+    ) { Text(if (state.petImportBusy) "导入中…" else "导入形象（PNG / Live2D）") }
 
     // 复位放在设置页、不放在调位态里：调位态只有 ❎（用户 2026-11-02 定的形态），
     // 而形象一旦被拖出可视区，屏幕上就没有任何把手了——这条是不依赖形象的退路。
