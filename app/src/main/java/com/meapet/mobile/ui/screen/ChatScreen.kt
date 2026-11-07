@@ -336,6 +336,7 @@ private fun ChatPage(
     val state by chatViewModel.state.collectAsState()
     val petSettings by settingsViewModel.state.collectAsState()
     val petAdjusting = petSettings.petAdjusting
+    val petAdjustArmed = petSettings.petAdjustArmed
     val listState = rememberLazyListState()
 
     // 多选（批量撤回）态。放这一层是因为进入它要同时隐藏底部输入栏——
@@ -626,14 +627,21 @@ private fun ChatPage(
             }
         }
 
-        // ── Layer 3.5: 调位态 ──
-        // 返回键等价于 ❎（用户 2026-11-02 定的形态）：调位态里没有"取消"，❎ 是唯一提交点。
+        // ── Layer 3.5: 调位态（两段式，用户 2026-11-07 定）──
+        // 长按形象激活才可拖捏；❎ 按当前态取那一档：激活态=提交回预备，预备态=退出主界面。
+        // 返回键等价于一次 ❎（用户 2026-11-02 定的形态）。
         if (petAdjusting) {
-            BackHandler { settingsViewModel.endPetAdjust() }
+            BackHandler {
+                if (petAdjustArmed) settingsViewModel.commitPetAdjust() else settingsViewModel.endPetAdjust()
+            }
             PetAdjustLayer(
+                armed = petAdjustArmed,
+                onArm = { settingsViewModel.armPetAdjust() },
                 onDragBy = { dx, dy -> settingsViewModel.dragPetOffset(dx, dy) },
                 onScaleBy = { factor -> settingsViewModel.zoomPetScale(factor) },
-                onExit = { settingsViewModel.endPetAdjust() },
+                onExit = {
+                    if (petAdjustArmed) settingsViewModel.commitPetAdjust() else settingsViewModel.endPetAdjust()
+                },
                 modifier = Modifier.align(Alignment.TopStart)
             )
         }

@@ -47,6 +47,18 @@ object PetPlacement {
         private set
 
     /**
+     * 调位界面里的「已激活」（用户 2026-11-07 两段式）：进调位界面只是预备态，
+     * **长按 Live2D 成功**后才置 true——此后才可拖可捏，且 T 字浮出作「长按成功」的信号。
+     * 第一个 ❎ 提交摆位并把它摘掉（回到预备态可再次长按），第二个 ❎ 才退出到主界面。
+     *
+     * GL 侧不读它——旁路闸门是上面的 `adjusting`，整个调位界面期间都关着；
+     * 读它的只有 Compose 覆盖层与 T 字浮层。
+     */
+    @Volatile
+    var adjustArmed = false
+        private set
+
+    /**
      *  recomposition 触发器。
      *
      * 值本身走上面的 @Volatile（GL 线程与命中都读那些），这个 tick 只负责让 Compose
@@ -80,6 +92,11 @@ object PetPlacement {
 
     fun setAdjusting(on: Boolean) {
         adjusting = on
+        _tick.update { it + 1 }
+    }
+
+    fun setAdjustArmed(on: Boolean) {
+        adjustArmed = on
         _tick.update { it + 1 }
     }
 

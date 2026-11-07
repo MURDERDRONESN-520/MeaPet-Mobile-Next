@@ -60,7 +60,9 @@ class TapZoneOverlayView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (!PetPlacement.showTapZones) return
+        // 调位长按激活期间 T 是「长按成功」的信号（用户 2026-11-07），
+        // 与开发者选项是两个来源，并集显示；tick 一动这里就重读两个 @Volatile。
+        if (!PetPlacement.showTapZones && !PetPlacement.adjustArmed) return
         val r = Live2dDelegate.getInstance().hitRect() ?: return
         canvas.drawRect(r.left, r.top, r.right, r.bottom, border)
 

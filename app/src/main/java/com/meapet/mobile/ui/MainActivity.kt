@@ -33,6 +33,7 @@ import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dRenderer
+import com.meapet.mobile.live2d.PetPlacement
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
@@ -263,11 +264,25 @@ class MainActivity : ComponentActivity() {
 
         setContentView(root)
 
+        // 开发者选项与调位「长按激活」并集决定 T 字覆盖层显隐：
+        // armed（长按成功的信号）优先，关了之后才交给开发者选项的设定值
+        var developerTapZones = false
+        fun syncTapZoneOverlay() {
+            val on = PetPlacement.adjustArmed || developerTapZones
+            tapZoneOverlay.visibility = if (on) android.view.View.VISIBLE else android.view.View.GONE
+            tapZoneOverlay.invalidate()
+        }
+
         lifecycleScope.launch {
             container.settingsManager.showTapZonesFlow.collect { on ->
-                tapZoneOverlay.visibility = if (on) android.view.View.VISIBLE else android.view.View.GONE
-                tapZoneOverlay.invalidate()
+                developerTapZones = on
+                syncTapZoneOverlay()
             }
+        }
+        lifecycleScope.launch {
+            // armed 只在主线程由 ViewModel 翻转，CollectLatest 足够及时——
+            // 长按成功的那一帧 T 就要浮出，不能等下一次 invalidate
+            PetPlacement.tick.collect { syncTapZoneOverlay() }
         }
     }
 

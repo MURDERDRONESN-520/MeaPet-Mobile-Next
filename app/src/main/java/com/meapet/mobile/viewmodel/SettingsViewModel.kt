@@ -123,6 +123,12 @@ data class SettingsUiState(
     val updateCheckUrl: String = SettingsKeys.Defaults.UPDATE_CHECK_URL,
     /** 是否处于主界面调位态。true 时输入框与三点菜单让位、旁路触摸闸掉。 */
     val petAdjusting: Boolean = false,
+    /**
+     * 调位态里的「已激活」（用户 2026-11-07 两段式）：进界面只是预备态，
+     * 长按 Live2D 成功后才 true——此时才可拖可捏、T 字浮出作信号；
+     * 第一个 ❎ 提交并回到预备态，第二个 ❎ 才退出。
+     */
+    val petAdjustArmed: Boolean = false,
     // ── 识屏 ──
     /** 识屏总开关（默认关——装机不读）。 */
     val screenRecEnabled: Boolean = SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED,
@@ -795,19 +801,27 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         )
     }
 
-    /** 进调位态：把三个全局值读回来当草稿起点（缩放不再按形象，2026-11-04 裁）。 */
+    /** 进调位态：预备态（未激活）。三个全局值读回来当草稿起点（缩放不再按形象，2026-11-04 裁）。 */
     fun beginPetAdjust() {
         val startScale = settingsManager.getPetScale()
         _state.update {
             it.copy(
                 petAdjusting = true,
+                petAdjustArmed = false,
                 petOffsetX = settingsManager.getPetOffsetX(),
                 petOffsetY = settingsManager.getPetOffsetY(),
                 petScale = startScale,
             )
         }
+        com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
         publishPlacement()
         com.meapet.mobile.live2d.PetPlacement.setAdjusting(true)
+    }
+
+    /** 长按 Live2D 成功：激活。此后才可拖可捏，T 字浮出作「长按成功」的信号。 */
+    fun armPetAdjust() {
+        _state.update { it.copy(petAdjustArmed = true) }
+        com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(true)
     }
 
     /** 拖动手势走这里：入参是**屏幕比例增量**，与持久化的量纲一致，累加后再夹。 */
@@ -872,10 +886,29 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * ❎：把草稿落盘。
+     * 第一个 ❎（激活态下）：把草稿落盘并回到预备态。T 字随之消失，长按可再次激活。
      *
-     * 调位态里**没有"取消"**——返回键等价于 ❎（用户 2026-11-02 定的形态），
-     * 所以这里就是唯一的提交点；没走到这里就进程被杀，丢的是没按 ❎ 的那次拖动，可接受。
+     * 激活态里返回键也等价于第一个 ❎（用户 2026-11-02 定的「返回键 = 一次 ❎」，
+     * 两段式下落在当前态对应的那一档）。
+     */
+    fun commitPetAdjust() {
+        val s = _state.value
+        viewModelScope.launch {
+            settingsManager.setPetOffsetX(s.petOffsetX)
+            settingsManager.setPetOffsetY(s.petOffsetY)
+            settingsManager.setPetScale(s.petScale)
+            _state.update { it.copy(petAdjustArmed = false) }
+            com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
+        }
+    }
+
+    /**
+     * 第二个 ❎（预备态下）：退出到主界面。
+     *
+     * 调位态里**没有"取消"**——返回键等价于一次 ❎（用户 2026-11-02 定的形态），
+     * 预备态下这一按就是退出；走到这里前若还没 commit 过，磁上的草稿一并落盘
+     * （预备态草稿 = 上一次 commit 的值，落盘是无害幂等）。没走到这里就进程被杀，
+     * 丢的是没按 ❎ 的那次拖动，可接受。
      */
     fun endPetAdjust() {
         val s = _state.value
@@ -883,7 +916,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             settingsManager.setPetOffsetX(s.petOffsetX)
             settingsManager.setPetOffsetY(s.petOffsetY)
             settingsManager.setPetScale(s.petScale)
-            _state.update { it.copy(petAdjusting = false) }
+            _state.update { it.copy(petAdjusting = false, petAdjustArmed = false) }
+            com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
             com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
             publishPlacement()
         }
@@ -904,8 +938,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                     petOffsetX = 0f, petOffsetY = 0f, petScale = 1f,
                     petForms = petFormStore.installed(),
                     petAdjusting = false,
+                    petAdjustArmed = false,
                 )
             }
+            com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
             com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
             publishPlacement()
         }

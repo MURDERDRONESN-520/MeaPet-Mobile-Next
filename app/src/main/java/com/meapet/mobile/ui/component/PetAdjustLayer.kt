@@ -23,10 +23,15 @@ import com.meapet.mobile.live2d.Live2dDelegate
 /**
  * 主界面的调位态：拖动形象摆位置，双指捏合改大小。
  *
+ * 两段式（用户 2026-11-07 定）：进界面只是**预备态**，手势不生效；
+ * **长按 Live2D**（落点在命中框内）才激活，此后拖捏像以前一样。
+ * 覆盖层里长按的命中框读的就是 [Live2dDelegate.hitRect]——命中判定用的同一个函数，
+ * 这里不另算一份，否则又造出第二个真值。
+ *
  * 形状按用户 2026-11-02 定的那三条——进入后输入框与右上角三点**让位**，
- * 只留右下角一个 ❎，**返回键等价于 ❎**（调用方去接）。
- * 于是这里没有"取消"：❎ 就是唯一的提交点，误拖会保留，所以复位另放在设置页里
- * （不依赖形象本身，见 PetFormSettings）。
+ * 只留右下角一个 ❎，**返回键等价于一次 ❎**（调用方去接）。
+ * 于是这里没有"取消"：激活态的 ❎ 是提交，预备态的 ❎ 是退出；
+ * 误拖会保留，所以复位另放在设置页里（不依赖形象本身，见 PetFormSettings）。
  *
  * 这一层必须盖在消息列表**之上并消费手势**：藏掉输入框与三点并不等于列表不再吃手势，
  * 那个滚动容器还占满整屏，不消费的话拖一次形象 = 顺带滚一次聊天。
@@ -37,6 +42,8 @@ import com.meapet.mobile.live2d.Live2dDelegate
  */
 @Composable
 fun PetAdjustLayer(
+    armed: Boolean,
+    onArm: () -> Unit,
     onDragBy: (dxFraction: Float, dyFraction: Float) -> Unit,
     onScaleBy: (factor: Float) -> Unit,
     onExit: () -> Unit,
@@ -46,19 +53,41 @@ fun PetAdjustLayer(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.06f))
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    // 以 GL surface 尺寸为基准换算，与命中框/投影乘的是同一个数。
-                    // 用覆盖层自己的 size 会在两者不等时让框与画面分速——症状就是"不跟手"。
-                    val surface = Live2dDelegate.getInstance().surfaceSize() ?: return@detectTransformGestures
-                    if (pan != Offset.Zero) {
-                        onDragBy(pan.x / surface.first, pan.y / surface.second)
+            // 长按激活只在预备态装；激活态换回拖捏。key 换挡会重装检测器，
+            // 正好在态切换处断掉旧手势序列，不会把一次长按又当拖动收尾。
+            .pointerInput(armed) {
+                if (!armed) {
+                    detectTapGestures(
+                        onLongPress = { offset ->
+                            val r = Live2dDelegate.getInstance().hitRect() ?: return@detectTapGestures
+                            if (offset.x >= r.left && offset.x <= r.right &&
+                                offset.y >= r.top && offset.y <= r.bottom
+                            ) onArm()
+                        }
+                    )
+                } else {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        // 以 GL surface 尺寸为基准换算，与命中框/投影乘的是同一个数。
+                        // 用覆盖层自己的 size 会在两者不等时让框与画面分速——症状就是"不跟手"。
+                        val surface = Live2dDelegate.getInstance().surfaceSize() ?: return@detectTransformGestures
+                        if (pan != Offset.Zero) {
+                            onDragBy(pan.x / surface.first, pan.y / surface.second)
+                        }
+                        // 单指时 zoom 恒为 1f，不放过去，免得每帧白推一次摆位。
+                        if (zoom != 1f) onScaleBy(zoom)
                     }
-                    // 单指时 zoom 恒为 1f，不放过去，免得每帧白推一次摆位。
-                    if (zoom != 1f) onScaleBy(zoom)
                 }
             }
     ) {
+        if (!armed) {
+            // 预备态的唯一说明文字：这里说清下一步怎么走，免得用户以为点了没反应
+            Text(
+                text = "长按形象开始调节",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.errorContainer,
