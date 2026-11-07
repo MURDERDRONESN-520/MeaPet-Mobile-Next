@@ -1,5 +1,7 @@
 package com.meapet.mobile.ui.screen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -348,8 +350,20 @@ private fun ChatPage(
     }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // 主页聊天气泡透明度：订阅设置流（默认 1.0 不透明），实时反映设置页的滑杆
+    // /export：exportRequest 计数器自增时拉起 SAF「创建文档」，用户选完落点把 uri 送回 VM 写文件
     val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: android.net.Uri? ->
+        if (uri != null) chatViewModel.onEvent(ChatEvent.Export(uri))
+    }
+    LaunchedEffect(state.exportRequest) {
+        if (state.exportRequest > 0) {
+            exportLauncher.launch("meapet_conversation_${System.currentTimeMillis()}.json")
+        }
+    }
+
+    // 主页聊天气泡透明度：订阅设置流（默认 1.0 不透明），实时反映设置页的滑杆
     val bubbleAlphaFlow = remember(context) {
         (context.applicationContext as MeaPetApplication).container.settingsManager
             .chatBubbleAlphaFlow
