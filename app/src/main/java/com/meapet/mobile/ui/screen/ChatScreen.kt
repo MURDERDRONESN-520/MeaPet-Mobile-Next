@@ -7,8 +7,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -16,16 +21,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -41,18 +54,29 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.meapet.mobile.R
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
@@ -283,6 +307,20 @@ fun ChatScreenContent(
 }
 
 /**
+ * 主界面三档显示（main-screen-display-tiers）。
+ * - TIER1 纯净档：只留立绘 + 右上 3 点 + 纸飞机，聊天相关全撤。
+ * - TIER2 浮现档：底部 1/4 纯色白衬 + 上沿外渐变带 + 最后两条气泡 + 输入框。
+ * - TIER3 全白档：全量聊天搬上纯白全屏底，立绘与 3 点撤去。
+ */
+private enum class DisplayTier { TIER1, TIER2, TIER3 }
+
+/** 档2「最近一组」= 最后两条（人裁④）；超出白区的部分由 clipToBounds 裁掉。 */
+private const val TIER2_RECENT_COUNT = 2
+
+/** 白区上沿之外的渐变带高（人裁 2026-11-07：白区本体纯色，过渡只在这带里）。 */
+private val TRANSITION_BAND_HEIGHT = 64.dp
+
+/**
  * 聊天主页面。
  */
 @Composable
@@ -326,10 +364,26 @@ private fun ChatPage(
     val avatarRaw by avatarFlow.collectAsState(initial = SettingsKeys.Defaults.AVATAR)
     val avatar = com.meapet.mobile.avatar.AvatarSpec.decode(avatarRaw)
 
-    // 新消息或错误卡片出现时自动滚动到底部。
-    // 错误卡片是列表末尾的额外 item，所以它出现时也要滚一次，否则用户看不到重试按钮。
-    LaunchedEffect(state.messages.size, state.error) {
-        val lastIndex = state.messages.size - 1 + if (state.error != null) 1 else 0
+    // ── 三档状态（默认纯净档；跨配置变更/进程保存）──
+    var tier by rememberSaveable { mutableStateOf(DisplayTier.TIER1) }
+    // 引导期间强制浮现档（输入框 + 3 点都要在，洞才对得上号）；调位态让位回纯净档。
+    val effectiveTier = when {
+        petAdjusting -> DisplayTier.TIER1
+        OnboardingTour.active -> DisplayTier.TIER2
+        else -> tier
+    }
+
+    // 新消息/错误卡片出现，或从纯净档展开时，自动滚到底。
+    // 纯净档下列表未挂载，不去 scroll 一个脱管的 LazyListState。
+    LaunchedEffect(effectiveTier, state.messages.size, state.error) {
+        if (effectiveTier == DisplayTier.TIER1) return@LaunchedEffect
+        // 档2 只渲染最后两条，索引按可见条数算（越界索引 LazyList 也会夹到底）
+        val visibleCount = if (effectiveTier == DisplayTier.TIER2) {
+            minOf(TIER2_RECENT_COUNT, state.messages.size)
+        } else {
+            state.messages.size
+        }
+        val lastIndex = visibleCount - 1 + if (state.error != null) 1 else 0
         if (lastIndex >= 0) {
             listState.animateScrollToItem(lastIndex)
         }
@@ -374,39 +428,101 @@ private fun ChatPage(
     // 主窗口在屏幕上的原点：Popup 里的目标只拿得到屏幕坐标，减去它才能和遮罩同一坐标系
     var rootOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned { rootOrigin = it.localToScreen(androidx.compose.ui.geometry.Offset.Zero) }
     ) {
-        // ── Layer 1: 消息列表 ──
-        MessageList(
-            state = state,
-            listState = listState,
-            bubbleAlpha = bubbleAlpha,
-            avatar = avatar,
-            onDismissError = { chatViewModel.onEvent(ChatEvent.DismissError) },
-            onRetry = { chatViewModel.onEvent(ChatEvent.RetryLastMessage) },
-            onRetryById = { chatViewModel.onEvent(ChatEvent.RetryMessage(it)) },
-            onRegenerate = { chatViewModel.onEvent(ChatEvent.Regenerate(it)) },
-            onRecall = { ids ->
-                chatViewModel.onEvent(ChatEvent.RecallMessages(ids))
-                recalling = false
-                pickedIds.clear()
-            },
-            onEditMessage = { id, content -> chatViewModel.onEvent(ChatEvent.EditMessage(id, content)) },
-            selecting = recalling,
-            pickedIds = pickedIds.toList(),
-            onTogglePick = { id -> if (id in pickedIds) pickedIds.remove(id) else pickedIds.add(id) },
-            onEnterSelecting = { recalling = true },
-            onExitSelecting = {
-                recalling = false
-                pickedIds.clear()
-            },
-        )
+        val screenHeight = maxHeight
 
-        // ── Layer 2: 顶部菜单（调位态让位，只留 ❎）──
-        if (!petAdjusting) OverlayMenu(
+        // 白区高度比例：档3=全屏，其余=1/4。档1 也保持 1/4（只是 alpha=0），
+        // 这样档1↔档2 是纯淡入淡出；档2↔档3 才是高度伸缩。
+        val heightFraction by animateFloatAsState(
+            targetValue = if (effectiveTier == DisplayTier.TIER3) 1f else 0.25f,
+            animationSpec = tween(durationMillis = 300),
+            label = "whiteAreaHeight"
+        )
+        // 聊天内容（白衬 + 气泡 + 输入框）透明度：档1=0，其余=1。纸飞机不在此列（永不淡）。
+        val chatAlpha by animateFloatAsState(
+            targetValue = if (effectiveTier == DisplayTier.TIER1) 0f else 1f,
+            animationSpec = tween(durationMillis = 250),
+            label = "chatAlpha"
+        )
+        val surface = MaterialTheme.colorScheme.surface
+
+        // 8. 状态栏字色：跟随 surface 明暗自动反色（浅底深字、深底浅字）。
+        // 系统栏平时沉浸隐藏，只在用户 swipe  transient 唤出时生效，故按主题兜底即可。
+        val view = LocalView.current
+        LaunchedEffect(surface) {
+            var ctx = view.context
+            while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
+                ctx = ctx.baseContext
+            }
+            val activity = ctx as? android.app.Activity ?: return@LaunchedEffect
+            androidx.core.view.WindowInsetsControllerCompat(activity.window, view)
+                .isAppearanceLightStatusBars = surface.luminance() > 0.5f
+        }
+
+        // 淡出收尾（alpha→0）后整块撤出组合，避免隐形列表拦截触摸；淡出过程中仍保留。
+        val chatVisible = chatAlpha > 0f || effectiveTier != DisplayTier.TIER1
+
+        // ── Layer 0.9: 过渡带（白区上沿之外：白与立绘之间的渐变只在这带里；
+        //    档3 白区顶到屏幕顶时整带移出屏幕，自然消失）──
+        if (chatVisible) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = -(screenHeight * heightFraction))
+                    .fillMaxWidth()
+                    .height(TRANSITION_BAND_HEIGHT)
+                    .graphicsLayer { alpha = chatAlpha }
+                    .background(
+                        Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface))
+                    )
+            )
+        }
+
+        // ── Layer 1: 白区（纯色衬底 + 消息列表，裁切在白区内）──
+        if (chatVisible) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(screenHeight * heightFraction)
+                    .clipToBounds()
+                    .graphicsLayer { alpha = chatAlpha }
+                    .background(surface)
+            ) {
+                MessageList(
+                    state = state,
+                    listState = listState,
+                    recentOnly = effectiveTier == DisplayTier.TIER2,
+                    bubbleAlpha = bubbleAlpha,
+                    avatar = avatar,
+                    onDismissError = { chatViewModel.onEvent(ChatEvent.DismissError) },
+                    onRetry = { chatViewModel.onEvent(ChatEvent.RetryLastMessage) },
+                    onRetryById = { chatViewModel.onEvent(ChatEvent.RetryMessage(it)) },
+                    onRegenerate = { chatViewModel.onEvent(ChatEvent.Regenerate(it)) },
+                    onRecall = { ids ->
+                        chatViewModel.onEvent(ChatEvent.RecallMessages(ids))
+                        recalling = false
+                        pickedIds.clear()
+                    },
+                    onEditMessage = { id, content -> chatViewModel.onEvent(ChatEvent.EditMessage(id, content)) },
+                    selecting = recalling,
+                    pickedIds = pickedIds.toList(),
+                    onTogglePick = { id -> if (id in pickedIds) pickedIds.remove(id) else pickedIds.add(id) },
+                    onEnterSelecting = { recalling = true },
+                    onExitSelecting = {
+                        recalling = false
+                        pickedIds.clear()
+                    },
+                )
+            }
+        }
+
+        // ── Layer 2: 顶部菜单（档3 撤去；调位态让位，只留 ❎）──
+        if (!petAdjusting && effectiveTier != DisplayTier.TIER3) OverlayMenu(
             onToggleOverlay = onToggleOverlay,
             onClearConversation = {
                 chatViewModel.onEvent(ChatEvent.ClearConversation)
@@ -429,17 +545,67 @@ private fun ChatPage(
             },
         )
 
-        // ── Layer 3: 底部输入栏（调位态让位；多选态也让位）──
+        // ── Layer 3: 底部输入栏药丸（随 chatAlpha 淡；调位态/多选态让位）──
         // 多选里要的是"挑哪几条撤回"，输入框杵在下面会让人以为还能边选边发
-        if (!petAdjusting && !recalling) ChatInputBar(
+        if (!petAdjusting && !recalling && chatVisible) ChatInputBar(
             inputText = state.inputText,
             onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
             onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
             isLoading = state.isLoading,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .graphicsLayer { alpha = chatAlpha },
             onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
+        )
+
+        // ── Layer 3.1: 纸飞机（发送按钮）——三档固定 BottomEnd 同坐标，不淡、不重挂载 ──
+        // 档1 点它进档2；档2/档3 它就是 bar 的右端发送钮。调位态/多选态随输入栏一起让位。
+        if (!petAdjusting && !recalling) PaperPlaneSendButton(
+            tier = effectiveTier,
+            isLoading = state.isLoading,
+            canSend = state.inputText.isNotBlank(),
+            onEnterTier2 = { tier = DisplayTier.TIER2 },
+            onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 24.dp),
             onSendBounds = { OnboardingTour.register(TourStep.SEND, it) },
         )
+
+        // ── Layer 3.2: spread / red-fork（档2 过渡带右侧 / 档3 右上角；瞬移不淡）──
+        if (!petAdjusting && effectiveTier != DisplayTier.TIER1) {
+            val iconRowModifier = if (effectiveTier == DisplayTier.TIER3) {
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(end = 16.dp, top = 8.dp)
+            } else {
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(
+                        end = 16.dp,
+                        top = screenHeight * 0.75f - TRANSITION_BAND_HEIGHT / 2 - 14.dp
+                    )
+            }
+            Row(
+                modifier = iconRowModifier,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TierIconButton(
+                    iconRes = R.drawable.ic_spread,
+                    contentDescription = "展开/收起全白聊天",
+                    onClick = {
+                        tier = if (effectiveTier == DisplayTier.TIER3) DisplayTier.TIER2 else DisplayTier.TIER3
+                    }
+                )
+                TierIconButton(
+                    iconRes = R.drawable.ic_red_fork,
+                    contentDescription = "回到纯净档",
+                    onClick = { tier = DisplayTier.TIER1 }
+                )
+            }
+        }
 
         // ── Layer 3.5: 调位态 ──
         // 返回键等价于 ❎（用户 2026-11-02 定的形态）：调位态里没有"取消"，❎ 是唯一提交点。
@@ -481,11 +647,85 @@ private fun ChatPage(
     }
 }
 
+/**
+ * 纸飞机（发送按钮）：三档唯一一颗，固定坐标、不淡、不重挂载。
+ * 档1 点它进档2；档2/档3 点它发送。loading 时原地换圈（仍是同一颗按钮的状态）。
+ */
+@Composable
+private fun PaperPlaneSendButton(
+    tier: DisplayTier,
+    isLoading: Boolean,
+    canSend: Boolean,
+    onEnterTier2: () -> Unit,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSendBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+) {
+    val onClick = if (tier == DisplayTier.TIER1) onEnterTier2 else onSend
+    val enabled = if (tier == DisplayTier.TIER1) true else canSend
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .onGloballyPositioned { onSendBounds(it.boundsInRoot()) },
+        contentAlignment = Alignment.Center
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(40.dp),
+                strokeWidth = 3.dp,
+                color = MaterialTheme.colorScheme.primary
+            )
+        } else {
+            IconButton(
+                onClick = onClick,
+                enabled = enabled,
+                modifier = Modifier.fillMaxSize(),
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f)
+                )
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_send),
+                    contentDescription = "发送",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+/** 档间切换小图标（spread / red-fork）：尺寸贴近文字（≈14sp），保留素材原色。 */
+@Composable
+private fun TierIconButton(
+    iconRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(16.dp),
+            tint = Color.Unspecified
+        )
+    }
+}
+
 /** 消息列表：空态提示 + 消息气泡（含消息级操作）+ 加载中 + 错误卡片。 */
 @Composable
 private fun MessageList(
     state: ChatUiState,
     listState: LazyListState,
+    recentOnly: Boolean,
     bubbleAlpha: Float,
     avatar: com.meapet.mobile.avatar.AvatarSpec,
     onDismissError: () -> Unit,
@@ -504,6 +744,12 @@ private fun MessageList(
     // 直接抛 IllegalArgumentException 崩掉整个应用（不是渲染错乱），代价过高，
     // 所以在唯一的消费点加一道保险。真正的修复始终在产生 state 的地方。
     val uniqueMessages = remember(state.messages) { state.messages.distinctBy { it.id } }
+    // 档2 只衬「最近一组」= 最后两条（人裁④）；档3 全量。白区 clipToBounds 负责裁切溢出。
+    val visibleMessages = if (recentOnly) {
+        uniqueMessages.takeLast(TIER2_RECENT_COUNT)
+    } else {
+        uniqueMessages
+    }
 
     // 编辑弹窗是"这一条"的局部状态，留在本组件；多选态在 ChatScreen 那一层
     //（进入多选要同时隐藏底部输入栏，状态不放高一点就管不到那一层）
@@ -537,12 +783,12 @@ private fun MessageList(
             }
 
             items(
-                items = uniqueMessages,
+                items = visibleMessages,
                 key = { it.id }
             ) { message ->
                 MessageRow(
                     message = message,
-                    isLast = message.id == uniqueMessages.last().id,
+                    isLast = message.id == visibleMessages.last().id,
                     bubbleAlpha = bubbleAlpha,
                     avatar = avatar,
                     selecting = selecting,

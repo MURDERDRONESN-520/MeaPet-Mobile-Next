@@ -1,21 +1,14 @@
 package com.meapet.mobile.ui.component
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,23 +19,23 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.meapet.mobile.R
 
 /** 输入区最多长到几行**文字高**（人 2026-11-05 裁：随内容浮动，封顶 3.5 行）。 */
 private const val MAX_INPUT_LINES = 3.5f
 
 /**
- * 底部浮动输入栏组件。
+ * 底部浮动输入栏组件（药丸 + 文本框）。
  *
- * 从 ChatScreen 中提取的独立组件，支持 loading 状态和发送回调。
+ * 三档主界面改革后，发送按钮（纸飞机）被提升到 ChatPage 以固定 BottomEnd 坐标
+ * 单独渲染（三档不移动、不淡、不重挂载），本组件只负责药丸与文本框，右侧预留
+ * [SEND_SLOT_WIDTH] 宽的空位承接那颗纸飞机，文本不会钻到按钮底下。
  *
  * @param inputText 当前输入文本
  * @param onInputChange 输入变更回调
- * @param onSend 发送回调
+ * @param onSend 发送回调（键盘 IME「发送」动作仍走这里）
  * @param isLoading 是否正在等待响应
  * @param placeholder 占位文本
  * @param enabled 是否可交互
@@ -59,8 +52,6 @@ fun ChatInputBar(
     modifier: Modifier = Modifier,
     /** 输入框在 root 坐标系里的位置（引导遮罩用）。 */
     onInputBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
-    /** 发送按钮在 root 坐标系里的位置（引导遮罩用）。 */
-    onSendBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     Surface(
         modifier = modifier
@@ -75,9 +66,8 @@ fun ChatInputBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(start = 20.dp, end = SEND_SLOT_WIDTH, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             // 用 BasicTextField 而非 M3 TextField：后者的装饰盒会画自己的容器和指示线，
             // 容器色按 focused/unfocused/disabled/error 分档，漏一档就在半透明药丸上露底。
@@ -129,34 +119,13 @@ fun ChatInputBar(
                     }
                 }
             )
-
-            Spacer(modifier = Modifier.size(8.dp))
-
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(40.dp),
-                    strokeWidth = 3.dp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                IconButton(
-                    onClick = onSend,
-                    modifier = Modifier.onGloballyPositioned { onSendBounds(it.boundsInRoot()) },
-                    enabled = enabled && inputText.isNotBlank(),
-                    colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                        disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f)
-                    )
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_send),
-                        contentDescription = "发送",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
         }
     }
 }
+
+/**
+ * 右侧留给纸飞机的空位宽：48dp 按钮 + 4dp 药丸内缩 + 8dp 间距。
+ * 纸飞机本体由 ChatPage 固定在 BottomEnd（end=20dp, bottom=24dp，即改革前
+ * 单行药丸内右端垂直居中的发送钮原位），这里只保证文本不钻到它底下。
+ */
+private val SEND_SLOT_WIDTH = 60.dp
