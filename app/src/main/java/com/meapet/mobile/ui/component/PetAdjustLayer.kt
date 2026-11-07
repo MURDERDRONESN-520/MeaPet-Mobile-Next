@@ -1,9 +1,11 @@
 package com.meapet.mobile.ui.component
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -12,12 +14,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -40,6 +47,7 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.widget.WidgetCatalog
 import com.meapet.mobile.widget.WidgetPlacement
 import com.meapet.mobile.widget.hitWidget
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 主界面的调位界面：两段式 + 多目标持有（用户 2026-11-07 / 2026-11-08 定）。
@@ -52,8 +60,10 @@ import com.meapet.mobile.widget.hitWidget
  * **垃圾桶只在持有组件时出现**于 ❎ 左侧，点一下立即删除该组件
  * （人 2026-11-08 裁：垃圾桶=确认本身，不走弹窗）。
  *
- * 底部**抽屉**：把手上划展开未添加的组件列表，点选加到默认位并收起
- * （RAM/抽屉式桌面那种，池项 home-screen-widgets 的「抽屉」条目）。
+ * **全屏抽屉**（人 2026-11-08 改）：预备态**任意位置上划**唤出（灰条已砍，
+ * 原位只留 ic_up 视觉提示）；抽屉盖满全屏、内容可滚动，**内容到顶后任意位置
+ * 下划即收起**（滚到顶与收起是同一手势的顺势）；条目**仅长按**=添加+持有+收起
+ * （点按空出，为后续组件个性化铺路）。持有态上划仍归拖拽，不唤抽屉。
  *
  * 两个按钮都必须用 **Initial-pass 自写点击**（[Modifier.tapOnInitialPass]）：
  * 激活态底层 detectTransformGestures 在 Main pass 消费指针序列，
@@ -82,6 +92,9 @@ fun PetAdjustLayer(
     val holdKey = if (armed) "pet" else heldWidgetId ?: "none"
     var drawerOpen by remember { mutableStateOf(false) }
 
+    // 抽屉开着时返回键先收抽屉；内层 BackHandler 优先于 ChatScreen 的调位分流。
+    BackHandler(enabled = drawerOpen) { drawerOpen = false }
+
     Box(modifier) {
         Box(
             modifier = Modifier
@@ -89,24 +102,58 @@ fun PetAdjustLayer(
                 .background(Color.Black.copy(alpha = 0.06f))
                 .pointerInput(holdKey) {
                     if (!held) {
-                        detectTapGestures(
-                            onLongPress = { pos ->
-                                // 命中顺序=绘制层级：先组件（后画的在上），后 Live2D。
-                                val id = hitWidget(
-                                    currentWidgets, pos.x, pos.y,
-                                    size.width.toFloat(), size.height.toFloat(), density
-                                )
-                                if (id != null) {
-                                    onHoldWidget(id)
-                                } else {
-                                    val r = Live2dDelegate.getInstance().hitRect()
-                                    if (r != null &&
-                                        pos.x >= r.left && pos.x <= r.right &&
-                                        pos.y >= r.top && pos.y <= r.bottom
-                                    ) onArm()
+                        // 预备态全屏手势单循环自裁：longPressTimeout 内不动=长按持有；
+                        // 上划超 2×slop=唤抽屉；其余方向过 slop 只取消长按，什么都不做。
+                        // 不叠 detectTapGestures+drag 两个检测器——pass 顺序仲裁太脆。
+                        awaitPointerEventScope {
+                            while (true) {
+                                val downEvt = awaitPointerEvent(PointerEventPass.Main)
+                                val down = downEvt.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                    ?: continue
+                                var dyTotal = 0f
+                                var lastY = down.position.y
+                                var upSwiped = false
+                                var movedPastSlop = false
+                                val resolved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                    while (true) {
+                                        val evt = awaitPointerEvent(PointerEventPass.Main)
+                                        val c = evt.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!c.pressed) break
+                                        dyTotal += c.position.y - lastY
+                                        lastY = c.position.y
+                                        val slop = viewConfiguration.touchSlop
+                                        if (dyTotal < -slop * 2) { upSwiped = true; break }
+                                        val dx = c.position.x - down.position.x
+                                        val dy = c.position.y - down.position.y
+                                        if (dx * dx + dy * dy > slop * slop) {
+                                            // 过 slop 即取消长按；但上划候选需要活到 2×slop 才开抽屉，
+                                            // 只有净位移明显向上时才继续等，横/下/斜过 slop 直接落空。
+                                            movedPastSlop = true
+                                            if (dyTotal > -slop) break
+                                        }
+                                    }
+                                }
+                                if (resolved == null && !movedPastSlop) {
+                                    // 命中顺序=绘制层级：先组件（后画的在上），后 Live2D。
+                                    val pos = down.position
+                                    val id = hitWidget(
+                                        currentWidgets, pos.x, pos.y,
+                                        size.width.toFloat(), size.height.toFloat(), density
+                                    )
+                                    if (id != null) {
+                                        onHoldWidget(id)
+                                    } else {
+                                        val r = Live2dDelegate.getInstance().hitRect()
+                                        if (r != null &&
+                                            pos.x >= r.left && pos.x <= r.right &&
+                                            pos.y >= r.top && pos.y <= r.bottom
+                                        ) onArm()
+                                    }
+                                } else if (upSwiped) {
+                                    drawerOpen = true
                                 }
                             }
-                        )
+                        }
                     } else {
                         detectTransformGestures { _, pan, zoom, _ ->
                             // 以 GL surface 尺寸为基准换算，与命中框/投影乘的是同一个数。
@@ -136,98 +183,16 @@ fun PetAdjustLayer(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.Center)
             )
-        }
-
-        // ── 底部抽屉：把手上划展开，点选添加；下划或点条目收起 ──
-        Column(modifier = Modifier.align(Alignment.BottomCenter)) {
-            val available = remember(widgets) {
-                WidgetCatalog.ENTRIES.filter { e -> widgets.none { it.id == e.id } }
-            }
-            AnimatedVisibility(visible = drawerOpen) {
-                Surface(
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                        Text("添加组件", style = MaterialTheme.typography.labelLarge)
-                        if (available.isEmpty()) {
-                            Text(
-                                "都已摆上",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        } else {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.padding(top = 12.dp)
-                            ) {
-                                for (e in available) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surface,
-                                        modifier = Modifier.clickable {
-                                            onAddWidget(e.id)
-                                            drawerOpen = false
-                                        }
-                                    ) {
-                                        Text(
-                                            e.label,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            // 把手条：通宽 44dp 高的命中区（视觉仍是居中小药丸）。
-            // 先前 14dp 小药丸+两个 pointerInput（tap 与拖各自等序列）的结果是
-            // "上划唤不出、只能点"（人 2026-11-08 报）——合并成单一手势：
-            // 位移过阈判方向（上=开、下=关），没过阈按抬起算点按=切换。
-            Box(
+            // 灰条原位的上划提示：纯视觉、无手势区（唤出检测在全屏），中心距屏底 22dp 同旧药丸。
+            Icon(
+                painter = painterResource(R.drawable.ic_up),
+                contentDescription = "上划打开组件抽屉",
+                tint = Color.Unspecified,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val downEvt = awaitPointerEvent(PointerEventPass.Main)
-                                val down = downEvt.changes.firstOrNull { it.pressed && !it.previousPressed }
-                                    ?: continue
-                                var dyTotal = 0f
-                                var lastY = down.position.y
-                                var decided = false
-                                while (true) {
-                                    val evt = awaitPointerEvent(PointerEventPass.Main)
-                                    val c = evt.changes.firstOrNull { it.id == down.id }
-                                    if (c == null || !c.pressed) break
-                                    dyTotal += c.position.y - lastY
-                                    lastY = c.position.y
-                                    if (!decided && kotlin.math.abs(dyTotal) > viewConfiguration.touchSlop * 2) {
-                                        decided = true
-                                        drawerOpen = dyTotal < 0f
-                                    }
-                                    c.consume()
-                                }
-                                if (!decided) drawerOpen = !drawerOpen
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 64.dp, height = 14.dp)
-                        .background(
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
-                            RoundedCornerShape(7.dp),
-                        )
-                )
-            }
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp)
+                    .size(width = 60.dp, height = 20.dp),
+            )
         }
 
         // ── 右下按钮行：垃圾桶（仅持有组件时）+ ❎ ──
@@ -264,6 +229,90 @@ fun PetAdjustLayer(
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.padding(14.dp)
                 )
+            }
+        }
+
+        // ── 全屏抽屉（最后画，盖住按钮行）：上划唤出，到顶下划收起，条目仅长按 ──
+        AnimatedVisibility(
+            visible = drawerOpen,
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+        ) {
+            val available = remember(widgets) {
+                WidgetCatalog.ENTRIES.filter { e -> widgets.none { it.id == e.id } }
+            }
+            val scrollState = rememberScrollState()
+            // 收起闸：内容已在顶 + 手指下划（含滚到顶后顺势继续的那一段）。
+            // 连接挂在滚动容器外层，preScroll 先于内容消费——到顶前下划先滚内容，到顶即收。
+            // 只认 UserInput：fling 冲顶不算下划。
+            val dismissScroll = remember {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (source == NestedScrollSource.UserInput && available.y > 0f && scrollState.value == 0) {
+                            drawerOpen = false
+                            return available
+                        }
+                        return Offset.Zero
+                    }
+                }
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(dismissScroll)
+                        .verticalScroll(scrollState)
+                        .safeDrawingPadding()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                ) {
+                    Text("添加组件", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "长按条目添加并摆位",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    if (available.isEmpty()) {
+                        Text(
+                            "都已摆上",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    } else {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(top = 12.dp),
+                        ) {
+                            for (e in available) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .pointerInput(e.id) {
+                                            // 仅长按：点按空出，为后续组件个性化铺路（人 2026-11-08 裁）。
+                                            detectTapGestures(
+                                                onLongPress = {
+                                                    onAddWidget(e.id)
+                                                    drawerOpen = false
+                                                }
+                                            )
+                                        },
+                                ) {
+                                    Text(
+                                        e.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
