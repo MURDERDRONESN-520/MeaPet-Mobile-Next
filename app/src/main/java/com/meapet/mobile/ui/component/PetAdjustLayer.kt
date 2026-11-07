@@ -49,36 +49,40 @@ fun PetAdjustLayer(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.06f))
-            // 长按激活只在预备态装；激活态换回拖捏。key 换挡会重装检测器，
-            // 正好在态切换处断掉旧手势序列，不会把一次长按又当拖动收尾。
-            .pointerInput(armed) {
-                if (!armed) {
-                    detectTapGestures(
-                        onLongPress = { offset ->
-                            val r = Live2dDelegate.getInstance().hitRect() ?: return@detectTapGestures
-                            if (offset.x >= r.left && offset.x <= r.right &&
-                                offset.y >= r.top && offset.y <= r.bottom
-                            ) onArm()
+    // 手势检测只装在这层内底 Box 上，❎/提示文字是它**上面**的兄弟节点——
+    // detectTapGestures 是」按下即接管「的形状：装在外容器会把垫在下层的 ❎ 挡死
+    // （旧版 detectTransformGestures 只在真拖动时才消费，没这个毛病）。
+    Box(modifier) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(Color.Black.copy(alpha = 0.06f))
+                // 长按激活只在预备态装；激活态换回拖捏。key 换挡会重装检测器，
+                // 正好在态切换处断掉旧手势序列，不会把一次长按又当拖动收尾。
+                .pointerInput(armed) {
+                    if (!armed) {
+                        detectTapGestures(
+                            onLongPress = { offset ->
+                                val r = Live2dDelegate.getInstance().hitRect() ?: return@detectTapGestures
+                                if (offset.x >= r.left && offset.x <= r.right &&
+                                    offset.y >= r.top && offset.y <= r.bottom
+                                ) onArm()
+                            }
+                        )
+                    } else {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            // 以 GL surface 尺寸为基准换算，与命中框/投影乘的是同一个数。
+                            // 用覆盖层自己的 size 会在两者不等时让框与画面分速——症状就是"不跟手"。
+                            val surface = Live2dDelegate.getInstance().surfaceSize() ?: return@detectTransformGestures
+                            if (pan != Offset.Zero) {
+                                onDragBy(pan.x / surface.first, pan.y / surface.second)
+                            }
+                            // 单指时 zoom 恒为 1f，不放过去，免得每帧白推一次摆位。
+                            if (zoom != 1f) onScaleBy(zoom)
                         }
-                    )
-                } else {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        // 以 GL surface 尺寸为基准换算，与命中框/投影乘的是同一个数。
-                        // 用覆盖层自己的 size 会在两者不等时让框与画面分速——症状就是"不跟手"。
-                        val surface = Live2dDelegate.getInstance().surfaceSize() ?: return@detectTransformGestures
-                        if (pan != Offset.Zero) {
-                            onDragBy(pan.x / surface.first, pan.y / surface.second)
-                        }
-                        // 单指时 zoom 恒为 1f，不放过去，免得每帧白推一次摆位。
-                        if (zoom != 1f) onScaleBy(zoom)
                     }
                 }
-            }
-    ) {
+        )
         if (!armed) {
             // 预备态的唯一说明文字：这里说清下一步怎么走，免得用户以为点了没反应
             Text(
