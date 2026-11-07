@@ -640,18 +640,25 @@ private fun ChatPage(
             }
         }
 
-        // ── Layer 3.5: 调位态（两段式，用户 2026-11-07 定）──
-        // 长按形象激活才可拖捏；❎ 与返回键都走 pressPetAdjustFork——
+        // ── Layer 3.5: 调位界面（两段式+多目标持有，用户 2026-11-07/08 定）──
+        // 长按形象或组件才持有；❎ 与返回键都走 pressPetAdjustFork——
         // 分流读 VM 当前值，不在 UI 层捕获组合期的 petAdjustArmed（旧捕获会让
         // 激活态连点两下叉都走提交、退不出，装机日志实证）。
         if (petAdjusting) {
             BackHandler { settingsViewModel.pressPetAdjustFork() }
             PetAdjustLayer(
                 armed = petAdjustArmed,
+                heldWidgetId = petSettings.heldWidgetId,
+                widgets = petSettings.widgets,
                 onArm = { settingsViewModel.armPetAdjust() },
+                onHoldWidget = { settingsViewModel.holdWidget(it) },
+                onAddWidget = { settingsViewModel.addWidget(it) },
                 onDragBy = { dx, dy -> settingsViewModel.dragPetOffset(dx, dy) },
                 onScaleBy = { factor -> settingsViewModel.zoomPetScale(factor) },
-                onExit = { settingsViewModel.pressPetAdjustFork() },
+                onDragWidget = { id, dx, dy -> settingsViewModel.dragWidget(id, dx, dy) },
+                onZoomWidget = { id, f -> settingsViewModel.zoomWidget(id, f) },
+                onFork = { settingsViewModel.pressPetAdjustFork() },
+                onRemoveHeld = { settingsViewModel.removeHeldWidget() },
                 modifier = Modifier.align(Alignment.TopStart)
             )
         }

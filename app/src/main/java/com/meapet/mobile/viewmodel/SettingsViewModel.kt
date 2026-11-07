@@ -819,6 +819,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             it.copy(
                 petAdjusting = true,
                 petAdjustArmed = false,
+                heldWidgetId = null,
                 petOffsetX = settingsManager.getPetOffsetX(),
                 petOffsetY = settingsManager.getPetOffsetY(),
                 petScale = startScale,
@@ -831,8 +832,74 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     /** 长按 Live2D 成功：激活。此后才可拖可捏，T 字浮出作「长按成功」的信号。 */
     fun armPetAdjust() {
-        _state.update { it.copy(petAdjustArmed = true) }
+        _state.update { it.copy(petAdjustArmed = true, heldWidgetId = null) }
         com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(true)
+    }
+
+    // ── 组件摆位（抽屉添加 / 长按持有 / 拖捏 / 放下 / 删除）──────────
+
+    /**
+     * 抽屉点选：加一个组件到默认位（屏中央偏上）并落盘。
+     *
+     * 已在表里的 id 忽略——目录项加过的就消失出抽屉，重复调用只可能是陈旧 UI，
+     * 与其合并摆位（会静默改掉用户调好的位置）不如原样返回。
+     */
+    fun addWidget(id: String) {
+        if (com.meapet.mobile.widget.WidgetCatalog.byId(id) == null) return
+        val s = _state.value
+        if (s.widgets.any { it.id == id }) return
+        val next = s.widgets + com.meapet.mobile.widget.WidgetPlacement(id, x = 0.5f, y = 0.35f, scale = 1f)
+        _state.update { it.copy(widgets = next) }
+        viewModelScope.launch { settingsManager.setWidgets(next) }
+    }
+
+    /** 长按命中组件：持有它。与持有 Live2D 互斥——T 字随之让位给组件选中框。 */
+    fun holdWidget(id: String) {
+        _state.update { it.copy(heldWidgetId = id, petAdjustArmed = false) }
+        com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
+    }
+
+    /** 拖拽持有中的组件：入参是屏幕比例增量，与存储量纲一致。 */
+    fun dragWidget(id: String, deltaX: Float, deltaY: Float) {
+        _state.update { st ->
+            st.copy(
+                widgets = st.widgets.map { w ->
+                    if (w.id != id) w else w.copy(
+                        x = com.meapet.mobile.widget.WidgetCatalog.clampPos(w.x + deltaX),
+                        y = com.meapet.mobile.widget.WidgetCatalog.clampPos(w.y + deltaY),
+                    )
+                }
+            )
+        }
+    }
+
+    /** 捏合缩放持有中的组件（倍数叠加，夹进轨道）。 */
+    fun zoomWidget(id: String, factor: Float) {
+        _state.update { st ->
+            st.copy(
+                widgets = st.widgets.map { w ->
+                    if (w.id != id) w else w.copy(
+                        scale = com.meapet.mobile.widget.WidgetCatalog.clampScale(w.scale * factor)
+                    )
+                }
+            )
+        }
+    }
+
+    /** 放下（❎ 在持有组件档）：把草稿整表落盘，回到预备态。 */
+    fun releaseHeldWidget() {
+        val id = _state.value.heldWidgetId ?: return
+        val list = _state.value.widgets
+        _state.update { it.copy(heldWidgetId = null) }
+        viewModelScope.launch { settingsManager.setWidgets(list) }
+    }
+
+    /** 垃圾桶：立即删除持有中的组件并落盘（人 2026-11-08 裁：垃圾桶=确认本身，无弹窗）。 */
+    fun removeHeldWidget() {
+        val id = _state.value.heldWidgetId ?: return
+        val next = _state.value.widgets.filterNot { it.id == id }
+        _state.update { it.copy(widgets = next, heldWidgetId = null) }
+        viewModelScope.launch { settingsManager.setWidgets(next) }
     }
 
     /** 拖动手势走这里：入参是**屏幕比例增量**，与持久化的量纲一致，累加后再夹。 */
@@ -897,16 +964,22 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * ❎ / 返回键的统一入口：按**当前** armed 取档——激活态=提交回预备，预备态=退出。
+     * ❎ / 返回键的统一入口：按**当前**持有目标取档——
+     * 持有组件=放下（提交摆位回预备），持有 Live2D=提交，都没持有=退出。
      *
-     * 分流必须读 `_state.value` 而不是 UI 层组合期捕获的局部值：
-     * ❎ 的 pointerInput 块捕获的是组合那一刻的 lambda，armed 翻了它不重读，
+     * 分流读 `_state.value` 而不是 UI 层组合期捕获的局部值：
+     * ❎ 的 pointerInput 块捕获的是组合那一刻的 lambda，状态翻了它不重读，
      * 症状是激活态连点两下叉都走提交、永远退不出
      * （装机日志实证：两次 `fork onExit sees armed=true` 之后返回键一发 endPetAdjust 才退）。
      * 返回键那条链没事是因为 BackHandler 内部 rememberUpdatedState 总读最新。
      */
     fun pressPetAdjustFork() {
-        if (_state.value.petAdjustArmed) commitPetAdjust() else endPetAdjust()
+        val s = _state.value
+        when {
+            s.heldWidgetId != null -> releaseHeldWidget()
+            s.petAdjustArmed -> commitPetAdjust()
+            else -> endPetAdjust()
+        }
     }
 
     /**
@@ -941,7 +1014,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      * 与 commit 同口径：状态当场翻，落盘挂后台。
      */
     fun endPetAdjust() {
-        _state.update { it.copy(petAdjusting = false, petAdjustArmed = false) }
+        _state.update { it.copy(petAdjusting = false, petAdjustArmed = false, heldWidgetId = null) }
         com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
         com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
         publishPlacement()
@@ -969,6 +1042,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                     petForms = petFormStore.installed(),
                     petAdjusting = false,
                     petAdjustArmed = false,
+                    heldWidgetId = null,
                 )
             }
             com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)

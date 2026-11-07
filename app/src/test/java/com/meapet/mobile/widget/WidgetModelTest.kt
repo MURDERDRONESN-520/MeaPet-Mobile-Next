@@ -65,6 +65,29 @@ class WidgetModelTest {
         assertNull(togetherDays(0L, 1L))
     }
 
+    @Test
+    fun `长按命中：后画的先命中，框外不命中，缩放跟着 scale`() {
+        val list = listOf(
+            WidgetPlacement(WidgetCatalog.CLOCK, 0.5f, 0.5f, 1f),
+            WidgetPlacement(WidgetCatalog.TOGETHER, 0.5f, 0.5f, 1f),
+        )
+        // 同一中心：TOGETHER 后画（在上层），先命中
+        assertEquals(
+            WidgetCatalog.TOGETHER,
+            hitWidget(list, 540f, 960f, 1080f, 1920f, 3f)
+        )
+        // 屏幕角落谁都不沾
+        assertNull(hitWidget(list, 10f, 10f, 1080f, 1920f, 3f))
+        // 时钟单独摆位：120dp×3=360px 宽、44dp×3=132px 高，中心 (540,960)；
+        // 半宽内命中，越界不命中
+        val solo = listOf(WidgetPlacement(WidgetCatalog.CLOCK, 0.5f, 0.5f, 1f))
+        assertEquals(WidgetCatalog.CLOCK, hitWidget(solo, 540f - 140f, 960f, 1080f, 1920f, 3f))
+        assertNull(hitWidget(solo, 540f + 200f, 960f, 1080f, 1920f, 3f))
+        // scale=2 时包围盒翻倍：200px 处从 miss 变 hit
+        val big = listOf(WidgetPlacement(WidgetCatalog.CLOCK, 0.5f, 0.5f, 2f))
+        assertEquals(WidgetCatalog.CLOCK, hitWidget(big, 540f + 200f, 960f, 1080f, 1920f, 3f))
+    }
+
     /** 用本地时区构造「今天 + dayOffset 天的 hour 点」，避免测试依赖运行机器时区。 */
     private fun togetherAnchor(dayOffset: Long, hour: Int): Long {
         val zone = java.time.ZoneId.systemDefault()

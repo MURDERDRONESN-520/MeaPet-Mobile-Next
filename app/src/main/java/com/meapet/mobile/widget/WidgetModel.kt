@@ -82,6 +82,43 @@ object WidgetJson {
 }
 
 /**
+ * 像素包围盒：中心 (x·screenW, y·screenH)，尺寸 = 基础 dp × density × scale。
+ *
+ * 这是命中与绘制的**同一份公式**——WidgetLayer 的 offset/size/graphicsLayer 与
+ * 调位界面的长按命中都从它出发，谁也不许另算一次（步一 T 字浮层的教训）。
+ */
+data class WidgetBounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    fun contains(x: Float, y: Float): Boolean = x >= left && x <= right && y >= top && y <= bottom
+}
+
+fun WidgetPlacement.boundsPx(entry: WidgetCatalog.Entry, screenW: Float, screenH: Float, densityPxPerDp: Float): WidgetBounds {
+    val bw = entry.baseWidthDp * densityPxPerDp * scale
+    val bh = entry.baseHeightDp * densityPxPerDp * scale
+    val cx = x * screenW
+    val cy = y * screenH
+    return WidgetBounds(cx - bw / 2f, cy - bh / 2f, cx + bw / 2f, cy + bh / 2f)
+}
+
+/**
+ * 长按落在哪个组件上：后添加的（画在上层）先命中。
+ * 没命中任何组件返回 null——调用方再拿 [com.meapet.mobile.live2d.Live2dDelegate.hitRect] 判 Live2D。
+ */
+fun hitWidget(
+    widgets: List<WidgetPlacement>,
+    x: Float,
+    y: Float,
+    screenW: Float,
+    screenH: Float,
+    densityPxPerDp: Float,
+): String? {
+    for (p in widgets.asReversed()) {
+        val entry = WidgetCatalog.byId(p.id) ?: continue
+        if (p.boundsPx(entry, screenW, screenH, densityPxPerDp).contains(x, y)) return p.id
+    }
+    return null
+}
+
+/**
  * 相处天数：**首日=第 1 天，自然日差**（人 2026-11-08 裁）。
  *
  * 按系统时区的日历日算，不按 24 小时整除——"相处 128 天"是纪念口径，不是计时口径。
