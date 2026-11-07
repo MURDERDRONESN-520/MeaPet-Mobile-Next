@@ -314,9 +314,6 @@ fun ChatScreenContent(
  */
 private enum class DisplayTier { TIER1, TIER2, TIER3 }
 
-/** 档2「最近一组」= 最后两条（人裁④）；超出白区的部分由 clipToBounds 裁掉。 */
-private const val TIER2_RECENT_COUNT = 2
-
 /** 档2 白区高度比例：原定 1/4，人裁 2026-11-07 加到 1/3（≈多一行气泡的高度）。 */
 private const val TIER2_HEIGHT_FRACTION = 1f / 3f
 
@@ -380,13 +377,7 @@ private fun ChatPage(
     // 纯净档下列表未挂载，不去 scroll 一个脱管的 LazyListState。
     LaunchedEffect(effectiveTier, state.messages.size, state.error) {
         if (effectiveTier == DisplayTier.TIER1) return@LaunchedEffect
-        // 档2 只渲染最后两条，索引按可见条数算（越界索引 LazyList 也会夹到底）
-        val visibleCount = if (effectiveTier == DisplayTier.TIER2) {
-            minOf(TIER2_RECENT_COUNT, state.messages.size)
-        } else {
-            state.messages.size
-        }
-        val lastIndex = visibleCount - 1 + if (state.error != null) 1 else 0
+        val lastIndex = state.messages.size - 1 + if (state.error != null) 1 else 0
         if (lastIndex >= 0) {
             listState.animateScrollToItem(lastIndex)
         }
@@ -499,7 +490,6 @@ private fun ChatPage(
                 MessageList(
                     state = state,
                     listState = listState,
-                    recentOnly = effectiveTier == DisplayTier.TIER2,
                     bubbleAlpha = bubbleAlpha,
                     avatar = avatar,
                     onDismissError = { chatViewModel.onEvent(ChatEvent.DismissError) },
@@ -586,8 +576,9 @@ private fun ChatPage(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(
+                        // 贴在白渐变上沿线上；用常数推导，白区高度再调自动跟随
                         end = 16.dp,
-                        top = screenHeight * 0.75f - TRANSITION_BAND_HEIGHT / 2 - 14.dp
+                        top = screenHeight * (1f - TIER2_HEIGHT_FRACTION) - TRANSITION_BAND_HEIGHT / 2 - 14.dp
                     )
             }
             Row(
@@ -728,7 +719,6 @@ private fun TierIconButton(
 private fun MessageList(
     state: ChatUiState,
     listState: LazyListState,
-    recentOnly: Boolean,
     bubbleAlpha: Float,
     avatar: com.meapet.mobile.avatar.AvatarSpec,
     onDismissError: () -> Unit,
@@ -747,12 +737,9 @@ private fun MessageList(
     // 直接抛 IllegalArgumentException 崩掉整个应用（不是渲染错乱），代价过高，
     // 所以在唯一的消费点加一道保险。真正的修复始终在产生 state 的地方。
     val uniqueMessages = remember(state.messages) { state.messages.distinctBy { it.id } }
-    // 档2 只衬「最近一组」= 最后两条（人裁④）；档3 全量。白区 clipToBounds 负责裁切溢出。
-    val visibleMessages = if (recentOnly) {
-        uniqueMessages.takeLast(TIER2_RECENT_COUNT)
-    } else {
-        uniqueMessages
-    }
+    // 两档全量渲染，「最近一组」只是初始锚位：自动滚动停在底，白区 clipToBounds 负责
+    // 视觉截断；上滑翻更早消息是白区的固有交互，不是档3 专属。
+    val visibleMessages = uniqueMessages
 
     // 编辑弹窗是"这一条"的局部状态，留在本组件；多选态在 ChatScreen 那一层
     //（进入多选要同时隐藏底部输入栏，状态不放高一点就管不到那一层）
