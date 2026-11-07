@@ -628,20 +628,17 @@ private fun ChatPage(
         }
 
         // ── Layer 3.5: 调位态（两段式，用户 2026-11-07 定）──
-        // 长按形象激活才可拖捏；❎ 按当前态取那一档：激活态=提交回预备，预备态=退出主界面。
-        // 返回键等价于一次 ❎（用户 2026-11-02 定的形态）。
+        // 长按形象激活才可拖捏；❎ 与返回键都走 pressPetAdjustFork——
+        // 分流读 VM 当前值，不在 UI 层捕获组合期的 petAdjustArmed（旧捕获会让
+        // 激活态连点两下叉都走提交、退不出，装机日志实证）。
         if (petAdjusting) {
-            BackHandler {
-                if (petAdjustArmed) settingsViewModel.commitPetAdjust() else settingsViewModel.endPetAdjust()
-            }
+            BackHandler { settingsViewModel.pressPetAdjustFork() }
             PetAdjustLayer(
                 armed = petAdjustArmed,
                 onArm = { settingsViewModel.armPetAdjust() },
                 onDragBy = { dx, dy -> settingsViewModel.dragPetOffset(dx, dy) },
                 onScaleBy = { factor -> settingsViewModel.zoomPetScale(factor) },
-                onExit = {
-                    if (petAdjustArmed) settingsViewModel.commitPetAdjust() else settingsViewModel.endPetAdjust()
-                },
+                onExit = { settingsViewModel.pressPetAdjustFork() },
                 modifier = Modifier.align(Alignment.TopStart)
             )
         }

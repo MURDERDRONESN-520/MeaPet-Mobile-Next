@@ -886,6 +886,19 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
+     * ❎ / 返回键的统一入口：按**当前** armed 取档——激活态=提交回预备，预备态=退出。
+     *
+     * 分流必须读 `_state.value` 而不是 UI 层组合期捕获的局部值：
+     * ❎ 的 pointerInput 块捕获的是组合那一刻的 lambda，armed 翻了它不重读，
+     * 症状是激活态连点两下叉都走提交、永远退不出
+     * （装机日志实证：两次 `fork onExit sees armed=true` 之后返回键一发 endPetAdjust 才退）。
+     * 返回键那条链没事是因为 BackHandler 内部 rememberUpdatedState 总读最新。
+     */
+    fun pressPetAdjustFork() {
+        if (_state.value.petAdjustArmed) commitPetAdjust() else endPetAdjust()
+    }
+
+    /**
      * 第一个 ❎（激活态下）：把草稿落盘并回到预备态。T 字随之消失，长按可再次激活。
      *
      * 激活态里返回键也等价于第一个 ❎（用户 2026-11-02 定的「返回键 = 一次 ❎」，
