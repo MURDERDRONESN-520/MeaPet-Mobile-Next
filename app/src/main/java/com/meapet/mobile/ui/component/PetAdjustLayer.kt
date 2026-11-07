@@ -55,7 +55,7 @@ fun PetAdjustLayer(
     Box(modifier) {
         Box(
             modifier = Modifier
-                .matchParentSize()
+                .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.06f))
                 // 长按激活只在预备态装；激活态换回拖捏。key 换挡会重装检测器，
                 // 正好在态切换处断掉旧手势序列，不会把一次长按又当拖动收尾。
