@@ -122,7 +122,8 @@ fun PetAdjustLayer(
                                 var tapped = false
                                 while (true) {
                                     val evt = awaitPointerEvent(PointerEventPass.Initial)
-                                    val c = evt.changes.firstOrNull { it.id == down.id } ?: break
+                                    val c = evt.changes.firstOrNull { it.id == down.id }
+                                    if (c == null) break
                                     if (c.isConsumed) break
                                     if (!c.pressed) { tapped = true; break }
                                     val dx = c.position.x - down.position.x

@@ -890,15 +890,19 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      *
      * 激活态里返回键也等价于第一个 ❎（用户 2026-11-02 定的「返回键 = 一次 ❎」，
      * 两段式下落在当前态对应的那一档）。
+     *
+     * **先翻状态、后落盘**：armed 必须当场摘掉——落盘是三次挂起写，
+     * 等写完再改状态的话，连点两下叉第二下仍见 armed=true，
+     * 会再提交一次而永远退不出去（装机实测复现）。
      */
     fun commitPetAdjust() {
+        _state.update { it.copy(petAdjustArmed = false) }
+        com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
         val s = _state.value
         viewModelScope.launch {
             settingsManager.setPetOffsetX(s.petOffsetX)
             settingsManager.setPetOffsetY(s.petOffsetY)
             settingsManager.setPetScale(s.petScale)
-            _state.update { it.copy(petAdjustArmed = false) }
-            com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
         }
     }
 
@@ -909,17 +913,19 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      * 预备态下这一按就是退出；走到这里前若还没 commit 过，磁上的草稿一并落盘
      * （预备态草稿 = 上一次 commit 的值，落盘是无害幂等）。没走到这里就进程被杀，
      * 丢的是没按 ❎ 的那次拖动，可接受。
+     *
+     * 与 commit 同口径：状态当场翻，落盘挂后台。
      */
     fun endPetAdjust() {
+        _state.update { it.copy(petAdjusting = false, petAdjustArmed = false) }
+        com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
+        com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
+        publishPlacement()
         val s = _state.value
         viewModelScope.launch {
             settingsManager.setPetOffsetX(s.petOffsetX)
             settingsManager.setPetOffsetY(s.petOffsetY)
             settingsManager.setPetScale(s.petScale)
-            _state.update { it.copy(petAdjusting = false, petAdjustArmed = false) }
-            com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
-            com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
-            publishPlacement()
         }
     }
 
