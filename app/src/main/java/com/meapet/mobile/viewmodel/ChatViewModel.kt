@@ -21,6 +21,7 @@ import com.meapet.mobile.screen.ScreenKeywordTrigger
 import com.meapet.mobile.update.UpdateCheckResult
 import com.meapet.mobile.update.UpdateChecker
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 
 /**
@@ -261,6 +263,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.Regenerate -> regenerate(event.messageId)
             is ChatEvent.RecallMessage -> recallMessages(listOf(event.id))
             is ChatEvent.RecallMessages -> recallMessages(event.ids)
+            is ChatEvent.Rewind -> rewind(event.fromLast)
+            is ChatEvent.Export -> exportConversation(event.uri)
             is ChatEvent.EditMessage -> editMessage(event.id, event.content)
             is ChatEvent.DismissError -> dismissError()
             is ChatEvent.DismissMemoryInfo -> dismissMemoryInfo()
@@ -271,15 +275,116 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     // ── 事件处理 ──────────────────────────────────────
 
+    /**
+     * 斜杠命令分流。返回 true = 输入是一条已知命令且已执行（调用方只管清输入框）；
+     * false = 不是命令，调用方按普通话往下走。
+     *
+     * 判据全部收口在 [SlashCommand]：裸命令精确匹配；唯独 /rewind 还带一个正整数参数
+     * （`/rewind 3`）——这是唯一有参命令，含其他空格内容的「/context 讲讲」一律
+     * 当普通话发。
+     */
+    private fun dispatchSlashCommand(content: String): Boolean {
+        val sc = com.meapet.mobile.chat.SlashCommand
+        return when {
+            sc.isCompact(content) -> { compactContext(); true }
+            sc.isBare(content, sc.CLEAR) -> { clearConversation(); true }
+            sc.isBare(content, sc.MEMORY) -> { showMemories(); true }
+            sc.isBare(content, sc.RETRY) -> { retryLastMessage(); true }
+            sc.isBare(content, sc.CONTEXT) -> { showContextUsage(); true }
+            sc.isBare(content, sc.EXPORT) -> { requestConversationExport(); true }
+            else -> sc.rewindCount(content)?.let { rewind(it); true } ?: false
+        }
+    }
+
+    /**
+     * /rewind：从最近第 [fromLast] 条**提问**起整轮撤回——
+     * 复用批量撤回（`ChatEvent.RecallMessages`）的「撤一句连带它的回复」判定，
+     * 目标消息之前的历史一条不动。
+     */
+    private fun rewind(fromLast: Int) {
+        val userMessages = _state.value.messages.filter { it.isUser }
+        val target = userMessages.getOrNull(userMessages.size - fromLast)
+        if (target == null) {
+            _state.update { it.copy(notice = "对话里没有那么多提问，撤不回 $fromLast 轮") }
+            return
+        }
+        val idx = _state.value.messages.indexOfFirst { it.id == target.id }
+        val ids = _state.value.messages.drop(idx).map { it.id }
+        chatService.recall(ids.toSet())
+        _state.update { current ->
+            current.copy(messages = current.messages.filterNot { it.id in ids })
+        }
+    }
+
+    /**
+     * /context：估算当前上下文用量。
+     * 客户端拿不到真实的 token 数（provider 不回传 usage），这里只给估算值——
+     * 口径写明是估算：中文按 ~1.6 char/token + 系统提示固定开销，非精确会计。 */
+    private fun showContextUsage() {
+        val history = chatService.getHistory().filter { !it.isSystem && !it.failed }
+        val tokens = history.sumOf { it.content.tokenEstimateCn() } + history.size * 8
+        _state.update {
+            it.copy(notice = "当前上下文（估算）：${history.size} 条消息，约 $tokens tokens（中文近 1.6 字/token，系统提示与回忆不计）")
+        }
+    }
+
+    private fun String.tokenEstimateCn(): Int {
+        val cjk = count { it.code in 0x4E00..0x9FFF }
+        val other = length - cjk
+        // 粗估：汉字按 ~1.6 char/token（Qwen/DeepSeek 实测区间），其余按 ~4 char/token
+        return (cjk / 1.6).toInt() + (other + 3) / 4
+    }
+
+    /**
+     * /export：拉起 SAF 创建文档（无落点选择就不导，绝不静默写到应用私有目录）。
+     * UI 观测到 [ChatUiState.exportRequest] 自增后发起 CreateDocument，
+     * 用户选完落点经 [ChatEvent.Export] 回来真正写文件。
+     */
+    private fun requestConversationExport() {
+        _state.update { it.copy(exportRequest = it.exportRequest + 1) }
+    }
+
+    /** SAF 落点已选定：把会话原文（密文解回明文）写入用户选的位置。 */
+    private fun exportConversation(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val file = container.conversationStore.backupFile()
+            if (file == null) {
+                _state.update { it.copy(notice = "还没有会话可导出") }
+                return@launch
+            }
+            val text = try {
+                if (com.meapet.mobile.security.CipherFileFormat.isEncryptedFile(file)) {
+                    container.atRestCrypto.readPlain(file).decodeToString()
+                } else {
+                    file.readText()
+                }
+            } catch (e: com.meapet.mobile.security.KeyUnavailableException) {
+                _state.update { it.copy(notice = "会话是密文且密钥不可用，无法导出：${e.message}") }
+                return@launch
+            }
+            try {
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(text.encodeToByteArray())
+                    } ?: error("打开导出目标失败")
+                }
+                _state.update { it.copy(notice = "已导出对话原文（${file.name}）") }
+            } catch (e: Exception) {
+                _state.update { it.copy(notice = "导出失败：${e.message ?: e.javaClass.simpleName}") }
+            }
+        }
+    }
+
     private fun sendMessage(content: String) {
         if (content.isBlank()) return
 
         // 斜杠命令**精确匹配**才算命令（用户 2026-11-05：是「/compact」，不是「*compact*」）。
         // 命令不是话：不发进模型、不入历史，只清掉输入框并执行。
-        // 反过来，句子里出现 compact 一词必须照常发出去——把它当命令吞掉会让人以为应用没听见。
-        if (com.meapet.mobile.chat.SlashCommand.isCompact(content)) {
+        // 反过来，句子里出现命令名必须照常发出去——把它当命令吞掉会让人以为应用没听见；
+        // 以 / 开头但不是已知命令（或 /rewind 参数非法）也当普通话发。
+        val slash = dispatchSlashCommand(content)
+        if (slash) {
             _state.update { it.copy(inputText = "") }
-            compactContext()
             return
         }
 

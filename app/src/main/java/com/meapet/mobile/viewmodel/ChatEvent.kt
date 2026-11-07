@@ -53,6 +53,15 @@ sealed interface ChatEvent {
     data class RecallMessages(val ids: List<String>) : ChatEvent
 
     /**
+     * /rewind：从最近第 [fromLast] 条提问起撤回（连同它引发的回复）。
+     * fromLast=1 即撤回最近一轮。
+     */
+    data class Rewind(val fromLast: Int) : ChatEvent
+
+    /** /export：把会话原文经 SAF 写成一份 JSON（用户自选落点）。 */
+    data class Export(val uri: android.net.Uri) : ChatEvent
+
+    /**
      * 修改一条消息的正文——**只改，不重发**（用户 2026-11-05 第 6 格）。
      *
      * 提问与回复都能改：改回复的场合是模型说错了、用户想把它纠正成正确说法留在历史里，

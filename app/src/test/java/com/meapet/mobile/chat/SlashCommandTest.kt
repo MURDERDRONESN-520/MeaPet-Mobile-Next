@@ -1,6 +1,7 @@
 package com.meapet.mobile.chat
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,5 +37,34 @@ class SlashCommandTest {
         assertFalse(SlashCommand.isKnownCommand("/comapct"))
         assertFalse(SlashCommand.isKnownCommand("/compact 顺便"))
         assertTrue(SlashCommand.isKnownCommand("/compact"))
+    }
+
+    @Test
+    fun `新增命令按同一条精确匹配判据`() {
+        assertTrue(SlashCommand.isKnownCommand("/clear"))
+        assertTrue(SlashCommand.isKnownCommand("/context"))
+        assertFalse("含空格就不是裸命令（除 /rewind 外无参）", SlashCommand.isKnownCommand("/context 多讲讲"))
+        assertFalse(SlashCommand.isKnownCommand("/cls"))
+    }
+
+    @Test
+    fun `rewind 带正整数参数也算命令`() {
+        assertTrue(SlashCommand.isKnownCommand("/rewind"))
+        assertTrue(SlashCommand.isKnownCommand("/rewind 3"))
+        assertTrue(SlashCommand.rewindCount("/rewind") == 1)
+        assertTrue(SlashCommand.rewindCount("/rewind 5") == 5)
+        assertFalse("负数/非数字按「不是这条命令」发模型", SlashCommand.isKnownCommand("/rewind -1"))
+        assertFalse(SlashCommand.isKnownCommand("/rewind abc"))
+        assertNull(SlashCommand.rewindCount("/rewind abc"))
+    }
+
+    @Test
+    fun `预览触发与过滤`() {
+        assertTrue(SlashCommand.isPreviewShown("/"))
+        assertTrue(SlashCommand.isPreviewShown("/rew"))
+        assertFalse("命令已选定（补出空格）后收起预览", SlashCommand.isPreviewShown("/clear "))
+        assertFalse("普通消息里的斜杠不触发", SlashCommand.isPreviewShown("请 /compact"))
+        assertTrue("前缀过滤命中 rewind", SlashCommand.previewEntries("/r").any { it.name == SlashCommand.REWIND })
+        assertTrue("命令表有 7 条", SlashCommand.ENTRIES.size == 7)
     }
 }

@@ -1,7 +1,7 @@
 package com.meapet.mobile.chat
 
 /**
- * 聊天输入框里的斜杠命令。
+ * 聊天输入框里的斜杠命令表 + 判定。
  *
  * **只做精确匹配**（用户 2026-11-05 原话：是「/compact」，不是「*compact*」）：
  * 一句正常聊天里出现 compact 这个词不能被当成命令——那会把用户想说的话吞掉，
@@ -10,27 +10,101 @@ package com.meapet.mobile.chat
  *
  * 大小写放宽（/Compact 也算）：手机键盘首字母自动大写是常态，
  * 这一维放宽不会把任何正常句子变成命令；而子串匹配会。
+ *
+ * 反过来，以 `/` 开头但不是任何已知命令时，宁当普通话发给模型，
+ * 也不静默吞掉——静默吞掉会让人以为应用坏了（isKnownCommand 原判）。
+ *
+ * 命令不是话：命令提交不发进模型、不入历史，只清掉输入框并执行。
  */
 object SlashCommand {
+
+    /** 预览弹层用的一条命令条目（形状对齐 dsh-tui 的 SlashCommand）。 */
+    data class Entry(
+        val name: String,
+        val description: String,
+        /** 补全回填后提示的参数槽（如「(条数)」）；无参数命令给 null。 */
+        val argumentHint: String? = null
+    )
 
     /** 压缩当前对话上下文。 */
     const val COMPACT = "/compact"
 
-    private val KNOWN = listOf(COMPACT)
+    /** 清空当前对话（与右上角菜单「清空对话」同一动作）。 */
+    const val CLEAR = "/clear"
 
-    /** 整条输入（去首尾空白）是否正好是这条命令。 */
-    fun matches(input: String, command: String): Boolean =
-        input.trim().equals(command, ignoreCase = true)
+    /** 查看记忆（与右上角菜单「查看记忆」同一动作）。 */
+    const val MEMORY = "/memory"
 
-    fun isCompact(input: String): Boolean = matches(input, COMPACT)
+    /** 重发上一条提问（与失败气泡上的重试同路）。 */
+    const val RETRY = "/retry"
+
+    /** 回退：从最近第 N 条提问起撤回（默认 1 条），一并清掉它引发的回复。 */
+    const val REWIND = "/rewind"
+
+    /** 导出对话原文：SAF 落一份 JSON（与导出包里聊天类同一形态）。 */
+    const val EXPORT = "/export"
+
+    /** 查看当前上下文用量（估算值）。 */
+    const val CONTEXT = "/context"
+
+    private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, RETRY, REWIND, EXPORT, CONTEXT)
+
+    /** 预览列表：全部已知命令，按列出顺序展示。 */
+    val ENTRIES = listOf(
+        Entry(COMPACT, "把旧对话压成前情摘要"),
+        Entry(CLEAR, "清空当前对话"),
+        Entry(MEMORY, "查看 Mea 的记忆"),
+        Entry(RETRY, "重发上一条提问"),
+        Entry(REWIND, "从此处往前撤回", "(条数)"),
+        Entry(EXPORT, "导出对话原文（SAF）"),
+        Entry(CONTEXT, "看当前上下文用量"),
+    )
 
     /**
-     * 是不是一条**已知**命令。用来把"打错了的命令"和"正常句子"分开：
-     * 以 `/` 开头但不是任何已知命令时，宁可当普通话发给模型，也不要静默吞掉——
-     * 静默吞掉会让人以为应用坏了。
+     * 整条输入（去首尾空白）是不是这条命令的**不带参数**形态。
+     * 含空格不算——`/rewind 3` 走参数判据（[rewindCount]），`/compact 多压点` 是普通话。
      */
+    fun isBare(input: String, command: String): Boolean =
+        input.trim().equals(command, ignoreCase = true)
+
+    /**
+     * /rewind 的参数形态：`/rewind [N]` —— 整条输入（可带一个整数参数，正数，
+     * 等于"从最近一条起往前数 N 条提问撤回"）。参数非法按 null 处理：
+     * 由调用方决定是当普通话发出，还是给出提示。
+     */
+    fun rewindCount(input: String): Int? {
+        val t = input.trim()
+        if (!t.startsWith(REWIND, ignoreCase = true)) return null
+        val rest = t.substring(REWIND.length).trim()
+        if (rest.isEmpty()) return 1
+        return rest.toIntOrNull()?.takeIf { it > 0 }
+    }
+
+    /** 输入是不是这条命令的有参/无参形态（对 /rewind 含参数）。 */
     fun isKnownCommand(input: String): Boolean {
         val t = input.trim()
-        return t.startsWith("/") && KNOWN.any { t.equals(it, ignoreCase = true) }
+        if (!t.startsWith("/")) return false
+        if (t.equals(REWIND, ignoreCase = true)) return true
+        if (t.startsWith(REWIND, ignoreCase = true) && rewindCount(t) != null) return true
+        return KNOWN.any { t.equals(it, ignoreCase = true) }
     }
+
+    /** 预览弹层的触发：输入以 `/` 开头且**尚未出现空格**（还在选命令阶段）。 */
+    fun isPreviewShown(input: String): Boolean {
+        val t = input.trimStart()
+        return t.startsWith("/") && !t.contains(' ')
+    }
+
+    /** 预览列表按输入前缀过滤（第一版：纯前缀过滤，不做模糊）。 */
+    fun previewEntries(input: String): List<Entry> {
+        val t = input.trimStart().lowercase()
+        if (!t.startsWith("/")) return emptyList()
+        return ENTRIES.filter { it.name.lowercase().startsWith(t) }
+    }
+
+    /**
+     * 输入是不是一条**已知**命令（有无参数各自判据）；
+     * 否则一律当普通话发模型——静默吞掉会让人以为应用坏了。
+     */
+    fun isCompact(input: String): Boolean = isBare(input, COMPACT)
 }

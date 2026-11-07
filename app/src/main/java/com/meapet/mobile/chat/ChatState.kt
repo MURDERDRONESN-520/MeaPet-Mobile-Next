@@ -17,6 +17,8 @@ import com.meapet.mobile.memory.MemoryStats
  * @property updateNotice 启动静默检测发现的新版本提示（Snackbar 用）
  * @property notice 一次性提示（如「云端识图失败，这次改用本地识屏」；Snackbar 用，非错误）
  * @property memoryDialog 记忆查看对话框数据（null = 不显示）
+ * @property exportRequest /export 计数器（每次 +1 触发 UI 发起 SAF CreateDocument；
+ *   不用 boolean：同一轮里再敲一次 /export 也要再弹一次）
  */
 data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
@@ -26,7 +28,8 @@ data class ChatUiState(
     val inputText: String = "",
     val updateNotice: UpdateNoticeUi? = null,
     val notice: String? = null,
-    val memoryDialog: MemoryDialogUi? = null
+    val memoryDialog: MemoryDialogUi? = null,
+    val exportRequest: Int = 0
 )
 
 /** UI 层展示的更新提示。 */
