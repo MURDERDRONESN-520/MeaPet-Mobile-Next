@@ -320,6 +320,18 @@ class Live2dDelegate private constructor() {
         return dist < 30f && duration < 400L
     }
 
+    /**
+     * 长按：位移同轻触档、时长到轻触上限即算。慢速按住不移动的手势正落在这个档里，
+     * 拖拽（位移超 30px）无论多久都不会被算进来。
+     */
+    private fun isLongPress(x: Float, y: Float): Boolean {
+        val dx = x - touchDownX
+        val dy = y - touchDownY
+        val dist = kotlin.math.sqrt((dx * dx + dy * dy).toDouble()).toFloat()
+        val duration = System.currentTimeMillis() - touchDownTime
+        return dist < 30f && duration >= 400L
+    }
+
     // ── 触摸分区定义 ──
 
     /**
@@ -431,10 +443,17 @@ class Live2dDelegate private constructor() {
         Live2dManager.getInstance().onDrag(0.0f, 0.0f)
 
         // 检测轻触 → 分区反馈（仅在聊天页启用，防止设置页穿透）
-        if (zoneTouchEnabled && isTap(x, y) && isInsideModel(x, y)) {
-            // 单击取诗优先于分区语音：handler 返回 true = 本次轻触已被取诗流程认领
-            if (clickPoetryTapHandler?.invoke(x, y) == true) return
-            triggerZoneFeedback(x, y)
+        if (zoneTouchEnabled && isInsideModel(x, y)) {
+            // 长按 → 进调位态（先于轻触判定：同一发触摸两者互斥，长按不该再出分区语音）
+            if (isLongPress(x, y)) {
+                Live2dManager.emitAdjustRequest()
+                return
+            }
+            if (isTap(x, y)) {
+                // 单击取诗优先于分区语音：handler 返回 true = 本次轻触已被取诗流程认领
+                if (clickPoetryTapHandler?.invoke(x, y) == true) return
+                triggerZoneFeedback(x, y)
+            }
         }
     }
 }
