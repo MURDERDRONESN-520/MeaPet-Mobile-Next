@@ -317,6 +317,9 @@ private enum class DisplayTier { TIER1, TIER2, TIER3 }
 /** 档2「最近一组」= 最后两条（人裁④）；超出白区的部分由 clipToBounds 裁掉。 */
 private const val TIER2_RECENT_COUNT = 2
 
+/** 档2 白区高度比例：原定 1/4，人裁 2026-11-07 加到 1/3（≈多一行气泡的高度）。 */
+private const val TIER2_HEIGHT_FRACTION = 1f / 3f
+
 /** 白区上沿之外的渐变带高（人裁 2026-11-07：白区本体纯色，过渡只在这带里）。 */
 private val TRANSITION_BAND_HEIGHT = 64.dp
 
@@ -435,10 +438,10 @@ private fun ChatPage(
     ) {
         val screenHeight = maxHeight
 
-        // 白区高度比例：档3=全屏，其余=1/4。档1 也保持 1/4（只是 alpha=0），
+        // 白区高度比例：档3=全屏，其余=TIER2_HEIGHT_FRACTION。档1 也保持该值（只是 alpha=0），
         // 这样档1↔档2 是纯淡入淡出；档2↔档3 才是高度伸缩。
         val heightFraction by animateFloatAsState(
-            targetValue = if (effectiveTier == DisplayTier.TIER3) 1f else 0.25f,
+            targetValue = if (effectiveTier == DisplayTier.TIER3) 1f else TIER2_HEIGHT_FRACTION,
             animationSpec = tween(durationMillis = 300),
             label = "whiteAreaHeight"
         )
