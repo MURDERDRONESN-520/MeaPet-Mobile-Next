@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.CoroutineScope
@@ -103,6 +104,8 @@ class SettingsManager(
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
     private val KEY_PET_OFFSET_Y = floatPreferencesKey(SettingsKeys.PET_OFFSET_Y)
     private val KEY_PET_SCALE = floatPreferencesKey(SettingsKeys.PET_SCALE)
+    private val KEY_WIDGETS = stringPreferencesKey(SettingsKeys.WIDGETS)
+    private val KEY_FIRST_CHAT_DATE = longPreferencesKey(SettingsKeys.FIRST_CHAT_DATE)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
@@ -304,6 +307,18 @@ class SettingsManager(
         com.meapet.mobile.live2d.PetPlacement.clampScale(
             prefs[KEY_PET_SCALE] ?: SettingsKeys.Defaults.PET_SCALE
         )
+    }
+
+    /** 内嵌小组件摆位表。坏串/未知 id 的消毒口径见 `widget.WidgetJson.decode`。 */
+    val widgetsFlow: Flow<List<com.meapet.mobile.widget.WidgetPlacement>> = dataStore.data.map { prefs ->
+        com.meapet.mobile.widget.WidgetJson.decode(
+            prefs[KEY_WIDGETS] ?: SettingsKeys.Defaults.WIDGETS
+        )
+    }
+
+    /** 首日时间戳（epoch 毫秒；0 = 还没落）。相处组件的唯一数据源。 */
+    val firstChatDateFlow: Flow<Long> = dataStore.data.map { prefs ->
+        prefs[KEY_FIRST_CHAT_DATE] ?: SettingsKeys.Defaults.FIRST_CHAT_DATE
     }
 
     val wallpaperBlurFlow: Flow<Double> = dataStore.data.map { prefs ->
@@ -806,6 +821,26 @@ class SettingsManager(
     suspend fun setPetScale(scale: Float) {
         val clamped = com.meapet.mobile.live2d.PetPlacement.clampScale(scale)
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_SCALE] = clamped }
+    }
+
+    /** 组件摆位表整表写。写前消毒（同读盘口径），表短、整存整取比逐键诚实。 */
+    suspend fun setWidgets(list: List<com.meapet.mobile.widget.WidgetPlacement>) {
+        val clean = com.meapet.mobile.widget.WidgetCatalog.sanitize(list)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WIDGETS] = com.meapet.mobile.widget.WidgetJson.encode(clean) }
+    }
+
+    /**
+     * 首日只落一次：已有值（>0）时**一个字都不写**。
+     *
+     * 这不是幂等 convenience——是语义本身：/clear、恢复备份都不该把「从认识到现在」拨回今天。
+     * 用 update 而不是先读后写，是为了让并发首条消息的两个写者里只有一个真正落值。
+     */
+    suspend fun ensureFirstChatDate(ts: Long) {
+        if (ts <= 0L) return
+        cachedPrefs = dataStore.edit { prefs ->
+            val current = prefs[KEY_FIRST_CHAT_DATE] ?: 0L
+            if (current <= 0L) prefs[KEY_FIRST_CHAT_DATE] = ts
+        }
     }
 
     suspend fun setWallpaperBlur(blur: Double) {

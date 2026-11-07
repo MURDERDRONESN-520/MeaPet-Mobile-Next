@@ -393,6 +393,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val isScreenTrigger = ScreenKeywordTrigger.isTrigger(content)
 
         val userMessage = ChatMessage(role = ChatRole.user, content = content)
+
+        // 首日只落一次（人 2026-11-08 裁「持久化首日，/clear 不重置」）：
+        // 挂在真实用户消息入历史处——斜杠命令不是对话，不配定第一天。
+        viewModelScope.launch {
+            container.settingsManager.ensureFirstChatDate(System.currentTimeMillis())
+        }
         _state.update {
             it.copy(
                 messages = it.messages + userMessage,

@@ -107,6 +107,19 @@ object SettingsKeys {
     const val PET_SCALE = "pet_scale"
 
     /**
+     * 主界面内嵌小组件的摆位表（JSON 列表，形状见 `widget.WidgetPlacement`）。
+     * 默认 "[]" = 出厂无组件；读盘坏串回空表（消毒口径见 `widget.WidgetJson`）。
+     */
+    const val WIDGETS = "widgets"
+
+    /**
+     * 首日时间戳（epoch 毫秒；0 = 未落）。**只写一次、幂等**——
+     * /clear 与导出恢复都不重置它（人 2026-11-08 裁「持久化首日，清空不重置」），
+     * 语义是「从认识到现在」，不是「当前会话存在多久」。
+     */
+    const val FIRST_CHAT_DATE = "first_chat_date"
+
+    /**
      * 更新检查的 releases API 完整地址（用户 2026-11-04 裁「更新检查让用户自己填」）。
      *
      * **空 = 不检查**。出厂不再指向任何人的仓库——上一版硬编码指向上游作者，
@@ -283,6 +296,8 @@ object SettingsKeys {
         const val PET_OFFSET_X = 0f
         const val PET_OFFSET_Y = 0f
         const val PET_SCALE = 1f
+        const val WIDGETS = "[]"
+        const val FIRST_CHAT_DATE = 0L
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false
