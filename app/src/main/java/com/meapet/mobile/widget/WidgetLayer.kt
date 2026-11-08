@@ -345,16 +345,23 @@ private fun DialClockContent(showDate: Boolean, showTogether: Boolean, firstChat
     }
 }
 
-/** 月/日正方形框装饰字位（人裁：月日都用正方形框）。 */
+/** 月/日正方形框装饰字位（人裁：月日都用正方形框）。方框 18dp 容下 9sp 文本（行高显式 12sp）——
+ *  与日历表同病同修：size 强约束小于文本行高的盒会裁字下缘（人测 2026-11-09）。 */
 @Composable
 private fun SquareDateCell(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(16.dp)
+            .size(18.dp)
             .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(3.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, fontSize = 9.sp, maxLines = 1, textAlign = TextAlign.Center)
+        Text(
+            text = text,
+            fontSize = 9.sp,
+            lineHeight = 12.sp,
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
