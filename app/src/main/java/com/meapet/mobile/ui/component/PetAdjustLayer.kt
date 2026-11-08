@@ -79,6 +79,8 @@ fun PetAdjustLayer(
     heldWidgetId: String?,
     widgets: List<WidgetPlacement>,
     firstChatDate: Long,
+    regionLabel: String? = null,
+    weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
     onArm: () -> Unit,
     onHoldWidget: (String) -> Unit,
     onAddWidget: (id: String, x: Float, y: Float) -> Unit,
@@ -364,7 +366,13 @@ fun PetAdjustLayer(
                                             }
                                         },
                                 ) {
-                                    WidgetContent(e.id, firstChatDate, held = false)
+                                    WidgetContent(
+                                        e.id,
+                                        firstChatDate,
+                                        held = false,
+                                        regionLabel = regionLabel,
+                                        weather = weather,
+                                    )
                                 }
                             }
                         }

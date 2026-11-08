@@ -52,6 +52,8 @@ fun WidgetLayer(
     modifier: Modifier = Modifier,
     showFrames: Boolean = false,
     heldId: String? = null,
+    regionLabel: String? = null,
+    weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
 ) {
     if (placements.isEmpty()) return
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -75,7 +77,13 @@ fun WidgetLayer(
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     }
             ) {
-                WidgetContent(p.id, firstChatDate, held = showFrames && heldId == p.id)
+                WidgetContent(
+                    p.id,
+                    firstChatDate,
+                    held = showFrames && heldId == p.id,
+                    regionLabel = regionLabel,
+                    weather = weather,
+                )
             }
         }
     }
@@ -83,7 +91,13 @@ fun WidgetLayer(
 
 /** 组件形态唯一真值：画布与抽屉共用（人 2026-11-08 裁：抽屉里原形态展示，全程形态不变）。 */
 @Composable
-fun WidgetContent(id: String, firstChatDate: Long, held: Boolean) {
+fun WidgetContent(
+    id: String,
+    firstChatDate: Long,
+    held: Boolean,
+    regionLabel: String? = null,
+    weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
+) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
@@ -108,6 +122,8 @@ fun WidgetContent(id: String, firstChatDate: Long, held: Boolean) {
         when (id) {
             WidgetCatalog.CLOCK -> ClockContent()
             WidgetCatalog.TOGETHER -> TogetherContent(firstChatDate)
+            WidgetCatalog.LOCATION -> LocationContent(regionLabel)
+            WidgetCatalog.WEATHER -> WeatherContent(weather)
         }
     }
 }
@@ -139,6 +155,43 @@ private fun TogetherContent(firstChatDate: Long) {
             .fillMaxSize(),
     )
 }
+
+/** 未设置地区只显示占位符——不乱猜个「北京」装样子（人 2026-11-08 裁：未设置=占位）。 */
+@Composable
+private fun LocationContent(regionLabel: String?) {
+    Text(
+        text = regionLabel?.takeIf { it.isNotBlank() } ?: "地点 —",
+        fontSize = 16.sp,
+        maxLines = 1,
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .fillMaxSize(),
+    )
+}
+
+/** 天气：温度 + 现象一行；未设地区/没有读数占位，不拿别处天气装样子。 */
+@Composable
+private fun WeatherContent(snapshot: com.meapet.mobile.weather.WeatherSnapshot?) {
+    val snapshot = snapshot?.takeIf { it.query.isNotBlank() }
+    val stale = remember(snapshot) {
+        snapshot == null || (snapshot.reading != null &&
+            System.currentTimeMillis() - snapshot.fetchedAtMillis > WEATHER_STALE_MILLIS)
+    }
+    Text(
+        text = when {
+            snapshot == null -> "天气 —"
+            stale -> "天气 …"
+            else -> "${snapshot.reading!!.tempC}° ${snapshot.reading!!.condition}"
+        },
+        fontSize = 16.sp,
+        maxLines = 1,
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .fillMaxSize(),
+    )
+}
+
+private const val WEATHER_STALE_MILLIS = 30L * 60_000L
 
 /**
  * 分钟一跳的 HH:mm。

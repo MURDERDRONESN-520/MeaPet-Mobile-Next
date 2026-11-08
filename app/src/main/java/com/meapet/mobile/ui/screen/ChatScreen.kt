@@ -353,6 +353,30 @@ private fun ChatPage(
 
     // /export：exportRequest 计数器自增时拉起 SAF「创建文档」，用户选完落点把 uri 送回 VM 写文件
     val context = LocalContext.current
+
+    // ── 组件数据线：地点名 + 天气读数 ──
+    // 仓库是进程级单例挂 AppContainer；这里只负责把「地区真值变更」与「TTL 过期」喂给它。
+    val appContainer = remember { (context.applicationContext as MeaPetApplication).container }
+    val weatherRepo = remember { appContainer.weatherRepository }
+    val weatherState by weatherRepo.state.collectAsState()
+    val regionTable = remember { com.meapet.mobile.region.DivisionTable.load(context) }
+    // 地区真值变更 → 换查询串/名并立即重取（repo 内部地区未变时无感重装）。
+    LaunchedEffect(petSettings.regionCode) {
+        weatherRepo.updateQuery(
+            regionTable.weatherQuery(petSettings.regionCode) ?: "",
+            regionTable.labelOf(petSettings.regionCode) ?: "",
+        )
+    }
+    // TTL 30 分钟一跳：每分钟醒一次检查，过期才 refresh（failure 保留旧值，显示层挡陈）。
+    LaunchedEffect(petSettings.regionCode) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            if (weatherRepo.isStale(weatherState, System.currentTimeMillis())) {
+                weatherRepo.refresh()
+            }
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: android.net.Uri? ->
@@ -485,6 +509,8 @@ private fun ChatPage(
                 firstChatDate = petSettings.firstChatDate,
                 showFrames = petAdjusting,
                 heldId = petSettings.heldWidgetId,
+                regionLabel = weatherState.regionLabel.takeIf { it.isNotBlank() },
+                weather = weatherState,
                 modifier = Modifier.align(Alignment.TopStart).fillMaxSize()
             )
         }
@@ -651,6 +677,8 @@ private fun ChatPage(
                 heldWidgetId = petSettings.heldWidgetId,
                 widgets = petSettings.widgets,
                 firstChatDate = petSettings.firstChatDate,
+                regionLabel = weatherState.regionLabel.takeIf { it.isNotBlank() },
+                weather = weatherState,
                 onArm = { settingsViewModel.armPetAdjust() },
                 onHoldWidget = { settingsViewModel.holdWidget(it) },
                 onAddWidget = { id, x, y -> settingsViewModel.addWidget(id, x, y) },

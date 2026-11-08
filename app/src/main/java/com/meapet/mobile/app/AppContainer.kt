@@ -144,6 +144,23 @@ class AppContainer(
     }
 
     /**
+     * 天气仓库（对齐点击取诗的短档引擎）：wttr.in 读数 30 分钟 TTL、失败保留旧值。
+     * 单例挂容器——主界面 WidgetLayer、显示层都从这拿同一份快照，不另建。
+     */
+    val weatherRepository: com.meapet.mobile.weather.WeatherRepository by lazy {
+        com.meapet.mobile.weather.WeatherRepository(
+            client = com.meapet.mobile.weather.WeatherClient(
+                KtorHttpClientEngine(
+                    connectTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS,
+                    requestTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS,
+                    socketTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS
+                )
+            ),
+            scope = applicationScope,
+        )
+    }
+
+    /**
      * 检索线命中后的一次性 LLM 总结（人工裁决 2026-10-18：「像 PC 一样过下 LLM
      * 总结成不超过 60 的一句」）。复用 [apiClient]（300s 长档引擎）——总结本就是
      * 一次对话请求，与 3s 短档的取文 client 各走各的；超时由 Summarizer 自封。
