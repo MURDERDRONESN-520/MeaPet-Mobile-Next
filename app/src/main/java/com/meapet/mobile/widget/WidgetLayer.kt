@@ -174,8 +174,8 @@ private fun LocationContent(regionLabel: String?) {
 private fun WeatherContent(snapshot: com.meapet.mobile.weather.WeatherSnapshot?) {
     val snapshot = snapshot?.takeIf { it.query.isNotBlank() }
     val stale = remember(snapshot) {
-        snapshot == null || (snapshot.reading != null &&
-            System.currentTimeMillis() - snapshot.fetchedAtMillis > WEATHER_STALE_MILLIS)
+        snapshot?.reading == null ||
+            System.currentTimeMillis() - snapshot.fetchedAtMillis > WEATHER_STALE_MILLIS
     }
     Text(
         text = when {
