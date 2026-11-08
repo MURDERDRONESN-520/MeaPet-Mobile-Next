@@ -3,6 +3,9 @@ package com.meapet.mobile.widget
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -12,6 +15,11 @@ import java.time.temporal.ChronoUnit
  * x/y 是**屏幕比例的绝对中心**（0..1），不是偏移——组件没有"默认位"可参照，
  * 存中心比存增量诚实；量纲与 [com.meapet.mobile.live2d.PetPlacement] 同源：
  * 换分辨率与换机之后同一个值仍成立。scale 是基础尺寸的倍数。
+ *
+ * style 是**变体样式**（人裁 2026-11-09：同类目可摆多个不同样式，同 (id,style) 唯一）。
+ * 空串 [WidgetCatalog.STYLE_UNSPECIFIED] 只是旧 JSON 解码瞬间的哨兵——表进内存前必经
+ * [WidgetCatalog.sanitize] 归成真实样式，所以 [key] 永远建立在已解析样式上。
+ * id 与 style 的词表都禁含 `:`（key 的分隔符），新增条目时守住这条。
  */
 @Serializable
 data class WidgetPlacement(
@@ -19,31 +27,90 @@ data class WidgetPlacement(
     val x: Float,
     val y: Float,
     val scale: Float,
-)
+    val style: String = WidgetCatalog.STYLE_UNSPECIFIED,
+) {
+    /** 实例唯一键：命中/持有/去重全走它，不再走裸 id。 */
+    val key: String get() = "$id:$style"
+}
 
 /**
- * 组件目录：id → 名字与基础尺寸（dp）。
+ * 组件目录：类目 → 变体两级（人裁 2026-11-09「小组件变体与小组件抽屉改革」）。
  *
- * 第一批只放时钟与相处时间（人 2026-11-08 定，目的是验证抽屉结构与多组件摆位）；
- * 天气等后续只加条目，不动摆位与持久化的任何机制。
- * 基础尺寸是**摆位包围盒的尺子**——调位界面长按命中就按它乘 scale 现算，不查布局。
+ * 基础尺寸是**摆位包围盒的尺子**——调位界面长按命中就按它乘 scale 现算，不查布局；
+ * 同一份公式喂绘制（WidgetLayer）与命中（hitWidget），谁也不许另算一次。
  */
 object WidgetCatalog {
     const val CLOCK = "clock"
-    const val TOGETHER = "together"
+    const val TOGETHER = "together" // 仅旧表迁移输入；迁移后并入 CLOCK 的 STYLE_TOGETHER 样式
     const val LOCATION = "location"
     const val WEATHER = "weather"
+    const val CALENDAR = "calendar"
+    const val GAMES = "games"
 
-    data class Entry(val id: String, val label: String, val baseWidthDp: Float, val baseHeightDp: Float)
+    /** 旧 JSON 缺 style 字段的哨兵值——sanitize 后不会再出现。 */
+    const val STYLE_UNSPECIFIED = ""
 
-    val ENTRIES = listOf(
-        Entry(CLOCK, "时钟", 96f, 44f),
-        Entry(TOGETHER, "相处时间", 120f, 44f),
-        Entry(LOCATION, "地点", 120f, 40f),
-        Entry(WEATHER, "天气", 120f, 40f),
+    const val STYLE_DIGITAL = "digital"
+    const val STYLE_DIGITAL_REGION_WEATHER = "digital_region_weather"
+    const val STYLE_DIGITAL_TOGETHER = "digital_together"
+    const val STYLE_TOGETHER = "together"
+    const val STYLE_DIAL = "dial"
+    const val STYLE_DIAL_DATE = "dial_date"
+    const val STYLE_DIAL_TOGETHER = "dial_together"
+    const val STYLE_DATE_TEXT = "date_text"
+    const val STYLE_MONTH_GRID = "month_grid"
+    const val STYLE_DEFAULT = "default"
+
+    data class Variant(
+        val id: String,
+        val style: String,
+        val label: String,
+        val baseWidthDp: Float,
+        val baseHeightDp: Float,
+    ) {
+        val key: String get() = "$id:$style"
+    }
+
+    data class Category(val id: String, val label: String, val defaultStyle: String, val variants: List<Variant>)
+
+    /** 行序即货架序（人裁：时钟/日历/天气/小游戏/地点）；games 在 mini-games 落地前是空类目。 */
+    val CATEGORIES = listOf(
+        Category(
+            CLOCK, "时钟", STYLE_DIGITAL, listOf(
+                Variant(CLOCK, STYLE_DIGITAL, "数字时钟", 96f, 44f),
+                Variant(CLOCK, STYLE_DIGITAL_REGION_WEATHER, "时钟·地区天气", 140f, 60f),
+                Variant(CLOCK, STYLE_DIGITAL_TOGETHER, "时钟·相处时间", 120f, 60f),
+                Variant(CLOCK, STYLE_TOGETHER, "相处时间", 120f, 44f),
+                Variant(CLOCK, STYLE_DIAL, "表盘时钟", 88f, 88f),
+                Variant(CLOCK, STYLE_DIAL_DATE, "表盘·日期", 88f, 88f),
+                Variant(CLOCK, STYLE_DIAL_TOGETHER, "表盘·相处时间", 88f, 88f),
+            )
+        ),
+        Category(
+            CALENDAR, "日历", STYLE_DATE_TEXT, listOf(
+                Variant(CALENDAR, STYLE_DATE_TEXT, "今日日期", 110f, 44f),
+                Variant(CALENDAR, STYLE_MONTH_GRID, "当月日历", 150f, 130f),
+            )
+        ),
+        Category(WEATHER, "天气", STYLE_DEFAULT, listOf(Variant(WEATHER, STYLE_DEFAULT, "天气", 120f, 40f))),
+        Category(GAMES, "小游戏", STYLE_DEFAULT, emptyList()),
+        Category(LOCATION, "地点", STYLE_DEFAULT, listOf(Variant(LOCATION, STYLE_DEFAULT, "地点", 120f, 40f))),
     )
 
-    fun byId(id: String): Entry? = ENTRIES.firstOrNull { it.id == id }
+    val VARIANTS: List<Variant> = CATEGORIES.flatMap { it.variants }
+
+    fun category(id: String): Category? = CATEGORIES.firstOrNull { it.id == id }
+
+    fun variant(id: String, style: String): Variant? =
+        category(id)?.variants?.firstOrNull { it.style == style }
+
+    fun variantByKey(key: String): Variant? = VARIANTS.firstOrNull { it.key == key }
+
+    fun defaultStyleOf(id: String): String? = category(id)?.defaultStyle
+
+    /** unspecified 或未知样式 → 类目默认；类目不存在 → 原样返回（由 sanitize 丢弃）。 */
+    fun resolveStyle(id: String, style: String): String =
+        if (variant(id, style) != null) style else defaultStyleOf(id) ?: style
 
     /** 位置轨：中心必须在屏内。脏值（读盘、备份恢复）一律夹回来。 */
     fun clampPos(v: Float): Float = v.coerceIn(0f, 1f)
@@ -54,15 +121,34 @@ object WidgetCatalog {
     fun clampScale(v: Float): Float = v.coerceIn(MIN_SCALE, MAX_SCALE)
 
     /**
-     * 读盘后的整表消毒：未知 id 丢弃、重复 id 留第一个、坐标与缩放夹轨。
+     * 旧表迁移：裸 id `together` 归入时钟的相处样式；缺 style 的补类目默认。
+     * **幂等**——迁移一次后的表再迁一次逐字段不变（setWidgets 每次写都过 sanitize，
+     * 不幂等会把好表越写越坏）。
+     */
+    fun migrate(list: List<WidgetPlacement>): List<WidgetPlacement> = list.map { p ->
+        when {
+            p.id == TOGETHER -> p.copy(id = CLOCK, style = STYLE_TOGETHER)
+            p.style == STYLE_UNSPECIFIED -> p.copy(style = defaultStyleOf(p.id) ?: STYLE_UNSPECIFIED)
+            else -> p
+        }
+    }
+
+    /**
+     * 读盘后的整表消毒：先迁移旧表，再未知类目丢弃、样式归位、同 (id,style) 留第一个、坐标与缩放夹轨。
      *
-     * 目录是会长的，旧表里出现不认识 id 的唯一诚实处置是忽略——
-     * 保留它只会让渲染层多一个必须记得处理的分支。
+     * 目录是会长的，旧表里出现不认识 id 的唯一诚实处置是忽略——保留它只会让渲染层
+     * 多一个必须记得处理的分支。同类不同样式**不互斥**（人裁 2026-11-09），同一样式才去重。
      */
     fun sanitize(list: List<WidgetPlacement>): List<WidgetPlacement> =
-        list.filter { byId(it.id) != null }
-            .distinctBy { it.id }
-            .map { it.copy(x = clampPos(it.x), y = clampPos(it.y), scale = clampScale(it.scale)) }
+        migrate(list)
+            .filter { category(it.id) != null }
+            .map {
+                it.copy(
+                    style = resolveStyle(it.id, it.style),
+                    x = clampPos(it.x), y = clampPos(it.y), scale = clampScale(it.scale),
+                )
+            }
+            .distinctBy { it.id to it.style }
 }
 
 /**
@@ -79,6 +165,7 @@ object WidgetJson {
 
     fun decode(text: String): List<WidgetPlacement> =
         try {
+            // sanitize 自带 migrate：读盘与写盘两条路都是「迁移+消毒」后的定点
             WidgetCatalog.sanitize(json.decodeFromString(text))
         } catch (_: Exception) {
             emptyList()
@@ -86,7 +173,7 @@ object WidgetJson {
 }
 
 /**
- * 像素包围盒：中心 (x·screenW, y·screenH)，尺寸 = 基础 dp × density × scale。
+ * 像素包围盒：中心 (x·screenW, y·screenH)，尺寸 = 变体基础 dp × density × scale。
  *
  * 这是命中与绘制的**同一份公式**——WidgetLayer 的 offset/size/graphicsLayer 与
  * 调位界面的长按命中都从它出发，谁也不许另算一次（步一 T 字浮层的教训）。
@@ -95,16 +182,16 @@ data class WidgetBounds(val left: Float, val top: Float, val right: Float, val b
     fun contains(x: Float, y: Float): Boolean = x >= left && x <= right && y >= top && y <= bottom
 }
 
-fun WidgetPlacement.boundsPx(entry: WidgetCatalog.Entry, screenW: Float, screenH: Float, densityPxPerDp: Float): WidgetBounds {
-    val bw = entry.baseWidthDp * densityPxPerDp * scale
-    val bh = entry.baseHeightDp * densityPxPerDp * scale
+fun WidgetPlacement.boundsPx(variant: WidgetCatalog.Variant, screenW: Float, screenH: Float, densityPxPerDp: Float): WidgetBounds {
+    val bw = variant.baseWidthDp * densityPxPerDp * scale
+    val bh = variant.baseHeightDp * densityPxPerDp * scale
     val cx = x * screenW
     val cy = y * screenH
     return WidgetBounds(cx - bw / 2f, cy - bh / 2f, cx + bw / 2f, cy + bh / 2f)
 }
 
 /**
- * 长按落在哪个组件上：后添加的（画在上层）先命中。
+ * 长按落在哪个组件上：后添加的（画在上层）先命中；返回**实例键** "id:style"。
  * 没命中任何组件返回 null——调用方再拿 [com.meapet.mobile.live2d.Live2dDelegate.hitRect] 判 Live2D。
  */
 fun hitWidget(
@@ -116,8 +203,8 @@ fun hitWidget(
     densityPxPerDp: Float,
 ): String? {
     for (p in widgets.asReversed()) {
-        val entry = WidgetCatalog.byId(p.id) ?: continue
-        if (p.boundsPx(entry, screenW, screenH, densityPxPerDp).contains(x, y)) return p.id
+        val v = WidgetCatalog.variant(p.id, p.style) ?: continue
+        if (p.boundsPx(v, screenW, screenH, densityPxPerDp).contains(x, y)) return p.key
     }
     return null
 }
@@ -135,3 +222,46 @@ fun togetherDays(firstTsMillis: Long?, nowMillis: Long): Int? {
     val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
     return ChronoUnit.DAYS.between(firstDay, today).toInt() + 1
 }
+
+/**
+ * 表盘指针角（度，12 点方向为 0，顺时针）：时针按分钟连续走（6:30=195°），分针整分位。
+ * 纯函数——渲染层每分取一次 [java.time.LocalTime.now] 换算。
+ */
+fun dialHandAngles(t: LocalTime): Pair<Float, Float> {
+    val hourDeg = (t.hour % 12) * 30f + t.minute * 0.5f
+    val minuteDeg = t.minute * 6f
+    return hourDeg to minuteDeg
+}
+
+/**
+ * 当月网格：周一起始（人裁 2026-11-09），首行前置 null 补位、末行后置 null 补满 7 格。
+ * today 只作数据随行（渲染层据此高亮），不从这里读时钟。
+ */
+fun monthGrid(month: YearMonth, today: LocalDate): List<List<LocalDate?>> {
+    val first = month.atDay(1)
+    val leading = first.dayOfWeek.value - 1 // 周一起始（人裁 2026-11-09）：周一=1 → 0 空格；周日=7 → 6 空格
+    val cells = ArrayList<LocalDate?>(42)
+    repeat(leading) { cells.add(null) }
+    for (d in 1..month.lengthOfMonth()) cells.add(month.atDay(d))
+    while (cells.size % 7 != 0) cells.add(null)
+    val rows = cells.chunked(7)
+    // today 落在别的月份时不产生幽灵行；落在本月时保证它所在行存在（chunked 已覆盖）
+    return rows
+}
+
+/** 货架行：类目 + 该类目未摆上的变体；空行（含 games 未落地期）整行不出现。 */
+data class ShelfRow(val category: WidgetCatalog.Category, val items: List<WidgetCatalog.Variant>)
+
+fun shelfRows(placed: List<WidgetPlacement>): List<ShelfRow> =
+    WidgetCatalog.CATEGORIES
+        .map { cat -> cat to cat.variants.filter { v -> placed.none { it.key == v.key } } }
+        .filter { it.second.isNotEmpty() }
+        .map { ShelfRow(it.first, it.second) }
+
+/**
+ * 抽屉预览缩放：只按高度收进槽位（宽在横滚行里免费），超过槽高缩、不足不放大。
+ * 命中盒用 `base × s` 的真实尺寸——**不许**把 graphicsLayer 放到 pointerInput 与 size 之间，
+ * 否则 boundsInRoot 与拿起落点公式（PetAdjustLayer）各算一次中心（步一教训的镜像）。
+ */
+fun previewScaleFor(variant: WidgetCatalog.Variant, slotDp: Float): Float =
+    (slotDp / variant.baseHeightDp).coerceAtMost(1f)

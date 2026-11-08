@@ -512,7 +512,7 @@ private fun ChatPage(
                 placements = petSettings.widgets,
                 firstChatDate = petSettings.firstChatDate,
                 showFrames = petAdjusting,
-                heldId = petSettings.heldWidgetId,
+                heldKey = petSettings.heldWidgetKey,
                 regionLabel = weatherState.regionLabel.takeIf { it.isNotBlank() },
                 weather = weatherState,
                 modifier = Modifier.align(Alignment.TopStart).fillMaxSize()
@@ -678,7 +678,7 @@ private fun ChatPage(
             BackHandler { settingsViewModel.pressPetAdjustFork() }
             PetAdjustLayer(
                 armed = petAdjustArmed,
-                heldWidgetId = petSettings.heldWidgetId,
+                heldWidgetKey = petSettings.heldWidgetKey,
                 widgets = petSettings.widgets,
                 firstChatDate = petSettings.firstChatDate,
                 regionLabel = weatherState.regionLabel.takeIf { it.isNotBlank() },

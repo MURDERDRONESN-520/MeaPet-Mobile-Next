@@ -1,11 +1,20 @@
 package com.meapet.mobile.widget
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
@@ -26,20 +36,24 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * 主界面内嵌小组件的渲染层。
  *
  * **坐标空间**：与 [com.meapet.mobile.live2d.PetPlacement] 同族——存屏幕比例，
  * 画的时候现乘。这层铺满整屏、自己不做布局协商，每个组件按 (x,y) 中心绝对定位；
- * 调位界面里的命中包围盒用同一份公式（中心 × 基础尺寸 × scale）现算，
+ * 调位界面里的命中包围盒用同一份公式（中心 × 变体基础尺寸 × scale）现算，
  * 不向布局系统要坐标——那会成为第二个真值。
  *
  * **层级**：调用方把它放在白区层**之前**（z 序在下），档2 的白区与渐变
@@ -51,7 +65,7 @@ fun WidgetLayer(
     firstChatDate: Long,
     modifier: Modifier = Modifier,
     showFrames: Boolean = false,
-    heldId: String? = null,
+    heldKey: String? = null,
     regionLabel: String? = null,
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
 ) {
@@ -61,16 +75,16 @@ fun WidgetLayer(
         val screenH = constraints.maxHeight.toFloat()
         val density = LocalDensity.current
         for (p in placements) {
-            val entry = WidgetCatalog.byId(p.id) ?: continue
-            val baseW = with(density) { entry.baseWidthDp.dp.roundToPx() }
-            val baseH = with(density) { entry.baseHeightDp.dp.roundToPx() }
+            val variant = WidgetCatalog.variant(p.id, p.style) ?: continue
+            val baseW = with(density) { variant.baseWidthDp.dp.roundToPx() }
+            val baseH = with(density) { variant.baseHeightDp.dp.roundToPx() }
             val cx = (p.x * screenW).toInt()
             val cy = (p.y * screenH).toInt()
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset { IntOffset(cx - baseW / 2, cy - baseH / 2) }
-                    .size(width = entry.baseWidthDp.dp, height = entry.baseHeightDp.dp)
+                    .size(width = variant.baseWidthDp.dp, height = variant.baseHeightDp.dp)
                     .graphicsLayer {
                         scaleX = p.scale
                         scaleY = p.scale
@@ -79,8 +93,9 @@ fun WidgetLayer(
             ) {
                 WidgetContent(
                     p.id,
+                    p.style,
                     firstChatDate,
-                    held = showFrames && heldId == p.id,
+                    held = showFrames && heldKey == p.key,
                     regionLabel = regionLabel,
                     weather = weather,
                 )
@@ -93,6 +108,7 @@ fun WidgetLayer(
 @Composable
 fun WidgetContent(
     id: String,
+    style: String,
     firstChatDate: Long,
     held: Boolean,
     regionLabel: String? = null,
@@ -119,9 +135,25 @@ fun WidgetContent(
             Modifier
         },
     ) {
+        val resolved = WidgetCatalog.resolveStyle(id, style)
         when (id) {
-            WidgetCatalog.CLOCK -> ClockContent()
-            WidgetCatalog.TOGETHER -> TogetherContent(firstChatDate)
+            WidgetCatalog.CLOCK -> when (resolved) {
+                WidgetCatalog.STYLE_DIGITAL -> ClockContent()
+                WidgetCatalog.STYLE_DIGITAL_REGION_WEATHER -> TwoLineClock(
+                    bottom = { RegionWeatherLine(regionLabel, weather) },
+                )
+                WidgetCatalog.STYLE_DIGITAL_TOGETHER -> TwoLineClock(
+                    bottom = { TogetherLine(firstChatDate) },
+                )
+                WidgetCatalog.STYLE_TOGETHER -> TogetherContent(firstChatDate)
+                WidgetCatalog.STYLE_DIAL -> DialClockContent(showDate = false, showTogether = false)
+                WidgetCatalog.STYLE_DIAL_DATE -> DialClockContent(showDate = true, showTogether = false)
+                WidgetCatalog.STYLE_DIAL_TOGETHER -> DialClockContent(showDate = false, showTogether = true, firstChatDate = firstChatDate)
+            }
+            WidgetCatalog.CALENDAR -> when (resolved) {
+                WidgetCatalog.STYLE_MONTH_GRID -> CalendarGridContent()
+                else -> CalendarDateTextContent()
+            }
             WidgetCatalog.LOCATION -> LocationContent(regionLabel)
             WidgetCatalog.WEATHER -> WeatherContent(weather)
         }
@@ -131,10 +163,27 @@ fun WidgetContent(
 /** 与 TapZoneOverlayView 命中框同色——"所见即命中"在组件上的延伸。 */
 private val HeldOutlineColor = Color(0xCCFF3D00)
 
+/** 分钟一跳的当前时间：数字时钟文本与表盘指针共用这一个心跳。 */
+@Composable
+private fun rememberNowMinute(): LocalTime {
+    var now by remember { mutableStateOf(LocalTime.now(ZoneId.systemDefault())) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            // 睡到下一个整分边界再刷（+1ms 防 now % 60000 == 0 时 delay(0) 空转）——
+            // 组件显示精度就是分钟，多醒的每一次都是白耗电
+            delay(60_000L - System.currentTimeMillis() % 60_000L + 1)
+            now = LocalTime.now(ZoneId.systemDefault())
+        }
+    }
+    return now
+}
+
+private val minuteFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
 @Composable
 private fun ClockContent() {
     Text(
-        text = rememberMinuteText(),
+        text = rememberNowMinute().format(minuteFormatter),
         fontSize = 20.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
@@ -143,16 +192,64 @@ private fun ClockContent() {
     )
 }
 
+/** 两行组合变体（人裁 2026-11-09）：上=时钟，下=指定行。 */
+@Composable
+private fun TwoLineClock(bottom: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .fillMaxSize(),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Text(
+            text = rememberNowMinute().format(minuteFormatter),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        bottom()
+    }
+}
+
+private const val TOGETHER_PLACEHOLDER = "相处 —"
+
+/** 相处一行：未落首日=占位不谎称（口径见 WidgetModel）。 */
+@Composable
+private fun TogetherLine(firstChatDate: Long, fontSize: Int = 12) {
+    Text(
+        text = togetherDays(firstChatDate.takeIf { it > 0L }, System.currentTimeMillis())
+            ?.let { "相处 $it 天" } ?: TOGETHER_PLACEHOLDER,
+        fontSize = fontSize.sp,
+        maxLines = 1,
+    )
+}
+
 @Composable
 private fun TogetherContent(firstChatDate: Long) {
     Text(
-        // 未落首日=还没第一条真实对话：占位不谎称（口径见 WidgetModel）
         text = togetherDays(firstChatDate.takeIf { it > 0L }, System.currentTimeMillis())
-            ?.let { "相处 $it 天" } ?: "相处 —",
+            ?.let { "相处 $it 天" } ?: TOGETHER_PLACEHOLDER,
         fontSize = 16.sp,
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .fillMaxSize(),
+    )
+}
+
+/** 天气三态文本（纯函数）：未设地区/在途或陈旧/真值——两行变体与独立天气组件共用一份口径。 */
+fun weatherDisplayText(snapshot: com.meapet.mobile.weather.WeatherSnapshot?, nowMillis: Long): String {
+    val s = snapshot?.takeIf { it.query.isNotBlank() }
+        ?: return "天气 —"
+    val stale = s.reading == null || nowMillis - s.fetchedAtMillis > WEATHER_STALE_MILLIS
+    return if (stale) "天气 …" else "${s.reading!!.tempC}° ${s.reading!!.condition}"
+}
+
+@Composable
+private fun RegionWeatherLine(regionLabel: String?, weather: com.meapet.mobile.weather.WeatherSnapshot?) {
+    val region = regionLabel?.takeIf { it.isNotBlank() } ?: "地点 —"
+    Text(
+        text = "$region · ${weatherDisplayText(weather, System.currentTimeMillis())}",
+        fontSize = 12.sp,
+        maxLines = 1,
     )
 }
 
@@ -172,17 +269,8 @@ private fun LocationContent(regionLabel: String?) {
 /** 天气：温度 + 现象一行；未设地区/没有读数占位，不拿别处天气装样子。 */
 @Composable
 private fun WeatherContent(snapshot: com.meapet.mobile.weather.WeatherSnapshot?) {
-    val snapshot = snapshot?.takeIf { it.query.isNotBlank() }
-    val stale = remember(snapshot) {
-        snapshot?.reading == null ||
-            System.currentTimeMillis() - snapshot.fetchedAtMillis > WEATHER_STALE_MILLIS
-    }
     Text(
-        text = when {
-            snapshot == null -> "天气 —"
-            stale -> "天气 …"
-            else -> "${snapshot.reading!!.tempC}° ${snapshot.reading!!.condition}"
-        },
+        text = weatherDisplayText(snapshot, System.currentTimeMillis()),
         fontSize = 16.sp,
         maxLines = 1,
         modifier = Modifier
@@ -193,25 +281,143 @@ private fun WeatherContent(snapshot: com.meapet.mobile.weather.WeatherSnapshot?)
 
 private const val WEATHER_STALE_MILLIS = 30L * 60_000L
 
+// ── 表盘时钟（人裁 2026-11-09：12 刻度+时分针；日期/相处变体按 r/2 弧交点摆字）──
+
 /**
- * 分钟一跳的 HH:mm。
+ * 表盘：Canvas 只画几何（圈/刻度/指针/装饰弧），月日与相处文字用布局叠在交点上——
+ * 文字走 Canvas drawText 要自己管字体度量与缩放，布局 Text 随 graphicsLayer 一起缩更诚实。
  *
- * 睡到**下一个整分边界**再刷，而不是每秒轮询——时钟组件的显示精度就是分钟，
- * 多醒的每一次都是白耗电；+1ms 是防 `now % 60000 == 0` 时 delay(0) 空转。
+ * 交点构造（人原话）：圆心 O、半径 r；以 O 为心 r/2 作弧——
+ * 日期变体交 3-9 连线于 A(左)/B(右)，A 显月、B 显日，正方形框装饰；
+ * 相处变体交 O→6 点连线于正下方 r/2 处，显「相处 N 天」。
  */
 @Composable
-private fun rememberMinuteText(): String {
-    var text by remember { mutableStateOf(formatMinute()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000L - System.currentTimeMillis() % 60_000L + 1)
-            text = formatMinute()
+private fun DialClockContent(showDate: Boolean, showTogether: Boolean, firstChatDate: Long = 0L) {
+    val now = rememberNowMinute()
+    val (hourDeg, minuteDeg) = remember(now) { dialHandAngles(now) }
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    // 内容半径（dp）：88dp 基础尺寸留 8dp 边距 → r=36dp；交点在 r/2=18dp 处
+    val radiusDp = 36f
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.size(88.dp)) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val r = size.minDimension / 2f - 8.dp.toPx()
+            drawCircle(color = faint, center = c, radius = r, style = Stroke(width = 2.dp.toPx()))
+            // 装饰弧：r/2 整圈淡线——人给的构造线，交点即字位
+            if (showDate || showTogether) {
+                drawCircle(color = faint.copy(alpha = 0.25f), center = c, radius = r / 2f, style = Stroke(width = 1.dp.toPx()))
+            }
+            for (i in 0 until 12) {
+                val a = Math.toRadians(i * 30.0)
+                val outer = Offset(c.x + r * 0.98f * kotlin.math.sin(a).toFloat(), c.y - r * 0.98f * kotlin.math.cos(a).toFloat())
+                val inner = Offset(c.x + r * 0.86f * kotlin.math.sin(a).toFloat(), c.y - r * 0.86f * kotlin.math.cos(a).toFloat())
+                drawLine(onSurface, inner, outer, strokeWidth = 2.dp.toPx())
+            }
+            fun hand(deg: Float, len: Float, width: Float) {
+                val a = Math.toRadians(deg.toDouble())
+                drawLine(
+                    color = onSurface,
+                    start = c,
+                    end = Offset(c.x + len * kotlin.math.sin(a).toFloat(), c.y - len * kotlin.math.cos(a).toFloat()),
+                    strokeWidth = width,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                )
+            }
+            hand(hourDeg, r * 0.55f, 4.dp.toPx())
+            hand(minuteDeg, r * 0.82f, 2.5.dp.toPx())
+            drawCircle(onSurface, radius = 2.5.dp.toPx(), center = c)
+        }
+        if (showDate) {
+            val today = LocalDate.now(ZoneId.systemDefault())
+            SquareDateCell(text = today.monthValue.toString(), modifier = Modifier.offset(x = (-radiusDp / 2).dp))
+            SquareDateCell(text = today.dayOfMonth.toString(), modifier = Modifier.offset(x = (radiusDp / 2).dp))
+        }
+        if (showTogether) {
+            Text(
+                text = togetherDays(firstChatDate.takeIf { it > 0L }, System.currentTimeMillis())
+                    ?.let { "相处 $it 天" } ?: TOGETHER_PLACEHOLDER,
+                fontSize = 9.sp,
+                maxLines = 1,
+                modifier = Modifier.offset(y = (radiusDp / 2).dp),
+            )
         }
     }
-    return text
 }
 
-private val minuteFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+/** 月/日正方形框装饰字位（人裁：月日都用正方形框）。 */
+@Composable
+private fun SquareDateCell(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(16.dp)
+            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(3.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = text, fontSize = 9.sp, maxLines = 1, textAlign = TextAlign.Center)
+    }
+}
 
-private fun formatMinute(): String =
-    LocalTime.now(ZoneId.systemDefault()).format(minuteFormatter)
+// ── 日历（人裁 2026-11-09：x月x日 与当月表；标今日、周一起始）──
+
+private val dateTextFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA)
+
+@Composable
+private fun CalendarDateTextContent() {
+    Text(
+        text = LocalDate.now(ZoneId.systemDefault()).format(dateTextFormatter),
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .fillMaxSize(),
+    )
+}
+
+@Composable
+private fun CalendarGridContent() {
+    rememberNowMinute() // 借分钟心跳跨日翻新（日历只按日变化，分钟粒度足够）
+    val today = LocalDate.now(ZoneId.systemDefault())
+    val weeks = remember(today) { monthGrid(YearMonth.from(today), today) }
+    val highlight = MaterialTheme.colorScheme.primary
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .fillMaxSize(),
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            for (w in listOf("一", "二", "三", "四", "五", "六", "日")) {
+                Text(text = w, fontSize = 8.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        for (week in weeks) {
+            Row(Modifier.fillMaxWidth()) {
+                for (day in week) {
+                    val isToday = day != null && day == today
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .size(14.dp)
+                            .then(
+                                if (isToday) Modifier.background(highlight.copy(alpha = 0.85f), CircleShape)
+                                else Modifier
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (day != null) {
+                            Text(
+                                text = day.dayOfMonth.toString(),
+                                fontSize = 8.sp,
+                                maxLines = 1,
+                                color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
