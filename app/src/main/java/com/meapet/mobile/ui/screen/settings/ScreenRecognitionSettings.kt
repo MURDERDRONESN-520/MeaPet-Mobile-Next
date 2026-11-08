@@ -1,6 +1,7 @@
 package com.meapet.mobile.ui.screen.settings
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -49,10 +50,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import rikka.shizuku.Shizuku
 import com.meapet.mobile.screen.InstalledApp
 import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
 import com.meapet.mobile.screen.visionBranchLocks
 import com.meapet.mobile.screen.ScreenRecognitionAccess
+import com.meapet.mobile.shizuku.ShizukuAuth
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.ui.onboarding.OnboardingTour
@@ -120,6 +123,10 @@ internal fun ScreenRecognitionMasterCard(
             )
         }
     }
+
+    // Shizuku 格不受识屏总开关管：授权面是系统侧事实，与本案开关无关（第一步只给入口）。
+    Spacer(Modifier.height(8.dp))
+    ShizukuStatusCard()
 
     if (!state.screenRecEnabled) {
         Spacer(Modifier.height(8.dp))
@@ -616,6 +623,97 @@ private fun ServiceStatusCard(
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
                     Text("去系统设置启用")
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shizuku 授权状态卡（shizuku-support 第一步：只做授权入口与四态读数，不做任何特权操作）。
+ *
+ * 态是系统侧活读数（装没装/激活没激活/授权没授权都可能从外部变），不进 SettingsUiState：
+ * 卡内自刷新——ON_RESUME（从 Shizuku 应用回来）+ rikka 的 binder 存活/授权结果回调。
+ */
+@Composable
+private fun ShizukuStatusCard() {
+    val context = LocalContext.current
+    var shizukuState by remember { mutableStateOf(ShizukuAuth.state(context)) }
+    // requestPermission 返回 false（被永久拒绝过）时的提示，成功路径走回调不用它
+    var requestBlocked by remember { mutableStateOf(false) }
+
+    val refresher = { shizukuState = ShizukuAuth.state(context) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val permListener = Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+            requestBlocked = false
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                shizukuState = ShizukuAuth.State.GRANTED
+            } else {
+                refresher()
+            }
+        }
+        val receivedListener = Shizuku.OnBinderReceivedListener { refresher() }
+        val deadListener = Shizuku.OnBinderDeadListener { refresher() }
+        Shizuku.addRequestPermissionResultListener(permListener)
+        Shizuku.addBinderReceivedListenerSticky(receivedListener)
+        Shizuku.addBinderDeadListener(deadListener)
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresher()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            Shizuku.removeRequestPermissionResultListener(permListener)
+            Shizuku.removeBinderReceivedListener(receivedListener)
+            Shizuku.removeBinderDeadListener(deadListener)
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = when (shizukuState) {
+                    ShizukuAuth.State.NOT_INSTALLED -> "Shizuku：未安装"
+                    ShizukuAuth.State.NOT_RUNNING -> "Shizuku：已安装，未激活"
+                    ShizukuAuth.State.NO_PERMISSION -> "Shizuku：已激活，未授权"
+                    ShizukuAuth.State.GRANTED -> "Shizuku：已授权（v${ShizukuAuth.version()}）"
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = when (shizukuState) {
+                    ShizukuAuth.State.NOT_INSTALLED ->
+                        "想走 Shizuku 通道先安装 Shizuku（moe.shizuku.privileged.api）。" +
+                            "没装也不影响：识屏照旧走无障碍。"
+                    ShizukuAuth.State.NOT_RUNNING ->
+                        "在 Shizuku 应用里用「无线调试」或 root 激活服务端。激活前识屏照旧走无障碍。"
+                    ShizukuAuth.State.NO_PERMISSION ->
+                        if (requestBlocked)
+                            "授权请求被拒过——再到这里点一次不会弹窗，须去 Shizuku 应用里手动允许本应用。"
+                        else
+                            "允许后本应用才能经 Shizuku 执行 shell 级操作。第一步只交付授权面；" +
+                                "自动拉起无障碍与替代通道的论证见推进文档，待拍板。"
+                    ShizukuAuth.State.GRANTED ->
+                        "授权已就位。本步只到「可以授权」为止——后续拿它做什么（自动启用无障碍/替代通道）待拍板。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            if (shizukuState == ShizukuAuth.State.NO_PERMISSION) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { requestBlocked = !ShizukuAuth.requestPermission() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("请求授权")
                 }
             }
         }
