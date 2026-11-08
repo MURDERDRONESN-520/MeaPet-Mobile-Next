@@ -88,11 +88,10 @@ Interface icons converted to `VectorDrawable`.
 - **License:** Apache License 2.0
 - **URL:** https://pictogrammers.com/library/mdi/
 - **License text:** https://www.apache.org/licenses/LICENSE-2.0
-- **Notes:** 33 icons covering the settings screens, main / overlay
-  menus and the input bars, converted from Iconify SVG via
-  `tools/svg2vd.py` (see `tools/icons.txt`). Apache 2.0 does not require
-  attribution, but credit is given on the in-app About page as good
-  practice.
+- **Notes:** 36 icons (the MDI entries of `tools/icons.txt`) covering the
+  settings screens, main / overlay menus and the input bars, converted from
+  Iconify SVG via `tools/svg2vd.py`. Apache 2.0 does not require attribution,
+  but credit is given on the in-app About page as good practice.
 - **Not MDI:** `ic_menu_compact` (the `/compact` menu entry, added in
   1.8.0) is hand-drawn by this project's maintainer, and so are
   `ic_regenerate` / `ic_copy` (the two quick-action icons under the latest
@@ -194,6 +193,13 @@ nothing to fix, so formula rendering stays as it is.
 
 ## Bundled data assets
 
+- **China administrative divisions** — `app/src/main/assets/region/pcas.json`
+  (31 provinces, 342 cities, 2,978 districts/counties, 41,352 streets/townships;
+  code + name, four levels), used by the location setting and the
+  location/weather widgets (`region/DivisionTable.kt`).
+  **Source:** [modood/Administrative-divisions-of-China](https://github.com/modood/Administrative-divisions-of-China),
+  file `dist/pcas-code.json` fetched 2026-11-08 (master), minified verbatim
+  (no data changes). **License:** WTFPL, as stated in the upstream README.
 - **Pinyin dictionaries** — `app/src/main/assets/pinyin/zh_pinyin.txt`
   (41,923 单字) and `zh_phrases.txt` (47,111 词组), used by the local TTS
   front-end (`tts/g2p/PinyinDict.kt`).

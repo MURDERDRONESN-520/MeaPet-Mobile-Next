@@ -13,6 +13,7 @@ mdi/cloud-outline               ic_settings_provider
 mdi/chat-outline                ic_settings_chat
 mdi/palette-outline             ic_settings_appearance
 mdi/microphone-outline          ic_settings_voice
+mdi/map-marker-outline          ic_settings_location
 mdi/information-outline         ic_settings_about
 
 # ── 子页内的分节图标 ──
