@@ -244,7 +244,7 @@ class WidgetModelTest {
     @Test
     fun `预览缩放：只按槽高收，小件不放大`() {
         val grid = WidgetCatalog.variant(WidgetCatalog.CALENDAR, WidgetCatalog.STYLE_MONTH_GRID)!!
-        assertEquals(96f / 130f, previewScaleFor(grid, 96f), 1e-5f)
+        assertEquals(96f / 144f, previewScaleFor(grid, 96f), 1e-5f)
         val digital = WidgetCatalog.variant(WidgetCatalog.CLOCK, WidgetCatalog.STYLE_DIGITAL)!!
         assertEquals(1f, previewScaleFor(digital, 96f), 1e-5f)
     }

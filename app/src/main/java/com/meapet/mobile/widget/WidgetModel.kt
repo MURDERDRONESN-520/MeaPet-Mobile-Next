@@ -89,7 +89,7 @@ object WidgetCatalog {
         Category(
             CALENDAR, "日历", STYLE_DATE_TEXT, listOf(
                 Variant(CALENDAR, STYLE_DATE_TEXT, "今日日期", 110f, 44f),
-                Variant(CALENDAR, STYLE_MONTH_GRID, "当月日历", 150f, 130f),
+                Variant(CALENDAR, STYLE_MONTH_GRID, "当月日历", 150f, 144f),
             )
         ),
         Category(WEATHER, "天气", STYLE_DEFAULT, listOf(Variant(WEATHER, STYLE_DEFAULT, "天气", 120f, 40f))),

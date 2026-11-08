@@ -381,6 +381,8 @@ private fun CalendarGridContent() {
     val today = LocalDate.now(ZoneId.systemDefault())
     val weeks = remember(today) { monthGrid(YearMonth.from(today), today) }
     val highlight = MaterialTheme.colorScheme.primary
+    // 人测 2026-11-09 裁字修复：格高 18dp > 文本行高（8–9sp 含字体内边距 ≈13–15dp），
+    // 且不再用 size() 覆盖 weight 的等分宽——Text 被强约束进行高小于的盒里会裁掉下缘。
     Column(
         modifier = Modifier
             .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -388,7 +390,14 @@ private fun CalendarGridContent() {
     ) {
         Row(Modifier.fillMaxWidth()) {
             for (w in listOf("一", "二", "三", "四", "五", "六", "日")) {
-                Text(text = w, fontSize = 8.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text(
+                    text = w,
+                    fontSize = 8.sp,
+                    lineHeight = 11.sp,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                )
             }
         }
         Spacer(Modifier.height(2.dp))
@@ -399,19 +408,30 @@ private fun CalendarGridContent() {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .size(14.dp)
-                            .then(
-                                if (isToday) Modifier.background(highlight.copy(alpha = 0.85f), CircleShape)
-                                else Modifier
-                            ),
+                            .height(18.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (day != null) {
+                        if (isToday) {
+                            Box(
+                                modifier = Modifier.size(16.dp).background(highlight.copy(alpha = 0.85f), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = day!!.dayOfMonth.toString(),
+                                    fontSize = 8.sp,
+                                    lineHeight = 10.sp,
+                                    maxLines = 1,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        } else if (day != null) {
                             Text(
                                 text = day.dayOfMonth.toString(),
                                 fontSize = 8.sp,
+                                lineHeight = 10.sp,
                                 maxLines = 1,
-                                color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
                         }
