@@ -78,6 +78,7 @@ internal enum class SettingsPage(val title: String) {
     SCREEN_RECOGNITION("识屏"),
     SCREEN_RECOGNITION_BLACKLIST("黑名单"),
     DATA("数据与备份"),
+    LOCATION("地点"),
     ABOUT("关于"),
     POLICY("隐私策略"),
     LICENSE_DOC("开源许可证"),
@@ -312,6 +313,10 @@ internal fun SettingsScreen(
                         }
                     }
 
+                    SettingsPage.LOCATION -> {
+                        SettingsCard { LocationSection(state, settingsViewModel) }
+                    }
+
                     SettingsPage.SCREEN_RECOGNITION -> {
                         // 四块四张卡（人 2026-11-06 对照对话两块、语音三块后裁）：
                         // 整页一张卡会把后面几块看起来做成总开关的子项
@@ -425,6 +430,14 @@ private fun RootPage(
                 page = SettingsPage.DATA,
                 iconRes = R.drawable.ic_settings_data,
                 summary = "加密导出与导入：设置、对话、记忆、壁纸"
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.LOCATION,
+                iconRes = R.drawable.ic_settings_location,
+                summary = if (state.regionCode.isBlank()) "未设置——供地点与天气组件"
+                          else "供地点与天气组件"
             )
         )
         add(
