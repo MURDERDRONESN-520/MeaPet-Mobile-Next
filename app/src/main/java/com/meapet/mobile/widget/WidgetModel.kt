@@ -31,12 +31,16 @@ data class WidgetPlacement(
 object WidgetCatalog {
     const val CLOCK = "clock"
     const val TOGETHER = "together"
+    const val LOCATION = "location"
+    const val WEATHER = "weather"
 
     data class Entry(val id: String, val label: String, val baseWidthDp: Float, val baseHeightDp: Float)
 
     val ENTRIES = listOf(
         Entry(CLOCK, "时钟", 96f, 44f),
         Entry(TOGETHER, "相处时间", 120f, 44f),
+        Entry(LOCATION, "地点", 120f, 40f),
+        Entry(WEATHER, "天气", 120f, 40f),
     )
 
     fun byId(id: String): Entry? = ENTRIES.firstOrNull { it.id == id }

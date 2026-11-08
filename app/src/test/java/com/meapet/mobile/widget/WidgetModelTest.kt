@@ -32,7 +32,7 @@ class WidgetModelTest {
         val dirty = listOf(
             WidgetPlacement(WidgetCatalog.CLOCK, 1.7f, -0.4f, 9f),
             WidgetPlacement(WidgetCatalog.CLOCK, 0.1f, 0.1f, 1f),
-            WidgetPlacement("weather", 0.5f, 0.5f, 1f),
+            WidgetPlacement("不存在", 0.5f, 0.5f, 1f),
             WidgetPlacement(WidgetCatalog.TOGETHER, 0.5f, 0.5f, 0.1f),
         )
         val clean = WidgetCatalog.sanitize(dirty)
