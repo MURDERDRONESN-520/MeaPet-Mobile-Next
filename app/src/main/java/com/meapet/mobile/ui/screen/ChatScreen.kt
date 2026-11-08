@@ -988,11 +988,12 @@ private fun MemoryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Text("Mea 的记忆", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.weight(1f))
+                    // 人裁 2026-11-08 更正：新增在右上角（先前左上读法作废）
                     TextButton(onClick = { adding = true; editing = null }) {
                         Text("新增", style = MaterialTheme.typography.titleMedium)
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text("Mea 的记忆", style = MaterialTheme.typography.titleMedium)
                 }
                 Spacer(Modifier.height(4.dp))
 
@@ -1059,12 +1060,18 @@ private fun MemoryDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                     )
                                 }
-                                // 修改与删除同一列（人裁 2026-11-08 第一步）
-                                Row(horizontalArrangement = Arrangement.End) {
-                                    TextButton(onClick = { editing = memory; adding = false }) {
+                                // 人裁 2026-11-08 更正：修改与删除同一**纵列**（竖排），横排作废
+                                Column(horizontalAlignment = Alignment.End) {
+                                    TextButton(
+                                        onClick = { editing = memory; adding = false },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
                                         Text("修改", style = MaterialTheme.typography.labelSmall)
                                     }
-                                    TextButton(onClick = { onDeleteMemory(memory.id) }) {
+                                    TextButton(
+                                        onClick = { onDeleteMemory(memory.id) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
                                         Text("删除", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
