@@ -123,6 +123,8 @@ data class SettingsUiState(
     val widgets: List<com.meapet.mobile.widget.WidgetPlacement> = emptyList(),
     /** 首日时间戳（epoch 毫秒；0 = 还没落）。相处组件的唯一数据源。 */
     val firstChatDate: Long = 0L,
+    /** 地区编码（空 = 未设置）。地点与天气组件共用。 */
+    val regionCode: String = SettingsKeys.Defaults.REGION,
     /** 更新检查的 releases API 地址；空 = 不检查（用户 2026-11-04 裁自填）。 */
     val updateCheckUrl: String = SettingsKeys.Defaults.UPDATE_CHECK_URL,
     /** 是否处于主界面调位态。true 时输入框与三点菜单让位、旁路触摸闸掉。 */
@@ -269,6 +271,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             petOffsetY = settingsManager.getPetOffsetY(),
             petScale = settingsManager.getPetScale(),
             updateCheckUrl = settingsManager.getUpdateCheckUrl(),
+            regionCode = settingsManager.getRegion(),
             screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
             screenRecIntervalSec = settingsManager.getScreenRecognitionIntervalSec(),
             screenRecJitterSec = settingsManager.getScreenRecognitionJitterSec(),
@@ -344,6 +347,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.petTextureMaxEdgeFlow) { s, e -> s.copy(petTextureMaxEdge = e) }
         subscribe(settingsManager.widgetsFlow) { s, w -> s.copy(widgets = w) }
         subscribe(settingsManager.firstChatDateFlow) { s, t -> s.copy(firstChatDate = t) }
+        subscribe(settingsManager.regionFlow) { s, r -> s.copy(regionCode = r) }
         subscribe(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
         subscribe(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
         subscribe(settingsManager.petScaleFlow) { s, v -> s.copy(petScale = v) }
@@ -603,6 +607,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 更新检查地址（完整 releases API URL）。空串 = 不检查。 */
     fun updateUpdateCheckUrl(url: String) {
         viewModelScope.launch { settingsManager.setUpdateCheckUrl(url) }
+    }
+
+    /** 地区编码（地点/天气组件的唯一真值；空 = 未设置）。 */
+    fun updateRegion(code: String) {
+        viewModelScope.launch { settingsManager.setRegion(code) }
     }
 
     /** 清掉手动检测结果文案（离开关于页时调用，避免下次进入残留）。 */

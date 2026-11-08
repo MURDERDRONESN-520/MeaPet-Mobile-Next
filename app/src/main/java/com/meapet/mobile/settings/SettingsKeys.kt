@@ -120,6 +120,15 @@ object SettingsKeys {
     const val FIRST_CHAT_DATE = "first_chat_date"
 
     /**
+     * 地区（政区编码，modood pcas 六位/九位码；**空 = 未设置**）。
+     *
+     * 地点与天气两组件共用同一份地区真值（人 2026-11-08 裁）；地点组件显示
+     * 路径末段（区县或街道名），天气组件按它构造 wttr.in 查询串。
+     * 不进备份白名单（G4 封版）——与 widgets/first_chat_date 同档，换机不随包走。
+     */
+    const val REGION = "region"
+
+    /**
      * 更新检查的 releases API 完整地址（用户 2026-11-04 裁「更新检查让用户自己填」）。
      *
      * **空 = 不检查**。出厂不再指向任何人的仓库——上一版硬编码指向上游作者，
@@ -298,6 +307,7 @@ object SettingsKeys {
         const val PET_SCALE = 1f
         const val WIDGETS = "[]"
         const val FIRST_CHAT_DATE = 0L
+        const val REGION = ""
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false

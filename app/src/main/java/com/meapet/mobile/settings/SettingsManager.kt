@@ -106,6 +106,7 @@ class SettingsManager(
     private val KEY_PET_SCALE = floatPreferencesKey(SettingsKeys.PET_SCALE)
     private val KEY_WIDGETS = stringPreferencesKey(SettingsKeys.WIDGETS)
     private val KEY_FIRST_CHAT_DATE = longPreferencesKey(SettingsKeys.FIRST_CHAT_DATE)
+    private val KEY_REGION = stringPreferencesKey(SettingsKeys.REGION)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
@@ -319,6 +320,11 @@ class SettingsManager(
     /** 首日时间戳（epoch 毫秒；0 = 还没落）。相处组件的唯一数据源。 */
     val firstChatDateFlow: Flow<Long> = dataStore.data.map { prefs ->
         prefs[KEY_FIRST_CHAT_DATE] ?: SettingsKeys.Defaults.FIRST_CHAT_DATE
+    }
+
+    /** 地区编码（空 = 未设置）。地点与天气两组件共用。 */
+    val regionFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_REGION] ?: SettingsKeys.Defaults.REGION
     }
 
     val wallpaperBlurFlow: Flow<Double> = dataStore.data.map { prefs ->
@@ -539,6 +545,10 @@ class SettingsManager(
     /** 「导出包里有什么」的告知是否已确认过（默认未确认，首次导出前必弹一次）。 */
     fun isBackupNoticeAcked(): Boolean =
         currentPrefs()[KEY_BACKUP_NOTICE_ACKED] ?: SettingsKeys.Defaults.BACKUP_NOTICE_ACKED
+
+    /** 地区编码（同步读取；空 = 未设置）。 */
+    fun getRegion(): String =
+        currentPrefs()[KEY_REGION] ?: SettingsKeys.Defaults.REGION
 
     /** 是否首次启动（同步读取；默认 true）。 */
     fun isFirstLaunch(): Boolean = currentPrefs()[KEY_FIRST_LAUNCH] ?: true
@@ -841,6 +851,11 @@ class SettingsManager(
             val current = prefs[KEY_FIRST_CHAT_DATE] ?: 0L
             if (current <= 0L) prefs[KEY_FIRST_CHAT_DATE] = ts
         }
+    }
+
+    /** 地区编码整值写（trim；空 = 未设置，地点/天气组件回占位档）。 */
+    suspend fun setRegion(code: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_REGION] = code.trim() }
     }
 
     suspend fun setWallpaperBlur(blur: Double) {
