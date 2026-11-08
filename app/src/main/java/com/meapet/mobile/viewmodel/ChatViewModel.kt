@@ -265,6 +265,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.ShowMemories -> showMemories()
             is ChatEvent.DismissMemories -> dismissMemories()
             is ChatEvent.DeleteMemory -> deleteMemory(event.id)
+            is ChatEvent.AddMemory -> addMemory(event.content)
+            is ChatEvent.UpdateMemory -> updateMemory(event.id, event.content)
             is ChatEvent.RetryLastMessage -> retryLastMessage()
             is ChatEvent.RetryMessage -> retryMessageById(event.id)
             is ChatEvent.Regenerate -> regenerate(event.messageId)
@@ -715,6 +717,32 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
+        }
+    }
+
+    /** 人工新增一条记忆并刷新对话框列表。 */
+    private fun addMemory(content: String) {
+        val mm = memoryManager
+        viewModelScope.launch {
+            mm.addMemory(content.trim())
+            refreshMemoryDialog(mm)
+        }
+    }
+
+    /** 人工修改一条记忆的正文并刷新对话框列表。 */
+    private fun updateMemory(id: String, content: String) {
+        val mm = memoryManager
+        viewModelScope.launch {
+            mm.updateMemoryContent(id, content.trim())
+            refreshMemoryDialog(mm)
+        }
+    }
+
+    /** 对话框开着时重拉全量列表与统计——新增/修改都可能改变排序，就地拼列表不如重拉。 */
+    private suspend fun refreshMemoryDialog(mm: MemoryManager) {
+        _state.update { current ->
+            val dialog = current.memoryDialog ?: return@update current
+            current.copy(memoryDialog = dialog.copy(memories = mm.getAllMemories(), stats = mm.getStats()))
         }
     }
 

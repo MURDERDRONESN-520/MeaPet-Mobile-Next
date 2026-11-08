@@ -188,4 +188,42 @@ class MemoryManagerTest {
         verifyBlocking(service, never()) { summarizeShortTermMemories() }
         assertEquals(0, settings.storedCount, "开关关闭时不应计数")
     }
+
+    // ── 人工新增/修改（memory-edit-support 第一步）──────────────────
+
+    @Test
+    fun manualAddCreatesHighImportanceFactual() = runTest {
+        val repo = MemoryRepository(tmp.newFolder())
+
+        val item = contextManager(repo).addMemory("用户青霉素过敏")
+
+        assertEquals(MemoryType.FACTUAL, item.type, "手写记忆落事实——persona 通道是唯一不依赖 keywords 的注入路径")
+        assertEquals(0.9f, item.importance, "人亲手写的=明示意图，重要性封顶排序时不能被挤掉")
+        assertEquals(item, repo.findById(item.id), "save 即 upsert，新增应立刻可读回")
+    }
+
+    @Test
+    fun manualUpdateChangesOnlyContent() = runTest {
+        val repo = MemoryRepository(tmp.newFolder())
+        repo.save(
+            MemoryItem(
+                id = "m1",
+                content = "旧",
+                type = MemoryType.LONG_TERM,
+                importance = 0.3f,
+                keywords = listOf("旧词")
+            )
+        )
+        val mgr = contextManager(repo)
+
+        mgr.updateMemoryContent("m1", "新")
+        mgr.updateMemoryContent("不存在", "无视")
+
+        val after = repo.findById("m1")!!
+        assertEquals("新", after.content)
+        assertEquals(MemoryType.LONG_TERM, after.type, "type/importance/keywords 应原样保留")
+        assertEquals(0.3f, after.importance)
+        assertEquals(listOf("旧词"), after.keywords)
+        assertEquals(1, repo.getAll().size, "改不存在的 id 不得误新建")
+    }
 }

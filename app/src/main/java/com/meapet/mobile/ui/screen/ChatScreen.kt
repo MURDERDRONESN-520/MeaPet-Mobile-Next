@@ -28,12 +28,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -95,6 +98,7 @@ import com.meapet.mobile.ui.onboarding.tourHole
 import com.meapet.mobile.ui.screen.settings.SettingsPage
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.meapet.mobile.chat.MemoryDialogUi
+import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.ui.component.ChatBubble
@@ -714,7 +718,9 @@ private fun ChatPage(
                 dialog = dialog,
                 onDismiss = { chatViewModel.onEvent(ChatEvent.DismissMemories) },
                 onDeleteMemory = { id -> chatViewModel.onEvent(ChatEvent.DeleteMemory(id)) },
-                onClearAll = { chatViewModel.onEvent(ChatEvent.ClearMemory) }
+                onClearAll = { chatViewModel.onEvent(ChatEvent.ClearMemory) },
+                onAddMemory = { content -> chatViewModel.onEvent(ChatEvent.AddMemory(content)) },
+                onUpdateMemory = { id, content -> chatViewModel.onEvent(ChatEvent.UpdateMemory(id, content)) }
             )
         }
     }
@@ -941,9 +947,27 @@ private fun MemoryDialog(
     dialog: MemoryDialogUi,
     onDismiss: () -> Unit,
     onDeleteMemory: (String) -> Unit,
-    onClearAll: () -> Unit
+    onClearAll: () -> Unit,
+    onAddMemory: (String) -> Unit,
+    onUpdateMemory: (String, String) -> Unit
 ) {
     var confirmClearAll by remember { mutableStateOf(false) }
+    // 编辑器目标（人裁 2026-11-08 第一步）：左上「新增」=adding；行内「修改」=editing 该条
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<MemoryItem?>(null) }
+
+    if (adding || editing != null) {
+        MemoryEditorDialog(
+            original = editing,
+            onDismiss = { adding = false; editing = null },
+            onSubmit = { content ->
+                val target = editing
+                if (target == null) onAddMemory(content) else onUpdateMemory(target.id, content)
+                adding = false
+                editing = null
+            }
+        )
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -960,7 +984,16 @@ private fun MemoryDialog(
             elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
-                Text("Mea 的记忆", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { adding = true; editing = null }) {
+                        Text("新增", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("Mea 的记忆", style = MaterialTheme.typography.titleMedium)
+                }
                 Spacer(Modifier.height(4.dp))
 
                 val stats = dialog.stats
@@ -1026,8 +1059,14 @@ private fun MemoryDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                     )
                                 }
-                                TextButton(onClick = { onDeleteMemory(memory.id) }) {
-                                    Text("删除", style = MaterialTheme.typography.labelSmall)
+                                // 修改与删除同一列（人裁 2026-11-08 第一步）
+                                Row(horizontalArrangement = Arrangement.End) {
+                                    TextButton(onClick = { editing = memory; adding = false }) {
+                                        Text("修改", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    TextButton(onClick = { onDeleteMemory(memory.id) }) {
+                                        Text("删除", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                             HorizontalDivider(
@@ -1061,6 +1100,41 @@ private fun MemoryDialog(
             }
         }
     }
+}
+
+/**
+ * 记忆编辑器：新增与修改共用一框（形态照抄 EditMessageDialog——单正文框+保存/取消，
+ * 人裁第一步只改正文；type/importance/keywords 见 MemoryManager.addMemory 口径）。
+ */
+@Composable
+private fun MemoryEditorDialog(
+    original: MemoryItem?,
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit,
+) {
+    var text by remember(original?.id) { mutableStateOf(original?.content ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (original == null) "新增记忆" else "修改这条记忆") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSubmit(text) },
+                enabled = text.isNotBlank() && text.trim() != original?.content
+            ) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
 }
 
 /** 记忆类型的中文标签。 */

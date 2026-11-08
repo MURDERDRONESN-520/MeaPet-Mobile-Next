@@ -31,6 +31,12 @@ sealed interface ChatEvent {
     /** 删除单条记忆。 */
     data class DeleteMemory(val id: String) : ChatEvent
 
+    /** 人工新增一条记忆（只填正文；类型/重要性口径见 MemoryManager.addMemory）。 */
+    data class AddMemory(val content: String) : ChatEvent
+
+    /** 人工修改一条记忆的正文——id/type/importance/keywords 原样保留。 */
+    data class UpdateMemory(val id: String, val content: String) : ChatEvent
+
     /** 重新发送上一条消息（失败后重试）。 */
     data object RetryLastMessage : ChatEvent
 

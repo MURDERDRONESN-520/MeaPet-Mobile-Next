@@ -14,8 +14,9 @@ import kotlinx.coroutines.sync.withLock
  * - 编排 [MemoryService] 与 [MemoryRepository] 的调用顺序；
  * - 构建注入 system prompt 的记忆上下文（含 [MemoryOpsProtocol] 协议说明）。
  *
- * 记忆该不该记、记什么，全部由大模型在回复中通过 [MemoryOpsProtocol] 自己声明；
- * 本类只负责把声明的操作转交给 [MemoryService] 落库，以及按设置的轮次触发摘要。
+ * 记忆该不该记、记什么，主要由大模型在回复中通过 [MemoryOpsProtocol] 自己声明；
+ * 本类负责把声明的操作转交给 [MemoryService] 落库，以及按设置的轮次触发摘要。
+ * 人工新增/修改（[addMemory]、[updateMemoryContent]）不经模型，直接走 [MemoryRepository.save]。
  *
  * ## 用法示例
  * ```kotlin
@@ -157,6 +158,29 @@ class MemoryManager(
      * 删除单条记忆。
      */
     suspend fun delete(id: String) = repository.delete(id)
+
+    /**
+     * 人工新增一条记忆（「查看记忆」悬浮窗的「新增」入口）。
+     *
+     * 落 FACTUAL 而非短期/长期：[MemoryRepository.getRelevant] 只认模型创建时给的 keywords，
+     * 手写记忆没有这份列表，只有 persona 通道（[MemoryRepository.getPersonaFacts]）每轮全量注入、
+     * 不依赖关键词——否则"新增了但模型永远看不见"。重要性 0.9：人亲手写的就是明示意图，
+     * 条数封顶按重要性排序时不能挤掉它。
+     */
+    suspend fun addMemory(content: String): MemoryItem = repository.save(
+        MemoryItem(
+            id = MemoryItem.newId(),
+            content = content,
+            type = MemoryType.FACTUAL,
+            importance = 0.9f,
+        )
+    )
+
+    /** 人工修改记忆正文：只换 content，id/type/importance/keywords 与访问记录原样保留。 */
+    suspend fun updateMemoryContent(id: String, content: String) {
+        val existing = repository.findById(id) ?: return
+        repository.save(existing.copy(content = content))
+    }
 
     /**
      * 获取记忆统计。
