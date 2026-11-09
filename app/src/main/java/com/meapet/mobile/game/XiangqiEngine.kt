@@ -298,9 +298,9 @@ class XiangqiEngine private constructor(initial: Array<XiangqiPiece?>) {
 
             XiangqiKind.CHARIOT -> {
                 var sq = from
-                while (sq >= 9) { sq -= 9; if (!step(out, sq, red)) break }
+                while (sq - 9 >= 0) { sq -= 9; if (!step(out, sq, red)) break }
                 sq = from
-                while (sq <= 81) { sq += 9; if (!step(out, sq, red)) break }
+                while (sq + 9 <= 89) { sq += 9; if (!step(out, sq, red)) break }
                 sq = from
                 while (sq % 9 > 0) { sq--; if (!step(out, sq, red)) break }
                 sq = from
@@ -310,9 +310,9 @@ class XiangqiEngine private constructor(initial: Array<XiangqiPiece?>) {
             XiangqiKind.CANNON -> {
                 // 走法（空格滑动）+ 吃子（恰好隔一子）
                 var sq = from
-                while (sq >= 9) { sq -= 9; if (board[sq] != null) break; out.add(sq) }
+                while (sq - 9 >= 0) { sq -= 9; if (board[sq] != null) break; out.add(sq) }
                 sq = from
-                while (sq <= 81) { sq += 9; if (board[sq] != null) break; out.add(sq) }
+                while (sq + 9 <= 89) { sq += 9; if (board[sq] != null) break; out.add(sq) }
                 sq = from
                 while (sq % 9 > 0) { sq--; if (board[sq] != null) break; out.add(sq) }
                 sq = from

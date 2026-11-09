@@ -13,11 +13,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -112,12 +114,16 @@ private fun rememberGameTick(tick: Int): MutableState<Int> {
     return uiTick
 }
 
+/**
+ * 画布型棋盘（五子/围棋）在 draw 阶段读 [MutableState]（如 uiTick）才保证随落子重绘；
+ * 手势 pointerInput 恒用 Unit key，闭包读最新状态即可，重启手势反而吞点击。
+ */
+
 /** 15×15 五子棋：Canvas 画线与子，点按吸附最近交叉点；非玩家轮/终局不吃点击。 */
 @Composable
 private fun GomokuBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     val engine = host.gomoku()
     val uiTick = rememberGameTick(tick)
-    val gestureTick = tick + uiTick.value
     val line = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     val boardBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
     Box(
@@ -125,7 +131,7 @@ private fun GomokuBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             .aspectRatio(1f)
             .fillMaxWidth()
             .background(boardBg, RoundedCornerShape(12.dp))
-            .pointerInput(gestureTick) {
+            .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     if (!host.playerTurn()) return@detectTapGestures
                     val n = GomokuEngine.SIZE
@@ -141,6 +147,7 @@ private fun GomokuBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             },
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val revision = uiTick.value
             val n = GomokuEngine.SIZE
             val margin = size.width / (n + 1)
             val cell = (size.width - 2 * margin) / (n - 1)
@@ -173,7 +180,6 @@ private fun GomokuBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
 private fun GoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     val engine = host.go()
     val uiTick = rememberGameTick(tick)
-    val gestureTick = tick + uiTick.value
     val n = engine.size
     val line = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
     val boardBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
@@ -184,7 +190,7 @@ private fun GoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                 .aspectRatio(1f)
                 .fillMaxWidth()
                 .background(boardBg, RoundedCornerShape(12.dp))
-                .pointerInput(gestureTick) {
+                .pointerInput(Unit) {
                     detectTapGestures { pos ->
                         if (!host.playerTurn()) return@detectTapGestures
                         val margin = size.width / (n + 1)
@@ -199,6 +205,7 @@ private fun GoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                 },
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val revision = uiTick.value
                 val margin = size.width / (n + 1)
                 val cell = (size.width - 2 * margin) / (n - 1)
                 for (i in 0 until n) {
@@ -237,101 +244,213 @@ private fun GoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     }
 }
 
-/** 飞行棋：无盘面，数据行呈现——掷骰钮 + 可动棋子行点选走子。 */
+/**
+ * 飞行棋：圆环棋盘——52 环格沿圆周排布，双方行道从各自起点向中心收；
+ * 点环上/行道里的可动棋子走子（营地棋子点基地位走子），下方掷骰钮。
+ *
+ * 几何 ↔ 引擎的唯一换算在此处：abs = (起点Idx*26 + progress) % 52；
+ * 蓝起点取 0°（顶部），黄起点 26 格即对面 180°，顺时针前进。
+ */
 @Composable
 private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     val engine = host.ludo()
     val uiTick = rememberGameTick(tick)
     val gestureTick = tick + uiTick.value
+    val playerColor = Color(0xFF2196F3)
+    val aiColor = Color(0xFFFBC02D)
+    val trackFill = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    val trackLine = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+    val targetFill = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
 
-    Column(Modifier.fillMaxWidth()) {
+    // 落子目标点（棋盘坐标），由 PlayerBoard 渲染时算出并回填；tap 复用同一几何
+    fun piecePosition(playerIdx: Int, id: Int, boardPx: Float, ringR: Float, homeR: Float): Offset? {
+        val progress = engine.pieceProgress(if (playerIdx == 0) LudoEngine.PLAYER else LudoEngine.AI, id)
+        val c = boardPx / 2f
+        return when {
+            progress == LudoEngine.FINISHED -> null
+            progress < 0 -> null // 营地由基地区 PlayingBoard 单独画
+            progress > LudoEngine.RING_LAST -> {
+                // 行道 H1..H6：从起点向中心收，角度 = 起点角（直线）
+                val step = progress - LudoEngine.RING_LAST // 1..5（H6 瞬时落点即完成）
+                val angleDeg = if (playerIdx == 0) 0f else 180f
+                val rad = Math.toRadians((angleDeg - 90f).toDouble())
+                val r = homeR - (step - 1) * (homeR - boardPx * 0.06f) / 5f
+                Offset(c + (r * kotlin.math.cos(rad)).toFloat(), c + (r * kotlin.math.sin(rad)).toFloat())
+            }
+            else -> {
+                val abs = (playerIdx * LudoEngine.HALF_RING + progress) % LudoEngine.RING_SIZE
+                val rad = Math.toRadians((abs * 360f / LudoEngine.RING_SIZE - 90f).toDouble())
+                Offset(c + (ringR * kotlin.math.cos(rad)).toFloat(), c + (ringR * kotlin.math.sin(rad)).toFloat())
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = if (engine.isOver) "对局结束"
             else when {
                 engine.currentPlayer == LudoEngine.PLAYER && engine.currentDice == null -> "打骰子（下方按钮）"
-                engine.currentPlayer == LudoEngine.PLAYER -> "骰了 ${engine.currentDice}——点一枚可动的棋子"
+                engine.currentPlayer == LudoEngine.PLAYER -> "骰了 ${engine.currentDice}——点一枚蓝色的棋子"
                 else -> "Mea 打骰走子…"
             },
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))
         val movable = remember(gestureTick) { engine.movablePieces(LudoEngine.PLAYER).toSet() }
-        for (id in 0 until LudoEngine.PIECES_PER_SIDE) {
-            val progress = engine.pieceProgress(LudoEngine.PLAYER, id)
-            val shown = when {
-                progress == LudoEngine.FINISHED -> "已到终点"
-                progress in 0..LudoEngine.HOME_GOAL ->
-                    when {
-                        progress >= 51 -> "行道 ${progress - 50} 格"
-                        else -> engine.absoluteCell(LudoEngine.PLAYER, id)?.let { "环格 $it" } ?: "环格 ?"
-                    }
-                else -> "营地"
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp)
-                    .then(
-                        if (id in movable) {
-                            Modifier
-                                .background(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    RoundedCornerShape(8.dp),
-                                )
-                                .pointerInput(gestureTick, id) {
-                                    detectTapGestures {
-                                        if (!host.playerTurn()) return@detectTapGestures
-                                        if (engine.play(LudoEngine.PLAYER, id)) {
-                                            uiTick.value++
-                                            if (!engine.lastMoveEarnedExtraRoll) onPlayerMoved()
-                                        }
-                                    }
+
+        Canvas(
+            modifier = Modifier
+                .aspectRatio(1f)
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    detectTapGestures { pos ->
+                        if (!host.playerTurn()) return@detectTapGestures
+                        if (engine.currentDice == null) return@detectTapGestures
+                        val c = size.width / 2f
+                        val ringR = size.width * 0.40f
+                        val homeR = size.width * 0.32f
+                        val baseR = size.width * 0.10f
+                        val hit = size.width * 0.055f
+                        val movableNow = engine.movablePieces(LudoEngine.PLAYER).toSet()
+                        for (id in 0 until LudoEngine.PIECES_PER_SIDE) {
+                            if (id !in movableNow) continue
+                            val progress = engine.pieceProgress(LudoEngine.PLAYER, id)
+                            val center = when {
+                                progress < 0 -> {
+                                    // 营地小圆，与 draw 的基地区同一公式（蓝基地 bx=0.08w, by=0.08w）
+                                    val bx = size.width * 0.08f
+                                    val by = size.width * 0.08f
+                                    val row = id / 2
+                                    val col = id % 2
+                                    Offset(
+                                        bx + (if (col == 0) -0.45f else 0.45f) * baseR,
+                                        by + (if (row == 0) -0.45f else 0.45f) * baseR,
+                                    )
                                 }
-                        } else Modifier
+                                else -> piecePosition(0, id, size.width.toFloat(), ringR, homeR) ?: continue
+                            }
+                            val dx = pos.x - center.x
+                            val dy = pos.y - center.y
+                            if (dx * dx + dy * dy <= hit * hit) {
+                                if (engine.play(LudoEngine.PLAYER, id)) {
+                                    uiTick.value++
+                                    if (!engine.lastMoveEarnedExtraRoll) onPlayerMoved()
+                                    return@detectTapGestures
+                                }
+                            }
+                        }
+                    }
+                },
+        ) {
+            val revision = uiTick.value
+            val c = size.width / 2f
+            val ringR = size.width * 0.40f
+            val homeR = size.width * 0.32f
+            val cellR = size.width * 0.045f
+            val baseR = size.width * 0.10f
+            // 环：52 格圆点
+            for (abs in 0 until LudoEngine.RING_SIZE) {
+                val rad = Math.toRadians((abs * 360f / LudoEngine.RING_SIZE - 90f).toDouble())
+                val pos = Offset(c + (ringR * kotlin.math.cos(rad)).toFloat(), c + (ringR * kotlin.math.sin(rad)).toFloat())
+                drawCircle(trackFill, cellR, pos)
+                drawCircle(trackLine, cellR, pos, style = Stroke(1.dp.toPx()))
+                if (abs in LudoEngine.SAFE_CELLS) {
+                    drawCircle(trackLine, cellR * 0.35f, pos, style = Stroke(1.dp.toPx()))
+                }
+                if (abs == 0) drawCircle(playerColor, cellR * 0.5f, pos)
+                if (abs == LudoEngine.HALF_RING) drawCircle(aiColor, cellR * 0.5f, pos)
+            }
+            // 行道：从起点向内的 5 段线（H6 即抵达即完成，不画格）
+            for (side in 0..1) {
+                val angleDeg = if (side == 0) 0f else 180f
+                val rad = Math.toRadians((angleDeg - 90f).toDouble())
+                for (step in 0..4) {
+                    val r = homeR - step * (homeR - size.width * 0.06f) / 4f
+                    val pos = Offset(c + (r * kotlin.math.cos(rad)).toFloat(), c + (r * kotlin.math.sin(rad)).toFloat())
+                    drawCircle(
+                        if (side == 0) playerColor.copy(alpha = 0.35f) else aiColor.copy(alpha = 0.35f),
+                        cellR * 0.8f,
+                        pos,
                     )
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "你的棋子 ${id + 1}：$shown",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
+                }
+            }
+            // 中心终点巢
+            drawCircle(targetFill, size.width * 0.06f, Offset(c, c))
+            drawCircle(trackLine, size.width * 0.06f, Offset(c, c), style = Stroke(1.dp.toPx()))
+            // 营地：蓝左上角/黄右下角的小格
+            for (side in 0..1) {
+                val baseColor = if (side == 0) playerColor else aiColor
+                val bx = if (side == 0) size.width * 0.08f else size.width * 0.92f
+                val by = if (side == 0) size.width * 0.08f else size.width * 0.92f
+                drawRoundRect(
+                    color = baseColor.copy(alpha = 0.15f),
+                    topLeft = Offset(bx - baseR, by - baseR),
+                    size = Size(baseR * 2f, baseR * 2f),
+                    cornerRadius = CornerRadius(size.width * 0.05f),
                 )
-                if (id in movable) Text("走这枚 ▶", style = MaterialTheme.typography.bodySmall)
+                for (i in 0 until LudoEngine.PIECES_PER_SIDE) {
+                    val row = i / 2
+                    val col = i % 2
+                    val p = engine.pieceProgress(if (side == 0) LudoEngine.PLAYER else LudoEngine.AI, i)
+                    if (p != -1) continue
+                    drawCircle(
+                        baseColor,
+                        cellR * 0.9f,
+                        Offset(
+                            bx + (if (col == 0) -0.45f else 0.45f) * baseR,
+                            by + (if (row == 0) -0.45f else 0.45f) * baseR,
+                        ),
+                    )
+                }
+            }
+            // 棋子（环/行道上的），可动的加高亮描边（营地在上面已画）
+            val stroke = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            for (side in 0..1) {
+                val playerChar = if (side == 0) LudoEngine.PLAYER else LudoEngine.AI
+                val baseColor = if (side == 0) playerColor else aiColor
+                for (i in 0 until LudoEngine.PIECES_PER_SIDE) {
+                    val progress = engine.pieceProgress(playerChar, i)
+                    if (progress < 0) continue // 营地已画
+                    // 待完成进程 target：进行中的棋子逻辑中心
+                    val pos = piecePosition(side, i, size.width, ringR, homeR) ?: continue
+                    drawCircle(baseColor, cellR * 0.85f, pos)
+                    if (side == 0 && i in movable && engine.currentDice != null) {
+                        drawCircle(Color.White, cellR * 0.85f, pos, style = stroke)
+                    }
+                }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        Text("Mea 的棋子", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(4.dp))
-        for (id in 0 until LudoEngine.PIECES_PER_SIDE) {
-            val progress = engine.pieceProgress(LudoEngine.AI, id)
-            val shown = when {
-                progress == LudoEngine.FINISHED -> "已到终点"
-                progress in 0..LudoEngine.HOME_GOAL ->
-                    when {
-                        progress >= 51 -> "行道 ${progress - 50} 格"
-                        else -> engine.absoluteCell(LudoEngine.AI, id)?.let { "环格 $it" } ?: "环格 ?"
-                    }
-                else -> "营地"
-            }
-            Text(
-                text = "棋子 ${id + 1}：$shown",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 1.dp),
-            )
-        }
+        Text(
+            text = if (engine.isOver) {
+                when (host.resultText()) { null -> "对局结束"; else -> host.resultText()!! }
+            } else {
+                "点可动的蓝棋走子；掷 6/吃子/到站再来一掷。"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
 
         Spacer(Modifier.height(8.dp))
         if (host.playerTurn()) {
-            TextButton(onClick = {
-                engine.roll()
-                uiTick.value++
-                if (engine.currentPlayer != LudoEngine.PLAYER) onPlayerMoved()
-            }) { Text("掷骰子 🎲") }
+            GestureHostButton(engine, uiTick, onPlayerMoved)
         }
     }
+}
+
+@Composable
+private fun GestureHostButton(
+    engine: com.meapet.mobile.game.LudoEngine,
+    uiTick: MutableState<Int>,
+    onPlayerMoved: () -> Unit,
+) {
+    TextButton(onClick = {
+        engine.roll()
+        uiTick.value++
+        if (engine.currentPlayer != LudoEngine.PLAYER) onPlayerMoved()
+    }) { Text("掷骰子 🎲") }
 }
 
 /** 9×10 中国象棋：点选红子高亮落点，再点目标格走子；rank 0 为黑方底线（布局在屏幕上方）。 */
@@ -339,21 +458,23 @@ private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
 private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     val engine = host.xiangqi()
     val uiTick = rememberGameTick(tick)
-    val gestureTick = tick + uiTick.value
-    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
+    // 选中格不必跨进程存活：saveable 的 Int? 无自动 Saver，直接 remember。
+    var selected by remember { mutableStateOf<Int?>(null) }
 
     val red = Color(0xFFB3261E)
     val black = MaterialTheme.colorScheme.onSurface
     val boardBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
     val line = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
     val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+    // 每格一发 tap；换 selected 走普通 recomposition，不重启手势检测
+    var tapRevision by remember { mutableStateOf(0) }
 
     Box(
         modifier = Modifier
             .aspectRatio(9f / 10f)
             .fillMaxWidth()
             .background(boardBg, RoundedCornerShape(12.dp))
-            .pointerInput(gestureTick) {
+            .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     if (!host.playerTurn()) return@detectTapGestures
                     val cellW = size.width / 9f
@@ -366,17 +487,22 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                         selected = null
                         if (engine.play(from, sq)) {
                             uiTick.value++
+                            tapRevision++
                             onPlayerMoved()
                         }
                     } else if (engine.cellAt(sq)?.second == 'R') {
                         selected = sq
+                        tapRevision++
                     } else {
                         selected = null
+                        tapRevision++
                     }
                 }
             },
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            // 读一下本地刷新序列，保证引擎变化后棋子层重画
+            val revision = uiTick.value
             val cellW = size.width / 9f
             val cellH = size.height / 10f
             for (r in 0..9) {
@@ -399,6 +525,9 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             }
         }
         Column(Modifier.fillMaxSize()) {
+            // 组合期读刷新序列：引擎变化后的重子列表以最新 uiTick 为 keyed refactor 触发点
+            @Suppress("UNUSED_EXPRESSION")
+            uiTick.value
             for (r in 0 until 10) {
                 Row(Modifier.weight(1f).fillMaxSize()) {
                     for (c in 0 until 9) {
@@ -433,8 +562,7 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
 private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     val engine = host.chess()
     val uiTick = rememberGameTick(tick)
-    val gestureTick = tick + uiTick.value
-    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selected by remember { mutableStateOf<Int?>(null) }
 
     val lightCell = Color(0xFFF0D9B5)
     val darkCell = Color(0xFFB58863)
@@ -445,7 +573,7 @@ private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
         modifier = Modifier
             .aspectRatio(1f)
             .fillMaxWidth()
-            .pointerInput(gestureTick) {
+            .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     if (!host.playerTurn()) return@detectTapGestures
                     val cell = size.width / 8f
@@ -468,6 +596,9 @@ private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             },
     ) {
         Column(Modifier.fillMaxSize()) {
+            // 组合期读刷新序列：引擎变化后棋子层以最新 uiTick 触发重组
+            @Suppress("UNUSED_EXPRESSION")
+            uiTick.value
             for (r in 0 until 8) {
                 Row(Modifier.weight(1f).fillMaxSize()) {
                     for (c in 0 until 8) {

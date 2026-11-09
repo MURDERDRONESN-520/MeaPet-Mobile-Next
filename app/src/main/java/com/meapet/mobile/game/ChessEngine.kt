@@ -285,7 +285,7 @@ class ChessEngine private constructor() {
     }
 
     private fun jumpOnto(sq: Int, dr: IntArray, df: IntArray, color: Char, piece: Char, out: ArrayList<Move>) {
-        for (t in targetsOf(sq, dr, df)) if (!isColorOf(board[t], color)) out.add(Move(sq, t))
+        for (t in targetsOf(sq, dr, df)) if (t != NO_SQUARE && !isColorOf(board[t], color)) out.add(Move(sq, t))
     }
 
     private fun slideOnto(sq: Int, dr: IntArray, df: IntArray, color: Char, piece: Char, out: ArrayList<Move>) {
@@ -379,9 +379,9 @@ class ChessEngine private constructor() {
             }
         }
         val knight = if (by == WHITE) 'N' else 'n'
-        for (t in targetsOf(sq, KNIGHT_DR, KNIGHT_DF)) if (board[t] == knight) return true
+        for (t in targetsOf(sq, KNIGHT_DR, KNIGHT_DF)) if (t != NO_SQUARE && board[t] == knight) return true
         val king = if (by == WHITE) 'K' else 'k'
-        for (t in targetsOf(sq, KING_DR, KING_DF)) if (board[t] == king) return true
+        for (t in targetsOf(sq, KING_DR, KING_DF)) if (t != NO_SQUARE && board[t] == king) return true
         if (rayHits(sq, ORTH_DR, ORTH_DF, if (by == WHITE) "RQ" else "rq")) return true
         return rayHits(sq, DIAG_DR, DIAG_DF, if (by == WHITE) "BQ" else "bq")
     }
