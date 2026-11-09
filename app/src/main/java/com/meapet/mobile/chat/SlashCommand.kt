@@ -47,7 +47,14 @@ object SlashCommand {
     /** 查看当前上下文用量（估算值）。 */
     const val CONTEXT = "/context"
 
-    private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, RETRY, REWIND, EXPORT, CONTEXT)
+    // 五款棋直接进入（人裁 2026-11-09：不摆组件也想开一局走 /命令）。
+    const val GOMOKU = "/五子棋"
+    const val XIANGQI = "/象棋"
+    const val LUDO = "/飞行棋"
+    const val GO = "/围棋"
+    const val CHESS = "/国际象棋"
+
+    private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS)
 
     /** 预览列表：全部已知命令，按列出顺序展示。 */
     val ENTRIES = listOf(
@@ -58,6 +65,11 @@ object SlashCommand {
         Entry(REWIND, "从此处往前撤回", "(条数)"),
         Entry(EXPORT, "导出对话原文（SAF）"),
         Entry(CONTEXT, "看当前上下文用量"),
+        Entry(GOMOKU, "开一局五子棋"),
+        Entry(XIANGQI, "开一局象棋"),
+        Entry(LUDO, "开一局飞行棋"),
+        Entry(GO, "开一局围棋（9路）"),
+        Entry(CHESS, "开一局国际象棋"),
     )
 
     /**

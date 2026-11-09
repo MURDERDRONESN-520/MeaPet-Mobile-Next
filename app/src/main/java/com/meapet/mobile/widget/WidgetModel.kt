@@ -93,7 +93,16 @@ object WidgetCatalog {
             )
         ),
         Category(WEATHER, "天气", STYLE_DEFAULT, listOf(Variant(WEATHER, STYLE_DEFAULT, "天气", 120f, 40f))),
-        Category(GAMES, "小游戏", STYLE_DEFAULT, emptyList()),
+        // style 名与 game.GameType 小写一一对应（点按进对局的映射就靠这条）。
+        Category(
+            GAMES, "小游戏", "gomoku", listOf(
+                Variant(GAMES, "gomoku", "五子棋", 110f, 44f),
+                Variant(GAMES, "xiangqi", "象棋", 110f, 44f),
+                Variant(GAMES, "ludo", "飞行棋", 110f, 44f),
+                Variant(GAMES, "go", "围棋", 110f, 44f),
+                Variant(GAMES, "chess", "国际象棋", 110f, 44f),
+            )
+        ),
         Category(LOCATION, "地点", STYLE_DEFAULT, listOf(Variant(LOCATION, STYLE_DEFAULT, "地点", 120f, 40f))),
     )
 

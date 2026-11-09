@@ -1,5 +1,6 @@
 package com.meapet.mobile.chat
 
+import com.meapet.mobile.game.GameType
 import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryStats
 
@@ -19,6 +20,9 @@ import com.meapet.mobile.memory.MemoryStats
  * @property memoryDialog 记忆查看对话框数据（null = 不显示）
  * @property exportRequest /export 计数器（每次 +1 触发 UI 发起 SAF CreateDocument；
  *   不用 boolean：同一轮里再敲一次 /export 也要再弹一次）
+ * @property activeGame 全屏对局页在开的游戏（null=不在对局中）；引擎真值在 ChatViewModel 的 GameHost，
+ *   这里只放渲染开关
+ * @property gameTick 对局内每落一子/每一步 +1——驱动 GameScreen 定向重组（引擎可变，不靠 equals）
  */
 data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
@@ -29,7 +33,9 @@ data class ChatUiState(
     val updateNotice: UpdateNoticeUi? = null,
     val notice: String? = null,
     val memoryDialog: MemoryDialogUi? = null,
-    val exportRequest: Int = 0
+    val exportRequest: Int = 0,
+    val activeGame: GameType? = null,
+    val gameTick: Int = 0
 )
 
 /** UI 层展示的更新提示。 */

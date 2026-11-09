@@ -227,18 +227,22 @@ class WidgetModelTest {
     // ── 货架行（人裁：行=类目，已摆样式移出，空行不出现）──
 
     @Test
-    fun `货架行：时钟行列未摆样式，已摆的移出，小游戏行无条目整行消失`() {
+    fun `货架行：时钟行列未摆样式，已摆的移出`() {
         val placed = listOf(
             WidgetPlacement(WidgetCatalog.CLOCK, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_DIGITAL),
             WidgetPlacement(WidgetCatalog.CALENDAR, 0.5f, 0.6f, 1f, WidgetCatalog.STYLE_DATE_TEXT),
         )
         val rows = shelfRows(placed)
-        assertEquals(listOf("clock", "calendar", "weather", "location"), rows.map { it.category.id })
-        // 时钟行 7 减 1；日历行 2 减 1；games 空类目不出现
+        assertEquals(
+            listOf("clock", "calendar", "weather", "games", "location"),
+            rows.map { it.category.id }
+        )
+        // 时钟行 7 减 1；日历行 2 减 1；games 行 5 款全部可拿（#137 游戏本体已做）
         assertEquals(6, rows[0].items.size)
         assertTrue(rows[0].items.none { it.style == WidgetCatalog.STYLE_DIGITAL })
         assertEquals(1, rows[1].items.size)
         assertEquals(WidgetCatalog.STYLE_MONTH_GRID, rows[1].items[0].style)
+        assertEquals(5, rows[3].items.size)
     }
 
     @Test

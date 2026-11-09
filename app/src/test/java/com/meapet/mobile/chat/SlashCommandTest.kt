@@ -65,6 +65,6 @@ class SlashCommandTest {
         assertFalse("命令已选定（补出空格）后收起预览", SlashCommand.isPreviewShown("/clear "))
         assertFalse("普通消息里的斜杠不触发", SlashCommand.isPreviewShown("请 /compact"))
         assertTrue("前缀过滤命中 rewind", SlashCommand.previewEntries("/r").any { it.name == SlashCommand.REWIND })
-        assertTrue("命令表有 7 条", SlashCommand.ENTRIES.size == 7)
+        assertTrue("命令表 12 条：7 条旧 + 5 款游戏", SlashCommand.ENTRIES.size == 12)
     }
 }

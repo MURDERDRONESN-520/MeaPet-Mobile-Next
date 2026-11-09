@@ -515,6 +515,7 @@ private fun ChatPage(
                 heldKey = petSettings.heldWidgetKey,
                 regionLabel = weatherState.regionLabel.takeIf { it.isNotBlank() },
                 weather = weatherState,
+                onGameClick = { style -> chatViewModel.onEvent(ChatEvent.OpenGame(com.meapet.mobile.game.GameType.valueOf(style.uppercase()))) },
                 modifier = Modifier.align(Alignment.TopStart).fillMaxSize()
             )
         }
@@ -694,6 +695,27 @@ private fun ChatPage(
                 onRemoveHeld = { settingsViewModel.removeHeldWidget() },
                 modifier = Modifier.align(Alignment.TopStart)
             )
+        }
+
+        // ── Layer 3.8: 全屏对局页（人裁：小游戏入口=组件点按+/命令，进入即整页）──
+        // 玩家在轮时点了棋盘才走 gamePlayerMoved；tick 驱动重画（引擎真值在 VM 的 GameHost）。
+        if (!petAdjusting) {
+            // 调位进行中不打开游戏，也避免拿旧 host 渲染。
+            state.activeGame?.let { gameType ->
+                chatViewModel.gameHost()?.let { host ->
+                    if (host.type == gameType) {
+                        com.meapet.mobile.ui.screen.GameScreen(
+                            host = host,
+                            tick = state.gameTick,
+                            onClose = { chatViewModel.onEvent(ChatEvent.CloseGame) },
+                            onPlayerMoved = { chatViewModel.gamePlayerMoved() },
+                            onUndo = { chatViewModel.gameUndo() },
+                            onResign = { chatViewModel.gameResign() },
+                            onNewGame = { chatViewModel.gameNew() },
+                        )
+                    }
+                }
+            }
         }
 
         // ── Layer 4: Snackbar ──

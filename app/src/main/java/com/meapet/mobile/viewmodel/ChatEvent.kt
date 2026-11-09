@@ -78,6 +78,12 @@ sealed interface ChatEvent {
     /** 清除错误。 */
     data object DismissError : ChatEvent
 
+    /** 打开全屏对局页（组件点按或 /命令，人裁 2026-11-09 两路入口）。 */
+    data class OpenGame(val type: com.meapet.mobile.game.GameType) : ChatEvent
+
+    /** 退出对局页（引擎留在宿主里，回来续战）。 */
+    data object CloseGame : ChatEvent
+
     /** 清除记忆信息提示（Snackbar 已显示）。 */
     data object DismissMemoryInfo : ChatEvent
 

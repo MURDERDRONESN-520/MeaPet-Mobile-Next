@@ -276,6 +276,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.Export -> exportConversation(event.uri)
             is ChatEvent.EditMessage -> editMessage(event.id, event.content)
             is ChatEvent.DismissError -> dismissError()
+            is ChatEvent.OpenGame -> openGame(event.type)
+            is ChatEvent.CloseGame -> closeGame()
             is ChatEvent.DismissMemoryInfo -> dismissMemoryInfo()
             is ChatEvent.DismissUpdateNotice -> dismissUpdateNotice()
             is ChatEvent.DismissNotice -> _state.update { it.copy(notice = null) }
@@ -301,6 +303,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             sc.isBare(content, sc.RETRY) -> { retryLastMessage(); true }
             sc.isBare(content, sc.CONTEXT) -> { showContextUsage(); true }
             sc.isBare(content, sc.EXPORT) -> { requestConversationExport(); true }
+            sc.isBare(content, sc.GOMOKU) -> { openGame(com.meapet.mobile.game.GameType.GOMOKU); true }
+            sc.isBare(content, sc.XIANGQI) -> { openGame(com.meapet.mobile.game.GameType.XIANGQI); true }
+            sc.isBare(content, sc.LUDO) -> { openGame(com.meapet.mobile.game.GameType.LUDO); true }
+            sc.isBare(content, sc.GO) -> { openGame(com.meapet.mobile.game.GameType.GO); true }
+            sc.isBare(content, sc.CHESS) -> { openGame(com.meapet.mobile.game.GameType.CHESS); true }
             else -> sc.rewindCount(content)?.let { rewind(it); true } ?: false
         }
     }
@@ -744,6 +751,49 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val dialog = current.memoryDialog ?: return@update current
             current.copy(memoryDialog = dialog.copy(memories = mm.getAllMemories(), stats = mm.getStats()))
         }
+    }
+
+    // ── 小游戏对局（人裁 2026-11-09：组件点按 + /命令 两路入口）──────────
+
+    /**
+     * 引擎真值只在这份宿主里；StateFlow 只带 activeGame（渲染开关）与 gameTick（落子计数）。
+     * 退出对局不销毁宿主——回来续战（G3 再叠 DataStore 持久化）。
+     */
+    private var gameHost: com.meapet.mobile.game.GameHost? = null
+
+    fun gameHost(): com.meapet.mobile.game.GameHost? = gameHost
+
+    private fun openGame(type: com.meapet.mobile.game.GameType) {
+        val host = gameHost?.takeIf { it.type == type }
+            ?: com.meapet.mobile.game.GameHost(type).also { gameHost = it }
+        _state.update { it.copy(activeGame = type, gameTick = if (gameHost === host) it.gameTick else it.gameTick + 1) }
+    }
+
+    private fun closeGame() {
+        _state.update { it.copy(activeGame = null) }
+    }
+
+    /** 玩家落子后由 UI 调用：稍顿一拍再让 AI 应着（350ms 是「Mea 在想」的人味，不是技术需要）。 */
+    fun gamePlayerMoved() {
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(350L)
+            gameHost?.playAi()
+            _state.update { it.copy(gameTick = it.gameTick + 1) }
+        }
+    }
+
+    fun gameUndo() {
+        if (gameHost?.undo() == true) _state.update { it.copy(gameTick = it.gameTick + 1) }
+    }
+
+    fun gameResign() {
+        gameHost?.resign()
+        _state.update { it.copy(gameTick = it.gameTick + 1) }
+    }
+
+    fun gameNew() {
+        gameHost?.restart()
+        _state.update { it.copy(gameTick = it.gameTick + 1) }
     }
 
     private fun dismissError() {

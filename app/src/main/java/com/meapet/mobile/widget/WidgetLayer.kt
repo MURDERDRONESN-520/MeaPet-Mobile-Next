@@ -3,6 +3,8 @@ package com.meapet.mobile.widget
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -68,6 +70,8 @@ fun WidgetLayer(
     heldKey: String? = null,
     regionLabel: String? = null,
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
+    /** 游戏瓦片点按回调，参数=变体 style 名（与 GameType lowercase 名对应）；null=不响应点击。 */
+    onGameClick: ((String) -> Unit)? = null,
 ) {
     if (placements.isEmpty()) return
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -98,6 +102,8 @@ fun WidgetLayer(
                     held = showFrames && heldKey == p.key,
                     regionLabel = regionLabel,
                     weather = weather,
+                    // 调位模式下点击让位给调位手势：
+                    onGameClick = if (showFrames) null else onGameClick,
                 )
             }
         }
@@ -113,7 +119,9 @@ fun WidgetContent(
     held: Boolean,
     regionLabel: String? = null,
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
+    onGameClick: ((String) -> Unit)? = null,
 ) {
+    val resolved = WidgetCatalog.resolveStyle(id, style)
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
@@ -135,7 +143,6 @@ fun WidgetContent(
             Modifier
         },
     ) {
-        val resolved = WidgetCatalog.resolveStyle(id, style)
         when (id) {
             WidgetCatalog.CLOCK -> when (resolved) {
                 WidgetCatalog.STYLE_DIGITAL -> ClockContent()
@@ -156,7 +163,31 @@ fun WidgetContent(
             }
             WidgetCatalog.LOCATION -> LocationContent(regionLabel)
             WidgetCatalog.WEATHER -> WeatherContent(weather)
+            WidgetCatalog.GAMES -> GameTileContent(resolved, onGameClick)
         }
+    }
+}
+
+/**
+ * 游戏瓦片：「游戏名 ▶」单行，点按进对局页。
+ * 点击只在真实界面上生效——调位模式（held）下手势归调位层，瓦片不吃。
+ */
+@Composable
+private fun GameTileContent(style: String, onGameClick: ((String) -> Unit)?) {
+    val label = WidgetCatalog.variant(WidgetCatalog.GAMES, style)?.label ?: "游戏"
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(enabled = onGameClick != null, onClick = { onGameClick?.invoke(style) })
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "$label ▶",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
