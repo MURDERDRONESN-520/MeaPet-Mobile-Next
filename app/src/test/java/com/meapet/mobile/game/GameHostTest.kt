@@ -82,6 +82,65 @@ class GameHostTest {
         assertFalse(GameHost(GameType.LUDO).undo())
     }
 
+    // ---------- 第 4 轮人测：#1 围棋悔棋无效 / #2 五子棋自动下棋 ----------
+
+    @Test
+    fun `围棋_Mea已应手时悔棋连消两手回到落子前`() {
+        val host = GameHost(GameType.GO)
+        val engine = host.go()
+        assertTrue(engine.play(4, 4))
+        assertEquals(GoEngine.WHITE, engine.currentPlayer)
+        assertTrue(host.playAi())
+        assertEquals("Mea 应手后该轮到玩家", GoEngine.BLACK, engine.currentPlayer)
+        val afterMea = countStones(engine)
+
+        assertTrue(host.undo())
+        assertEquals("退完该轮到玩家", GoEngine.BLACK, engine.currentPlayer)
+        assertEquals("局面该回到玩家落子之前", 0, countStones(engine))
+        assertFalse("初盘不该还能退", host.undo())
+    }
+
+    @Test
+    fun `围棋_悔棋后宿主拒绝替白方走子`() {
+        val host = GameHost(GameType.GO)
+        val engine = host.go()
+        assertTrue(engine.play(4, 4))
+        assertTrue(host.playAi())
+        assertTrue(host.undo())
+        val before = countStones(engine)
+        // 悔棋后 AI 待应循环照惯性再调一次：白方在轮前必须拒绝，不能替黑落子
+        assertFalse(host.playAi())
+        assertEquals(before, countStones(engine))
+        assertEquals(GoEngine.BLACK, engine.currentPlayer)
+    }
+
+    @Test
+    fun `五子棋_轮到玩家时宿主拒绝代下`() {
+        val host = GameHost(GameType.GOMOKU)
+        val engine = host.gomoku()
+        // 开局即调 playAi（模拟 Mea 待应循环在悔棋后重入）：黑在轮时必须拒绝
+        assertFalse(host.playAi())
+        assertEquals(0, countStones(engine))
+        assertTrue(engine.play(7, 7))
+        assertTrue(engine.undo())
+        // 悔棋回到黑在轮：同样拒绝，盘面保持空
+        assertFalse(host.playAi())
+        assertEquals(0, countStones(engine))
+        assertEquals(GomokuEngine.BLACK, engine.currentPlayer)
+    }
+
+    @Test
+    fun `五子棋_Mea已应手后悔棋回到黑在轮`() {
+        val host = GameHost(GameType.GOMOKU)
+        val engine = host.gomoku()
+        assertTrue(engine.play(7, 7))
+        assertTrue(host.playAi())
+        assertEquals("Mea 应手后该轮到玩家", GomokuEngine.BLACK, engine.currentPlayer)
+        assertTrue(host.undo())
+        assertEquals("退完该轮到玩家", GomokuEngine.BLACK, engine.currentPlayer)
+        assertEquals(0, countStones(engine))
+    }
+
     // ---------- #6 认输：五款都作数 ----------
 
     @Test
@@ -190,6 +249,14 @@ class GameHostTest {
         var n = 0
         for (r in 0 until GomokuEngine.SIZE) for (c in 0 until GomokuEngine.SIZE) {
             if (engine.cell(r, c) != GomokuEngine.EMPTY) n++
+        }
+        return n
+    }
+
+    private fun countStones(engine: GoEngine): Int {
+        var n = 0
+        for (r in 0 until engine.size) for (c in 0 until engine.size) {
+            if (engine.cell(r, c) != GoEngine.EMPTY) n++
         }
         return n
     }

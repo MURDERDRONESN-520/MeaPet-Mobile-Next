@@ -60,7 +60,12 @@ fun GameScreen(
 ) {
     BackHandler { onClose() }
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            // 吞掉棋盘与按钮之外的点按：ComposeView 上没有手势节点接的触摸会穿到底下的
+            // Live2D 视图，对局页里点一下背景就变成「摸宠物」——装机实证。
+            // 棋盘自己的手势在 Main pass 先到先吃，这里只收剩饭（同 OnboardingTour 遮罩那一招）。
+            .pointerInput(Unit) { detectTapGestures { } },
         color = MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -534,10 +539,10 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                             uiTick.value++
                             onPlayerMoved()
                         }
-                    } else if (live.cellAt(sq)?.second == 'R' &&
-                        live.legalMovesFrom(sq).isNotEmpty()
-                    ) {
-                        // 无路可走的己子不招选：点了无预览又走不动，观感就是「点了没反应」
+                    } else if (live.cellAt(sq)?.second == 'R') {
+                        // 己方任意子都可选中：被钉死/暂时无路的子也要能被拿起再放回同一处，
+                        // 只显示高亮不显示预览点——成熟对局 UI（lichess 口径）都这么办。
+                        // 「没合法落点就不招选」会把那些子变成点了没反应的假子——装机实证缺陷。
                         selected = sq
                     } else {
                         selected = null
@@ -660,10 +665,10 @@ private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                             uiTick.value++
                             onPlayerMoved()
                         }
-                    } else if (live.cellAt(sq).isUpperCase() &&
-                        live.legalMovesFrom(sq).isNotEmpty()
-                    ) {
-                        // 选中必须自带合法落点：无预览的空选中就是缺陷 #1 的观感
+                    } else if (live.cellAt(sq).isUpperCase()) {
+                        // 己方任意子都可选中：被钉死/暂时无路的子也要能被拿起再放回同一处，
+                        // 只显示高亮不显示预览点——成熟对局 UI（lichess 口径）都这么办。
+                        // 「没合法落点就不招选」会把那些子变成点了没反应的假子——装机实证缺陷。
                         selected = sq
                     } else {
                         selected = null

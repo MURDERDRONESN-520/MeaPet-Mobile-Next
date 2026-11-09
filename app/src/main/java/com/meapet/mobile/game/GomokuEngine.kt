@@ -59,13 +59,18 @@ class GomokuEngine {
         return true
     }
 
-    /** 回退一整轮（AI 一步+玩家一步）；开局头一步只退一步。 */
+    /**
+     * 退一整轮：消掉玩家最后一手与 Mea 的应手；Mea 未应手时只消玩家那一手。
+     *
+     * 判据是手数奇偶：本引擎的 [play] 不看是谁的拍子（AI 由宿主代走），
+     * 拍子只用「剩余手数为偶=轮黑」隐含。至少弹一手，弹到剩余为偶即整轮消完。
+     */
     fun undo(): Boolean {
         if (moves.isEmpty()) return false
-        repeat(if (moves.size >= 2) 2 else 1) {
+        do {
             val (r, c) = moves.removeAt(moves.lastIndex)
             cells[r * SIZE + c] = EMPTY
-        }
+        } while (moves.size % 2 == 1)
         winnerValue = EMPTY
         turn = BLACK
         return true

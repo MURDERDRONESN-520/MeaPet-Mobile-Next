@@ -25,9 +25,17 @@ class GameHost(val type: GameType) {
     fun xiangqi(): XiangqiEngine = xiangqi!!
     fun chess(): ChessEngine = chess!!
 
+    /**
+     * 让 AI 走一手，**只在轮到 AI 时**生效（否则 false，局面不动）。
+     *
+     * 五子棋与围棋的行棋方由盘面自己记，引擎的 `aiMove()` 不检查是谁的拍子；
+     * 悔棋之后若照着「玩家落子→Mea 应手」的惯性再调一次，就会替玩家落子 / 替黑方下白子。
+     */
     fun playAi(): Boolean = when (type) {
-        GameType.GOMOKU -> gomoku!!.aiMove()
-        GameType.GO -> go!!.aiMove()
+        GameType.GOMOKU ->
+            if (gomoku!!.isOver || gomoku!!.currentPlayer != GomokuEngine.WHITE) false else gomoku!!.aiMove()
+        GameType.GO ->
+            if (go!!.isOver || go!!.currentPlayer != GoEngine.WHITE) false else go!!.aiMove()
         GameType.LUDO -> ludo!!.aiMove()
         GameType.XIANGQI -> xiangqi!!.aiMove()
         GameType.CHESS -> chess!!.aiMove()

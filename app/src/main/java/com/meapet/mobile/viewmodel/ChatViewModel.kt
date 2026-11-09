@@ -836,6 +836,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     saveGame()
                     kotlinx.coroutines.delay(450L)
                 }
+                // 收尾刷新：循环若没有以 gameTick 收尾就结束（AI 虚着、悔棋把轮次退回玩家），
+                // 盘面实际变了而外层 tick 不动，画布停在旧局面——人测就是「悔棋无效」。
+                if (gameHost === host && !host.isOver()) {
+                    _state.update { it.copy(gameTick = it.gameTick + 1) }
+                    saveGame()
+                }
             } finally {
                 gameAiPending = false
             }
