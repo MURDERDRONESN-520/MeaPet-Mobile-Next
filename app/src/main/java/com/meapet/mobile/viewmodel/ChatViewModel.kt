@@ -770,6 +770,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * 存档随每手落 DataStore（home 退 App/进程被杀，回来续战）；终局与重开即清档。
      */
     private var gameHost: com.meapet.mobile.game.GameHost? = null
+
+    /** AI 应手循环进行中；玩家连点不得叠出第二个循环。 */
+    private var gameAiPending = false
+
     private val settingsManager get() = container.settingsManager
 
     fun gameHost(): com.meapet.mobile.game.GameHost? = gameHost
@@ -814,13 +818,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(activeGame = null) }
     }
 
-    /** 玩家落子后由 UI 调用：稍顿一拍再让 AI 应着（350ms 是「Mea 在想」的人味，不是技术需要）。 */
+    /**
+     * 玩家落子后由 UI 调用：稍顿一拍再让 AI 应着（350ms 是「Mea 在想」的人味，不是技术需要）。
+     * 飞行棋掷 6 后连走时 AI 要应好几手：一路应到轮到玩家或终局，否则「Mea 思考中…」会卡住。
+     */
     fun gamePlayerMoved() {
+        if (gameAiPending) return
+        val host = gameHost ?: return
+        gameAiPending = true
         viewModelScope.launch {
-            kotlinx.coroutines.delay(350L)
-            gameHost?.playAi()
-            _state.update { it.copy(gameTick = it.gameTick + 1) }
-            saveGame()
+            try {
+                kotlinx.coroutines.delay(350L)
+                // AI 连续走（飞行棋掷 6）时每次只让它走一手，最多 8 手防止死循环
+                var guard = 0
+                while (gameHost === host && host.playAi() && guard++ < 8) {
+                    _state.update { it.copy(gameTick = it.gameTick + 1) }
+                    saveGame()
+                    kotlinx.coroutines.delay(450L)
+                }
+            } finally {
+                gameAiPending = false
+            }
         }
     }
 
@@ -837,7 +855,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         saveGame()
     }
 
+    /**
+     * 围棋虚着：与落子同一条链——虚着之后 Mea 也要应一手，
+     * 否则盘面停在「轮到白方」而没人走，看着就是卡死。
+     */
+    fun gamePass() {
+        if (gameHost?.pass() != true) return
+        _state.update { it.copy(gameTick = it.gameTick + 1) }
+        saveGame()
+        gamePlayerMoved()
+    }
+
     fun gameNew() {
+        gameAiPending = false
         gameHost?.restart()
         _state.update { it.copy(gameTick = it.gameTick + 1) }
         saveGame()

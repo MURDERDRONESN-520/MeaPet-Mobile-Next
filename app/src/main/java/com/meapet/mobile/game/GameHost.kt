@@ -14,6 +14,9 @@ class GameHost(val type: GameType) {
     private var xiangqi: XiangqiEngine? = null
     private var chess: ChessEngine? = null
 
+    /** 认输后由本人标示；引擎自身不记录「谁认输」，胜负文案由宿主补。 */
+    private var resigned: Char? = null
+
     init { restart() }
 
     fun gomoku(): GomokuEngine = gomoku!!
@@ -31,51 +34,99 @@ class GameHost(val type: GameType) {
     }
 
     fun isOver(): Boolean = when (type) {
-        GameType.GOMOKU -> gomoku!!.isOver
-        GameType.GO -> go!!.isOver
-        GameType.LUDO -> ludo!!.isOver
-        GameType.XIANGQI -> xiangqi!!.isOver
-        GameType.CHESS -> chess!!.isOver
+        GameType.GOMOKU -> gomoku!!.isOver || resigned != null
+        GameType.GO -> go!!.isOver || resigned != null
+        GameType.LUDO -> ludo!!.isOver || resigned != null
+        GameType.XIANGQI -> xiangqi!!.isOver || resigned != null
+        GameType.CHESS -> chess!!.isOver || resigned != null
     }
 
+    /**
+     * 轮到玩家**掷骰/开局**；飞行棋掷出骰子后这一位即转 false，见 [playerCanMove]。
+     *
+     * 终局判据用 [isOver] 而非引擎自己的 `isOver`：认输只记在宿主身上，
+     * 这里若只看引擎，认输之后棋盘还会继续吃点击并触发 Mea 应手。
+     */
     fun playerTurn(): Boolean = when (type) {
-        GameType.GOMOKU -> !gomoku!!.isOver && gomoku!!.currentPlayer == GomokuEngine.BLACK
-        GameType.GO -> !go!!.isOver && go!!.currentPlayer == GoEngine.BLACK
-        GameType.LUDO -> !ludo!!.isOver && ludo!!.currentPlayer == LudoEngine.PLAYER && ludo!!.currentDice == null
-        GameType.XIANGQI -> !xiangqi!!.isOver && xiangqi!!.turn == 'R'
-        GameType.CHESS -> !chess!!.isOver && chess!!.turn == ChessEngine.WHITE
+        GameType.GOMOKU -> !isOver() && gomoku!!.currentPlayer == GomokuEngine.BLACK
+        GameType.GO -> !isOver() && go!!.currentPlayer == GoEngine.BLACK
+        GameType.LUDO -> !isOver() && ludo!!.currentPlayer == LudoEngine.PLAYER && ludo!!.currentDice == null
+        GameType.XIANGQI -> !isOver() && xiangqi!!.turn == 'R'
+        GameType.CHESS -> !isOver() && chess!!.turn == ChessEngine.WHITE
     }
 
-    fun resultText(): String? = when (type) {
-        GameType.GOMOKU -> when (gomoku!!.winner) {
-            GomokuEngine.BLACK -> "五连成——你赢了"
-            GomokuEngine.WHITE -> "Mea 五连——你输了"
-            else -> null
-        }
-        GameType.GO -> when (go!!.winner) {
-            'B' -> "数子领先——你赢了"
-            'W' -> "Mea 数子领先——你输了"
-            else -> null
-        }
-        GameType.LUDO -> when (ludo!!.winner) {
-            LudoEngine.PLAYER -> "四子到站——你赢了"
-            LudoEngine.AI -> "Mea 四子到站——你输了"
-            else -> null
-        }
-        GameType.XIANGQI -> when (xiangqi!!.winner) {
-            'R' -> "绝杀/困毙——你赢了"
-            'B' -> "Mea 将死——你输了"
-            else -> null
-        }
-        GameType.CHESS -> when {
-            chess!!.winner == ChessEngine.WHITE -> "将死——你赢了"
-            chess!!.winner == ChessEngine.BLACK -> "Mea 将死——你输了"
-            chess!!.isDraw -> "和棋"
-            else -> null
+    /**
+     * 玩家此刻能不能动手（落子/走子/点棋子）。
+     *
+     * 飞行棋的回合分两段：先掷骰（[playerTurn]），掷完骰子仍在自己回合内走子——
+     * 这一段 [playerTurn] 为 false，棋盘若拿它当守卫就永远点不到棋子（装机实证）。
+     */
+    fun playerCanMove(): Boolean = when (type) {
+        GameType.LUDO -> !isOver() && ludo!!.currentPlayer == LudoEngine.PLAYER && ludo!!.currentDice != null
+        else -> playerTurn()
+    }
+
+    fun resultText(): String? {
+        if (resigned != null) return "你认输了——Mea 胜"
+        return when (type) {
+                GameType.GOMOKU -> when (gomoku!!.winner) {
+                GomokuEngine.BLACK -> "五连成——你赢了"
+                GomokuEngine.WHITE -> "Mea 五连——你输了"
+                else -> null
+            }
+            GameType.GO -> when (go!!.winner) {
+                'B' -> "数子领先——你赢了"
+                'W' -> "Mea 数子领先——你输了"
+                else -> null
+            }
+            GameType.LUDO -> when (ludo!!.winner) {
+                LudoEngine.PLAYER -> "四子到站——你赢了"
+                LudoEngine.AI -> "Mea 四子到站——你输了"
+                else -> null
+            }
+            GameType.XIANGQI -> when (xiangqi!!.winner) {
+                'R' -> "绝杀/困毙——你赢了"
+                'B' -> "Mea 将死——你输了"
+                else -> null
+            }
+            GameType.CHESS -> when {
+                chess!!.winner == ChessEngine.WHITE -> "将死——你赢了"
+                chess!!.winner == ChessEngine.BLACK -> "Mea 将死——你输了"
+                chess!!.isDraw -> "和棋"
+                else -> null
+            }
         }
     }
 
-    fun undo(): Boolean = when (type) {
+    /**
+     * 悔棋：按轮次线性回退——先消掉最后一手，再一路消到「轮到玩家行棋」为止。
+     *
+     * 定一手/两手的写法在 Mea 应手的那几百毫秒里会算错（消完玩家的手又去消更早的 Mea 手，
+     * 局面来回折腾），装机实证。按轮次退与「点在哪一拍」无关：Mea 未应手就只消自己那手，
+     * 已应手就连消两手，两种情况都恰好回到玩家上一手落子之前。
+     */
+    fun undo(): Boolean {
+        if (resigned != null) return false
+        if (!popOne()) return false
+        var guard = 0
+        while (!playerToAct() && guard++ < UNDO_CHAIN) {
+            if (!popOne()) break
+        }
+        return true
+    }
+
+    /**
+     * 「这一手该玩家来走」——悔棋连消的停止条件。
+     *
+     * 飞行棋不能用 [playerTurn]：掷完骰子的走子段 dice 非空，那一位在退栈时会被判成
+     * 「还不是玩家的拍子」，于是把整局一路退光（引擎快照里 turn 与 dice 成对还原）。
+     */
+    private fun playerToAct(): Boolean = when (type) {
+        GameType.LUDO -> !ludo!!.isOver && ludo!!.currentPlayer == LudoEngine.PLAYER
+        else -> playerTurn()
+    }
+
+    private fun popOne(): Boolean = when (type) {
         GameType.GOMOKU -> gomoku!!.undo()
         GameType.GO -> go!!.undo()
         GameType.LUDO -> ludo!!.undo()
@@ -83,17 +134,30 @@ class GameHost(val type: GameType) {
         GameType.CHESS -> chess!!.undo()
     }
 
+    /**
+     * 认输：任何拍子按下去都作数（装机实证 #6——旧实现在象棋/国象/飞行棋分支是空语句）。
+     *
+     * 引擎自身不记「谁认输」，故胜负由本宿主的 [resigned] 标示；围棋不走这里，
+     * 那一格的按钮是「虚着」，见 [pass]。
+     */
     fun resign() {
-        when (type) {
-            GameType.GOMOKU -> gomoku!!.resign()
-            GameType.GO -> go!!.pass()
-            GameType.LUDO -> Unit
-            GameType.XIANGQI -> Unit
-            GameType.CHESS -> Unit
-        }
+        if (isOver()) return
+        resigned = 'B'
+    }
+
+    /**
+     * 围棋虚着：不占盘面、手数照增，两手连虚终局。
+     *
+     * @return 只有围棋且未终局才为 true；其余棋种这一格是「认输」，不该调这里。
+     */
+    fun pass(): Boolean {
+        if (type != GameType.GO || isOver()) return false
+        go!!.pass()
+        return true
     }
 
     fun restart() {
+        resigned = null
         when (type) {
             GameType.GOMOKU -> gomoku = GomokuEngine()
             GameType.GO -> go = GoEngine()
@@ -122,5 +186,10 @@ class GameHost(val type: GameType) {
         true
     } catch (e: Exception) {
         false
+    }
+
+    private companion object {
+        /** 悔棋连消的手数上限：防御病态局面（如飞行棋连掷 6）退不出循环。 */
+        const val UNDO_CHAIN = 24
     }
 }

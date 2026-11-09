@@ -711,6 +711,7 @@ private fun ChatPage(
                             onPlayerMoved = { chatViewModel.gamePlayerMoved() },
                             onUndo = { chatViewModel.gameUndo() },
                             onResign = { chatViewModel.gameResign() },
+                            onPass = { chatViewModel.gamePass() },
                             onNewGame = { chatViewModel.gameNew() },
                         )
                     }
