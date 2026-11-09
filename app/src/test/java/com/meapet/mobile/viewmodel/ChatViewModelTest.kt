@@ -82,6 +82,8 @@ class ChatViewModelTest {
         // 地址一格现在是用户自填的：默认桩给空串 = 不检查，
         // 于是这条 check 桩在多数用例里根本不会被消费（这正是新默认值的语义：出厂不指向任何人）。
         whenever(settingsManager.getUpdateCheckUrl()).thenReturn("")
+        whenever(settingsManager.getGameState()).thenReturn("")
+        wheneverBlocking { settingsManager.setGameState(anyOrNull()) }.then { }
         wheneverBlocking { updateChecker.check(any()) }.thenReturn(UpdateCheckResult.UpToDate("1.0.0"))
         wheneverBlocking { memoryManager.getStats() }.thenReturn(MemoryStats())
         wheneverBlocking { memoryManager.getAllMemories() }.thenReturn(emptyList())

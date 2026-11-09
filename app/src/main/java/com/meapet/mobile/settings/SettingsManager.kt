@@ -106,6 +106,7 @@ class SettingsManager(
     private val KEY_PET_SCALE = floatPreferencesKey(SettingsKeys.PET_SCALE)
     private val KEY_WIDGETS = stringPreferencesKey(SettingsKeys.WIDGETS)
     private val KEY_FIRST_CHAT_DATE = longPreferencesKey(SettingsKeys.FIRST_CHAT_DATE)
+    private val KEY_GAME_STATE = stringPreferencesKey(SettingsKeys.GAME_STATE)
     private val KEY_REGION = stringPreferencesKey(SettingsKeys.REGION)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
@@ -325,6 +326,11 @@ class SettingsManager(
     /** 地区编码（空 = 未设置）。地点与天气两组件共用。 */
     val regionFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_REGION] ?: SettingsKeys.Defaults.REGION
+    }
+
+    /** 在途对局存档（空 = 无局）。读侧不消毒——验证在 ViewModel 的 restoreStateJson try 里。 */
+    val gameStateFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_GAME_STATE] ?: SettingsKeys.Defaults.GAME_STATE
     }
 
     val wallpaperBlurFlow: Flow<Double> = dataStore.data.map { prefs ->
@@ -857,6 +863,15 @@ class SettingsManager(
     suspend fun setRegion(code: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_REGION] = code.trim() }
     }
+
+    /** 在途对局存档整值写；空串 = 清档（局终/重开时）。 */
+    suspend fun setGameState(json: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_GAME_STATE] = json }
+    }
+
+    /** 同步读在途对局存档（启动恢复用）。 */
+    fun getGameState(): String =
+        currentPrefs()[KEY_GAME_STATE] ?: SettingsKeys.Defaults.GAME_STATE
 
     suspend fun setWallpaperBlur(blur: Double) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WALLPAPER_BLUR] = blur }

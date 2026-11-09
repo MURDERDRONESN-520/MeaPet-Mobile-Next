@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.yield
 
 /**
@@ -107,6 +109,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             container.conversationManager.snapshotRevision
                 .drop(1)
                 .collect { _state.update { it.copy(messages = chatService.getHistory()) } }
+        }
+
+        // 续战：上局还没完就退出过 App，把存档摆回去
+        viewModelScope.launch {
+            restoreGame()?.let { host ->
+                gameHost = host
+                // 只恢复局面不自动开屏：记忆页保持安静，点组件/敲命令才进入
+            }
         }
 
         // 监听 Live2D 触摸分区事件→添加系统消息气泡
@@ -757,11 +767,42 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * 引擎真值只在这份宿主里；StateFlow 只带 activeGame（渲染开关）与 gameTick（落子计数）。
-     * 退出对局不销毁宿主——回来续战（G3 再叠 DataStore 持久化）。
+     * 存档随每手落 DataStore（home 退 App/进程被杀，回来续战）；终局与重开即清档。
      */
     private var gameHost: com.meapet.mobile.game.GameHost? = null
+    private val settingsManager get() = container.settingsManager
 
     fun gameHost(): com.meapet.mobile.game.GameHost? = gameHost
+
+    private fun saveGame() {
+        val host = gameHost ?: return
+        val engineJson = host.stateJson()
+        // 引擎快照是 JSON 文本，外层再包一层对象：state 按 JSON 字符串字面量编码
+        val wrapped = kotlinx.serialization.json.Json.encodeToString(
+            kotlinx.serialization.json.JsonObject.serializer(),
+            kotlinx.serialization.json.JsonObject(mapOf(
+                "type" to kotlinx.serialization.json.JsonPrimitive(host.type.name),
+                "state" to kotlinx.serialization.json.JsonPrimitive(engineJson),
+            ))
+        )
+        viewModelScope.launch { settingsManager.setGameState(wrapped) }
+    }
+
+    private suspend fun restoreGame(): com.meapet.mobile.game.GameHost? {
+        val raw = settingsManager.getGameState()
+        if (raw.isBlank()) return null
+        // 只信自产 JSON：type 走枚举名解析，state 交给引擎侧带 try 的读档
+        val obj = runCatching {
+            kotlinx.serialization.json.Json.parseToJsonElement(raw).jsonObject
+        }.getOrNull() ?: return null
+        val typeName = obj["type"]?.jsonPrimitive?.content ?: return null
+        val type = runCatching {
+            com.meapet.mobile.game.GameType.valueOf(typeName.uppercase())
+        }.getOrNull() ?: return null
+        val stateRaw = obj["state"]?.jsonPrimitive?.content ?: return null
+        val host = com.meapet.mobile.game.GameHost(type)
+        return if (host.restoreStateJson(stateRaw)) host else null
+    }
 
     private fun openGame(type: com.meapet.mobile.game.GameType) {
         val host = gameHost?.takeIf { it.type == type }
@@ -779,21 +820,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             kotlinx.coroutines.delay(350L)
             gameHost?.playAi()
             _state.update { it.copy(gameTick = it.gameTick + 1) }
+            saveGame()
         }
     }
 
     fun gameUndo() {
-        if (gameHost?.undo() == true) _state.update { it.copy(gameTick = it.gameTick + 1) }
+        if (gameHost?.undo() == true) {
+            _state.update { it.copy(gameTick = it.gameTick + 1) }
+            saveGame()
+        }
     }
 
     fun gameResign() {
         gameHost?.resign()
         _state.update { it.copy(gameTick = it.gameTick + 1) }
+        saveGame()
     }
 
     fun gameNew() {
         gameHost?.restart()
         _state.update { it.copy(gameTick = it.gameTick + 1) }
+        saveGame()
     }
 
     private fun dismissError() {

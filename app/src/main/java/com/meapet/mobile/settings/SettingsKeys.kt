@@ -129,6 +129,12 @@ object SettingsKeys {
     const val REGION = "region"
 
     /**
+     * 在途对局存档（JSON：{"type":"GOMOKU","state":<引擎快照>}；空 = 无局）。
+     * 进程被杀/退出 App 后回来续战；不进备份白名单——对局是设备上的当下事。
+     */
+    const val GAME_STATE = "game_state"
+
+    /**
      * 更新检查的 releases API 完整地址（用户 2026-11-04 裁「更新检查让用户自己填」）。
      *
      * **空 = 不检查**。出厂不再指向任何人的仓库——上一版硬编码指向上游作者，
@@ -308,6 +314,7 @@ object SettingsKeys {
         const val WIDGETS = "[]"
         const val FIRST_CHAT_DATE = 0L
         const val REGION = ""
+        const val GAME_STATE = ""
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false
