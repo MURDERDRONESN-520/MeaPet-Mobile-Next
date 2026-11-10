@@ -83,18 +83,35 @@ fun GameScreen(
             ) {
                 Text(host.type.label, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
+                val turnLabel = when {
+                    host.resultText() != null -> host.resultText()!!
+                    host.playerCanMove() && host.type == GameType.LUDO -> "轮到你——走子"
+                    host.playerTurn() -> {
+                        // 被将军而不提示，人只能靠猜哪手解将（第 7 轮：有的子能走有的不能，
+                        // 实为解将过滤在工作）。将死时 resultText 已接管，这里只报存活的将。
+                        val checked = when (host.type) {
+                            GameType.CHESS -> host.chess().inCheck
+                            GameType.XIANGQI -> host.xiangqi().inCheck
+                            else -> false
+                        }
+                        when {
+                            host.type == GameType.LUDO -> "轮到你——打骰"
+                            checked -> "轮到你——将军！"
+                            else -> "轮到你"
+                        }
+                    }
+                    else -> "Mea 思考中…"
+                }
                 Text(
                     // 飞行棋回合分两段：掷骰段与掷完后的走子段（见 GameHost.playerCanMove），
                     // 头部若只看 playerTurn，走子段会错报「Mea 思考中…」——装机实证。
-                    text = when {
-                        host.resultText() != null -> host.resultText()!!
-                        host.playerCanMove() && host.type == GameType.LUDO -> "轮到你——走子"
-                        host.playerTurn() -> if (host.type == GameType.LUDO) "轮到你——打骰" else "轮到你"
-                        else -> "Mea 思考中…"
-                    },
+                    text = turnLabel,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (host.resultText() != null) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = when {
+                        host.resultText() != null -> MaterialTheme.colorScheme.primary
+                        turnLabel.contains("将军") -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
                 Spacer(Modifier.width(12.dp))
                 TextButton(onClick = onClose) { Text("退出") }
