@@ -162,7 +162,9 @@ public class CubismRendererAndroid extends CubismRenderer {
 
         super.initialize(model);
 
-        // シェーダの事前初期化
+        // シェーダの事前初期化（モデルはコンストラクタでブレンド使用有無を判定済みなので、
+        // ここでヒントとして渡してからシングルトンを生成させる）
+        CubismShaderAndroid.setBlendModeHint(model.isBlendModeEnabled());
         CubismShaderAndroid.getInstance();
     }
 

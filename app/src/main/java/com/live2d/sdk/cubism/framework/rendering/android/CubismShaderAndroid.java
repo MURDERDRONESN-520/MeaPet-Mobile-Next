@@ -51,6 +51,15 @@ public class CubismShaderAndroid {
      * @return singleton instance
      */
     public static CubismShaderAndroid getInstance() {
+        final boolean blendHint = s_blendHint == null || s_blendHint;
+
+        // 生成済みインスタンスがヒントと異なるブレンド構成のときは作り直す。
+        // （縮小インスタンスが生きたまま高ブレンドモデルのレンダラが初期化されるケースの保険）
+        if (s_instance != null && s_instance.blendEnabled != blendHint) {
+            s_instance.releaseShaderProgram();
+            s_instance = null;
+        }
+
         if (s_instance == null) {
             s_instance = new CubismShaderAndroid();
             s_instance.generateShaders();
@@ -660,6 +669,23 @@ public class CubismShaderAndroid {
     private static boolean EXT_PA_MODE;
 
     /**
+     * モデルが高度なブレンドモード（5.3+）を使用するかのヒント。
+     * レンダラ初期化時にモデルから設定される。使われない474種のブレンドシェーダ生成を省くためのもの。
+     * 未設定（null）のときは保守的に全量生成する。
+     */
+    private static Boolean s_blendHint;
+
+    /**
+     * Set whether the models to render use the advanced blend modes.
+     * Must be called before {@link #getInstance()} on renderer initialization.
+     *
+     * @param enabled whether advanced blend modes are used
+     */
+    public static void setBlendModeHint(boolean enabled) {
+        s_blendHint = enabled;
+    }
+
+    /**
      * Data class that holds the addresses of shader programs and shader variables
      */
     private static class CubismShaderSet {
@@ -854,6 +880,13 @@ public class CubismShaderAndroid {
             return;
         }
 
+        final long tStart = android.os.SystemClock.uptimeMillis();
+        final boolean extMode = EXT_MODE;
+        // S2b′: 高度なブレンドを使わないモデルでは474種のブレンドシェーダは不要。未設定なら全量生成。
+        final boolean blendEnabled = s_blendHint == null || s_blendHint;
+        this.blendEnabled = blendEnabled;
+        shaderSets.clear();
+
         for (int i = 0; i < CubismShaderIndexConstants.SHADER_COUNT; i++) {
             shaderSets.add(new CubismShaderSet());
         }
@@ -872,7 +905,7 @@ public class CubismShaderAndroid {
             shaderSets.get(normalBaseIndex + 5).shaderProgram = loadShaderProgramFromFile("VertShaderSrcMasked.vert", "FragShaderSrcMaskInvertedPremultipliedAlphaTegra.frag");
 
             // ブレンドモードの組み合わせ分作成
-            {
+            if (blendEnabled) {
                 int offset = CubismShaderIndexConstants.BLEND_MODE_START_INDEX;
 
                 CubismShaderIndexFactors.ColorBlendMode[] colorBlendModes = CubismShaderIndexFactors.ColorBlendMode.values();
@@ -905,7 +938,7 @@ public class CubismShaderAndroid {
             shaderSets.get(normalBaseIndex + 5).shaderProgram = loadShaderProgramFromFile("VertShaderSrcMasked.vert", "FragShaderSrcMaskInvertedPremultipliedAlpha.frag");
 
             // ブレンドモードの組み合わせ分作成
-            {
+            if (blendEnabled) {
                 int offset = CubismShaderIndexConstants.BLEND_MODE_START_INDEX;
 
                 CubismShaderIndexFactors.ColorBlendMode[] colorBlendModes = CubismShaderIndexFactors.ColorBlendMode.values();
@@ -1004,7 +1037,7 @@ public class CubismShaderAndroid {
         setShaderSet(shaderSets.get(multiplyBaseIndex + 5), CubismShaderIndexFactors.MaskType.MASKED_INVERTED_PREMULTIPLIED_ALPHA);
 
         // ブレンドモードの組み合わせ分作成
-        {
+        if (blendEnabled) {
             int offset = CubismShaderIndexConstants.BLEND_MODE_START_INDEX;
 
             for (int i = 0; i < CubismShaderIndexConstants.COLOR_BLEND_COUNT; i++) {
@@ -1026,6 +1059,35 @@ public class CubismShaderAndroid {
                 }
             }
         }
+
+        int compiled = 0;
+        int failedLink = 0;
+        int skippedBlend = 0;
+        java.util.HashSet<Integer> uniq = new java.util.HashSet<>();
+        for (int i = 0; i < shaderSets.size(); i++) {
+            if (shaderSets.get(i).shaderProgram != 0) {
+                compiled++;
+                uniq.add(shaderSets.get(i).shaderProgram);
+            } else if (!blendEnabled && i >= CubismShaderIndexConstants.BLEND_MODE_START_INDEX) {
+                skippedBlend++;
+            } else {
+                failedLink++;
+            }
+        }
+        com.live2d.sdk.cubism.framework.CubismFramework.coreLogFunction(
+            "[startup] generateShaders done ext=" + extMode + " blendOn=" + blendEnabled
+                + " sets=" + shaderSets.size()
+                + " distinct=" + compiled + " uniqHandles=" + uniq.size()
+                + " skippedBlend=" + skippedBlend
+                + " failedPreset=" + failedLink
+                + " total=" + (android.os.SystemClock.uptimeMillis() - tStart) + " ms"
+                + " attach=" + mAttachMs + " linkCall=" + mLinkCallMs
+                + " probe=" + mProbeMs + " probeFail=" + mLinkFailOnProbe);
+        mLinkMs = 0;
+        mAttachMs = 0;
+        mLinkCallMs = 0;
+        mProbeMs = 0;
+        mLinkFailOnProbe = 0;
     }
 
     /**
@@ -1038,6 +1100,12 @@ public class CubismShaderAndroid {
     private int loadShaderProgramFromFile(final String vertShaderName, final String fragShaderName) {
         return loadShaderProgramFromFile(vertShaderName, fragShaderName, null, null);
     }
+
+    private long mLinkMs = 0;
+    private long mAttachMs = 0;
+    private long mLinkCallMs = 0;
+    private long mProbeMs = 0;
+    private int mLinkFailOnProbe = 0;
 
     /**
      * Load a shader program from files and return the shader object number.
@@ -1150,6 +1218,7 @@ public class CubismShaderAndroid {
 
         // Create shader program.
         int shaderProgram = glCreateProgram();
+        final long t0 = android.os.SystemClock.uptimeMillis();
 
         if (!compileShaderSource(vertShader, GL_VERTEX_SHADER, vertShaderSrc)) {
             cubismLogError("Vertex shader compile error!");
@@ -1168,6 +1237,7 @@ public class CubismShaderAndroid {
         glAttachShader(shaderProgram, fragShader[0]);
 
         // Link program.
+        final long tEndAttach = android.os.SystemClock.uptimeMillis();
         if (!linkProgram(shaderProgram)) {
             cubismLogError("Failed to link program: " + shaderProgram);
 
@@ -1177,6 +1247,13 @@ public class CubismShaderAndroid {
 
             return 0;
         }
+        final long tEndLink = android.os.SystemClock.uptimeMillis();
+        mAttachMs += tEndAttach - t0;
+        mLinkCallMs += tEndLink - tEndAttach;
+        int[] ls = new int[1];
+        glGetProgramiv(shaderProgram, GL_LINK_STATUS, IntBuffer.wrap(ls));
+        if (ls[0] == GL_FALSE) mLinkFailOnProbe++;
+        mProbeMs += android.os.SystemClock.uptimeMillis() - tEndLink;
 
         // Release vertex and fragment shaders.
         glDetachShader(shaderProgram, vertShader[0]);
@@ -1393,6 +1470,12 @@ public class CubismShaderAndroid {
      * Variable that holds the loaded shader program.
      */
     private final List<CubismShaderSet> shaderSets = new ArrayList<CubismShaderSet>();
+
+    /**
+     * このインスタンスを生成したときのブレンドヒント値。
+     * {@link #getInstance()} がヒントとの不一致を検出するために使う。
+     */
+    private boolean blendEnabled;
 
     /**
      * Reusable CubismTextureColor instance for rendering.
