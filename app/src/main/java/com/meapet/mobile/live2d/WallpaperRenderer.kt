@@ -92,8 +92,15 @@ class WallpaperRenderer {
         }
         deleteBlurTarget()
         val path = desiredPath ?: return
+        val t0 = android.os.SystemClock.uptimeMillis()
         val bmp = decodeCover(path, w, h) ?: return
+        val t1 = android.os.SystemClock.uptimeMillis()
         textureId = upload(bmp)
+        val t2 = android.os.SystemClock.uptimeMillis()
+        android.util.Log.d(
+            "StartupStub",
+            "wallpaper decode=${t1 - t0} ms upload=${t2 - t1} ms ${bmp.width}x${bmp.height}"
+        )
         if (textureId != 0) {
             ensureSprite(w, h)
             ensureBlurTarget(w, h)

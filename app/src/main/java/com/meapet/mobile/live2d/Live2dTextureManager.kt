@@ -8,6 +8,11 @@ import android.opengl.GLUtils
  * Manages OpenGL textures loaded from PNG files in assets.
  */
 class Live2dTextureManager {
+    companion object {
+        /** 启动归因桩：loadAssets 起点时间戳（uptime ms），实测完随桩一并删除 */
+        internal var tLoadAssetsStart = 0L
+    }
+
     data class TextureInfo(
         val id: Int,
         val width: Int,
@@ -31,6 +36,7 @@ class Live2dTextureManager {
         }
         // 绝对路径 = 用户导入的形象（只认 pet 根下）；其余走 assets。
         // use{} 确保 decodeStream 抛异常时流也被关闭。
+        val t0 = android.os.SystemClock.uptimeMillis()
         val bitmap = if (filePath.startsWith("/")) {
             val bytes = PetFiles.readBytesInside(context, filePath)
                 ?: error("Failed to read texture from $filePath")
@@ -41,6 +47,7 @@ class Live2dTextureManager {
                 BitmapFactory.decodeStream(stream, null, options)
             } ?: error("Failed to decode bitmap from $filePath")
         }
+        val tDecode = android.os.SystemClock.uptimeMillis()
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
 
@@ -48,11 +55,28 @@ class Live2dTextureManager {
         GLES20.glGenTextures(1, textureIds, 0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureIds[0])
 
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+        // 启动归因桩：bmp 从离开 loadAssets 到像素真正进 GL，期间在 GL 线程上被什么挡住
+        val wait = Live2dTextureManager.tLoadAssetsStart
+            .takeIf { it != 0L }
+            ?.let { android.os.SystemClock.uptimeMillis() - it } ?: -1
 
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
+        val tImage = android.os.SystemClock.uptimeMillis()
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        val tMip = android.os.SystemClock.uptimeMillis()
+        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
+
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        val tParam = android.os.SystemClock.uptimeMillis()
+        android.util.Log.d(
+            "StartupStub",
+            "model-texture ${bitmap.width}x${bitmap.height} sync-decode=${tDecode - t0} texImage2D=${tImage - tDecode} mipGen=${tMip - tImage} params=${tParam - tMip} since-loadAssets-start=${wait} ms"
+        )
+
 
         val info = TextureInfo(
             id = textureIds[0],

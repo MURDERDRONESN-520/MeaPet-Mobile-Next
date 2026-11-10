@@ -66,7 +66,11 @@ class Live2dManager private constructor() {
         Log.d(TAG, "Loading model from: $dir$MODEL_JSON_NAME")
         try {
             val m = Live2dModel(dir)
+            val tLoad = android.os.SystemClock.uptimeMillis()
             m.loadAssets(dir, MODEL_JSON_NAME)
+            android.util.Log.d("StartupStub", "manager: loadAssets done at +${android.os.SystemClock.uptimeMillis() - tLoad} ms")
+            // S2b′ 待钉 2 探针：模型是否启用 5.3+ 高级 blend（决定 generateShaders 的 474 program 块是否被用）
+            android.util.Log.d("StartupStub", "model.isBlendModeEnabled=${m.getModel()?.isBlendModeEnabled}")
             model = m
             modelLoaded = true
             // 这里**不清**失败说明：选中那套坏掉时，回落内置走的正是这条成功分支，

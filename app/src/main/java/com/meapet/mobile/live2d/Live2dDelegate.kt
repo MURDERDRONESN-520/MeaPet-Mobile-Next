@@ -19,6 +19,7 @@ class Live2dDelegate private constructor() {
 
     companion object {
         private const val TAG = "Live2dDelegate"
+        private const val STARTUP_TAG = "StartupStub"
 
         // ── 语音分区目录常量 ──
         private const val VOICE_DIR_UPPER    = "voice/upper"
@@ -169,6 +170,8 @@ class Live2dDelegate private constructor() {
     }
 
     fun onSurfaceCreated() {
+        // 启动归因桩：各段耗时（uptime ms），实测完随 A1/A2 修正一并删除或降级
+        val tStart = android.os.SystemClock.uptimeMillis()
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
         GLES20.glEnable(GLES20.GL_BLEND)
@@ -180,26 +183,35 @@ class Live2dDelegate private constructor() {
         textureManager.releaseInvalidTextures()
         view.close()
         view = Live2dView()           // ← 创建新 View，官方示例就是这样做的
+        Log.d(STARTUP_TAG, "surfaceCreated: gl-reset ${elapsed(tStart)} ms")
 
         Live2dPal.updateTime()
 
         if (!CubismFramework.isInitialized()) {
             CubismFramework.initialize()
-            Log.d(TAG, "CubismFramework initialized")
         }
+        Log.d(STARTUP_TAG, "surfaceCreated: framework-init ${elapsed(tStart)} ms")
 
-        CubismShaderAndroid.getInstance().releaseInvalidShaderProgram()
+        // 旧实现 getInstance().releaseInvalidShaderProgram() + deleteInstance()：
+        // getInstance 在冷启动会全量生成 494 个 shader program（实测 671 ms），下一行
+        // deleteInstance 又立刻全部丢弃，首帧渲染再重编一遍（444 ms）——白扔一遍。
+        // 只 deleteInstance：null 时安全 no-op（冷启动），上下文重建时释放旧句柄，
+        // 首次渲染自行重建。实测见 evidence/startup-speed-optimization/startup-attribution-stubs-2026-11-10.md
         CubismShaderAndroid.deleteInstance()
+        Log.d(STARTUP_TAG, "surfaceCreated: shader-delete-instance ${elapsed(tStart)} ms")
 
         // 强制重新加载模型（重置 modelLoaded，在新 GL 上下文中重绑纹理）
         Live2dManager.getInstance().resetModel()
+        Log.d(STARTUP_TAG, "surfaceCreated: resetModel ${elapsed(tStart)} ms")
 
         // 背景壁纸/立绘的旧上下文纹理、program 都已失效
         wallpaper.reset()
         portrait.reset()
 
-        Log.d(TAG, "onSurfaceCreated complete")
+        Log.d(STARTUP_TAG, "surfaceCreated: total ${elapsed(tStart)} ms")
     }
+
+    private fun elapsed(from: Long): Long = android.os.SystemClock.uptimeMillis() - from
 
     fun onSurfaceChanged(width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
@@ -237,11 +249,15 @@ class Live2dDelegate private constructor() {
 
         // ── 背景壁纸层：清屏（纯色兜底）之后、Live2D 模型绘制之前 ──
         // 无壁纸时 onFrame 是 no-op，清屏纯色照旧。悬浮窗走独立渲染器，不受影响。
+        // 启动归因桩：壁纸首帧会同步解码，只有解码帧（>16ms）才值得打一行，稳态帧全静默
+        val tWall = android.os.SystemClock.uptimeMillis()
         try {
             wallpaper.onFrame(windowWidth, windowHeight)
         } catch (e: Exception) {
             Log.e(TAG, "Wallpaper render error: ${e.message}")
         }
+        val wallCost = elapsed(tWall)
+        if (wallCost > 16) Log.d(STARTUP_TAG, "run: wallpaper-onFrame $wallCost ms")
 
         // ── 静态立绘：不吃 Live2D，画一张图就够（壁纸照旧在下层）──
         val imagePath = PetFiles.imageFile()

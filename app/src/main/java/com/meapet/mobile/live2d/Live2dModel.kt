@@ -55,17 +55,26 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
     /** User-time seconds accumulator */
     private var userTimeSeconds = 0.0f
 
+    /** 启动归因桩：loadAssets 起点时间戳（uptime ms），实测完随桩一并删除 */
+    private var tLoadAssets = 0L
+
     fun loadAssets(dir: String, fileName: String) {
+        val t0 = android.os.SystemClock.uptimeMillis()
         modelHomeDirectory = dir
         setupModel("$dir$fileName")
+        android.util.Log.d("StartupStub", "loadAssets: setupModel ${android.os.SystemClock.uptimeMillis() - t0} ms")
+        tLoadAssets = t0
+        Live2dTextureManager.tLoadAssetsStart = t0
 
         val renderer = CubismRendererAndroid.create(
             Live2dDelegate.getInstance().windowWidth,
             Live2dDelegate.getInstance().windowHeight
         )
         setupRenderer(renderer)
+        android.util.Log.d("StartupStub", "loadAssets: renderer-create+setupRenderer ${android.os.SystemClock.uptimeMillis() - tLoadAssets} ms")
 
         setupTextures()
+        android.util.Log.d("StartupStub", "loadAssets: total ${android.os.SystemClock.uptimeMillis() - tLoadAssets} ms")
     }
 
     /** 画布宽高比（w/h）；模型未加载时为 null。悬浮窗窗口与绘制都要按它走，不能写死。 */
@@ -212,6 +221,7 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
     private fun <T : CubismRenderer> castRenderer(): T = getRenderer() as T
 
     private fun setupModel(model3JsonPath: String): Boolean {
+        var tSection = android.os.SystemClock.uptimeMillis()
         val model3Json = Live2dPal.loadFileAsBytes(model3JsonPath)
         modelSetting = CubismModelSettingJson(model3Json)
 
@@ -231,8 +241,12 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
         // Load .moc3
         val mocPath = modelHomeDirectory + ms.modelFileName
         if (mocPath.isNotEmpty()) {
+            val tRead = android.os.SystemClock.uptimeMillis()
             val buffer = Live2dPal.loadFileAsBytes(mocPath)
+            val tMoc = android.os.SystemClock.uptimeMillis()
             loadModel(buffer, mocConsistency)
+            android.util.Log.d("StartupStub", "setupModel: moc3 bytes=${buffer.size} read=${tMoc - tRead} load=${android.os.SystemClock.uptimeMillis() - tMoc} ms")
+            tSection = android.os.SystemClock.uptimeMillis()
         }
 
         // Expressions
@@ -298,6 +312,9 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
 
         model?.saveParameters()
 
+        android.util.Log.d("StartupStub", "setupModel: non-moc ${android.os.SystemClock.uptimeMillis() - tSection} ms")
+        tSection = android.os.SystemClock.uptimeMillis()
+
         // Preload motions
         for (i in 0 until ms.motionGroupCount) {
             val group = ms.getMotionGroupName(i)
@@ -306,6 +323,7 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
 
         // 兜底：json 没给 Idle（VTS 导出常把动作挂在目录里、json 不引用）就扫目录找
         registerIdleFallback()
+        android.util.Log.d("StartupStub", "setupModel: motions(idleFallback=${motions.size}) ${android.os.SystemClock.uptimeMillis() - tSection} ms")
 
         motionManager.stopAllMotions()
         return true
