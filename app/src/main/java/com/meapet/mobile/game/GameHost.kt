@@ -107,6 +107,21 @@ class GameHost(val type: GameType) {
     }
 
     /**
+     * 「悔棋」这一格此刻按下去会不会有事——按钮的 enabled 用它，**不要**用 `!isOver()`。
+     *
+     * 终局不等于历史清空：围棋两手虚着收盘、棋被将死之后，[undo] 照样退得回去，
+     * 拿 isOver 灰掉按钮就成了装机实证第 5 轮的「悔棋无效」。只有认输真的不可退
+     * （见 [undo] 首行）。
+     */
+    fun canUndo(): Boolean = resigned == null && when (type) {
+        GameType.GOMOKU -> gomoku!!.canUndo
+        GameType.GO -> go!!.canUndo
+        GameType.LUDO -> ludo!!.canUndo
+        GameType.XIANGQI -> xiangqi!!.canUndo
+        GameType.CHESS -> chess!!.canUndo
+    }
+
+    /**
      * 悔棋：按轮次线性回退——先消掉最后一手，再一路消到「轮到玩家行棋」为止。
      *
      * 定一手/两手的写法在 Mea 应手的那几百毫秒里会算错（消完玩家的手又去消更早的 Mea 手，
@@ -124,14 +139,20 @@ class GameHost(val type: GameType) {
     }
 
     /**
-     * 「这一手该玩家来走」——悔棋连消的停止条件。
+     * 「这一手该谁走」——悔棋连消的停止条件，**只看行棋方，不带 [playerTurn] 的 isOver 判据**。
      *
-     * 飞行棋不能用 [playerTurn]：掷完骰子的走子段 dice 非空，那一位在退栈时会被判成
-     * 「还不是玩家的拍子」，于是把整局一路退光（引擎快照里 turn 与 dice 成对还原）。
+     * 退栈时局面正在往回走，终局标志不一定跟着翻假（围棋两手虚着退掉一手还剩一手虚着），
+     * 那时照 [playerTurn] 的口径这一位永远为 false，连消就把整局一路退空。
+     *
+     * 飞行棋也不能用 [playerTurn]：掷完骰子的走子段 dice 非空，那一段会被判成
+     * 「还不是玩家的拍子」，同样退光（引擎快照里 turn 与 dice 成对还原）。
      */
     private fun playerToAct(): Boolean = when (type) {
-        GameType.LUDO -> !ludo!!.isOver && ludo!!.currentPlayer == LudoEngine.PLAYER
-        else -> playerTurn()
+        GameType.GOMOKU -> gomoku!!.currentPlayer == GomokuEngine.BLACK
+        GameType.GO -> go!!.currentPlayer == GoEngine.BLACK
+        GameType.LUDO -> ludo!!.currentPlayer == LudoEngine.PLAYER
+        GameType.XIANGQI -> xiangqi!!.turn == 'R'
+        GameType.CHESS -> chess!!.turn == ChessEngine.WHITE
     }
 
     private fun popOne(): Boolean = when (type) {

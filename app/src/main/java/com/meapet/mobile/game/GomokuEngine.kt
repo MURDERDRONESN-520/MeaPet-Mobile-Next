@@ -65,6 +65,8 @@ class GomokuEngine {
      * 判据是手数奇偶：本引擎的 [play] 不看是谁的拍子（AI 由宿主代走），
      * 拍子只用「剩余手数为偶=轮黑」隐含。至少弹一手，弹到剩余为偶即整轮消完。
      */
+    val canUndo: Boolean get() = moves.isNotEmpty()
+
     fun undo(): Boolean {
         if (moves.isEmpty()) return false
         do {

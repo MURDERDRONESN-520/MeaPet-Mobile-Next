@@ -774,6 +774,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** AI 应手循环进行中；玩家连点不得叠出第二个循环。 */
     private var gameAiPending = false
 
+    /**
+     * AI 应手循环在跑时玩家又落了一手（落子撞进应手后那段 450ms 收尾延迟里）。
+     *
+     * 旧实现直接 `return` 不记账，靠下一轮循环条件里的 `playAi()` 顺带补应——多数情况补得上，
+     * 但 AI 连走封顶（飞行棋掷 6 后的 8 手）之后收工就是真丢手：局面停在「轮到 Mea」而再没有
+     * 协程来应，头部停在「Mea 思考中…」，棋盘把每个点击吞掉，只剩悔棋/重开出得去。
+     * 账目显式化之后欠手必补，封顶也就只封 AI 自己连走，不再连人的一手一起封掉。
+     */
+    private var gameAiQueued = false
+
     private val settingsManager get() = container.settingsManager
 
     fun gameHost(): com.meapet.mobile.game.GameHost? = gameHost
@@ -823,18 +833,37 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * 飞行棋掷 6 后连走时 AI 要应好几手：一路应到轮到玩家或终局，否则「Mea 思考中…」会卡住。
      */
     fun gamePlayerMoved() {
-        if (gameAiPending) return
+        // 循环在跑 ≠ 局面不欠手：撞进收尾延迟的那一手要记账，由同一个循环补应。
+        if (gameAiPending) {
+            gameAiQueued = true
+            return
+        }
         val host = gameHost ?: return
         gameAiPending = true
+        // 玩家这一手先涨一次 tick，让页面立刻换到真实口径：头部从「轮到你」变「Mea 思考中…」，
+        // 选中格也清掉。不涨这一段，直到 AI 应手前的几百毫秒里页面压根不重组，标签停在
+        // 「轮到你」而棋盘把点击全吞了——同一份报告的另一半症状。
+        _state.update { it.copy(gameTick = it.gameTick + 1) }
         viewModelScope.launch {
             try {
-                kotlinx.coroutines.delay(350L)
-                // AI 连续走（飞行棋掷 6）时每次只让它走一手，最多 8 手防止死循环
-                var guard = 0
-                while (gameHost === host && host.playAi() && guard++ < 8) {
-                    _state.update { it.copy(gameTick = it.gameTick + 1) }
-                    saveGame()
-                    kotlinx.coroutines.delay(450L)
+                // AI 连走（飞行棋掷 6 后连走）每次只让它走一手，连走封顶 8 手防死循环。
+                // 封顶只管 AI 自己连走，玩家欠手的补算不计入——每一手补算都是真人落子引出的，
+                // 且每轮开头都有 350ms 一拍，不会空转。
+                var aiPlies = 0
+                while (gameHost === host) {
+                    gameAiQueued = false
+                    kotlinx.coroutines.delay(350L)
+                    if (aiPlies < 8 && host.playAi()) {
+                        aiPlies++
+                        _state.update { it.copy(gameTick = it.gameTick + 1) }
+                        saveGame()
+                        kotlinx.coroutines.delay(450L)
+                        continue
+                    }
+                    // 没得应 = 轮到玩家或已终局。但这一拍里玩家若又落了一手（[gameAiQueued]），
+                    // 局面重新欠 Mea 一手，就此收工等于把它丢在「轮到 Mea」那一格里。
+                    if (!gameAiQueued) break
+                    aiPlies = 0
                 }
                 // 收尾刷新：循环若没有以 gameTick 收尾就结束（AI 虚着、悔棋把轮次退回玩家），
                 // 盘面实际变了而外层 tick 不动，画布停在旧局面——人测就是「悔棋无效」。
@@ -844,6 +873,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } finally {
                 gameAiPending = false
+                gameAiQueued = false
             }
         }
     }
@@ -874,6 +904,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun gameNew() {
         gameAiPending = false
+        // 欠手记账一并清零：不清的话旧循环会照账再应一拍，替新一局的玩家走子。
+        gameAiQueued = false
         gameHost?.restart()
         _state.update { it.copy(gameTick = it.gameTick + 1) }
         saveGame()

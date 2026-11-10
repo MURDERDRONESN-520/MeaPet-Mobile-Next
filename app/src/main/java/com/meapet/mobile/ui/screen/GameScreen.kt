@@ -33,6 +33,7 @@ import com.meapet.mobile.game.GameType
 import com.meapet.mobile.game.GomokuEngine
 import com.meapet.mobile.game.GoEngine
 import com.meapet.mobile.game.LudoEngine
+import com.meapet.mobile.live2d.Live2dDelegate
 
 /**
  * 全屏对局页：头部状态行 + 棋盘/棋面 + 动作钮（悔棋/认输或虚着/再来一局）。
@@ -59,6 +60,13 @@ fun GameScreen(
     onNewGame: () -> Unit,
 ) {
     BackHandler { onClose() }
+    // 根布局在子 View 分发之前就把每个事件喂给 Live2D 触摸观察器，Compose 侧怎么吞都拦不住
+    // ——本页存在期间直接闸掉那条链路，否则棋盘上每一下落子都同时摸到形象分区（人测第 5 轮 #1）。
+    // 挂在组合生命周期而非 VM 状态：组合随 Activity 一起销毁时自动复位，不留挂死的闸。
+    DisposableEffect(Unit) {
+        Live2dDelegate.getInstance().fullScreenLayerOwnsTouch = true
+        onDispose { Live2dDelegate.getInstance().fullScreenLayerOwnsTouch = false }
+    }
     Surface(
         modifier = Modifier
             .fillMaxSize()
@@ -105,7 +113,9 @@ fun GameScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
             ) {
-                TextButton(onClick = onUndo, enabled = !host.isOver()) { Text("悔棋") }
+                // 悔棋看「有没有历史可退」，不看终局：围棋两手虚着收盘之后历史仍在，
+                // 用 !isOver() 灰掉就是人测第 5 轮的「围棋悔棋无效」（GameHost.canUndo）。
+                TextButton(onClick = onUndo, enabled = host.canUndo()) { Text("悔棋") }
                 Spacer(Modifier.width(8.dp))
                 TextButton(
                     // 同一格两种含义：围棋是「虚着」（[onPass]，还要 Mea 应一手），
@@ -122,12 +132,15 @@ fun GameScreen(
 
 /**
  * 玩家自己的动作造成的本地刷新 tick（AI 应手涨外层 tick 前，先即时可见自己的落子）。
- * 外层 tick 涨则本地清零，让 gesture key 重新稳定跟随“最新的一手”。
+ *
+ * 外层 tick 涨时本地**照旧加一**而非清零：画布在 draw 阶段读这个值，清零若正撞上 0→0
+ * 就不算状态写入，重画只能靠重组顺带刷新一遍——「轮到自己就点悔棋」那一拍恰好在这个缝上
+ * （人测第 5 轮围棋悔棋）。单调递增把重画变成自己的事，不欠外层一个条件刷新。
  */
 @Composable
 private fun rememberGameTick(tick: Int): MutableState<Int> {
     val uiTick = remember { mutableStateOf(0) }
-    LaunchedEffect(tick) { uiTick.value = 0 }
+    LaunchedEffect(tick) { uiTick.value++ }
     return uiTick
 }
 
@@ -527,6 +540,9 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             .background(boardBg, RoundedCornerShape(12.dp))
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
+                    // Mea 在轮时整块吞掉点击：落点预览用的就是引擎那套按行棋方过滤的生成器，
+                    // 非己拍一律空表，放点击过去只会画出「子选中了、一个落点都没有」——
+                    // 人测第 5 轮 #3 读到的正是这个。头部此刻写着「Mea 思考中…」，两者口径一致。
                     if (!host.playerCanMove()) return@detectTapGestures
                     val live = host.xiangqi()
                     val file = cellIndex(pos.x, size.width / 9f, 9)
@@ -652,6 +668,7 @@ private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             .fillMaxWidth()
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
+                    // 同象棋：Mea 在轮时整块吞点击，别画「选中却无落点」（见 [XiangqiBoard] 同段注释）。
                     if (!host.playerCanMove()) return@detectTapGestures
                     val live = host.chess()
                     val cell = size.width / 8f

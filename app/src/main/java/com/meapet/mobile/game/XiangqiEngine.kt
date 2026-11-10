@@ -83,6 +83,8 @@ class XiangqiEngine private constructor(initial: Array<XiangqiPiece?>) {
         return true
     }
 
+    val canUndo: Boolean get() = history.isNotEmpty()
+
     /** 回退最近一个半回合；无历史时 false。 */
     fun undo(): Boolean {
         val rec = history.removeLastOrNull() ?: return false

@@ -140,6 +140,8 @@ class ChessEngine private constructor() {
         return true
     }
 
+    val canUndo: Boolean get() = snapshots.isNotEmpty()
+
     /** 回退一步（撤销玩家或 AI 的任一落子）；无历史时 false。 */
     fun undo(): Boolean {
         if (snapshots.isEmpty()) return false

@@ -199,6 +199,8 @@ class LudoEngine(
         return progresses[idx][id]
     }
 
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+
     /** 回退最近一次成功的 [play]（含吃子复原与轮次/骰子还原）。 */
     fun undo(): Boolean {
         val s = undoStack.removeLastOrNull() ?: return false

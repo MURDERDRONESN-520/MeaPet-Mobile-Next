@@ -141,6 +141,91 @@ class GameHostTest {
         assertEquals(0, countStones(engine))
     }
 
+    // ---------- 第 5 轮人测：#4 终局后要还能悔棋 / #2#3 拍子闸与预览同源 ----------
+
+    @Test
+    fun `初盘没有可退悔棋这一格该是灰的`() {
+        for (type in GameType.entries) {
+            assertFalse("$type 初盘无可退", GameHost(type).canUndo())
+        }
+    }
+
+    @Test
+    fun `围棋_两手虚着终局后仍可悔棋并退回可下`() {
+        // 旧 UI 拿 !isOver() 当按钮 enabled，围棋一收盘这格就灰掉——人测读作「悔棋无效」。
+        val host = GameHost(GameType.GO)
+        val engine = host.go()
+        assertTrue(engine.play(4, 4))
+        assertTrue(host.pass())
+        assertTrue(host.pass())
+        assertTrue(host.isOver())
+        assertTrue("终局不等于无可退", host.canUndo())
+        assertTrue(host.undo())
+        assertFalse("退掉一手虚着就该回到未终局", host.isOver())
+        assertEquals("该回到玩家在轮", GoEngine.BLACK, engine.currentPlayer)
+        assertTrue(host.playerCanMove())
+    }
+
+    @Test
+    fun `五子棋_五连终局后悔棋只退最后一手不退整局`() {
+        // 手数奇偶就是行棋方，这里直接交替喂两手把黑方连成五子，不依赖 AI 的选点。
+        val host = GameHost(GameType.GOMOKU)
+        val engine = host.gomoku()
+        listOf(7 to 3, 0 to 0, 7 to 4, 0 to 1, 7 to 5, 0 to 2, 7 to 6, 0 to 3, 7 to 7).forEach { (r, c) ->
+            assertTrue("$r,$c 该落子成功", engine.play(r, c))
+        }
+        assertTrue("黑该五连终局", engine.isOver)
+        assertTrue(host.canUndo())
+        assertTrue(host.undo())
+        assertEquals("只退玩家最后一手，不是把整局退空", 8, countStones(engine))
+        assertFalse("退完还能继续下", host.isOver())
+    }
+
+    @Test
+    fun `象棋_Mea在轮时红方一律无落点可算_应手后恢复`() {
+        // 预览与提交共用同一个生成器，它按行棋方过滤：黑在轮那几百毫秒红方全是空表。
+        // 所以 UI 那侧只能整块拒绝点击（GameScreen 顶部的 playerCanMove 闸）；放点击过去
+        // 画出的就是「选中了却一个点都没有」——人测第 5 轮 #3 的字面症状。
+        val host = GameHost(GameType.XIANGQI)
+        val engine = host.xiangqi()
+        val first = (0..89).first { engine.cellAt(it)?.second == 'R' && engine.legalMovesFrom(it).isNotEmpty() }
+        assertTrue(engine.play(first, engine.legalMovesFrom(first).first()))
+        assertFalse("黑在轮，玩家不该能动", host.playerCanMove())
+        for (sq in 0..89) {
+            if (engine.cellAt(sq)?.second == 'R') {
+                assertTrue("非己拍算不出落点", engine.legalMovesFrom(sq).isEmpty())
+            }
+        }
+
+        assertTrue(host.playAi())
+        assertTrue("应完手该轮到玩家", host.playerCanMove())
+        val next = (0..89).first { engine.cellAt(it)?.second == 'R' && engine.legalMovesFrom(it).isNotEmpty() }
+        assertTrue(engine.play(next, engine.legalMovesFrom(next).first()))
+    }
+
+    @Test
+    fun `国际象棋_Mea在轮时白方一律无落点可算_应手后恢复`() {
+        val host = GameHost(GameType.CHESS)
+        val engine = host.chess()
+        val first = (0 until 64).first {
+            engine.cellAt(it).isUpperCase() && engine.legalMovesFrom(it).isNotEmpty()
+        }
+        assertTrue(engine.play(first, engine.legalMovesFrom(first).first().to))
+        assertFalse("黑在轮，玩家不该能动", host.playerCanMove())
+        for (sq in 0 until 64) {
+            if (engine.cellAt(sq).isUpperCase()) {
+                assertTrue("非己拍算不出落点", engine.legalMovesFrom(sq).isEmpty())
+            }
+        }
+
+        assertTrue(host.playAi())
+        assertTrue("应完手该轮到玩家", host.playerCanMove())
+        val next = (0 until 64).first {
+            engine.cellAt(it).isUpperCase() && engine.legalMovesFrom(it).isNotEmpty()
+        }
+        assertTrue(engine.play(next, engine.legalMovesFrom(next).first().to))
+    }
+
     // ---------- #6 认输：五款都作数 ----------
 
     @Test
@@ -151,8 +236,19 @@ class GameHostTest {
             assertTrue("$type 认输后未终局", host.isOver())
             assertEquals("$type 认输文案不符", "你认输了——Mea 胜", host.resultText())
             assertFalse("$type 认输后仍可悔棋", host.undo())
+            assertFalse("$type 认输后悔棋这一格还亮着", host.canUndo())
             assertFalse("$type 认输后玩家还能动手", host.playerCanMove())
         }
+    }
+
+    @Test
+    fun `认输压过可退的历史`() {
+        // canUndo 的两条判据谁说了算：认输 > 有历史。
+        val host = GameHost(GameType.GOMOKU)
+        assertTrue(host.gomoku().play(7, 7))
+        assertTrue(host.canUndo())
+        host.resign()
+        assertFalse("认输是真终点，有历史也不给退", host.canUndo())
     }
 
     @Test
