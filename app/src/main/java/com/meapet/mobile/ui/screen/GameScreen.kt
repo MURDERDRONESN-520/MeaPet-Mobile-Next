@@ -519,10 +519,21 @@ private fun GestureHostButton(
 private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     val engine = host.xiangqi()
     val uiTick = rememberGameTick(tick)
-    // 独立 remember 的选中格：外层 tick 涨（Mea 应手/悔棋/重开）必须清掉，
-    // 否则旧选中落在已不合法的格上，「高亮在却走不动」——装机实证 #1 同型坑。
+    // 独立 remember 的选中格，生死只由「这个选中还成立吗」决定。
+    //
+    // 一拍 tick 涨就无条件清空是错的：AI 应手循环收尾那一拍常常盘面根本没变，玩家却正是在
+    // 那一段（Mea 落子后的收尾延迟）挑下一手——把自己的子挑好了，回头一个空涨把高亮抹掉，
+    // 再点落点就什么都不是。这就是人测第 6 轮 #1/#2「选中后无预览且无法落子」的那条时序。
+    // 改成校验：还在自己的拍上、子还在这个格、还有落点就留着（圆点每帧按引擎现算，局面真变了
+    // 自然跟着变），任一不成立才清——「高亮在却一个落点都没有」从此不会留在屏上。
     var selected by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(tick) { selected = null }
+    LaunchedEffect(tick) {
+        val sq = selected ?: return@LaunchedEffect
+        val live = host.xiangqi()
+        if (!host.playerCanMove() || live.cellAt(sq)?.second != 'R' || live.legalMovesFrom(sq).isEmpty()) {
+            selected = null
+        }
+    }
 
     val red = Color(0xFFB3261E)
     val black = Color(0xFF1B1B1B)
@@ -555,10 +566,11 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                             uiTick.value++
                             onPlayerMoved()
                         }
-                    } else if (live.cellAt(sq)?.second == 'R') {
-                        // 己方任意子都可选中：被钉死/暂时无路的子也要能被拿起再放回同一处，
-                        // 只显示高亮不显示预览点——成熟对局 UI（lichess 口径）都这么办。
-                        // 「没合法落点就不招选」会把那些子变成点了没反应的假子——装机实证缺陷。
+                    } else if (live.cellAt(sq)?.second == 'R' && live.legalMovesFrom(sq).isNotEmpty()) {
+                        // 无落点的己子不招选。这里翻过两次车，别再翻第三次：
+                        // 第 4 轮为「别把无路子变成点了没反应的假子」放宽成任意己子都可选，
+                        // 第 6 轮人测 #1/#2 报的正是放宽后的产物——选中、零预览点、什么也落不下去，
+                        // 比"点了不改状态"更像一个坏掉的棋盘。空选中才是缺陷本体。
                         selected = sq
                     } else {
                         selected = null
@@ -580,8 +592,9 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             }
             drawLine(line, Offset(0f, cellH * 5), Offset(size.width, cellH * 5), 2.dp.toPx())
 
-            // 选中格填充 + 合法落点预览圆点
-            val from = selected
+            // 选中格填充 + 合法落点预览圆点（Mea 在轮时不画：残留叠加盖在她的新局面上，
+            // 看着就像「对手执棋时也选中了」，人测第 6 轮 #3）
+            val from = selected?.takeIf { host.playerCanMove() }
             if (from != null) {
                 drawRect(
                     highlight,
@@ -618,7 +631,7 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                 )
             }
 
-            // 叠加最上层：选中格描边环 + 吃子目标描环
+            // 叠加最上层：选中格描边环 + 吃子目标描环（from 已带 Mea 在轮 guard）
             if (from != null) {
                 val ringWidth = 2.dp.toPx()
                 val pad = ringWidth / 2f
@@ -653,7 +666,14 @@ private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     val engine = host.chess()
     val uiTick = rememberGameTick(tick)
     var selected by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(tick) { selected = null }
+    LaunchedEffect(tick) {
+        // 同象棋：校验保留而非无条件清空，理由见 [XiangqiBoard] 同段注释。
+        val sq = selected ?: return@LaunchedEffect
+        val live = host.chess()
+        if (!host.playerCanMove() || !live.cellAt(sq).isUpperCase() || live.legalMovesFrom(sq).isEmpty()) {
+            selected = null
+        }
+    }
 
     val lightCell = Color(0xFFF0D9B5)
     val darkCell = Color(0xFFB58863)
@@ -682,10 +702,9 @@ private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                             uiTick.value++
                             onPlayerMoved()
                         }
-                    } else if (live.cellAt(sq).isUpperCase()) {
-                        // 己方任意子都可选中：被钉死/暂时无路的子也要能被拿起再放回同一处，
-                        // 只显示高亮不显示预览点——成熟对局 UI（lichess 口径）都这么办。
-                        // 「没合法落点就不招选」会把那些子变成点了没反应的假子——装机实证缺陷。
+                    } else if (live.cellAt(sq).isUpperCase() && live.legalMovesFrom(sq).isNotEmpty()) {
+                        // 无落点的己子不招选，口径与象棋同：避免第 4 轮放宽产出的
+                        // 「选中、零预览点、落不下去」假选中（人测第 6 轮 #1/#2）。
                         selected = sq
                     } else {
                         selected = null
@@ -722,7 +741,9 @@ private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                 )
             }
             // 叠加最上层：选中格高亮 + 描边环 + 合法落点圆点 / 吃子描环
-            val from = selected ?: return@Canvas
+            // Mea 在轮时不画选中叠加：残留的高亮/预览点盖在她的新局面上，
+            // 看着就像「对手执棋时也选中了」（人测第 6 轮 #3）。
+            val from = selected?.takeIf { host.playerCanMove() } ?: return@Canvas
             val ringWidth = 2.dp.toPx()
             val rect = Size(cell, cell)
             val topLeft = Offset(from % 8 * cell, from / 8 * cell)
