@@ -20,6 +20,7 @@ import com.meapet.mobile.config.AppConfig
 import com.meapet.mobile.core.AppInfo
 import com.meapet.mobile.core.LifecycleManager
 import com.meapet.mobile.core.WallpaperStore
+import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemoryService
@@ -557,6 +558,16 @@ class AppContainer(
                         com.meapet.mobile.live2d.Live2dManager.getInstance()
                             .prewarmModel(context)
                     }.onFailure { Log.w(TAG, "Live2D 模型预热失败", it) }
+                },
+                // 壁纸解码预热（A2）：IO 线程按目标尺寸解码+裁剪+缩放，
+                // GL 线程首帧只做纹理上传。GLSurfaceView 全屏 MATCH_PARENT，
+                // displayMetrics 即 onSurfaceChanged 的 w/h 口径。
+                launch {
+                    runCatching {
+                        val path = settingsManager.getWallpaperPath().ifBlank { null } ?: return@launch
+                        val dm = context.resources.displayMetrics
+                        Live2dDelegate.getInstance().wallpaper.prewarm(path, dm.widthPixels, dm.heightPixels)
+                    }.onFailure { Log.w(TAG, "壁纸预热失败", it) }
                 }
             ).joinAll()
         }

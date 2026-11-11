@@ -1,6 +1,8 @@
 package com.meapet.mobile.live2d
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.Log
 import com.live2d.sdk.cubism.core.ICubismLogger
 import com.live2d.sdk.cubism.framework.ICubismLoadFileFunction
@@ -41,6 +43,12 @@ object Live2dPal {
     /** 模型目录字节缓存：asset 相对路径 → 字节。 */
     private val byteCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
+    /**
+     * 模型贴图位图缓存：asset 相对路径 → 已解码 Bitmap（仅预热的 .png）。
+     * 解码搬出 GL 线程（A2），GL 侧经 [takePrewarmedBitmap] 取走即焚，不留双份内存。
+     */
+    private val bitmapCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+
     /** 预读缓存里的路径集合（当前预热的是哪批）。 */
     @Volatile
     private var cachedRoot: String? = null
@@ -60,17 +68,29 @@ object Live2dPal {
                             input.readBytes()
                         }
                         byteCache[path] = bytes
+                        // 贴图在 GL 线程同步解码是大头（实测 2×2048² 各 42–88ms），一并搬出关键路径
+                        if (path.endsWith(".png")) {
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bitmapDecodeOptions())
+                                ?.let { bitmapCache[path] = it }
+                        }
                     } catch (e: Exception) {
                         Log.w(TAG, "预热读取失败: $path", e)
                     }
                 }
-                Log.i(TAG, "Live2D 模型目录预热完成：${files.size} 个文件（IO 线程）")
+                Log.i(TAG, "Live2D 模型目录预热完成：${files.size} 个文件、位图 ${bitmapCache.size} 张（IO 线程）")
             } catch (e: Exception) {
                 Log.w(TAG, "预热模型目录失败", e)
                 cachedRoot = null
             }
         }
     }
+
+    private fun bitmapDecodeOptions() = BitmapFactory.Options().apply {
+        inPremultiplied = Live2dDefine.PREMULTIPLIED_ALPHA_ENABLE
+    }
+
+    /** GL 线程取预热位图：命中即从缓存移除（消费方上传后 recycle），未命中返回 null 走同步解码。 */
+    fun takePrewarmedBitmap(path: String): Bitmap? = bitmapCache.remove(path)
 
     /**
      * 列出一个模型目录下的全部文件，返回值可直接喂给 [loadFileAsBytes]：
@@ -98,9 +118,9 @@ object Live2dPal {
         val result = ArrayList<String>()
         for (name in names) {
             val child = if (path.isEmpty()) name else "$path/$name"
-            // 目录名以 '/' 结尾；文件正常。list 返回的子项带不带分隔符取决于实现，
-            // 用 try-open 判定是目录还是文件，避免误判。
-            if (name.endsWith("/")) {
+            // 目录判定不能靠名字（目录条目不带分隔符，"textures" 曾被当文件 open 出警告）：
+            // list(child) 非空 = 目录；文件 list 恒为空数组。空文件名情形无（assets 无空名）。
+            if (assets.list(child)?.isNotEmpty() == true) {
                 result.addAll(collectFiles(assets, child))
             } else {
                 result.add(child)
@@ -112,6 +132,7 @@ object Live2dPal {
     /** 清除字节缓存（模型更新/重建时）。 */
     fun clearByteCache() {
         byteCache.clear()
+        bitmapCache.clear()
         cachedRoot = null
     }
 

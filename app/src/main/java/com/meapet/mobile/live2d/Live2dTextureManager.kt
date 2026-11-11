@@ -37,7 +37,10 @@ class Live2dTextureManager {
         // 绝对路径 = 用户导入的形象（只认 pet 根下）；其余走 assets。
         // use{} 确保 decodeStream 抛异常时流也被关闭。
         val t0 = android.os.SystemClock.uptimeMillis()
-        val bitmap = if (filePath.startsWith("/")) {
+        // A2：内置模型贴图已在 IO 线程预热解码（Live2dPal.prewarmDirectory），取走即焚；
+        // 未命中（导入形象 / 预热晚于 GL）回落原同步解码路径。
+        val prewarmed = Live2dPal.takePrewarmedBitmap(filePath)
+        val bitmap = prewarmed ?: if (filePath.startsWith("/")) {
             val bytes = PetFiles.readBytesInside(context, filePath)
                 ?: error("Failed to read texture from $filePath")
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
@@ -74,7 +77,7 @@ class Live2dTextureManager {
         val tParam = android.os.SystemClock.uptimeMillis()
         android.util.Log.d(
             "StartupStub",
-            "model-texture ${bitmap.width}x${bitmap.height} sync-decode=${tDecode - t0} texImage2D=${tImage - tDecode} mipGen=${tMip - tImage} params=${tParam - tMip} since-loadAssets-start=${wait} ms"
+            "model-texture ${bitmap.width}x${bitmap.height} sync-decode=${tDecode - t0} texImage2D=${tImage - tDecode} mipGen=${tMip - tImage} params=${tParam - tMip} since-loadAssets-start=${wait} ms prewarmed=${prewarmed != null}"
         )
 
 

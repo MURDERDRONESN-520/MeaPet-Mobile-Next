@@ -40,6 +40,42 @@ class WallpaperRenderer {
     /** GL 线程：已加载（或尝试过）的路径，避免失败每帧重试。 */
     private var loadedPath: String? = null
 
+    // ── 预热位图（A2：解码搬出 GL 线程）──
+    // 主线程/IO 线程写（AppContainer.warmUp 经 prewarm），GL 线程经 takePrewarmed 取走即焚。
+    private var prewarmedPath: String? = null
+    private var prewarmedBitmap: Bitmap? = null
+    private var prewarmedW = 0
+    private var prewarmedH = 0
+    private val prewarmLock = Any()
+
+    /**
+     * IO 线程预热：按目标尺寸解码+裁剪+缩放（与 [updateIfNeeded] 用同一 [decodeCover]）。
+     * 结果按路径+尺寸缓存；取用时尺寸全匹配才收，不匹配（窗口比例变了/换壁纸了）自然拒收回落同步路径。
+     */
+    fun prewarm(path: String, tw: Int, th: Int) {
+        val bmp = decodeCover(path, tw, th) ?: return
+        synchronized(prewarmLock) {
+            prewarmedBitmap?.recycle()
+            prewarmedPath = path
+            prewarmedBitmap = bmp
+            prewarmedW = tw
+            prewarmedH = th
+        }
+    }
+
+    /** GL 线程取预热位图：路径+尺寸全匹配才收（取走即焚并清预热态）；不匹配回收预热图返回 null。 */
+    private fun takePrewarmed(path: String, tw: Int, th: Int): Bitmap? {
+        synchronized(prewarmLock) {
+            val bmp = prewarmedBitmap ?: return null
+            val hit = prewarmedPath == path && prewarmedW == tw && prewarmedH == th
+            prewarmedPath = null
+            prewarmedBitmap = null
+            prewarmedW = 0
+            prewarmedH = 0
+            return if (hit) bmp else { bmp.recycle(); null }
+        }
+    }
+
     // ── 模糊目标：半分辨率 FBO（含颜色纹理 + 可写缓冲）──
     private var blurFbo = 0          // 可写 FBO 对象（绑 blurTex）
     private var blurTex = 0          // 半分辨率颜色纹理
@@ -93,7 +129,8 @@ class WallpaperRenderer {
         deleteBlurTarget()
         val path = desiredPath ?: return
         val t0 = android.os.SystemClock.uptimeMillis()
-        val bmp = decodeCover(path, w, h) ?: return
+        // A2：预热命中（IO 线程已解码到屏幕尺寸）则 GL 线程零解码；未命中回落同步解码
+        val bmp = takePrewarmed(path, w, h) ?: decodeCover(path, w, h) ?: return
         val t1 = android.os.SystemClock.uptimeMillis()
         textureId = upload(bmp)
         val t2 = android.os.SystemClock.uptimeMillis()
