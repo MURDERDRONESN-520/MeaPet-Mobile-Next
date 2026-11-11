@@ -79,6 +79,7 @@ class SettingsManager(
     private val KEY_EXCHANGE_COUNT = intPreferencesKey(SettingsKeys.EXCHANGE_COUNT)
     private val KEY_SYSTEM_PROMPT = stringPreferencesKey(SettingsKeys.SYSTEM_PROMPT)
     private val KEY_THEME_MODE = stringPreferencesKey(SettingsKeys.THEME_MODE)
+    private val KEY_APP_LANGUAGE = stringPreferencesKey(SettingsKeys.APP_LANGUAGE)
     private val KEY_ENABLE_DYNAMIC_COLOR = booleanPreferencesKey(SettingsKeys.ENABLE_DYNAMIC_COLOR)
     private val KEY_COLOR_PRESET = stringPreferencesKey(SettingsKeys.COLOR_PRESET)
     private val KEY_FIRST_LAUNCH = booleanPreferencesKey(SettingsKeys.FIRST_LAUNCH)
@@ -178,6 +179,16 @@ class SettingsManager(
     /** 主题模式流。 */
     val themeModeFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_THEME_MODE] ?: SettingsKeys.Defaults.THEME_MODE
+    }
+
+    /**
+     * 应用语言流（"system" | "zh-CN" | "en-US" | "ja-JP"）。
+     * 读侧消毒：不在合法集合内的存量脏值一律回落 system（同 getPetTextureMaxEdge 的 clamp 口径）。
+     * 注意 33+ 上这一格**不写**、恒为 system——真值在系统 per-app locale，别拿它当当前语言的现值。
+     */
+    val appLanguageFlow: Flow<String> = dataStore.data.map { prefs ->
+        val stored = prefs[KEY_APP_LANGUAGE] ?: SettingsKeys.Defaults.APP_LANGUAGE
+        if (stored in SettingsKeys.APP_LANGUAGE_VALUES) stored else SettingsKeys.Defaults.APP_LANGUAGE
     }
 
     /** 动态颜色开关流。 */
@@ -450,6 +461,16 @@ class SettingsManager(
     /** 主题模式（"system" | "light" | "dark"）。 */
     fun getThemeMode(): String = currentPrefs()[KEY_THEME_MODE] ?: SettingsKeys.Defaults.THEME_MODE
 
+    /**
+     * 应用语言（同步快照，"system" | "zh-CN" | "en-US" | "ja-JP"）。
+     * 读侧消毒：不在合法集合内的存量脏值一律回落 system。
+     * 33+ 上真值在系统 per-app locale（见 `ui/i18n/AppLocales.effectiveLanguage`），本格只服务 <33。
+     */
+    fun getAppLanguage(): String {
+        val stored = currentPrefs()[KEY_APP_LANGUAGE] ?: SettingsKeys.Defaults.APP_LANGUAGE
+        return if (stored in SettingsKeys.APP_LANGUAGE_VALUES) stored else SettingsKeys.Defaults.APP_LANGUAGE
+    }
+
     /** 是否启用动态取色（Material You）。 */
     fun isDynamicColorEnabled(): Boolean = currentPrefs()[KEY_ENABLE_DYNAMIC_COLOR] ?: SettingsKeys.Defaults.ENABLE_DYNAMIC_COLOR
 
@@ -709,6 +730,15 @@ class SettingsManager(
 
     suspend fun setThemeMode(mode: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_THEME_MODE] = mode }
+    }
+
+    /**
+     * 应用语言落盘。写侧同样消毒：非法 tag 一律落 system。
+     * 仅 <33 由切换链路写入（33+ 走 LocaleManager，系统自持久化）。
+     */
+    suspend fun setAppLanguage(tag: String) {
+        val clean = if (tag in SettingsKeys.APP_LANGUAGE_VALUES) tag else SettingsKeys.Defaults.APP_LANGUAGE
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_APP_LANGUAGE] = clean }
     }
 
     suspend fun setEnableDynamicColor(enabled: Boolean) {

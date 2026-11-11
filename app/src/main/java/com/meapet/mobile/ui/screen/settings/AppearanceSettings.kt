@@ -3,6 +3,7 @@ package com.meapet.mobile.ui.screen.settings
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,12 +59,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.meapet.mobile.R
 import com.meapet.mobile.ui.theme.THEME_PRESETS
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -341,6 +345,19 @@ internal fun AppearanceSection(
 
     Spacer(Modifier.height(12.dp))
 
+    // ── 语言（i18n L2 试点：行标签与「跟随系统」走 stringResource，切语言立即可见）──
+    // 端名词（简体中文 / English / 日本語）恒定不译——语言选择器自身语言恒定是主流做法。
+    // 进本节先重读一次现值：33+ 真值在系统侧，用户可能从系统设置改过应用语言；
+    // VM 跨 recreate 存活，不重读会一直显示旧档。
+    LaunchedEffect(Unit) { viewModel.refreshAppLanguage() }
+    val hostActivity = LocalContext.current as ComponentActivity
+    LanguageSelector(
+        current = state.appLanguage,
+        onSelect = { viewModel.updateAppLanguage(it, hostActivity) }
+    )
+
+    Spacer(Modifier.height(12.dp))
+
     // ── 动态颜色开关 ──
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     SettingsSwitchRow(
@@ -456,9 +473,118 @@ private fun ThemeModeSelector(
 }
 
 /**
- * 颜色预设选择区——色块网格。
+ * 语言选择器（i18n L2 试点）。
+ *
+ * 与 ThemeModeSelector 同一形态（OutlinedTextField + Popup 下拉），但改动最小化：
+ * 不泛化 ThemeModeSelector（它是 private 且只有一处调用，泛化要动主题节的行为），
+ * 而是复刻一份、按语言语义填参。
+ *
+ * **端名词不翻译**（跟随系统那一条除外）：简体中文 / English / 日本語 恒定原文，
+ * 语言选择器自身语言恒定是主流做法——切到日文后下拉里仍然看得懂「English」。
+ * 行标签与「跟随系统」档走 stringResource（R.string.settings_language /
+ * app_language_follow_system），是 L2 唯一的 stringResource 试点：装机切语言后
+ * 这一行立即可见变化，用来回填反证表。
  */
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguageSelector(
+    current: String,
+    onSelect: (String) -> Unit
+) {
+    // 档名：端名词硬编码原文；「跟随系统」随语言切换（stringResource 试点）
+    val followSystem = stringResource(R.string.app_language_follow_system)
+    val options = listOf(
+        "system" to followSystem,
+        "zh-CN" to "简体中文",
+        "en-US" to "English",
+        "ja-JP" to "日本語",
+    )
+    var expanded by remember { mutableStateOf(false) }
+    var showPopup by remember { mutableStateOf(false) }
+    var boxWidthPx by remember { mutableStateOf(0) }
+    var boxHeightPx by remember { mutableStateOf(0) }
+    val density = LocalDensity.current
+    val animProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            showPopup = true
+            animProgress.animateTo(1f, animationSpec = tween(200))
+        } else if (showPopup) {
+            animProgress.animateTo(0f, animationSpec = tween(200))
+            showPopup = false
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned {
+                boxWidthPx = it.size.width
+                boxHeightPx = it.size.height
+            }
+    ) {
+        OutlinedTextField(
+            value = options.firstOrNull { it.first == current }?.second ?: followSystem,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.settings_language)) },
+            trailingIcon = {
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.KeyboardArrowUp
+                                  else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        // 透明点击层——避免与 OutlinedTextField 的内部触摸处理冲突（与主题模式同款）
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { expanded = !expanded }
+        )
+
+        if (showPopup) {
+            val popupWidth = with(density) { boxWidthPx.toDp().coerceAtLeast(160.dp) }
+            Popup(
+                alignment = Alignment.TopStart,
+                offset = IntOffset(x = 0, y = boxHeightPx + 4),
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = true)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .width(popupWidth)
+                        .graphicsLayer {
+                            alpha = animProgress.value
+                            scaleX = 0.95f + 0.05f * animProgress.value
+                            scaleY = 0.95f + 0.05f * animProgress.value
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        },
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = RoundedCornerShape(8.dp),
+                    tonalElevation = 2.dp,
+                    shadowElevation = 8.dp
+                ) {
+                    Column {
+                        options.forEach { (value, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = { onSelect(value); expanded = false }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 颜色预设选择区——色块网格。
+ */@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorPresetSelector(
     currentPreset: String,

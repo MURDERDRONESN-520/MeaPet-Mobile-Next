@@ -2,6 +2,7 @@ package com.meapet.mobile.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
@@ -77,6 +78,14 @@ class MainActivity : ComponentActivity() {
     }
 
     // ── 生命周期 ──────────────────────────────────────
+
+    /**
+     * 语言兜底（i18n L2）：仅 <33 生效——包一层 createConfigurationContext 把存储语言带上。
+     * 33+ 系统自动应用 per-app locale，AppLocales 原样放行。须在 super 之前包好。
+     */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.meapet.mobile.ui.i18n.AppLocales.applyBaseContext(newBase))
+    }
 
     @SuppressLint("ClickableViewAccessibility", "SourceLockedOrientationActivity")
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -125,6 +125,16 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         )
     }
 
+    // ── 生命周期 ──────────────────────────────────────
+
+    /**
+     * 语言兜底（i18n L2）：仅 <33 生效——悬浮窗进程内后续取串随存储语言；
+     * 33+ 系统自动应用 per-app locale，原样放行。须在 super 之前包好。
+     */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.meapet.mobile.ui.i18n.AppLocales.applyBaseContext(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         // shuttingDown 是共享 StateFlow（全局），上次关闭时置位过；新 Service 必须重置，

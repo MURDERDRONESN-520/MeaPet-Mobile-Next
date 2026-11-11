@@ -1,5 +1,10 @@
 <resources>
-    <string name="app_name">MeaPet</string>
+    <!-- app_name 是品牌名不译：translatable="false" 让 lint 不再要求各语言档照抄 -->
+    <string name="app_name" translatable="false">MeaPet</string>
+
+    <!-- i18n L2 试点串（L3 才做全量文案抽取）：语言行 + 「跟随系统」档名 -->
+    <string name="settings_language">语言</string>
+    <string name="app_language_follow_system">跟随系统</string>
 
     <!-- 识屏无障碍服务（片 2a 文本通道直读 + 片 2b 图像通道取帧） -->
     <string name="screen_rec_accessibility_label">梅尔识屏 · 前台检测</string>

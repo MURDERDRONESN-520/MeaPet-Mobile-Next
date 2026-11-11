@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    应用语言清单（i18n L2，#159）。Android 13+ 的「系统设置 → 应用语言」以此为准，
+    也是 per-app locale（LocaleManager）生效的前提。顺序即设置页里的展示顺序。
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="zh-CN" />
+    <locale android:name="en-US" />
+    <locale android:name="ja-JP" />
+</locale-config>

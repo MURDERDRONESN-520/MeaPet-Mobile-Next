@@ -1,6 +1,9 @@
 package com.meapet.mobile.viewmodel
 
 import android.app.Application
+import android.app.Activity
+import android.os.Build
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.meapet.mobile.client.OpenAiCompatibleClient
@@ -10,6 +13,7 @@ import com.meapet.mobile.core.AppInfo
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
+import com.meapet.mobile.ui.i18n.AppLocales
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
 import com.meapet.mobile.backup.SettingsWhitelist
@@ -57,6 +61,8 @@ data class SettingsUiState(
     val enableAutoSummary: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY,
     val summaryInterval: Int = SettingsKeys.Defaults.SUMMARY_INTERVAL,
     val themeMode: String = SettingsKeys.Defaults.THEME_MODE,
+    /** 应用语言（"system" | "zh-CN" | "en-US" | "ja-JP"）。33+ 真值在系统 per-app locale。 */
+    val appLanguage: String = SettingsKeys.Defaults.APP_LANGUAGE,
     val enableDynamicColor: Boolean = SettingsKeys.Defaults.ENABLE_DYNAMIC_COLOR,
     val colorPreset: String = SettingsKeys.Defaults.COLOR_PRESET,
     val appVersion: String = "",
@@ -252,6 +258,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsModelState = ttsModelManager.state.value,
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
+            // 语言现值必须问 AppLocales：33+ 真值在系统 per-app locale（DataStore 恒 system），
+            // 只读 DataStore 会把「系统里已设 en」错显成「跟随系统」
+            appLanguage = AppLocales.effectiveLanguage(getApplication()),
             enableAutoUpdateCheck = settingsManager.isAutoUpdateCheckEnabled(),
             clickPoetryEnabled = settingsManager.isClickPoetryEnabled(),
             clickPoetryPrivacyAcked = settingsManager.isClickPoetryPrivacyAcked(),
@@ -307,6 +316,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.enableAutoSummaryFlow) { s, e -> s.copy(enableAutoSummary = e) }
         subscribe(settingsManager.summaryIntervalFlow) { s, i -> s.copy(summaryInterval = i) }
         subscribe(settingsManager.themeModeFlow) { s, m -> s.copy(themeMode = m) }
+        // 语言流只在 <33 订阅：33+ 上 DataStore 恒 system 且不写，订阅会用默认值盖掉
+        // 系统侧真值；33+ 的现值经 initialState / refreshAppLanguage 问 AppLocales。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            subscribe(settingsManager.appLanguageFlow) { s, tag -> s.copy(appLanguage = tag) }
+        }
         subscribe(settingsManager.enableDynamicColorFlow) { s, e -> s.copy(enableDynamicColor = e) }
         subscribe(settingsManager.colorPresetFlow) { s, p -> s.copy(colorPreset = p) }
 
@@ -474,6 +488,39 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     fun updateThemeMode(mode: String) {
         viewModelScope.launch { settingsManager.setThemeMode(mode) }
+    }
+
+    /**
+     * 切换应用语言（i18n L2 试点）。
+     *
+     * 33+：真值交给系统 per-app locale——[AppLocales.setLanguage] 走 LocaleManager，
+     * 系统持久化并自动重建 Activity，DataStore 不参与；
+     * <33：先落 DataStore，再 [Activity.recreate]——重建走 attachBaseContext，
+     * 那里的兜底才能读到新值，顺序不能反。
+     *
+     * 两个分支都当场改状态：VM 跨 recreate 存活（initialState 不会重跑），
+     * 等流回灌/重建再刷会闪一帧旧值。现值来源注意：33+ 显示侧走 [refreshAppLanguage]，
+     * 不读 DataStore（恒 system，会显示错）。
+     */
+    fun updateAppLanguage(tag: String, activity: ComponentActivity) {
+        val clean = AppLocales.normalizeTag(tag)
+        _state.update { it.copy(appLanguage = clean) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            AppLocales.setLanguage(activity, clean)
+        } else {
+            viewModelScope.launch {
+                settingsManager.setAppLanguage(clean)
+                activity.recreate()
+            }
+        }
+    }
+
+    /**
+     * 重读语言现值（进设置页时调用）。33+ 的真值在系统侧——用户可能从
+     * 「系统设置 → 应用语言」改过；VM 跨 recreate 存活，不重读会一直显示旧档。
+     */
+    fun refreshAppLanguage() {
+        _state.update { it.copy(appLanguage = AppLocales.effectiveLanguage(getApplication())) }
     }
 
     fun updateEnableDynamicColor(enabled: Boolean) {

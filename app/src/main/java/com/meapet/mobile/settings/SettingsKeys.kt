@@ -26,6 +26,17 @@ object SettingsKeys {
     const val THEME_MODE = "theme_mode"  // "system" | "light" | "dark"
     const val ENABLE_DYNAMIC_COLOR = "enable_dynamic_color"
     const val COLOR_PRESET = "color_preset"  // "default" | "ocean" | "forest" | "sunset" | "rose" | "mono"
+
+    /**
+     * 应用语言（i18n L2，#159）。取值见 [APP_LANGUAGE_VALUES]：
+     * "system" = 跟随系统。**33+ 上这一格不写**——真值持久化在系统 per-app locale
+     * （LocaleManager，随 locales_config 清单）；<33 才以本格为真值源（attachBaseContext 兜底读）。
+     */
+    const val APP_LANGUAGE = "app_language"  // "system" | "zh-CN" | "en-US" | "ja-JP"
+
+    /** [APP_LANGUAGE] 的合法取值集合。读写两侧都用它消毒，非法值回落 "system"。 */
+    val APP_LANGUAGE_VALUES: Set<String> =
+        setOf(Defaults.APP_LANGUAGE, "zh-CN", "en-US", "ja-JP")
     const val FIRST_LAUNCH = "first_launch"
 
     // ── 界面外观 ─────────────────────────────────────
@@ -254,6 +265,9 @@ object SettingsKeys {
         const val THEME_MODE = "system"
         const val ENABLE_DYNAMIC_COLOR = true
         const val COLOR_PRESET = "default"
+
+        // 应用语言（"system" = 跟随系统，见 SettingsKeys.APP_LANGUAGE）
+        const val APP_LANGUAGE = "system"
 
         // TTS
         const val TTS_MAIN_ENABLED = false

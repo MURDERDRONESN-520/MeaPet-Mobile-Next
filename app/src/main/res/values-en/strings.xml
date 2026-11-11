@@ -1,0 +1,12 @@
+<resources>
+    <!-- app_name 不译（品牌名，各语言同值；默认档已标 translatable="false"） -->
+
+    <!-- 识屏无障碍服务（AI 译，待人审——evidence 登记为待测项） -->
+    <string name="screen_rec_accessibility_label">Mel Screen Recognition · Foreground Detection</string>
+    <string name="screen_rec_accessibility_summary">Reads the on-screen text of the current foreground app; to capture screen pixels for on-device text recognition, turn on the \"Image channel (OCR)\" switch separately inside the app</string>
+    <string name="screen_rec_accessibility_description">Once enabled, the Mel desktop pet knows which app is in the foreground, and when you actively trigger \"Screen recognition\" it can read the text shown on that app (the text in accessibility nodes) so the pet can look at the screen and answer. Whether screen pixels get captured is controlled separately by the in-app \"Image channel (OCR)\" switch: while it is off, this service only reads window text and never takes a screenshot; only when you turn it on yourself and the window text is empty will the current screen pixels be captured and the text recognized locally. Screenshots and recognition results are never uploaded and are processed on this device only, solely so the pet can look at the screen and answer. Reading is bound by two gates: while the in-app \"Screen recognition\" master switch is off, nothing is ever read or captured; apps you exclude (blacklist) are never read or captured either. Screen recognition is not supported while the screen is off or locked: nothing is read, no frame is captured and there is no reply.</string>
+
+    <!-- i18n L2 试点串（AI 译，待人审） -->
+    <string name="settings_language">Language</string>
+    <string name="app_language_follow_system">Follow system</string>
+</resources>
