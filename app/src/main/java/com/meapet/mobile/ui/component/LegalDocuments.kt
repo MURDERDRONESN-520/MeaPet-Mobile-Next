@@ -12,8 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 
 /**
  * 「关于 → 开源许可」两页的正文：把随包的法律文本**原样**显示出来。
@@ -45,7 +47,7 @@ fun LegalDocumentContent(assetPath: String, intro: String) {
         if (text == null) {
             // 说实话：随包文件没打进来，不去假装"没有第三方组件"
             Text(
-                text = "没能读到随包的 $assetPath，无法显示全文。",
+                text = stringResource(R.string.legal_asset_missing_fmt, assetPath),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error
             )

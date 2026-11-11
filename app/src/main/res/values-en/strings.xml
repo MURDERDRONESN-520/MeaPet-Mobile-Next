@@ -401,4 +401,88 @@
     <string name="settings_screen_cloud_probing">Checking…</string>
     <string name="settings_ocr_model_importing_desc">Unpacking resource bundle, please wait</string>
     <string name="settings_delete_model">Delete model</string>
+
+    <!-- ═══ i18n L3 批 B1：通用组件文案（AI 译，待人审；键名与默认档一一对应） ═══ -->
+
+    <!-- ErrorBubble.kt / MessageActions.kt / OverlayMenu.kt：common actions and states -->
+    <string name="common_send_failed">Send failed</string>
+    <string name="common_close">Close</string>
+    <string name="common_more_options">More options</string>
+    <string name="common_clear_chat">Clear chat</string>
+    <string name="common_clear_chat_confirm_body">This will clear the entire conversation history on this device. This can\'t be undone. Continue?</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_cd_session_voice_enable">Enable voice for this session</string>
+    <string name="common_cd_session_voice_disable">Disable voice for this session</string>
+    <string name="common_not_delivered">Not delivered</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_recall">Recall</string>
+    <string name="common_multi_select">Multi-select</string>
+    <string name="common_regenerate">Regenerate</string>
+    <string name="common_selected_count_fmt">%1$d selected</string>
+    <string name="common_save">Save</string>
+    <string name="common_view_memories">View memories</string>
+    <string name="common_adjust_placement">Position &amp; size</string>
+    <string name="common_overlay">Floating window</string>
+
+    <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：chat area -->
+    <string name="chat_input_placeholder">Message Mea...</string>
+    <string name="chat_injected_collapse">Screen injection · Screen content (tap to collapse)</string>
+    <string name="chat_injected_expand">Screen injection · Screen content (tap to view)</string>
+    <string name="chat_summary_title">Recap so far</string>
+    <string name="chat_typing">Typing...</string>
+    <string name="chat_copy_question_title">Copy this question</string>
+    <string name="chat_copy_reply_title">Copy this reply</string>
+    <string name="chat_edit_question_title">Edit this question</string>
+    <string name="chat_edit_reply_title">Edit this reply</string>
+
+    <!-- PetAdjustLayer.kt：main-screen placement layer -->
+    <string name="pet_adjust_hint_hold">Long-press the pet or a widget to start adjusting</string>
+    <string name="pet_adjust_cd_swipe_up">Swipe up to open the widget shelf</string>
+    <string name="pet_adjust_cd_delete_widget">Delete widget</string>
+    <string name="pet_adjust_add_widgets">Add widgets</string>
+    <string name="pet_adjust_shelf_hint">Long-press to pick up and place · swipe horizontally within a row to see variants</string>
+    <string name="pet_adjust_shelf_empty">Everything is already placed</string>
+
+    <!-- AutoUpdateOptInDialog.kt：first-launch update opt-in dialog -->
+    <string name="auto_update_opt_in_title">Check for updates</string>
+    <string name="auto_update_opt_in_body">Automatically check for new versions when the app starts?\n\nWhen enabled, you\'ll be notified when a new version is detected; when disabled you can still check for updates manually on the \"About\" page.</string>
+    <string name="auto_update_opt_in_disable">Don\'t enable</string>
+    <string name="auto_update_opt_in_enable">Enable</string>
+
+    <!-- LegalDocuments.kt：fallback when the bundled legal text can\'t be read -->
+    <string name="legal_asset_missing_fmt">Couldn\'t read the bundled %1$s; the full text can\'t be shown.</string>
+
+    <!-- PrivacyPolicyContent.kt：privacy policy body（version/date constants stay pinned in code） -->
+    <string name="privacy_section_overview">1. Overview</string>
+    <string name="privacy_overview_body">This privacy policy is written and takes effect by %1$s (hereinafter \"the Developer\") and applies to the MeaPet (Mel the desktop pet) app. This app contains no analytics SDK and collects no usage data; see Section 3 for when screen content may be read. This policy explains how the app handles data and your rights.</string>
+    <string name="privacy_section_data_handling">2. Data handling</string>
+    <string name="privacy_data_bullet_1">The app contains no analytics SDK and does not collect or report any usage data</string>
+    <string name="privacy_data_bullet_2">Your chats, memories and settings are stored only on this device and are never uploaded</string>
+    <string name="privacy_data_bullet_3">For how screen content (screen recognition) is handled, see Section 3</string>
+    <string name="privacy_section_screen">3. Screen recognition (reading screen content)</string>
+    <string name="privacy_screen_bullet_1">The screen recognition master switch is off by default. While it is off, the app reads no on-screen text and captures no frames; nothing related to screen content happens at all</string>
+    <string name="privacy_screen_bullet_2">When it is on, the foreground app\'s content is readable by default except for apps you tick off in the \"Blacklist\" — the blacklist is an exclusion list and excludes nothing out of the box</string>
+    <string name="privacy_screen_bullet_3">Text channel (reads the foreground window\'s node text via the accessibility service, no screenshots): text read this way is stitched into the message sent to the model you chose, and is stored with that message in this device\'s chat history and memory, persisted with the app — it is not ephemeral</string>
+    <string name="privacy_screen_bullet_4">Image channel (a separate sub-switch, off by default): captures the whole screen and recognizes text on this device. Frames live only in an in-memory ring buffer of the most recent 5; they vanish when the app is killed, are never written to files and never enter log exports; recognized text enters chat history just like the text channel</string>
+    <string name="privacy_screen_bullet_5">Local vision (a separate sub-switch, off by default): the frame is given to an on-device large model to produce a one-line description. The frame itself never leaves the device; what is generated is text, and it is sent with the message</string>
+    <string name="privacy_screen_bullet_6">Cloud vision (a separate sub-switch, off by default): the whole screen is compressed, encoded and sent to the API endpoint you configured yourself. This is the only channel in this app that lets the screen leave the device; turning it on means handing the screen content to the service you chose</string>
+    <string name="privacy_screen_bullet_7">The app does not bypass the system\'s protected-window flag and does not record the screen continuously: screen reading only happens when triggered or at the period you set — a single \"look\" that produces no video</string>
+    <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
+    <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted together when you clear the chat; besides \"Clear chat\", you can also clear the app\'s data</string>
+    <string name="privacy_section_backup">4. Data export &amp; automatic backup</string>
+    <string name="privacy_backup_bullet_1">The app does not take part in the system\'s automatic backup or device migration: cloud backups and phone-to-phone migration will not carry this app\'s data away</string>
+    <string name="privacy_backup_bullet_2">To take your data to another device, export it yourself under \"Settings → Data &amp; backup\"</string>
+    <string name="privacy_backup_bullet_3">The export is written as a zip file to a location you pick in the system panel; the whole process never touches the network and uploads to no server</string>
+    <string name="privacy_backup_bullet_4">What goes into the package follows your ticks: preferences (API URL, model name, etc.), chat history, memory, background wallpaper. The API Key, privacy consent flags and developer options never go into the package</string>
+    <string name="privacy_backup_bullet_5">The package is encrypted with AES-256; the passphrase is set entirely by you and the app keeps no record of it — if the passphrase is lost, the package cannot be opened and the Developer provides no recovery path</string>
+    <string name="privacy_backup_bullet_6">The export package is kept by you. Once you copy it to a cloud drive, chat app or other third party, how far it travels beyond this machine is up to you</string>
+    <string name="privacy_backup_bullet_7">Importing overwrites this device\'s data of the same kinds with the package\'s contents; confirm each item before running it</string>
+    <string name="privacy_section_rights">5. Your rights</string>
+    <string name="privacy_rights_bullet_1">You can clear the app\'s data at any time to delete locally stored configuration and records</string>
+    <string name="privacy_section_contact">6. Contact us</string>
+    <string name="privacy_contact_body">The subject of this privacy policy is %1$s. For any questions about privacy and data handling, contact the Developer through the Issues of the code repository (%2$s).</string>
+    <string name="privacy_version_fmt">Version: %1$s</string>
+    <string name="privacy_effective_fmt">Effective: %1$s</string>
+    <string name="privacy_updated_fmt">Last revised: %1$s</string>
 </resources>

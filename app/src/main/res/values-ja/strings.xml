@@ -401,4 +401,88 @@
     <string name="settings_screen_cloud_probing">検出中…</string>
     <string name="settings_ocr_model_importing_desc">リソースパッケージを展開しています。しばらくお待ちください</string>
     <string name="settings_delete_model">モデルを削除</string>
+
+    <!-- ═══ i18n L3 批 B1：汎用コンポーネント文案（AI 訳、要人間レビュー；キー名はデフォルト版と一一対応） ═══ -->
+
+    <!-- ErrorBubble.kt / MessageActions.kt / OverlayMenu.kt：共通アクションと状態 -->
+    <string name="common_send_failed">送信に失敗しました</string>
+    <string name="common_close">閉じる</string>
+    <string name="common_more_options">その他のオプション</string>
+    <string name="common_clear_chat">会話を消去</string>
+    <string name="common_clear_chat_confirm_body">現在の会話履歴をすべて消去します。この操作は元に戻せません。続行しますか？</string>
+    <string name="common_clear">消去</string>
+    <string name="common_cd_session_voice_enable">このセッションの音声をオン</string>
+    <string name="common_cd_session_voice_disable">このセッションの音声をオフ</string>
+    <string name="common_not_delivered">未送達</string>
+    <string name="common_copy">コピー</string>
+    <string name="common_edit">編集</string>
+    <string name="common_recall">取り消し</string>
+    <string name="common_multi_select">複数選択</string>
+    <string name="common_regenerate">再生成</string>
+    <string name="common_selected_count_fmt">%1$d 件を選択中</string>
+    <string name="common_save">保存</string>
+    <string name="common_view_memories">メモリを見る</string>
+    <string name="common_adjust_placement">位置とサイズ</string>
+    <string name="common_overlay">フローティングウィンドウ</string>
+
+    <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：チャット領域 -->
+    <string name="chat_input_placeholder">Mea にメッセージを送る...</string>
+    <string name="chat_injected_collapse">スクリーン注入 · 画面の内容（折りたたむ）</string>
+    <string name="chat_injected_expand">スクリーン注入 · 画面の内容（タップで表示）</string>
+    <string name="chat_summary_title">これまでのあらすじ</string>
+    <string name="chat_typing">入力中...</string>
+    <string name="chat_copy_question_title">この質問をコピー</string>
+    <string name="chat_copy_reply_title">この返信をコピー</string>
+    <string name="chat_edit_question_title">この質問を編集</string>
+    <string name="chat_edit_reply_title">この返信を編集</string>
+
+    <!-- PetAdjustLayer.kt：メイン画面の配置レイヤー -->
+    <string name="pet_adjust_hint_hold">ペットまたはウィジェットを長押しすると調整を始めます</string>
+    <string name="pet_adjust_cd_swipe_up">上にスワイプでウィジェット棚を開く</string>
+    <string name="pet_adjust_cd_delete_widget">ウィジェットを削除</string>
+    <string name="pet_adjust_add_widgets">ウィジェットを追加</string>
+    <string name="pet_adjust_shelf_hint">長押しでつかんで配置 · 行内を左右にスワイプでバリエーションを表示</string>
+    <string name="pet_adjust_shelf_empty">すべて配置済みです</string>
+
+    <!-- AutoUpdateOptInDialog.kt：初回起動の更新確認ダイアログ -->
+    <string name="auto_update_opt_in_title">更新の確認</string>
+    <string name="auto_update_opt_in_body">アプリの起動時に新しいバージョンを自動チェックしますか？\n\nオンにすると、新バージョンを検出したときにお知らせします。オフにしても「このアプリについて」ページから手動で更新を確認できます。</string>
+    <string name="auto_update_opt_in_disable">オンにしない</string>
+    <string name="auto_update_opt_in_enable">オンにする</string>
+
+    <!-- LegalDocuments.kt：同梱の法務テキストを読めないときのフォールバック -->
+    <string name="legal_asset_missing_fmt">同梱の %1$s を読み込めず、全文を表示できません。</string>
+
+    <!-- PrivacyPolicyContent.kt：プライバシーポリシー本文（バージョン/日付の定数はコード側に固定） -->
+    <string name="privacy_section_overview">一、概要</string>
+    <string name="privacy_overview_body">本プライバシーポリシーは %1$s（以下「開発者」）が定め、適用されるものです。MeaPet（メルデスクトップペット）アプリに適用されます。本アプリは統計 SDK を一切含まず、利用データを収集しません。画面の内容を読み取る場合については第三節を参照してください。本ポリシーは、アプリでのデータの取り扱いとあなたの権利を説明するものです。</string>
+    <string name="privacy_section_data_handling">二、データの取り扱い</string>
+    <string name="privacy_data_bullet_1">本アプリは統計 SDK を含まず、利用データを収集・送信しません</string>
+    <string name="privacy_data_bullet_2">チャット・メモリ・設定などのデータは本機にのみ保存され、アップロードされません</string>
+    <string name="privacy_data_bullet_3">画面の内容（スクリーン認識）の取り扱いについては第三節を参照</string>
+    <string name="privacy_section_screen">三、スクリーン認識（画面の内容の読み取り）</string>
+    <string name="privacy_screen_bullet_1">スクリーン認識のマスタースイッチは既定でオフです。オフの間、本アプリは画面の文字を読み取らず、画面を取得もしません。画面の内容に関する処理は一切行われません</string>
+    <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容は既定で読み取り可能になります。ブラックリストは除外リストであり、出荷時には何も除外していません</string>
+    <string name="privacy_screen_bullet_3">テキスト経路（アクセシビリティサービスでフォアグラウンドウィンドウのノード文字を読み取る。画面取得なし）：読み取った文字は、あなたが選んだモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリとともに永続化されます。使い捨てではありません</string>
+    <string name="privacy_screen_bullet_4">画像経路（独立したサブスイッチ、既定オフ）：画面全体を取得し、本機上で文字認識します。フレームはメモリ内の直近 5 枚のリングバッファにのみ存在し、アプリが強制終了されると消えます。ファイルに書かれず、ログ出力にも入りません。認識された文字はテキスト経路と同様に会話履歴に入ります</string>
+    <string name="privacy_screen_bullet_5">ローカル画像認識（独立したサブスイッチ、既定オフ）：画面を端末内の大規模モデルに渡して一言の説明を生成させます。画面そのものは端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
+    <string name="privacy_screen_bullet_6">クラウドビジョン（独立したサブスイッチ、既定オフ）：画面全体を圧縮・エンコードして、あなた自身が設定した API エンドポイントへ送信します。これは本アプリで唯一、画面が端末の外に出る経路です。オンにすることは、画面の内容をあなたが選んだサービスに預けることを意味します</string>
+    <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面の読み取りは、トリガーされたとき、またはあなたが設定した周期での「一目見る」だけで、動画は生成されません</string>
+    <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>
+    <string name="privacy_screen_bullet_9">本機に保存された画面の文字は会話とともに保存され、会話を消去すると一緒に削除されます。「会話を消去」のほか、アプリのデータを消去する方法もあります</string>
+    <string name="privacy_section_backup">四、データのエクスポートと自動バックアップ</string>
+    <string name="privacy_backup_bullet_1">本アプリはシステムの自動バックアップや端末移行に参加しません。クラウドバックアップや機種変更の移行でも、本アプリのデータは持ち出されません</string>
+    <string name="privacy_backup_bullet_2">データを別の端末に持ち出すときは、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
+    <string name="privacy_backup_bullet_3">エクスポートは zip ファイルとして書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、サーバーへは一切アップロードされません</string>
+    <string name="privacy_backup_bullet_4">パッケージに入る内容はあなたのチェックどおりです：設定（API アドレス・モデル名など）、会話履歴、メモリ、背景壁紙。API キー、各種プライバシー同意フラグ、開発者オプションはパッケージに入りません</string>
+    <string name="privacy_backup_bullet_5">パッケージは AES-256 で暗号化され、パスフレーズは完全にあなたが設定し、アプリ側は一切保持しません。パスフレーズを失くすとパッケージは開けず、開発者は復元の手段を提供しません</string>
+    <string name="privacy_backup_bullet_6">エクスポートパッケージはあなた自身が保管します。クラウドドライブやチャットアプリなど第三者にコピーした後の範囲は、あなたが決めることです</string>
+    <string name="privacy_backup_bullet_7">インポートすると、パッケージの内容で本機の同種データが上書きされます。実行前に一項目ずつ確認してください</string>
+    <string name="privacy_section_rights">五、あなたの権利</string>
+    <string name="privacy_rights_bullet_1">アプリのデータはいつでも消去でき、ローカルに保存された設定と記録を削除できます</string>
+    <string name="privacy_section_contact">六、お問い合わせ</string>
+    <string name="privacy_contact_body">本プライバシーポリシーの主体は %1$s です。プライバシーとデータの取り扱いに関するご質問は、コードリポジトリ（%2$s）の Issues から開発者へご連絡ください。</string>
+    <string name="privacy_version_fmt">バージョン：%1$s</string>
+    <string name="privacy_effective_fmt">発効日：%1$s</string>
+    <string name="privacy_updated_fmt">改訂日：%1$s</string>
 </resources>

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -115,7 +116,7 @@ fun OverlayMenu(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_menu_more),
-                    contentDescription = "更多选项",
+                    contentDescription = stringResource(R.string.common_more_options),
                     tint = Color.White
                 )
             }
@@ -155,20 +156,20 @@ fun OverlayMenu(
                                     )
                                 )
                             }) {
-                                MenuEntry("设置", R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }
+                                MenuEntry(stringResource(R.string.settings_page_root), R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }
                             }
                             HorizontalDivider()
-                            MenuEntry("清除对话", R.drawable.ic_menu_clear) { menuExpanded = false; showClearConfirm = true }
+                            MenuEntry(stringResource(R.string.common_clear_chat), R.drawable.ic_menu_clear) { menuExpanded = false; showClearConfirm = true }
                             HorizontalDivider()
-                            MenuEntry("查看记忆", R.drawable.ic_menu_memory) { menuExpanded = false; onShowMemories() }
+                            MenuEntry(stringResource(R.string.common_view_memories), R.drawable.ic_menu_memory) { menuExpanded = false; onShowMemories() }
                             HorizontalDivider()
                             // 名字就叫 compact：它是输入框里那条 /compact 的菜单入口，
                             // 翻成「压缩上下文」反而对不上用户已经记住的那条命令
                             MenuEntry("compact", R.drawable.ic_menu_compact) { menuExpanded = false; onCompact() }
                             HorizontalDivider()
-                            MenuEntry("位置大小", R.drawable.ic_drag) { menuExpanded = false; onAdjustPlacement() }
+                            MenuEntry(stringResource(R.string.common_adjust_placement), R.drawable.ic_drag) { menuExpanded = false; onAdjustPlacement() }
                             HorizontalDivider()
-                            MenuEntry("悬浮窗", R.drawable.ic_menu_overlay) { menuExpanded = false; onToggleOverlay() }
+                            MenuEntry(stringResource(R.string.common_overlay), R.drawable.ic_menu_overlay) { menuExpanded = false; onToggleOverlay() }
                         }
                     }
                 }
@@ -180,16 +181,16 @@ fun OverlayMenu(
     if (showClearConfirm) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("清除对话") },
-            text = { Text("将清空当前全部对话记录，此操作不可恢复。确定继续吗？") },
+            title = { Text(stringResource(R.string.common_clear_chat)) },
+            text = { Text(stringResource(R.string.common_clear_chat_confirm_body)) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     showClearConfirm = false
                     onClearConversation()
-                }) { Text("清除", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.common_clear), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
+                androidx.compose.material3.TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -243,7 +244,8 @@ private fun SpeakerButton(ttsManager: TtsManager) {
         IconButton(onClick = { ttsManager.toggleSessionMute() }) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = if (muted) "开启本次语音" else "关闭本次语音",
+                contentDescription = if (muted) stringResource(R.string.common_cd_session_voice_enable)
+                                    else stringResource(R.string.common_cd_session_voice_disable),
                 tint = tint
             )
         }

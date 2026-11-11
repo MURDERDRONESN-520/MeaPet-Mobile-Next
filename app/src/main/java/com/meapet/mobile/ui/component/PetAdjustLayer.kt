@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
@@ -227,7 +228,7 @@ fun PetAdjustLayer(
         if (!held) {
             // 预备态的唯一说明文字：说清下一步怎么走，免得用户以为点了没反应
             Text(
-                text = "长按形象或组件开始调节",
+                text = stringResource(R.string.pet_adjust_hint_hold),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.Center)
@@ -235,7 +236,7 @@ fun PetAdjustLayer(
             // 灰条原位的上划提示：纯视觉、无手势区（唤出检测在全屏），中心距屏底 22dp 同旧药丸。
             Icon(
                 painter = painterResource(R.drawable.ic_up),
-                contentDescription = "上划打开组件抽屉",
+                contentDescription = stringResource(R.string.pet_adjust_cd_swipe_up),
                 tint = Color.Unspecified,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -260,7 +261,7 @@ fun PetAdjustLayer(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_ash_bin),
-                        contentDescription = "删除组件",
+                        contentDescription = stringResource(R.string.pet_adjust_cd_delete_widget),
                         modifier = Modifier
                             .padding(16.dp)
                             .size(22.dp),
@@ -319,16 +320,16 @@ fun PetAdjustLayer(
                         .safeDrawingPadding()
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                 ) {
-                    Text("添加组件", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.pet_adjust_add_widgets), style = MaterialTheme.typography.labelLarge)
                     Text(
-                        "长按拿起摆位 · 行内左右滑看变体",
+                        stringResource(R.string.pet_adjust_shelf_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     if (rows.isEmpty()) {
                         Text(
-                            "都已摆上",
+                            stringResource(R.string.pet_adjust_shelf_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp),

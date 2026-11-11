@@ -28,11 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
+import com.meapet.mobile.R
 import com.meapet.mobile.avatar.AvatarSpec
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
@@ -135,13 +137,13 @@ private fun UserBubble(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "未送达",
+                    text = stringResource(R.string.common_not_delivered),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.labelSmall
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "重试",
+                    text = stringResource(R.string.settings_retry),
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
@@ -173,7 +175,7 @@ private fun InjectedNotice(message: ChatMessage, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = if (expanded) "识屏注入 · 屏幕内容（收起）" else "识屏注入 · 屏幕内容（点开查看）",
+            text = if (expanded) stringResource(R.string.chat_injected_collapse) else stringResource(R.string.chat_injected_expand),
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier
@@ -214,7 +216,7 @@ private fun SummaryBubble(message: ChatMessage, modifier: Modifier, alpha: Float
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "前情摘要",
+            text = stringResource(R.string.chat_summary_title),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f * alpha)
@@ -289,7 +291,7 @@ private fun AssistantBubble(
             if (message.isStreaming) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "正在输入...",
+                    text = stringResource(R.string.chat_typing),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f * alpha),
                     modifier = Modifier.padding(start = 4.dp)
@@ -321,7 +323,7 @@ private fun AssistantAvatar(avatar: AvatarSpec, alpha: Float) {
         if (image != null) {
             Image(
                 bitmap = image,
-                contentDescription = "助手头像",
+                contentDescription = stringResource(R.string.settings_nav_avatar),
                 modifier = Modifier.fillMaxSize()
             )
         } else {

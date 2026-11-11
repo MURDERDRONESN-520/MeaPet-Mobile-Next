@@ -19,9 +19,11 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 
 /** 输入区最多长到几行**文字高**（人 2026-11-05 裁：随内容浮动，封顶 3.5 行）。 */
 private const val MAX_INPUT_LINES = 3.5f
@@ -37,7 +39,7 @@ private const val MAX_INPUT_LINES = 3.5f
  * @param onInputChange 输入变更回调
  * @param onSend 发送回调（键盘 IME「发送」动作仍走这里）
  * @param isLoading 是否正在等待响应
- * @param placeholder 占位文本
+ * @param placeholder 占位文本；null（默认）= 用资源里的出厂占位文案（组合期随语言解析）
  * @param enabled 是否可交互
  * @param modifier Modifier
  */
@@ -47,12 +49,14 @@ fun ChatInputBar(
     onInputChange: (String) -> Unit,
     onSend: () -> Unit,
     isLoading: Boolean = false,
-    placeholder: String = "给 Mea 发个消息...",
+    placeholder: String? = null,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     /** 输入框在 root 坐标系里的位置（引导遮罩用）。 */
     onInputBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
+    // 默认占位文案在组合期解析：默认参数处拿不到 stringResource（非组合期），收窄成 null 再就地解析。
+    val effectivePlaceholder = placeholder ?: stringResource(R.string.chat_input_placeholder)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -109,7 +113,7 @@ fun ChatInputBar(
                     ) {
                         if (inputText.isEmpty()) {
                             Text(
-                                text = placeholder,
+                                text = effectivePlaceholder,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                     .copy(alpha = 0.6f)

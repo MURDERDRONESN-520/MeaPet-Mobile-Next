@@ -402,4 +402,88 @@
     <string name="settings_screen_cloud_probing">检测中…</string>
     <string name="settings_ocr_model_importing_desc">正在解压资源包，请稍候</string>
     <string name="settings_delete_model">删除模型</string>
+
+    <!-- ═══ i18n L3 批 B1：通用组件文案（ui/component/；默认档=中文原文；en/ja 为 AI 译待人审） ═══ -->
+
+    <!-- ErrorBubble.kt / MessageActions.kt / OverlayMenu.kt：通用动作与状态 -->
+    <string name="common_send_failed">发送失败</string>
+    <string name="common_close">关闭</string>
+    <string name="common_more_options">更多选项</string>
+    <string name="common_clear_chat">清除对话</string>
+    <string name="common_clear_chat_confirm_body">将清空当前全部对话记录，此操作不可恢复。确定继续吗？</string>
+    <string name="common_clear">清除</string>
+    <string name="common_cd_session_voice_enable">开启本次语音</string>
+    <string name="common_cd_session_voice_disable">关闭本次语音</string>
+    <string name="common_not_delivered">未送达</string>
+    <string name="common_copy">复制</string>
+    <string name="common_edit">修改</string>
+    <string name="common_recall">撤回</string>
+    <string name="common_multi_select">多选</string>
+    <string name="common_regenerate">重新生成</string>
+    <string name="common_selected_count_fmt">已选 %1$d 条</string>
+    <string name="common_save">保存</string>
+    <string name="common_view_memories">查看记忆</string>
+    <string name="common_adjust_placement">位置大小</string>
+    <string name="common_overlay">悬浮窗</string>
+
+    <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：聊天区 -->
+    <string name="chat_input_placeholder">给 Mea 发个消息...</string>
+    <string name="chat_injected_collapse">识屏注入 · 屏幕内容（收起）</string>
+    <string name="chat_injected_expand">识屏注入 · 屏幕内容（点开查看）</string>
+    <string name="chat_summary_title">前情摘要</string>
+    <string name="chat_typing">正在输入...</string>
+    <string name="chat_copy_question_title">复制这条提问</string>
+    <string name="chat_copy_reply_title">复制这条回复</string>
+    <string name="chat_edit_question_title">修改这条提问</string>
+    <string name="chat_edit_reply_title">修改这条回复</string>
+
+    <!-- PetAdjustLayer.kt：主界面调位层 -->
+    <string name="pet_adjust_hint_hold">长按形象或组件开始调节</string>
+    <string name="pet_adjust_cd_swipe_up">上划打开组件抽屉</string>
+    <string name="pet_adjust_cd_delete_widget">删除组件</string>
+    <string name="pet_adjust_add_widgets">添加组件</string>
+    <string name="pet_adjust_shelf_hint">长按拿起摆位 · 行内左右滑看变体</string>
+    <string name="pet_adjust_shelf_empty">都已摆上</string>
+
+    <!-- AutoUpdateOptInDialog.kt：首次启动的更新确认弹窗 -->
+    <string name="auto_update_opt_in_title">检查更新</string>
+    <string name="auto_update_opt_in_body">是否在应用启动时自动检查新版本？\n\n开启后，检测到新版本时会提示你；关闭后你仍可以在「关于」页面手动检测更新。</string>
+    <string name="auto_update_opt_in_disable">不开启</string>
+    <string name="auto_update_opt_in_enable">开启</string>
+
+    <!-- LegalDocuments.kt：随包法律文本读不到时的兜底提示 -->
+    <string name="legal_asset_missing_fmt">没能读到随包的 %1$s，无法显示全文。</string>
+
+    <!-- PrivacyPolicyContent.kt：隐私策略正文（版本/日期常量仍钉在本文件，正文入资源） -->
+    <string name="privacy_section_overview">一、概述</string>
+    <string name="privacy_overview_body">本隐私策略由 %1$s（下称「开发者」）制定并生效，适用于 MeaPet（梅尔桌宠）应用。本应用未包含任何统计 SDK，不采集任何使用数据；读取屏幕内容的情形见第三节。本隐私策略说明应用的数据处理情况与你的权利。</string>
+    <string name="privacy_section_data_handling">二、数据处理</string>
+    <string name="privacy_data_bullet_1">本应用未包含统计 SDK，不采集、不上报任何使用数据</string>
+    <string name="privacy_data_bullet_2">你的聊天、记忆与设置等数据仅存储于本机，不会上传</string>
+    <string name="privacy_data_bullet_3">屏幕内容（识屏）如何处理，见第三节</string>
+    <string name="privacy_section_screen">三、识屏（读取屏幕内容）</string>
+    <string name="privacy_screen_bullet_1">识屏总开关默认关闭。关闭时本应用不读取屏幕文字、不截取画面，与屏幕内容有关的处理一律不发生</string>
+    <string name="privacy_screen_bullet_2">开启后，除你在「黑名单」里勾掉的应用外，前台应用的内容默认可被读取——黑名单是反向勾选，出厂不排除任何应用</string>
+    <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读前台窗口的节点文字，不截屏）：读到的文字会拼进发给你所选模型的消息，并作为该消息存入本机的对话历史与记忆、随应用落盘，不是阅后即焚</string>
+    <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏画面后在本机识字。画面只留在内存里最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别出的文字与文本通道同样进对话历史</string>
+    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：画面交给本机内的大模型生成一句描述。画面本身不出设备；生成的是文本，会随消息发出</string>
+    <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：把整屏画面压缩编码后发送到你自行配置的接口地址。这是本应用唯一会让屏幕画面离开设备的通道，开启它意味着画面内容交给你自己选的那个服务</string>
+    <string name="privacy_screen_bullet_7">本应用不绕过系统的受保护窗口标记，也没有持续录屏：读屏只在被触发、或在你设定的周期上「看一眼」，不产生视频</string>
+    <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>
+    <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话即一并删除；「清除对话」之外你也可以清除应用数据</string>
+    <string name="privacy_section_backup">四、数据导出与自动备份</string>
+    <string name="privacy_backup_bullet_1">本应用不参与系统的自动备份与设备迁移：云备份、换机迁移都不会带走本应用的数据</string>
+    <string name="privacy_backup_bullet_2">需要把数据带到另一台设备时，由你在「设置 → 数据与备份」里自行导出</string>
+    <string name="privacy_backup_bullet_3">导出写成一个 zip 文件，保存位置由你在系统面板里选；整个过程不经过网络、不上传任何服务器</string>
+    <string name="privacy_backup_bullet_4">包内内容按你的勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、背景壁纸。API Key、各类隐私授权标记与开发者选项不进包</string>
+    <string name="privacy_backup_bullet_5">包以 AES-256 加密，口令完全由你设定、应用不做任何留存——口令遗失后包无法打开，开发者不提供找回途径</string>
+    <string name="privacy_backup_bullet_6">导出包由你自己保管。你把它复制到网盘、聊天工具等第三方之后，离开本机的范围由你决定</string>
+    <string name="privacy_backup_bullet_7">导入会用包里的内容覆盖本机同类数据，执行前需逐项确认</string>
+    <string name="privacy_section_rights">五、你的权利</string>
+    <string name="privacy_rights_bullet_1">你可以随时清除应用数据，以删除本地保存的配置与记录</string>
+    <string name="privacy_section_contact">六、联系我们</string>
+    <string name="privacy_contact_body">本隐私策略主体为 %1$s。如有任何关于隐私与数据处理的疑问，可通过代码仓库（%2$s）Issues 联系开发者。</string>
+    <string name="privacy_version_fmt">版本：%1$s</string>
+    <string name="privacy_effective_fmt">生效时间：%1$s</string>
+    <string name="privacy_updated_fmt">修订时间：%1$s</string>
 </resources>

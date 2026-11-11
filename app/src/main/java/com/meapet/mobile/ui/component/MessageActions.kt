@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.chat.ChatMessage
@@ -70,21 +71,21 @@ fun MessageActionMenu(
         offset = offset,
     ) {
         DropdownMenuItem(
-            text = { Text("复制") },
+            text = { Text(stringResource(R.string.common_copy)) },
             onClick = { onDismiss(); onCopy() }
         )
         if (!message.injected) {
             DropdownMenuItem(
-                text = { Text("修改") },
+                text = { Text(stringResource(R.string.common_edit)) },
                 onClick = { onDismiss(); onEdit() }
             )
         }
         DropdownMenuItem(
-            text = { Text("撤回") },
+            text = { Text(stringResource(R.string.common_recall)) },
             onClick = { onDismiss(); onRecall() }
         )
         DropdownMenuItem(
-            text = { Text("多选") },
+            text = { Text(stringResource(R.string.common_multi_select)) },
             onClick = { onDismiss(); onMultiSelect() }
         )
     }
@@ -117,9 +118,9 @@ fun MessageQuickActions(
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        QuickActionIcon(R.drawable.ic_regenerate, "重新生成", onRegenerate)
+        QuickActionIcon(R.drawable.ic_regenerate, stringResource(R.string.common_regenerate), onRegenerate)
         Spacer(modifier = Modifier.width(12.dp))
-        QuickActionIcon(R.drawable.ic_copy, "复制", onCopy)
+        QuickActionIcon(R.drawable.ic_copy, stringResource(R.string.common_copy), onCopy)
     }
 }
 
@@ -159,14 +160,14 @@ fun BatchRecallBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "已选 $selectedCount 条",
+                text = stringResource(R.string.common_selected_count_fmt, selectedCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onCancel) { Text("取消") }
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
             Spacer(modifier = Modifier.width(8.dp))
-            TextButton(onClick = onRecall, enabled = selectedCount > 0) { Text("撤回") }
+            TextButton(onClick = onRecall, enabled = selectedCount > 0) { Text(stringResource(R.string.common_recall)) }
         }
     }
 }
@@ -185,7 +186,7 @@ fun CopyDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (message.isUser) "复制这条提问" else "复制这条回复") },
+        title = { Text(stringResource(if (message.isUser) R.string.chat_copy_question_title else R.string.chat_copy_reply_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -201,7 +202,7 @@ fun CopyDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
     )
 }
 
@@ -216,7 +217,7 @@ fun EditMessageDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (original.isUser) "修改这条提问" else "修改这条回复") },
+        title = { Text(stringResource(if (original.isUser) R.string.chat_edit_question_title else R.string.chat_edit_reply_title)) },
         text = {
             OutlinedTextField(
                 value = text,
@@ -229,10 +230,10 @@ fun EditMessageDialog(
             TextButton(
                 onClick = { onSubmit(text) },
                 enabled = text.isNotBlank() && text != original.content
-            ) { Text("保存") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
