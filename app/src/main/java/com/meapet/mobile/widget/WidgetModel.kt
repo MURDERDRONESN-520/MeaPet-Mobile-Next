@@ -1,5 +1,7 @@
 package com.meapet.mobile.widget
 
+import androidx.annotation.StringRes
+import com.meapet.mobile.R
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -64,46 +66,47 @@ object WidgetCatalog {
     data class Variant(
         val id: String,
         val style: String,
-        val label: String,
+        // 标签只活在前端显示（摆位表只存 id/style/x/y/scale），存资源 id 让文案随系统语言走。
+        @StringRes val label: Int,
         val baseWidthDp: Float,
         val baseHeightDp: Float,
     ) {
         val key: String get() = "$id:$style"
     }
 
-    data class Category(val id: String, val label: String, val defaultStyle: String, val variants: List<Variant>)
+    data class Category(val id: String, @StringRes val label: Int, val defaultStyle: String, val variants: List<Variant>)
 
     /** 行序即货架序（人裁：时钟/日历/天气/小游戏/地点）；games 在 mini-games 落地前是空类目。 */
     val CATEGORIES = listOf(
         Category(
-            CLOCK, "时钟", STYLE_DIGITAL, listOf(
-                Variant(CLOCK, STYLE_DIGITAL, "数字时钟", 96f, 44f),
-                Variant(CLOCK, STYLE_DIGITAL_REGION_WEATHER, "时钟·地区天气", 140f, 60f),
-                Variant(CLOCK, STYLE_DIGITAL_TOGETHER, "时钟·相处时间", 120f, 60f),
-                Variant(CLOCK, STYLE_TOGETHER, "相处时间", 120f, 44f),
-                Variant(CLOCK, STYLE_DIAL, "表盘时钟", 88f, 88f),
-                Variant(CLOCK, STYLE_DIAL_DATE, "表盘·日期", 88f, 88f),
-                Variant(CLOCK, STYLE_DIAL_TOGETHER, "表盘·相处时间", 88f, 88f),
+            CLOCK, R.string.widget_cat_clock, STYLE_DIGITAL, listOf(
+                Variant(CLOCK, STYLE_DIGITAL, R.string.widget_v_clock_digital, 96f, 44f),
+                Variant(CLOCK, STYLE_DIGITAL_REGION_WEATHER, R.string.widget_v_clock_digital_region_weather, 140f, 60f),
+                Variant(CLOCK, STYLE_DIGITAL_TOGETHER, R.string.widget_v_clock_digital_together, 120f, 60f),
+                Variant(CLOCK, STYLE_TOGETHER, R.string.widget_v_clock_together, 120f, 44f),
+                Variant(CLOCK, STYLE_DIAL, R.string.widget_v_clock_dial, 88f, 88f),
+                Variant(CLOCK, STYLE_DIAL_DATE, R.string.widget_v_clock_dial_date, 88f, 88f),
+                Variant(CLOCK, STYLE_DIAL_TOGETHER, R.string.widget_v_clock_dial_together, 88f, 88f),
             )
         ),
         Category(
-            CALENDAR, "日历", STYLE_DATE_TEXT, listOf(
-                Variant(CALENDAR, STYLE_DATE_TEXT, "今日日期", 110f, 44f),
-                Variant(CALENDAR, STYLE_MONTH_GRID, "当月日历", 150f, 144f),
+            CALENDAR, R.string.widget_cat_calendar, STYLE_DATE_TEXT, listOf(
+                Variant(CALENDAR, STYLE_DATE_TEXT, R.string.widget_v_calendar_date_text, 110f, 44f),
+                Variant(CALENDAR, STYLE_MONTH_GRID, R.string.widget_v_calendar_month_grid, 150f, 144f),
             )
         ),
-        Category(WEATHER, "天气", STYLE_DEFAULT, listOf(Variant(WEATHER, STYLE_DEFAULT, "天气", 120f, 40f))),
+        Category(WEATHER, R.string.widget_cat_weather, STYLE_DEFAULT, listOf(Variant(WEATHER, STYLE_DEFAULT, R.string.widget_cat_weather, 120f, 40f))),
         // style 名与 game.GameType 小写一一对应（点按进对局的映射就靠这条）。
         Category(
-            GAMES, "小游戏", "gomoku", listOf(
-                Variant(GAMES, "gomoku", "五子棋", 110f, 44f),
-                Variant(GAMES, "xiangqi", "象棋", 110f, 44f),
-                Variant(GAMES, "ludo", "飞行棋", 110f, 44f),
-                Variant(GAMES, "go", "围棋", 110f, 44f),
-                Variant(GAMES, "chess", "国际象棋", 110f, 44f),
+            GAMES, R.string.widget_cat_games, "gomoku", listOf(
+                Variant(GAMES, "gomoku", R.string.widget_v_games_gomoku, 110f, 44f),
+                Variant(GAMES, "xiangqi", R.string.widget_v_games_xiangqi, 110f, 44f),
+                Variant(GAMES, "ludo", R.string.widget_v_games_ludo, 110f, 44f),
+                Variant(GAMES, "go", R.string.widget_v_games_go, 110f, 44f),
+                Variant(GAMES, "chess", R.string.widget_v_games_chess, 110f, 44f),
             )
         ),
-        Category(LOCATION, "地点", STYLE_DEFAULT, listOf(Variant(LOCATION, STYLE_DEFAULT, "地点", 120f, 40f))),
+        Category(LOCATION, R.string.widget_cat_location, STYLE_DEFAULT, listOf(Variant(LOCATION, STYLE_DEFAULT, R.string.widget_cat_location, 120f, 40f))),
     )
 
     val VARIANTS: List<Variant> = CATEGORIES.flatMap { it.variants }

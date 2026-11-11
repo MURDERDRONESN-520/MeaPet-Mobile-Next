@@ -1,5 +1,6 @@
 package com.meapet.mobile.chat
 
+import com.meapet.mobile.R
 import com.meapet.mobile.client.HttpResponse
 import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.settings.SettingsManager
@@ -32,6 +33,9 @@ class ContextCompactTest {
         whenever(it.getModel()).thenReturn("gpt-4o-mini")
     }
 
+    /** 桩解析器（JVM 测试无 Context）：只回资源 id——失败文案的分支对错由 id 钉，正文字样归资源值看管。 */
+    private fun stubErrorText(res: Int, arg: Any?): String = "«R$res»:$arg"
+
     private fun service(cm: ConversationManager, reply: String) = ChatService(
         clientProvider = {
             OpenAiCompatibleClient(
@@ -50,7 +54,8 @@ class ContextCompactTest {
         conversationManager = cm,
         memoryManager = null,
         settingsManager = settings(),
-        postProcessScope = CoroutineScope(Dispatchers.Unconfined)
+        postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+        errorText = ::stubErrorText
     )
 
     private fun history(n: Int): List<ChatMessage> = buildList {
@@ -73,8 +78,8 @@ class ContextCompactTest {
 
         assertTrue("短对话应当拒绝压缩", result.isFailure)
         assertTrue(
-            "拒绝的理由要说清是'还短'，不能报成模型错误: " + result.exceptionOrNull()?.message,
-            result.exceptionOrNull()!!.message!!.contains("还短")
+            "拒绝的理由要走'还短'那条分支（资源 id 钉分支），不能报成模型错误: " + result.exceptionOrNull()?.message,
+            result.exceptionOrNull()!!.message!!.contains(R.string.chat_error_compact_too_short.toString())
         )
         assertEquals(4, cm.size)
     }
@@ -148,12 +153,13 @@ class ContextCompactTest {
             conversationManager = cm,
             memoryManager = null,
             settingsManager = blank,
-            postProcessScope = CoroutineScope(Dispatchers.Unconfined)
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = ::stubErrorText
         )
 
         val result = svc.compactContext()
 
         assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull()!!.message!!.contains("模型"))
+        assertTrue(result.exceptionOrNull()!!.message!!.contains(R.string.chat_error_compact_no_model.toString()))
     }
 }

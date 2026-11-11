@@ -602,4 +602,57 @@
     <string name="onboarding_body_stage_end_screen">The tour isn\'t over: next time you open the app, it will finish setting up Screen recognition (turn the service on in system settings, go through the blacklist once), and at the end still introduce Chat, Appearance, and Data &amp; backup. Stuck? Ask in the group.</string>
     <string name="onboarding_body_stage_end_data">The tour isn\'t over: next time you open the app, it will walk the chat page\'s top-right three-dot menu — Position &amp; size, View memories, Clear chat, and Floating window are all in there. This stretch never leaves the app.</string>
     <string name="onboarding_body_stage_end_all">All five sections done: it can talk, it can read the screen, you know where your data lives, and the pet sits where it should. To change anything, go back to Settings and find that section; stuck? Ask in the group — everyone is there.</string>
+
+    <!-- ═══ i18n L3 批 B3a：widget/ 与 chat/ChatService（en/ja 为 AI 译待人审） ═══ -->
+
+    <!-- WidgetModel.kt：类目名（货架行标题） -->
+    <string name="widget_cat_clock">Clock</string>
+    <string name="widget_cat_calendar">Calendar</string>
+    <string name="widget_cat_weather">Weather</string>
+    <string name="widget_cat_games">Mini games</string>
+    <string name="widget_cat_location">Location</string>
+
+    <!-- WidgetModel.kt：变体名（抽屉货架与调位界面共用） -->
+    <string name="widget_v_clock_digital">Digital clock</string>
+    <string name="widget_v_clock_digital_region_weather">Clock · Region weather</string>
+    <string name="widget_v_clock_digital_together">Clock · Together time</string>
+    <string name="widget_v_clock_together">Together time</string>
+    <string name="widget_v_clock_dial">Dial clock</string>
+    <string name="widget_v_clock_dial_date">Dial · Date</string>
+    <string name="widget_v_clock_dial_together">Dial · Together time</string>
+    <string name="widget_v_calendar_date_text">Today\'s date</string>
+    <string name="widget_v_calendar_month_grid">Month calendar</string>
+    <string name="widget_v_games_gomoku">Gomoku</string>
+    <string name="widget_v_games_xiangqi">Xiangqi (Chinese chess)</string>
+    <string name="widget_v_games_ludo">Ludo</string>
+    <string name="widget_v_games_go">Go</string>
+    <string name="widget_v_games_chess">Chess</string>
+
+    <!-- WidgetLayer.kt：显示占位与相处行 -->
+    <string name="widget_together_days_fmt">Together for %1$d days</string>
+    <string name="widget_together_placeholder">Together —</string>
+    <string name="widget_weather_placeholder">Weather —</string>
+    <string name="widget_weather_stale">Weather …</string>
+    <string name="widget_location_placeholder">Location —</string>
+    <string name="widget_game_fallback">Game</string>
+
+    <!-- WidgetLayer.kt：日历表头（周一起始） -->
+    <string-array name="widget_weekdays">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+
+    <!-- ChatService.kt：失败原因（进聊天错误条） -->
+    <string name="chat_error_reasoning_only">The model only produced its thinking with no answer (the context or max-token budget ran out and it was cut off)</string>
+    <string name="chat_error_empty_response">The API response contained no valid reply content</string>
+    <string name="chat_error_vision_model_unset">No cloud vision model is configured</string>
+    <string name="chat_error_vision_empty">The vision model returned no content</string>
+    <string name="chat_error_compact_too_short">The conversation is still short (%1$d messages) — compacting would save nothing</string>
+    <string name="chat_error_compact_no_model">No model name is set yet — cannot compact</string>
+    <string name="chat_error_compact_no_summary">The model returned no summary; the history is left as it was</string>
 </resources>

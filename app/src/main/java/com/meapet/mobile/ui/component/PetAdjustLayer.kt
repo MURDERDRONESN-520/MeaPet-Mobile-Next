@@ -342,7 +342,7 @@ fun PetAdjustLayer(
                                     .padding(top = 16.dp),
                             ) {
                                 Text(
-                                    text = row.category.label,
+                                    text = stringResource(row.category.label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

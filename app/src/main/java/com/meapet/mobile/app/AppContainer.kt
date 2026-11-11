@@ -227,6 +227,9 @@ class AppContainer(
             memoryManager = memoryManager,
             settingsManager = settingsManager,
             postProcessScope = applicationScope,
+            errorText = { res, arg ->
+                context.getString(res, *(arg?.let { arrayOf<Any?>(it) } ?: emptyArray()))
+            },
             config = config
         )
     }

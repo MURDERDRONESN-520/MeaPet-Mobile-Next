@@ -603,4 +603,57 @@
     <string name="onboarding_body_stage_end_screen">引导还没结束：下次打开 App 会接着把识屏配起来（去系统里开那个服务、把黑名单挑一遍），末尾还有对话、外观、数据三节要认个门。卡住了就来群里问。</string>
     <string name="onboarding_body_stage_end_data">引导还没结束：下次打开 App 会接着讲聊天页右上角那个三点菜单——位置大小、查看记忆、清除对话、悬浮窗都在里面，这一段不用离开应用。</string>
     <string name="onboarding_body_stage_end_all">五段全走完了：能说话、能识屏、知道数据在哪儿，桌宠也摆得正。想改哪节就回设置页找它；卡住了就来群里问，大家都在这儿。</string>
+
+    <!-- ═══ i18n L3 批 B3a：widget/ 与 chat/ChatService（en/ja 为 AI 译待人审） ═══ -->
+
+    <!-- WidgetModel.kt：类目名（货架行标题） -->
+    <string name="widget_cat_clock">时钟</string>
+    <string name="widget_cat_calendar">日历</string>
+    <string name="widget_cat_weather">天气</string>
+    <string name="widget_cat_games">小游戏</string>
+    <string name="widget_cat_location">地点</string>
+
+    <!-- WidgetModel.kt：变体名（抽屉货架与调位界面共用） -->
+    <string name="widget_v_clock_digital">数字时钟</string>
+    <string name="widget_v_clock_digital_region_weather">时钟·地区天气</string>
+    <string name="widget_v_clock_digital_together">时钟·相处时间</string>
+    <string name="widget_v_clock_together">相处时间</string>
+    <string name="widget_v_clock_dial">表盘时钟</string>
+    <string name="widget_v_clock_dial_date">表盘·日期</string>
+    <string name="widget_v_clock_dial_together">表盘·相处时间</string>
+    <string name="widget_v_calendar_date_text">今日日期</string>
+    <string name="widget_v_calendar_month_grid">当月日历</string>
+    <string name="widget_v_games_gomoku">五子棋</string>
+    <string name="widget_v_games_xiangqi">象棋</string>
+    <string name="widget_v_games_ludo">飞行棋</string>
+    <string name="widget_v_games_go">围棋</string>
+    <string name="widget_v_games_chess">国际象棋</string>
+
+    <!-- WidgetLayer.kt：显示占位与相处行 -->
+    <string name="widget_together_days_fmt">相处 %1$d 天</string>
+    <string name="widget_together_placeholder">相处 —</string>
+    <string name="widget_weather_placeholder">天气 —</string>
+    <string name="widget_weather_stale">天气 …</string>
+    <string name="widget_location_placeholder">地点 —</string>
+    <string name="widget_game_fallback">游戏</string>
+
+    <!-- WidgetLayer.kt：日历表头（周一起始） -->
+    <string-array name="widget_weekdays">
+        <item>一</item>
+        <item>二</item>
+        <item>三</item>
+        <item>四</item>
+        <item>五</item>
+        <item>六</item>
+        <item>日</item>
+    </string-array>
+
+    <!-- ChatService.kt：失败原因（进聊天错误条） -->
+    <string name="chat_error_reasoning_only">模型只输出了思考过程、没给出回答（上下文或最大 token 不够，被截断了）</string>
+    <string name="chat_error_empty_response">API 响应中没有有效的回复内容</string>
+    <string name="chat_error_vision_model_unset">未配置云端识图模型</string>
+    <string name="chat_error_vision_empty">识图模型没有返回内容</string>
+    <string name="chat_error_compact_too_short">对话还短（%1$d 条），压缩省不出什么</string>
+    <string name="chat_error_compact_no_model">还没设置模型名，无法压缩</string>
+    <string name="chat_error_compact_no_summary">模型没有返回摘要，历史原样保留</string>
 </resources>

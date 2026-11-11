@@ -37,11 +37,14 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meapet.mobile.R
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
@@ -174,7 +177,7 @@ fun WidgetContent(
  */
 @Composable
 private fun GameTileContent(style: String, onGameClick: ((String) -> Unit)?) {
-    val label = WidgetCatalog.variant(WidgetCatalog.GAMES, style)?.label ?: "游戏"
+    val label = WidgetCatalog.variant(WidgetCatalog.GAMES, style)?.label ?: R.string.widget_game_fallback
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -184,7 +187,7 @@ private fun GameTileContent(style: String, onGameClick: ((String) -> Unit)?) {
         horizontalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "$label ▶",
+            text = stringResource(label) + " ▶",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -241,14 +244,18 @@ private fun TwoLineClock(bottom: @Composable () -> Unit) {
     }
 }
 
-private const val TOGETHER_PLACEHOLDER = "相处 —"
+/** 相处文本：未落首日=占位不谎称（口径见 WidgetModel）；资源解析留在组合现场。 */
+@Composable
+private fun togetherText(firstChatDate: Long): String =
+    togetherDays(firstChatDate.takeIf { it > 0L }, System.currentTimeMillis())
+        ?.let { stringResource(R.string.widget_together_days_fmt, it) }
+        ?: stringResource(R.string.widget_together_placeholder)
 
 /** 相处一行：未落首日=占位不谎称（口径见 WidgetModel）。 */
 @Composable
 private fun TogetherLine(firstChatDate: Long, fontSize: Int = 12) {
     Text(
-        text = togetherDays(firstChatDate.takeIf { it > 0L }, System.currentTimeMillis())
-            ?.let { "相处 $it 天" } ?: TOGETHER_PLACEHOLDER,
+        text = togetherText(firstChatDate),
         fontSize = fontSize.sp,
         maxLines = 1,
     )
@@ -257,8 +264,7 @@ private fun TogetherLine(firstChatDate: Long, fontSize: Int = 12) {
 @Composable
 private fun TogetherContent(firstChatDate: Long) {
     Text(
-        text = togetherDays(firstChatDate.takeIf { it > 0L }, System.currentTimeMillis())
-            ?.let { "相处 $it 天" } ?: TOGETHER_PLACEHOLDER,
+        text = togetherText(firstChatDate),
         fontSize = 16.sp,
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -266,17 +272,19 @@ private fun TogetherContent(firstChatDate: Long) {
     )
 }
 
-/** 天气三态文本（纯函数）：未设地区/在途或陈旧/真值——两行变体与独立天气组件共用一份口径。 */
+/** 天气三态文本：未设地区/在途或陈旧/真值——两行变体与独立天气组件共用一份口径。
+ *  占位与陈旧态走资源；读数里的 tempC/condition 来自天气 API 的原文（外部内容，不随应用内语言翻）。 */
+@Composable
 fun weatherDisplayText(snapshot: com.meapet.mobile.weather.WeatherSnapshot?, nowMillis: Long): String {
     val s = snapshot?.takeIf { it.query.isNotBlank() }
-        ?: return "天气 —"
+        ?: return stringResource(R.string.widget_weather_placeholder)
     val stale = s.reading == null || nowMillis - s.fetchedAtMillis > WEATHER_STALE_MILLIS
-    return if (stale) "天气 …" else "${s.reading!!.tempC}° ${s.reading!!.condition}"
+    return if (stale) stringResource(R.string.widget_weather_stale) else "${s.reading!!.tempC}° ${s.reading!!.condition}"
 }
 
 @Composable
 private fun RegionWeatherLine(regionLabel: String?, weather: com.meapet.mobile.weather.WeatherSnapshot?) {
-    val region = regionLabel?.takeIf { it.isNotBlank() } ?: "地点 —"
+    val region = regionLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.widget_location_placeholder)
     Text(
         text = "$region · ${weatherDisplayText(weather, System.currentTimeMillis())}",
         fontSize = 12.sp,
@@ -288,7 +296,7 @@ private fun RegionWeatherLine(regionLabel: String?, weather: com.meapet.mobile.w
 @Composable
 private fun LocationContent(regionLabel: String?) {
     Text(
-        text = regionLabel?.takeIf { it.isNotBlank() } ?: "地点 —",
+        text = regionLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.widget_location_placeholder),
         fontSize = 16.sp,
         maxLines = 1,
         modifier = Modifier
@@ -366,8 +374,7 @@ private fun DialClockContent(showDate: Boolean, showTogether: Boolean, firstChat
         }
         if (showTogether) {
             Text(
-                text = togetherDays(firstChatDate.takeIf { it > 0L }, System.currentTimeMillis())
-                    ?.let { "相处 $it 天" } ?: TOGETHER_PLACEHOLDER,
+                text = togetherText(firstChatDate),
                 fontSize = 9.sp,
                 maxLines = 1,
                 modifier = Modifier.offset(y = (radiusDp / 2).dp),
@@ -418,6 +425,7 @@ private fun CalendarGridContent() {
     rememberNowMinute() // 借分钟心跳跨日翻新（日历只按日变化，分钟粒度足够）
     val today = LocalDate.now(ZoneId.systemDefault())
     val weeks = remember(today) { monthGrid(YearMonth.from(today), today) }
+    val weekdays = stringArrayResource(R.array.widget_weekdays)
     val highlight = MaterialTheme.colorScheme.primary
     // 人测 2026-11-09 裁字修复：格高 18dp > 文本行高（8–9sp 含字体内边距 ≈13–15dp），
     // 且不再用 size() 覆盖 weight 的等分宽——Text 被强约束进行高小于的盒里会裁掉下缘。
@@ -427,7 +435,7 @@ private fun CalendarGridContent() {
             .fillMaxSize(),
     ) {
         Row(Modifier.fillMaxWidth()) {
-            for (w in listOf("一", "二", "三", "四", "五", "六", "日")) {
+            for (w in weekdays) {
                 Text(
                     text = w,
                     fontSize = 8.sp,

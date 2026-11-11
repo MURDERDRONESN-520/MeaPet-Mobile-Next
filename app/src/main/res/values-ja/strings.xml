@@ -602,4 +602,57 @@
     <string name="onboarding_body_stage_end_screen">ガイドはまだ終わっていません。次にアプリを開いたとき、スクリーン認識の設定続き（システムでサービスを有効化、ブラックリストの見直し）から進み、最後に会話・外観・データとバックアップの3セクションを案内します。詰まったらグループで聞いてください。</string>
     <string name="onboarding_body_stage_end_data">ガイドはまだ終わっていません。次にアプリを開いたとき、チャット画面右上の三点メニューの説明に進みます。位置とサイズ・メモリを見る・会話を消去・フローティングウィンドウは、すべてその中にあります。この区間はアプリを出ません。</string>
     <string name="onboarding_body_stage_end_all">5セクションすべて歩き切りました。話すことも、画面を見ることもでき、データがどこにあるかも分かり、ペットもきちんと置かれています。変えたいセクションがあれば設定ページに戻って探してください。詰まったらグループで聞いてください。みんなここにいます。</string>
+
+    <!-- ═══ i18n L3 批 B3a：widget/ 与 chat/ChatService（en/ja 为 AI 译待人审） ═══ -->
+
+    <!-- WidgetModel.kt：类目名（货架行标题） -->
+    <string name="widget_cat_clock">時計</string>
+    <string name="widget_cat_calendar">カレンダー</string>
+    <string name="widget_cat_weather">天気</string>
+    <string name="widget_cat_games">ミニゲーム</string>
+    <string name="widget_cat_location">場所</string>
+
+    <!-- WidgetModel.kt：变体名（抽屉货架与调位界面共用） -->
+    <string name="widget_v_clock_digital">デジタル時計</string>
+    <string name="widget_v_clock_digital_region_weather">時計・地域の天気</string>
+    <string name="widget_v_clock_digital_together">時計・一緒に過ごした時間</string>
+    <string name="widget_v_clock_together">一緒に過ごした時間</string>
+    <string name="widget_v_clock_dial">文字盤時計</string>
+    <string name="widget_v_clock_dial_date">文字盤・日付</string>
+    <string name="widget_v_clock_dial_together">文字盤・一緒に過ごした時間</string>
+    <string name="widget_v_calendar_date_text">今日の日付</string>
+    <string name="widget_v_calendar_month_grid">月間カレンダー</string>
+    <string name="widget_v_games_gomoku">五目並べ</string>
+    <string name="widget_v_games_xiangqi">シャンチー（中国将棋）</string>
+    <string name="widget_v_games_ludo">ルド</string>
+    <string name="widget_v_games_go">囲碁</string>
+    <string name="widget_v_games_chess">チェス</string>
+
+    <!-- WidgetLayer.kt：显示占位与相处行 -->
+    <string name="widget_together_days_fmt">一緒に過ごして %1$d 日</string>
+    <string name="widget_together_placeholder">一緒に —</string>
+    <string name="widget_weather_placeholder">天気 —</string>
+    <string name="widget_weather_stale">天気 …</string>
+    <string name="widget_location_placeholder">場所 —</string>
+    <string name="widget_game_fallback">ゲーム</string>
+
+    <!-- WidgetLayer.kt：日历表头（周一起始） -->
+    <string-array name="widget_weekdays">
+        <item>月</item>
+        <item>火</item>
+        <item>水</item>
+        <item>木</item>
+        <item>金</item>
+        <item>土</item>
+        <item>日</item>
+    </string-array>
+
+    <!-- ChatService.kt：失败原因（进聊天错误条） -->
+    <string name="chat_error_reasoning_only">モデルが思考プロセスしか出力せず、回答がありませんでした（コンテキストまたは最大トークン数が足りず、途切れた可能性があります）</string>
+    <string name="chat_error_empty_response">API 応答に有効な返信内容が含まれていません</string>
+    <string name="chat_error_vision_model_unset">クラウド画像認識モデルが設定されていません</string>
+    <string name="chat_error_vision_empty">画像認識モデルが内容を返しませんでした</string>
+    <string name="chat_error_compact_too_short">会話がまだ短い（%1$d 件）ため、圧縮しても節約になりません</string>
+    <string name="chat_error_compact_no_model">モデル名が未設定のため、圧縮できません</string>
+    <string name="chat_error_compact_no_summary">モデルが要約を返さなかったため、履歴は元のままです</string>
 </resources>
