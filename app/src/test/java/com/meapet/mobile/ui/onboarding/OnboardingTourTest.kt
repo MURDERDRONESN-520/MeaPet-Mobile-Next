@@ -1,8 +1,10 @@
 package com.meapet.mobile.ui.onboarding
 
+import com.meapet.mobile.R
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -141,35 +143,43 @@ class OnboardingTourTest {
     @Test
     fun sameStepSaysDifferentThingsPerStage() {
         OnboardingTour.start()
-        assertTrue(
+        assertEquals(
             "段1 讲概念",
-            TourCopy.body(TourStep.PROVIDER_KEY, TOUR_STAGE_PROVIDER_INTRO_DONE).contains("通行证")
+            R.string.onboarding_body_provider_key_intro,
+            TourCopy.bodyRes(TourStep.PROVIDER_KEY, TOUR_STAGE_PROVIDER_INTRO_DONE),
         )
-        assertTrue(
+        assertEquals(
             "段2 讲该填什么",
-            TourCopy.body(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE).contains("sk-")
+            R.string.onboarding_body_provider_key_setup,
+            TourCopy.bodyRes(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE),
         )
-        assertFalse("两套文案不能混在一起", TourCopy.body(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE).contains("通行证"))
+        assertNotEquals(
+            "两套文案不能混在一起",
+            R.string.onboarding_body_provider_key_intro,
+            TourCopy.bodyRes(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE),
+        )
 
-        // 识屏同一步：段3 是"这是什么"，段4 是"把它打开"
-        assertTrue(
-            TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_SCREEN_INTRO_DONE).contains("默认关")
+        // 识屏同一步：段3 是"这是什么"，段4 是"把它打开"——教设置段按开关现值分 on/off 两支
+        assertEquals(
+            R.string.onboarding_body_screen_master_intro,
+            TourCopy.bodyRes(TourStep.SCREEN_MASTER, TOUR_STAGE_SCREEN_INTRO_DONE),
         )
-        assertTrue(
-            TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_DATA_INTRO_DONE).contains("把它打开")
+        assertEquals(
+            R.string.onboarding_body_screen_master_off,
+            TourCopy.bodyRes(TourStep.SCREEN_MASTER, TOUR_STAGE_DATA_INTRO_DONE),
         )
     }
 
     @Test
     fun teachCopyTellsTheTruthAboutCurrentState() {
         OnboardingTour.startAt(TOUR_STAGE_SCREEN_INTRO_DONE)
-        assertTrue("模型没装好就别说'下面两档能开'", TourCopy.body(TourStep.VOICE_MODEL, 3).contains("还没装好"))
+        assertEquals("模型没装好就别说'下面两档能开'", R.string.onboarding_body_voice_model_not_ready, TourCopy.bodyRes(TourStep.VOICE_MODEL, 3))
         OnboardingTour.reportReadiness(ttsReady = true, screenOn = false, serviceOn = false)
-        assertTrue(TourCopy.body(TourStep.VOICE_MODEL, 3).contains("已经就位"))
+        assertEquals(R.string.onboarding_body_voice_model_ready, TourCopy.bodyRes(TourStep.VOICE_MODEL, 3))
 
         OnboardingTour.reportReadiness(ttsReady = true, screenOn = true, serviceOn = true)
-        assertTrue(TourCopy.body(TourStep.SCREEN_MASTER, 4).contains("已经打开"))
-        assertTrue(TourCopy.body(TourStep.SCREEN_SERVICE, 4).contains("已启用"))
+        assertEquals(R.string.onboarding_body_screen_master_on, TourCopy.bodyRes(TourStep.SCREEN_MASTER, 4))
+        assertEquals(R.string.onboarding_body_screen_service_on, TourCopy.bodyRes(TourStep.SCREEN_SERVICE, 4))
     }
 
     @Test
@@ -205,21 +215,26 @@ class OnboardingTourTest {
     @Test
     fun screenGuideCarriesTheTwoNotices() {
         // 告知前置：介绍段第一句就要说到"除黑名单外默认可读"，不能只说"默认关"
-        assertTrue(
-            TourCopy.body(TourStep.SCREEN_MASTER, TOUR_STAGE_SCREEN_INTRO_DONE).contains("除黑名单"),
+        // （这条钉的是「介绍段走专属 intro 文案」这个分支，措辞落在资源里）
+        assertEquals(
+            R.string.onboarding_body_screen_master_intro,
+            TourCopy.bodyRes(TourStep.SCREEN_MASTER, TOUR_STAGE_SCREEN_INTRO_DONE),
         )
         // 授权那一步要说清 Android 13+ 那道闸，否则照引导走的人在系统页里找不到开关
         OnboardingTour.startAt(TOUR_STAGE_DATA_INTRO_DONE)
         OnboardingTour.reportReadiness(ttsReady = false, screenOn = true, serviceOn = false)
-        assertTrue(TourCopy.body(TourStep.SCREEN_SERVICE, TOUR_STAGE_DATA_INTRO_DONE).contains("受限设置"))
+        assertEquals(
+            R.string.onboarding_body_screen_service_off,
+            TourCopy.bodyRes(TourStep.SCREEN_SERVICE, TOUR_STAGE_DATA_INTRO_DONE),
+        )
     }
 
     @Test
     fun everyStageEndTellsWhatsNext() {
-        assertTrue(TourCopy.stageEndBody(TOUR_STAGE_PROVIDER_INTRO_DONE).contains("API Key"))
-        assertTrue(TourCopy.stageEndBody(TOUR_STAGE_VOICE_INTRO_DONE).contains("语音模型"))
-        assertTrue(TourCopy.stageEndBody(TOUR_STAGE_SCREEN_INTRO_DONE).contains("识屏"))
-        assertTrue(TourCopy.resumePromptBody(TOUR_STAGE_SCREEN_INTRO_DONE).contains("识屏"))
+        assertEquals(R.string.onboarding_body_stage_end_provider, TourCopy.stageEndBodyRes(TOUR_STAGE_PROVIDER_INTRO_DONE))
+        assertEquals(R.string.onboarding_body_stage_end_voice, TourCopy.stageEndBodyRes(TOUR_STAGE_VOICE_INTRO_DONE))
+        assertEquals(R.string.onboarding_body_stage_end_screen, TourCopy.stageEndBodyRes(TOUR_STAGE_SCREEN_INTRO_DONE))
+        assertEquals(R.string.onboarding_resume_body_screen, TourCopy.resumePromptBodyRes(TOUR_STAGE_SCREEN_INTRO_DONE))
     }
 
     /**
@@ -246,22 +261,20 @@ class OnboardingTourTest {
         OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
         assertEquals(TourStep.MENU_PLACEMENT, OnboardingTour.step)
         assertTrue("讲解步不该吞掉「下一步」", TourCopy.modeOf(TourStep.MENU_PLACEMENT, TOUR_STAGE_ALL_DONE) == TourMode.TEACH)
-        assertTrue(
-            "正文要说到复位退路，否则用户拖出屏幕后不知道去哪找回",
-            TourCopy.body(TourStep.MENU_PLACEMENT, TOUR_STAGE_ALL_DONE).contains("复位位置与大小")
+        assertEquals(
+            // 正文要说到复位退路，否则用户拖出屏幕后不知道去哪找回（措辞落在资源里）
+            R.string.onboarding_body_menu_placement,
+            TourCopy.bodyRes(TourStep.MENU_PLACEMENT, TOUR_STAGE_ALL_DONE),
         )
 
         // compact 那步：文案必须同时讲清"命令与菜单是同一件事"和"精确匹配"，
         // 否则用户会以为句子里出现 compact 也会被吞掉（用户 2026-11-05 特意强调过这条判据）
         OnboardingTour.startAt(TOUR_STAGE_ALL_DONE)
         while (OnboardingTour.step != TourStep.MENU_COMPACT) OnboardingTour.advance()
-        assertTrue(
-            "compact 的正文要写明 /compact 是整条输入精确匹配",
-            TourCopy.body(TourStep.MENU_COMPACT, TOUR_STAGE_ALL_DONE).contains("整条输入正好是 /compact")
-        )
-        assertTrue(
-            "要提到可回退副本——不留副本这句裁过要做，文案不能漏",
-            TourCopy.body(TourStep.MENU_COMPACT, TOUR_STAGE_ALL_DONE).contains("可回退副本")
+        assertEquals(
+            // 资源正文须写明 /compact 是整条输入精确匹配，且提到可回退副本——不留副本这句裁过要做
+            R.string.onboarding_body_menu_compact,
+            TourCopy.bodyRes(TourStep.MENU_COMPACT, TOUR_STAGE_ALL_DONE),
         )
     }
 }

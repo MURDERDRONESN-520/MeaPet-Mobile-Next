@@ -1,5 +1,6 @@
 package com.meapet.mobile.ui.onboarding
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -43,10 +44,12 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import kotlin.math.roundToInt
 
 /**
@@ -392,16 +395,20 @@ fun TourResumePrompt(
             tonalElevation = 6.dp
         ) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Text("上次的引导还没走完", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.onboarding_resume_title), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    TourCopy.resumePromptBody(stage),
+                    stringResource(TourCopy.resumePromptBodyRes(stage)),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("不用了") }
-                    TextButton(onClick = onContinue, modifier = Modifier.weight(1f)) { Text("继续引导") }
+                    TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.onboarding_resume_dismiss))
+                    }
+                    TextButton(onClick = onContinue, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.onboarding_resume_continue))
+                    }
                 }
             }
         }
@@ -426,12 +433,16 @@ fun StageEndCard(onDone: () -> Unit) {
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                 Text(
-                    text = if (OnboardingTour.endStage == TOUR_STAGE_ALL_DONE) "引导走完了" else "这一段先到这儿",
+                    // 走完与否共用同一张卡；「这一段先到这儿」与段末步标题是同一句话，复用一条资源
+                    text = stringResource(
+                        if (OnboardingTour.endStage == TOUR_STAGE_ALL_DONE) R.string.onboarding_stage_end_done_title
+                        else R.string.onboarding_title_stage_end
+                    ),
                     style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    TourCopy.stageEndBody(OnboardingTour.endStage),
+                    stringResource(TourCopy.stageEndBodyRes(OnboardingTour.endStage)),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(14.dp))
@@ -439,170 +450,153 @@ fun StageEndCard(onDone: () -> Unit) {
                     TextButton(
                         onClick = { runCatching { uriHandler.openUri(com.meapet.mobile.core.AppInfo.qqGroupUrl) } },
                         modifier = Modifier.weight(1f)
-                    ) { Text("加入交流群") }
-                    TextButton(onClick = onDone, modifier = Modifier.weight(1f)) { Text("知道了") }
+                    ) { Text(stringResource(R.string.onboarding_join_group)) }
+                    TextButton(onClick = onDone, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.common_got_it))
+                    }
                 }
             }
         }
     }
 }
 
-/** 文案表：标题按步、正文按（步 × 段）。改文案不用动布局。 */
+/**
+ * 文案表：标题按步、正文按（步 × 段）。改文案不用动布局。
+ *
+ * L3 资源化后本表只**选资源**（@StringRes Int，null=无文案），组合期由调用方
+ * `stringResource` 解析成串；文案本体在三语 strings.xml，键名 `onboarding_*`。
+ */
 object TourCopy {
-    fun title(step: TourStep, stage: Int): String = when (step) {
-        TourStep.INPUT -> "这是说话的地方"
-        TourStep.SEND -> "说完点这里发出去"
-        TourStep.WAIT_ERROR -> "随便说一句，然后点发送"
-        TourStep.ERROR -> "它报错了，这很正常"
-        TourStep.MENU_BUTTON -> "先点右上角这个菜单"
-        TourStep.MENU_SETTINGS -> "点这里的「设置」"
-        TourStep.MENU_PLACEMENT -> "把它摆到不挡字的地方"
-        TourStep.MENU_COMPACT -> "对话太长时压一次"
-        TourStep.MENU_OTHERS -> "菜单里还有几样"
-        TourStep.SETTINGS_PROVIDER -> "点「提供商」"
-        TourStep.SETTINGS_VOICE -> "点「语音」"
-        TourStep.SETTINGS_SCREEN -> "点「识屏」"
-        TourStep.SETTINGS_CHAT -> "点「对话」"
-        TourStep.SETTINGS_APPEARANCE -> "点「外观」"
-        TourStep.SETTINGS_DATA -> "点「数据与备份」"
-        TourStep.BACK_TO_ROOT -> "点左上角返回"
-        TourStep.PROVIDER_KEY -> "API Key"
-        TourStep.PROVIDER_URL -> "API 地址"
-        TourStep.PROVIDER_MODEL -> "模型名"
-        TourStep.VOICE_MODEL -> "它说话靠这个模型"
-        TourStep.VOICE_SWITCH -> "两处朗读，两个开关"
-        TourStep.VOICE_MAIN_SWITCH -> "让主界面出声"
-        TourStep.VOICE_OVERLAY_SWITCH -> "让悬浮窗出声"
-        TourStep.VOICE_SPEED -> "嫌它说太快就这儿调"
-        TourStep.SCREEN_MASTER -> "识屏总开关"
-        TourStep.SCREEN_SERVICE -> "凭什么知道你在哪个应用"
-        TourStep.SCREEN_OCR -> "画面上的字"
-        TourStep.SCREEN_CLOUD -> "把整屏交给模型看"
-        TourStep.SCREEN_AUTO -> "启用周期看"
-        TourStep.SCREEN_BLACKLIST -> "哪些应用绝对不许看"
-        TourStep.CHAT_PROMPT -> "它怎么说话：System Prompt"
-        TourStep.CHAT_MEMORY -> "它记得多少"
-        TourStep.APPEARANCE_MAIN -> "它的样子"
-        TourStep.APPEARANCE_PETFORM -> "换成你自己的形象"
-        TourStep.VOICE_POETRY -> "轻触换一句话"
-        TourStep.DATA_SECURITY -> "落在手机里的数据"
-        TourStep.DATA_BACKUP -> "搬家与备份"
-        TourStep.STAGE_END -> "这一段先到这儿"
-        else -> ""
+    @StringRes
+    fun titleRes(step: TourStep, stage: Int): Int? = when (step) {
+        TourStep.INPUT -> R.string.onboarding_title_input
+        TourStep.SEND -> R.string.onboarding_title_send
+        TourStep.WAIT_ERROR -> R.string.onboarding_title_wait_error
+        TourStep.ERROR -> R.string.onboarding_title_error
+        TourStep.MENU_BUTTON -> R.string.onboarding_title_menu_button
+        TourStep.MENU_SETTINGS -> R.string.onboarding_title_menu_settings
+        TourStep.MENU_PLACEMENT -> R.string.onboarding_title_menu_placement
+        TourStep.MENU_COMPACT -> R.string.onboarding_title_menu_compact
+        TourStep.MENU_OTHERS -> R.string.onboarding_title_menu_others
+        TourStep.SETTINGS_PROVIDER -> R.string.onboarding_title_settings_provider
+        TourStep.SETTINGS_VOICE -> R.string.onboarding_title_settings_voice
+        TourStep.SETTINGS_SCREEN -> R.string.onboarding_title_settings_screen
+        TourStep.SETTINGS_CHAT -> R.string.onboarding_title_settings_chat
+        TourStep.SETTINGS_APPEARANCE -> R.string.onboarding_title_settings_appearance
+        TourStep.SETTINGS_DATA -> R.string.onboarding_title_settings_data
+        TourStep.BACK_TO_ROOT -> R.string.onboarding_title_back_to_root
+        TourStep.PROVIDER_KEY -> R.string.onboarding_title_provider_key
+        TourStep.PROVIDER_URL -> R.string.onboarding_title_provider_url
+        TourStep.PROVIDER_MODEL -> R.string.onboarding_title_provider_model
+        TourStep.VOICE_MODEL -> R.string.onboarding_title_voice_model
+        TourStep.VOICE_SWITCH -> R.string.onboarding_title_voice_switch
+        TourStep.VOICE_MAIN_SWITCH -> R.string.onboarding_title_voice_main_switch
+        TourStep.VOICE_OVERLAY_SWITCH -> R.string.onboarding_title_voice_overlay_switch
+        TourStep.VOICE_SPEED -> R.string.onboarding_title_voice_speed
+        TourStep.SCREEN_MASTER -> R.string.onboarding_title_screen_master
+        TourStep.SCREEN_SERVICE -> R.string.onboarding_title_screen_service
+        TourStep.SCREEN_OCR -> R.string.onboarding_title_screen_ocr
+        TourStep.SCREEN_CLOUD -> R.string.onboarding_title_screen_cloud
+        TourStep.SCREEN_AUTO -> R.string.onboarding_title_screen_auto
+        TourStep.SCREEN_BLACKLIST -> R.string.onboarding_title_screen_blacklist
+        TourStep.CHAT_PROMPT -> R.string.onboarding_title_chat_prompt
+        TourStep.CHAT_MEMORY -> R.string.onboarding_title_chat_memory
+        TourStep.APPEARANCE_MAIN -> R.string.onboarding_title_appearance_main
+        TourStep.APPEARANCE_PETFORM -> R.string.onboarding_title_appearance_petform
+        TourStep.VOICE_POETRY -> R.string.onboarding_title_voice_poetry
+        TourStep.DATA_SECURITY -> R.string.onboarding_title_data_security
+        TourStep.DATA_BACKUP -> R.string.onboarding_title_data_backup
+        TourStep.STAGE_END -> R.string.onboarding_title_stage_end
+        else -> null
     }
 
-    /** 正文按（步 × 段）取——同一步在介绍段与教设置段说的是两件事。 */
-    fun body(step: TourStep, stage: Int): String = when (step) {
+    /** 正文按（步 × 段）取——同一步在介绍段与教设置段说的是两件事。null=这一步没有正文。 */
+    @StringRes
+    fun bodyRes(step: TourStep, stage: Int): Int? = when (step) {
         // ── 段1 ──
-        TourStep.INPUT -> "在下面的输入框里打字，就是和桌宠说话。先随便输一句话。"
-        TourStep.SEND -> "右边这个纸飞机按钮会把你的话发出去。点一下试试。"
-        TourStep.WAIT_ERROR -> ""
-        TourStep.ERROR -> "别担心——现在还没填 API Key，它当然连不上模型。报错里写清了原因，接下来去把它配好就行。"
-        TourStep.MENU_BUTTON -> "设置都藏在这个菜单里。点一下打开它。"
-        TourStep.MENU_SETTINGS -> "点「设置」，我们去填刚才缺的东西。"
-        TourStep.SETTINGS_PROVIDER -> "点「提供商」——用哪个服务商、用哪个模型，都在里面。"
+        TourStep.INPUT -> R.string.onboarding_body_input
+        TourStep.SEND -> R.string.onboarding_body_send
+        TourStep.WAIT_ERROR -> null
+        TourStep.ERROR -> R.string.onboarding_body_error
+        TourStep.MENU_BUTTON -> R.string.onboarding_body_menu_button
+        TourStep.MENU_SETTINGS -> R.string.onboarding_body_menu_settings
+        TourStep.SETTINGS_PROVIDER -> R.string.onboarding_body_settings_provider
 
         // ── 提供商三栏：段1 讲概念，段2 讲该填什么 ──
         TourStep.PROVIDER_KEY -> if (stage == TOUR_STAGE_PROVIDER_INTRO_DONE)
-            "Key 是服务商发给你的一串密钥，相当于通行证：决定「你被允许调用谁的服务」。"
+            R.string.onboarding_body_provider_key_intro
         else
-            "把以 sk- 或 nvapi- 开头的 Key 填进这一栏。"
+            R.string.onboarding_body_provider_key_setup
         TourStep.PROVIDER_URL -> if (stage == TOUR_STAGE_PROVIDER_INTRO_DONE)
-            "地址指向提供服务的服务器（通常以 /v1 结尾）。同一个 Key 换个地址，就是换了一家公司。"
+            R.string.onboarding_body_provider_url_intro
         else
-            "如果你用的是 DeepSeek，这一栏不需要改。"
+            R.string.onboarding_body_provider_url_setup
         TourStep.PROVIDER_MODEL -> if (stage == TOUR_STAGE_PROVIDER_INTRO_DONE)
-            "模型名决定「用这家公司的哪个模型」——地址、Key 都对，模型名写错一样失败。三者缺一不可。"
+            R.string.onboarding_body_provider_model_intro
         else
-            "DeepSeek 填 flash；英伟达（NVIDIA）推荐 nvidia/nemotron-3.5-super-vl-120b-a12b。"
+            R.string.onboarding_body_provider_model_setup
 
         // ── 设置根页各入口 ──
-        TourStep.SETTINGS_VOICE -> "点「语音」——桌宠开不开口、说多快，都在这一节。"
-        TourStep.SETTINGS_SCREEN -> "点「识屏」——它能不能看见你正在用的应用，在这一节。"
-        TourStep.SETTINGS_CHAT -> "点「对话」——它的人设和记性在这里，看一眼就行。"
-        TourStep.SETTINGS_APPEARANCE -> "点「外观」——主题、配色、背景壁纸在这里。"
-        TourStep.SETTINGS_DATA -> "点「数据与备份」——最后这一节管你的数据怎么留在手机里、怎么搬走。"
-        TourStep.BACK_TO_ROOT -> "点左上角这个返回箭头，回到设置首页。"
+        TourStep.SETTINGS_VOICE -> R.string.onboarding_body_settings_voice
+        TourStep.SETTINGS_SCREEN -> R.string.onboarding_body_settings_screen
+        TourStep.SETTINGS_CHAT -> R.string.onboarding_body_settings_chat
+        TourStep.SETTINGS_APPEARANCE -> R.string.onboarding_body_settings_appearance
+        TourStep.SETTINGS_DATA -> R.string.onboarding_body_settings_data
+        TourStep.BACK_TO_ROOT -> R.string.onboarding_body_back_to_root
 
         // ── 语音：段2 介绍，段3 教设置 ──
         TourStep.VOICE_MODEL -> if (stage == TOUR_STAGE_VOICE_INTRO_DONE)
-            "桌宠说话是在本机合成的，声音不出你的手机。要用语音得先把模型取回来：「下载模型」约 72MB，网络不方便就「从本地导入」那个 zip。"
+            R.string.onboarding_body_voice_model_intro
         else if (OnboardingTour.ttsModelReady)
-            "模型已经就位，下面两档现在能打开了。"
+            R.string.onboarding_body_voice_model_ready
         else
-            "模型还没装好——先点上面的「下载模型」或「从本地导入」。这一步先跳过，装好之后这两档才会亮。"
-        TourStep.VOICE_SWITCH -> "主界面朗读聊天页的回复，悬浮窗朗读桌宠气泡的回复——两个开关各管一处。模型还没装好时它们是灰的。"
-        TourStep.VOICE_MAIN_SWITCH -> "打开它，聊天页里的回复就会念出来。"
-        TourStep.VOICE_OVERLAY_SWITCH -> "打开它，桌宠悬浮窗里的气泡也会念出来。两处可以只开一个。"
+            R.string.onboarding_body_voice_model_not_ready
+        TourStep.VOICE_SWITCH -> R.string.onboarding_body_voice_switch
+        TourStep.VOICE_MAIN_SWITCH -> R.string.onboarding_body_voice_main_switch
+        TourStep.VOICE_OVERLAY_SWITCH -> R.string.onboarding_body_voice_overlay_switch
         TourStep.VOICE_SPEED -> if (stage == TOUR_STAGE_VOICE_INTRO_DONE)
-            "这个滑杆从半速到双倍速，松手就生效。"
+            R.string.onboarding_body_voice_speed_intro
         else
-            "默认 1.0x。听着太快就往左拖，松手就存下了。"
+            R.string.onboarding_body_voice_speed_setup
 
         // ── 识屏：段3 介绍，段4 教设置 ──
         TourStep.SCREEN_MASTER -> if (stage == TOUR_STAGE_SCREEN_INTRO_DONE)
-            "这一节管桌宠能不能看见你正在用的应用。默认关——关着的时候它一个字都不读；" +
-                "一旦打开，除黑名单里的应用外，前台应用默认可读。"
+            R.string.onboarding_body_screen_master_intro
         else if (OnboardingTour.screenMasterOn)
-            "已经打开了，继续下一步。"
+            R.string.onboarding_body_screen_master_on
         else
-            "把它打开。这一步只决定「允不允许读」，具体读哪个应用还得看下面的黑名单。"
+            R.string.onboarding_body_screen_master_off
         TourStep.SCREEN_SERVICE -> if (stage == TOUR_STAGE_SCREEN_INTRO_DONE)
-            "它得先知道「现在在哪个应用」，靠的是系统的无障碍服务。这里只报状态和跳转，**不代你开**——得你自己去系统设置里启用。"
+            R.string.onboarding_body_screen_service_intro
         else if (OnboardingTour.screenServiceOn)
-            "前台检测已启用，识屏能用。继续下一步。"
+            R.string.onboarding_body_screen_service_on
         else
-            "点「去系统设置启用」，在里面找到「梅尔识屏 · 前台检测」打开，再回到这里——回来这段会自己接着走。" +
-                "如果列表里没有这一项：不是从应用商店装的包在 Android 13 及以上默认被「受限设置」挡住，" +
-                "先在无障碍页里允许本应用的受限设置（一般在右上角菜单，或长按应用名），开关才会出现。"
-        TourStep.SCREEN_OCR -> "读屏有三层：① 只读窗口里的文字（不要模型）；② 文字读空时截屏、在本机识字（PP-OCR，约 15MB，**不上传**）；③ 整屏画面发送给你配置的 API。想用第②层，就在这一节里导入模型再打开「启用图像通道」。"
+            R.string.onboarding_body_screen_service_off
+        TourStep.SCREEN_OCR -> R.string.onboarding_body_screen_ocr
         TourStep.SCREEN_CLOUD -> if (stage == TOUR_STAGE_SCREEN_INTRO_DONE)
-            "这一格是**识图的伞开关**：拨开它，下面才会出现「云端识图」与「导入本地识图模型」两枝；" +
-                "关掉它，画面既不发出去、也不在本机看。云端那一枝会把整屏画面发送到你配置的 API——" +
-                "像素会离开设备，所以默认关着，开不开心都由你定。"
+            R.string.onboarding_body_screen_cloud_intro
         else
-            "打开它，再展开下面的「云端识图」，点「检测识图能力」——它会发一张小测试图问你的模型认不认得出，" +
-                "认得出就自动勾上「聊天模型支持识图」。"
-        TourStep.SCREEN_AUTO -> "这是个可选档：开着，它会每隔 x±随机秒自己看一眼屏幕并回应你。熄屏时直接跳过，读不到也不吵你。默认关——只有你让它看的时候它才看。"
+            R.string.onboarding_body_screen_cloud_setup
+        TourStep.SCREEN_AUTO -> R.string.onboarding_body_screen_auto
         TourStep.SCREEN_BLACKLIST -> if (stage == TOUR_STAGE_SCREEN_INTRO_DONE)
-            "最后一道闸：黑名单。进这里把不想让它看的应用关掉，那些应用里它一个字都不读——任何触发路径都不例外。"
+            R.string.onboarding_body_screen_blacklist_intro
         else
-            "点进去，把银行、聊天这类你不想被读的应用关掉。勾着＝可读，取消＝绝对不读。"
+            R.string.onboarding_body_screen_blacklist_setup
 
         // ── 对话 / 外观 / 数据与备份：只介绍 ──
-        TourStep.CHAT_PROMPT -> "这一段写的是「它是谁、该怎么说话」。改这里就能换人设、换语气，也会一并影响到桌宠气泡。"
-        TourStep.CHAT_MEMORY -> "记忆决定它记不记得之前聊过什么。开了会占一点上下文，关掉它就只看得见最近几轮。"
-        TourStep.APPEARANCE_MAIN -> "主题（浅色/深色/跟随系统）、配色预设、背景壁纸，还有气泡透明度。桌宠本体和界面配色都在这节。"
-        TourStep.APPEARANCE_PETFORM ->
-            "形象可以换成你自己的：导入一张 PNG 立绘，或导入一个 Live2D 模型 zip——一个包里几套就导几套。" +
-                "画质档在导入那一刻定，换档要重新导入一次才见效。选「原画质」不降采样，" +
-                "显存扛不住时会加载失败：那时退回内置渲染、这里出一行字说清是谁顶了谁，你选的项不会被改。" +
-                "位置和大小不在这一页——在聊天页右上角三点菜单里的「位置大小」，单指拖动、双指捏合。"
-        TourStep.MENU_PLACEMENT ->
-            "右上角这个菜单点开有一样叫「位置大小」，是调桌宠本身的：进去以后输入框和右上角菜单会暂时让开，" +
-                "单指拖动换位置、双指捏合改大小，右下角的叉或返回键退出。" +
-                "位置和大小是全局一份、所有形象共用；万一把它拖出屏幕，回设置页「外观 → 形象」点「复位位置与大小」。"
-        TourStep.MENU_COMPACT ->
-            "菜单里那行 compact 与在输入框里打 /compact 是同一件事：把较早的对话交给模型压成一条「前情摘要」，" +
-                "最近几轮原样留着，被替换掉的原文另存一份可回退副本，副本文件名会写在提示里。" +
-                "省的是后面每次请求带出去的上下文长度；命令要**整条输入正好是 /compact** 才算，" +
-                "句子里出现 compact 这个词照常发出去，不会被当命令吞掉。"
-        TourStep.MENU_OTHERS ->
-            "同一个菜单里另外几样：「查看记忆」看它记住了什么；「清除对话」清掉当前对话（记忆不会被清）；" +
-                "「悬浮窗」把桌宠变成浮在别人应用上的那一颗——那颗直接就能拖、也能双指缩放，" +
-                "所以位置和大小那格只管主界面。"
-        TourStep.VOICE_POETRY ->
-            "这两格是「轻触桌宠换一句话」。随机线从一言的诗词类目取一句、以气泡展示，念不念由上面的悬浮窗语音开关决定；" +
-                "检索线是按你填的关键词去网页检索、把资料交给对话模型总结成一句——" +
-                "这条会把关键词和检索结果发到你配置的 API 地址，也就是出网，不想出网就别开它。" +
-                "任一环失败它会报错并交还分区语音，不会静默换回另一条线。"
-        TourStep.DATA_SECURITY -> "常驻加密：聊天、记忆与 API Key 以硬件绑定的密钥落密文（密钥不出芯片，也不额外记口令）。" +
-            "壁纸、其余设置项和导出包不在这范围里——导出件仍是明文 JSON 加 zip 口令。" +
-            "开着更稳，代价是读写会慢一点，要不要开由你定。"
-        TourStep.DATA_BACKUP -> "导出打成一个加密包（设置、对话、记忆、壁纸），换机或重装时导入回来就能接上。没导出的话，卸应用就没有了。"
+        TourStep.CHAT_PROMPT -> R.string.onboarding_body_chat_prompt
+        TourStep.CHAT_MEMORY -> R.string.onboarding_body_chat_memory
+        TourStep.APPEARANCE_MAIN -> R.string.onboarding_body_appearance_main
+        TourStep.APPEARANCE_PETFORM -> R.string.onboarding_body_appearance_petform
+        TourStep.MENU_PLACEMENT -> R.string.onboarding_body_menu_placement
+        TourStep.MENU_COMPACT -> R.string.onboarding_body_menu_compact
+        TourStep.MENU_OTHERS -> R.string.onboarding_body_menu_others
+        TourStep.VOICE_POETRY -> R.string.onboarding_body_voice_poetry
+        TourStep.DATA_SECURITY -> R.string.onboarding_body_data_security
+        TourStep.DATA_BACKUP -> R.string.onboarding_body_data_backup
 
-        TourStep.STAGE_END -> ""
-        else -> ""
+        TourStep.STAGE_END -> null
+        else -> null
     }
 
     /**
@@ -632,47 +626,40 @@ object TourCopy {
     }
 
     /** 动手步右下角的等待提示：告诉用户「点卡片没用，得你真的点」。 */
-    fun waitingHint(step: TourStep): String = when (step) {
-        TourStep.INPUT -> "等你输入…"
-        TourStep.SEND, TourStep.WAIT_ERROR -> "等你点发送…"
-        TourStep.MENU_BUTTON -> "等你点菜单…"
-        TourStep.MENU_SETTINGS -> "等你点「设置」…"
-        TourStep.SETTINGS_PROVIDER -> "等你点进「提供商」…"
-        TourStep.SETTINGS_VOICE -> "等你点进「语音」…"
-        TourStep.SETTINGS_SCREEN -> "等你点进「识屏」…"
-        TourStep.SETTINGS_CHAT -> "等你点进「对话」…"
-        TourStep.SETTINGS_APPEARANCE -> "等你点进「外观」…"
-        TourStep.SETTINGS_DATA -> "等你点进「数据与备份」…"
-        TourStep.BACK_TO_ROOT -> "等你点左上角返回…"
-        else -> "等你操作…"
+    @StringRes
+    fun waitingHintRes(step: TourStep): Int = when (step) {
+        TourStep.INPUT -> R.string.onboarding_hint_input
+        TourStep.SEND, TourStep.WAIT_ERROR -> R.string.onboarding_hint_send
+        TourStep.MENU_BUTTON -> R.string.onboarding_hint_menu_button
+        TourStep.MENU_SETTINGS -> R.string.onboarding_hint_menu_settings
+        TourStep.SETTINGS_PROVIDER -> R.string.onboarding_hint_settings_provider
+        TourStep.SETTINGS_VOICE -> R.string.onboarding_hint_settings_voice
+        TourStep.SETTINGS_SCREEN -> R.string.onboarding_hint_settings_screen
+        TourStep.SETTINGS_CHAT -> R.string.onboarding_hint_settings_chat
+        TourStep.SETTINGS_APPEARANCE -> R.string.onboarding_hint_settings_appearance
+        TourStep.SETTINGS_DATA -> R.string.onboarding_hint_settings_data
+        TourStep.BACK_TO_ROOT -> R.string.onboarding_hint_back_to_root
+        else -> R.string.onboarding_hint_default
     }
 
     /** 「继续引导」问的那一句：下一段是什么。 */
-    fun resumePromptBody(stage: Int): String = when (stage) {
-        TOUR_STAGE_PROVIDER_INTRO_DONE -> "接着把它配好吗？还剩提供商怎么填，顺带看一眼语音。"
-        TOUR_STAGE_VOICE_INTRO_DONE -> "接着走？这次教你把语音真正打开，再看一眼识屏这一节。"
-        TOUR_STAGE_SCREEN_INTRO_DONE -> "接着走？这次把识屏配好，末尾还有对话、外观、数据三节要看一眼。"
-        TOUR_STAGE_DATA_INTRO_DONE -> "接着走？最后一段不长：聊天页右上角那个三点菜单里还有几样。"
-        else -> "接着把它走完。"
+    @StringRes
+    fun resumePromptBodyRes(stage: Int): Int = when (stage) {
+        TOUR_STAGE_PROVIDER_INTRO_DONE -> R.string.onboarding_resume_body_provider
+        TOUR_STAGE_VOICE_INTRO_DONE -> R.string.onboarding_resume_body_voice
+        TOUR_STAGE_SCREEN_INTRO_DONE -> R.string.onboarding_resume_body_screen
+        TOUR_STAGE_DATA_INTRO_DONE -> R.string.onboarding_resume_body_data
+        else -> R.string.onboarding_resume_body_default
     }
 
     /** 段末卡正文：这一段完了，下一段是什么。 */
-    fun stageEndBody(stage: Int): String = when (stage) {
-        TOUR_STAGE_PROVIDER_INTRO_DONE ->
-            "引导还没结束：先去把 API Key 拿到，下次打开 App 会接着教你怎么填。" +
-                "卡住了就来群里问，大家都在这儿。"
-        TOUR_STAGE_VOICE_INTRO_DONE ->
-            "引导还没结束：先把上面那个语音模型装好，下次打开 App 会接着教你怎么把它打开。" +
-                "卡住了就来群里问，大家都在这儿。"
-        TOUR_STAGE_SCREEN_INTRO_DONE ->
-            "引导还没结束：下次打开 App 会接着把识屏配起来（去系统里开那个服务、把黑名单挑一遍），" +
-                "末尾还有对话、外观、数据三节要认个门。卡住了就来群里问。"
-        TOUR_STAGE_DATA_INTRO_DONE ->
-            "引导还没结束：下次打开 App 会接着讲聊天页右上角那个三点菜单——" +
-                "位置大小、查看记忆、清除对话、悬浮窗都在里面，这一段不用离开应用。"
-        else ->
-            "五段全走完了：能说话、能识屏、知道数据在哪儿，桌宠也摆得正。" +
-                "想改哪节就回设置页找它；卡住了就来群里问，大家都在这儿。"
+    @StringRes
+    fun stageEndBodyRes(stage: Int): Int = when (stage) {
+        TOUR_STAGE_PROVIDER_INTRO_DONE -> R.string.onboarding_body_stage_end_provider
+        TOUR_STAGE_VOICE_INTRO_DONE -> R.string.onboarding_body_stage_end_voice
+        TOUR_STAGE_SCREEN_INTRO_DONE -> R.string.onboarding_body_stage_end_screen
+        TOUR_STAGE_DATA_INTRO_DONE -> R.string.onboarding_body_stage_end_data
+        else -> R.string.onboarding_body_stage_end_all
     }
 }
 
@@ -790,24 +777,23 @@ fun OnboardingSpotlight(
         ) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                 Text(
-                    text = "第 ${OnboardingTour.stepIndex}/${OnboardingTour.stepTotal} 步 · " +
-                        TourCopy.title(step, stage),
+                    text = stringResource(R.string.onboarding_step_counter, OnboardingTour.stepIndex, OnboardingTour.stepTotal) +
+                        TourCopy.titleRes(step, stage)?.let { stringResource(it) }.orEmpty(),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                TourCopy.body(step, stage)
-                    .takeIf { it.isNotBlank() }?.let {
+                TourCopy.bodyRes(step, stage)?.let {
                     Spacer(Modifier.height(6.dp))
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
                 }
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth()) {
                     TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.CenterStart)) {
-                        Text("跳过引导")
+                        Text(stringResource(R.string.onboarding_skip))
                     }
                     if (mode == TourMode.ACTION) {
                         Text(
-                            text = TourCopy.waitingHint(step),
+                            text = stringResource(TourCopy.waitingHintRes(step)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.End,
@@ -818,7 +804,11 @@ fun OnboardingSpotlight(
                             onClick = onNext,
                             modifier = Modifier.align(Alignment.CenterEnd)
                         ) {
-                            Text(if (OnboardingTour.leadsToStageEnd()) "知道了" else "下一步")
+                            Text(
+                                stringResource(
+                                    if (OnboardingTour.leadsToStageEnd()) R.string.common_got_it else R.string.onboarding_next
+                                )
+                            )
                         }
                     }
                 }
