@@ -1,6 +1,7 @@
 package com.meapet.mobile.ui.screen.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,6 +53,7 @@ import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.ui.onboarding.tourHole
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.R
@@ -68,23 +70,26 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  *
  * [ROOT] 是入口列表，其余各项对应一个功能域子页。枚举顺序即列表顺序，也被
  * [AnimatedContent] 用来判断进入/返回方向，故 [POLICY] 须排在 [ABOUT] 之后。
+ *
+ * 标题携资源 id 而非明文：文案进 strings.xml（i18n L3），composable 里用
+ * `stringResource(page.titleRes)` 取。
  */
-internal enum class SettingsPage(val title: String) {
-    ROOT("设置"),
-    PROVIDER("提供商"),
-    CHAT("对话"),
-    APPEARANCE("外观"),
-    AVATAR("头像"),
-    VOICE("语音"),
-    SCREEN_RECOGNITION("识屏"),
-    SCREEN_RECOGNITION_BLACKLIST("黑名单"),
-    DATA("数据与备份"),
-    LOCATION("地点"),
-    ABOUT("关于"),
-    POLICY("隐私策略"),
-    LICENSE_DOC("开源许可证"),
-    NOTICE_DOC("第三方组件声明"),
-    DEVELOPER("开发者选项"),
+internal enum class SettingsPage(@StringRes val titleRes: Int) {
+    ROOT(R.string.settings_page_root),
+    PROVIDER(R.string.settings_page_provider),
+    CHAT(R.string.settings_page_chat),
+    APPEARANCE(R.string.settings_page_appearance),
+    AVATAR(R.string.settings_page_avatar),
+    VOICE(R.string.settings_page_voice),
+    SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
+    SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
+    DATA(R.string.settings_page_data),
+    LOCATION(R.string.settings_page_location),
+    ABOUT(R.string.settings_page_about),
+    POLICY(R.string.settings_page_policy),
+    LICENSE_DOC(R.string.settings_page_license_doc),
+    NOTICE_DOC(R.string.settings_page_notice_doc),
+    DEVELOPER(R.string.settings_page_developer),
 }
 
 /**
@@ -210,7 +215,7 @@ internal fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(page.title) },
+                title = { Text(stringResource(page.titleRes)) },
                 navigationIcon = {
                     IconButton(
                         modifier = Modifier.tourHole(TourStep.BACK_TO_ROOT),
@@ -224,7 +229,7 @@ internal fun SettingsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.settings_cd_back)
                         )
                     }
                 },
@@ -285,7 +290,7 @@ internal fun SettingsScreen(
                         }
                         // 头像单开一页：两档 + 选图 + 裁剪，塞进外观主页会把那一页撑得太长
                         SettingsCard {
-                            NavRow("助手头像", onClick = { page = SettingsPage.AVATAR })
+                            NavRow(stringResource(R.string.settings_nav_avatar), onClick = { page = SettingsPage.AVATAR })
                         }
                     }
 
@@ -365,12 +370,12 @@ internal fun SettingsScreen(
                     // 许可文本同理：全文铺开，可长按选中复制
                     SettingsPage.LICENSE_DOC -> LegalDocumentContent(
                         assetPath = "legal/LICENSE",
-                        intro = "本应用以 MIT 许可证开源，下面是随包全文（构建时从仓库根原样复制，与仓库里那份逐字节相同）"
+                        intro = stringResource(R.string.settings_license_intro)
                     )
 
                     SettingsPage.NOTICE_DOC -> LegalDocumentContent(
                         assetPath = "legal/NOTICE.md",
-                        intro = "第三方组件不受上面的 MIT 许可覆盖，逐条声明如下（同样从仓库根原样复制）"
+                        intro = stringResource(R.string.settings_notice_intro)
                     )
 
                     SettingsPage.DEVELOPER -> {
@@ -395,14 +400,16 @@ private fun RootPage(
             SettingsEntry(
                 page = SettingsPage.PROVIDER,
                 iconRes = R.drawable.ic_settings_provider,
-                summary = state.model.ifBlank { "未设置模型" }
+                summary = if (state.model.isBlank()) stringResource(R.string.settings_summary_model_unset)
+                          else state.model
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.CHAT,
                 iconRes = R.drawable.ic_settings_chat,
-                summary = "System Prompt、" + if (state.enableMemory) "记忆已开启" else "记忆已关闭"
+                summary = if (state.enableMemory) stringResource(R.string.settings_summary_chat_memory_on)
+                          else stringResource(R.string.settings_summary_chat_memory_off)
             )
         )
         add(
@@ -416,38 +423,39 @@ private fun RootPage(
             SettingsEntry(
                 page = SettingsPage.VOICE,
                 iconRes = R.drawable.ic_settings_voice,
-                summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) "发声已开启"
-                          else "发声已关闭"
+                summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) stringResource(R.string.settings_summary_voice_on)
+                          else stringResource(R.string.settings_summary_voice_off)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.SCREEN_RECOGNITION,
                 iconRes = R.drawable.ic_settings_screen,
-                summary = if (state.screenRecEnabled) "识屏已开启" else "识屏已关闭"
+                summary = if (state.screenRecEnabled) stringResource(R.string.settings_summary_screen_on)
+                          else stringResource(R.string.settings_summary_screen_off)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.DATA,
                 iconRes = R.drawable.ic_settings_data,
-                summary = "加密导出与导入：设置、对话、记忆、壁纸"
+                summary = stringResource(R.string.settings_summary_data)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.LOCATION,
                 iconRes = R.drawable.ic_settings_location,
-                summary = if (state.regionCode.isBlank()) "未设置——供地点与天气组件"
-                          else "供地点与天气组件"
+                summary = if (state.regionCode.isBlank()) stringResource(R.string.settings_summary_location_unset)
+                          else stringResource(R.string.settings_summary_location)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.ABOUT,
                 iconRes = R.drawable.ic_settings_about,
-                summary = if (state.appVersion.isBlank()) "版本信息、隐私策略"
-                          else "版本 ${state.appVersion}"
+                summary = if (state.appVersion.isBlank()) stringResource(R.string.settings_summary_about_no_version)
+                          else stringResource(R.string.settings_summary_about_version, state.appVersion)
             )
         )
         // 开发者选项：关于页连点 5 下版本号解锁后才出现在入口列表
@@ -456,7 +464,7 @@ private fun RootPage(
                 SettingsEntry(
                     page = SettingsPage.DEVELOPER,
                     iconRes = R.drawable.ic_settings_about,
-                    summary = "单击取诗概率 ${state.clickPoetryProbability}%"
+                    summary = stringResource(R.string.settings_summary_developer, state.clickPoetryProbability)
                 )
             )
         }
@@ -536,7 +544,7 @@ private fun SettingsEntryRow(
                 modifier = Modifier.size(24.dp)
             )
         },
-        headlineContent = { Text(entry.page.title) },
+        headlineContent = { Text(stringResource(entry.page.titleRes)) },
         supportingContent = {
             Text(
                 text = entry.summary,
@@ -558,13 +566,14 @@ private fun SettingsEntryRow(
 }
 
 /** 外观入口摘要：主题模式 + 配色来源。 */
+@Composable
 private fun appearanceSummary(state: SettingsUiState): String {
     val mode = when (state.themeMode) {
-        "light" -> "浅色"
-        "dark" -> "深色"
-        else -> "跟随系统"
+        "light" -> stringResource(R.string.settings_theme_mode_light)
+        "dark" -> stringResource(R.string.settings_theme_mode_dark)
+        else -> stringResource(R.string.app_language_follow_system)
     }
-    val color = if (state.enableDynamicColor) "动态取色"
-                else findPreset(state.colorPreset).name
-    return "$mode · $color"
+    val color = if (state.enableDynamicColor) stringResource(R.string.settings_dynamic_color_label)
+                else stringResource(findPreset(state.colorPreset).nameRes)
+    return stringResource(R.string.settings_appearance_summary, mode, color)
 }

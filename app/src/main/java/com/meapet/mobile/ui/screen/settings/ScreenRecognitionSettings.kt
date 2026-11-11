@@ -30,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,11 +47,13 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import rikka.shizuku.Shizuku
+import com.meapet.mobile.R
 import com.meapet.mobile.screen.InstalledApp
 import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
 import com.meapet.mobile.screen.visionBranchLocks
@@ -99,8 +102,10 @@ internal fun ScreenRecognitionMasterCard(
 
     TourHole(TourStep.SCREEN_MASTER) {
         SettingsSwitchRow(
-            label = "识屏总开关",
-            description = screenMasterNotice(state.screenRecEnabled, state.screenServiceState),
+            label = stringResource(R.string.settings_screen_master),
+            description = stringResource(
+                screenMasterNoticeRes(state.screenRecEnabled, state.screenServiceState)
+            ),
             checked = state.screenRecEnabled,
             darkTheme = darkTheme,
             onCheckedChange = { viewModel.updateScreenRecognitionEnabled(it) }
@@ -131,8 +136,7 @@ internal fun ScreenRecognitionMasterCard(
     if (!state.screenRecEnabled) {
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "总开关关着：下面三块（图像通道 / 周期看 / 黑名单）都已变灰，" +
-                "要点它们得先把这一格打开。",
+            text = stringResource(R.string.settings_screen_master_off_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -169,7 +173,7 @@ internal fun ScreenImageChannelCard(
 
     TourHole(TourStep.SCREEN_OCR) {
         CollapsibleSection(
-            title = "图像通道",
+            title = stringResource(R.string.settings_screen_section_channel),
             summary = imageChannelSummary(state),
             expanded = channelOpen || tourWants(TourStep.SCREEN_OCR),
             onToggle = { channelOpen = !channelOpen }
@@ -177,12 +181,12 @@ internal fun ScreenImageChannelCard(
             val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
             SettingsSwitchRow(
-                label = "启用图像通道",
+                label = stringResource(R.string.settings_screen_channel_enable),
                 description = when {
-                    !ocrApiSupported -> "需 Android 11 及以上"
-                    !ocrModelReady -> "需先从本地导入 OCR 模型"
-                    state.screenOcrEnabled -> "已开启：文字读空时截取屏幕像素，仅在本地识字、不上传"
-                    else -> "关闭中：只读窗口文字，绝不截屏"
+                    !ocrApiSupported -> stringResource(R.string.settings_screen_channel_need_api)
+                    !ocrModelReady -> stringResource(R.string.settings_screen_channel_need_model)
+                    state.screenOcrEnabled -> stringResource(R.string.settings_screen_channel_on)
+                    else -> stringResource(R.string.settings_screen_channel_off)
                 },
                 checked = state.screenOcrEnabled && ocrApiSupported && ocrModelReady,
                 darkTheme = darkTheme,
@@ -196,11 +200,11 @@ internal fun ScreenImageChannelCard(
             // 洞框在伞开关这一行：云端/本地两枝要伞拨开才存在，洞框不住不存在的节点
             TourHole(TourStep.SCREEN_CLOUD) {
                 SettingsSwitchRow(
-                    label = "启用识图",
+                    label = stringResource(R.string.settings_screen_vision_enable),
                     description = if (state.screenVisionEnabled)
-                        "已开启：可以看画面了。云端与本地二选一——云端把整屏画面发到你配置的 API，本地只在本机看"
+                        stringResource(R.string.settings_screen_vision_on_desc)
                     else
-                        "关闭中：只看窗口文字与本地 OCR，画面一律不看",
+                        stringResource(R.string.settings_screen_vision_off_desc),
                     checked = state.screenVisionEnabled,
                     darkTheme = darkTheme,
                     onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
@@ -217,22 +221,22 @@ internal fun ScreenImageChannelCard(
                 // 用户在这里动一下云端任一档，就顺带把本地那格自动关掉（互斥单选收拢旧状态）。
                 Column(modifier = Modifier.blockedWhen(cloudLocked)) {
                     CollapsibleSection(
-                        title = "云端识图",
+                        title = stringResource(R.string.settings_screen_cloud_section),
                         summary = cloudVisionSummary(state),
                         expanded = cloudOpen,
                         onToggle = { cloudOpen = !cloudOpen }
                     ) {
                         SettingsSwitchRow(
-                            label = "聊天模型支持识图",
-                            description = "由「检测识图能力」自动判定；开启时整屏直发主模型，下面的转发档不可用",
+                            label = stringResource(R.string.settings_screen_cloud_chat_model),
+                            description = stringResource(R.string.settings_screen_cloud_chat_model_desc),
                             checked = state.screenVisionChatModel,
                             darkTheme = darkTheme,
                             onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
                         )
                         Spacer(Modifier.height(8.dp))
                         SettingsSwitchRow(
-                            label = "独立识图模型转发",
-                            description = "由识图模型先描述画面、再交聊天模型；与上一档互斥",
+                            label = stringResource(R.string.settings_screen_cloud_two_model),
+                            description = stringResource(R.string.settings_screen_cloud_two_model_desc),
                             checked = state.screenVisionTwoModel,
                             darkTheme = darkTheme,
                             onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
@@ -242,8 +246,8 @@ internal fun ScreenImageChannelCard(
                         OutlinedTextField(
                             value = local.visionModel,
                             onValueChange = { local.visionModel = it },
-                            label = { Text("云端识图模型") },
-                            placeholder = { Text("如 qwen-vl-max；留空则不走两模型支") },
+                            label = { Text(stringResource(R.string.settings_screen_cloud_model_label)) },
+                            placeholder = { Text(stringResource(R.string.settings_screen_cloud_model_hint)) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
@@ -256,7 +260,8 @@ internal fun ScreenImageChannelCard(
                             enabled = !state.visionProbeRunning,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (state.visionProbeRunning) "检测中…" else "检测识图能力")
+                            Text(if (state.visionProbeRunning) stringResource(R.string.settings_screen_cloud_probing)
+                            else stringResource(R.string.settings_screen_cloud_probe))
                         }
                         state.visionProbeMessage?.let { msg ->
                             Text(
@@ -268,8 +273,10 @@ internal fun ScreenImageChannelCard(
                         }
                         if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
                             Text(
-                                text = "云端识图已连续失败 ${state.screenVisionFailCount} 次，已回退本地识屏。" +
-                                    "修改配置或重新检测可恢复。",
+                                text = stringResource(
+                                    R.string.settings_screen_cloud_fail_fmt,
+                                    state.screenVisionFailCount
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.padding(top = 6.dp)
@@ -279,7 +286,7 @@ internal fun ScreenImageChannelCard(
                 }
                 if (cloudLocked) {
                     Text(
-                        text = "已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。",
+                        text = stringResource(R.string.settings_screen_cloud_locked),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp)
@@ -290,7 +297,7 @@ internal fun ScreenImageChannelCard(
                 var localVisionOpen by rememberSaveable { mutableStateOf(true) }
                 Column(modifier = Modifier.blockedWhen(localLocked)) {
                     CollapsibleSection(
-                        title = "导入本地识图模型",
+                        title = stringResource(R.string.settings_screen_local_section),
                         summary = localVisionSummary(state),
                         expanded = localVisionOpen,
                         onToggle = { localVisionOpen = !localVisionOpen }
@@ -301,12 +308,12 @@ internal fun ScreenImageChannelCard(
                         // 这一格在你的树里没有，但我留着：它是"要不要在本机多花 10–30 秒看图"的
                         // 唯一 opt-in。导入了模型就自动看图，等于把成本与隐私决定权交给"装过模型"
                         SettingsSwitchRow(
-                            label = "启用本地识图",
+                            label = stringResource(R.string.settings_screen_local_enable),
                             description = when {
-                                !visionModelReady -> "需先从本地导入识图模型"
+                                !visionModelReady -> stringResource(R.string.settings_screen_local_need_model)
                                 state.screenLocalVisionEnabled ->
-                                    "已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）"
-                                else -> "关闭中：只读文字，不看画面"
+                                    stringResource(R.string.settings_screen_local_on)
+                                else -> stringResource(R.string.settings_screen_local_off)
                             },
                             checked = state.screenLocalVisionEnabled && visionModelReady,
                             darkTheme = darkTheme,
@@ -317,7 +324,7 @@ internal fun ScreenImageChannelCard(
                 }
                 if (localLocked) {
                     Text(
-                        text = "已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。",
+                        text = stringResource(R.string.settings_screen_local_locked),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp)
@@ -341,24 +348,24 @@ internal fun ScreenAutoTriggerCard(
     Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
         TourHole(TourStep.SCREEN_AUTO) {
             CollapsibleSection(
-                title = "周期看",
+                title = stringResource(R.string.settings_screen_section_auto),
                 summary = autoTriggerSummary(state),
                 expanded = autoOpen || tourWants,
                 onToggle = { autoOpen = !autoOpen }
             ) {
                 SettingsSwitchRow(
-                    label = "启用周期看",
+                    label = stringResource(R.string.settings_screen_auto_enable),
                     description = if (state.screenAutoTriggerEnabled)
-                        "已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）"
+                        stringResource(R.string.settings_screen_auto_on)
                     else
-                        "关闭中：只有你让它看的时候才看",
+                        stringResource(R.string.settings_screen_auto_off),
                     checked = state.screenAutoTriggerEnabled,
                     darkTheme = darkTheme,
                     onCheckedChange = { viewModel.updateScreenAutoTriggerEnabled(it) }
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。",
+                    stringResource(R.string.settings_screen_auto_rhythm),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
                 )
@@ -366,7 +373,7 @@ internal fun ScreenAutoTriggerCard(
                 val interval = state.screenRecIntervalSec.toFloat().coerceIn(SCREEN_REC_INTERVAL_RANGE)
                 var intervalDraft by remember(state.screenRecIntervalSec) { mutableStateOf(interval) }
                 Text(
-                    text = "间隔 x：约 ${intervalDraft.toInt()} 秒",
+                    text = stringResource(R.string.settings_screen_auto_interval_fmt, intervalDraft.toInt()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -382,7 +389,7 @@ internal fun ScreenAutoTriggerCard(
                 val jitter = state.screenRecJitterSec.toFloat().coerceIn(SCREEN_REC_JITTER_RANGE)
                 var jitterDraft by remember(state.screenRecJitterSec) { mutableStateOf(jitter) }
                 Text(
-                    text = "随机偏移 P：± ${jitterDraft.toInt()} 秒",
+                    text = stringResource(R.string.settings_screen_auto_jitter_fmt, jitterDraft.toInt()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -415,10 +422,14 @@ internal fun ScreenBlacklistCard(state: SettingsUiState, onOpenBlacklist: () -> 
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("黑名单", style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.settings_page_blacklist), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            text = if (state.screenRecBlacklist.isEmpty()) "未排除任何应用（默认可读）"
-                            else "已排除 ${state.screenRecBlacklist.size} 个应用（绝不读取）",
+                            text = if (state.screenRecBlacklist.isEmpty())
+                                stringResource(R.string.settings_screen_blacklist_empty)
+                            else stringResource(
+                                R.string.settings_screen_blacklist_count_fmt,
+                                state.screenRecBlacklist.size
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
                         )
@@ -468,19 +479,21 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             when (val st = state.smolVlmModelState) {
                 is SmolVlmModelState.Ready -> {
-                    Text("识图模型已导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_vision_model_ready), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "端侧看图模型就绪；画面只在本机推理、不上传",
+                        stringResource(R.string.settings_vision_model_ready_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { viewModel.deleteSmolVlmModel() }) { Text("删除模型") }
+                    OutlinedButton(onClick = { viewModel.deleteSmolVlmModel() }) {
+                        Text(stringResource(R.string.settings_delete_model))
+                    }
                 }
                 is SmolVlmModelState.Importing -> {
-                    Text("正在导入识图模型…", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_vision_model_importing), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "三件套约 262MB，解压需要一点时间",
+                        stringResource(R.string.settings_vision_model_importing_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -488,24 +501,24 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
                 is SmolVlmModelState.Error -> {
-                    Text("导入失败", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
                     Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                    ) { Text("重新导入") }
+                    ) { Text(stringResource(R.string.settings_import_again)) }
                 }
                 is SmolVlmModelState.NotImported -> {
-                    Text("识图模型未导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_vision_model_not_imported), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "端侧看图需 SmolVLM2-256M（视觉编码器/解码器/词嵌入/词表，约 262MB）。从本地 zip 导入，不下载。",
+                        stringResource(R.string.settings_vision_model_not_imported_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                    ) { Text("从本地导入") }
+                    ) { Text(stringResource(R.string.settings_import_local)) }
                 }
             }
         }
@@ -515,69 +528,93 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
 /**
  * 识屏总开关那一行的说明。**开启后的后果写在关闭态这一支**——告知要落在拨开关之前，
  * 不是拨完之后（用户 2026-10-30 裁：「文案已经承担了弹窗的功能，不应该强行分割」）。
+ * L3 资源化后这里只钉**分支映射**：哪一态给哪条资源，文案本体在三语 strings.xml。
  */
-internal fun screenMasterNotice(enabled: Boolean, service: ScreenRecognitionAccess.ServiceState): String =
+@StringRes
+internal fun screenMasterNoticeRes(enabled: Boolean, service: ScreenRecognitionAccess.ServiceState): Int =
     when {
-        !enabled ->
-            "关闭中：桌宠不读取任何屏幕内容；打开后，除黑名单里的应用外，前台应用默认可读"
+        !enabled -> R.string.settings_screen_master_off
         // 只有服务真在场，"可读"才是现值而不是许诺
-        service == ScreenRecognitionAccess.ServiceState.BOUND -> "已开启：除黑名单外默认可读"
-        service == ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
-            "已开启，但前台检测服务没绑上——现在一个字也读不到。系统里那一格是开着的，" +
-                "这一步不用再去设置，见下方「前台检测」"
-        else -> "已开启，但前台检测服务未启用——现在一个字也读不到，见下方「前台检测」"
+        service == ScreenRecognitionAccess.ServiceState.BOUND -> R.string.settings_screen_master_bound
+        service == ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND -> R.string.settings_screen_master_not_bound
+        else -> R.string.settings_screen_master_absent
     }
 
 /**
- * 系统里已启用、服务却没绑上时的指引。与 [accessibilityEnableNotice] 是两种病，
+ * 系统里已启用、服务却没绑上时的指引。与 [accessibilityEnableNoticeRes] 是两种病，
  * 不能拿同一句话糊：那道是「你还没开」，这句是「你开了，是系统绑不动」。
  *
  * 实测形态：`W ActivityManager: bindService exceeded max service connection number per
  * process, callerApp:system intent:{cmp=com.meapet.mobile/.screen.ScreenRecognitionService}`
  * ——system_server 自己的每进程服务连接数占满了，任何新服务都绑不上，与本包无关。
  */
-internal fun accessibilityBoundNotice(): String =
-    "系统里这一格已经打开，但服务没绑上：不是你的设置问题，是系统侧绑不动它——" +
-        "常见于开机久了服务连接数占满（这台机器上同时挂着不少无障碍与悬浮服务时尤其明显）。\n" +
-        "可行的两步：重启一次手机；或在系统无障碍列表里把「梅尔识屏」关掉再打开一次。" +
-        "仍不行就先关掉几个不用的无障碍服务，再回来开本服务。"
+@StringRes
+internal fun accessibilityBoundNoticeRes(): Int = R.string.settings_screen_service_bound_notice
 
 /**
  * 无障碍未授权时的指引，含 Android 13+「受限设置」那一步——非商店安装的包默认被这道闸挡住，
  * 不提它，照着走的人在系统无障碍页里根本找不到本服务（裁单 25：这一步要写在引导里）。
  */
-internal fun accessibilityEnableNotice(): String =
-    "识屏需要无障碍服务在场才能知道当前在哪个应用。去系统设置里启用「梅尔识屏 · 前台检测」。\n" +
-        "找不到这一项？不是从应用商店装的包（adb 装的、文件管理器点开装的都算）在 Android 13 及以上默认被「受限设置」挡住：" +
-        "先在无障碍页里允许本应用的受限设置（一般在右上角菜单里，或长按应用名），这个开关才会出现。"
+@StringRes
+internal fun accessibilityEnableNoticeRes(): Int = R.string.settings_screen_service_enable_notice
 
 // ── 折叠小节的现值摘要：收起时也要读得出"这一节现在是什么情形"，且只报现值不报许诺 ──
+// 选支是纯函数（单测钉住分支映射），组合期再 stringResource 解析成串。
 
 /** 图像通道：OCR 与识图两路各自的现值。 */
-internal fun imageChannelSummary(state: SettingsUiState): String =
-    (if (state.screenOcrEnabled) "OCR 已开" else "OCR 未开") + " · " +
-        (if (state.screenVisionEnabled) "识图已开" else "识图未开")
+internal fun imageChannelSummaryParts(state: SettingsUiState): Pair<Int, Int> =
+    (if (state.screenOcrEnabled) R.string.settings_screen_ocr_on else R.string.settings_screen_ocr_off) to
+        (if (state.screenVisionEnabled) R.string.settings_screen_vision_on else R.string.settings_screen_vision_off)
 
-/** 云端识图：走哪条支就说什么，「已选转发但没填模型」不冒充两模型支。 */
-internal fun cloudVisionSummary(state: SettingsUiState): String = when {
-    state.screenVisionChatModel -> "整屏直发聊天模型"
-    state.screenVisionTwoModel && state.screenVisionModel.isNotBlank() ->
-        "转发给 " + state.screenVisionModel
-    state.screenVisionTwoModel -> "已选转发，但还没填识图模型"
-    else -> "两条支都没选，暂不走云端"
+@Composable
+internal fun imageChannelSummary(state: SettingsUiState): String {
+    val (ocr, vision) = imageChannelSummaryParts(state)
+    return stringResource(R.string.settings_screen_summary_join_fmt, stringResource(ocr), stringResource(vision))
 }
 
+/** 云端识图：走哪条支就说什么，「已选转发但没填模型」不冒充两模型支。 */
+@StringRes
+internal fun cloudVisionSummaryRes(state: SettingsUiState): Int = when {
+    state.screenVisionChatModel -> R.string.settings_screen_cloud_direct
+    state.screenVisionTwoModel && state.screenVisionModel.isNotBlank() -> R.string.settings_screen_cloud_forward_fmt
+    state.screenVisionTwoModel -> R.string.settings_screen_cloud_forward_no_model
+    else -> R.string.settings_screen_cloud_none
+}
+
+@Composable
+internal fun cloudVisionSummary(state: SettingsUiState): String =
+    when (val res = cloudVisionSummaryRes(state)) {
+        R.string.settings_screen_cloud_forward_fmt -> stringResource(res, state.screenVisionModel)
+        else -> stringResource(res)
+    }
+
 /** 端侧识图：模型状态 + 那一路的开关。成本（10–30 秒）写在开关描述里，这里只报有没有。 */
-internal fun localVisionSummary(state: SettingsUiState): String {
+internal fun localVisionSummaryParts(state: SettingsUiState): Pair<Int, Int> {
     val ready = state.smolVlmModelState is SmolVlmModelState.Ready
-    return (if (ready) "模型已导入" else "模型未导入") + " · " +
-        if (ready && state.screenLocalVisionEnabled) "本机看图已开" else "本机看图未开"
+    return (if (ready) R.string.settings_screen_local_ready else R.string.settings_screen_local_not_ready) to
+        if (ready && state.screenLocalVisionEnabled) R.string.settings_screen_local_watch_on
+        else R.string.settings_screen_local_watch_off
+}
+
+@Composable
+internal fun localVisionSummary(state: SettingsUiState): String {
+    val (model, watching) = localVisionSummaryParts(state)
+    return stringResource(R.string.settings_screen_summary_join_fmt, stringResource(model), stringResource(watching))
 }
 
 /** 周期看：关着就只说关，开着把节奏一起报出来。 */
+@StringRes
+internal fun autoTriggerSummaryRes(state: SettingsUiState): Int =
+    if (state.screenAutoTriggerEnabled) R.string.settings_screen_auto_summary_fmt
+    else R.string.settings_screen_auto_summary_off
+
+@Composable
 internal fun autoTriggerSummary(state: SettingsUiState): String =
-    if (!state.screenAutoTriggerEnabled) "关闭中"
-    else "每 ${state.screenRecIntervalSec}±${state.screenRecJitterSec} 秒"
+    when (val res = autoTriggerSummaryRes(state)) {
+        R.string.settings_screen_auto_summary_fmt ->
+            stringResource(res, state.screenRecIntervalSec, state.screenRecJitterSec)
+        else -> stringResource(res)
+    }
 
 /**
  * 前台检测服务状态卡：三态读数 + 「去系统设置」跳转。
@@ -599,9 +636,12 @@ private fun ServiceStatusCard(
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
                 text = when (state) {
-                    ScreenRecognitionAccess.ServiceState.BOUND -> "前台检测：已启用"
-                    ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND -> "前台检测：已启用，但没连上"
-                    ScreenRecognitionAccess.ServiceState.ABSENT -> "前台检测：未启用"
+                    ScreenRecognitionAccess.ServiceState.BOUND ->
+                        stringResource(R.string.settings_screen_service_bound)
+                    ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
+                        stringResource(R.string.settings_screen_service_not_bound)
+                    ScreenRecognitionAccess.ServiceState.ABSENT ->
+                        stringResource(R.string.settings_screen_service_absent)
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
@@ -609,11 +649,11 @@ private fun ServiceStatusCard(
             Text(
                 text = when (state) {
                     ScreenRecognitionAccess.ServiceState.BOUND ->
-                        "无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）"
+                        stringResource(R.string.settings_screen_service_bound_desc)
                     ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
-                        accessibilityBoundNotice()
+                        stringResource(accessibilityBoundNoticeRes())
                     ScreenRecognitionAccess.ServiceState.ABSENT ->
-                        accessibilityEnableNotice()
+                        stringResource(accessibilityEnableNoticeRes())
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
@@ -622,7 +662,7 @@ private fun ServiceStatusCard(
             if (!enabled) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
-                    Text("去系统设置启用")
+                    Text(stringResource(R.string.settings_screen_open_system_settings))
                 }
             }
         }
@@ -679,10 +719,11 @@ private fun ShizukuStatusCard() {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
                 text = when (shizukuState) {
-                    ShizukuAuth.State.NOT_INSTALLED -> "Shizuku：未安装"
-                    ShizukuAuth.State.NOT_RUNNING -> "Shizuku：已安装，未激活"
-                    ShizukuAuth.State.NO_PERMISSION -> "Shizuku：已激活，未授权"
-                    ShizukuAuth.State.GRANTED -> "Shizuku：已授权（v${ShizukuAuth.version()}）"
+                    ShizukuAuth.State.NOT_INSTALLED -> stringResource(R.string.settings_shizuku_not_installed)
+                    ShizukuAuth.State.NOT_RUNNING -> stringResource(R.string.settings_shizuku_not_running)
+                    ShizukuAuth.State.NO_PERMISSION -> stringResource(R.string.settings_shizuku_no_permission)
+                    ShizukuAuth.State.GRANTED ->
+                        stringResource(R.string.settings_shizuku_granted_fmt, ShizukuAuth.version())
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
@@ -690,18 +731,14 @@ private fun ShizukuStatusCard() {
             Text(
                 text = when (shizukuState) {
                     ShizukuAuth.State.NOT_INSTALLED ->
-                        "想走 Shizuku 通道先安装 Shizuku（moe.shizuku.privileged.api）。" +
-                            "没装也不影响：识屏照旧走无障碍。"
+                        stringResource(R.string.settings_shizuku_not_installed_desc)
                     ShizukuAuth.State.NOT_RUNNING ->
-                        "在 Shizuku 应用里用「无线调试」或 root 激活服务端。激活前识屏照旧走无障碍。"
+                        stringResource(R.string.settings_shizuku_not_running_desc)
                     ShizukuAuth.State.NO_PERMISSION ->
-                        if (requestBlocked)
-                            "授权请求被拒过——再到这里点一次不会弹窗，须去 Shizuku 应用里手动允许本应用。"
-                        else
-                            "允许后本应用才能经 Shizuku 执行 shell 级操作。第一步只交付授权面；" +
-                                "自动拉起无障碍与替代通道的论证见推进文档，待拍板。"
+                        if (requestBlocked) stringResource(R.string.settings_shizuku_blocked_desc)
+                        else stringResource(R.string.settings_shizuku_no_permission_desc)
                     ShizukuAuth.State.GRANTED ->
-                        "授权已就位。本步只到「可以授权」为止——后续拿它做什么（自动启用无障碍/替代通道）待拍板。"
+                        stringResource(R.string.settings_shizuku_granted_desc)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
@@ -713,7 +750,7 @@ private fun ShizukuStatusCard() {
                     onClick = { requestBlocked = !ShizukuAuth.requestPermission() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("请求授权")
+                    Text(stringResource(R.string.settings_shizuku_request))
                 }
             }
         }
@@ -742,21 +779,21 @@ private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             when (val st = state.ppOcrModelState) {
                 is PpOcrModelState.Ready -> {
-                    Text("OCR 模型已导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_ocr_model_ready), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "端侧识字模型就绪；截图仅在本地识别、不上传",
+                        stringResource(R.string.settings_ocr_model_ready_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { viewModel.deletePpOcrModel() }) {
-                        Text("删除模型")
+                        Text(stringResource(R.string.settings_delete_model))
                     }
                 }
                 is PpOcrModelState.Importing -> {
-                    Text("正在导入 OCR 模型…", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_ocr_model_importing), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "正在解压资源包，请稍候",
+                        stringResource(R.string.settings_ocr_model_importing_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -764,7 +801,7 @@ private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
                 is PpOcrModelState.Error -> {
-                    Text("导入失败", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         st.message,
                         style = MaterialTheme.typography.bodySmall,
@@ -773,19 +810,19 @@ private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                    ) { Text("重新导入") }
+                    ) { Text(stringResource(R.string.settings_import_again)) }
                 }
                 is PpOcrModelState.NotImported -> {
-                    Text("OCR 模型未导入", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_ocr_model_not_imported), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "端侧识字需 PP-OCRv4 模型（检测+识别+字典，约 15MB）。从本地 zip 导入，不下载、不打进应用。",
+                        stringResource(R.string.settings_ocr_model_not_imported_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                    ) { Text("从本地导入") }
+                    ) { Text(stringResource(R.string.settings_import_local)) }
                 }
             }
         }
@@ -823,8 +860,7 @@ internal fun ScreenBlacklistPage(
     }
 
     Text(
-        text = "下面是可读取的应用：把开关关掉＝排除进黑名单（桌宠对它绝不读取）。" +
-            "已排除的应用列在上方「已排除」一节，可随时移除。",
+        text = stringResource(R.string.settings_blacklist_intro),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
         modifier = Modifier.padding(vertical = 8.dp)
@@ -842,7 +878,7 @@ internal fun ScreenBlacklistPage(
     when {
         // 还没枚举完：转圈占位
         !loaded -> Text(
-            text = "加载中…",
+            text = stringResource(R.string.settings_blacklist_loading),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 8.dp)
@@ -889,24 +925,23 @@ private fun BlacklistEmptyState(onRetry: () -> Unit, onOpenAppSettings: () -> Un
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                text = "没取到可启动应用列表",
+                text = stringResource(R.string.settings_blacklist_empty_title),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "部分系统（如 MIUI）需先给本应用授予「查看应用列表」权限，才能读到已安装的应用。" +
-                    "去应用信息页 → 权限管理 开启后，回来点「重新加载」。",
+                text = stringResource(R.string.settings_blacklist_empty_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
                 modifier = Modifier.padding(top = 4.dp)
             )
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
-                Text("去应用权限设置")
+                Text(stringResource(R.string.settings_blacklist_open_permissions))
             }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-                Text("重新加载")
+                Text(stringResource(R.string.settings_blacklist_reload))
             }
         }
     }
@@ -919,7 +954,7 @@ private fun ExcludedSection(
     labelOf: (String) -> String,
     onRemove: (packageName: String, label: String) -> Unit
 ) {
-    SectionTitle("已排除（${blacklist.size}）")
+    SectionTitle(stringResource(R.string.settings_blacklist_excluded_fmt, blacklist.size))
     Column(Modifier.fillMaxWidth()) {
         blacklist.sorted().forEach { pkg ->
             val label = labelOf(pkg)
@@ -943,7 +978,7 @@ private fun ExcludedSection(
                     )
                 }
                 TextButton(onClick = { onRemove(pkg, label) }) {
-                    Text("移除")
+                    Text(stringResource(R.string.settings_remove))
                 }
             }
         }

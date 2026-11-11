@@ -43,8 +43,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import com.meapet.mobile.region.DivisionNode
 import com.meapet.mobile.region.DivisionTable
 import com.meapet.mobile.region.DivisionTableData
@@ -87,12 +89,15 @@ internal fun LocationSection(
     val table = remember { DivisionTable.load(context) }
     val regionCode = state.regionCode
 
-    SectionTitle("地区")
+    SectionTitle(stringResource(R.string.settings_location_section))
     Text(
         if (regionCode.isBlank()) {
-            "未设置——地点与天气组件会显示占位"
+            stringResource(R.string.settings_location_unset)
         } else {
-            "当前：" + (table.pathOf(regionCode)?.joinToString(" ") ?: regionCode)
+            stringResource(
+                R.string.settings_location_current_fmt,
+                table.pathOf(regionCode)?.joinToString(" ") ?: regionCode
+            )
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -128,7 +133,7 @@ private fun DivisionCascadePicker(
 
     Column(Modifier.fillMaxWidth()) {
         DropdownRow(
-            label = "省份",
+            label = stringResource(R.string.settings_location_province),
             value = province,
             options = provinces,
             onSelect = { _, node ->
@@ -136,27 +141,31 @@ private fun DivisionCascadePicker(
             }
         )
         if (cities.isNotEmpty()) DropdownRow(
-            label = "城市",
+            label = stringResource(R.string.settings_location_city),
             value = city,
             options = cities,
             onSelect = { _, node -> city = node; district = null; street = null }
         )
         if (districts.isNotEmpty()) DropdownRow(
-            label = "区县",
+            label = stringResource(R.string.settings_location_district),
             value = district,
             options = districts,
             onSelect = { _, node -> district = node; street = null; node?.code?.let(onPick) }
         )
-        if (streets.isNotEmpty()) DropdownRow(
-            label = "街道/乡镇（可选）",
-            value = street,
-            options = List(streets.size + 1) { null as DivisionNode? },
-            optionLabel = { _, node -> node?.name ?: "不选（按区县查询）" },
-            onSelect = { _, node ->
-                street = node
-                if (node == null) district?.code?.let(onPick) else onPick(node.code)
-            }
-        )
+        if (streets.isNotEmpty()) {
+            // optionLabel 是普通 lambda（非 composable），串要先在组合期取好
+            val streetNoneLabel = stringResource(R.string.settings_location_street_none)
+            DropdownRow(
+                label = stringResource(R.string.settings_location_street),
+                value = street,
+                options = List(streets.size + 1) { null as DivisionNode? },
+                optionLabel = { _, node -> node?.name ?: streetNoneLabel },
+                onSelect = { _, node ->
+                    street = node
+                    if (node == null) district?.code?.let(onPick) else onPick(node.code)
+                }
+            )
+        }
     }
 }
 
@@ -223,7 +232,7 @@ private fun DropdownRow(
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
-            placeholder = { Text("未选择") },
+            placeholder = { Text(stringResource(R.string.settings_location_unselected)) },
             trailingIcon = {
                 Icon(
                     imageVector = if (expanded) Icons.Filled.KeyboardArrowUp
@@ -293,7 +302,7 @@ private fun AutoLocateCard(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) scope.launch(Dispatchers.Main) { locateFlow(context, table) { msg, code -> message = msg; if (code != null) onPick(code) } }
-        else message = "未授权定位，请手选地区"
+        else message = context.getString(R.string.settings_location_denied)
     }
 
     Column {
@@ -312,11 +321,11 @@ private fun AutoLocateCard(
                     }
                 }
             ) {
-                Text(if (busy) "定位中…" else "自动定位")
+                Text(if (busy) stringResource(R.string.settings_location_locating) else stringResource(R.string.settings_location_auto))
             }
             Spacer(Modifier.width(12.dp))
             Text(
-                message.ifBlank { "由系统定位反解成行政区，失败请手选" },
+                message.ifBlank { stringResource(R.string.settings_location_auto_hint) },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
@@ -335,14 +344,14 @@ private suspend fun locateFlow(
     val provider = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
         .firstOrNull { androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED && runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
     if (provider == null) {
-        result("系统定位服务没开", null); return
+        result(context.getString(R.string.settings_location_no_provider), null); return
     }
     val granted = ContextCompat.checkSelfPermission(
         context, Manifest.permission.ACCESS_COARSE_LOCATION
     ) == PackageManager.PERMISSION_GRANTED
-    if (!granted) { result("未授权定位", null); return }
+    if (!granted) { result(context.getString(R.string.settings_location_no_permission), null); return }
     val loc = withContext(Dispatchers.IO) { runCatching { lm.getLastKnownLocation(provider) }.getOrNull() }
-    if (loc == null) { result("暂无缓存位置，走到户外再试或手选", null); return }
+    if (loc == null) { result(context.getString(R.string.settings_location_no_cache), null); return }
 
     val addresses = withContext(Dispatchers.IO) {
         runCatching {
@@ -360,9 +369,10 @@ private suspend fun locateFlow(
     }
     val match = addresses?.let { matchDivision(table, it) }
     if (match == null) {
-        result("反解 ${loc.latitude}, ${loc.longitude} 未对上四级行政区，请手选", null)
+        result(context.getString(R.string.settings_location_unmatched_fmt, loc.latitude, loc.longitude), null)
     } else {
-        result("已定位：$match", match.code)
+        // 原实现此处是 $match（data class 会整串 toString 出来），显示意图显然是名称
+        result(context.getString(R.string.settings_location_done_fmt, match.name), match.code)
     }
 }
 

@@ -17,8 +17,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.meapet.mobile.R
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 import com.meapet.mobile.settings.SettingsKeys
@@ -67,7 +69,8 @@ internal fun SystemPromptSection(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = if (confirmReset) "确认恢复？" else "恢复默认",
+                text = if (confirmReset) stringResource(R.string.settings_prompt_reset_confirm)
+                       else stringResource(R.string.settings_reset_default),
                 color = if (confirmReset) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.primary
             )
@@ -92,18 +95,18 @@ internal fun MemorySection(
     local: SettingsLocalState,
     darkTheme: Boolean
 ) {
-    SectionTitle("记忆系统")
+    SectionTitle(stringResource(R.string.settings_section_memory))
 
     SettingsSwitchRow(
-        label = "启用记忆",
-        description = "保留对话中提取的重要信息",
+        label = stringResource(R.string.settings_memory_enable),
+        description = stringResource(R.string.settings_memory_enable_desc),
         checked = state.enableMemory,
         darkTheme = darkTheme,
         onCheckedChange = { viewModel.updateEnableMemory(it) }
     )
     SettingsSwitchRow(
-        label = "自动摘要",
-        description = "定期总结对话为长期记忆",
+        label = stringResource(R.string.settings_memory_auto_summary),
+        description = stringResource(R.string.settings_memory_auto_summary_desc),
         checked = state.enableAutoSummary,
         darkTheme = darkTheme,
         onCheckedChange = { viewModel.updateEnableAutoSummary(it) }
@@ -112,7 +115,9 @@ internal fun MemorySection(
     Spacer(Modifier.height(8.dp))
 
     Text(
-        text = "摘要轮次: 每 ${local.summaryInterval.toInt()} 轮对话总结一次",
+        text = stringResource(
+            R.string.settings_memory_interval_fmt, local.summaryInterval.toInt()
+        ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
             alpha = if (state.enableAutoSummary) 1f else 0.5f

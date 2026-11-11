@@ -16,8 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.meapet.mobile.R
 import com.meapet.mobile.content.HitokotoClient
 import com.meapet.mobile.content.TavilyClient
 import com.meapet.mobile.settings.parseClickPoetryKeywords
@@ -42,10 +44,10 @@ internal fun ClickPoetrySection(
 ) {
     var showPrivacyDialog by remember { mutableStateOf(false) }
 
-    SectionTitle("古诗词")
+    SectionTitle(stringResource(R.string.settings_poetry_section))
 
     SettingsSwitchRow(
-        label = "单击悬浮桌宠取一句诗",
+        label = stringResource(R.string.settings_poetry_enable),
         checked = state.clickPoetryEnabled,
         darkTheme = darkTheme,
         onCheckedChange = { enabled ->
@@ -59,12 +61,8 @@ internal fun ClickPoetrySection(
 
     if (showPrivacyDialog) {
         InfoNoticeDialog(
-            title = "点击取诗已启用",
-            text = "轻触悬浮桌宠会向第三方服务发起一次随机取诗请求：\n" +
-                "· 会离开这台机器的内容：你的任何文字都不发送（该源不接受关键词，" +
-                "仅你的网络地址对请求可见）；\n" +
-                "· 请求地址：${HitokotoClient.URL}；\n" +
-                "· 失败回退：超时或取不到时不显示诗句，只在本地日志留一行记录。"
+            title = stringResource(R.string.settings_poetry_dialog_title),
+            text = stringResource(R.string.settings_poetry_dialog_body, HitokotoClient.URL)
         ) { showPrivacyDialog = false }
     }
 }
@@ -78,10 +76,10 @@ internal fun ClickPoetrySearchSection(
 ) {
     var showSearchPrivacyDialog by remember { mutableStateOf(false) }
 
-    SectionTitle("任意关键词")
+    SectionTitle(stringResource(R.string.settings_poetry_search_section))
 
     SettingsSwitchRow(
-        label = "检索线（按关键词检索网页）",
+        label = stringResource(R.string.settings_poetry_search_enable),
         checked = state.clickPoetrySearchEnabled,
         darkTheme = darkTheme,
         onCheckedChange = { enabled ->
@@ -99,13 +97,16 @@ internal fun ClickPoetrySearchSection(
     OutlinedTextField(
         value = keywordsText,
         onValueChange = { keywordsText = it },
-        label = { Text("检索关键词（逗号分隔）") },
+        label = { Text(stringResource(R.string.settings_poetry_search_keywords_label)) },
         supportingText = {
             val parsed = parseClickPoetryKeywords(keywordsText)
             Text(
-                if (parsed.isEmpty()) "关键词为空时这一路不参与——点了不会有检索发生"
-                else "生效 ${parsed.size} 个，每次点击随机抽一个：${parsed.take(4).joinToString("、")}" +
-                    if (parsed.size > 4) "…" else "",
+                if (parsed.isEmpty()) stringResource(R.string.settings_poetry_search_keywords_empty)
+                else stringResource(
+                    R.string.settings_poetry_search_keywords_fmt,
+                    parsed.size,
+                    parsed.take(4).joinToString("、")
+                ) + if (parsed.size > 4) "…" else "",
                 style = MaterialTheme.typography.bodySmall
             )
         },
@@ -120,15 +121,8 @@ internal fun ClickPoetrySearchSection(
 
     if (showSearchPrivacyDialog) {
         InfoNoticeDialog(
-            title = "检索线已启用",
-            text = "这一路会做两件事：\n" +
-                "· 每次点击从「检索关键词」表里随机抽一个词，作为检索请求发到第三方网页检索服务" +
-                "（不含你的其他文字与屏幕内容），请求地址：${TavilyClient.URL}；\n" +
-                "· 检索回来的第三方网页正文片段（已繁→简归一、单条截断）会发给你配置的 API 地址，" +
-                "让对话模型总结成不超过 60 字的一句再进气泡与语音——这些文字是第三方内容，" +
-                "只影响气泡与语音里说什么；\n" +
-                "· 失败回退：连不上/超时/检索没有可用文本/模型总结失败时，" +
-                "这一发交还分区语音并给出报错提示，不会静默念检索原文或别的。"
+            title = stringResource(R.string.settings_poetry_search_dialog_title),
+            text = stringResource(R.string.settings_poetry_search_dialog_body, TavilyClient.URL)
         ) { showSearchPrivacyDialog = false }
     }
 }
@@ -158,7 +152,7 @@ internal fun InfoNoticeDialog(
                 Text(text, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    "点击任意位置关闭",
+                    stringResource(R.string.settings_dialog_tap_to_close),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

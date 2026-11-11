@@ -31,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,7 @@ private const val WEAK_PASSWORD_CHARS = 8
 @Composable
 internal fun DataSection(viewModel: BackupViewModel) {
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
 
     var exportPwd by remember { mutableStateOf("") }
     var exportPwdAgain by remember { mutableStateOf("") }
@@ -82,12 +85,13 @@ internal fun DataSection(viewModel: BackupViewModel) {
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument()
     ) { uri ->
-        if (uri != null) viewModel.runExport(uri, exportPwd) else viewModel.report("已取消，没有写出任何文件")
+        if (uri != null) viewModel.runExport(uri, exportPwd)
+        else viewModel.report(context.getString(R.string.settings_data_cancelled_export))
     }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri == null) viewModel.report("已取消，没有选择导出包")
+        if (uri == null) viewModel.report(context.getString(R.string.settings_data_cancelled_import))
         else viewModel.inspectPackage(uri, importPwd)
     }
 
@@ -97,13 +101,13 @@ internal fun DataSection(viewModel: BackupViewModel) {
 
     // ── 导出 ────────────────────────────────────────
     CollapsibleSection(
-        title = "导出",
+        title = stringResource(R.string.settings_data_export),
         summary = exportSummary(state),
         expanded = exportExpanded,
         onToggle = { exportExpanded = !exportExpanded }
     ) {
         Text(
-            "勾出来的内容写进一个 AES-256 加密的 zip，交给你在系统面板里选的位置；全程不经过网络。",
+            stringResource(R.string.settings_data_export_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -111,8 +115,9 @@ internal fun DataSection(viewModel: BackupViewModel) {
         Column(Modifier.fillMaxWidth()) {
             BackupCategory.values().forEach { category ->
                 CategoryRow(
-                    label = category.label(),
-                    detail = if (category in state.available) "有内容" else "本机这一类还没有东西",
+                    label = stringResource(category.labelRes()),
+                    detail = if (category in state.available) stringResource(R.string.settings_data_has_content)
+                    else stringResource(R.string.settings_data_no_content),
                     checked = category in state.exportSelection,
                     enabled = !state.busy,
                     onCheckedChange = { on -> viewModel.toggleExport(category, on) }
@@ -122,15 +127,16 @@ internal fun DataSection(viewModel: BackupViewModel) {
         OutlinedTextField(
             value = exportPwd,
             onValueChange = { exportPwd = it },
-            label = { Text("导出口令") },
+            label = { Text(stringResource(R.string.settings_data_pwd_label)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             supportingText = {
                 Text(
                     when {
-                        exportPwd.isEmpty() -> "口令是你唯一的密钥，忘了没有任何找回途径"
-                        exportPwd.length < WEAK_PASSWORD_CHARS -> "少于 $WEAK_PASSWORD_CHARS 位更容易被反复尝试（不拦你）"
-                        else -> "长度 ${exportPwd.length} 位"
+                        exportPwd.isEmpty() -> stringResource(R.string.settings_data_pwd_empty)
+                        exportPwd.length < WEAK_PASSWORD_CHARS ->
+                            stringResource(R.string.settings_data_pwd_weak_fmt, WEAK_PASSWORD_CHARS)
+                        else -> stringResource(R.string.settings_data_pwd_length_fmt, exportPwd.length)
                     },
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -140,13 +146,13 @@ internal fun DataSection(viewModel: BackupViewModel) {
         OutlinedTextField(
             value = exportPwdAgain,
             onValueChange = { exportPwdAgain = it },
-            label = { Text("再输一次口令") },
+            label = { Text(stringResource(R.string.settings_data_pwd_again_label)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             isError = exportPwdAgain.isNotEmpty() && exportPwdAgain != exportPwd,
             supportingText = {
                 if (exportPwdAgain.isNotEmpty() && exportPwdAgain != exportPwd) {
-                    Text("两次不一致，这样写出来的包会打不开", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_data_pwd_mismatch), style = MaterialTheme.typography.bodySmall)
                 }
             },
             modifier = Modifier.fillMaxWidth()
@@ -156,11 +162,11 @@ internal fun DataSection(viewModel: BackupViewModel) {
             onClick = {
                 when {
                     exportPwd.isEmpty() ->
-                        viewModel.report("先设一个口令——没口令的包等于没保护")
+                        viewModel.report(context.getString(R.string.settings_data_need_pwd))
                     exportPwd != exportPwdAgain ->
-                        viewModel.report("两次输入的口令不一致，先核对一下")
+                        viewModel.report(context.getString(R.string.settings_data_pwd_mismatch_report))
                     state.exportSelection.isEmpty() ->
-                        viewModel.report("一个类别都没勾，包里不会有任何东西")
+                        viewModel.report(context.getString(R.string.settings_data_no_selection))
                     !state.backupNoticeAcked -> {
                         viewModel.acknowledgeBackupNotice()
                         exportAfterNotice = true
@@ -173,13 +179,16 @@ internal fun DataSection(viewModel: BackupViewModel) {
                 .fillMaxWidth()
                 .padding(top = 8.dp)
         ) {
-            Text(if (state.busy) "正在处理…" else "选择保存位置并写出")
+            Text(
+                if (state.busy) stringResource(R.string.settings_data_busy)
+                else stringResource(R.string.settings_data_export_button)
+            )
         }
     }
 
     // ── 导入 ────────────────────────────────────────
     CollapsibleSection(
-        title = "导入",
+        title = stringResource(R.string.settings_data_import),
         summary = importSummary(state),
         expanded = importExpanded,
         onToggle = { importExpanded = !importExpanded }
@@ -187,11 +196,11 @@ internal fun DataSection(viewModel: BackupViewModel) {
         OutlinedTextField(
             value = importPwd,
             onValueChange = { importPwd = it },
-            label = { Text("导出包口令") },
+            label = { Text(stringResource(R.string.settings_data_import_pwd_label)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             supportingText = {
-                Text("先填口令再选包：口令不对的包在解析阶段就会被拒，不碰现有数据", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.settings_data_import_pwd_hint), style = MaterialTheme.typography.bodySmall)
             },
             modifier = Modifier.fillMaxWidth()
         )
@@ -208,20 +217,26 @@ internal fun DataSection(viewModel: BackupViewModel) {
                 .fillMaxWidth()
                 .padding(top = 8.dp)
         ) {
-            Text(if (state.stagedName == null) "选择导出包并校验" else "换一个导出包")
+            Text(
+                if (state.stagedName == null) stringResource(R.string.settings_data_import_pick)
+                else stringResource(R.string.settings_data_import_pick_again)
+            )
         }
 
         if (state.stagedName != null) {
             Text(
-                "导出时间：" + (state.stagedCreatedAt ?: "包内未记录"),
+                stringResource(
+                    R.string.settings_data_exported_at_fmt,
+                    state.stagedCreatedAt ?: stringResource(R.string.settings_data_exported_at_missing)
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp)
             )
             state.stagedRows.forEach { row ->
                 CategoryRow(
-                    label = row.category.label(),
-                    detail = "包内 ${formatBytes(row.bytes)}",
+                    label = stringResource(row.category.labelRes()),
+                    detail = stringResource(R.string.settings_data_pkg_size_fmt, formatBytes(row.bytes)),
                     checked = row.category in state.importSelection,
                     enabled = !state.busy,
                     onCheckedChange = { on -> viewModel.toggleImport(row.category, on) }
@@ -234,7 +249,7 @@ internal fun DataSection(viewModel: BackupViewModel) {
                     .fillMaxWidth()
                     .padding(top = 8.dp)
             ) {
-                Text("导入勾选的 ${state.importSelection.size} 类（覆盖当前）")
+                Text(stringResource(R.string.settings_data_import_button_fmt, state.importSelection.size))
             }
             OutlinedButton(
                 enabled = !state.busy,
@@ -243,7 +258,7 @@ internal fun DataSection(viewModel: BackupViewModel) {
                     .fillMaxWidth()
                     .padding(top = 4.dp)
             ) {
-                Text("放弃这个包")
+                Text(stringResource(R.string.settings_data_discard_pkg))
             }
         }
     }
@@ -263,16 +278,8 @@ internal fun DataSection(viewModel: BackupViewModel) {
 
     if (showContentNotice) {
         InfoNoticeDialog(
-            title = "导出包里有什么",
-            text = "· 进包的：你勾选的类别。设置类只带 ${SettingsWhitelist.KEY_COUNT} 项偏好" +
-                "（API 地址、模型名、温度、主题、语音开关等）；\n" +
-                "· 不进包的：API Key、各类隐私授权与同意标记、开发者选项——" +
-                "换机后 Key 要重新填一次，这是有意的；\n" +
-                "· 对话与记忆按当时磁盘上的原文入包，不做任何格式转换；" +
-                "壁纸按当前生效的那张原图入包，保留原文件名；\n" +
-                "· 保护方式是 AES-256，口令就是你唯一的密钥：这个应用不提供任何找回途径，" +
-                "口令写错或忘记，包就永久打不开；\n" +
-                "· 文件写到你选的位置，全程不经过网络。"
+            title = stringResource(R.string.settings_data_what_inside_title),
+            text = stringResource(R.string.settings_data_what_inside_body, SettingsWhitelist.KEY_COUNT)
         ) {
             showContentNotice = false
             if (exportAfterNotice) {
@@ -283,17 +290,17 @@ internal fun DataSection(viewModel: BackupViewModel) {
     }
 
     if (showImportConfirm) {
+        // filter/map 都是 inline，stringResource 可以在 map 的 lambda 里取
         val names = BackupCategory.values()
             .filter { it in state.importSelection }
-            .joinToString("、") { it.label() }
+            .map { stringResource(it.labelRes()) }
+            .joinToString("、")
         AlertDialog(
             onDismissRequest = { showImportConfirm = false },
-            title = { Text("确认导入并覆盖") },
+            title = { Text(stringResource(R.string.settings_data_confirm_overwrite_title)) },
             text = {
                 Text(
-                    "接下来会用包里的内容覆盖这台机器上的：$names。\n" +
-                        "过程任一步失败会尝试整体回滚，但回滚不保证一定成功；" +
-                        "如果现在的对话与记忆很重要，建议先做一次导出再导入。"
+                    stringResource(R.string.settings_data_confirm_overwrite_body, names)
                 )
             },
             confirmButton = {
@@ -301,35 +308,39 @@ internal fun DataSection(viewModel: BackupViewModel) {
                     showImportConfirm = false
                     viewModel.runImport(importPwd)
                 }) {
-                    Text("确认覆盖导入")
+                    Text(stringResource(R.string.settings_data_confirm_overwrite_ok))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showImportConfirm = false }) {
-                    Text("先不导入")
+                    Text(stringResource(R.string.settings_data_confirm_overwrite_cancel))
                 }
             }
         )
     }
 }
 
+@Composable
 private fun exportSummary(state: BackupUiState): String {
     val selected = state.exportSelection.size
     val withContent = state.exportSelection.count { it in state.available }
-    return if (selected == 0) "没勾任何类别" else "已勾 $selected 类，其中有内容 $withContent 类"
+    return if (selected == 0) stringResource(R.string.settings_data_summary_none)
+    else stringResource(R.string.settings_data_summary_selected_fmt, selected, withContent)
 }
 
+@Composable
 private fun importSummary(state: BackupUiState): String = state.stagedName
-    ?.let { "已解析 $it（${state.stagedRows.size} 类）" }
-    ?: "未选择导出包"
+    ?.let { stringResource(R.string.settings_data_summary_parsed_fmt, it, state.stagedRows.size) }
+    ?: stringResource(R.string.settings_data_summary_no_pkg)
 
-private fun BackupCategory.label(): String = when (this) {
-    BackupCategory.SETTINGS -> "设置"
-    BackupCategory.MEMORY -> "记忆"
-    BackupCategory.CHAT -> "对话"
-    BackupCategory.WALLPAPER -> "壁纸"
-    BackupCategory.PET_FORM -> "形象"
-    BackupCategory.AVATAR -> "头像"
+/** 类别显示名走资源：备份 VM 的回执串在发消息侧用 labelName() 解析默认档。 */
+private fun BackupCategory.labelRes(): Int = when (this) {
+    BackupCategory.SETTINGS -> R.string.backup_cat_settings
+    BackupCategory.MEMORY -> R.string.backup_cat_memory
+    BackupCategory.CHAT -> R.string.backup_cat_chat
+    BackupCategory.WALLPAPER -> R.string.backup_cat_wallpaper
+    BackupCategory.PET_FORM -> R.string.backup_cat_pet_form
+    BackupCategory.AVATAR -> R.string.backup_cat_avatar
 }
 
 /** 可展开栏的标题行：标题 + 当前状态摘要 + 展开箭头（收起时也读得懂这一节现在是什么情形）。 */
@@ -364,7 +375,8 @@ internal fun CollapsibleSection(
             }
             Icon(
                 painter = painterResource(R.drawable.ic_chevron_right),
-                contentDescription = if (expanded) "收起$title" else "展开$title",
+                contentDescription = if (expanded) stringResource(R.string.settings_data_cd_collapse_fmt, title)
+                else stringResource(R.string.settings_data_cd_expand_fmt, title),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
                 modifier = Modifier
                     .size(20.dp)

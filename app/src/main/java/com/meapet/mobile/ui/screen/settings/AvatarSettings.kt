@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.TransformOrigin
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.meapet.mobile.R
 import com.meapet.mobile.avatar.AvatarCrop
 import com.meapet.mobile.avatar.AvatarSpec
 import com.meapet.mobile.ui.component.rememberAvatarBitmap
@@ -80,21 +82,21 @@ internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel)
     val spec = AvatarSpec.decode(state.avatar)
     val isImage = spec is AvatarSpec.Image
 
-    SectionTitle("助手头像")
+    SectionTitle(stringResource(R.string.settings_nav_avatar))
     Row(verticalAlignment = Alignment.CenterVertically) {
         AvatarPreview(spec = spec, size = 56.dp)
         Spacer(modifier = Modifier.size(16.dp))
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = !isImage, onClick = { viewModel.useTextAvatar() })
-                Text("文本", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.settings_avatar_text), style = MaterialTheme.typography.bodyMedium)
                 Spacer(modifier = Modifier.size(8.dp))
                 RadioButton(
                     selected = isImage,
                     // 选「图片」必须先有一张图：没有图就没有可裁的东西，直接开选图器
                     onClick = { pickImage.launch(arrayOf("image/*")) }
                 )
-                Text("图片", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.settings_avatar_image), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -102,19 +104,19 @@ internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel)
     Spacer(modifier = Modifier.height(8.dp))
     if (isImage) {
         OutlinedButton(onClick = { pickImage.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
-            Text("换一张图")
+            Text(stringResource(R.string.settings_avatar_change_image))
         }
     } else {
         val letter = (spec as? AvatarSpec.Letter)?.text.orEmpty()
         TextField(
             value = letter,
             onValueChange = { viewModel.updateAvatarLetter(it) },
-            label = { Text("头像文字（只留 1 个字）") },
+            label = { Text(stringResource(R.string.settings_avatar_letter_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            text = "留空就是出厂的 M。汉字、字母、emoji 都各算一个字。",
+            text = stringResource(R.string.settings_avatar_letter_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp)
@@ -155,7 +157,7 @@ private fun AvatarPreview(spec: AvatarSpec, size: Dp) {
         if (image != null) {
             Image(
                 bitmap = image,
-                contentDescription = "头像预览",
+                contentDescription = stringResource(R.string.settings_avatar_cd_preview),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -198,7 +200,7 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
 
     AlertDialog(
         onDismissRequest = { viewModel.cancelAvatarCrop() },
-        title = { Text("裁成正方形") },
+        title = { Text(stringResource(R.string.settings_avatar_crop_title)) },
         text = {
             BoxWithConstraints(
                 modifier = Modifier
@@ -290,10 +292,10 @@ private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel) {
                         AvatarCrop.squareInSource(t, source.width, source.height, viewportPx.roundToInt())
                     )
                 }
-            ) { Text("使用这张") }
+            ) { Text(stringResource(R.string.settings_avatar_crop_use)) }
         },
         dismissButton = {
-            TextButton(onClick = { viewModel.cancelAvatarCrop() }) { Text("取消") }
+            TextButton(onClick = { viewModel.cancelAvatarCrop() }) { Text(stringResource(R.string.common_cancel)) }
         },
     )
 }

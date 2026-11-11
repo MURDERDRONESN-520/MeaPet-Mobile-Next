@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
+import com.meapet.mobile.R
 import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.ui.onboarding.tourHole
@@ -57,10 +59,10 @@ internal fun ApiConfigSection(
     viewModel: SettingsViewModel,
     local: SettingsLocalState
 ) {
-    SectionTitle("API 配置")
+    SectionTitle(stringResource(R.string.settings_section_api))
 
     Text(
-        "需要一个 OpenAI 兼容的 API 端点",
+        stringResource(R.string.settings_api_requires_openai),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
         modifier = Modifier.padding(bottom = 8.dp)
@@ -86,7 +88,8 @@ internal fun ApiConfigSection(
                 modifier = Modifier.width(56.dp)
             ) {
                 Text(
-                    text = if (local.apiKeyVisible) "隐藏" else "显示",
+                    text = if (local.apiKeyVisible) stringResource(R.string.settings_api_hide)
+                           else stringResource(R.string.settings_api_show),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -100,7 +103,7 @@ internal fun ApiConfigSection(
     OutlinedTextField(
         value = local.apiUrl,
         onValueChange = { local.apiUrl = it },
-        label = { Text("API 地址") },
+        label = { Text(stringResource(R.string.settings_api_url_label)) },
         modifier = Modifier
             .fillMaxWidth()
             .tourHole(TourStep.PROVIDER_URL)
@@ -118,12 +121,12 @@ internal fun ModelParamsSection(
     local: SettingsLocalState,
     darkTheme: Boolean
 ) {
-    SectionTitle("模型参数")
+    SectionTitle(stringResource(R.string.settings_section_model_params))
 
     OutlinedTextField(
         value = local.model,
         onValueChange = { local.model = it },
-        label = { Text("模型") },
+        label = { Text(stringResource(R.string.settings_model_label)) },
         modifier = Modifier
             .fillMaxWidth()
             .tourHole(TourStep.PROVIDER_MODEL)
@@ -150,9 +153,9 @@ internal fun ModelParamsSection(
                 strokeWidth = 2.dp
             )
             Spacer(Modifier.width(8.dp))
-            Text("获取中…")
+            Text(stringResource(R.string.settings_models_fetching))
         } else {
-            Text("获取模型列表")
+            Text(stringResource(R.string.settings_models_fetch))
         }
     }
 
@@ -171,7 +174,7 @@ internal fun ModelParamsSection(
     if (state.availableModels.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "共 ${state.availableModels.size} 个模型，点选填入上方",
+            text = stringResource(R.string.settings_models_count_fmt, state.availableModels.size),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT)
         )
@@ -211,7 +214,7 @@ internal fun ModelParamsSection(
                         if (selected) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = "已选中",
+                                contentDescription = stringResource(R.string.settings_model_selected_cd),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -228,13 +231,9 @@ internal fun ModelParamsSection(
     Spacer(Modifier.height(8.dp))
 
     ParamLabelWithHelp(
-        label = "Temperature: ${"%.2f".format(local.temperature)}",
-        helpTitle = "Temperature（随机度）",
-        helpText = "决定回复的随机程度。数值越低，模型越倾向挑高概率的词，回答更稳定、" +
-            "更贴合设定；越高则用词更多样、更有意外感，但也更容易偏题或前后矛盾。\n\n" +
-            "桌宠闲聊建议 0.8~1.2；需要它严格听指令时降到 0.3 以下。\n\n" +
-            "注意：设为 0 也不保证每次输出完全一致；部分提供商上限为 1.0，" +
-            "推理模型会忽略此参数。"
+        label = stringResource(R.string.settings_param_temperature_fmt, local.temperature),
+        helpTitle = stringResource(R.string.settings_param_temperature_help_title),
+        helpText = stringResource(R.string.settings_param_temperature_help)
     )
     Slider(
         value = local.temperature,
@@ -251,7 +250,7 @@ internal fun ModelParamsSection(
     Spacer(Modifier.height(8.dp))
 
     Text(
-        text = "最大 Token: ${local.maxTokens.toInt()}",
+        text = stringResource(R.string.settings_param_max_tokens_fmt, local.maxTokens.toInt()),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

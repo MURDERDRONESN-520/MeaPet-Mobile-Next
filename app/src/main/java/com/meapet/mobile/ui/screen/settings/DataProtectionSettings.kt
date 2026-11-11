@@ -1,5 +1,6 @@
 package com.meapet.mobile.ui.screen.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,8 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import com.meapet.mobile.security.TrustVerdict
+import com.meapet.mobile.security.MigrationDirection
 import com.meapet.mobile.viewmodel.AtRestSecurityViewModel
 import com.meapet.mobile.viewmodel.AtRestUiState
 
@@ -37,14 +41,14 @@ internal fun AtRestSecuritySection(viewModel: AtRestSecurityViewModel, darkTheme
     val trusted = state.trust?.verdict == TrustVerdict.TRUSTED
 
     Column(Modifier.fillMaxWidth()) {
-        SectionTitle("本机数据常驻加密")
+        SectionTitle(stringResource(R.string.settings_protection_section))
         SettingsSwitchRow(
-            label = "常驻加密",
+            label = stringResource(R.string.settings_protection_switch),
             description = when {
-                state.busy -> "转换中，请稍候"
-                !trusted -> "本机不可信或未报出引导状态，不提供此功能"
-                state.enabled -> "已开启：新写入与存量都落密文"
-                else -> "关闭（出厂默认）：磁盘按明文存"
+                state.busy -> stringResource(R.string.settings_protection_busy)
+                !trusted -> stringResource(R.string.settings_protection_untrusted)
+                state.enabled -> stringResource(R.string.settings_protection_on)
+                else -> stringResource(R.string.settings_protection_off)
             },
             checked = state.enabled,
             darkTheme = darkTheme,
@@ -58,97 +62,98 @@ internal fun AtRestSecuritySection(viewModel: AtRestSecurityViewModel, darkTheme
                 Body(
                     when (trust.verdict) {
                         TrustVerdict.UNTRUSTED ->
-                            "检测到本机引导状态不是锁定档（${trust.detail}）。已解锁的机器由机主自行管控，" +
-                                "常驻加密不再必要，这里不提供，也没有\"仍要开\"。"
+                            stringResource(R.string.settings_protection_unlocked_boot, trust.detail)
                         else ->
-                            "这台机器读不出引导状态（${trust.detail}），报不出就按不可信处置——不提供常驻加密。"
+                            stringResource(R.string.settings_protection_unreadable_boot, trust.detail)
                     },
                     alpha = ALPHA_MUTED_TEXT
                 )
             } else {
-                Body("可信判定取自本机自报的引导锁状态（${trust.detail}）。设备自报的读数我们无法背书。", alpha = ALPHA_FAINT_TEXT)
+                Body(stringResource(R.string.settings_protection_trusted, trust.detail), alpha = ALPHA_FAINT_TEXT)
             }
         }
 
         if (state.busy) {
             LinearProgressLike(state.doneSteps.toFloat() / state.totalSteps)
             Body(
-                buildString {
-                    append("转换中 ${state.doneSteps}/${state.totalSteps}")
-                    state.lastStep?.let { append(" · 刚完成：$it") }
-                },
+                stringResource(R.string.settings_protection_progress_fmt, state.doneSteps, state.totalSteps) +
+                    (state.lastStep?.let { stringResource(R.string.settings_protection_step_done_fmt, it) } ?: ""),
                 alpha = ALPHA_MUTED_TEXT
             )
         }
 
         state.leftover?.let { leftover ->
             Body(
-                "上次${directionLabel(leftover.direction)}没走完（已完成 ${leftover.doneSteps.size}/${AtRestUiState.TOTAL_STEPS} 步）。" +
-                    "半路的状态不毁数据——每份文件自己说它是密文还是明文；接着跑完即可。",
+                stringResource(
+                    R.string.settings_protection_leftover_fmt,
+                    stringResource(directionLabelRes(leftover.direction)),
+                    leftover.doneSteps.size,
+                    AtRestUiState.TOTAL_STEPS
+                ),
                 alpha = ALPHA_MUTED_TEXT
             )
             OutlinedButton(onClick = { viewModel.resumeLeftover() }, enabled = !state.busy) {
-                Text("继续完成转换")
+                Text(stringResource(R.string.settings_protection_resume))
             }
         }
 
         if (state.inconsistent && state.leftover == null) {
-            Body("开关与磁盘上的存量不一致（转换期间被别的写入打断过）。再应用一次即收敛。", alpha = ALPHA_MUTED_TEXT)
+            Body(stringResource(R.string.settings_protection_inconsistent), alpha = ALPHA_MUTED_TEXT)
             OutlinedButton(onClick = { viewModel.reconcile() }, enabled = !state.busy) {
-                Text("再应用一次")
+                Text(stringResource(R.string.settings_protection_reapply))
             }
         }
 
         if (state.enabled) {
             Body(
-                "计划解锁 Bootloader 或刷机会连带旋转密钥，届时本机数据将再也解不开。要走那一步，先在这里关掉加密并等还原跑完。",
+                stringResource(R.string.settings_protection_bl_warning),
                 alpha = ALPHA_MUTED_TEXT
             )
         }
 
         if (state.keyMissing) {
             Body(
-                "磁盘上有密文，但本机的密钥已不在场（换签名/刷机/清除数据都会这样）。" +
-                    "应用侧救不回来——唯一通路是作废这些旧数据、从干净状态重新开始。",
+                stringResource(R.string.settings_protection_key_missing),
                 alpha = ALPHA_MUTED_TEXT
             )
             OutlinedButton(onClick = { showDiscardConfirm = true }, enabled = !state.busy) {
-                Text("重置加密（旧数据作废）")
+                Text(stringResource(R.string.settings_protection_reset))
             }
         }
 
         state.notice?.let {
             Body(it, alpha = ALPHA_MUTED_TEXT)
-            TextButton(onClick = { viewModel.dismissNotice() }) { Text("知道了") }
+            TextButton(onClick = { viewModel.dismissNotice() }) { Text(stringResource(R.string.common_got_it)) }
         }
     }
 
     if (showDiscardConfirm) {
         AlertDialog(
             onDismissRequest = { showDiscardConfirm = false },
-            title = { Text("确认作废解不开的旧数据？") },
+            title = { Text(stringResource(R.string.settings_protection_discard_title)) },
             text = {
                 Text(
-                    "这会删掉本机上的聊天与记忆密文文件、清掉解不开的 API Key，并关闭常驻加密。" +
-                        "删掉的内容无法找回。要继续请先在系统面板做一次导出——但注意：解密导出同样依赖这把钥，" +
-                        "密钥已丢失的机器导不出这份内容。"
+                    stringResource(R.string.settings_protection_discard_body)
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     showDiscardConfirm = false
                     viewModel.discardEncryptedData()
-                }) { Text("确认作废") }
+                }) { Text(stringResource(R.string.settings_protection_discard_ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscardConfirm = false }) { Text("先不动") }
+                TextButton(onClick = { showDiscardConfirm = false }) { Text(stringResource(R.string.settings_protection_discard_cancel)) }
             }
         )
     }
 }
 
-private fun directionLabel(direction: com.meapet.mobile.security.MigrationDirection): String =
-    if (direction == com.meapet.mobile.security.MigrationDirection.ENABLE) "开启（明文→密文）" else "还原（密文→明文）"
+/** 方向显示名走资源：组合期用 stringResource 解析。 */
+@StringRes
+private fun directionLabelRes(direction: MigrationDirection): Int =
+    if (direction == MigrationDirection.ENABLE) R.string.settings_protection_direction_enable
+    else R.string.settings_protection_direction_restore
 
 @Composable
 private fun Body(text: String, alpha: Float = 1f) {

@@ -21,8 +21,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import com.meapet.mobile.live2d.PetFormStore
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -49,7 +51,7 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     }
 
     Text(
-        "形象：内置 Live2D 或你导入的模型。导入的模型只在本机使用，不会上传。",
+        stringResource(R.string.settings_petform_desc),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 8.dp)
@@ -57,8 +59,8 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
 
     // ── 当前 + 已导入清单 ──
     PetFormRow(
-        title = "内置形象",
-        subtitle = "随应用分发",
+        title = stringResource(R.string.settings_petform_builtin),
+        subtitle = stringResource(R.string.settings_petform_builtin_sub),
         selected = state.petForm.isBlank(),
         onClick = { viewModel.selectPetForm("") },
         onDelete = null,
@@ -66,9 +68,11 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     state.petForms.forEach { form ->
         // 前缀只在这一处决定：选中态与点击必须同一个键，否则会出现"点上了但圈不亮"
         val formKey = (if (form.type == "png") "png:" else "live2d:") + form.id
+        val typePrefix = if (form.type == "png") stringResource(R.string.settings_petform_prefix_png)
+        else stringResource(R.string.settings_petform_prefix_live2d)
         PetFormRow(
             title = form.displayName,
-            subtitle = (if (form.type == "png") "图片 · " else "Live2D · ") + readableSize(form.bytes),
+            subtitle = typePrefix + readableSize(form.bytes),
             selected = state.petForm == formKey,
             onClick = { viewModel.selectPetForm(formKey) },
             onDelete = { viewModel.deletePetForm(form.id) },
@@ -80,7 +84,12 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         onClick = { pickForm.launch(arrayOf("image/*", "application/zip", "application/octet-stream")) },
         enabled = !state.petImportBusy,
         modifier = Modifier.fillMaxWidth()
-    ) { Text(if (state.petImportBusy) "导入中…" else "导入形象（PNG / Live2D）") }
+    ) {
+        Text(
+            if (state.petImportBusy) stringResource(R.string.settings_petform_importing)
+            else stringResource(R.string.settings_petform_import)
+        )
+    }
 
     // 复位放在设置页、不放在调位态里：调位态只有 ❎（用户 2026-11-02 定的形态），
     // 而形象一旦被拖出可视区，屏幕上就没有任何把手了——这条是不依赖形象的退路。
@@ -88,12 +97,12 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     OutlinedButton(
         onClick = { viewModel.resetPetPlacement() },
         modifier = Modifier.fillMaxWidth()
-    ) { Text("复位位置与大小") }
+    ) { Text(stringResource(R.string.settings_petform_reset_placement)) }
     if (state.petImportBusy) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(
-                "  解压并降采样纹理中，包很大时需要一会儿",
+                stringResource(R.string.settings_petform_unzipping),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -119,13 +128,14 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
 
     // ── 画质档（默认保守，双向可改）──
     Spacer(Modifier.height(12.dp))
-    SectionTitle("纹理画质档")
+    SectionTitle(stringResource(R.string.settings_petform_quality))
     Column(Modifier.selectableGroup()) {
         listOf(
-            PetFormStore.ORIGINAL_EDGE to "原画质（不降，显存代价最大）",
+            PetFormStore.ORIGINAL_EDGE to stringResource(R.string.settings_petform_quality_original),
             512 to "512 px",
             1024 to "1024 px",
-            PetFormStore.DEFAULT_MAX_EDGE to "${PetFormStore.DEFAULT_MAX_EDGE} px（默认）"
+            PetFormStore.DEFAULT_MAX_EDGE to
+                stringResource(R.string.settings_petform_quality_default_fmt, PetFormStore.DEFAULT_MAX_EDGE)
         ).forEach { (edge, label) ->
             Row(
                 modifier = Modifier
@@ -180,7 +190,7 @@ private fun PetFormRow(
             )
         }
         if (onDelete != null) {
-            TextButton(onClick = onDelete) { Text("删除") }
+            TextButton(onClick = onDelete) { Text(stringResource(R.string.settings_delete)) }
         }
     }
 }

@@ -85,9 +85,9 @@ internal fun BackgroundWallpaperSection(
     viewModel: SettingsViewModel,
     darkTheme: Boolean
 ) {
-    SectionTitle("背景壁纸")
+    SectionTitle(stringResource(R.string.settings_section_wallpaper))
     Text(
-        text = "从相册选一张图片作为主界面聊天背景，实时生效；悬浮窗保持透明",
+        text = stringResource(R.string.settings_wallpaper_desc),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
         modifier = Modifier.padding(bottom = 8.dp)
@@ -149,7 +149,7 @@ internal fun BackgroundWallpaperSection(
         if (bmp != null) {
             Image(
                 bitmap = bmp.asImageBitmap(),
-                contentDescription = "当前壁纸",
+                contentDescription = stringResource(R.string.settings_wallpaper_cd_current),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(PREVIEW_ASPECT_RATIO)
@@ -158,7 +158,7 @@ internal fun BackgroundWallpaperSection(
             )
         } else {
             Text(
-                text = "当前为默认纯色背景",
+                text = stringResource(R.string.settings_wallpaper_default_bg),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
             )
@@ -175,20 +175,23 @@ internal fun BackgroundWallpaperSection(
             },
             modifier = Modifier.weight(1f)
         ) {
-            Text("从相册选择")
+            Text(stringResource(R.string.settings_wallpaper_pick))
         }
         OutlinedButton(
             onClick = { viewModel.clearWallpaper() },
             enabled = state.wallpaperPath.isNotBlank(),
             modifier = Modifier.weight(1f)
         ) {
-            Text("恢复默认")
+            Text(stringResource(R.string.settings_reset_default))
         }
     }
 
     Spacer(Modifier.height(8.dp))
     Text(
-        text = "背景模糊: ${kotlin.math.round(localBlur * 100).toInt()}%",
+        text = stringResource(
+            R.string.settings_wallpaper_blur_fmt,
+            kotlin.math.round(localBlur * 100).toInt()
+        ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
             alpha = if (state.wallpaperPath.isNotBlank()) 1f else 0.5f
@@ -318,7 +321,7 @@ internal fun AppearanceSection(
     }
 
     Text(
-        text = "聊天气泡透明度: ${(localAlpha * 100).toInt()}%",
+        text = stringResource(R.string.settings_bubble_alpha_fmt, (localAlpha * 100).toInt()),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -335,7 +338,7 @@ internal fun AppearanceSection(
     )
 
     Spacer(Modifier.height(12.dp))
-    SectionTitle("主题")
+    SectionTitle(stringResource(R.string.settings_section_theme))
 
     // ── 主题模式 ──
     ThemeModeSelector(
@@ -361,8 +364,9 @@ internal fun AppearanceSection(
     // ── 动态颜色开关 ──
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     SettingsSwitchRow(
-        label = "使用系统动态颜色",
-        description = if (dynamicColorSupported) "关闭后可选择预设主题色" else "当前系统不支持动态颜色",
+        label = stringResource(R.string.settings_dynamic_color),
+        description = if (dynamicColorSupported) stringResource(R.string.settings_dynamic_color_desc)
+                      else stringResource(R.string.settings_dynamic_color_unsupported),
         checked = state.enableDynamicColor && dynamicColorSupported,
         darkTheme = darkTheme,
         onCheckedChange = { if (dynamicColorSupported) viewModel.updateEnableDynamicColor(it) },
@@ -387,7 +391,13 @@ private fun ThemeModeSelector(
     current: String,
     onSelect: (String) -> Unit
 ) {
-    val options = listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色")
+    // 档名走 stringResource（i18n L3 批 A）；「跟随系统」复用语言选择器的同键串
+    val followSystem = stringResource(R.string.app_language_follow_system)
+    val options = listOf(
+        "system" to followSystem,
+        "light" to stringResource(R.string.settings_theme_mode_light),
+        "dark" to stringResource(R.string.settings_theme_mode_dark),
+    )
     var expanded by remember { mutableStateOf(false) }
     var showPopup by remember { mutableStateOf(false) }
     var boxWidthPx by remember { mutableStateOf(0) }
@@ -414,10 +424,10 @@ private fun ThemeModeSelector(
             }
     ) {
         OutlinedTextField(
-            value = options.firstOrNull { it.first == current }?.second ?: "跟随系统",
+            value = options.firstOrNull { it.first == current }?.second ?: followSystem,
             onValueChange = {},
             readOnly = true,
-            label = { Text("主题模式") },
+            label = { Text(stringResource(R.string.settings_theme_mode_label)) },
             trailingIcon = {
                 Icon(
                     imageVector = if (expanded) Icons.Filled.KeyboardArrowUp
@@ -490,6 +500,7 @@ private fun LanguageSelector(
     current: String,
     onSelect: (String) -> Unit
 ) {
+    // 档名：端名词硬编码原文；「跟随系统」随语言切换（stringResource 试点）
     // 档名：端名词硬编码原文；「跟随系统」随语言切换（stringResource 试点）
     val followSystem = stringResource(R.string.app_language_follow_system)
     val options = listOf(
@@ -592,7 +603,7 @@ private fun ColorPresetSelector(
 ) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
         Text(
-            "主题色预设",
+            stringResource(R.string.settings_color_presets),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -626,7 +637,7 @@ private fun ColorPresetSelector(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = preset.name,
+                        text = stringResource(preset.nameRes),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isSelected)
                             MaterialTheme.colorScheme.primary

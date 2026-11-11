@@ -1,5 +1,6 @@
 package com.meapet.mobile.ui.screen.settings
 
+import com.meapet.mobile.R
 import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
 import com.meapet.mobile.screen.localVisionActive
 import com.meapet.mobile.screen.localVisionAfterCloudOn
@@ -17,6 +18,9 @@ import org.junit.Test
  *
  * 摘要不是装饰：小节收起时它是那一节唯一的读数面，所以必须**只报现值**——
  * 「已选转发但没填模型」不能显示成"走两模型支"，那等于把没配好的东西报成配好了。
+ *
+ * L3 资源化（2026-11-11）后摘要文案搬进三语 strings.xml；这里钉的是**选支映射**
+ * （哪一态选哪条资源），组串（join/fmt 填参）在组合期由 stringResource 完成。
  */
 class ScreenRecognitionSectionsTest {
 
@@ -46,36 +50,63 @@ class ScreenRecognitionSectionsTest {
 
     @Test
     fun imageChannelSummaryReportsBothSwitches() {
-        assertEquals("OCR 未开 · 识图未开", imageChannelSummary(state()))
-        assertEquals("OCR 已开 · 识图未开", imageChannelSummary(state(ocr = true)))
-        assertEquals("OCR 未开 · 识图已开", imageChannelSummary(state(vision = true)))
+        assertEquals(
+            R.string.settings_screen_ocr_off to R.string.settings_screen_vision_off,
+            imageChannelSummaryParts(state())
+        )
+        assertEquals(
+            R.string.settings_screen_ocr_on to R.string.settings_screen_vision_off,
+            imageChannelSummaryParts(state(ocr = true))
+        )
+        assertEquals(
+            R.string.settings_screen_ocr_off to R.string.settings_screen_vision_on,
+            imageChannelSummaryParts(state(vision = true))
+        )
     }
 
     @Test
     fun cloudSummaryNeverClaimsAnUnconfiguredRoute() {
-        assertEquals("整屏直发聊天模型", cloudVisionSummary(state(chat = true)))
-        assertEquals("转发给 qwen-vl-max", cloudVisionSummary(state(twoModel = true, model = "qwen-vl-max")))
-        assertTrue(
-            "选了转发却没填模型，必须说出来",
-            cloudVisionSummary(state(twoModel = true)).contains("还没填")
+        assertEquals(R.string.settings_screen_cloud_direct, cloudVisionSummaryRes(state(chat = true)))
+        assertEquals(
+            R.string.settings_screen_cloud_forward_fmt,
+            cloudVisionSummaryRes(state(twoModel = true, model = "qwen-vl-max"))
         )
-        assertTrue(cloudVisionSummary(state()).contains("暂不走云端"))
+        assertEquals(
+            "选了转发却没填模型，必须说出来",
+            R.string.settings_screen_cloud_forward_no_model,
+            cloudVisionSummaryRes(state(twoModel = true))
+        )
+        assertEquals(R.string.settings_screen_cloud_none, cloudVisionSummaryRes(state()))
     }
 
     @Test
     fun localSummaryDistinguishesMissingModelFromSwitchOff() {
-        assertTrue(localVisionSummary(state()).startsWith("模型未导入"))
-        assertTrue(localVisionSummary(state(smolVlmReady = true)).contains("本机看图未开"))
-        assertTrue(
-            localVisionSummary(state(smolVlmReady = true, localVision = true)).contains("本机看图已开")
+        assertEquals(
+            R.string.settings_screen_local_not_ready to R.string.settings_screen_local_watch_off,
+            localVisionSummaryParts(state())
+        )
+        assertEquals(
+            R.string.settings_screen_local_ready to R.string.settings_screen_local_watch_off,
+            localVisionSummaryParts(state(smolVlmReady = true))
+        )
+        assertEquals(
+            R.string.settings_screen_local_ready to R.string.settings_screen_local_watch_on,
+            localVisionSummaryParts(state(smolVlmReady = true, localVision = true))
         )
     }
 
     @Test
     fun autoSummaryGivesTheCadenceOnlyWhenItIsOn() {
-        assertEquals("关闭中", autoTriggerSummary(state()))
-        val on = autoTriggerSummary(state(auto = true, interval = 150, jitter = 20))
-        assertTrue(on, on.contains("150") && on.contains("20"))
+        assertEquals(
+            "关着就只说关",
+            R.string.settings_screen_auto_summary_off,
+            autoTriggerSummaryRes(state())
+        )
+        assertEquals(
+            "开着才报节奏（间隔与随机偏移）",
+            R.string.settings_screen_auto_summary_fmt,
+            autoTriggerSummaryRes(state(auto = true, interval = 150, jitter = 20))
+        )
     }
 
     /**

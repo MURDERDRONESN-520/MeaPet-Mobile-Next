@@ -9,4 +9,396 @@
     <!-- i18n L2 试点串（AI 译，待人审） -->
     <string name="settings_language">Language</string>
     <string name="app_language_follow_system">Follow system</string>
+
+    <!-- ═══ i18n L3 批 A：设置页文案（AI 译，待人审；键名与默认档一一对应） ═══ -->
+
+    <!-- SettingsScreen.kt：二级页标题 -->
+    <string name="settings_page_root">Settings</string>
+    <string name="settings_page_provider">Provider</string>
+    <string name="settings_page_chat">Chat</string>
+    <string name="settings_page_appearance">Appearance</string>
+    <string name="settings_page_avatar">Avatar</string>
+    <string name="settings_page_voice">Voice</string>
+    <string name="settings_page_screen_recognition">Screen recognition</string>
+    <string name="settings_page_blacklist">Blacklist</string>
+    <string name="settings_page_data">Data &amp; backup</string>
+    <string name="settings_page_location">Location</string>
+    <string name="settings_page_about">About</string>
+    <string name="settings_page_policy">Privacy policy</string>
+    <string name="settings_page_license_doc">Open-source licenses</string>
+    <string name="settings_page_notice_doc">Third-party components</string>
+    <string name="settings_page_developer">Developer options</string>
+
+    <!-- SettingsScreen.kt：入口摘要、导航、许可页引言 -->
+    <string name="settings_cd_back">Back</string>
+    <string name="settings_summary_model_unset">No model set</string>
+    <string name="settings_summary_chat_memory_on">System Prompt and memory on</string>
+    <string name="settings_summary_chat_memory_off">System Prompt and memory off</string>
+    <string name="settings_summary_voice_on">Voice on</string>
+    <string name="settings_summary_voice_off">Voice off</string>
+    <string name="settings_summary_screen_on">Screen recognition on</string>
+    <string name="settings_summary_screen_off">Screen recognition off</string>
+    <string name="settings_summary_data">Encrypted export &amp; import: settings, chats, memory, wallpaper</string>
+    <string name="settings_summary_location_unset">Not set — for the location &amp; weather widgets</string>
+    <string name="settings_summary_location">For the location &amp; weather widgets</string>
+    <string name="settings_summary_about_no_version">Version info, privacy policy</string>
+    <string name="settings_summary_about_version">Version %1$s</string>
+    <string name="settings_summary_developer">Tap-to-fetch-poem probability %1$d%%</string>
+    <string name="settings_theme_mode_light">Light</string>
+    <string name="settings_theme_mode_dark">Dark</string>
+    <string name="settings_dynamic_color_label">Dynamic color</string>
+    <string name="settings_appearance_summary">%1$s · %2$s</string>
+    <string name="settings_nav_avatar">Assistant avatar</string>
+    <string name="settings_license_intro">This app is open-sourced under the MIT license. Below is the full text bundled with the package (copied verbatim from the repository root at build time, byte-identical to the copy in the repo)</string>
+    <string name="settings_notice_intro">Third-party components are not covered by the MIT license above; each is declared below (also copied verbatim from the repository root)</string>
+
+    <!-- SettingsCommon.kt -->
+    <string name="common_got_it">Got it</string>
+    <string name="settings_cd_param_help">%1$s help</string>
+
+    <!-- AboutSettings.kt -->
+    <string name="settings_section_app_info">App info</string>
+    <string name="settings_about_app_title">MeaPet — Mel the desktop pet</string>
+    <string name="settings_about_tagline">A Live2D-based AI Mel. Very unfinished, but the first version cost me 0.14B tokens</string>
+    <string name="settings_about_toast_dev_enabled">Developer options enabled</string>
+    <string name="settings_about_link_model_source">Live2D model source</string>
+    <string name="settings_about_link_repo">Code repository</string>
+    <string name="settings_about_link_qq">QQ chat group</string>
+    <string name="settings_about_tech_stack">Tech stack: Live2D Cubism · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
+    <string name="settings_section_update">Updates</string>
+    <string name="settings_update_auto_check">Check for updates on launch</string>
+    <string name="settings_update_auto_check_desc">Silently checks for a new version when the app opens and only prompts when one is found; when off, updates can only be checked manually here</string>
+    <string name="settings_update_url_label">Update check URL (releases API)</string>
+    <string name="settings_update_url_placeholder">Leave empty = don\'t check for updates</string>
+    <string name="settings_update_url_hint">Gitee: https://gitee.com/api/v5/repos/owner/repo/releases  GitHub: https://api.github.com/repos/owner/repo/releases/latest</string>
+    <string name="settings_update_check_now">Check for updates now</string>
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_open_page">Open update page</string>
+    <string name="settings_privacy_view_policy">View privacy policy</string>
+    <string name="settings_privacy_export_log">Export logs</string>
+    <string name="settings_privacy_exporting_log">Exporting logs…</string>
+    <string name="settings_section_license">Open-source licenses</string>
+    <string name="settings_license_mit_full">Full MIT license text</string>
+    <string name="settings_section_icons">Open-source icons</string>
+    <string name="settings_icons_attribution">Interface icons are from Material Design Icons (Pictogrammers), used under the Apache License 2.0.</string>
+
+    <!-- ProviderSettings.kt -->
+    <string name="settings_section_api">API configuration</string>
+    <string name="settings_api_requires_openai">Requires an OpenAI-compatible API endpoint</string>
+    <string name="settings_api_hide">Hide</string>
+    <string name="settings_api_show">Show</string>
+    <string name="settings_api_url_label">API URL</string>
+    <string name="settings_section_model_params">Model parameters</string>
+    <string name="settings_model_label">Model</string>
+    <string name="settings_models_fetch">Fetch model list</string>
+    <string name="settings_models_fetching">Fetching…</string>
+    <string name="settings_models_count_fmt">%1$d models in total; tap one to fill in above</string>
+    <string name="settings_model_selected_cd">Selected</string>
+    <string name="settings_param_temperature_fmt">Temperature: %1$.2f</string>
+    <string name="settings_param_temperature_help_title">Temperature (randomness)</string>
+    <string name="settings_param_temperature_help">Controls how random replies are. Lower values make the model prefer high-probability words, so answers are steadier and stick closer to the persona; higher values give more varied, surprising wording, but drift off-topic or contradict themselves more easily.\n\nFor casual pet chat, 0.8–1.2 is suggested; drop below 0.3 when it must follow instructions strictly.\n\nNote: 0 does not guarantee identical output every time; some providers cap at 1.0, and reasoning models ignore this parameter.</string>
+    <string name="settings_param_max_tokens_fmt">Max tokens: %1$d</string>
+
+    <!-- AppearanceSettings.kt（含主题预设名） -->
+    <string name="settings_section_wallpaper">Background wallpaper</string>
+    <string name="settings_wallpaper_desc">Pick an image from the gallery as the main-screen chat background; it takes effect immediately and the floating window stays transparent</string>
+    <string name="settings_wallpaper_cd_current">Current wallpaper</string>
+    <string name="settings_wallpaper_default_bg">Currently the default solid-color background</string>
+    <string name="settings_wallpaper_pick">Choose from gallery</string>
+    <string name="settings_reset_default">Restore default</string>
+    <string name="settings_wallpaper_blur_fmt">Background blur: %1$d%%</string>
+    <string name="settings_bubble_alpha_fmt">Chat bubble opacity: %1$d%%</string>
+    <string name="settings_section_theme">Theme</string>
+    <string name="settings_theme_mode_label">Theme mode</string>
+    <string name="settings_dynamic_color">Use system dynamic color</string>
+    <string name="settings_dynamic_color_desc">Turn off to pick a preset theme color</string>
+    <string name="settings_dynamic_color_unsupported">Dynamic color isn\'t supported on this system</string>
+    <string name="settings_color_presets">Theme color presets</string>
+    <string name="theme_preset_default">Violet</string>
+    <string name="theme_preset_ocean">Ocean</string>
+    <string name="theme_preset_forest">Forest</string>
+    <string name="theme_preset_sunset">Sunset</string>
+    <string name="theme_preset_rose">Rose</string>
+    <string name="theme_preset_mono">Mono</string>
+    <string name="theme_preset_sky">Clear sky</string>
+    <string name="theme_preset_sage">Sage</string>
+    <string name="theme_preset_lilac">Lilac</string>
+    <string name="theme_preset_terracotta">Terracotta</string>
+    <string name="theme_preset_amber">Amber</string>
+    <string name="theme_preset_steel">Steel blue</string>
+
+    <!-- ChatSettings.kt -->
+    <string name="settings_prompt_reset_confirm">Restore default?</string>
+    <string name="settings_section_memory">Memory system</string>
+    <string name="settings_memory_enable">Enable memory</string>
+    <string name="settings_memory_enable_desc">Keep important information extracted from conversations</string>
+    <string name="settings_memory_auto_summary">Auto summarization</string>
+    <string name="settings_memory_auto_summary_desc">Periodically summarize conversations into long-term memory</string>
+    <string name="settings_memory_interval_fmt">Summary cadence: one summary every %1$d conversation turns</string>
+
+    <!-- VoiceSettings.kt -->
+    <string name="settings_section_voice">Voice</string>
+    <string name="settings_tts_main">Main-screen voice</string>
+    <string name="settings_tts_main_desc_ready">Chat replies are read aloud on the main screen</string>
+    <string name="settings_tts_need_model">Download the voice model first</string>
+    <string name="settings_tts_overlay">Floating-window voice</string>
+    <string name="settings_tts_overlay_desc_ready">Floating-window replies are read aloud</string>
+    <string name="settings_tts_speed_fmt">Speed: %1$.2fx</string>
+    <string name="settings_tts_model_ready">Voice model ready</string>
+    <string name="settings_tts_model_ready_desc">Model is downloaded; voice is available</string>
+    <string name="settings_model_delete">Delete model</string>
+    <string name="settings_tts_downloading">Downloading voice model…</string>
+    <string name="settings_tts_importing">Importing voice model…</string>
+    <string name="settings_unpack_wait">Unpacking the resource pack, please wait</string>
+    <string name="settings_download_failed">Download failed</string>
+    <string name="settings_retry">Retry</string>
+    <string name="settings_import_local">Import from local storage</string>
+    <string name="settings_tts_not_downloaded">Voice model not downloaded</string>
+    <string name="settings_tts_not_downloaded_desc">About 72MB; voice unlocks after the download. If the network is restricted, import from a local zip</string>
+    <string name="settings_tts_not_downloaded_no_url">No model download URL configured; import from a local zip</string>
+    <string name="settings_tts_download">Download model</string>
+
+    <!-- ClickPoetrySettings.kt -->
+    <string name="settings_poetry_section">Classical poetry</string>
+    <string name="settings_poetry_enable">Tap the floating pet to fetch a poem line</string>
+    <string name="settings_poetry_dialog_title">Tap-to-fetch poetry is enabled</string>
+    <string name="settings_poetry_dialog_body">Tapping the floating pet sends one random poem request to a third-party service:\n· What leaves this machine: none of your words are sent (the source accepts no keywords; only your network address is visible to the request);\n· Request URL: %1$s;\n· Failure fallback: on timeout or empty result no poem is shown — just one line in the local log.</string>
+    <string name="settings_poetry_search_section">Any keyword</string>
+    <string name="settings_poetry_search_enable">Search line (web search by keyword)</string>
+    <string name="settings_poetry_search_keywords_label">Search keywords (comma-separated)</string>
+    <string name="settings_poetry_search_keywords_empty">When keywords are empty this line sits out — tapping triggers no search</string>
+    <string name="settings_poetry_search_keywords_fmt">%1$d active; each tap draws one at random: %2$s</string>
+    <string name="settings_poetry_search_dialog_title">The search line is enabled</string>
+    <string name="settings_poetry_search_dialog_body">This line does two things:\n· On each tap it draws one word at random from the \"Search keywords\" list and sends it as a search request to a third-party web search service (without your other words or screen content); request URL: %1$s;\n· The returned third-party web text snippets (normalized traditional→simplified, each truncated) are sent to your configured API URL so the chat model condenses them into one line of at most 60 characters, which then goes into the bubble and the voice — this is third-party content and only affects what the bubble and voice say;\n· Failure fallback: when the connection fails / times out / yields no usable text / the model summary fails, that tap falls back to the zone voice with an error notice; it won\'t silently read the raw search text or anything else.</string>
+    <string name="settings_dialog_tap_to_close">Tap anywhere to close</string>
+
+    <!-- AvatarSettings.kt -->
+    <string name="settings_avatar_text">Text</string>
+    <string name="settings_avatar_image">Image</string>
+    <string name="settings_avatar_change_image">Change image</string>
+    <string name="settings_avatar_letter_label">Avatar letter (1 character only)</string>
+    <string name="settings_avatar_letter_hint">Leave empty for the factory default M. A Chinese character, a letter, or an emoji each counts as one character.</string>
+    <string name="settings_avatar_cd_preview">Avatar preview</string>
+    <string name="settings_avatar_crop_title">Crop to square</string>
+    <string name="settings_avatar_crop_use">Use this one</string>
+    <string name="common_cancel">Cancel</string>
+
+    <!-- PetFormSettings.kt -->
+    <string name="settings_petform_desc">Form: the built-in Live2D or a model you imported. Imported models are used only on this device and are never uploaded.</string>
+    <string name="settings_petform_builtin">Built-in form</string>
+    <string name="settings_petform_builtin_sub">Shipped with the app</string>
+    <string name="settings_petform_prefix_png">"Image · "</string>
+    <string name="settings_petform_prefix_live2d">"Live2D · "</string>
+    <string name="settings_petform_import">Import a form (PNG / Live2D)</string>
+    <string name="settings_petform_importing">Importing…</string>
+    <string name="settings_petform_reset_placement">Reset position &amp; size</string>
+    <string name="settings_petform_unzipping">"  Unpacking and downsampling textures; large packs take a while"</string>
+    <string name="settings_petform_quality">Texture quality tier</string>
+    <string name="settings_petform_quality_original">Original quality (no downscaling, highest VRAM cost)</string>
+    <string name="settings_petform_quality_default_fmt">%1$d px (default)</string>
+    <string name="settings_delete">Delete</string>
+
+    <!-- LocationSettings.kt -->
+    <string name="settings_location_section">Region</string>
+    <string name="settings_location_unset">Not set — the location &amp; weather widgets will show placeholders</string>
+    <string name="settings_location_current_fmt">Current: %1$s</string>
+    <string name="settings_location_province">Province</string>
+    <string name="settings_location_city">City</string>
+    <string name="settings_location_district">District / county</string>
+    <string name="settings_location_street">Street / township (optional)</string>
+    <string name="settings_location_street_none">Skip (query by district)</string>
+    <string name="settings_location_unselected">Not selected</string>
+    <string name="settings_location_auto">Auto-locate</string>
+    <string name="settings_location_locating">Locating…</string>
+    <string name="settings_location_auto_hint">Reverse-resolves the system location into an administrative region; pick manually if it fails</string>
+    <string name="settings_location_denied">Location permission not granted; pick a region manually</string>
+    <string name="settings_location_no_provider">The system location service is off</string>
+    <string name="settings_location_no_permission">Location permission not granted</string>
+    <string name="settings_location_no_cache">No cached position yet; go outdoors and retry, or pick manually</string>
+    <string name="settings_location_unmatched_fmt">The reverse-resolved %1$s, %2$s didn\'t match any four-level region; pick manually</string>
+    <string name="settings_location_done_fmt">Located: %1$s</string>
+
+    <!-- DeveloperSettings.kt -->
+    <string name="settings_dev_click_probability">Tap probability</string>
+    <string name="settings_dev_probability_desc">While the switch is on, each tap still uses this probability (0–100) to decide whether a poem is actually fetched; 0 = never, 100 = every time.</string>
+    <string name="settings_dev_probability_label" formatted="false">Probability (%)</string>
+    <string name="settings_dev_search_probability_desc">Search-line probability (joins the draw when keyword search is active): the two lines draw separately, with search taking priority; 0 = never, 100 = every time. The default is 100 and doesn\'t affect the random line\'s probability.</string>
+    <string name="settings_dev_search_probability_label" formatted="false">Search-line probability (%)</string>
+    <string name="settings_dev_show_tap_zones">Show touch T-zones</string>
+    <string name="settings_dev_show_tap_zones_desc">Draws the main screen\'s hit boxes and zone lines: red boxes = regions where a tap only counts if it lands, green lines = the upper-body boundary and the left/right lower-body boundaries, and the intersection is always the rectangle\'s center (it moves with the form and can\'t be placed separately). What is drawn is exactly the geometry used for hit-testing, so if the box and the character don\'t line up, they truly don\'t.</string>
+    <string name="settings_dev_section_onboarding">Onboarding</string>
+    <string name="settings_dev_onboarding_desc">Onboarding branches by \"which launch this is\": the first launch plays it from the start; from the second launch on, a full-screen prompt asks whether to continue. This button zeroes both the count and the progress segment, so the next launch replays the whole onboarding without a reinstall. The current session is unaffected (the count is fixed at process start); a restart is needed for it to take effect.</string>
+    <string name="settings_dev_onboarding_reset">Reset onboarding progress (count &amp; segment to 0)</string>
+    <string name="settings_dev_onboarding_reset_done">Zeroed: the count and the progress segment are back at the start. Onboarding will replay from the beginning after the app restarts.</string>
+
+    <!-- DataSettings.kt（备份导出/导入） -->
+    <string name="settings_data_export">Export</string>
+    <string name="settings_data_import">Import</string>
+    <string name="settings_data_export_desc">The checked items are written into one AES-256-encrypted zip and handed to a location you choose in the system panel; it never touches the network.</string>
+    <string name="backup_cat_settings">Settings</string>
+    <string name="backup_cat_memory">Memory</string>
+    <string name="backup_cat_chat">Chats</string>
+    <string name="backup_cat_wallpaper">Wallpaper</string>
+    <string name="backup_cat_pet_form">Form</string>
+    <string name="backup_cat_avatar">Avatar</string>
+    <string name="settings_data_has_content">Has content</string>
+    <string name="settings_data_no_content">Nothing in this category on this device yet</string>
+    <string name="settings_data_pwd_label">Export passphrase</string>
+    <string name="settings_data_pwd_empty">The passphrase is your only key; if it is forgotten there is no way to recover it</string>
+    <string name="settings_data_pwd_weak_fmt">Fewer than %1$d characters is easier to brute-force (won\'t stop you)</string>
+    <string name="settings_data_pwd_length_fmt">Length: %1$d characters</string>
+    <string name="settings_data_pwd_again_label">Enter the passphrase again</string>
+    <string name="settings_data_pwd_mismatch">The two don\'t match; a package written this way won\'t open</string>
+    <string name="settings_data_need_pwd">Set a passphrase first — a package without one is unprotected</string>
+    <string name="settings_data_pwd_mismatch_report">The two passphrases don\'t match; double-check first</string>
+    <string name="settings_data_no_selection">No category is checked; the package will contain nothing</string>
+    <string name="settings_data_busy">Working…</string>
+    <string name="settings_data_export_button">Choose a save location and write</string>
+    <string name="settings_data_cancelled_export">Cancelled; no file was written</string>
+    <string name="settings_data_cancelled_import">Cancelled; no export package was selected</string>
+    <string name="settings_data_import_pwd_label">Export package passphrase</string>
+    <string name="settings_data_import_pwd_hint">Enter the passphrase before choosing the package: a package with the wrong passphrase is rejected at parse time, without touching existing data</string>
+    <string name="settings_data_import_pick">Choose an export package and verify</string>
+    <string name="settings_data_import_pick_again">Choose a different export package</string>
+    <string name="settings_data_exported_at_fmt">Exported at: %1$s</string>
+    <string name="settings_data_exported_at_missing">Not recorded in the package</string>
+    <string name="settings_data_pkg_size_fmt">In the package: %1$s</string>
+    <string name="settings_data_import_button_fmt">Import the %1$d checked categories (overwrites current data)</string>
+    <string name="settings_data_discard_pkg">Discard this package</string>
+    <string name="settings_data_what_inside_title">What\'s inside the export package</string>
+    <string name="settings_data_what_inside_body">· What goes in: the categories you checked. The settings category carries only %1$d preferences (API URL, model name, temperature, theme, voice switches, etc.);\n· What stays out: the API Key, all privacy grants and consent marks, developer options — the Key must be re-entered after switching devices, and that is intentional;\n· Chats and memory go in verbatim as they were on disk, with no format conversion; the wallpaper goes in as the currently applied original image, keeping its original file name;\n· Protection is AES-256, and the passphrase is your only key: this app offers no recovery path whatsoever — a mistyped or forgotten passphrase means the package can never be opened;\n· The file is written to the location you choose; it never touches the network.</string>
+    <string name="settings_data_confirm_overwrite_title">Confirm import and overwrite</string>
+    <string name="settings_data_confirm_overwrite_body">The contents of the package will overwrite the following on this device: %1$s.\nIf any step fails, it will try to roll everything back, but a rollback isn\'t guaranteed to succeed; if your current chats and memory matter, export first and then import.</string>
+    <string name="settings_data_confirm_overwrite_ok">Confirm overwrite import</string>
+    <string name="settings_data_confirm_overwrite_cancel">Not now</string>
+    <string name="settings_data_summary_none">No category checked</string>
+    <string name="settings_data_summary_selected_fmt">%1$d categories checked, %2$d of them have content</string>
+    <string name="settings_data_summary_parsed_fmt">Parsed %1$s (%2$d categories)</string>
+    <string name="settings_data_summary_no_pkg">No export package selected</string>
+    <string name="settings_data_cd_collapse_fmt">Collapse %1$s</string>
+    <string name="settings_data_cd_expand_fmt">Expand %1$s</string>
+
+    <!-- DataProtectionSettings.kt（常驻加密） -->
+    <string name="settings_protection_section">At-rest encryption for local data</string>
+    <string name="settings_protection_switch">At-rest encryption</string>
+    <string name="settings_protection_busy">Converting, please wait</string>
+    <string name="settings_protection_untrusted">This device is untrusted or reports no boot state; the feature isn\'t offered</string>
+    <string name="settings_protection_on">On: new writes and existing data all land as ciphertext</string>
+    <string name="settings_protection_off">Off (factory default): the disk stores plaintext</string>
+    <string name="settings_protection_unlocked_boot">This device\'s boot state isn\'t the locked profile (%1$s). An unlocked device is managed by its owner; at-rest encryption is no longer necessary, isn\'t offered here, and there is no \"enable anyway\".</string>
+    <string name="settings_protection_unreadable_boot">This device\'s boot state can\'t be read (%1$s); when it can\'t be reported, we treat it as untrusted — at-rest encryption isn\'t offered.</string>
+    <string name="settings_protection_trusted">The trusted verdict comes from the device\'s self-reported boot-lock state (%1$s). We can\'t vouch for a device\'s self-reported reading.</string>
+    <string name="settings_protection_progress_fmt">Converting %1$d/%2$d</string>
+    <string name="settings_protection_step_done_fmt">" · Just finished: %1$s"</string>
+    <string name="settings_protection_leftover_fmt">The previous %1$s didn\'t finish (%2$d/%3$d steps done). A half-finished state doesn\'t destroy data — every file states for itself whether it\'s ciphertext or plaintext; just run it to completion.</string>
+    <string name="settings_protection_direction_enable">Enable (plaintext → ciphertext)</string>
+    <string name="settings_protection_direction_restore">Restore (ciphertext → plaintext)</string>
+    <string name="settings_protection_resume">Resume and finish the conversion</string>
+    <string name="settings_protection_inconsistent">The switch and the data on disk disagree (the conversion was interrupted by some other write). Applying it once more converges.</string>
+    <string name="settings_protection_reapply">Apply again</string>
+    <string name="settings_protection_bl_warning">Planning to unlock the Bootloader or flash the device? That rotates the keys, and local data will never decrypt again. Before taking that step, turn encryption off here and let the restore finish.</string>
+    <string name="settings_protection_key_missing">There is ciphertext on disk, but this device\'s key is gone (a signature change, flashing, or clearing data all do this). The app can\'t save it — the only way forward is to invalidate that old data and start clean.</string>
+    <string name="settings_protection_reset">Reset encryption (old data invalidated)</string>
+    <string name="settings_protection_discard_title">Invalidate undecryptable old data?</string>
+    <string name="settings_protection_discard_body">This deletes the local chat and memory ciphertext files, clears the undecryptable API Key, and turns off at-rest encryption. What is deleted cannot be recovered. If you want to continue, export once from the system panel first — but note: decrypting for export depends on this same key; on a device that has lost the key, this content can\'t be exported.</string>
+    <string name="settings_protection_discard_ok">Confirm discard</string>
+    <string name="settings_protection_discard_cancel">Leave it alone</string>
+
+    <!-- ScreenRecognitionSettings.kt（识屏四块 + 黑名单页） -->
+    <string name="settings_screen_master">Screen recognition master switch</string>
+    <string name="settings_screen_master_off">Off: the pet reads no screen content at all; when on, the foreground app is readable by default except those in the blacklist</string>
+    <string name="settings_screen_master_bound">On: readable by default except the blacklist</string>
+    <string name="settings_screen_master_not_bound">On, but the foreground detection service isn\'t bound — not a single character can be read right now. The toggle in system settings is on; you don\'t need to touch it again, see \"Foreground detection\" below</string>
+    <string name="settings_screen_master_absent">On, but the foreground detection service isn\'t enabled — not a single character can be read right now; see \"Foreground detection\" below</string>
+    <string name="settings_screen_master_off_hint">The master switch is off: the three blocks below (Image channel / Periodic look / Blacklist) are greyed out; open this toggle first to interact with them.</string>
+    <string name="settings_screen_section_channel">Image channel</string>
+    <string name="settings_screen_ocr_on">OCR on</string>
+    <string name="settings_screen_ocr_off">OCR off</string>
+    <string name="settings_screen_vision_on">Vision on</string>
+    <string name="settings_screen_vision_off">Vision off</string>
+    <string name="settings_screen_channel_enable">Enable image channel</string>
+    <string name="settings_screen_channel_need_api">Requires Android 11+</string>
+    <string name="settings_screen_channel_need_model">Import an OCR model locally first</string>
+    <string name="settings_screen_channel_on">On: when window text comes back empty, screen pixels are captured and recognized locally only, never uploaded</string>
+    <string name="settings_screen_channel_off">Off: only window text is read; screenshots are never taken</string>
+    <string name="settings_screen_vision_enable">Enable vision</string>
+    <string name="settings_screen_vision_on_desc">On: the pet can look at the screen now. Choose cloud or local — cloud sends the whole screen to your configured API; local only looks on this device</string>
+    <string name="settings_screen_vision_off_desc">Off: only window text and local OCR; the screen image is never looked at</string>
+    <string name="settings_screen_cloud_section">Cloud vision</string>
+    <string name="settings_screen_cloud_direct">Send the whole screen to the chat model</string>
+    <string name="settings_screen_cloud_forward_fmt">Forward to %1$s</string>
+    <string name="settings_screen_cloud_forward_no_model">Forwarding is selected but no vision model is set</string>
+    <string name="settings_screen_cloud_none">Neither branch is selected; cloud isn\'t used for now</string>
+    <string name="settings_screen_cloud_chat_model">The chat model supports vision</string>
+    <string name="settings_screen_cloud_chat_model_desc">Determined automatically by \"Detect vision capability\"; when on, the whole screen goes straight to the main model and the forwarding option below is unavailable</string>
+    <string name="settings_screen_cloud_two_model">Separate vision model forwarding</string>
+    <string name="settings_screen_cloud_two_model_desc">The vision model describes the screen first, then the chat model takes over; mutually exclusive with the option above</string>
+    <string name="settings_screen_cloud_model_label">Cloud vision model</string>
+    <string name="settings_screen_cloud_model_hint">e.g. qwen-vl-max; leave empty to skip the two-model branch</string>
+    <string name="settings_screen_cloud_probe">Detect vision capability</string>
+    <string name="settings_screen_cloud_fail_fmt">Cloud vision has failed %1$d times in a row and has fallen back to local screen reading. Change the configuration or re-run the detection to recover.</string>
+    <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
+    <string name="settings_screen_local_section">Import a local vision model</string>
+    <string name="settings_screen_local_ready">Model imported</string>
+    <string name="settings_screen_local_not_ready">Model not imported</string>
+    <string name="settings_screen_local_watch_on">On-device looking is on</string>
+    <string name="settings_screen_local_watch_off">On-device looking is off</string>
+    <string name="settings_screen_local_enable">Enable local vision</string>
+    <string name="settings_screen_local_need_model">Import a vision model locally first</string>
+    <string name="settings_screen_local_on">On: after a screenshot, the image is looked at on this device and a description line is added (costs 10–30 extra seconds)</string>
+    <string name="settings_screen_local_off">Off: only text is read; the screen image is never looked at</string>
+    <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
+    <string name="settings_screen_section_auto">Periodic look</string>
+    <string name="settings_screen_auto_enable">Enable periodic look</string>
+    <string name="settings_screen_auto_on">On: looks at the screen and replies every x±P seconds (skips when the screen is off; failures stay quiet)</string>
+    <string name="settings_screen_auto_off">Off: it only looks when you ask it to</string>
+    <string name="settings_screen_auto_rhythm">Trigger rhythm: one attempt every x seconds, plus a ±P second random offset. While the screen is off it is skipped outright and stays silent; unreadable screens stay quiet too.</string>
+    <string name="settings_screen_auto_interval_fmt">Interval x: about %1$d seconds</string>
+    <string name="settings_screen_auto_jitter_fmt">Random offset P: ± %1$d seconds</string>
+    <string name="settings_screen_auto_summary_off">Off</string>
+    <string name="settings_screen_auto_summary_fmt">Every %1$d±%2$d seconds</string>
+    <string name="settings_screen_blacklist_empty">No apps excluded (readable by default)</string>
+    <string name="settings_screen_blacklist_count_fmt">%1$d apps excluded (never read)</string>
+    <string name="settings_screen_service_bound">Foreground detection: enabled</string>
+    <string name="settings_screen_service_not_bound">Foreground detection: enabled but not connected</string>
+    <string name="settings_screen_service_absent">Foreground detection: not enabled</string>
+    <string name="settings_screen_service_bound_desc">The accessibility service is running and can sense the current foreground app (app name only; no screen content is read)</string>
+    <string name="settings_screen_service_bound_notice">The toggle in system settings is already on, but the service won\'t bind: this isn\'t a settings problem on your side — the system side fails to bind it. It\'s common after the device has been up a long time and the service connection pool is full (especially noticeable when many accessibility and overlay services are running at once).\nTwo things to try: reboot the phone once; or toggle \"Mel Screen Recognition\" off and back on in the system accessibility list. If it still fails, turn off a few unused accessibility services and come back to enable this one.</string>
+    <string name="settings_screen_service_enable_notice">Screen recognition needs an accessibility service present to know which app is in the foreground. Go to system settings and enable \"Mel Screen Recognition · Foreground Detection\".\nCan\'t find it? Packages not installed from an app store (adb installs and packages opened from a file manager both count) are blocked by \"Restricted settings\" by default on Android 13 and above: first allow restricted settings for this app on the accessibility page (usually in the top-right menu, or long-press the app name); then this toggle will appear.</string>
+    <string name="settings_screen_open_system_settings">Enable in system settings</string>
+    <string name="settings_vision_model_ready">Vision model imported</string>
+    <string name="settings_vision_model_ready_desc">The on-device vision model is ready; images are inferred only on this device and never uploaded</string>
+    <string name="settings_vision_model_importing">Importing the vision model…</string>
+    <string name="settings_vision_model_importing_desc">The three files total about 262MB; unpacking takes a moment</string>
+    <string name="settings_import_failed">Import failed</string>
+    <string name="settings_import_again">Import again</string>
+    <string name="settings_vision_model_not_imported">Vision model not imported</string>
+    <string name="settings_vision_model_not_imported_desc">On-device vision needs SmolVLM2-256M (vision encoder / decoder / embeddings / tokenizer, about 262MB). Import from a local zip; nothing is downloaded.</string>
+    <string name="settings_shizuku_not_installed">Shizuku: not installed</string>
+    <string name="settings_shizuku_not_running">Shizuku: installed, not running</string>
+    <string name="settings_shizuku_no_permission">Shizuku: running, not authorized</string>
+    <string name="settings_shizuku_granted_fmt">Shizuku: authorized (v%1$s)</string>
+    <string name="settings_shizuku_not_installed_desc">To use the Shizuku channel, install Shizuku first (moe.shizuku.privileged.api). Not having it is fine: screen recognition still goes through accessibility.</string>
+    <string name="settings_shizuku_not_running_desc">In the Shizuku app, start the server with \"Wireless debugging\" or root. Until then, screen recognition still goes through accessibility.</string>
+    <string name="settings_shizuku_blocked_desc">An authorization request was denied before — tapping here again won\'t show a dialog; open the Shizuku app and allow this app manually.</string>
+    <string name="settings_shizuku_no_permission_desc">With authorization, this app can perform shell-level operations through Shizuku. This step only delivers the authorization surface; the argument for auto-enabling accessibility and the alternative channels is in the progress document, pending a decision.</string>
+    <string name="settings_shizuku_granted_desc">Authorization is in place. This step only goes as far as \"can be authorized\" — what it will be used for later (auto-enabling accessibility / alternative channels) is pending a decision.</string>
+    <string name="settings_shizuku_request">Request authorization</string>
+    <string name="settings_ocr_model_ready">OCR model imported</string>
+    <string name="settings_ocr_model_ready_desc">The on-device text-recognition model is ready; screenshots are recognized only locally and never uploaded</string>
+    <string name="settings_ocr_model_importing">Importing the OCR model…</string>
+    <string name="settings_ocr_model_not_imported">OCR model not imported</string>
+    <string name="settings_ocr_model_not_imported_desc">On-device text recognition needs the PP-OCRv4 models (detection + recognition + dictionary, about 15MB). Import from a local zip; not downloaded and not bundled with the app.</string>
+    <string name="settings_blacklist_intro">Below are the apps that can be read: turning a switch off = excluding it into the blacklist (the pet never reads it). Excluded apps are listed in the \"Excluded\" section above and can be removed anytime.</string>
+    <string name="settings_blacklist_loading">Loading…</string>
+    <string name="settings_blacklist_empty_title">Couldn\'t fetch the list of launchable apps</string>
+    <string name="settings_blacklist_empty_desc">Some systems (e.g. MIUI) require granting this app the \"View app list\" permission before installed apps can be read. Go to the app info page → Permissions to enable it, then come back and tap \"Reload\".</string>
+    <string name="settings_blacklist_open_permissions">Open app permission settings</string>
+    <string name="settings_blacklist_reload">Reload</string>
+    <string name="settings_blacklist_excluded_fmt">Excluded (%1$d)</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_screen_summary_join_fmt">%1$s · %2$s</string>
+    <string name="settings_screen_cloud_probing">Checking…</string>
+    <string name="settings_ocr_model_importing_desc">Unpacking resource bundle, please wait</string>
+    <string name="settings_delete_model">Delete model</string>
 </resources>

@@ -9,4 +9,396 @@
     <!-- i18n L2 試験導入文字列（AI 訳、要人間レビュー） -->
     <string name="settings_language">言語</string>
     <string name="app_language_follow_system">システムに従う</string>
+
+    <!-- ═══ i18n L3 批 A：設定ページ文言（AI 訳、要人間レビュー。キー名は既定側と 1 対 1 対応） ═══ -->
+
+    <!-- SettingsScreen.kt：サブページタイトル -->
+    <string name="settings_page_root">設定</string>
+    <string name="settings_page_provider">プロバイダー</string>
+    <string name="settings_page_chat">会話</string>
+    <string name="settings_page_appearance">外観</string>
+    <string name="settings_page_avatar">アバター</string>
+    <string name="settings_page_voice">音声</string>
+    <string name="settings_page_screen_recognition">スクリーン認識</string>
+    <string name="settings_page_blacklist">ブラックリスト</string>
+    <string name="settings_page_data">データとバックアップ</string>
+    <string name="settings_page_location">場所</string>
+    <string name="settings_page_about">このアプリについて</string>
+    <string name="settings_page_policy">プライバシーポリシー</string>
+    <string name="settings_page_license_doc">オープンソースライセンス</string>
+    <string name="settings_page_notice_doc">サードパーティコンポーネント表記</string>
+    <string name="settings_page_developer">開発者向けオプション</string>
+
+    <!-- SettingsScreen.kt：入口サマリー・ナビゲーション・ライセンスページ導入 -->
+    <string name="settings_cd_back">戻る</string>
+    <string name="settings_summary_model_unset">モデル未設定</string>
+    <string name="settings_summary_chat_memory_on">System Prompt・メモリはオン</string>
+    <string name="settings_summary_chat_memory_off">System Prompt・メモリはオフ</string>
+    <string name="settings_summary_voice_on">音声読み上げオン</string>
+    <string name="settings_summary_voice_off">音声読み上げオフ</string>
+    <string name="settings_summary_screen_on">スクリーン認識オン</string>
+    <string name="settings_summary_screen_off">スクリーン認識オフ</string>
+    <string name="settings_summary_data">暗号化エクスポート／インポート：設定・会話・メモリ・壁紙</string>
+    <string name="settings_summary_location_unset">未設定——場所・天気ウィジェット用</string>
+    <string name="settings_summary_location">場所・天気ウィジェット用</string>
+    <string name="settings_summary_about_no_version">バージョン情報・プライバシーポリシー</string>
+    <string name="settings_summary_about_version">バージョン %1$s</string>
+    <string name="settings_summary_developer">タップ詩取得確率 %1$d%%</string>
+    <string name="settings_theme_mode_light">ライト</string>
+    <string name="settings_theme_mode_dark">ダーク</string>
+    <string name="settings_dynamic_color_label">ダイナミックカラー</string>
+    <string name="settings_appearance_summary">%1$s · %2$s</string>
+    <string name="settings_nav_avatar">アシスタントアバター</string>
+    <string name="settings_license_intro">本アプリは MIT ライセンスでオープンソース化されています。以下は同梱の全文です（ビルド時にリポジトリルートからそのままコピー、リポジトリ内のものと同一）</string>
+    <string name="settings_notice_intro">サードパーティコンポーネントは上記の MIT ライセンスの適用外です。以下に 1 件ずつ表記します（同様にリポジトリルートからそのままコピー）</string>
+
+    <!-- SettingsCommon.kt -->
+    <string name="common_got_it">了解</string>
+    <string name="settings_cd_param_help">%1$s の説明</string>
+
+    <!-- AboutSettings.kt -->
+    <string name="settings_section_app_info">アプリ情報</string>
+    <string name="settings_about_app_title">MeaPet —— メルデスクトップペット</string>
+    <string name="settings_about_tagline">Live2D ベースの AI メル。まだとても未完成ですが、初版には 0.14B トークンを費やしました</string>
+    <string name="settings_about_toast_dev_enabled">開発者向けオプションを有効化しました</string>
+    <string name="settings_about_link_model_source">Live2D モデル提供元</string>
+    <string name="settings_about_link_repo">コードリポジトリ</string>
+    <string name="settings_about_link_qq">交流 QQ グループ</string>
+    <string name="settings_about_tech_stack">技術スタック：Live2D Cubism · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
+    <string name="settings_section_update">更新</string>
+    <string name="settings_update_auto_check">起動時に更新を自動チェック</string>
+    <string name="settings_update_auto_check_desc">アプリ起動時に新バージョンを静かに確認し、更新があるときだけ通知します。オフにすると、ここでの手動チェックのみになります</string>
+    <string name="settings_update_url_label">更新チェック URL（releases API）</string>
+    <string name="settings_update_url_placeholder">空欄 = 更新をチェックしない</string>
+    <string name="settings_update_url_hint">Gitee：https://gitee.com/api/v5/repos/所有者/リポジトリ/releases　GitHub：https://api.github.com/repos/所有者/リポジトリ/releases/latest</string>
+    <string name="settings_update_check_now">今すぐ更新をチェック</string>
+    <string name="settings_update_checking">確認中…</string>
+    <string name="settings_update_open_page">更新ページを開く</string>
+    <string name="settings_privacy_view_policy">プライバシーポリシーを見る</string>
+    <string name="settings_privacy_export_log">ログをエクスポート</string>
+    <string name="settings_privacy_exporting_log">ログをエクスポート中…</string>
+    <string name="settings_section_license">オープンソースライセンス</string>
+    <string name="settings_license_mit_full">MIT ライセンス全文</string>
+    <string name="settings_section_icons">オープンソースアイコン</string>
+    <string name="settings_icons_attribution">画面アイコンは Material Design Icons (Pictogrammers) 提供、Apache License 2.0 に基づき使用しています。</string>
+
+    <!-- ProviderSettings.kt -->
+    <string name="settings_section_api">API 設定</string>
+    <string name="settings_api_requires_openai">OpenAI 互換の API エンドポイントが必要です</string>
+    <string name="settings_api_hide">非表示</string>
+    <string name="settings_api_show">表示</string>
+    <string name="settings_api_url_label">API アドレス</string>
+    <string name="settings_section_model_params">モデルパラメータ</string>
+    <string name="settings_model_label">モデル</string>
+    <string name="settings_models_fetch">モデル一覧を取得</string>
+    <string name="settings_models_fetching">取得中…</string>
+    <string name="settings_models_count_fmt">全 %1$d 件。タップして上欄に入力</string>
+    <string name="settings_model_selected_cd">選択済み</string>
+    <string name="settings_param_temperature_fmt">Temperature: %1$.2f</string>
+    <string name="settings_param_temperature_help_title">Temperature（ランダム性）</string>
+    <string name="settings_param_temperature_help">返答のランダムさを決めます。低いほど高確率の語を選びやすくなり、回答は安定して設定に忠実に。高いほど語彙が多彩で意外性が出ますが、脱線や矛盾もしやすくなります。\n\nペットとの雑談は 0.8〜1.2 を推奨。厳密に指示に従わせたいときは 0.3 未満へ。\n\n注意：0 にしても毎回同一の出力は保証されません。プロバイダによって上限が 1.0 のものがあり、推論モデルはこのパラメータを無視します。</string>
+    <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
+
+    <!-- AppearanceSettings.kt（テーマプリセット名を含む） -->
+    <string name="settings_section_wallpaper">背景壁紙</string>
+    <string name="settings_wallpaper_desc">ギャラリーから画像を選んでメイン画面のチャット背景に。即時反映、フローティングウィンドウは透明のまま</string>
+    <string name="settings_wallpaper_cd_current">現在の壁紙</string>
+    <string name="settings_wallpaper_default_bg">現在はデフォルトの単色背景です</string>
+    <string name="settings_wallpaper_pick">ギャラリーから選ぶ</string>
+    <string name="settings_reset_default">デフォルトに戻す</string>
+    <string name="settings_wallpaper_blur_fmt">背景ぼかし: %1$d%%</string>
+    <string name="settings_bubble_alpha_fmt">チャットバブル不透明度: %1$d%%</string>
+    <string name="settings_section_theme">テーマ</string>
+    <string name="settings_theme_mode_label">テーマモード</string>
+    <string name="settings_dynamic_color">システムのダイナミックカラーを使用</string>
+    <string name="settings_dynamic_color_desc">オフにするとプリセットのテーマ色を選べます</string>
+    <string name="settings_dynamic_color_unsupported">このシステムはダイナミックカラーに対応していません</string>
+    <string name="settings_color_presets">テーマカラープリセット</string>
+    <string name="theme_preset_default">バイオレット</string>
+    <string name="theme_preset_ocean">オーシャン</string>
+    <string name="theme_preset_forest">フォレスト</string>
+    <string name="theme_preset_sunset">サンセット</string>
+    <string name="theme_preset_rose">ローズ</string>
+    <string name="theme_preset_mono">モノクロ</string>
+    <string name="theme_preset_sky">快晴</string>
+    <string name="theme_preset_sage">セージ</string>
+    <string name="theme_preset_lilac">ライラック</string>
+    <string name="theme_preset_terracotta">テラコッタ</string>
+    <string name="theme_preset_amber">アンバー</string>
+    <string name="theme_preset_steel">スチールブルー</string>
+
+    <!-- ChatSettings.kt -->
+    <string name="settings_prompt_reset_confirm">元に戻しますか？</string>
+    <string name="settings_section_memory">メモリシステム</string>
+    <string name="settings_memory_enable">メモリを有効化</string>
+    <string name="settings_memory_enable_desc">会話から抽出した重要情報を保持します</string>
+    <string name="settings_memory_auto_summary">自動要約</string>
+    <string name="settings_memory_auto_summary_desc">会話を定期的に要約して長期メモリへ</string>
+    <string name="settings_memory_interval_fmt">要約間隔: %1$d ターンごとに 1 回要約</string>
+
+    <!-- VoiceSettings.kt -->
+    <string name="settings_section_voice">音声</string>
+    <string name="settings_tts_main">メイン画面の音声</string>
+    <string name="settings_tts_main_desc_ready">メイン画面で会話の返答を読み上げます</string>
+    <string name="settings_tts_need_model">先に音声モデルをダウンロードしてください</string>
+    <string name="settings_tts_overlay">フローティングウィンドウの音声</string>
+    <string name="settings_tts_overlay_desc_ready">フローティングウィンドウの返答を読み上げます</string>
+    <string name="settings_tts_speed_fmt">話速: %1$.2fx</string>
+    <string name="settings_tts_model_ready">音声モデル準備完了</string>
+    <string name="settings_tts_model_ready_desc">モデルはダウンロード済み。音声機能が使えます</string>
+    <string name="settings_model_delete">モデルを削除</string>
+    <string name="settings_tts_downloading">音声モデルをダウンロード中…</string>
+    <string name="settings_tts_importing">音声モデルをインポート中…</string>
+    <string name="settings_unpack_wait">リソースパックを解凍中です。しばらくお待ちください</string>
+    <string name="settings_download_failed">ダウンロード失敗</string>
+    <string name="settings_retry">再試行</string>
+    <string name="settings_import_local">ローカルからインポート</string>
+    <string name="settings_tts_not_downloaded">音声モデル未ダウンロード</string>
+    <string name="settings_tts_not_downloaded_desc">約 72MB。ダウンロード後に音声機能が解放されます。ネットワークが制限されている場合はローカル zip からインポートできます</string>
+    <string name="settings_tts_not_downloaded_no_url">モデルのダウンロード URL が未設定です。ローカル zip からインポートできます</string>
+    <string name="settings_tts_download">モデルをダウンロード</string>
+
+    <!-- ClickPoetrySettings.kt -->
+    <string name="settings_poetry_section">古典詩詞</string>
+    <string name="settings_poetry_enable">フローティングペットをタップして一句詠む</string>
+    <string name="settings_poetry_dialog_title">タップ詩取得が有効です</string>
+    <string name="settings_poetry_dialog_body">フローティングペットをタップすると、サードパーティサービスへランダム詩取得リクエストを 1 回送ります：\n· この端末から出るもの：あなたのテキストは一切送信されません（このソースはキーワードを受け付けず、リクエストから見えるのはあなたのネットワークアドレスだけです）；\n· リクエスト先：%1$s；\n· 失敗時：タイムアウトや取得不能のときは詩を表示せず、ローカルログに 1 行だけ残します。</string>
+    <string name="settings_poetry_search_section">任意キーワード</string>
+    <string name="settings_poetry_search_enable">検索ライン（キーワードでウェブ検索）</string>
+    <string name="settings_poetry_search_keywords_label">検索キーワード（カンマ区切り）</string>
+    <string name="settings_poetry_search_keywords_empty">キーワードが空のときこのラインは参加しません——タップしても検索は起きません</string>
+    <string name="settings_poetry_search_keywords_fmt">有効 %1$d 件。タップごとにランダムに 1 つ抽選：%2$s</string>
+    <string name="settings_poetry_search_dialog_title">検索ラインが有効です</string>
+    <string name="settings_poetry_search_dialog_body">このラインは 2 つのことをします：\n· タップごとに「検索キーワード」表からランダムに 1 語を抽選し、検索リクエストとしてサードパーティのウェブ検索サービスへ送ります（他のテキストや画面内容は含みません）。リクエスト先：%1$s；\n· 検索で返ったサードパーティのウェブ本文スニペット（繁体字→簡体字の正規化・1 件ずつ切り詰め済み）を、設定済みの API アドレスへ送り、会話モデルが 60 字以内の一文に要約してバブルと音声へ——これはサードパーティのコンテンツで、バブルと音声の内容にだけ影響します；\n· 失敗時：接続不能／タイムアウト／利用可能なテキストなし／要約失敗のときは、その 1 タップをゾーン音声に戻してエラーを通知します。検索原文などを黙って読み上げることはありません。</string>
+    <string name="settings_dialog_tap_to_close">どこでもタップで閉じる</string>
+
+    <!-- AvatarSettings.kt -->
+    <string name="settings_avatar_text">テキスト</string>
+    <string name="settings_avatar_image">画像</string>
+    <string name="settings_avatar_change_image">画像を変更</string>
+    <string name="settings_avatar_letter_label">アバター文字（1 字のみ）</string>
+    <string name="settings_avatar_letter_hint">空欄なら出荷時の M。漢字・英字・emoji はいずれも 1 字として数えます。</string>
+    <string name="settings_avatar_cd_preview">アバタープレビュー</string>
+    <string name="settings_avatar_crop_title">正方形に切り抜く</string>
+    <string name="settings_avatar_crop_use">これを使う</string>
+    <string name="common_cancel">キャンセル</string>
+
+    <!-- PetFormSettings.kt -->
+    <string name="settings_petform_desc">フォーム：内蔵 Live2D またはインポートしたモデル。インポートしたモデルは端末内のみで使用され、アップロードされません。</string>
+    <string name="settings_petform_builtin">内蔵フォーム</string>
+    <string name="settings_petform_builtin_sub">アプリ同梱</string>
+    <string name="settings_petform_prefix_png">"画像 · "</string>
+    <string name="settings_petform_prefix_live2d">"Live2D · "</string>
+    <string name="settings_petform_import">フォームをインポート（PNG / Live2D）</string>
+    <string name="settings_petform_importing">インポート中…</string>
+    <string name="settings_petform_reset_placement">位置とサイズをリセット</string>
+    <string name="settings_petform_unzipping">"  パックを解凍しテクスチャを縮小中。大きなパックは時間がかかります"</string>
+    <string name="settings_petform_quality">テクスチャ画質</string>
+    <string name="settings_petform_quality_original">オリジナル画質（縮小なし、VRAM コスト最大）</string>
+    <string name="settings_petform_quality_default_fmt">%1$d px（デフォルト）</string>
+    <string name="settings_delete">削除</string>
+
+    <!-- LocationSettings.kt -->
+    <string name="settings_location_section">地域</string>
+    <string name="settings_location_unset">未設定——場所・天気ウィジェットはプレースホルダを表示します</string>
+    <string name="settings_location_current_fmt">現在：%1$s</string>
+    <string name="settings_location_province">省</string>
+    <string name="settings_location_city">市</string>
+    <string name="settings_location_district">区・県</string>
+    <string name="settings_location_street">街道・郷鎮（任意）</string>
+    <string name="settings_location_street_none">選ばない（区・県で検索）</string>
+    <string name="settings_location_unselected">未選択</string>
+    <string name="settings_location_auto">自動測位</string>
+    <string name="settings_location_locating">測位中…</string>
+    <string name="settings_location_auto_hint">システム測位を行政区画へ逆引きします。失敗したら手動で選んでください</string>
+    <string name="settings_location_denied">測位が未許可です。手動で地域を選んでください</string>
+    <string name="settings_location_no_provider">システムの測位サービスがオフです</string>
+    <string name="settings_location_no_permission">測位が未許可です</string>
+    <string name="settings_location_no_cache">キャッシュされた位置がありません。屋外へ出て再試行するか手動で選んでください</string>
+    <string name="settings_location_unmatched_fmt">逆引きした %1$s, %2$s は四級行政区に一致しませんでした。手動で選んでください</string>
+    <string name="settings_location_done_fmt">測位完了：%1$s</string>
+
+    <!-- DeveloperSettings.kt -->
+    <string name="settings_dev_click_probability">タップ確率</string>
+    <string name="settings_dev_probability_desc">スイッチがオンの間、タップのたびにこの確率（0–100）で実際に詩を取得するかを決めます。0 = しない、100 = 毎回。</string>
+    <string name="settings_dev_probability_label" formatted="false">確率（%）</string>
+    <string name="settings_dev_search_probability_desc">検索ライン確率（キーワード検索有効時に抽選に参加）：両ラインは別々に抽選し、検索を優先。0 = しない、100 = 毎回。デフォルトは 100 で、ランダムラインの確率と互いに影響しません。</string>
+    <string name="settings_dev_search_probability_label" formatted="false">検索ライン確率（%）</string>
+    <string name="settings_dev_show_tap_zones">タッチ T ゾーンを表示</string>
+    <string name="settings_dev_show_tap_zones_desc">メイン画面のヒットボックスとゾーン線を描画します：赤枠 = タップが有効と判定される領域、緑線 = 上半身の境界と左右下半身の境界、交点は常に矩形の中心（フォームと一緒に動き、単独では配置できません）。描かれるのは判定に使うその幾何そのものなので、枠とキャラクターがずれているなら本当にずれています。</string>
+    <string name="settings_dev_section_onboarding">初回ガイド</string>
+    <string name="settings_dev_onboarding_desc">ガイドは「何回目の起動か」で分岐します：1 回目は自動で最初から再生、2 回目以降は全画面で続行するか尋ねます。このボタンは回数と進行セグメントをまとめて 0 にし、次回起動時にガイド全体を最初から再生します。再インストールは不要です。現在のセッションには影響しません（回数はプロセス起動時に確定）。反映には再起動が必要です。</string>
+    <string name="settings_dev_onboarding_reset">ガイド進行をリセット（回数とセグメントを 0 に）</string>
+    <string name="settings_dev_onboarding_reset_done">ゼロにしました：回数と進行セグメントは起点に戻りました。アプリ再起動後にガイドが最初から再生されます。</string>
+
+    <!-- DataSettings.kt（バックアップ エクスポート／インポート） -->
+    <string name="settings_data_export">エクスポート</string>
+    <string name="settings_data_import">インポート</string>
+    <string name="settings_data_export_desc">チェックした内容を 1 つの AES-256 暗号化 zip に書き込み、システムパネルで選んだ場所へ渡します。途中でネットワークを経由しません。</string>
+    <string name="backup_cat_settings">設定</string>
+    <string name="backup_cat_memory">メモリ</string>
+    <string name="backup_cat_chat">会話</string>
+    <string name="backup_cat_wallpaper">壁紙</string>
+    <string name="backup_cat_pet_form">フォーム</string>
+    <string name="backup_cat_avatar">アバター</string>
+    <string name="settings_data_has_content">内容あり</string>
+    <string name="settings_data_no_content">この端末にはまだこの種類のデータがありません</string>
+    <string name="settings_data_pwd_label">エクスポートパスフレーズ</string>
+    <string name="settings_data_pwd_empty">パスフレーズはあなたの唯一の鍵です。忘れた場合の復旧手段はありません</string>
+    <string name="settings_data_pwd_weak_fmt">%1$d 文字未満は総当たりされやすい（止めはしません）</string>
+    <string name="settings_data_pwd_length_fmt">長さ %1$d 文字</string>
+    <string name="settings_data_pwd_again_label">パスフレーズをもう一度入力</string>
+    <string name="settings_data_pwd_mismatch">2 回の入力が一致しません。このまま書き出すとパッケージが開けなくなります</string>
+    <string name="settings_data_need_pwd">先にパスフレーズを設定してください——パスフレーズのないパッケージは無防護です</string>
+    <string name="settings_data_pwd_mismatch_report">2 つのパスフレーズが一致しません。先に確認してください</string>
+    <string name="settings_data_no_selection">カテゴリが 1 つもチェックされていません。パッケージは空になります</string>
+    <string name="settings_data_busy">処理中…</string>
+    <string name="settings_data_export_button">保存先を選んで書き出す</string>
+    <string name="settings_data_cancelled_export">キャンセルしました。ファイルは書き出されていません</string>
+    <string name="settings_data_cancelled_import">キャンセルしました。エクスポートパッケージは選ばれていません</string>
+    <string name="settings_data_import_pwd_label">エクスポートパッケージのパスフレーズ</string>
+    <string name="settings_data_import_pwd_hint">パッケージを選ぶ前にパスフレーズを入力：パスフレーズが違うパッケージは解析段階で拒否され、既存データには触れません</string>
+    <string name="settings_data_import_pick">エクスポートパッケージを選んで検証</string>
+    <string name="settings_data_import_pick_again">別のエクスポートパッケージに変える</string>
+    <string name="settings_data_exported_at_fmt">エクスポート日時：%1$s</string>
+    <string name="settings_data_exported_at_missing">パッケージ内に記録なし</string>
+    <string name="settings_data_pkg_size_fmt">パッケージ内 %1$s</string>
+    <string name="settings_data_import_button_fmt">チェックした %1$d カテゴリをインポート（上書き）</string>
+    <string name="settings_data_discard_pkg">このパッケージを破棄</string>
+    <string name="settings_data_what_inside_title">エクスポートパッケージの中身</string>
+    <string name="settings_data_what_inside_body">· 入るもの：チェックしたカテゴリ。設定カテゴリは %1$d 項目の設定のみ（API アドレス、モデル名、temperature、テーマ、音声スイッチなど）；\n· 入らないもの：API Key、各種プライバシー許可と同意マーク、開発者向けオプション——機種変更後は Key の再入力が必要で、これは意図的です；\n· 会話とメモリは当時のディスク上の原文のままパッケージ化し、形式変換はしません。壁紙は現在適用中の元画像のまま、元のファイル名を保持します；\n· 保護方式は AES-256 で、パスフレーズが唯一の鍵です：本アプリはいかなる復旧手段も提供しません。パスフレーズを書き間違えたり忘れたりすると、パッケージは永久に開けません；\n· ファイルは選んだ場所に書き込まれ、途中でネットワークを経由しません。</string>
+    <string name="settings_data_confirm_overwrite_title">インポートと上書きを確認</string>
+    <string name="settings_data_confirm_overwrite_body">これからパッケージの内容で、この端末上の次のものを上書きします：%1$s。\n過程のどの段階で失敗しても全体ロールバックを試みますが、ロールバックが必ず成功するとは限りません。現在の会話とメモリが大切なら、先にエクスポートしてからインポートすることをおすすめします。</string>
+    <string name="settings_data_confirm_overwrite_ok">上書きインポートを確認</string>
+    <string name="settings_data_confirm_overwrite_cancel">まだインポートしない</string>
+    <string name="settings_data_summary_none">カテゴリ未チェック</string>
+    <string name="settings_data_summary_selected_fmt">%1$d カテゴリをチェック、うち内容あり %2$d カテゴリ</string>
+    <string name="settings_data_summary_parsed_fmt">解析済み %1$s（%2$d カテゴリ）</string>
+    <string name="settings_data_summary_no_pkg">エクスポートパッケージ未選択</string>
+    <string name="settings_data_cd_collapse_fmt">折りたたむ%1$s</string>
+    <string name="settings_data_cd_expand_fmt">展開%1$s</string>
+
+    <!-- DataProtectionSettings.kt（常駐暗号化） -->
+    <string name="settings_protection_section">端末データの保存時暗号化</string>
+    <string name="settings_protection_switch">保存時暗号化</string>
+    <string name="settings_protection_busy">変換中です。お待ちください</string>
+    <string name="settings_protection_untrusted">この端末は信頼できないかブート状態を報告しないため、この機能は提供しません</string>
+    <string name="settings_protection_on">オン：新規書き込みも既存データも暗号文で保存されます</string>
+    <string name="settings_protection_off">オフ（出荷時既定）：ディスクは平文で保存します</string>
+    <string name="settings_protection_unlocked_boot">この端末のブート状態はロック档ではありません（%1$s）。アンロック済み端末は所有者が自身で管理するもので、保存時暗号化はもはや必要なく、ここでは提供しません。「それでも有効化」もありません。</string>
+    <string name="settings_protection_unreadable_boot">この端末のブート状態が読み取れません（%1$s）。報告できない場合は信頼できないものとして扱います——保存時暗号化は提供しません。</string>
+    <string name="settings_protection_trusted">信頼判定は端末自身が報告するブートロック状態（%1$s）に基づきます。端末の自己報告の読み取り値を保証することはできません。</string>
+    <string name="settings_protection_progress_fmt">変換中 %1$d/%2$d</string>
+    <string name="settings_protection_step_done_fmt">" · 直前に完了：%1$s"</string>
+    <string name="settings_protection_leftover_fmt">前回の%1$sが完了していません（%2$d/%3$d 歩完了）。途中の状態はデータを壊しません——各ファイルは自身が暗号文か平文かを明示します。そのまま走り切ってください。</string>
+    <string name="settings_protection_direction_enable">有効化（平文→暗号文）</string>
+    <string name="settings_protection_direction_restore">復元（暗号文→平文）</string>
+    <string name="settings_protection_resume">変換を続けて完了させる</string>
+    <string name="settings_protection_inconsistent">スイッチとディスク上のデータが一致しません（変換中に別の書き込みで中断されました）。もう一度適用すれば収束します。</string>
+    <string name="settings_protection_reapply">もう一度適用</string>
+    <string name="settings_protection_bl_warning">Bootloader のアンロックや ROM 焼き替えを計画していますか？それらは鍵のローテーションを伴い、端末データは二度と復号できなくなります。その一歩を踏む前に、ここで暗号化をオフにし、復元が完了するのを待ってください。</string>
+    <string name="settings_protection_key_missing">ディスク上に暗号文がありますが、この端末の鍵はすでにありません（署名変更・ROM 焼き・データ消去で起こります）。アプリ側では救えません——唯一の道は古いデータを無効化し、クリーンな状態からやり直すことです。</string>
+    <string name="settings_protection_reset">暗号化をリセット（旧データ無効化）</string>
+    <string name="settings_protection_discard_title">復号できない旧データを無効化しますか？</string>
+    <string name="settings_protection_discard_body">端末上の会話とメモリの暗号文ファイルを削除し、復号できない API Key を消去し、保存時暗号化をオフにします。削除した内容は復元できません。続ける場合は先にシステムパネルでエクスポートを 1 回行ってください——ただし注意：復号エクスポートも同じ鍵に依存します。鍵を失った端末ではこの内容はエクスポートできません。</string>
+    <string name="settings_protection_discard_ok">無効化を確認</string>
+    <string name="settings_protection_discard_cancel">まだしない</string>
+
+    <!-- ScreenRecognitionSettings.kt（識屏 4 ブロック + ブラックリストページ） -->
+    <string name="settings_screen_master">スクリーン認識マスタースイッチ</string>
+    <string name="settings_screen_master_off">オフ：ペットは画面内容を一切読み取りません。オンにすると、ブラックリスト内アプリを除き、フォアグラウンドアプリは既定で読み取り可能になります</string>
+    <string name="settings_screen_master_bound">オン：ブラックリスト以外は既定で読み取り可能</string>
+    <string name="settings_screen_master_not_bound">オンですが、フォアグラウンド検知サービスがバインドされていません——今は 1 文字も読めません。システム側のスイッチはオンなので触り直す必要はなく、下の「フォアグラウンド検知」を参照</string>
+    <string name="settings_screen_master_absent">オンですが、フォアグラウンド検知サービスが無効です——今は 1 文字も読めません。下の「フォアグラウンド検知」を参照</string>
+    <string name="settings_screen_master_off_hint">マスタースイッチがオフです：下の 3 ブロック（画像チャネル／周期的に見る／ブラックリスト）はグレーアウトしています。触るには先にこのスイッチをオンにしてください。</string>
+    <string name="settings_screen_section_channel">画像チャネル</string>
+    <string name="settings_screen_ocr_on">OCR オン</string>
+    <string name="settings_screen_ocr_off">OCR オフ</string>
+    <string name="settings_screen_vision_on">画像認識オン</string>
+    <string name="settings_screen_vision_off">画像認識オフ</string>
+    <string name="settings_screen_channel_enable">画像チャネルを有効化</string>
+    <string name="settings_screen_channel_need_api">Android 11 以上が必要</string>
+    <string name="settings_screen_channel_need_model">先にローカルから OCR モデルをインポート</string>
+    <string name="settings_screen_channel_on">オン：ウィンドウテキストが空のとき画面ピクセルを取り込み、端末内でのみ文字認識、アップロードはしません</string>
+    <string name="settings_screen_channel_off">オフ：ウィンドウテキストのみ読み取り、スクリーンショットは一切撮りません</string>
+    <string name="settings_screen_vision_enable">画像認識を有効化</string>
+    <string name="settings_screen_vision_on_desc">オン：画面を見られるようになりました。クラウドかローカルの二択——クラウドは画面全体を設定済み API へ送り、ローカルは端末内だけを見ます</string>
+    <string name="settings_screen_vision_off_desc">オフ：ウィンドウテキストとローカル OCR のみ。画面画像は一切見ません</string>
+    <string name="settings_screen_cloud_section">クラウド画像認識</string>
+    <string name="settings_screen_cloud_direct">画面全体をチャットモデルへ直送</string>
+    <string name="settings_screen_cloud_forward_fmt">%1$s へ転送</string>
+    <string name="settings_screen_cloud_forward_no_model">転送を選択中ですが、画像認識モデルが未設定です</string>
+    <string name="settings_screen_cloud_none">どちらの枝も未選択。当面クラウドは使いません</string>
+    <string name="settings_screen_cloud_chat_model">チャットモデルが画像認識に対応</string>
+    <string name="settings_screen_cloud_chat_model_desc">「画像認識能力を検出」で自動判定。オンのときは画面全体をメインモデルへ直送し、下の転送モードは使えません</string>
+    <string name="settings_screen_cloud_two_model">独立画像認識モデル転送</string>
+    <string name="settings_screen_cloud_two_model_desc">画像認識モデルが先に画面を描写し、次にチャットモデルへ渡します。上のモードと排他</string>
+    <string name="settings_screen_cloud_model_label">クラウド画像認識モデル</string>
+    <string name="settings_screen_cloud_model_hint">例 qwen-vl-max。空欄なら二モデル枝は使いません</string>
+    <string name="settings_screen_cloud_probe">画像認識能力を検出</string>
+    <string name="settings_screen_cloud_fail_fmt">クラウド画像認識が連続 %1$d 回失敗し、ローカルスクリーン認識へフォールバックしました。設定を変更するか再検出で復旧できます。</string>
+    <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
+    <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
+    <string name="settings_screen_local_ready">モデルはインポート済み</string>
+    <string name="settings_screen_local_not_ready">モデル未インポート</string>
+    <string name="settings_screen_local_watch_on">端末内で見るはオン</string>
+    <string name="settings_screen_local_watch_off">端末内で見るはオフ</string>
+    <string name="settings_screen_local_enable">ローカル画像認識を有効化</string>
+    <string name="settings_screen_local_need_model">先にローカルから画像認識モデルをインポート</string>
+    <string name="settings_screen_local_on">オン：スクリーンショット後、端末内で画像を見て画面描写を一言添えます（10〜30 秒余分にかかります）</string>
+    <string name="settings_screen_local_off">オフ：テキストのみ読み取り、画像は見ません</string>
+    <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
+    <string name="settings_screen_section_auto">周期的に見る</string>
+    <string name="settings_screen_auto_enable">周期的に見るを有効化</string>
+    <string name="settings_screen_auto_on">オン：x±P 秒ごとに画面を見て返答します（画面オフはスキップ、失敗してもうるさくしません）</string>
+    <string name="settings_screen_auto_off">オフ：あなたが見せたときだけ見ます</string>
+    <string name="settings_screen_auto_rhythm">発火リズム：x 秒ごとに 1 回試行し、±P 秒のランダムオフセットを加えます。画面オフ中は即スキップして発声せず、読み取れないときもうるさくしません。</string>
+    <string name="settings_screen_auto_interval_fmt">間隔 x：約 %1$d 秒</string>
+    <string name="settings_screen_auto_jitter_fmt">ランダムオフセット P：± %1$d 秒</string>
+    <string name="settings_screen_auto_summary_off">オフ</string>
+    <string name="settings_screen_auto_summary_fmt">%1$d±%2$d 秒ごと</string>
+    <string name="settings_screen_blacklist_empty">除外アプリなし（既定で読み取り可能）</string>
+    <string name="settings_screen_blacklist_count_fmt">%1$d 件のアプリを除外（絶対に読み取りません）</string>
+    <string name="settings_screen_service_bound">フォアグラウンド検知：有効</string>
+    <string name="settings_screen_service_not_bound">フォアグラウンド検知：有効だが未接続</string>
+    <string name="settings_screen_service_absent">フォアグラウンド検知：無効</string>
+    <string name="settings_screen_service_bound_desc">アクセシビリティサービスが稼働中で、現在のフォアグラウンドアプリを把握できます（アプリ名のみ。画面内容は読み取りません）</string>
+    <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません：あなたの設定の問題ではなく、システム側でバインドに失敗しています——起動して長い時間が経ちサービス接続数が満杯のときに多く（多数のアクセシビリティ・オーバーレイサービスが同時に動いている端末で特に顕著）。\n試せる 2 つの手：スマホを 1 回再起動する。またはシステムのアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
+    <string name="settings_screen_service_enable_notice">スクリーン認識は、どのアプリがフォアグラウンドかを知るためにアクセシビリティサービスの存在を必要とします。システム設定で「メル スクリーン認識 · フォアグラウンド検知」を有効にしてください。\n項目が見つかりませんか？アプリストア経由でないインストール（adb インストール、ファイルマネージャーから開いてのインストールも含む）は、Android 13 以上では既定で「制限付き設定」にブロックされます：先にアクセシビリティページで本アプリの制限付き設定を許可してください（通常は右上のメニュー、またはアプリ名を長押し）。するとこのスイッチが現れます。</string>
+    <string name="settings_screen_open_system_settings">システム設定で有効化</string>
+    <string name="settings_vision_model_ready">画像認識モデルはインポート済み</string>
+    <string name="settings_vision_model_ready_desc">端末内画像認識モデルの準備完了。画像は端末内でのみ推論し、アップロードしません</string>
+    <string name="settings_vision_model_importing">画像認識モデルをインポート中…</string>
+    <string name="settings_vision_model_importing_desc">3 点セットで約 262MB。解凍に少し時間がかかります</string>
+    <string name="settings_import_failed">インポート失敗</string>
+    <string name="settings_import_again">再インポート</string>
+    <string name="settings_vision_model_not_imported">画像認識モデル未インポート</string>
+    <string name="settings_vision_model_not_imported_desc">端末内で画像を見るには SmolVLM2-256M（視覚エンコーダ／デコーダ／埋め込み／語彙表、約 262MB）が必要。ローカル zip からインポートし、ダウンロードはしません。</string>
+    <string name="settings_shizuku_not_installed">Shizuku：未インストール</string>
+    <string name="settings_shizuku_not_running">Shizuku：インストール済み、未起動</string>
+    <string name="settings_shizuku_no_permission">Shizuku：起動済み、未許可</string>
+    <string name="settings_shizuku_granted_fmt">Shizuku：許可済み（v%1$s）</string>
+    <string name="settings_shizuku_not_installed_desc">Shizuku チャネルを使うには先に Shizuku（moe.shizuku.privileged.api）をインストール。なくても問題ありません：スクリーン認識は従来どおりアクセシビリティを使います。</string>
+    <string name="settings_shizuku_not_running_desc">Shizuku アプリで「ワイヤレスデバッグ」か root でサーバを起動。起動までの間、スクリーン認識は従来どおりアクセシビリティを使います。</string>
+    <string name="settings_shizuku_blocked_desc">許可リクエストが以前に拒否されています——ここをもう一度タップしてもダイアログは出ません。Shizuku アプリで本アプリを手動で許可してください。</string>
+    <string name="settings_shizuku_no_permission_desc">許可後、本アプリは Shizuku 経由で shell レベルの操作を行えます。この段階は許可面の提供のみ。アクセシビリティ自動有効化と代替チャネルの論証は進行ドキュメントにあり、決定待ちです。</string>
+    <string name="settings_shizuku_granted_desc">許可は整いました。この段階は「許可できる」まで——その後何に使うか（アクセシビリティ自動有効化／代替チャネル）は決定待ちです。</string>
+    <string name="settings_shizuku_request">許可をリクエスト</string>
+    <string name="settings_ocr_model_ready">OCR モデルはインポート済み</string>
+    <string name="settings_ocr_model_ready_desc">端末内文字認識モデルの準備完了。スクリーンショットはローカルでのみ認識し、アップロードしません</string>
+    <string name="settings_ocr_model_importing">OCR モデルをインポート中…</string>
+    <string name="settings_ocr_model_not_imported">OCR モデル未インポート</string>
+    <string name="settings_ocr_model_not_imported_desc">端末内文字認識には PP-OCRv4 モデル（検出＋認識＋辞書、約 15MB）が必要。ローカル zip からインポート。ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_blacklist_intro">以下は読み取り可能なアプリです：スイッチをオフにする＝ブラックリストへ除外（ペットは絶対に読み取りません）。除外済みアプリは上の「除外済み」セクションに列んでおり、いつでも解除できます。</string>
+    <string name="settings_blacklist_loading">読み込み中…</string>
+    <string name="settings_blacklist_empty_title">起動可能アプリ一覧を取得できませんでした</string>
+    <string name="settings_blacklist_empty_desc">一部のシステム（MIUI など）では、インストール済みアプリを読み取るために本アプリへ「アプリ一覧の表示」権限を先に付与する必要があります。アプリ情報ページ → 権限管理でオンにしてから、戻って「再読み込み」をタップしてください。</string>
+    <string name="settings_blacklist_open_permissions">アプリ権限設定を開く</string>
+    <string name="settings_blacklist_reload">再読み込み</string>
+    <string name="settings_blacklist_excluded_fmt">除外済み（%1$d）</string>
+    <string name="settings_remove">削除</string>
+    <string name="settings_screen_summary_join_fmt">%1$s · %2$s</string>
+    <string name="settings_screen_cloud_probing">検出中…</string>
+    <string name="settings_ocr_model_importing_desc">リソースパッケージを展開しています。しばらくお待ちください</string>
+    <string name="settings_delete_model">モデルを削除</string>
 </resources>

@@ -1,8 +1,9 @@
 package com.meapet.mobile.ui.screen.settings
 
+import com.meapet.mobile.R
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.ScreenRecognitionAccess.ServiceState
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,46 +17,47 @@ import org.junit.Test
  * `bindService exceeded max service connection number per process`），旧文案照样写
  * 「已开启：除黑名单外默认可读」，下一屏却报「服务未连接」——两句互相打脸，
  * 而用户按第一句理解自己的设备。
+ *
+ * L3 资源化（2026-11-11）后文案本体搬进三语 strings.xml，这里钉的是**分支映射**：
+ * 哪一态给哪条资源。文案内容的增删在资源档评审里把关，选错支当场在这里红。
  */
 class ScreenRecognitionNoticeTest {
 
     @Test
     fun consequenceIsStatedBeforeTheSwitchIsOn() {
-        val off = screenMasterNotice(false, ServiceState.BOUND)
-        assertTrue("关闭态就要写明后果，不然告知落在拨完之后", off.contains("除黑名单"))
-        assertTrue(off.contains("不读取任何屏幕内容"))
+        assertEquals(
+            "关闭态就要写明后果，不然告知落在拨完之后",
+            R.string.settings_screen_master_off,
+            screenMasterNoticeRes(false, ServiceState.BOUND)
+        )
+        assertEquals(R.string.settings_screen_master_off, screenMasterNoticeRes(false, ServiceState.ABSENT))
     }
 
     @Test
     fun accessibilityGuideIncludesTheRestrictedSettingsGate() {
-        val guide = accessibilityEnableNotice()
-        assertTrue("侧载包不提这道闸，照着走的人在系统页里找不到开关", guide.contains("受限设置"))
-        assertTrue(guide.contains("Android 13"))
-        assertTrue(guide.contains("梅尔识屏"))
+        assertEquals(
+            "侧载包不提受限设置这道闸，照着走的人在系统页里找不到开关",
+            R.string.settings_screen_service_enable_notice,
+            accessibilityEnableNoticeRes()
+        )
     }
 
     /** 三态里只有 BOUND 才许说「可读」。 */
     @Test
     fun readableIsClaimedOnlyWhenTheServiceIsActuallyAttached() {
-        val bound = screenMasterNotice(true, ServiceState.BOUND)
-        assertTrue("服务在场时才报现值：$bound", bound.contains("默认可读"))
-
-        for (absent in listOf(ServiceState.ABSENT, ServiceState.ENABLED_NOT_BOUND)) {
-            val on = screenMasterNotice(true, absent)
-            assertFalse("$absent 不许声称可读: $on", on.contains("默认可读"))
-            assertTrue("$absent 要明说读不到: $on", on.contains("读不到"))
-        }
+        assertEquals(R.string.settings_screen_master_bound, screenMasterNoticeRes(true, ServiceState.BOUND))
+        assertEquals(
+            R.string.settings_screen_master_not_bound,
+            screenMasterNoticeRes(true, ServiceState.ENABLED_NOT_BOUND)
+        )
+        assertEquals(R.string.settings_screen_master_absent, screenMasterNoticeRes(true, ServiceState.ABSENT))
     }
 
     /** 「开了但绑不上」不能反过来让用户再去开一遍——那一格本来就是开着的。 */
     @Test
     fun enabledButUnboundDoesNotBlameTheUser() {
-        val on = screenMasterNotice(true, ServiceState.ENABLED_NOT_BOUND)
-        assertTrue("这一档要说清系统里已开着: $on", on.contains("系统里那一格是开着的"))
-
-        val guide = accessibilityBoundNotice()
-        assertTrue("绑不上时给的是重启/重开，不是「去启用」: $guide", guide.contains("重启"))
-        assertFalse("不该把用户支回已经打开过的那一格: $guide", guide.contains("去系统设置里打开"))
+        // 绑不上时的指引是 bound_notice（重启/重开），不是 enable_notice（去系统设置启用）
+        assertEquals(R.string.settings_screen_service_bound_notice, accessibilityBoundNoticeRes())
     }
 
     /** 三态由两个独立事实合成，服务在场优先（授权串一时读不到不该降级结论）。 */

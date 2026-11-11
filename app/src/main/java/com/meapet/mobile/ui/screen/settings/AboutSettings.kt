@@ -32,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import com.meapet.mobile.core.AppInfo
 import com.meapet.mobile.ui.component.LinkItem
 import com.meapet.mobile.viewmodel.SettingsUiState
@@ -60,18 +62,18 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
     // 连点版本号 5 下解锁开发者选项（Android 惯例彩蛋形状）；解锁后计数无副作用
     var versionTaps by remember { mutableIntStateOf(0) }
 
-    SectionTitle("应用信息")
+    SectionTitle(stringResource(R.string.settings_section_app_info))
 
-    Text("MeaPet —— 梅尔桌宠", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.settings_about_app_title), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(2.dp))
     Text(
-        "一只基于 Live2D 的 AI 梅尔 非常不完善 但是初版花了我 0.14B Tokens",
+        stringResource(R.string.settings_about_tagline),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(4.dp))
     Text(
-        "版本 $appVersion",
+        stringResource(R.string.settings_summary_about_version, appVersion),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.clickable {
@@ -80,7 +82,8 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
                 versionTaps = 0
                 viewModel.enableDeveloperMode()
                 android.widget.Toast.makeText(
-                    context, "开发者选项已启用", android.widget.Toast.LENGTH_SHORT
+                    context, context.getString(R.string.settings_about_toast_dev_enabled),
+                    android.widget.Toast.LENGTH_SHORT
                 ).show()
             }
         }
@@ -96,15 +99,24 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(3.dp))
-    LinkItem("Live2D 模型来源", LIVE2D_MODEL_SOURCE_URL, uriHandler, linkStyle)
+    LinkItem(
+        stringResource(R.string.settings_about_link_model_source),
+        LIVE2D_MODEL_SOURCE_URL, uriHandler, linkStyle
+    )
     Spacer(Modifier.height(3.dp))
-    LinkItem("代码仓库", AppInfo.gitRepoUrl, uriHandler, linkStyle)
+    LinkItem(
+        stringResource(R.string.settings_about_link_repo),
+        AppInfo.gitRepoUrl, uriHandler, linkStyle
+    )
     Spacer(Modifier.height(3.dp))
-    LinkItem("交流 QQ 群", AppInfo.qqGroupUrl, uriHandler, linkStyle)
+    LinkItem(
+        stringResource(R.string.settings_about_link_qq),
+        AppInfo.qqGroupUrl, uriHandler, linkStyle
+    )
 
     Spacer(Modifier.height(6.dp))
     Text(
-        "技术栈：Live2D Cubism · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView",
+        stringResource(R.string.settings_about_tech_stack),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT),
         modifier = Modifier.padding(bottom = 8.dp)
@@ -120,11 +132,11 @@ internal fun UpdateSection(
 ) {
     val uriHandler = LocalUriHandler.current
 
-    SectionTitle("更新")
+    SectionTitle(stringResource(R.string.settings_section_update))
 
     SettingsSwitchRow(
-        label = "启动时自动检查更新",
-        description = "打开 App 时静默检测新版本，发现更新才会提示；关闭后仅可在此手动检查",
+        label = stringResource(R.string.settings_update_auto_check),
+        description = stringResource(R.string.settings_update_auto_check_desc),
         checked = state.enableAutoUpdateCheck,
         darkTheme = darkTheme,
         onCheckedChange = { viewModel.updateEnableAutoUpdateCheck(it) }
@@ -135,12 +147,11 @@ internal fun UpdateSection(
     OutlinedTextField(
         value = updateUrlText,
         onValueChange = { updateUrlText = it },
-        label = { Text("更新检查地址（releases API）") },
-        placeholder = { Text("留空 = 不检查更新") },
+        label = { Text(stringResource(R.string.settings_update_url_label)) },
+        placeholder = { Text(stringResource(R.string.settings_update_url_placeholder)) },
         supportingText = {
             Text(
-                "Gitee：https://gitee.com/api/v5/repos/所有者/仓库/releases　" +
-                    "GitHub：https://api.github.com/repos/所有者/仓库/releases/latest",
+                stringResource(R.string.settings_update_url_hint),
                 style = MaterialTheme.typography.bodySmall
             )
         },
@@ -162,7 +173,10 @@ internal fun UpdateSection(
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(if (state.isCheckingUpdate) "检测中…" else "立即检查更新")
+            Text(
+                if (state.isCheckingUpdate) stringResource(R.string.settings_update_checking)
+                else stringResource(R.string.settings_update_check_now)
+            )
         }
     }
 
@@ -176,7 +190,10 @@ internal fun UpdateSection(
         )
         state.updateReleaseUrl?.let { url ->
             Spacer(Modifier.height(2.dp))
-            LinkItem("打开更新页面", url, uriHandler, MaterialTheme.typography.bodySmall)
+            LinkItem(
+                stringResource(R.string.settings_update_open_page),
+                url, uriHandler, MaterialTheme.typography.bodySmall
+            )
         }
     }
     Spacer(Modifier.height(8.dp))
@@ -188,14 +205,15 @@ internal fun PrivacySection(
     viewModel: SettingsViewModel,
     onOpenPrivacyPolicy: () -> Unit
 ) {
-    NavRow("查看隐私策略", onOpenPrivacyPolicy)
+    NavRow(stringResource(R.string.settings_privacy_view_policy), onOpenPrivacyPolicy)
 
     Spacer(Modifier.height(8.dp))
 
     // 导出日志（拉起系统分享，发给开发者排查问题）
     val exportingLog by viewModel.exportingLog.collectAsState()
     NavRow(
-        label = if (exportingLog) "正在导出日志…" else "导出日志",
+        label = if (exportingLog) stringResource(R.string.settings_privacy_exporting_log)
+                else stringResource(R.string.settings_privacy_export_log),
         busy = exportingLog,
         onClick = { viewModel.exportLog() }
     )
@@ -209,10 +227,10 @@ internal fun LegalDocsSection(
     onOpenLicense: () -> Unit,
     onOpenNotice: () -> Unit
 ) {
-    SectionTitle("开源许可")
-    NavRow("MIT 许可证全文", onOpenLicense)
+    SectionTitle(stringResource(R.string.settings_section_license))
+    NavRow(stringResource(R.string.settings_license_mit_full), onOpenLicense)
     Spacer(Modifier.height(8.dp))
-    NavRow("第三方组件声明", onOpenNotice)
+    NavRow(stringResource(R.string.settings_page_notice_doc), onOpenNotice)
     Spacer(Modifier.height(8.dp))
 }
 
@@ -266,10 +284,9 @@ internal fun NavRow(
 /** 图标来源署名：MDI 是 Apache 2.0，署名非强制但属良好实践。 */
 @Composable
 internal fun AttributionSection() {
-    SectionTitle("开源图标")
+    SectionTitle(stringResource(R.string.settings_section_icons))
     Text(
-        text = "界面图标来自 Material Design Icons (Pictogrammers)，" +
-            "依据 Apache License 2.0 使用。",
+        text = stringResource(R.string.settings_icons_attribution),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
         modifier = Modifier.padding(bottom = 8.dp)

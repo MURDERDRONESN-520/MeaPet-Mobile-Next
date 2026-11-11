@@ -27,7 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.ui.onboarding.tourHole
@@ -53,15 +55,16 @@ internal fun TtsSection(
     }
 
     Spacer(Modifier.height(8.dp))
-    SectionTitle("发声")
+    SectionTitle(stringResource(R.string.settings_section_voice))
 
     // ── 发声开关（模型未就绪时置灰）──
     Box(Modifier.tourHole(TourStep.VOICE_SWITCH)) {
         Column {
             Box(Modifier.tourHole(TourStep.VOICE_MAIN_SWITCH)) {
                 SettingsSwitchRow(
-                    label = "主界面语音",
-                    description = if (modelReady) "对话回复在主界面朗读" else "需先下载语音模型",
+                    label = stringResource(R.string.settings_tts_main),
+                    description = if (modelReady) stringResource(R.string.settings_tts_main_desc_ready)
+                                  else stringResource(R.string.settings_tts_need_model),
                     checked = state.ttsMainEnabled && modelReady,
                     darkTheme = darkTheme,
                     onCheckedChange = { viewModel.updateTtsMainEnabled(it) },
@@ -70,8 +73,9 @@ internal fun TtsSection(
             }
             Box(Modifier.tourHole(TourStep.VOICE_OVERLAY_SWITCH)) {
                 SettingsSwitchRow(
-                    label = "悬浮窗语音",
-                    description = if (modelReady) "悬浮窗回复朗读" else "需先下载语音模型",
+                    label = stringResource(R.string.settings_tts_overlay),
+                    description = if (modelReady) stringResource(R.string.settings_tts_overlay_desc_ready)
+                                  else stringResource(R.string.settings_tts_need_model),
                     checked = state.ttsOverlayEnabled && modelReady,
                     darkTheme = darkTheme,
                     onCheckedChange = { viewModel.updateTtsOverlayEnabled(it) },
@@ -93,7 +97,7 @@ internal fun TtsSection(
     Box(Modifier.tourHole(TourStep.VOICE_SPEED)) {
         Column {
             Text(
-                text = "语速: ${"%.2f".format(speed)}x",
+                text = stringResource(R.string.settings_tts_speed_fmt, speed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (modelReady) 1f else 0.5f)
             )
@@ -134,19 +138,19 @@ private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             when (val st = state.ttsModelState) {
                 is com.meapet.mobile.tts.model.TtsModelState.Ready -> {
-                    Text("语音模型已就绪", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_tts_model_ready), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "模型与已下载，语音功能可用",
+                        stringResource(R.string.settings_tts_model_ready_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { viewModel.deleteTtsModel() }) {
-                        Text("删除模型")
+                        Text(stringResource(R.string.settings_model_delete))
                     }
                 }
                 is com.meapet.mobile.tts.model.TtsModelState.Downloading -> {
-                    Text("正在下载语音模型…", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_tts_downloading), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         st.currentFile,
                         style = MaterialTheme.typography.bodySmall,
@@ -156,9 +160,9 @@ private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                     LinearProgressLike(progress = st.progress)
                 }
                 is com.meapet.mobile.tts.model.TtsModelState.Importing -> {
-                    Text("正在导入语音模型…", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_tts_importing), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "正在解压资源包，请稍候",
+                        stringResource(R.string.settings_unpack_wait),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -166,7 +170,7 @@ private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
                 is com.meapet.mobile.tts.model.TtsModelState.Error -> {
-                    Text("下载失败", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_download_failed), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         st.message,
                         style = MaterialTheme.typography.bodySmall,
@@ -174,19 +178,21 @@ private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { viewModel.downloadTtsModel() }) { Text("重试") }
+                        OutlinedButton(onClick = { viewModel.downloadTtsModel() }) {
+                            Text(stringResource(R.string.settings_retry))
+                        }
                         OutlinedButton(onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }) {
-                            Text("从本地导入")
+                            Text(stringResource(R.string.settings_import_local))
                         }
                     }
                 }
                 is com.meapet.mobile.tts.model.TtsModelState.NotDownloaded -> {
-                    Text("语音模型未下载", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_tts_not_downloaded), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         if (state.ttsModelUrlConfigured)
-                            "约 72MB，下载后开放语音功能；网络受限可从本地 zip 导入"
+                            stringResource(R.string.settings_tts_not_downloaded_desc)
                         else
-                            "未配置模型下载地址，可从本地 zip 导入",
+                            stringResource(R.string.settings_tts_not_downloaded_no_url),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -195,10 +201,10 @@ private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                         OutlinedButton(
                             onClick = { viewModel.downloadTtsModel() },
                             enabled = state.ttsModelUrlConfigured
-                        ) { Text("下载模型") }
+                        ) { Text(stringResource(R.string.settings_tts_download)) }
                         OutlinedButton(
                             onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                        ) { Text("从本地导入") }
+                        ) { Text(stringResource(R.string.settings_import_local)) }
                     }
                 }
             }

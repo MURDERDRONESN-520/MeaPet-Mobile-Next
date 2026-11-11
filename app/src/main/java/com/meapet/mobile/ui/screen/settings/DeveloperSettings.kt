@@ -17,9 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -39,10 +41,10 @@ internal fun DeveloperSection(
     state: SettingsUiState,
     viewModel: SettingsViewModel
 ) {
-    SectionTitle("点击概率")
+    SectionTitle(stringResource(R.string.settings_dev_click_probability))
 
     Text(
-        "开关开启后，每次单击仍按此概率（0–100）决定是否实际取诗；0 = 从不，100 = 每次。",
+        stringResource(R.string.settings_dev_probability_desc),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -58,7 +60,7 @@ internal fun DeveloperSection(
             // 只放行数字，最多 3 位
             if (input.all { it.isDigit() } && input.length <= 3) text = input
         },
-        label = { Text("概率（%）") },
+        label = { Text(stringResource(R.string.settings_dev_probability_label)) },
         modifier = Modifier
             .fillMaxWidth()
             .saveOnFocusChange {
@@ -78,8 +80,7 @@ internal fun DeveloperSection(
     Spacer(Modifier.height(16.dp))
 
     Text(
-        "检索线概率（关键词检索生效时参与掷签）：两线各自掷签、检索优先；" +
-            "0 = 从不，100 = 每次。默认 100，与随机线概率互不影响。",
+        stringResource(R.string.settings_dev_search_probability_desc),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -93,7 +94,7 @@ internal fun DeveloperSection(
         onValueChange = { input ->
             if (input.all { it.isDigit() } && input.length <= 3) searchText = input
         },
-        label = { Text("检索线概率（%）") },
+        label = { Text(stringResource(R.string.settings_dev_search_probability_label)) },
         modifier = Modifier
             .fillMaxWidth()
             .saveOnFocusChange {
@@ -113,11 +114,9 @@ internal fun DeveloperSection(
     Spacer(Modifier.height(16.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("显示触摸 T 字", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.settings_dev_show_tap_zones), style = MaterialTheme.typography.bodyLarge)
             Text(
-                "把主界面的命中框与分区线画出来：红框 = 点得到才算点到的区域，" +
-                    "绿线 = 上半身的分界与左右下半的分界，交点恒为矩形中心（随形象一起走，不可单独摆）。" +
-                    "画的就是判定用的那一份几何，所以框和角色对不上就是真对不上。",
+                stringResource(R.string.settings_dev_show_tap_zones_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -129,23 +128,21 @@ internal fun DeveloperSection(
     }
 
     Spacer(Modifier.height(16.dp))
-    SectionTitle("新手引导")
+    SectionTitle(stringResource(R.string.settings_dev_section_onboarding))
     var openCountReset by remember { mutableStateOf(false) }
     Text(
-        "引导按「第几次打开」分流：第 1 次自动从头播，第 2 次起先全屏问要不要继续。" +
-            "这一键把次数和进度段一起清 0，下一次打开就从头重放整段引导，不用重装。" +
-            "本次会话不受影响（次数在进程启动时就定了），要重启才见效。",
+        stringResource(R.string.settings_dev_onboarding_desc),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(8.dp))
     OutlinedButton(onClick = { viewModel.resetOnboardingProgress(); openCountReset = true }) {
-        Text("重置引导进度（次数与段号归 0）")
+        Text(stringResource(R.string.settings_dev_onboarding_reset))
     }
     if (openCountReset) {
         Spacer(Modifier.height(4.dp))
         Text(
-            "已清零：次数与进度段都回到起点。重启应用后会从头重放引导。",
+            stringResource(R.string.settings_dev_onboarding_reset_done),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary
         )
