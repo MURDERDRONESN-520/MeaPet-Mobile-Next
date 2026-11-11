@@ -48,18 +48,33 @@ class WallpaperRenderer {
     private var prewarmedH = 0
     private val prewarmLock = Any()
 
+    /** 预热是否在途（GL 线程读）：在途时未命中不算失败，等一帧再取，不回落同步解码。 */
+    @Volatile
+    private var prewarmInFlight = false
+
     /**
      * IO 线程预热：按目标尺寸解码+裁剪+缩放（与 [updateIfNeeded] 用同一 [decodeCover]）。
      * 结果按路径+尺寸缓存；取用时尺寸全匹配才收，不匹配（窗口比例变了/换壁纸了）自然拒收回落同步路径。
      */
     fun prewarm(path: String, tw: Int, th: Int) {
-        val bmp = decodeCover(path, tw, th) ?: return
-        synchronized(prewarmLock) {
-            prewarmedBitmap?.recycle()
-            prewarmedPath = path
-            prewarmedBitmap = bmp
-            prewarmedW = tw
-            prewarmedH = th
+        prewarmInFlight = true
+        try {
+            val t0 = android.os.SystemClock.uptimeMillis()
+            val bmp = decodeCover(path, tw, th)
+            android.util.Log.d(
+                "StartupStub",
+                "wallpaper-prewarm ${tw}x${th} ${if (bmp != null) "ok ${android.os.SystemClock.uptimeMillis() - t0} ms" else "decode-null"}"
+            )
+            if (bmp == null) return
+            synchronized(prewarmLock) {
+                prewarmedBitmap?.recycle()
+                prewarmedPath = path
+                prewarmedBitmap = bmp
+                prewarmedW = tw
+                prewarmedH = th
+            }
+        } finally {
+            prewarmInFlight = false
         }
     }
 
@@ -120,23 +135,30 @@ class WallpaperRenderer {
 
     private fun updateIfNeeded(w: Int, h: Int) {
         if (desiredPath == loadedPath) return
-        // 无论成败都先标记已尝试，防止解码失败后每帧重试
-        loadedPath = desiredPath
+        val path = desiredPath
+        if (path == null) {
+            loadedPath = null
+            return
+        }
+        // A2：预热命中（IO 线程已解码到屏幕尺寸）则 GL 线程零解码。
+        // 预热在途且未命中：本帧不画也不标记已尝试，下帧再取——竞速失败不回落同步解码。
+        val prewarmed = takePrewarmed(path, w, h)
+        if (prewarmed == null && prewarmInFlight) return
+        // 从这里起无论成败都标记已尝试，防止解码失败后每帧重试
+        loadedPath = path
         if (textureId != 0) {
             GLES20.glDeleteTextures(1, intArrayOf(textureId), 0)
             textureId = 0
         }
         deleteBlurTarget()
-        val path = desiredPath ?: return
         val t0 = android.os.SystemClock.uptimeMillis()
-        // A2：预热命中（IO 线程已解码到屏幕尺寸）则 GL 线程零解码；未命中回落同步解码
-        val bmp = takePrewarmed(path, w, h) ?: decodeCover(path, w, h) ?: return
+        val bmp = prewarmed ?: decodeCover(path, w, h) ?: return
         val t1 = android.os.SystemClock.uptimeMillis()
         textureId = upload(bmp)
         val t2 = android.os.SystemClock.uptimeMillis()
         android.util.Log.d(
             "StartupStub",
-            "wallpaper decode=${t1 - t0} ms upload=${t2 - t1} ms ${bmp.width}x${bmp.height}"
+            "wallpaper decode=${t1 - t0} ms upload=${t2 - t1} ms ${bmp.width}x${bmp.height} src=${if (prewarmed != null) "prewarm" else "sync"}"
         )
         if (textureId != 0) {
             ensureSprite(w, h)

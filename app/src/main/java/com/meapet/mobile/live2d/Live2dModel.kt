@@ -39,6 +39,9 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
     private var modelHomeDirectory = modelDirName
     private var modelSetting: ICubismModelSetting? = null
 
+    /** 模型目录（解析时定位）；adopt 失败上报要拿它归因是哪套形象。 */
+    val homeDir: String get() = modelHomeDirectory
+
     /** 触摸视角跟随的拖拽值（由 Live2dManager 每帧设置）。 */
     var dragX = 0.0f
     var dragY = 0.0f
@@ -58,14 +61,33 @@ class Live2dModel(modelDirName: String) : CubismUserModel() {
     /** 启动归因桩：loadAssets 起点时间戳（uptime ms），实测完随桩一并删除 */
     private var tLoadAssets = 0L
 
+    /**
+     * 同步全量加载（悬浮窗仍走这条）：CPU 解析 + GL 段一气呵成，调用线程须持有 GL 上下文。
+     * 主界面走 A4 拆分：[parseAssets]（IO 线程）→ [attachForRender]（GL 线程）。
+     */
     fun loadAssets(dir: String, fileName: String) {
+        parseAssets(dir, fileName)
+        attachForRender()
+    }
+
+    /**
+     * A4 CPU 段：读 model3.json/moc3/动作/物理并解析。不碰任何 GL，IO 线程可跑
+     * （CubismFramework 须已 initialize——由 onSurfaceCreated 在派发解析前完成）。
+     */
+    fun parseAssets(dir: String, fileName: String) {
         val t0 = android.os.SystemClock.uptimeMillis()
         modelHomeDirectory = dir
         setupModel("$dir$fileName")
         android.util.Log.d("StartupStub", "loadAssets: setupModel ${android.os.SystemClock.uptimeMillis() - t0} ms")
         tLoadAssets = t0
         Live2dTextureManager.tLoadAssetsStart = t0
+    }
 
+    /**
+     * A4 GL 段：建 renderer + 纹理上传绑定。blend/masking 的 createRenderTarget 与
+     * texImage2D 都要 GL 上下文，只能在 GL 线程跑。
+     */
+    fun attachForRender() {
         val renderer = CubismRendererAndroid.create(
             Live2dDelegate.getInstance().windowWidth,
             Live2dDelegate.getInstance().windowHeight

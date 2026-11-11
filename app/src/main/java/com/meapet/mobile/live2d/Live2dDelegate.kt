@@ -160,6 +160,11 @@ class Live2dDelegate private constructor() {
     }
 
     fun onDestroy() {
+        // A4：解析已后台化，dispose 前等在途解析跑完——framework 不能对着
+        // 还在解析的线程析构（moc3/动作解析要读 framework 侧的 id 管理与日志钩子）。
+        try {
+            Live2dManager.getInstance().joinLoad()
+        } catch (_: Exception) { /* 单例已释放等边缘：不挡销毁 */ }
         view.close()
         CubismShaderAndroid.getInstance().releaseInvalidShaderProgram()
         CubismShaderAndroid.deleteInstance()
@@ -200,7 +205,8 @@ class Live2dDelegate private constructor() {
         CubismShaderAndroid.deleteInstance()
         Log.d(STARTUP_TAG, "surfaceCreated: shader-delete-instance ${elapsed(tStart)} ms")
 
-        // 强制重新加载模型（重置 modelLoaded，在新 GL 上下文中重绑纹理）
+        // 强制重新加载模型（A4：本行只做 GL 侧清理 + 后台解析排程，立即返回；
+        // 首帧起壁纸/清屏照常绘制，模型就绪后经 run() 里的 adoptPending 上屏——A3）
         Live2dManager.getInstance().resetModel()
         Log.d(STARTUP_TAG, "surfaceCreated: resetModel ${elapsed(tStart)} ms")
 
@@ -240,6 +246,10 @@ class Live2dDelegate private constructor() {
             Live2dManager.getInstance().resetModel()
             portrait.reset()
         }
+
+        // A4：后台解析完成的模型在此认领（GL 线程建 renderer + 纹理上传后发布）。
+        // 未就绪时是零开销 volatile 读；就绪前本帧只画壁纸/立绘（A3 壁纸先于模型）。
+        Live2dManager.getInstance().adoptPending()
 
         Live2dPal.updateTime()
 
