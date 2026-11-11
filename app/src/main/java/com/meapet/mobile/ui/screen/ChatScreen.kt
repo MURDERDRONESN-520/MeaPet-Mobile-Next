@@ -155,7 +155,8 @@ fun ChatScreenContent(
      */
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
-    var currentPage by remember { mutableStateOf(Page.CHAT) }
+    // rememberSaveable：语言切换（<33 的 recreate）等配置重建后回到原页，不再被踢回主界面
+    var currentPage by rememberSaveable { mutableStateOf(Page.CHAT) }
 
     // 后台切前台时固定刷新一次聊天历史：悬浮窗期间对话发生在共享的会话里，
     // 主界面内存状态不会自动同步。ON_RESUME 每次前台都会触发（首次启动时

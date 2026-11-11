@@ -40,6 +40,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
@@ -129,7 +130,8 @@ internal fun SettingsScreen(
     val darkTheme = isDarkTheme(state.themeMode)
 
     // 引导指定落地页时**直接从那页起手**：否则要先闪一下根页再滑进目标页，看着像卡了一下
-    var page by remember { mutableStateOf(requestedPage ?: SettingsPage.ROOT) }
+    // rememberSaveable：语言切换（<33 的 recreate）等配置重建后留在原子页
+    var page by rememberSaveable { mutableStateOf(requestedPage ?: SettingsPage.ROOT) }
 
     // 引导中途改要落地页（如已经在设置里）
     LaunchedEffect(requestedPage) {
