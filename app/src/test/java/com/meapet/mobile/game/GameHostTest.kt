@@ -1,5 +1,6 @@
 package com.meapet.mobile.game
 
+import com.meapet.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -16,11 +17,17 @@ import org.junit.Test
  */
 class GameHostTest {
 
+    /**
+     * 宿主胜负文案走注入 resolver（i18n 批B3c）。测试不验文案本体，
+     * 桩把资源 id 钉成可读串——断言钉资源 id（文案断言改钉属红线偏离，已申报）。
+     */
+    private fun newHost(type: GameType) = GameHost(type) { res, _ -> "«R$res»" }
+
     // ---------- #7 悔棋：轮次线性 ----------
 
     @Test
     fun `五子棋_Mea未应手时只消自己那一手`() {
-        val host = GameHost(GameType.GOMOKU)
+        val host = newHost(GameType.GOMOKU)
         assertTrue(host.gomoku().play(7, 7))
         assertTrue(host.undo())
         assertEquals(GomokuEngine.EMPTY, host.gomoku().cell(7, 7))
@@ -29,7 +36,7 @@ class GameHostTest {
 
     @Test
     fun `五子棋_Mea已应手时连消两手回到落子前`() {
-        val host = GameHost(GameType.GOMOKU)
+        val host = newHost(GameType.GOMOKU)
         assertTrue(host.gomoku().play(7, 7))
         assertTrue(host.playAi())
         assertTrue(host.undo())
@@ -39,7 +46,7 @@ class GameHostTest {
 
     @Test
     fun `象棋_悔棋连消一手一应并复原局面`() {
-        val host = GameHost(GameType.XIANGQI)
+        val host = newHost(GameType.XIANGQI)
         val engine = host.xiangqi()
         val before = engine.boardSnapshot()
         val from = (0..89).first { engine.cellAt(it)?.second == 'R' && engine.legalMovesFrom(it).isNotEmpty() }
@@ -56,7 +63,7 @@ class GameHostTest {
 
     @Test
     fun `国际象棋_悔棋连消一手一应并复原局面`() {
-        val host = GameHost(GameType.CHESS)
+        val host = newHost(GameType.CHESS)
         val engine = host.chess()
         val before = engine.rowsForUi()
         val from = (0 until 64).first {
@@ -75,18 +82,18 @@ class GameHostTest {
 
     @Test
     fun `开局无可退时悔棋返回false`() {
-        assertFalse(GameHost(GameType.GOMOKU).undo())
-        assertFalse(GameHost(GameType.XIANGQI).undo())
-        assertFalse(GameHost(GameType.CHESS).undo())
-        assertFalse(GameHost(GameType.GO).undo())
-        assertFalse(GameHost(GameType.LUDO).undo())
+        assertFalse(newHost(GameType.GOMOKU).undo())
+        assertFalse(newHost(GameType.XIANGQI).undo())
+        assertFalse(newHost(GameType.CHESS).undo())
+        assertFalse(newHost(GameType.GO).undo())
+        assertFalse(newHost(GameType.LUDO).undo())
     }
 
     // ---------- 第 4 轮人测：#1 围棋悔棋无效 / #2 五子棋自动下棋 ----------
 
     @Test
     fun `围棋_Mea已应手时悔棋连消两手回到落子前`() {
-        val host = GameHost(GameType.GO)
+        val host = newHost(GameType.GO)
         val engine = host.go()
         assertTrue(engine.play(4, 4))
         assertEquals(GoEngine.WHITE, engine.currentPlayer)
@@ -102,7 +109,7 @@ class GameHostTest {
 
     @Test
     fun `围棋_悔棋后宿主拒绝替白方走子`() {
-        val host = GameHost(GameType.GO)
+        val host = newHost(GameType.GO)
         val engine = host.go()
         assertTrue(engine.play(4, 4))
         assertTrue(host.playAi())
@@ -116,7 +123,7 @@ class GameHostTest {
 
     @Test
     fun `五子棋_轮到玩家时宿主拒绝代下`() {
-        val host = GameHost(GameType.GOMOKU)
+        val host = newHost(GameType.GOMOKU)
         val engine = host.gomoku()
         // 开局即调 playAi（模拟 Mea 待应循环在悔棋后重入）：黑在轮时必须拒绝
         assertFalse(host.playAi())
@@ -131,7 +138,7 @@ class GameHostTest {
 
     @Test
     fun `五子棋_Mea已应手后悔棋回到黑在轮`() {
-        val host = GameHost(GameType.GOMOKU)
+        val host = newHost(GameType.GOMOKU)
         val engine = host.gomoku()
         assertTrue(engine.play(7, 7))
         assertTrue(host.playAi())
@@ -146,14 +153,14 @@ class GameHostTest {
     @Test
     fun `初盘没有可退悔棋这一格该是灰的`() {
         for (type in GameType.entries) {
-            assertFalse("$type 初盘无可退", GameHost(type).canUndo())
+            assertFalse("$type 初盘无可退", newHost(type).canUndo())
         }
     }
 
     @Test
     fun `围棋_两手虚着终局后仍可悔棋并退回可下`() {
         // 旧 UI 拿 !isOver() 当按钮 enabled，围棋一收盘这格就灰掉——人测读作「悔棋无效」。
-        val host = GameHost(GameType.GO)
+        val host = newHost(GameType.GO)
         val engine = host.go()
         assertTrue(engine.play(4, 4))
         assertTrue(host.pass())
@@ -169,7 +176,7 @@ class GameHostTest {
     @Test
     fun `五子棋_五连终局后悔棋只退最后一手不退整局`() {
         // 手数奇偶就是行棋方，这里直接交替喂两手把黑方连成五子，不依赖 AI 的选点。
-        val host = GameHost(GameType.GOMOKU)
+        val host = newHost(GameType.GOMOKU)
         val engine = host.gomoku()
         listOf(7 to 3, 0 to 0, 7 to 4, 0 to 1, 7 to 5, 0 to 2, 7 to 6, 0 to 3, 7 to 7).forEach { (r, c) ->
             assertTrue("$r,$c 该落子成功", engine.play(r, c))
@@ -186,7 +193,7 @@ class GameHostTest {
         // 预览与提交共用同一个生成器，它按行棋方过滤：黑在轮那几百毫秒红方全是空表。
         // 所以 UI 那侧只能整块拒绝点击（GameScreen 顶部的 playerCanMove 闸）；放点击过去
         // 画出的就是「选中了却一个点都没有」——人测第 5 轮 #3 的字面症状。
-        val host = GameHost(GameType.XIANGQI)
+        val host = newHost(GameType.XIANGQI)
         val engine = host.xiangqi()
         val first = (0..89).first { engine.cellAt(it)?.second == 'R' && engine.legalMovesFrom(it).isNotEmpty() }
         assertTrue(engine.play(first, engine.legalMovesFrom(first).first()))
@@ -205,7 +212,7 @@ class GameHostTest {
 
     @Test
     fun `国际象棋_Mea在轮时白方一律无落点可算_应手后恢复`() {
-        val host = GameHost(GameType.CHESS)
+        val host = newHost(GameType.CHESS)
         val engine = host.chess()
         val first = (0 until 64).first {
             engine.cellAt(it).isUpperCase() && engine.legalMovesFrom(it).isNotEmpty()
@@ -231,10 +238,10 @@ class GameHostTest {
     @Test
     fun `五款棋认输都立刻终局并给出胜负文案`() {
         for (type in GameType.entries) {
-            val host = GameHost(type)
+            val host = newHost(type)
             host.resign()
             assertTrue("$type 认输后未终局", host.isOver())
-            assertEquals("$type 认输文案不符", "你认输了——Mea 胜", host.resultText())
+            assertEquals("$type 认输文案不符", "«R${R.string.game_result_resign}»", host.resultText())
             assertFalse("$type 认输后仍可悔棋", host.undo())
             assertFalse("$type 认输后悔棋这一格还亮着", host.canUndo())
             assertFalse("$type 认输后玩家还能动手", host.playerCanMove())
@@ -244,7 +251,7 @@ class GameHostTest {
     @Test
     fun `认输压过可退的历史`() {
         // canUndo 的两条判据谁说了算：认输 > 有历史。
-        val host = GameHost(GameType.GOMOKU)
+        val host = newHost(GameType.GOMOKU)
         assertTrue(host.gomoku().play(7, 7))
         assertTrue(host.canUndo())
         host.resign()
@@ -253,7 +260,7 @@ class GameHostTest {
 
     @Test
     fun `重开清掉认输标示`() {
-        val host = GameHost(GameType.XIANGQI)
+        val host = newHost(GameType.XIANGQI)
         host.resign()
         host.restart()
         assertNull(host.resultText())
@@ -264,7 +271,7 @@ class GameHostTest {
 
     @Test
     fun `围棋两手虚着终局`() {
-        val host = GameHost(GameType.GO)
+        val host = newHost(GameType.GO)
         assertTrue(host.pass())
         assertFalse("一手虚着不该终局", host.isOver())
         assertTrue(host.pass())
@@ -275,7 +282,7 @@ class GameHostTest {
     @Test
     fun `非围棋没有虚着这一格`() {
         for (type in GameType.entries.filter { it != GameType.GO }) {
-            assertFalse("$type 不该接受虚着", GameHost(type).pass())
+            assertFalse("$type 不该接受虚着", newHost(type).pass())
         }
     }
 
@@ -283,7 +290,7 @@ class GameHostTest {
 
     @Test
     fun `飞行棋_掷骰后的走子段仍可动手`() {
-        val host = GameHost(GameType.LUDO)
+        val host = newHost(GameType.LUDO)
         assertTrue(host.restoreStateJson(ludoSnapshot(dice = 6, playerProgresses = intArrayOf(-1, -1, -1, -1))))
         assertFalse("骰子在手里就不是掷骰拍子", host.playerTurn())
         assertTrue("骰子在手里就该能点棋子", host.playerCanMove())
@@ -291,7 +298,7 @@ class GameHostTest {
 
     @Test
     fun `飞行棋_掷六点出营后悔棋回到持骰那一拍`() {
-        val host = GameHost(GameType.LUDO)
+        val host = newHost(GameType.LUDO)
         assertTrue(host.restoreStateJson(ludoSnapshot(dice = 6, playerProgresses = intArrayOf(-1, -1, -1, -1))))
         // restoreStateJson 换掉的是引擎实例本身，读档前取到的引用已经是上一局
         val engine = host.ludo()
@@ -309,7 +316,7 @@ class GameHostTest {
 
     @Test
     fun `飞行棋_过轮后悔棋回到玩家持骰`() {
-        val host = GameHost(GameType.LUDO)
+        val host = newHost(GameType.LUDO)
         assertTrue(host.restoreStateJson(ludoSnapshot(dice = 2, playerProgresses = intArrayOf(5, -1, -1, -1))))
         val engine = host.ludo()
         assertTrue(engine.play(LudoEngine.PLAYER, 0))
@@ -326,17 +333,17 @@ class GameHostTest {
 
     @Test
     fun `五子棋局面序列化往返`() {
-        val host = GameHost(GameType.GOMOKU)
+        val host = newHost(GameType.GOMOKU)
         host.gomoku().play(3, 4)
         host.playAi()
-        val restored = GameHost(GameType.GOMOKU)
+        val restored = newHost(GameType.GOMOKU)
         assertTrue(restored.restoreStateJson(host.stateJson()))
         assertEquals(host.gomoku().cell(3, 4), restored.gomoku().cell(3, 4))
     }
 
     @Test
     fun `坏档回退false不动现有局面`() {
-        val host = GameHost(GameType.LUDO)
+        val host = newHost(GameType.LUDO)
         assertFalse(host.restoreStateJson("{不是存档"))
         assertNotNull(host.ludo())
     }

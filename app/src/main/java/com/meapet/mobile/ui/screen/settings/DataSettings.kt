@@ -294,7 +294,7 @@ internal fun DataSection(viewModel: BackupViewModel) {
         val names = BackupCategory.values()
             .filter { it in state.importSelection }
             .map { stringResource(it.labelRes()) }
-            .joinToString("、")
+            .joinToString(stringResource(R.string.common_list_separator))
         AlertDialog(
             onDismissRequest = { showImportConfirm = false },
             title = { Text(stringResource(R.string.settings_data_confirm_overwrite_title)) },

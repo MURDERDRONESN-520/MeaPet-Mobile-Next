@@ -1,12 +1,21 @@
 package com.meapet.mobile.game
 
+import androidx.annotation.StringRes
+import com.meapet.mobile.R
+
 /**
  * 对局宿主：一款在玩的棋的完整生命周期（开局/落子/AI 应着/悔棋/认输/重开/序列化）。
  *
  * 引擎是可变对象、真值只在这里一份；UI 通过 ChatUiState.gameTick 定向重组，
  * 不复制棋盘数据进 StateFlow——那会造成"两个棋盘"。
+ *
+ * 胜负文案走注入的 [resolveText]（i18n L3 批 B3b 同款管道）：宿主在 ViewModel 层构造，
+ * 拿不到 Compose，让调用方把 Context.getString 塞进来。
  */
-class GameHost(val type: GameType) {
+class GameHost(
+    val type: GameType,
+    private val resolveText: (res: Int, args: Array<out Any?>) -> String,
+) {
 
     private var gomoku: GomokuEngine? = null
     private var go: GoEngine? = null
@@ -75,32 +84,32 @@ class GameHost(val type: GameType) {
     }
 
     fun resultText(): String? {
-        if (resigned != null) return "你认输了——Mea 胜"
+        if (resigned != null) return resolveText(R.string.game_result_resign, emptyArray())
         return when (type) {
                 GameType.GOMOKU -> when (gomoku!!.winner) {
-                GomokuEngine.BLACK -> "五连成——你赢了"
-                GomokuEngine.WHITE -> "Mea 五连——你输了"
+                GomokuEngine.BLACK -> resolveText(R.string.game_result_gomoku_win, emptyArray())
+                GomokuEngine.WHITE -> resolveText(R.string.game_result_gomoku_lose, emptyArray())
                 else -> null
             }
             GameType.GO -> when (go!!.winner) {
-                'B' -> "数子领先——你赢了"
-                'W' -> "Mea 数子领先——你输了"
+                'B' -> resolveText(R.string.game_result_go_win, emptyArray())
+                'W' -> resolveText(R.string.game_result_go_lose, emptyArray())
                 else -> null
             }
             GameType.LUDO -> when (ludo!!.winner) {
-                LudoEngine.PLAYER -> "四子到站——你赢了"
-                LudoEngine.AI -> "Mea 四子到站——你输了"
+                LudoEngine.PLAYER -> resolveText(R.string.game_result_ludo_win, emptyArray())
+                LudoEngine.AI -> resolveText(R.string.game_result_ludo_lose, emptyArray())
                 else -> null
             }
             GameType.XIANGQI -> when (xiangqi!!.winner) {
-                'R' -> "绝杀/困毙——你赢了"
-                'B' -> "Mea 将死——你输了"
+                'R' -> resolveText(R.string.game_result_xiangqi_win, emptyArray())
+                'B' -> resolveText(R.string.game_result_xiangqi_lose, emptyArray())
                 else -> null
             }
             GameType.CHESS -> when {
-                chess!!.winner == ChessEngine.WHITE -> "将死——你赢了"
-                chess!!.winner == ChessEngine.BLACK -> "Mea 将死——你输了"
-                chess!!.isDraw -> "和棋"
+                chess!!.winner == ChessEngine.WHITE -> resolveText(R.string.game_result_chess_win, emptyArray())
+                chess!!.winner == ChessEngine.BLACK -> resolveText(R.string.game_result_chess_lose, emptyArray())
+                chess!!.isDraw -> resolveText(R.string.game_result_draw, emptyArray())
                 else -> null
             }
         }

@@ -802,6 +802,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsManager.setGameState(wrapped) }
     }
 
+    /** GameHost 的胜负文案要用 Context 取资源；宿主在 ViewModel 层构造，此处把 getString 塞进去。 */
+    private fun newGameHost(type: com.meapet.mobile.game.GameType) = com.meapet.mobile.game.GameHost(type) { res, args ->
+        getApplication<Application>().getString(res, *args)
+    }
+
     private suspend fun restoreGame(): com.meapet.mobile.game.GameHost? {
         val raw = settingsManager.getGameState()
         if (raw.isBlank()) return null
@@ -814,13 +819,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             com.meapet.mobile.game.GameType.valueOf(typeName.uppercase())
         }.getOrNull() ?: return null
         val stateRaw = obj["state"]?.jsonPrimitive?.content ?: return null
-        val host = com.meapet.mobile.game.GameHost(type)
+        val host = newGameHost(type)
         return if (host.restoreStateJson(stateRaw)) host else null
     }
 
     private fun openGame(type: com.meapet.mobile.game.GameType) {
         val host = gameHost?.takeIf { it.type == type }
-            ?: com.meapet.mobile.game.GameHost(type).also { gameHost = it }
+            ?: newGameHost(type).also { gameHost = it }
         _state.update { it.copy(activeGame = type, gameTick = if (gameHost === host) it.gameTick else it.gameTick + 1) }
     }
 

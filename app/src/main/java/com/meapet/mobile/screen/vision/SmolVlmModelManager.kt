@@ -3,6 +3,7 @@ package com.meapet.mobile.screen.vision
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.meapet.mobile.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -119,19 +120,22 @@ class SmolVlmModelManager(private val context: Context) {
                     Result.success("导入成功")
                 }
                 missing.isNotEmpty() -> {
-                    val msg = "资源包缺少：${missing.joinToString("、")}"
+                    val msg = context.getString(
+                        R.string.screen_model_missing_fmt,
+                        missing.joinToString(context.getString(R.string.common_list_separator))
+                    )
                     _state.value = SmolVlmModelState.Error(msg)
                     Result.failure(IllegalStateException(msg))
                 }
                 else -> {
-                    val msg = "导入失败：文件不完整"
+                    val msg = context.getString(R.string.screen_model_import_incomplete)
                     _state.value = SmolVlmModelState.Error(msg)
                     Result.failure(IllegalStateException(msg))
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "识图模型导入失败", e)
-            _state.value = SmolVlmModelState.Error(e.message ?: "导入失败")
+            _state.value = SmolVlmModelState.Error(e.message ?: context.getString(R.string.screen_model_import_failed))
             Result.failure(e)
         }
     }

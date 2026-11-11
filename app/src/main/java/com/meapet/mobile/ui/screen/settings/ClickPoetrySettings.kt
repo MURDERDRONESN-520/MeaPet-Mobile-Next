@@ -105,7 +105,7 @@ internal fun ClickPoetrySearchSection(
                 else stringResource(
                     R.string.settings_poetry_search_keywords_fmt,
                     parsed.size,
-                    parsed.take(4).joinToString("、")
+                    parsed.take(4).joinToString(stringResource(R.string.common_list_separator))
                 ) + if (parsed.size > 4) "…" else "",
                 style = MaterialTheme.typography.bodySmall
             )

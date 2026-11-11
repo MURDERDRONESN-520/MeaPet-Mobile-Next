@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.meapet.mobile.R
 import com.meapet.mobile.game.GameHost
 import com.meapet.mobile.game.GameType
 import com.meapet.mobile.game.GomokuEngine
@@ -81,26 +83,28 @@ fun GameScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(host.type.label, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(host.type.labelRes), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
+                val result = host.resultText()
+                // 被将军而不提示，人只能靠猜哪手解将（第 7 轮：有的子能走有的不能，
+                // 实为解将过滤在工作）。将死时 resultText 已接管，这里只报存活的将。
+                // 「是否将军」存成布尔供配色，不再对文案做 contains 嗅探——文案资源化后语言可换。
+                val turnIsCheck = result == null && host.playerTurn() && when (host.type) {
+                    GameType.CHESS -> host.chess().inCheck
+                    GameType.XIANGQI -> host.xiangqi().inCheck
+                    else -> false
+                }
                 val turnLabel = when {
-                    host.resultText() != null -> host.resultText()!!
-                    host.playerCanMove() && host.type == GameType.LUDO -> "轮到你——走子"
-                    host.playerTurn() -> {
-                        // 被将军而不提示，人只能靠猜哪手解将（第 7 轮：有的子能走有的不能，
-                        // 实为解将过滤在工作）。将死时 resultText 已接管，这里只报存活的将。
-                        val checked = when (host.type) {
-                            GameType.CHESS -> host.chess().inCheck
-                            GameType.XIANGQI -> host.xiangqi().inCheck
-                            else -> false
-                        }
+                    result != null -> result
+                    host.playerCanMove() && host.type == GameType.LUDO -> stringResource(R.string.game_turn_ludo_move)
+                    host.playerTurn() -> stringResource(
                         when {
-                            host.type == GameType.LUDO -> "轮到你——打骰"
-                            checked -> "轮到你——将军！"
-                            else -> "轮到你"
+                            host.type == GameType.LUDO -> R.string.game_turn_ludo_roll
+                            turnIsCheck -> R.string.game_turn_check
+                            else -> R.string.game_turn_your_move
                         }
-                    }
-                    else -> "Mea 思考中…"
+                    )
+                    else -> stringResource(R.string.game_turn_thinking)
                 }
                 Text(
                     // 飞行棋回合分两段：掷骰段与掷完后的走子段（见 GameHost.playerCanMove），
@@ -108,13 +112,13 @@ fun GameScreen(
                     text = turnLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = when {
-                        host.resultText() != null -> MaterialTheme.colorScheme.primary
-                        turnLabel.contains("将军") -> MaterialTheme.colorScheme.error
+                        result != null -> MaterialTheme.colorScheme.primary
+                        turnIsCheck -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
                 Spacer(Modifier.width(12.dp))
-                TextButton(onClick = onClose) { Text("退出") }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.game_action_exit)) }
             }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -132,16 +136,18 @@ fun GameScreen(
             ) {
                 // 悔棋看「有没有历史可退」，不看终局：围棋两手虚着收盘之后历史仍在，
                 // 用 !isOver() 灰掉就是人测第 5 轮的「围棋悔棋无效」（GameHost.canUndo）。
-                TextButton(onClick = onUndo, enabled = host.canUndo()) { Text("悔棋") }
+                TextButton(onClick = onUndo, enabled = host.canUndo()) { Text(stringResource(R.string.game_action_undo)) }
                 Spacer(Modifier.width(8.dp))
                 TextButton(
                     // 同一格两种含义：围棋是「虚着」（[onPass]，还要 Mea 应一手），
                     // 其余棋种是「认输」（[onResign]，直接终局）。
                     onClick = if (host.type == GameType.GO) onPass else onResign,
                     enabled = !host.isOver(),
-                ) { Text(if (host.type == GameType.GO) "虚着" else "认输") }
+                ) {
+                    Text(stringResource(if (host.type == GameType.GO) R.string.game_action_pass else R.string.game_action_resign))
+                }
                 Spacer(Modifier.width(8.dp))
-                TextButton(onClick = onNewGame) { Text("再来一局") }
+                TextButton(onClick = onNewGame) { Text(stringResource(R.string.game_action_new_game)) }
             }
         }
     }
@@ -280,9 +286,9 @@ private fun GoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
         Text(
             text = if (engine.isOver) {
                 val (b, w) = engine.score()
-                "终局。数子：黑 %.1f — 白 %.1f（含贴目 5.5）".format(b, w)
+                stringResource(R.string.game_go_end_score, b, w)
             } else {
-                "你执黑先行。点击交叉点落子；Mea 执白。"
+                stringResource(R.string.game_go_intro)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -311,7 +317,9 @@ private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     val trackLine = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     val targetFill = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
     // 最近一次掷骰的显式回执：roll 无可动时引擎静默过轮，不说就「像没反应」。
-    var rollNote by remember { mutableStateOf("") }
+    // 存 (骰点, 是否过轮) 而非拼好的文案：回调在组合外跑取不到 stringResource，
+    // 显示点在组合内按状态解析（i18n 批B3c）。
+    var rollNote by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
 
     /** 环格 abs → 格中心。14×14 外圈整圈 = 52 格，顺时针：顶 7 + 右 13 + 底 13 + 左 12 + 顶 7。 */
     fun ringCenter(abs: Int, boardPx: Float): Offset {
@@ -355,12 +363,14 @@ private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // 骰点收局部 val：stringResource 的 vararg 收非空 Any，custom getter 上的 Int? 智能不成
+        val dice = engine.currentDice
         Text(
-            text = if (engine.isOver) "对局结束"
-            else when {
-                engine.currentPlayer == LudoEngine.PLAYER && engine.currentDice == null -> "打骰子（下方按钮）"
-                engine.currentPlayer == LudoEngine.PLAYER -> "骰了 ${engine.currentDice}——点一枚蓝色的棋子"
-                else -> "Mea 打骰走子…"
+            text = when {
+                engine.isOver -> stringResource(R.string.game_over)
+                engine.currentPlayer != LudoEngine.PLAYER -> stringResource(R.string.game_ludo_state_ai)
+                dice == null -> stringResource(R.string.game_ludo_state_roll)
+                else -> stringResource(R.string.game_ludo_state_move, dice)
             },
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -397,7 +407,7 @@ private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
                         if (best < 0) return@detectTapGestures
                         if (live.play(LudoEngine.PLAYER, ids[best])) {
                             uiTick.value++
-                            rollNote = ""
+                            rollNote = null
                             if (!live.lastMoveEarnedExtraRoll) onPlayerMoved()
                         }
                     }
@@ -488,9 +498,18 @@ private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         Text(
             text = if (engine.isOver) {
-                when (host.resultText()) { null -> "对局结束"; else -> host.resultText()!! }
+                when (val result = host.resultText()) {
+                    null -> stringResource(R.string.game_over)
+                    else -> result
+                }
             } else {
-                rollNote.ifEmpty { "点可动的蓝棋走子；掷 6/吃子/到站再来一掷。" }
+                when (val roll = rollNote) {
+                    null -> stringResource(R.string.game_ludo_hint)
+                    else -> stringResource(
+                        if (roll.second) R.string.game_ludo_rolled_no_move else R.string.game_ludo_rolled,
+                        roll.first,
+                    )
+                }
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -500,11 +519,7 @@ private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         if (host.playerTurn()) {
             GestureHostButton(host, uiTick, onPlayerMoved) { dice, passed ->
-                rollNote = if (passed) {
-                    "掷了 $dice——无法走子，自动过轮"
-                } else {
-                    "掷了 $dice——点一枚蓝棋走子"
-                }
+                rollNote = dice to passed
             }
         }
     }
@@ -525,7 +540,7 @@ private fun GestureHostButton(
         val passed = engine.currentPlayer != LudoEngine.PLAYER
         onRolled(dice, passed)
         if (passed) onPlayerMoved()
-    }) { Text("掷骰子 🎲") }
+    }) { Text(stringResource(R.string.game_roll_dice)) }
 }
 
 /**

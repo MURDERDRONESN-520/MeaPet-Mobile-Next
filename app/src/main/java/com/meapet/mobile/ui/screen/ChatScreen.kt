@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -445,11 +446,12 @@ private fun ChatPage(
 
     // 启动静默更新提示：有新版本时底部轻提示，可点「查看」打开 GitHub Release
     val uriHandler = LocalUriHandler.current
+    val updateViewLabel = stringResource(R.string.chat_update_view)
     LaunchedEffect(state.updateNotice) {
         val notice = state.updateNotice ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
             message = notice.message,
-            actionLabel = "查看",
+            actionLabel = updateViewLabel,
             duration = SnackbarDuration.Long,
             withDismissAction = true
         )
@@ -659,14 +661,14 @@ private fun ChatPage(
             ) {
                 TierIconButton(
                     iconRes = R.drawable.ic_spread,
-                    contentDescription = "展开/收起全白聊天",
+                    contentDescription = stringResource(R.string.chat_cd_expand_chat),
                     onClick = {
                         tier = if (effectiveTier == DisplayTier.TIER3) DisplayTier.TIER2 else DisplayTier.TIER3
                     }
                 )
                 TierIconButton(
                     iconRes = R.drawable.ic_red_fork,
-                    contentDescription = "回到纯净档",
+                    contentDescription = stringResource(R.string.chat_cd_back_tier1),
                     onClick = { tier = DisplayTier.TIER1 }
                 )
             }
@@ -792,7 +794,7 @@ private fun PaperPlaneSendButton(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_send),
-                    contentDescription = "发送",
+                    contentDescription = stringResource(R.string.chat_cd_send),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -874,7 +876,7 @@ private fun MessageList(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "开始和 Mea 对话吧！\n发送一条消息开始聊天 🐾",
+                            text = stringResource(R.string.chat_empty_start),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                     }
@@ -910,7 +912,7 @@ private fun MessageList(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Mea 正在思考...",
+                            text = stringResource(R.string.chat_thinking),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                     }
@@ -1012,11 +1014,11 @@ private fun MemoryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Mea 的记忆", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.memory_title), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
                     // 人裁 2026-11-08 更正：新增在右上角（先前左上读法作废）
                     TextButton(onClick = { adding = true; editing = null }) {
-                        Text("新增", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.memory_add), style = MaterialTheme.typography.titleMedium)
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -1024,10 +1026,12 @@ private fun MemoryDialog(
                 val stats = dialog.stats
                 Text(
                     text = if (dialog.isMemoryEnabled) {
-                        "共 ${stats.totalCount} 条 · 短期 ${stats.shortTermCount} · " +
-                            "长期 ${stats.longTermCount} · 事实 ${stats.factualsCount}"
+                        stringResource(
+                            R.string.memory_stats_fmt,
+                            stats.totalCount, stats.shortTermCount, stats.longTermCount, stats.factualsCount
+                        )
                     } else {
-                        "记忆功能已关闭（可在设置中开启）"
+                        stringResource(R.string.memory_disabled_hint)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1045,7 +1049,7 @@ private fun MemoryDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "还没有记忆喵~\n多和 Mea 聊聊天吧",
+                            text = stringResource(R.string.memory_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -1070,14 +1074,24 @@ private fun MemoryDialog(
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
+                                        // stringResource 在 inline lambda（buildString）里合法，
+                                        // 先例见 DataSettings 注释；关键词 join 用半角逗号是数据面，不迁。
                                         text = buildString {
-                                            append(memoryTypeLabel(memory.type))
-                                            append(" · 重要性 ")
-                                            append((memory.importance * 100).toInt())
-                                            append("%")
+                                            append(
+                                                stringResource(
+                                                    R.string.memory_meta_fmt,
+                                                    stringResource(memoryTypeLabelRes(memory.type)),
+                                                    (memory.importance * 100).toInt()
+                                                )
+                                            )
                                             if (memory.keywords.isNotEmpty()) {
-                                                append(" · 关键词: ")
-                                                append(memory.keywords.joinToString(", "))
+                                                append(" ")
+                                                append(
+                                                    stringResource(
+                                                        R.string.memory_meta_keywords_fmt,
+                                                        memory.keywords.joinToString(", ")
+                                                    )
+                                                )
                                             }
                                         },
                                         style = MaterialTheme.typography.labelSmall,
@@ -1090,13 +1104,13 @@ private fun MemoryDialog(
                                         onClick = { editing = memory; adding = false },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                     ) {
-                                        Text("修改", style = MaterialTheme.typography.labelSmall)
+                                        Text(stringResource(R.string.memory_edit), style = MaterialTheme.typography.labelSmall)
                                     }
                                     TextButton(
                                         onClick = { onDeleteMemory(memory.id) },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                     ) {
-                                        Text("删除", style = MaterialTheme.typography.labelSmall)
+                                        Text(stringResource(R.string.memory_delete), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -1114,18 +1128,18 @@ private fun MemoryDialog(
                 ) {
                     if (confirmClearAll) {
                         TextButton(onClick = { confirmClearAll = false; onClearAll() }) {
-                            Text("确认清除？", color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(R.string.memory_confirm_clear), color = MaterialTheme.colorScheme.error)
                         }
                     } else {
                         TextButton(
                             onClick = { confirmClearAll = true },
                             enabled = dialog.memories.isNotEmpty()
                         ) {
-                            Text("清除全部")
+                            Text(stringResource(R.string.memory_clear_all))
                         }
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("关闭")
+                        Text(stringResource(R.string.memory_close))
                     }
                 }
             }
@@ -1147,7 +1161,7 @@ private fun MemoryEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (original == null) "新增记忆" else "修改这条记忆") },
+        title = { Text(stringResource(if (original == null) R.string.memory_editor_new else R.string.memory_editor_edit)) },
         text = {
             OutlinedTextField(
                 value = text,
@@ -1160,18 +1174,18 @@ private fun MemoryEditorDialog(
             TextButton(
                 onClick = { onSubmit(text) },
                 enabled = text.isNotBlank() && text.trim() != original?.content
-            ) { Text("保存") }
+            ) { Text(stringResource(R.string.memory_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.memory_cancel)) }
         }
     )
 }
 
-/** 记忆类型的中文标签。 */
-private fun memoryTypeLabel(type: MemoryType): String = when (type) {
-    MemoryType.SHORT_TERM -> "短期"
-    MemoryType.LONG_TERM -> "长期"
-    MemoryType.CORE_TRAIT -> "特质"
-    MemoryType.FACTUAL -> "事实"
+/** 记忆类型的标签资源，显示点 stringResource（i18n 批B3c）。 */
+private fun memoryTypeLabelRes(type: MemoryType): Int = when (type) {
+    MemoryType.SHORT_TERM -> R.string.memory_type_short_term
+    MemoryType.LONG_TERM -> R.string.memory_type_long_term
+    MemoryType.CORE_TRAIT -> R.string.memory_type_core_trait
+    MemoryType.FACTUAL -> R.string.memory_type_factual
 }
