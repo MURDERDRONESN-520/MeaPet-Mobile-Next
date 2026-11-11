@@ -1,6 +1,7 @@
 package com.meapet.mobile.content
 
 import android.util.Log
+import com.meapet.mobile.R
 import com.meapet.mobile.client.HttpClientEngine
 import com.meapet.mobile.client.HttpMethod
 import com.meapet.mobile.client.HttpRequest
@@ -28,7 +29,8 @@ import kotlinx.serialization.json.put
  * 更坏"，而裁决只要"换 Tavily 检索"，没要 key 面；哪天要接，鉴权形状照桌面补。
  */
 class TavilyClient(
-    private val engine: HttpClientEngine
+    private val engine: HttpClientEngine,
+    private val resolveText: (res: Int, args: Array<out Any?>) -> String
 ) {
 
     /**
@@ -58,7 +60,7 @@ class TavilyClient(
             val parsed = json.parseToJsonElement(response.bodyAsText()).jsonObject
             val rows = parsed["results"]?.jsonArray
             if (rows == null) {
-                onMiss("响应里没有 results")
+                onMiss(resolveText(R.string.poetry_no_results_field, emptyArray()))
                 return emptyList()
             }
             val items = mutableListOf<String>()
@@ -75,13 +77,13 @@ class TavilyClient(
                 }
                 if (items.size >= MAX_ITEMS) break
             }
-            if (items.isEmpty()) onMiss("检索回来但没有可用文本")
+            if (items.isEmpty()) onMiss(resolveText(R.string.poetry_no_usable_text, emptyArray()))
             items
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "tavily 取文失败：${e.message}")
-            onMiss(failureOf(e))
+            onMiss(failureOf(e, resolveText))
             emptyList()
         }
     }
@@ -111,7 +113,7 @@ class TavilyClient(
          * TLS 握手断——这一族都说明**链路到不了源站**（国内网络常态），归"网络不可达"；
          * Ktor CIO 会把它们裹进自己的异常里，所以沿 cause 链找类名。其余异常照裸类名给。
          */
-        internal fun failureOf(e: Exception): String {
+        internal fun failureOf(e: Exception, resolveText: (res: Int, args: Array<out Any?>) -> String): String {
             var t: Throwable? = e
             while (t != null) {
                 val name = t.javaClass.simpleName
@@ -121,7 +123,7 @@ class TavilyClient(
                     name.startsWith("SSLHandshake") || name.startsWith("SSLException") ||
                     name.startsWith("SSLProtocol") || name.startsWith("SSLCert")
                 ) {
-                    return "网络不可达（${e.javaClass.simpleName}）"
+                    return resolveText(R.string.poetry_network_unreachable, arrayOf(e.javaClass.simpleName))
                 }
                 t = t.cause
             }

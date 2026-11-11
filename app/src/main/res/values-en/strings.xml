@@ -655,4 +655,77 @@
     <string name="chat_error_compact_too_short">The conversation is still short (%1$d messages) — compacting would save nothing</string>
     <string name="chat_error_compact_no_model">No model name is set yet — cannot compact</string>
     <string name="chat_error_compact_no_summary">The model returned no summary; the history is left as it was</string>
+
+    <!-- ═══ i18n L3 批 B3b：overlay/ 与 live2d 形象链、content/ 取诗链（en 为 AI 译待人审） ═══ -->
+
+    <!-- OverlayMenuWindow.kt：悬浮窗菜单行（识屏行复用 settings_page_screen_recognition） -->
+    <string name="overlay_menu_close">Close overlay</string>
+    <string name="overlay_menu_open_input">Open input</string>
+    <string name="overlay_menu_unlock">Unlock</string>
+    <string name="overlay_menu_lock">Lock</string>
+    <string name="overlay_menu_alpha">Opacity</string>
+
+    <!-- OverlayInputWindow.kt / OverlayAlphaWindow.kt（关闭行复用 common_close；输入占位复用 chat_input_placeholder） -->
+    <string name="overlay_cd_send">Send</string>
+    <string name="overlay_cd_drag">Drag</string>
+    <string name="overlay_alpha_value_fmt">Opacity %1$d%%</string>
+
+    <!-- TapZoneOverlayView.kt：触摸分区调试标签 -->
+    <string name="tapzone_top">Top</string>
+    <string name="tapzone_bottom_left">Bottom left</string>
+    <string name="tapzone_bottom_right">Bottom right</string>
+
+    <!-- FloatingLive2dService.kt：气泡消息 -->
+    <string name="overlay_bubble_send_fail">Failed to send: %1$s</string>
+    <string name="overlay_bubble_unknown_error">Unknown error</string>
+    <string name="overlay_bubble_vision_fallback_local">Cloud vision failed — using on-device screen recognition this time</string>
+    <string name="overlay_bubble_screen_master_off">The screen recognition master switch is still off</string>
+    <string name="overlay_bubble_screen_blacklisted">This app is on the blocklist — I won\'t read it</string>
+    <string name="overlay_bubble_screen_self_window">Switch to the app you want me to read first, then ask again</string>
+    <string name="overlay_bubble_screen_not_interactive">Screen recognition isn\'t supported while the screen is off</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">Enabled in the system, but the service isn\'t bound — reboot the phone, or toggle \"Mel screen recognition\" off and on in Accessibility</string>
+    <string name="overlay_bubble_screen_service_unavailable">Screen recognition service not connected — enable it in system Accessibility</string>
+    <string name="overlay_bubble_screen_no_text">Couldn\'t read any text from the screen</string>
+
+    <!-- FloatingLive2dService.kt：识屏请求的合成用户消息（进对话历史） -->
+    <string name="overlay_screen_ask_auto_msg">Take a look at what\'s on the screen right now.</string>
+    <string name="overlay_screen_ask_menu_msg">Look at what\'s on my screen right now and tell me briefly.</string>
+
+    <!-- PetFormStore.kt：形象导入/校验失败原因（throw 出去给上层显示） -->
+    <string name="petform_error_mkdir">Failed to create directory</string>
+    <string name="petform_error_mkdir_tmp">Failed to create temp directory</string>
+    <string name="petform_error_no_model_json">No .model3.json in the package — not a Live2D model</string>
+    <string name="petform_error_rename_landing">Failed to finalize import (target already exists?)</string>
+    <string name="petform_error_model_missing_after_extract">%1$s not found after extraction</string>
+    <string name="petform_error_missing_file_references">model3.json is missing FileReferences</string>
+    <string name="petform_error_missing_moc">Missing moc3: %1$s</string>
+    <string name="petform_error_no_textures">No usable texture files</string>
+    <string name="petform_error_rename_model_json">Failed to rename model3.json</string>
+    <string name="petform_error_read_image">Can\'t read the selected image</string>
+    <string name="petform_error_not_decodable">This isn\'t a decodable image</string>
+    <string name="petform_error_decode">Image decoding failed</string>
+    <string name="petform_error_read_file">Can\'t read the selected file</string>
+    <string name="petform_error_entry_absolute">Illegal entry (absolute path): %1$s</string>
+    <string name="petform_error_entry_escape">Illegal entry (path traversal): %1$s</string>
+    <string name="petform_default_name">Artwork %1$d</string>
+
+    <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
+    <string name="petform_fail_builtin_name">built-in model</string>
+    <string name="petform_fail_fmt">Failed to load the form \"%1$s\"; fell back to the built-in rendering (your selection in Settings is unchanged). If it was imported at \"Original quality\", this device may not handle that texture size — re-import at a lower tier; if it still fails after re-importing, the files themselves are broken. Technical reason: %2$s</string>
+
+    <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
+    <string name="poetry_search_line_failed">Search line failed: %1$s</string>
+    <string name="poetry_unknown_reason">Unknown reason</string>
+    <string name="poetry_no_keywords">No keywords configured</string>
+    <string name="poetry_e2e_budget_exhausted">End-to-end budget (%1$dms) exhausted</string>
+    <string name="poetry_attempt_timeout">Timed out: \"%1$s\" didn\'t finish within %2$dms</string>
+    <string name="poetry_no_results">No usable search results</string>
+    <string name="poetry_no_results_field">Response has no results field</string>
+    <string name="poetry_no_usable_text">Search returned but with no usable text</string>
+    <string name="poetry_network_unreachable">Network unreachable (%1$s)</string>
+    <string name="poetry_summarize_no_model">No model configured</string>
+    <string name="poetry_summarize_no_client">No API client configured</string>
+    <string name="poetry_summarize_timeout">Summarization didn\'t finish (timed out within %1$dms)</string>
+    <string name="poetry_summarize_no_sentence">The model didn\'t produce a usable sentence</string>
+    <string name="poetry_summarize_api_rejected">Model call rejected (%1$s)</string>
 </resources>

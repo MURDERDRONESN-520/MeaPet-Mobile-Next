@@ -1,5 +1,6 @@
 package com.meapet.mobile.content
 
+import com.meapet.mobile.R
 import com.meapet.mobile.client.HttpClientEngine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -22,7 +23,9 @@ data class SearchOutcome(val line: String?, val failureReason: String?) {
 
     companion object {
         fun success(line: String) = SearchOutcome(line, null)
-        fun failure(reason: String) = SearchOutcome(null, reason.ifBlank { "未知原因" })
+
+        /** 失败理由必非空的形状由调用侧的 [ClickPoetryFetcher] 私有 [ClickPoetryFetcher.fail] 兜底。 */
+        fun failure(reason: String) = SearchOutcome(null, reason)
     }
 }
 
@@ -44,9 +47,12 @@ data class SearchOutcome(val line: String?, val failureReason: String?) {
  *
  * @param clock 时间源（默认 [System.currentTimeMillis]），单元测试注入虚拟时钟验证预算格。
  * @param logger 失败/预算日志出口（默认 no-op，生产由 AppContainer 注入打 Log 的实现）。
+ * @param resolveText 文案解析出口：失败理由是用户可见的气泡文案（i18n L3 批 B3b），
+ *   非组件类不持 Context，由 AppContainer 注入 `context::getString`。
  */
 class ClickPoetryFetcher(
     engine: HttpClientEngine,
+    private val resolveText: (res: Int, args: Array<out Any?>) -> String,
     private val perAttemptTimeoutMillis: Long = 8_000,
     private val e2eBudgetMillis: Long = 8_000,
     private val maxAttempts: Int = 2,
@@ -56,7 +62,7 @@ class ClickPoetryFetcher(
 ) {
 
     private val client = HitokotoClient(engine)
-    private val crawlerClient = TavilyClient(engine)
+    private val crawlerClient = TavilyClient(engine, resolveText)
 
     /**
      * 在共享端到端预算内取一句诗，成功返回可直接展示的文本，失败/预算耗尽返回 null。
@@ -92,15 +98,15 @@ class ClickPoetryFetcher(
      */
     suspend fun fetchCrawler(keywords: List<String>): SearchOutcome {
         val words = keywords.map { it.trim() }.filter { it.isNotEmpty() }
-        if (words.isEmpty()) return SearchOutcome.failure("未配置关键词")
+        if (words.isEmpty()) return fail(resolveText(R.string.poetry_no_keywords, emptyArray()))
         val word = wordPicker(words)
         val deadline = clock() + e2eBudgetMillis
         val misses = mutableListOf<String>()
         val remaining = deadline - clock()
         if (remaining <= 0L) {
-            val reason = "端到端预算（${e2eBudgetMillis}ms）用完"
+            val reason = resolveText(R.string.poetry_e2e_budget_exhausted, arrayOf(e2eBudgetMillis))
             logger("检索线取文失败：$reason")
-            return SearchOutcome.failure(reason)
+            return fail(reason)
         }
         val budget = minOf(perAttemptTimeoutMillis, remaining)
         var materials: List<String>? = null
@@ -110,16 +116,25 @@ class ClickPoetryFetcher(
             completed = true
             true
         }
-        if (!completed) misses.add("超时：「$word」${budget}ms 内未完成")
+        if (!completed) misses.add(resolveText(R.string.poetry_attempt_timeout, arrayOf(word, budget)))
         val items = materials
         if (items != null && items.isNotEmpty()) {
             logger("检索线命中：「$word」素材 ${items.size} 条")
             return SearchOutcome.success(items.mapIndexed { i, line -> "${i + 1}. $line" }.joinToString("\n"))
         }
-        val reason = if (misses.isEmpty()) "没有可用的检索结果" else misses.take(3).joinToString(" | ")
+        val reason = if (misses.isEmpty()) {
+            resolveText(R.string.poetry_no_results, emptyArray())
+        } else {
+            misses.take(3).joinToString(" | ")
+        }
         logger("检索线取文失败：$reason")
-        return SearchOutcome.failure(reason)
+        return fail(reason)
     }
+
+    /** SearchOutcome「理由必非空」的兜底点：工厂不再吞空串，空壳在这里换资源文案。 */
+    private fun fail(reason: String) = SearchOutcome.failure(
+        reason.ifBlank { resolveText(R.string.poetry_unknown_reason, emptyArray()) }
+    )
 
     companion object {
         /**

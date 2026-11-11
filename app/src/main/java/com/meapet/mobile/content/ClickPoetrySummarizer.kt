@@ -1,5 +1,6 @@
 package com.meapet.mobile.content
 
+import com.meapet.mobile.R
 import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiRequest
@@ -29,6 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ClickPoetrySummarizer(
     private val clientProvider: () -> OpenAiCompatibleClient?,
     private val modelProvider: () -> String,
+    private val resolveText: (res: Int, args: Array<out Any?>) -> String,
     private val summarizeTimeoutMillis: Long = 15_000,
     private val maxChars: Int = 60,
     private val logger: (String) -> Unit = {}
@@ -43,8 +45,8 @@ class ClickPoetrySummarizer(
      */
     suspend fun summarize(material: String): SearchOutcome {
         val model = modelProvider().trim()
-        if (model.isEmpty()) return fail("未配置模型")
-        val client = clientProvider() ?: return fail("未配置 API 客户端")
+        if (model.isEmpty()) return fail(resolveText(R.string.poetry_summarize_no_model, emptyArray()))
+        val client = clientProvider() ?: return fail(resolveText(R.string.poetry_summarize_no_client, emptyArray()))
         val body = ApiRequest.chatCompletion(
             model = model,
             messages = listOf(
@@ -54,12 +56,12 @@ class ClickPoetrySummarizer(
             temperature = 0.7,
             maxTokens = 200
         )
-        var failureReason = "总结未完成（${summarizeTimeoutMillis}ms 内超时）"
+        var failureReason = resolveText(R.string.poetry_summarize_timeout, arrayOf(summarizeTimeoutMillis))
         val raw = withTimeoutOrNull(summarizeTimeoutMillis) {
             try {
                 val content = ApiResponse.chatCompletionContent(client.chatCompletion(body))
                 if (content.isNullOrBlank()) {
-                    failureReason = "模型没有给出可用句子"
+                    failureReason = resolveText(R.string.poetry_summarize_no_sentence, emptyArray())
                     null
                 } else {
                     content
@@ -67,13 +69,13 @@ class ClickPoetrySummarizer(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failureReason = failureReasonOf(e)
+                failureReason = failureReasonOf(e, resolveText)
                 null
             }
         } ?: return fail(failureReason)
         // 气泡是单行的：模型偶尔多写一行说明，取第一处非空行，整体再压平空白。
         val text = raw.lineSequence().first { !it.isBlank() }.trim().replace(Regex("\\s+"), " ")
-        if (text.isEmpty()) return fail("模型没有给出可用句子")
+        if (text.isEmpty()) return fail(resolveText(R.string.poetry_summarize_no_sentence, emptyArray()))
         return SearchOutcome.success(if (text.length > maxChars) text.take(maxChars - 1) + "…" else text)
     }
 
@@ -98,10 +100,17 @@ class ClickPoetrySummarizer(
          * 异常 → 失败档：API 网关的非 2xx 归 [ApiException]，用状态码友好文案
          * （401「Key 无效或未填写」这类判语比裸类名可读）；链路族的归法与
          * 检索线共用 [TavilyClient.failureOf]（「网络不可达」不抄第二份）。
+         * 友好文案本身仍是 client/ 的 CJK 字面（追加账，不在本批范围），这里只包壳。
          */
-        internal fun failureReasonOf(e: Exception): String = when (e) {
-            is ApiException -> "模型调用被拒（${ApiException.friendlyMessage(e.statusCode).lineSequence().first()}）"
-            else -> TavilyClient.failureOf(e)
+        internal fun failureReasonOf(
+            e: Exception,
+            resolveText: (res: Int, args: Array<out Any?>) -> String
+        ): String = when (e) {
+            is ApiException -> resolveText(
+                R.string.poetry_summarize_api_rejected,
+                arrayOf(ApiException.friendlyMessage(e.statusCode).lineSequence().first())
+            )
+            else -> TavilyClient.failureOf(e, resolveText)
         }
     }
 }

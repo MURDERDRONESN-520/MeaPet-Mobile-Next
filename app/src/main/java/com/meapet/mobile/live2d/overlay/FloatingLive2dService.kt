@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import com.meapet.mobile.app.MeaPetApplication
+import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.chat.ChatMessage
@@ -223,7 +224,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     /** 主动看一眼：与菜单触发同一条编排，回复进气泡（语音按悬浮窗开关）。 */
     private suspend fun autoScreenOnce(container: AppContainer) {
-        val userMessage = ChatMessage(role = ChatRole.user, content = "主动看一眼屏幕上现在是什么。")
+        val userMessage = ChatMessage(
+            role = ChatRole.user,
+            content = getString(R.string.overlay_screen_ask_auto_msg)
+        )
         when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
             is ScreenAskOutcome.Replied -> {
                 bubbleWindow?.addBubble(outcome.assistant.content)
@@ -554,7 +558,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     bubbleWindow?.addBubble(text)
                     speakOverlay(text)
                 } else {
-                    bubbleWindow?.addBubble("检索线失败：${outcome.failureReason.orEmpty().take(60)}")
+                    bubbleWindow?.addBubble(
+                        getString(R.string.poetry_search_line_failed, outcome.failureReason.orEmpty().take(60))
+                    )
                 }
             } else {
                 val text = container.clickPoetryFetcher.fetch() ?: return@launch
@@ -601,7 +607,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 },
                 onFailure = { e ->
                     Log.w(TAG, "Overlay send failed: ${e.message}")
-                    bubbleWindow?.addBubble("发送失败：${e.message ?: "未知错误"}")
+                    bubbleWindow?.addBubble(
+                        getString(
+                            R.string.overlay_bubble_send_fail,
+                            e.message ?: getString(R.string.overlay_bubble_unknown_error)
+                        )
+                    )
                 }
             )
         }
@@ -617,19 +628,24 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun triggerScreenRecognitionFromOverlay() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {
-            val userMessage = ChatMessage(role = ChatRole.user, content = "看看我屏幕上现在是什么，简单说说。")
+            val userMessage = ChatMessage(
+                role = ChatRole.user,
+                content = getString(R.string.overlay_screen_ask_menu_msg)
+            )
             when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
                 is ScreenAskOutcome.Replied -> {
-                    if (outcome.fellBackLocal) bubbleWindow?.addBubble("云端识图失败，这次改用本地识屏")
+                    if (outcome.fellBackLocal) {
+                        bubbleWindow?.addBubble(getString(R.string.overlay_bubble_vision_fallback_local))
+                    }
                     bubbleWindow?.addBubble(outcome.assistant.content)
                     container.ttsManager.speak(outcome.assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
                 }
                 is ScreenAskOutcome.NotRead -> bubbleWindow?.addBubble(
                     when (outcome.read) {
-                        ScreenRead.MasterOff -> "识屏总开关还没打开"
-                        ScreenRead.Blacklisted -> "这个应用在黑名单里，不看"
-                        ScreenRead.SelfWindow -> "请先切到要看的应用，再让我识屏"
-                        ScreenRead.NotInteractive -> "屏幕熄灭时不支持识屏"
+                        ScreenRead.MasterOff -> getString(R.string.overlay_bubble_screen_master_off)
+                        ScreenRead.Blacklisted -> getString(R.string.overlay_bubble_screen_blacklisted)
+                        ScreenRead.SelfWindow -> getString(R.string.overlay_bubble_screen_self_window)
+                        ScreenRead.NotInteractive -> getString(R.string.overlay_bubble_screen_not_interactive)
                         // 「未连接」有两种病，下一步完全不同：系统那一格没开，还是开了却绑不上
                         // （system_server 每进程服务连接数占满）。到这一步服务必然不在场，
                         // 所以只看授权串那一半。
@@ -640,13 +656,18 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                             )
                         ) {
                             ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
-                                "系统里已启用，但服务没绑上——重启一次手机，或在无障碍里把「梅尔识屏」关掉再开"
-                            else -> "识屏服务未连接，去系统无障碍里启用"
+                                getString(R.string.overlay_bubble_screen_enabled_not_bound)
+                            else -> getString(R.string.overlay_bubble_screen_service_unavailable)
                         }
-                        else -> "没读到屏幕上的文字"
+                        else -> getString(R.string.overlay_bubble_screen_no_text)
                     }
                 )
-                is ScreenAskOutcome.Failed -> bubbleWindow?.addBubble("发送失败：${outcome.error.message ?: "未知错误"}")
+                is ScreenAskOutcome.Failed -> bubbleWindow?.addBubble(
+                    getString(
+                        R.string.overlay_bubble_send_fail,
+                        outcome.error.message ?: getString(R.string.overlay_bubble_unknown_error)
+                    )
+                )
             }
         }
     }

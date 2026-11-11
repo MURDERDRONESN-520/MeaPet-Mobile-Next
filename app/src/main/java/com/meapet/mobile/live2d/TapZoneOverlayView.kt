@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.view.View
+import com.meapet.mobile.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,11 @@ import kotlinx.coroutines.launch
 class TapZoneOverlayView(context: Context) : View(context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    // 分区标签构造期解析（i18n L3 批 B3b）：开发者调试覆盖层，不追语言热切换。
+    private val labelTop = context.getString(R.string.tapzone_top)
+    private val labelBottomLeft = context.getString(R.string.tapzone_bottom_left)
+    private val labelBottomRight = context.getString(R.string.tapzone_bottom_right)
 
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -73,9 +79,9 @@ class TapZoneOverlayView(context: Context) : View(context) {
         canvas.drawLine(jx, jy, jx, r.bottom, split)
         canvas.drawCircle(jx, jy, 12f, knob)
 
-        canvas.drawText("上", (r.left + 12f), (r.top + 40f), label)
-        canvas.drawText("左下", (r.left + 12f), (jy + 48f), label)
-        canvas.drawText("右下", (jx + 12f), (jy + 48f), label)
+        canvas.drawText(labelTop, (r.left + 12f), (r.top + 40f), label)
+        canvas.drawText(labelBottomLeft, (r.left + 12f), (jy + 48f), label)
+        canvas.drawText(labelBottomRight, (jx + 12f), (jy + 48f), label)
     }
 
     /** 从窗口移除时收掉协程，别让采集器挂在已死的 View 上。 */

@@ -655,4 +655,77 @@
     <string name="chat_error_compact_too_short">会話がまだ短い（%1$d 件）ため、圧縮しても節約になりません</string>
     <string name="chat_error_compact_no_model">モデル名が未設定のため、圧縮できません</string>
     <string name="chat_error_compact_no_summary">モデルが要約を返さなかったため、履歴は元のままです</string>
+
+    <!-- ═══ i18n L3 批 B3b：overlay/ 与 live2d 形象链、content/ 取诗链（ja 为 AI 译待人审） ═══ -->
+
+    <!-- OverlayMenuWindow.kt：悬浮窗菜单行（识屏行复用 settings_page_screen_recognition） -->
+    <string name="overlay_menu_close">オーバーレイを閉じる</string>
+    <string name="overlay_menu_open_input">入力を開く</string>
+    <string name="overlay_menu_unlock">ロック解除</string>
+    <string name="overlay_menu_lock">ロック</string>
+    <string name="overlay_menu_alpha">不透明度</string>
+
+    <!-- OverlayInputWindow.kt / OverlayAlphaWindow.kt（关闭行复用 common_close；输入占位复用 chat_input_placeholder） -->
+    <string name="overlay_cd_send">送信</string>
+    <string name="overlay_cd_drag">ドラッグ</string>
+    <string name="overlay_alpha_value_fmt">不透明度 %1$d%%</string>
+
+    <!-- TapZoneOverlayView.kt：触摸分区调试标签 -->
+    <string name="tapzone_top">上</string>
+    <string name="tapzone_bottom_left">左下</string>
+    <string name="tapzone_bottom_right">右下</string>
+
+    <!-- FloatingLive2dService.kt：气泡消息 -->
+    <string name="overlay_bubble_send_fail">送信に失敗しました：%1$s</string>
+    <string name="overlay_bubble_unknown_error">不明なエラー</string>
+    <string name="overlay_bubble_vision_fallback_local">クラウド画像認識に失敗したため、今回は端末内のスクリーン認識を使います</string>
+    <string name="overlay_bubble_screen_master_off">スクリーン認識のメインスイッチがまだオフです</string>
+    <string name="overlay_bubble_screen_blacklisted">このアプリはブロックリストに入っているため、読み取りません</string>
+    <string name="overlay_bubble_screen_self_window">読み取りたいアプリに切り替えてから、もう一度頼んでください</string>
+    <string name="overlay_bubble_screen_not_interactive">画面がオフの間はスクリーン認識に対応していません</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">システム設定では有効ですが、サービスがバインドされていません。端末を再起動するか、ユーザー補助で「メル スクリーン認識」を一度オフにしてからオンにしてください</string>
+    <string name="overlay_bubble_screen_service_unavailable">スクリーン認識サービスが未接続です。システムのユーザー補助で有効にしてください</string>
+    <string name="overlay_bubble_screen_no_text">画面からテキストを読み取れませんでした</string>
+
+    <!-- FloatingLive2dService.kt：识屏请求の合成ユーザーメッセージ（対話履歴に入る） -->
+    <string name="overlay_screen_ask_auto_msg">自分の画面に今何があるか、見てみて。</string>
+    <string name="overlay_screen_ask_menu_msg">今画面に何があるか見て、簡単に教えて。</string>
+
+    <!-- PetFormStore.kt：形象导入/校验失败原因（throw 出去给上层显示） -->
+    <string name="petform_error_mkdir">ディレクトリの作成に失敗しました</string>
+    <string name="petform_error_mkdir_tmp">一時ディレクトリの作成に失敗しました</string>
+    <string name="petform_error_no_model_json">パッケージに .model3.json がなく、Live2D モデルではありません</string>
+    <string name="petform_error_rename_landing">配置に失敗しました（移動先が既に存在？）</string>
+    <string name="petform_error_model_missing_after_extract">解凍後に %1$s が見つかりません</string>
+    <string name="petform_error_missing_file_references">model3.json に FileReferences がありません</string>
+    <string name="petform_error_missing_moc">moc3 がありません：%1$s</string>
+    <string name="petform_error_no_textures">使用可能なテクスチャファイルがありません</string>
+    <string name="petform_error_rename_model_json">model3.json の名前変更に失敗しました</string>
+    <string name="petform_error_read_image">選択した画像を読み取れません</string>
+    <string name="petform_error_not_decodable">デコードできる画像ではありません</string>
+    <string name="petform_error_decode">画像のデコードに失敗しました</string>
+    <string name="petform_error_read_file">選択したファイルを読み取れません</string>
+    <string name="petform_error_entry_absolute">不正なエントリ（絶対パス）：%1$s</string>
+    <string name="petform_error_entry_escape">不正なエントリ（パス越え）：%1$s</string>
+    <string name="petform_default_name">立ち絵 %1$d</string>
+
+    <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
+    <string name="petform_fail_builtin_name">内蔵モデル</string>
+    <string name="petform_fail_fmt">フォーム「%1$s」の読み込みに失敗し、内蔵レンダリングへ戻りました（設定での選択は変更されていません）。「原画質」で取り込んだ場合、この端末ではそのテクスチャサイズに耐えられない可能性があります——一段低い画質で再取り込みしてください。画質を下げて再取り込みしても失敗する場合は、ファイル一式自体に問題があります。技術的な原因：%2$s</string>
+
+    <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
+    <string name="poetry_search_line_failed">検索ラインに失敗：%1$s</string>
+    <string name="poetry_unknown_reason">不明な理由</string>
+    <string name="poetry_no_keywords">キーワードが未設定です</string>
+    <string name="poetry_e2e_budget_exhausted">エンドツーエンドの予算（%1$dms）を使い切りました</string>
+    <string name="poetry_attempt_timeout">タイムアウト：「%1$s」が%2$dms以内に完了しませんでした</string>
+    <string name="poetry_no_results">使用可能な検索結果がありません</string>
+    <string name="poetry_no_results_field">レスポンスに results がありません</string>
+    <string name="poetry_no_usable_text">検索は返りましたが使えるテキストがありません</string>
+    <string name="poetry_network_unreachable">ネットワークに到達できません（%1$s）</string>
+    <string name="poetry_summarize_no_model">モデルが未設定です</string>
+    <string name="poetry_summarize_no_client">API クライアントが未設定です</string>
+    <string name="poetry_summarize_timeout">要約が完了しませんでした（%1$dms以内にタイムアウト）</string>
+    <string name="poetry_summarize_no_sentence">モデルが使える文を返しませんでした</string>
+    <string name="poetry_summarize_api_rejected">モデル呼び出しが拒否されました（%1$s）</string>
 </resources>

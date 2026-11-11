@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import com.meapet.mobile.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -254,24 +255,28 @@ class PetFormStore(private val context: Context) {
             val tmps = mutableListOf<File>()
             val landed = mutableListOf<File>()
             try {
-                if (!root().exists() && !root().mkdirs()) throw IOException("建目录失败")
+                if (!root().exists() && !root().mkdirs()) throw IOException(context.getString(R.string.petform_error_mkdir))
 
                 val entries = openEntries(uri)
                 val models = modelsInZip(entries)
-                if (models.isEmpty()) throw IOException("包里没有 .model3.json，不是 Live2D 模型")
+                if (models.isEmpty()) {
+                    throw IOException(context.getString(R.string.petform_error_no_model_json))
+                }
 
                 val zipName = displayNameOf(uri)
                 val reports = models.mapIndexed { i, m ->
                     val tmp = File(root(), ".tmp-$stamp-$i")
                     if (tmp.exists()) tmp.deleteRecursively()
-                    if (!tmp.mkdirs()) throw IOException("建临时目录失败")
+                    if (!tmp.mkdirs()) throw IOException(context.getString(R.string.petform_error_mkdir_tmp))
                     tmps += tmp
                     val id = if (models.size == 1) "live2d-$stamp" else "live2d-$stamp-$i"
                     val report = importOneModel(
                         uri, tmp, m, requestedMaxEdge, id, zipName, single = models.size == 1
                     )
                     val target = dirOf(id)
-                    if (!tmp.renameTo(target)) throw IOException("落地失败（目标已存在？）")
+                    if (!tmp.renameTo(target)) {
+                        throw IOException(context.getString(R.string.petform_error_rename_landing))
+                    }
                     landed += target
                     report
                 }
@@ -298,13 +303,17 @@ class PetFormStore(private val context: Context) {
         extract(uri, tmp, m.prefix, m.excludedPrefixes)
 
         val modelFile = File(tmp, m.modelFileName)
-        if (!modelFile.isFile) throw IOException("解压后找不到 ${m.modelFileName}")
+        if (!modelFile.isFile) {
+            throw IOException(context.getString(R.string.petform_error_model_missing_after_extract, m.modelFileName))
+        }
 
         val json = JSONObject(modelFile.readText())
         val refs = json.optJSONObject("FileReferences")
-            ?: throw IOException("model3.json 缺少 FileReferences")
+            ?: throw IOException(context.getString(R.string.petform_error_missing_file_references))
         val moc = refs.optString("Moc")
-        if (moc.isBlank() || !File(tmp, moc).isFile) throw IOException("缺少 moc3：$moc")
+        if (moc.isBlank() || !File(tmp, moc).isFile) {
+            throw IOException(context.getString(R.string.petform_error_missing_moc, moc))
+        }
 
         val textures = buildList {
             val arr = refs.optJSONArray("Textures") ?: return@buildList
@@ -313,7 +322,7 @@ class PetFormStore(private val context: Context) {
                 if (name.isNotBlank()) add(name)
             }
         }.filter { File(tmp, it).isFile }
-        if (textures.isEmpty()) throw IOException("没有可用的纹理文件")
+        if (textures.isEmpty()) throw IOException(context.getString(R.string.petform_error_no_textures))
 
         // Live2D 走 mipmap + 默认 REPEAT ⇒ 需要 2 的幂地板
         val edge = effectiveEdge(
@@ -324,7 +333,9 @@ class PetFormStore(private val context: Context) {
         // 统一重命名：加载端只认 mea.model3.json（内部引用都是相对路径，改名安全）
         if (modelFile.name != "mea.model3.json") {
             val renamed = File(tmp, "mea.model3.json")
-            if (!modelFile.renameTo(renamed)) throw IOException("重命名 model3.json 失败")
+            if (!modelFile.renameTo(renamed)) {
+                throw IOException(context.getString(R.string.petform_error_rename_model_json))
+            }
         }
 
         // 名字要能区分：单套沿用 model3 的文件名（与改判前逐字节一致）；
@@ -362,15 +373,17 @@ class PetFormStore(private val context: Context) {
         withContext(Dispatchers.IO) {
             val tmp = File(root(), ".tmp-${System.currentTimeMillis()}")
             try {
-                if (!root().exists() && !root().mkdirs()) throw IOException("建目录失败")
-                if (!tmp.mkdirs()) throw IOException("建临时目录失败")
+                if (!root().exists() && !root().mkdirs()) throw IOException(context.getString(R.string.petform_error_mkdir))
+                if (!tmp.mkdirs()) throw IOException(context.getString(R.string.petform_error_mkdir_tmp))
 
                 val name = displayNameOf(uri)
                 val bytes = context.contentResolver.openInputStream(uri)
-                    ?.use { it.readBytes() } ?: throw IOException("读不到所选图片")
+                    ?.use { it.readBytes() } ?: throw IOException(context.getString(R.string.petform_error_read_image))
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("这不是一张能解码的图片")
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    throw IOException(context.getString(R.string.petform_error_not_decodable))
+                }
 
                 // 单张图走同一条推档：count=1 时预算那一侧永远不 binding（byBudget≈4743），
                 // 结果就是 min(档位, 设备上限)，原画质档因此也能正确处理
@@ -382,7 +395,7 @@ class PetFormStore(private val context: Context) {
                 val decoded = if (longest <= edge) {
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
                         BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
-                        ?: throw IOException("图片解码失败")
+                        ?: throw IOException(context.getString(R.string.petform_error_decode))
                 } else {
                     var sample = 1
                     while (longest / (sample * 2) >= edge) sample *= 2
@@ -390,7 +403,7 @@ class PetFormStore(private val context: Context) {
                         BitmapFactory.Options().apply {
                             inSampleSize = sample
                             inPreferredConfig = Bitmap.Config.ARGB_8888
-                        }) ?: throw IOException("图片解码失败")
+                        }) ?: throw IOException(context.getString(R.string.petform_error_decode))
                     val ratio = edge.toFloat() / maxOf(sampled.width, sampled.height)
                     Bitmap.createScaledBitmap(
                         sampled,
@@ -418,7 +431,9 @@ class PetFormStore(private val context: Context) {
 
                 val id = "png-${System.currentTimeMillis()}"
                 val target = dirOf(id)
-                if (!tmp.renameTo(target)) throw IOException("落地失败（目标已存在？）")
+                if (!tmp.renameTo(target)) {
+                    throw IOException(context.getString(R.string.petform_error_rename_landing))
+                }
 
                 Log.i(TAG, "导入立绘：$name ${w}x$h → ${target.name}")
                 Result.success(
@@ -445,14 +460,16 @@ class PetFormStore(private val context: Context) {
                 ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         }.getOrNull()
         val base = raw?.substringBeforeLast('.')?.trim().orEmpty()
-        return base.ifBlank { "立绘 ${System.currentTimeMillis() % 100000}" }
+        return base.ifBlank {
+            context.getString(R.string.petform_default_name, System.currentTimeMillis() % 100000)
+        }
     }
 
     // ── zip 读取 ──────────────────────────────────────
 
     private fun openEntries(uri: Uri): List<String> {
         val stream = context.contentResolver.openInputStream(uri)
-            ?: throw IOException("读不到所选文件")
+            ?: throw IOException(context.getString(R.string.petform_error_read_file))
         return openZipStream(stream).use { zis ->
             buildList {
                 while (true) {
@@ -467,16 +484,18 @@ class PetFormStore(private val context: Context) {
     /** 条目名安全化：反斜杠归一、拒绝绝对路径/`..`/空段（zip-slip）。 */
     private fun sanitizeEntry(raw: String): String {
         val name = raw.replace('\\', '/')
-        require(!name.startsWith("/")) { "非法条目（绝对路径）：$raw" }
+        require(!name.startsWith("/")) { context.getString(R.string.petform_error_entry_absolute, raw) }
         val parts = name.split('/')
-        require(parts.none { it == ".." || it.isEmpty() }) { "非法条目（越界）：$raw" }
+        require(parts.none { it == ".." || it.isEmpty() }) {
+            context.getString(R.string.petform_error_entry_escape, raw)
+        }
         return name
     }
 
     private fun extract(uri: Uri, outDir: File, prefix: String, excludedPrefixes: List<String> = emptyList()) {
         val outRoot = outDir.canonicalFile
         val stream = context.contentResolver.openInputStream(uri)
-            ?: throw IOException("读不到所选文件")
+            ?: throw IOException(context.getString(R.string.petform_error_read_file))
         openZipStream(stream).use { zis ->
             val buf = ByteArray(64 * 1024)
             while (true) {
@@ -490,7 +509,7 @@ class PetFormStore(private val context: Context) {
                 if (rel.isEmpty()) { zis.closeEntry(); continue }
                 val target = File(outDir, rel)
                 require(target.canonicalPath.startsWith(outRoot.path + File.separator)) {
-                    "非法条目（越界）：${e.name}"
+                    context.getString(R.string.petform_error_entry_escape, e.name)
                 }
                 target.parentFile?.mkdirs()
                 target.outputStream().use { out ->

@@ -1,5 +1,6 @@
 package com.meapet.mobile.content
 
+import com.meapet.mobile.R
 import com.meapet.mobile.client.HttpRequest
 import com.meapet.mobile.client.HttpResponse
 import com.meapet.mobile.client.OpenAiCompatibleClient
@@ -29,6 +30,10 @@ import kotlin.test.assertEquals
  */
 class ClickPoetrySummarizerTest {
 
+    // 文案断言走「分支→资源 ID」改钉（i18n L3 批 B3b，红线偏离已申报）：桩把 (res, args)
+    // 拼成可读串，断言钉资源 ID 与实参，不钉中文原文——资源值本身的正确性归人测卡。
+    private fun stubText(res: Int, args: Array<out Any?>) = "«R$res»:" + args.joinToString(":")
+
     private fun fakeChatResponse(assistantContent: String): String {
         val obj: JsonObject = buildJsonObject {
             putJsonArray("choices") {
@@ -52,6 +57,7 @@ class ClickPoetrySummarizerTest {
         val summarizer = ClickPoetrySummarizer(
             clientProvider = { client },
             modelProvider = { model },
+            resolveText = ::stubText,
             summarizeTimeoutMillis = timeoutMillis
         )
         return summarizer to engine
@@ -104,7 +110,7 @@ class ClickPoetrySummarizerTest {
         )
         val outcome = summarizer.summarize("素材")
         assertFalse(outcome.ok)
-        assertEquals("未配置模型", outcome.failureReason)
+        assertEquals("«R${R.string.poetry_summarize_no_model}»:", outcome.failureReason)
         assertEquals(0, engine.requests.size)
     }
 
@@ -112,11 +118,12 @@ class ClickPoetrySummarizerTest {
     fun `无 API 客户端走失败档 不静默念原文`() = runTest {
         val summarizer = ClickPoetrySummarizer(
             clientProvider = { null },
-            modelProvider = { "test-model" }
+            modelProvider = { "test-model" },
+            resolveText = ::stubText
         )
         val outcome = summarizer.summarize("素材")
         assertFalse(outcome.ok)
-        assertEquals("未配置 API 客户端", outcome.failureReason)
+        assertEquals("«R${R.string.poetry_summarize_no_client}»:", outcome.failureReason)
     }
 
     @Test
@@ -124,7 +131,7 @@ class ClickPoetrySummarizerTest {
         val (summarizer, _) = okSummarizer("   ")
         val outcome = summarizer.summarize("素材")
         assertFalse(outcome.ok)
-        assertTrue(outcome.failureReason!!.contains("没有给出可用句子"))
+        assertTrue(outcome.failureReason!!.contains(R.string.poetry_summarize_no_sentence.toString()))
     }
 
     @Test
@@ -142,7 +149,7 @@ class ClickPoetrySummarizerTest {
         val (summarizer, _) = summarizer({ throw ConnectException("refused") })
         val outcome = summarizer.summarize("素材")
         assertFalse(outcome.ok)
-        assertTrue(outcome.failureReason!!.contains("网络不可达"))
+        assertTrue(outcome.failureReason!!.contains(R.string.poetry_network_unreachable.toString()))
     }
 
     @Test
@@ -156,6 +163,6 @@ class ClickPoetrySummarizerTest {
         )
         val outcome = summarizer.summarize("素材")
         assertFalse(outcome.ok)
-        assertTrue(outcome.failureReason!!.contains("超时"))
+        assertTrue(outcome.failureReason!!.contains(R.string.poetry_summarize_timeout.toString()))
     }
 }

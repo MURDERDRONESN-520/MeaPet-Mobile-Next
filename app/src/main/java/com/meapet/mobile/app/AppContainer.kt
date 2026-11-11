@@ -4,6 +4,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.util.Log
 import com.meapet.mobile.BuildConfig
+import com.meapet.mobile.R
 import com.meapet.mobile.client.KtorHttpClientEngine
 import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.content.ClickPoetryFetcher
@@ -90,6 +91,13 @@ class AppContainer(
         /** 检索线报错提示里失败理由的截断长度（理由全文进日志，气泡只给短的一截）。 */
         private const val ERROR_REASON_MAX_CHARS = 60
     }
+
+    init {
+        // PetFormLoadFailure 是对象单例不持 Context，文案解析从这里注入（i18n L3 批 B3b）
+        com.meapet.mobile.live2d.PetFormLoadFailure.resolve = { res, args ->
+            context.getString(res, *args)
+        }
+    }
     /**
      * 常驻加密密钥档（封形 A）。首次触碰才生成/读取——出厂默认关，
      * 没开过加密的机器不经历任何 Keystore 动作。UI 用 [com.meapet.mobile.security.DataKeyProvider.keyExists]
@@ -140,6 +148,7 @@ class AppContainer(
                 requestTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS,
                 socketTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS
             ),
+            resolveText = { res, args -> context.getString(res, *args) },
             logger = { Log.w("ClickPoetry", it) }
         )
     }
@@ -170,6 +179,7 @@ class AppContainer(
         ClickPoetrySummarizer(
             clientProvider = { apiClient },
             modelProvider = { settingsManager.getModel() },
+            resolveText = { res, args -> context.getString(res, *args) },
             logger = { Log.w("ClickPoetrySummary", it) }
         )
     }
@@ -526,7 +536,10 @@ class AppContainer(
                             com.meapet.mobile.live2d.Live2dDelegate.getInstance()
                                 .triggerZoneFeedback(x, y)
                             com.meapet.mobile.live2d.Live2dManager.emitTapMessage(
-                                "检索线失败：${outcome.failureReason?.take(ERROR_REASON_MAX_CHARS).orEmpty()}"
+                                context.getString(
+                                    R.string.poetry_search_line_failed,
+                                    outcome.failureReason?.take(ERROR_REASON_MAX_CHARS).orEmpty()
+                                )
                             )
                         }
                     }

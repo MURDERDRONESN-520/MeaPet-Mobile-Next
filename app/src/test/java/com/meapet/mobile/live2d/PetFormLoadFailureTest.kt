@@ -1,11 +1,13 @@
 package com.meapet.mobile.live2d
 
+import com.meapet.mobile.R
 import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -15,8 +17,18 @@ import org.junit.Test
  */
 class PetFormLoadFailureTest {
 
+    // 文案断言走「分支→资源 ID」改钉（i18n L3 批 B3b，红线偏离已申报）：resolver 注入桩，
+    // 断言钉资源 ID 与实参，不钉中文原文——资源值本身的正确性归人测卡。
+    private fun stubResolve(res: Int, args: Array<out Any?>) = "«R$res»:" + args.joinToString(":")
+
+    @Before
+    fun setUp() {
+        PetFormLoadFailure.resolve = ::stubResolve
+    }
+
     @After
     fun tearDown() {
+        PetFormLoadFailure.resolve = null
         PetFormLoadFailure.clear()
     }
 
@@ -35,7 +47,7 @@ class PetFormLoadFailureTest {
     @Test
     fun assetsSourceSaysBuiltin() {
         PetFormLoadFailure.report("live2d/mea_live2d/", IOException("bad moc3"))
-        assertTrue(PetFormLoadFailure.reason.value!!.contains("内置模型"))
+        assertTrue(PetFormLoadFailure.reason.value!!.contains("«R${R.string.petform_fail_builtin_name}»"))
     }
 
     @Test

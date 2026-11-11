@@ -58,16 +58,17 @@ class OverlayMenuWindow(
 
         /** 每行高度，dp。 */
         private const val ITEM_HEIGHT_DP = 34f
-
-        private const val CLOSE_OVERLAY_LABEL = "关闭悬浮窗"
-        private const val OPEN_INPUT_LABEL = "唤起输入"
-        private const val LOCKED_LABEL = "解锁"
-        private const val UNLOCKED_LABEL = "锁定"
-        private const val ALPHA_LABEL = "透明度"
-        private const val SCREEN_RECOGNITION_LABEL = "识屏"
     }
 
     private val ctx: Context = context
+    // 菜单文案在构造时解析（i18n L3 批 B3b）：窗口存活期间切语言不会即时刷新，
+    // 重开悬浮窗才换——记入人测卡与证据的"构造期取文案"限制。
+    private val closeOverlayLabel = ctx.getString(R.string.overlay_menu_close)
+    private val openInputLabel = ctx.getString(R.string.overlay_menu_open_input)
+    private val lockedLabel = ctx.getString(R.string.overlay_menu_unlock)
+    private val unlockedLabel = ctx.getString(R.string.overlay_menu_lock)
+    private val alphaLabel = ctx.getString(R.string.overlay_menu_alpha)
+    private val screenRecognitionLabel = ctx.getString(R.string.settings_page_screen_recognition)
     private val windowManager = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val density = ctx.resources.displayMetrics.density
     private val palette = OverlayPalette.resolve(ctx)
@@ -129,18 +130,18 @@ class OverlayMenuWindow(
                 resetAutoHide()
                 false
             }
-            addView(menuItemRow(R.drawable.ic_close, CLOSE_OVERLAY_LABEL) {
+            addView(menuItemRow(R.drawable.ic_close, closeOverlayLabel) {
                 hide()
                 onCloseOverlay()
             })
-            addView(menuItemRow(R.drawable.ic_overlay_input, OPEN_INPUT_LABEL) {
+            addView(menuItemRow(R.drawable.ic_overlay_input, openInputLabel) {
                 hide()
                 onOpenInput()
             })
             // 锁定/解锁：切换后不关菜单，仅就地刷新图标与文案，便于看到状态变化
             val lockRow = menuItemRow(
                 if (isLocked()) R.drawable.ic_overlay_unlock else R.drawable.ic_overlay_lock,
-                if (isLocked()) LOCKED_LABEL else UNLOCKED_LABEL
+                if (isLocked()) lockedLabel else unlockedLabel
             ) {
                 onToggleLock()
                 refreshLockRow()
@@ -150,12 +151,12 @@ class OverlayMenuWindow(
             lockLabelView = lockRow.getChildAt(1) as TextView
             addView(lockRow)
             // 透明度：关掉菜单，打开独立的透明度调节面板（滑杆实时调人物透明度）
-            addView(menuItemRow(R.drawable.ic_settings_opacity, ALPHA_LABEL) {
+            addView(menuItemRow(R.drawable.ic_settings_opacity, alphaLabel) {
                 hide()
                 onOpenAlpha()
             })
             // 识屏：关掉菜单，即时读取当前前台屏幕文字并让桌宠回应
-            addView(menuItemRow(R.drawable.ic_settings_screen, SCREEN_RECOGNITION_LABEL) {
+            addView(menuItemRow(R.drawable.ic_settings_screen, screenRecognitionLabel) {
                 hide()
                 onTriggerScreenRecognition()
             })
@@ -268,7 +269,7 @@ class OverlayMenuWindow(
     private fun refreshLockRow() {
         val locked = isLocked()
         lockIconView?.setImageResource(if (locked) R.drawable.ic_overlay_unlock else R.drawable.ic_overlay_lock)
-        lockLabelView?.text = if (locked) LOCKED_LABEL else UNLOCKED_LABEL
+        lockLabelView?.text = if (locked) lockedLabel else unlockedLabel
     }
 
     // ================ 视图构建 ================

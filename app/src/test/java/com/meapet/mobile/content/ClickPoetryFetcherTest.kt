@@ -1,5 +1,6 @@
 package com.meapet.mobile.content
 
+import com.meapet.mobile.R
 import com.meapet.mobile.client.HttpResponse
 import com.meapet.mobile.client.RequestBody
 import com.meapet.mobile.client.test.FakeHttpClientEngine
@@ -13,6 +14,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 class ClickPoetryFetcherTest {
+
+    /**
+     * 文案断言走「分支→资源 ID」改钉（i18n L3 批 B3b，红线偏离已申报）：
+     * 桩把 (res, args) 拼成可读串，断言钉资源 ID 与实参，不钉中文原文。
+     */
+    private fun stubText(res: Int, args: Array<out Any?>) = "«R$res»:" + args.joinToString(":")
 
     private fun okPoem() = HttpResponse(
         200,
@@ -29,6 +36,7 @@ class ClickPoetryFetcherTest {
         val logs = mutableListOf<String>()
         val fetcher = ClickPoetryFetcher(
             engine = engine,
+            resolveText = ::stubText,
             perAttemptTimeoutMillis = 3_000,
             e2eBudgetMillis = 8_000,
             maxAttempts = 5,
@@ -48,7 +56,7 @@ class ClickPoetryFetcherTest {
             calls++
             if (calls == 1) HttpResponse(500, ByteArray(0), null) else okPoem()
         }
-        val line = ClickPoetryFetcher(engine).fetch()
+        val line = ClickPoetryFetcher(engine, ::stubText).fetch()
         assertEquals("明月出天山，苍茫云海间。\n—— 李白《关山月》", line)
         assertEquals(2, engine.requests.size)
     }
@@ -65,7 +73,12 @@ class ClickPoetryFetcherTest {
                 okPoem()
             }
         }
-        val fetcher = ClickPoetryFetcher(engine, perAttemptTimeoutMillis = 1_000, e2eBudgetMillis = 30_000)
+        val fetcher = ClickPoetryFetcher(
+            engine = engine,
+            resolveText = ::stubText,
+            perAttemptTimeoutMillis = 1_000,
+            e2eBudgetMillis = 30_000
+        )
         assertNotNull(fetcher.fetch())
         assertEquals(2, engine.requests.size)
     }
@@ -74,7 +87,12 @@ class ClickPoetryFetcherTest {
     fun `全失败时恰好打满 maxAttempts 后返回 null`() = runTest {
         val engine = FakeHttpClientEngine { HttpResponse(503, ByteArray(0), null) }
         val logs = mutableListOf<String>()
-        val fetcher = ClickPoetryFetcher(engine, maxAttempts = 2, logger = { logs.add(it) })
+        val fetcher = ClickPoetryFetcher(
+            engine = engine,
+            resolveText = ::stubText,
+            maxAttempts = 2,
+            logger = { logs.add(it) }
+        )
         assertNull(fetcher.fetch())
         assertEquals(2, engine.requests.size)
     }
@@ -99,7 +117,7 @@ class ClickPoetryFetcherTest {
                     """{"title":"李白","content":"唐代诗人，字太白。"}]}"""
             )
         }
-        val outcome = ClickPoetryFetcher(engine).fetchCrawler(listOf("静夜思"))
+        val outcome = ClickPoetryFetcher(engine, ::stubText).fetchCrawler(listOf("静夜思"))
         assertTrue(outcome.ok)
         assertEquals(
             "1. 静夜思｜床前看月光，疑是地上霜。\n2. 李白｜唐代诗人，字太白。",
@@ -114,6 +132,7 @@ class ClickPoetryFetcherTest {
         val engine = FakeHttpClientEngine { HttpResponse(500, ByteArray(0), null) }
         val fetcher = ClickPoetryFetcher(
             engine = engine,
+            resolveText = ::stubText,
             e2eBudgetMillis = 100_000,
             perAttemptTimeoutMillis = 30_000,
             wordPicker = { words -> words.last() }
@@ -131,9 +150,9 @@ class ClickPoetryFetcherTest {
     @Test
     fun `检索线 空关键词不发任何请求`() = runTest {
         val engine = FakeHttpClientEngine { tavilyResponse("""{"results":[]}""") }
-        val outcome = ClickPoetryFetcher(engine).fetchCrawler(listOf("  ", ""))
+        val outcome = ClickPoetryFetcher(engine, ::stubText).fetchCrawler(listOf("  ", ""))
         assertFalse(outcome.ok)
-        assertEquals("未配置关键词", outcome.failureReason)
+        assertEquals("«R${R.string.poetry_no_keywords}»:", outcome.failureReason)
         assertEquals(0, engine.requests.size)
     }
 
@@ -141,7 +160,11 @@ class ClickPoetryFetcherTest {
     fun `检索线 非 2xx 档名进理由`() = runTest {
         val logs = mutableListOf<String>()
         val engine = FakeHttpClientEngine { HttpResponse(503, ByteArray(0), null) }
-        val outcome = ClickPoetryFetcher(engine, logger = { logs.add(it) }).fetchCrawler(listOf("静夜思"))
+        val outcome = ClickPoetryFetcher(
+            engine = engine,
+            resolveText = ::stubText,
+            logger = { logs.add(it) }
+        ).fetchCrawler(listOf("静夜思"))
         assertFalse(outcome.ok)
         assertEquals("HTTP 503", outcome.failureReason)
         assertTrue(logs.last().contains("检索线取文失败"))
@@ -153,9 +176,13 @@ class ClickPoetryFetcherTest {
             delay(10_000) // 慢滴/挂死形状：靠每档超时封顶
             tavilyResponse("""{"results":[{"content":"太晚了"}]}""")
         }
-        val outcome = ClickPoetryFetcher(engine, perAttemptTimeoutMillis = 1_000).fetchCrawler(listOf("静夜思"))
+        val outcome = ClickPoetryFetcher(
+            engine = engine,
+            resolveText = ::stubText,
+            perAttemptTimeoutMillis = 1_000
+        ).fetchCrawler(listOf("静夜思"))
         assertFalse(outcome.ok)
-        assertTrue(outcome.failureReason!!.startsWith("超时：「静夜思」1000ms 内未完成"))
+        assertTrue(outcome.failureReason!!.startsWith("«R${R.string.poetry_attempt_timeout}»:静夜思:1000"))
     }
 
     @Test
@@ -163,12 +190,13 @@ class ClickPoetryFetcherTest {
         val engine = FakeHttpClientEngine { HttpResponse(500, ByteArray(0), null) }
         val fetcher = ClickPoetryFetcher(
             engine = engine,
+            resolveText = ::stubText,
             e2eBudgetMillis = 0,
             clock = { 0L }
         )
         val outcome = fetcher.fetchCrawler(listOf("静夜思"))
         assertFalse(outcome.ok)
-        assertTrue(outcome.failureReason!!.contains("端到端预算"))
+        assertTrue(outcome.failureReason!!.contains(R.string.poetry_e2e_budget_exhausted.toString()))
         assertEquals(0, engine.requests.size)
     }
 

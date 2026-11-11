@@ -656,4 +656,77 @@
     <string name="chat_error_compact_too_short">对话还短（%1$d 条），压缩省不出什么</string>
     <string name="chat_error_compact_no_model">还没设置模型名，无法压缩</string>
     <string name="chat_error_compact_no_summary">模型没有返回摘要，历史原样保留</string>
+
+    <!-- ═══ i18n L3 批 B3b：overlay/ 与 live2d 形象链、content/ 取诗链（en/ja 为 AI 译待人审） ═══ -->
+
+    <!-- OverlayMenuWindow.kt：悬浮窗菜单行（识屏行复用 settings_page_screen_recognition） -->
+    <string name="overlay_menu_close">关闭悬浮窗</string>
+    <string name="overlay_menu_open_input">唤起输入</string>
+    <string name="overlay_menu_unlock">解锁</string>
+    <string name="overlay_menu_lock">锁定</string>
+    <string name="overlay_menu_alpha">透明度</string>
+
+    <!-- OverlayInputWindow.kt / OverlayAlphaWindow.kt（关闭行复用 common_close；输入占位复用 chat_input_placeholder） -->
+    <string name="overlay_cd_send">发送</string>
+    <string name="overlay_cd_drag">拖动</string>
+    <string name="overlay_alpha_value_fmt">透明度 %1$d%%</string>
+
+    <!-- TapZoneOverlayView.kt：触摸分区调试标签 -->
+    <string name="tapzone_top">上</string>
+    <string name="tapzone_bottom_left">左下</string>
+    <string name="tapzone_bottom_right">右下</string>
+
+    <!-- FloatingLive2dService.kt：气泡消息 -->
+    <string name="overlay_bubble_send_fail">发送失败：%1$s</string>
+    <string name="overlay_bubble_unknown_error">未知错误</string>
+    <string name="overlay_bubble_vision_fallback_local">云端识图失败，这次改用本地识屏</string>
+    <string name="overlay_bubble_screen_master_off">识屏总开关还没打开</string>
+    <string name="overlay_bubble_screen_blacklisted">这个应用在黑名单里，不看</string>
+    <string name="overlay_bubble_screen_self_window">请先切到要看的应用，再让我识屏</string>
+    <string name="overlay_bubble_screen_not_interactive">屏幕熄灭时不支持识屏</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">系统里已启用，但服务没绑上——重启一次手机，或在无障碍里把「梅尔识屏」关掉再开</string>
+    <string name="overlay_bubble_screen_service_unavailable">识屏服务未连接，去系统无障碍里启用</string>
+    <string name="overlay_bubble_screen_no_text">没读到屏幕上的文字</string>
+
+    <!-- FloatingLive2dService.kt：识屏请求的合成用户消息（进对话历史） -->
+    <string name="overlay_screen_ask_auto_msg">主动看一眼屏幕上现在是什么。</string>
+    <string name="overlay_screen_ask_menu_msg">看看我屏幕上现在是什么，简单说说。</string>
+
+    <!-- PetFormStore.kt：形象导入/校验失败原因（throw 出去给上层显示） -->
+    <string name="petform_error_mkdir">建目录失败</string>
+    <string name="petform_error_mkdir_tmp">建临时目录失败</string>
+    <string name="petform_error_no_model_json">包里没有 .model3.json，不是 Live2D 模型</string>
+    <string name="petform_error_rename_landing">落地失败（目标已存在？）</string>
+    <string name="petform_error_model_missing_after_extract">解压后找不到 %1$s</string>
+    <string name="petform_error_missing_file_references">model3.json 缺少 FileReferences</string>
+    <string name="petform_error_missing_moc">缺少 moc3：%1$s</string>
+    <string name="petform_error_no_textures">没有可用的纹理文件</string>
+    <string name="petform_error_rename_model_json">重命名 model3.json 失败</string>
+    <string name="petform_error_read_image">读不到所选图片</string>
+    <string name="petform_error_not_decodable">这不是一张能解码的图片</string>
+    <string name="petform_error_decode">图片解码失败</string>
+    <string name="petform_error_read_file">读不到所选文件</string>
+    <string name="petform_error_entry_absolute">非法条目（绝对路径）：%1$s</string>
+    <string name="petform_error_entry_escape">非法条目（越界）：%1$s</string>
+    <string name="petform_default_name">立绘 %1$d</string>
+
+    <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
+    <string name="petform_fail_builtin_name">内置模型</string>
+    <string name="petform_fail_fmt">形象「%1$s」加载失败，已退回内置渲染（设置里选的仍是它，没改）。选过「原画质」的话，可能是这台机器扛不住这个纹理尺寸——换低一档重新导入；换档重导还不行，就是这套文件本身有问题。技术原因：%2$s</string>
+
+    <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
+    <string name="poetry_search_line_failed">检索线失败：%1$s</string>
+    <string name="poetry_unknown_reason">未知原因</string>
+    <string name="poetry_no_keywords">未配置关键词</string>
+    <string name="poetry_e2e_budget_exhausted">端到端预算（%1$dms）用完</string>
+    <string name="poetry_attempt_timeout">超时：「%1$s」%2$dms 内未完成</string>
+    <string name="poetry_no_results">没有可用的检索结果</string>
+    <string name="poetry_no_results_field">响应里没有 results</string>
+    <string name="poetry_no_usable_text">检索回来但没有可用文本</string>
+    <string name="poetry_network_unreachable">网络不可达（%1$s）</string>
+    <string name="poetry_summarize_no_model">未配置模型</string>
+    <string name="poetry_summarize_no_client">未配置 API 客户端</string>
+    <string name="poetry_summarize_timeout">总结未完成（%1$dms 内超时）</string>
+    <string name="poetry_summarize_no_sentence">模型没有给出可用句子</string>
+    <string name="poetry_summarize_api_rejected">模型调用被拒（%1$s）</string>
 </resources>

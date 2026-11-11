@@ -2,6 +2,7 @@ package com.meapet.mobile.live2d
 
 import android.content.Context
 import android.util.Log
+import com.meapet.mobile.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -106,17 +107,30 @@ object PetFormLoadFailure {
     /** 最近一次加载失败的说法；null = 没有未清算的失败。 */
     val reason: StateFlow<String?> = _reason.asStateFlow()
 
+    /**
+     * 文案解析出口（i18n L3 批 B3b）：对象单例不持 Context，由 AppContainer 启动时注入。
+     * 未注入（JVM 单测外的极端早调用）时静默不报——异常本身已由 Live2dManager 打进日志。
+     */
+    @Volatile
+    var resolve: ((res: Int, args: Array<out Any?>) -> String)? = null
+
     /** [dir] 是出问题的模型目录（绝对路径 = 导入的形象，否则是内置）。 */
     fun report(dir: String, error: Throwable) {
-        val who = if (dir.startsWith("/")) dir.trimEnd('/').substringAfterLast('/') else "内置模型"
+        val r = resolve ?: return
+        val who = if (dir.startsWith("/")) {
+            dir.trimEnd('/').substringAfterLast('/')
+        } else {
+            r(R.string.petform_fail_builtin_name, emptyArray())
+        }
         // 归因不能写成单因。探针包实测到 Cubism 对坏 moc3 抛的是 NullPointerException
         // （`getDrawableCount() on a null object reference`），而旧文案只给"换低一档重导"这一条建议，
         // 于是"文件坏了"被说成"显存不够"——换档重导一百次也还是坏的。
         // 异常原文留着（它是真有用的诊断信息，OOM 与坏文件在原文里分得开），但归因改成条件式两条。
         // 堆栈另有一份在 logcat（Live2dManager 已经打了）。
-        _reason.value = "形象「$who」加载失败，已退回内置渲染（设置里选的仍是它，没改）。" +
-            "选过「原画质」的话，可能是这台机器扛不住这个纹理尺寸——换低一档重新导入；" +
-            "换档重导还不行，就是这套文件本身有问题。技术原因：${error.message ?: error.javaClass.simpleName}"
+        _reason.value = r(
+            R.string.petform_fail_fmt,
+            arrayOf(who, error.message ?: error.javaClass.simpleName)
+        )
     }
 
     fun clear() {
