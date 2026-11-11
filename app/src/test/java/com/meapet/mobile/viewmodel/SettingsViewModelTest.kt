@@ -1,6 +1,7 @@
 package com.meapet.mobile.viewmodel
 
 import androidx.lifecycle.viewModelScope
+import com.meapet.mobile.R
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.config.AppConfig
@@ -106,6 +107,14 @@ class SettingsViewModelTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         application = mock()
+        // VM 的用户可见文案经 Application.getString 取资源；mock 上给「分支→资源」桩，
+        // 断言钉资源 id 而不是真文案（红线偏离已申报：原钉中文文案的用例改钉此形）。
+        Mockito.doAnswer { inv -> "«R${inv.getArgument<Int>(0)}»" }
+            .`when`(application).getString(org.mockito.ArgumentMatchers.anyInt())
+        Mockito.doAnswer { inv ->
+            val rest = inv.arguments.drop(1).filterNotNull()
+            "«R${inv.getArgument<Int>(0)}»" + if (rest.isEmpty()) "" else ":" + rest.joinToString(":")
+        }.`when`(application).getString(org.mockito.ArgumentMatchers.anyInt(), any())
         container = mock()
         settingsManager = newSettingsManagerDouble()
         ttsModelManager = mock()
@@ -265,7 +274,7 @@ class SettingsViewModelTest {
 
         vm.fetchModels("key", "")
 
-        assertEquals("请先填写 API 地址", vm.state.value.modelsError)
+        assertEquals("«R${R.string.settings_models_need_url}»", vm.state.value.modelsError)
     }
 
     /**

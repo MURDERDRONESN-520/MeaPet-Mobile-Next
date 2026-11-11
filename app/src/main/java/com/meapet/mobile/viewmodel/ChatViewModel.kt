@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.meapet.mobile.R
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ChatService
@@ -182,7 +183,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _state.update {
                             it.copy(
                                 updateNotice = UpdateNoticeUi(
-                                    message = "发现新版本 v${result.release.versionName}",
+                                    message = text(R.string.update_new_version_fmt, result.release.versionName),
                                     url = result.release.htmlUrl
                                 )
                             )
@@ -331,7 +332,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val userMessages = _state.value.messages.filter { it.isUser }
         val target = userMessages.getOrNull(userMessages.size - fromLast)
         if (target == null) {
-            _state.update { it.copy(notice = "对话里没有那么多提问，撤不回 $fromLast 轮") }
+            _state.update { it.copy(notice = text(R.string.chat_rewind_not_enough_fmt, fromLast)) }
             return
         }
         val idx = _state.value.messages.indexOfFirst { it.id == target.id }
@@ -350,7 +351,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val history = chatService.getHistory().filter { !it.isSystem && !it.failed }
         val tokens = history.sumOf { it.content.tokenEstimateCn() } + history.size * 8
         _state.update {
-            it.copy(notice = "当前上下文（估算）：${history.size} 条消息，约 $tokens tokens（中文近 1.6 字/token，系统提示与回忆不计）")
+            it.copy(notice = text(R.string.chat_context_usage_fmt, history.size, tokens) +
+                text(R.string.chat_context_usage_note))
         }
     }
 
@@ -375,7 +377,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val file = container.conversationStore.backupFile()
             if (file == null) {
-                _state.update { it.copy(notice = "还没有会话可导出") }
+                _state.update { it.copy(notice = text(R.string.chat_export_nothing)) }
                 return@launch
             }
             val text = try {
@@ -385,7 +387,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     file.readText()
                 }
             } catch (e: com.meapet.mobile.security.KeyUnavailableException) {
-                _state.update { it.copy(notice = "会话是密文且密钥不可用，无法导出：${e.message}") }
+                _state.update { it.copy(notice = text(R.string.chat_export_key_unavailable_fmt, e.message)) }
                 return@launch
             }
             try {
@@ -394,9 +396,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         out.write(text.encodeToByteArray())
                     } ?: error("打开导出目标失败")
                 }
-                _state.update { it.copy(notice = "已导出对话原文（${file.name}）") }
+                _state.update { it.copy(notice = text(R.string.chat_export_done_fmt, file.name)) }
             } catch (e: Exception) {
-                _state.update { it.copy(notice = "导出失败：${e.message ?: e.javaClass.simpleName}") }
+                _state.update { it.copy(notice = text(R.string.chat_export_failed_fmt, e.message ?: e.javaClass.simpleName)) }
             }
         }
     }
@@ -442,7 +444,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = content)) {
                     is ScreenAskOutcome.Replied -> {
                         if (outcome.fellBackLocal) {
-                            _state.update { it.copy(notice = "云端识图失败，这次改用本地识屏") }
+                            _state.update { it.copy(notice = text(R.string.chat_screen_vision_fallback)) }
                         }
                         Result.success(outcome.userMessage to outcome.assistant)
                     }
@@ -478,7 +480,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 if (it.id == userMessage.id) it.copy(failed = true) else it
                             },
                             isLoading = false,
-                            error = error.message ?: "发送失败，请检查网络和 API Key"
+                            error = error.message ?: text(R.string.chat_send_failed_hint)
                         )
                     }
                 }
@@ -543,7 +545,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 if (it.id == lastUserMsg.id) it.copy(failed = true) else it
                             },
                             isLoading = false,
-                            error = error.message ?: "重试失败"
+                            error = error.message ?: text(R.string.chat_retry_failed)
                         )
                     }
                 }
@@ -624,13 +626,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             isLoading = false,
                             // 历史已被整体替换，界面必须以服务端为准，不能继续显示旧副本
                             messages = chatService.getHistory(),
-                            notice = buildString {
-                                append("已把 ${outcome.replacedCount} 条旧对话压成前情摘要，最近 ${outcome.keptCount} 条原样留着")
-                                append(
-                                    if (outcome.copyFile != null) "；原文副本：${outcome.copyFile}"
-                                    else "；副本没能写下（本机未接存储器），这段原文不可回退"
-                                )
-                            }
+                            notice = text(R.string.chat_compact_done_fmt, outcome.replacedCount, outcome.keptCount) +
+                                if (outcome.copyFile != null) text(R.string.chat_compact_copy_saved_fmt, outcome.copyFile)
+                                else text(R.string.chat_compact_copy_missing)
                         )
                     }
                 },
@@ -638,7 +636,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            error = error.message ?: "压缩失败，历史原样保留"
+                            error = error.message ?: text(R.string.chat_compact_failed_hint)
                         )
                     }
                 }
@@ -656,7 +654,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     if (it.id == id) it.copy(content = content, failed = false) else it
                 },
                 // 改的是最新一条助手回复时，界面不该还挂着"正在思考"
-                notice = "已修改这条${if (target.isUser) "提问" else "回复"}"
+                notice = if (target.isUser) text(R.string.chat_edit_done_question)
+                else text(R.string.chat_edit_done_reply)
             )
         }
     }
@@ -677,7 +676,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 isLoading = false,
                 error = null,
                 inputText = "",
-                memoryContextInfo = "对话已清除"
+                memoryContextInfo = text(R.string.chat_cleared)
             )
         }
     }
@@ -687,7 +686,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             memoryManager.clearAll()
             _state.update {
                 it.copy(
-                    memoryContextInfo = "记忆已全部清除",
+                    memoryContextInfo = text(R.string.chat_memory_cleared),
                     // 对话框开着时同步清空列表
                     memoryDialog = it.memoryDialog?.copy(
                         memories = emptyList(),
@@ -801,6 +800,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         )
         viewModelScope.launch { settingsManager.setGameState(wrapped) }
     }
+
+    /** 用户可见文案统一走 Application 的资源（per-app locale 在 AppLocales 里已接好）。 */
+    private fun text(res: Int, vararg args: Any?): String =
+        if (args.isEmpty()) getApplication<Application>().getString(res)
+        else getApplication<Application>().getString(res, *args)
 
     /** GameHost 的胜负文案要用 Context 取资源；宿主在 ViewModel 层构造，此处把 getString 塞进去。 */
     private fun newGameHost(type: com.meapet.mobile.game.GameType) = com.meapet.mobile.game.GameHost(type) { res, args ->

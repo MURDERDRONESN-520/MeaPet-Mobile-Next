@@ -90,6 +90,18 @@ class ChatViewModelTest {
 
         // from(application) 真实执行：application 是 MeaPetApplication 的 mock，container 经 doReturn 注入
         Mockito.doReturn(container).`when`(application).container
+        // VM 的用户可见文案经 Application.getString 取资源；mock 上给「分支→资源」桩，
+        // 让回执仍带上参数（如 /compact 的副本文件名），断言不用认真文案。
+        Mockito.doAnswer { inv -> "«R${inv.getArgument<Int>(0)}»" }
+            .`when`(application).getString(org.mockito.ArgumentMatchers.anyInt())
+        Mockito.doAnswer { inv ->
+            val rest = inv.arguments.drop(1).filterNotNull()
+            "«R${inv.getArgument<Int>(0)}»" + if (rest.isEmpty()) "" else ":" + rest.joinToString(":")
+        }.`when`(application).getString(org.mockito.ArgumentMatchers.anyInt(), any())
+        Mockito.doAnswer { inv ->
+            val rest = inv.arguments.drop(1).filterNotNull()
+            "«R${inv.getArgument<Int>(0)}»" + if (rest.isEmpty()) "" else ":" + rest.joinToString(":")
+        }.`when`(application).getString(org.mockito.ArgumentMatchers.anyInt(), any(), any())
     }
 
     @After

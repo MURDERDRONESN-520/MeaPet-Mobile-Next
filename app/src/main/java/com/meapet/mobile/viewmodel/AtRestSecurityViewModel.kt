@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.meapet.mobile.R
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.security.AtRestMigrator
 import com.meapet.mobile.security.BootloaderTrust
@@ -99,7 +100,7 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
         val current = _state.value
         if (current.busy) return
         if (current.trust?.verdict != TrustVerdict.TRUSTED) {
-            _state.update { it.copy(notice = "本机引导状态不可信或报不出，常驻加密不提供（详见上方读数）") }
+            _state.update { it.copy(notice = text(R.string.atrest_untrusted)) }
             return
         }
         if (on == current.enabled) return
@@ -129,7 +130,13 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch {
             val outcome = runCatching { withContext(Dispatchers.IO) { migrator.discardEncryptedData() } }
             outcome.onSuccess { count ->
-                _state.update { it.copy(busy = false, notice = if (count == 0) "没有可作废的密文，开关已关" else "已作废 $count 项解不开的旧数据，开关关闭") }
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        notice = if (count == 0) text(R.string.atrest_discard_none)
+                        else text(R.string.atrest_discard_done_fmt, count)
+                    )
+                }
                 refresh()
             }.onFailure { error -> _state.update { it.copy(busy = false, notice = error.readable()) } }
         }
@@ -149,7 +156,12 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
                 }
             }
             outcome.onSuccess {
-                _state.update { it.copy(notice = if (direction == MigrationDirection.ENABLE) "已开启：聊天、记忆与 API Key 落密文（壁纸与导出包不在范围内）" else "已还原：本机数据回到明文") }
+                _state.update {
+                    it.copy(
+                        notice = if (direction == MigrationDirection.ENABLE) text(R.string.atrest_enabled_done)
+                        else text(R.string.atrest_disabled_done)
+                    )
+                }
             }.onFailure { throwable ->
                 _state.update { it.copy(notice = throwable.readable()) }
             }
@@ -169,20 +181,25 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
     }
 
     private fun Throwable.readable(): String = when (this) {
-        is MigrationRejectedException -> "转换中止：${message}"
+        is MigrationRejectedException -> text(R.string.atrest_migration_aborted_fmt, message)
         else -> message ?: javaClass.simpleName
+    }
+
+    /** 用户可见文案统一走 Application 的资源（per-app locale 在 AppLocales 里已接好）。 */
+    private fun text(res: Int, vararg args: Any?): String =
+        if (args.isEmpty()) getApplication<Application>().getString(res)
+        else getApplication<Application>().getString(res, *args)
+
+    /** 步名 → 给用户看的一格字。设置步说的是 API Key，不是整张设置表——别夸大范围。 */
+    private fun stepLabel(step: String): String = when (step) {
+        AtRestMigrator.STEP_SETTINGS -> "API Key"
+        AtRestMigrator.STEP_MEMORY -> text(R.string.atrest_step_memory)
+        AtRestMigrator.STEP_CHAT -> text(R.string.atrest_step_chat)
+        else -> step
     }
 
     private companion object {
         const val TAG = "AtRestSecurity"
-
-        /** 步名 → 给用户看的一格字。设置步说的是 API Key，不是整张设置表——别夸大范围。 */
-        fun stepLabel(step: String): String = when (step) {
-            AtRestMigrator.STEP_SETTINGS -> "API Key"
-            AtRestMigrator.STEP_MEMORY -> "记忆"
-            AtRestMigrator.STEP_CHAT -> "聊天"
-            else -> step
-        }
     }
 }
 

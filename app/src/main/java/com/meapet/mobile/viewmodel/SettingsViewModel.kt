@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.meapet.mobile.R
 import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
@@ -210,6 +211,11 @@ data class SettingsUiState(
 open class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = MeaPetApplication.from(application)
+
+    /** 用户可见回执统一走 Application 的资源（per-app locale 在 AppLocales 里已接好）。 */
+    private fun text(res: Int, vararg args: Any?): String =
+        if (args.isEmpty()) getApplication<Application>().getString(res)
+        else getApplication<Application>().getString(res, *args)
     private val settingsManager: SettingsManager = container.settingsManager
     private val ttsModelManager: TtsModelManager = container.ttsModelManager
     private val ppOcrModelManager: PpOcrModelManager = container.ppOcrModelManager
@@ -631,7 +637,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             _state.update {
                 it.copy(
                     isCheckingUpdate = false,
-                    updateMessage = "还没填更新检查地址（在下方填 releases API 地址）。空着 = 不检查。",
+                    updateMessage = text(R.string.settings_update_url_missing),
                 )
             }
             return
@@ -639,9 +645,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         checkUpdateJob = viewModelScope.launch {
             val (message, url) = when (val result = updateChecker.check(releasesUrl)) {
                 is UpdateCheckResult.UpdateAvailable ->
-                    "发现新版本 v${result.release.versionName}" to result.release.htmlUrl
+                    text(R.string.update_new_version_fmt, result.release.versionName) to result.release.htmlUrl
                 is UpdateCheckResult.UpToDate ->
-                    "当前已是最新版本（v${result.currentVersion}）" to null
+                    text(R.string.settings_update_up_to_date_fmt, result.currentVersion) to null
                 is UpdateCheckResult.Failed ->
                     result.message to null
             }
@@ -687,7 +693,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             _state.update {
                 it.copy(
                     avatarCropSource = bitmap,
-                    avatarMessage = if (bitmap == null) "读不出这张图，换一张试试" else null
+                    avatarMessage = if (bitmap == null) text(R.string.settings_avatar_unreadable) else null
                 )
             }
         }
@@ -704,7 +710,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             _state.update {
                 it.copy(
                     avatarCropSource = null,
-                    avatarMessage = if (path == null) "头像保存失败，再试一次" else null
+                    avatarMessage = if (path == null) text(R.string.settings_avatar_save_failed) else null
                 )
             }
         }
@@ -761,26 +767,32 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             result.onSuccess { reports ->
                 val first = reports.first()
                 switchPetForm("live2d:${first.id}")
-                val names = reports.joinToString("、") { "「${it.displayName}」" }
+                val names = reports
+                    .joinToString(text(R.string.common_list_separator)) { text(R.string.settings_pet_import_name_fmt, it.displayName) }
                 val detail = if (reports.size == 1) {
-                    "纹理 ${first.textureCount} 张、单边 ${first.textureEdge}px，" +
-                        "解码后约占 ${first.estimatedVramBytes / 1024 / 1024} MB"
+                    text(
+                        R.string.settings_pet_import_detail_one_fmt,
+                        first.textureCount, first.textureEdge, first.estimatedVramBytes / 1024 / 1024
+                    )
                 } else {
                     // 每套自己的张数与边长不同（实测同一包里有 8192×2 与 4096×2 两套），不能合并成一个数
-                    reports.joinToString("；") {
-                        "${it.displayName} ${it.textureCount}张×${it.textureEdge}px≈${it.estimatedVramBytes / 1024 / 1024}MB"
+                    reports.joinToString(text(R.string.common_clause_separator)) {
+                        text(
+                            R.string.settings_pet_import_detail_row_fmt,
+                            it.displayName, it.textureCount, it.textureEdge, it.estimatedVramBytes / 1024 / 1024
+                        )
                     }
                 }
                 _state.update {
                     it.copy(
                         petImportBusy = false,
                         petForms = petFormStore.installed(),
-                        petImportMessage = "已导入 ${reports.size} 套形象：$names。$detail",
+                        petImportMessage = text(R.string.settings_pet_import_done_fmt, reports.size, names, detail),
                     )
                 }
             }.onFailure { e ->
                 _state.update {
-                    it.copy(petImportBusy = false, petImportMessage = "导入失败：${e.message ?: e.javaClass.simpleName}")
+                    it.copy(petImportBusy = false, petImportMessage = text(R.string.settings_pet_import_failed_fmt, e.message ?: e.javaClass.simpleName))
                 }
             }
         }
@@ -801,12 +813,12 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                     it.copy(
                         petImportBusy = false,
                         petForms = petFormStore.installed(),
-                        petImportMessage = "已导入立绘「${report.displayName}」（长边上限 ${report.textureEdge}px）",
+                        petImportMessage = text(R.string.settings_pet_png_done_fmt, report.displayName, report.textureEdge),
                     )
                 }
             }.onFailure { e ->
                 _state.update {
-                    it.copy(petImportBusy = false, petImportMessage = "导入失败：${e.message ?: e.javaClass.simpleName}")
+                    it.copy(petImportBusy = false, petImportMessage = text(R.string.settings_pet_import_failed_fmt, e.message ?: e.javaClass.simpleName))
                 }
             }
         }
@@ -1239,12 +1251,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             val message = when (outcome) {
                 is VisionProbeOutcome.Supported -> {
                     settingsManager.setScreenVisionChatModel(true)
-                    "当前模型可以看图，已自动启用「聊天模型支持识图」。"
+                    text(R.string.settings_vision_probe_supported)
                 }
                 is VisionProbeOutcome.Unsupported ->
-                    "当前模型没有认出测试图${outcome.detail?.let { "（$it）" } ?: ""}，保持本地识屏。"
+                    text(
+                        R.string.settings_vision_probe_unsupported_fmt,
+                        outcome.detail?.let { text(R.string.settings_vision_probe_detail_fmt, it) } ?: ""
+                    )
                 is VisionProbeOutcome.Failed ->
-                    "检测没能完成：${outcome.message}。请检查 API 地址与密钥后重试。"
+                    text(R.string.settings_vision_probe_failed_fmt, outcome.message)
             }
             _state.update { it.copy(visionProbeRunning = false, visionProbeMessage = message) }
         }
@@ -1343,7 +1358,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun fetchModels(apiKey: String, apiUrl: String) {
         // 本地模型（Ollama / LM Studio 等）不需要 API Key，允许留空直接拉取
         if (apiUrl.isBlank()) {
-            _state.update { it.copy(modelsError = "请先填写 API 地址") }
+            _state.update { it.copy(modelsError = text(R.string.settings_models_need_url)) }
             return
         }
         viewModelScope.launch {
@@ -1379,7 +1394,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                             it.copy(
                                 availableModels = emptyList(),
                                 isLoadingModels = false,
-                                modelsError = "接口未返回任何模型"
+                                modelsError = text(R.string.settings_models_empty)
                             )
                         }
                     } else {
@@ -1396,7 +1411,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                     val message = when (e) {
                         // ApiException.message 已是友好提示（401 → 提示填 Key）
                         is ApiException -> e.message
-                        else -> e.message?.takeIf { it.isNotBlank() } ?: "获取模型列表失败"
+                        else -> e.message?.takeIf { it.isNotBlank() } ?: text(R.string.settings_models_fetch_failed)
                     }
                     _state.update {
                         it.copy(

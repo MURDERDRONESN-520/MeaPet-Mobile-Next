@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.meapet.mobile.R
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.backup.BackupCategory
 import com.meapet.mobile.backup.BackupCollector
@@ -55,6 +56,11 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     private val container = MeaPetApplication.from(application)
     private val service: BackupService = container.backupService
+
+    /** 用户可见回执统一走 Application 的资源（per-app locale 在 AppLocales 里已接好）。 */
+    private fun text(res: Int, vararg args: Any?): String =
+        if (args.isEmpty()) getApplication<Application>().getString(res)
+        else getApplication<Application>().getString(res, *args)
 
     private val _state = MutableStateFlow(BackupUiState())
     val state: StateFlow<BackupUiState> = _state.asStateFlow()
@@ -126,7 +132,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     /** 选完文件 + 输入口令 → 暂存并校验。不合格就地报错，不进入"可导入"态。 */
     fun inspectPackage(uri: Uri, password: String) {
         if (password.isEmpty()) {
-            _state.update { it.copy(notice = "请先输入口令") }
+            _state.update { it.copy(notice = text(R.string.backup_enter_password)) }
             return
         }
         if (_state.value.busy) return
@@ -157,7 +163,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                             }
                             .sortedBy { row -> row.category.ordinal },
                         importSelection = emptySet(),
-                        notice = "已解析出 ${contents.perCategory.size} 类内容，勾选要导入的类别。",
+                        notice = text(R.string.backup_parsed_fmt, contents.perCategory.size),
                     )
                 }
             }.onFailure { t ->
@@ -176,7 +182,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun clearStaged(notice: String? = "已清除所选文件") {
+    /** [notice] 缺省是「已清除所选文件」回执；`notice = null` 表示清而不扰（换包重来时用）。 */
+    fun clearStaged(notice: String? = text(R.string.backup_staged_cleared)) {
         staged?.let { (file, _) -> runCatching { file.delete() } }
         staged = null
         _state.update {
@@ -193,12 +200,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     /** 执行导入（调用方必须先过强制确认弹窗；导哪些类别由勾选集决定）。 */
     fun runImport(password: String) {
         val file = staged?.first ?: run {
-            _state.update { it.copy(notice = "请先选择导出包") }
+            _state.update { it.copy(notice = text(R.string.backup_select_package_first)) }
             return
         }
         val selected = _state.value.importSelection
         if (selected.isEmpty()) {
-            _state.update { it.copy(notice = "没有勾选任何类别") }
+            _state.update { it.copy(notice = text(R.string.backup_nothing_selected)) }
             return
         }
         _state.update { it.copy(busy = true, notice = null) }
@@ -221,8 +228,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                         stagedCreatedAt = null,
                         stagedRows = emptyList(),
                         importSelection = emptySet(),
-                        notice = "已导入 ${summary.applied.size} 类内容（共 ${summary.bytes} 字节），" +
-                            "包内导出时间为 ${summary.createdAt}。",
+                        notice = text(
+                            R.string.backup_import_done_fmt,
+                            summary.applied.size, summary.bytes, summary.createdAt
+                        ),
                     )
                 }
                 // 回灌改的是磁盘，可导类别集照着重算一遍（refreshAvailability 自带异步）
@@ -232,7 +241,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 _state.update {
                     it.copy(
                         busy = false,
-                        notice = (if (t is BackupImportException) "" else "导入失败：") + t.readableMessage(),
+                        notice = (if (t is BackupImportException) "" else text(R.string.backup_import_failed_prefix)) +
+                            t.readableMessage(),
                     )
                 }
             }
@@ -244,7 +254,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         if (_state.value.busy) return
         val selected = _state.value.exportSelection
         if (selected.isEmpty()) {
-            _state.update { it.copy(notice = "没有勾选任何类别") }
+            _state.update { it.copy(notice = text(R.string.backup_nothing_selected)) }
             return
         }
         _state.update { it.copy(busy = true, notice = null) }
@@ -267,7 +277,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             }
             result.onSuccess { (count, bytes) ->
                 _state.update {
-                    it.copy(busy = false, notice = "已导出 $count 项内容（$bytes 字节）")
+                    it.copy(busy = false, notice = text(R.string.backup_export_done_fmt, count, bytes))
                 }
             }.onFailure { t ->
                 _state.update { it.copy(busy = false, notice = t.readableMessage()) }
@@ -276,9 +286,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun Throwable.readableMessage(): String = when (this) {
-        is ManifestRejectException, is BackupImportException -> message ?: "包校验未通过"
+        is ManifestRejectException, is BackupImportException -> message ?: text(R.string.backup_verify_failed)
         // 导出线的密钥档：说清"解不开所以不出包"，不让人以为包写坏了
-        is com.meapet.mobile.security.KeyUnavailableException -> "本机常驻加密解不开（密钥档），导出中止：${message}"
+        is com.meapet.mobile.security.KeyUnavailableException ->
+            text(R.string.backup_export_key_unavailable_fmt, message)
         else -> message ?: javaClass.simpleName
     }
 }
