@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import com.meapet.mobile.R
 import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiRequest
@@ -43,8 +44,15 @@ object VisionProbe {
     /**
      * 用当前 endpoint + 模型发一次探测。**只做网络与判分**，不改设置——写回由调用方决定
      * （设置页拿到 [VisionProbeOutcome.Supported] 才自动勾选，失败不改配置）。
+     *
+     * @param text 失败兜底文案的解析（i18n 批 E）：e.message 缺席时的三档兜底
+     *   由调用方注入（对象不持 Context）。
      */
-    suspend fun probe(client: OpenAiCompatibleClient, model: String): VisionProbeOutcome {
+    suspend fun probe(
+        client: OpenAiCompatibleClient,
+        model: String,
+        text: (res: Int, args: Array<out Any?>) -> String,
+    ): VisionProbeOutcome {
         val body = ApiRequest.chatCompletion(
             model = model,
             messages = listOf(
@@ -69,11 +77,11 @@ object VisionProbe {
             // 4xx 里「请求格式被拒」这一类说明该端点不接受多模态输入；鉴权/地址问题不算能力结论。
             when (e.statusCode) {
                 400, 415, 422 -> VisionProbeOutcome.Unsupported(e.message)
-                401, 403, 404 -> VisionProbeOutcome.Failed(e.message ?: "鉴权或地址有误")
-                else -> VisionProbeOutcome.Failed(e.message ?: "HTTP ${e.statusCode}")
+                401, 403, 404 -> VisionProbeOutcome.Failed(e.message ?: text(R.string.vision_probe_auth_or_url, emptyArray()))
+                else -> VisionProbeOutcome.Failed(e.message ?: text(R.string.vision_probe_http_fmt, arrayOf(e.statusCode)))
             }
         } catch (e: Exception) {
-            VisionProbeOutcome.Failed(e.message ?: "网络异常")
+            VisionProbeOutcome.Failed(e.message ?: text(R.string.vision_probe_network, emptyArray()))
         }
     }
 

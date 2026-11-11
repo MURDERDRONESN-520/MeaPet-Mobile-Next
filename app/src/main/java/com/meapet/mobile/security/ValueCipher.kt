@@ -1,5 +1,6 @@
 package com.meapet.mobile.security
 
+import com.meapet.mobile.R
 import java.util.Base64
 import javax.crypto.AEADBadTagException
 
@@ -11,6 +12,17 @@ import javax.crypto.AEADBadTagException
  * 诚实边界：DataStore 的 protobuf 文件本体仍明文，本案裁的是"密钥值不落明文"。
  */
 object ValueCipher {
+
+    /**
+     * 对象单例不持 Context，文案解析由 AppContainer init 注入（i18n L3 批 E，同 PetFormLoadFailure）。
+     * 解密链在接线前不可达；未注入即抛说明接线缺失，不静默回退中文。
+     */
+    @Volatile
+    var resolve: ((res: Int, args: Array<out Any?>) -> String)? = null
+
+    private fun text(res: Int, vararg args: Any?): String =
+        resolve?.invoke(res, args) ?: error("ValueCipher.resolve not injected")
+
     private const val PREFIX = "k1:"
 
     fun isEncoded(value: String): Boolean = value.startsWith(PREFIX)
@@ -27,19 +39,19 @@ object ValueCipher {
     fun decode(value: String, provider: DataKeyProvider): String {
         if (!isEncoded(value)) return value
         val body = runCatching { Base64.getDecoder().decode(value.removePrefix(PREFIX)) }
-            .getOrElse { throw CorruptCiphertextException("值级密文 base64 解不动", it) }
+            .getOrElse { throw CorruptCiphertextException(text(R.string.value_cipher_base64_invalid), it) }
         if (body.size < AesGcmEngine.IV_BYTES + AesGcmEngine.TAG_BYTES) {
-            throw CorruptCiphertextException("值级密文过短: ${body.size} 字节")
+            throw CorruptCiphertextException(text(R.string.value_cipher_too_short_fmt, body.size))
         }
         val iv = body.copyOfRange(0, AesGcmEngine.IV_BYTES)
         val payload = body.copyOfRange(AesGcmEngine.IV_BYTES, body.size)
         val plain = try {
             provider.decryptCipher(iv).doFinal(payload)
         } catch (badTag: AEADBadTagException) {
-            throw KeyUnavailableException("API Key 密文校验失败（密钥已丢失或被更换）", badTag)
+            throw KeyUnavailableException(text(R.string.value_cipher_tag_mismatch), badTag)
         } catch (still: Exception) {
-            if (!provider.keyExists()) throw KeyUnavailableException("Keystore 密钥不在场，API Key 无法解密", still)
-            throw CorruptCiphertextException("值级密文解密异常: ${still.javaClass.simpleName}", still)
+            if (!provider.keyExists()) throw KeyUnavailableException(text(R.string.value_cipher_key_absent), still)
+            throw CorruptCiphertextException(text(R.string.value_cipher_decrypt_unexpected_fmt, still.javaClass.simpleName), still)
         }
         return plain.decodeToString()
     }

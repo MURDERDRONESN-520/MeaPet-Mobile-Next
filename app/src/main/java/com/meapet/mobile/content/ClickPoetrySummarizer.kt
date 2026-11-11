@@ -97,10 +97,10 @@ class ClickPoetrySummarizer(
 
     companion object {
         /**
-         * 异常 → 失败档：API 网关的非 2xx 归 [ApiException]，用状态码友好文案
-         * （401「Key 无效或未填写」这类判语比裸类名可读）；链路族的归法与
-         * 检索线共用 [TavilyClient.failureOf]（「网络不可达」不抄第二份）。
-         * 友好文案本身仍是 client/ 的 CJK 字面（追加账，不在本批范围），这里只包壳。
+         * 异常 → 失败档：API 网关的非 2xx 归 [ApiException]，取其 message 首行做判语
+         * （message 由 client 按状态码用资源组好，本地化在那里完成；首行是判语本身，
+         * 第二行起是「服务端返回：…」详情）；链路族的归法与检索线共用
+         * [TavilyClient.failureOf]（「网络不可达」不抄第二份）。
          */
         internal fun failureReasonOf(
             e: Exception,
@@ -108,7 +108,7 @@ class ClickPoetrySummarizer(
         ): String = when (e) {
             is ApiException -> resolveText(
                 R.string.poetry_summarize_api_rejected,
-                arrayOf(ApiException.friendlyMessage(e.statusCode).lineSequence().first())
+                arrayOf((e.message ?: "").lineSequence().firstOrNull() ?: "")
             )
             else -> TavilyClient.failureOf(e, resolveText)
         }

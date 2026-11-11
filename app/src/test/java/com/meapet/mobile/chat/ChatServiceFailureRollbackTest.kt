@@ -40,6 +40,7 @@ class ChatServiceFailureRollbackTest {
             OpenAiCompatibleClient(
                 apiKey = "sk-test",
                 baseUrl = "https://api.example.com/v1",
+                text = { res, _ -> "«R$res»" },
                 engine = engine
             )
         },

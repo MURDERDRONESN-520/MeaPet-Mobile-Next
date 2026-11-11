@@ -41,6 +41,7 @@ class ContextCompactTest {
             OpenAiCompatibleClient(
                 apiKey = "sk-test",
                 baseUrl = "https://api.example.com/v1",
+                text = { res, _ -> "«R$res»" },
                 engine = com.meapet.mobile.client.test.FakeHttpClientEngine {
                     HttpResponse(
                         statusCode = 200,

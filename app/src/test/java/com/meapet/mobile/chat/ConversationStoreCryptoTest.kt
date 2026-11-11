@@ -4,9 +4,11 @@ import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.FakeDataKeyProvider
 import com.meapet.mobile.security.fakeCrypto
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -22,6 +24,17 @@ class ConversationStoreCryptoTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    /** 文案桩（i18n 批E）：对象单例的 resolve 由 AppContainer 注入，测试里自装自拆。 */
+    @Before
+    fun setUp() {
+        CipherFileFormat.resolve = { res, args -> "«R$res»:" + args.joinToString(":") }
+    }
+
+    @After
+    fun tearDown() {
+        CipherFileFormat.resolve = null
+    }
 
     private fun msg(content: String) = ChatMessage(role = ChatRole.user, content = content)
 

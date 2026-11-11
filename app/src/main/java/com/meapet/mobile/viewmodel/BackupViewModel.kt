@@ -147,7 +147,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 withContext(Dispatchers.IO) {
                     val file = service.stageForRead(uri)
                     stagedFile = file
-                    file to BackupInspector.inspect(file, pwd)
+                    file to BackupInspector.inspect(file, pwd, ::text)
                 }
             }
             outcome.onSuccess { (file, contents) ->
@@ -213,7 +213,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             val pwd = password.toCharArray()
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    BackupImporter(container.newBackupApplier(service.stagingDir))
+                    BackupImporter(container.newBackupApplier(service.stagingDir), ::text)
                         .import(file, pwd, selected)
                 }
             }

@@ -1,5 +1,6 @@
 package com.meapet.mobile.backup
 
+import com.meapet.mobile.R
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -50,14 +51,14 @@ object BackupFormat {
     fun encode(manifest: BackupManifest): String = json.encodeToString(BackupManifest.serializer(), manifest)
 
     /** 解析并校验 `format`；条目级不在此判（未知/过新条目由调用方按 [entrySupported] 逐类拒绝）。 */
-    fun decode(text: String): BackupManifest {
+    fun decode(manifestJson: String, resolveText: (res: Int, args: Array<out Any?>) -> String): BackupManifest {
         val manifest = try {
-            json.decodeFromString(BackupManifest.serializer(), text)
+            json.decodeFromString(BackupManifest.serializer(), manifestJson)
         } catch (t: Throwable) {
-            throw ManifestRejectException("manifest.json 无法解析: ${t.javaClass.simpleName}")
+            throw ManifestRejectException(resolveText(R.string.backup_format_manifest_unparsable_fmt, arrayOf(t.javaClass.simpleName)))
         }
         if (manifest.format != SUPPORTED_FORMAT) {
-            throw ManifestRejectException("format 不支持: ${manifest.format}（零迁移，不等即拒）")
+            throw ManifestRejectException(resolveText(R.string.backup_format_unsupported_fmt, arrayOf(manifest.format)))
         }
         return manifest
     }

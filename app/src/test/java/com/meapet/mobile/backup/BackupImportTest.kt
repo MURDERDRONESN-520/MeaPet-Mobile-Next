@@ -2,6 +2,7 @@ package com.meapet.mobile.backup
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.meapet.mobile.R
 import kotlinx.coroutines.runBlocking
 import net.lingala.zip4j.io.outputstream.ZipOutputStream
 import net.lingala.zip4j.model.ZipParameters
@@ -20,6 +21,9 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 
 class BackupImportTest {
+
+    /** 文案桩（i18n 批E）：inspector/importer 拒绝文案走注入 resolver，断言钉「«R<id>»:args」形。 */
+    private fun stubText(res: Int, vararg args: Any?): String = "«R$res»:" + args.joinToString(":")
 
     private val pw = "口令1".toCharArray()
     private val dir: File = Files.createTempDirectory("import_probe").toFile()
@@ -106,7 +110,7 @@ class BackupImportTest {
     fun roundTrip_exportThenImport_returnsWhatWentIn() {
         val zip = makePackage()
         val applier = FakeApplier()
-        val summary = runBlocking { BackupImporter(applier).import(zip, "口令1".toCharArray(), BackupCategory.values().toSet()) }
+        val summary = runBlocking { BackupImporter(applier, ::stubText).import(zip, "口令1".toCharArray(), BackupCategory.values().toSet()) }
         assertEquals(BackupCategory.values().toSet(), summary.applied)
         assertEquals(BackupCategory.values().toSet(), applier.landed.toSet())
         assertEquals("2026-10-20T040000Z", summary.createdAt)
@@ -128,7 +132,7 @@ class BackupImportTest {
         val zip = makePackage()
         val applier = FakeApplier()
         val summary = runBlocking {
-            BackupImporter(applier).import(zip, "口令1".toCharArray(), setOf(BackupCategory.CHAT))
+            BackupImporter(applier, ::stubText).import(zip, "口令1".toCharArray(), setOf(BackupCategory.CHAT))
         }
         assertEquals(setOf(BackupCategory.CHAT), summary.applied)
         assertEquals(setOf(BackupCategory.CHAT), applier.received.keys)
@@ -140,7 +144,7 @@ class BackupImportTest {
         val zip = makePackage()
         val applier = FakeApplier()
         try {
-            runBlocking { BackupImporter(applier).import(zip, "错口令".toCharArray(), BackupCategory.values().toSet()) }
+            runBlocking { BackupImporter(applier, ::stubText).import(zip, "错口令".toCharArray(), BackupCategory.values().toSet()) }
             fail("错口令竟然走完导入")
         } catch (expected: Exception) {
             assertTrue("错口令应在校验阶段就挂", applier.received.isEmpty())
@@ -152,10 +156,11 @@ class BackupImportTest {
         val zip = makePackage()
         val applier = FakeApplier().apply { failOn = BackupCategory.CHAT }
         try {
-            runBlocking { BackupImporter(applier).import(zip, "口令1".toCharArray(), BackupCategory.values().toSet()) }
+            runBlocking { BackupImporter(applier, ::stubText).import(zip, "口令1".toCharArray(), BackupCategory.values().toSet()) }
             fail("注入的失败点竟然没抛")
         } catch (expected: BackupImportException) {
-            assertTrue(expected.message!!.contains("回滚"))
+            // 批E：包装文案进资源（backup_import_rolled_back_fmt），断言钉资源 id
+            assertTrue(expected.message!!.contains(R.string.backup_import_rolled_back_fmt.toString()))
             // 回灌顺序 settings→memory→chat；CHAT 抛错前只有前两类落了地，撤销必须逆序各来一次
             assertEquals(listOf(BackupCategory.SETTINGS, BackupCategory.MEMORY), applier.landed)
             assertEquals(listOf(BackupCategory.MEMORY, BackupCategory.SETTINGS), applier.rolledBack)
@@ -189,7 +194,7 @@ class BackupImportTest {
                 }
             }
             try {
-                BackupInspector.inspect(zip, "口令1".toCharArray())
+                BackupInspector.inspect(zip, "口令1".toCharArray(), ::stubText)
                 fail("坏包竟然通过校验: $path schema=$schema registered=$registerInManifest")
             } catch (expected: ManifestRejectException) {
                 assertTrue(expected.message!!.isNotBlank())
@@ -212,11 +217,11 @@ class BackupImportTest {
         FileOutputStream(zip).use { sink ->
             runBlocking { BackupExporter.writeBackup(sink, "口令1".toCharArray(), emptyList(), "2026-10-20T041000Z") }
         }
-        val contents = BackupInspector.inspect(zip, "口令1".toCharArray())
+        val contents = BackupInspector.inspect(zip, "口令1".toCharArray(), ::stubText)
         assertEquals(emptySet<BackupCategory>(), contents.categories)
         val applier = FakeApplier()
         val summary = runBlocking {
-            BackupImporter(applier).import(zip, "口令1".toCharArray(), BackupCategory.values().toSet())
+            BackupImporter(applier, ::stubText).import(zip, "口令1".toCharArray(), BackupCategory.values().toSet())
         }
         assertTrue(summary.applied.isEmpty())
     }
@@ -252,12 +257,13 @@ class BackupImportTest {
             }
         }
         // 校验阶段只比头与 manifest（两者自洽），放行是预期的；闸落在读正文那一步
-        val contents = BackupInspector.inspect(zip, "口令1".toCharArray())
+        val contents = BackupInspector.inspect(zip, "口令1".toCharArray(), ::stubText)
         try {
-            BackupInspector.readText(contents, BackupCategory.CHAT, zip, "口令1".toCharArray())
+            BackupInspector.readText(contents, BackupCategory.CHAT, zip, "口令1".toCharArray(), ::stubText)
             fail("65 MiB 的正文竟然被整读进内存")
         } catch (expected: ManifestRejectException) {
-            assertTrue("说法要讲清这是内存闸：${expected.message}", expected.message!!.contains("文本条目"))
+            // 批E：内存闸文案进资源（backup_inspect_oversize_fmt），断言钉资源 id
+            assertTrue("说法要讲清这是内存闸：${expected.message}", expected.message!!.contains(R.string.backup_inspect_oversize_fmt.toString()))
         }
     }
 
@@ -288,7 +294,7 @@ class BackupImportTest {
                 zipOut.closeEntry()
             }
         }
-        val contents = BackupInspector.inspect(zip, "口令1".toCharArray())
+        val contents = BackupInspector.inspect(zip, "口令1".toCharArray(), ::stubText)
         val out = File(dir, "big_pet_form_out.zip")
         assertTrue(BackupInspector.extractTo(contents, BackupCategory.PET_FORM, zip, "口令1".toCharArray(), out))
         assertEquals("解出的字节数必须整份到位，不是被截断", total, out.length())

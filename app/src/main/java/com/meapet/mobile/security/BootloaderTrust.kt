@@ -2,6 +2,7 @@ package com.meapet.mobile.security
 
 import android.annotation.SuppressLint
 import android.util.Log
+import com.meapet.mobile.R
 
 /** 门控环的三档读数：可信 / 不可信（已解锁或谎报）/ 报不出。 */
 enum class TrustVerdict { TRUSTED, UNTRUSTED, UNREADABLE }
@@ -30,14 +31,19 @@ object BootloaderTrust {
         "ro.boot.vbmeta.device_state" to setOf("locked"),
     )
 
-    /** 纯判档（JVM 单测直打这一格）：[read] 返回 null/空白=这台机器没这个键。 */
-    fun verdict(read: (String) -> String?): TrustReport {
+    /**
+     * 纯判档（JVM 单测直打这一格）：[read] 返回 null/空白=这台机器没这个键。
+     *
+     * @param text 「报不出」档的 detail 文案解析（i18n 批 E）——detail 会经
+     *   DataProtectionSettings 直显给用户；对象不持 Context，由调用方注入。
+     */
+    fun verdict(read: (String) -> String?, text: (res: Int, args: Array<out Any?>) -> String): TrustReport {
         val readings = LOCKED.mapNotNull { (key, allowed) ->
             val value = read(key)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             Triple(key, value, value in allowed)
         }
         if (readings.isEmpty()) {
-            return TrustReport(TrustVerdict.UNREADABLE, "引导状态键一个都读不到（ROM 未提供或应用无权读）")
+            return TrustReport(TrustVerdict.UNREADABLE, text(R.string.boot_trust_unreadable, emptyArray()))
         }
         val detail = readings.joinToString(" ") { (key, value, _) -> "$key=$value" }
         val verdict = if (readings.all { it.third }) TrustVerdict.TRUSTED else TrustVerdict.UNTRUSTED
@@ -46,13 +52,13 @@ object BootloaderTrust {
 
     /** 生产读数：反射 `android.os.SystemProperties`（公开 SDK 不暴露 prop 读；可用性由真机验收实证）。 */
     @SuppressLint("PrivateApi")
-    fun readFromDevice(): TrustReport {
+    fun readFromDevice(text: (res: Int, args: Array<out Any?>) -> String): TrustReport {
         val type = runCatching { Class.forName("android.os.SystemProperties") }.getOrNull()
         val getter = runCatching { type?.getMethod("get", String::class.java) }.getOrNull()
         if (getter == null) {
             Log.w(TAG, "android.os.SystemProperties#get 取不到，门控按报不出处置")
-            return verdict { null }
+            return verdict({ null }, text)
         }
-        return verdict { key -> runCatching { getter.invoke(null, key) as? String }.getOrNull() }
+        return verdict({ key -> runCatching { getter.invoke(null, key) as? String }.getOrNull() }, text)
     }
 }

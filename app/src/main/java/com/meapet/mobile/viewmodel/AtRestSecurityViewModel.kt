@@ -68,7 +68,7 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
     fun refresh() {
         viewModelScope.launch {
             val snapshot = withContext(Dispatchers.IO) {
-                val trust = BootloaderTrust.readFromDevice().also {
+                val trust = BootloaderTrust.readFromDevice(::text).also {
                     Log.i(TAG, "门控读数 ${it.verdict} · ${it.detail}")
                 }
                 val enabled = container.settingsManager.isAtRestEncryptionEnabled()

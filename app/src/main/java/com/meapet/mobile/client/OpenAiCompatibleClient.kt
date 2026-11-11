@@ -1,6 +1,7 @@
 package com.meapet.mobile.client
 
 import android.util.Log
+import com.meapet.mobile.R
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
 
@@ -20,11 +21,14 @@ import com.meapet.mobile.client.model.ApiResponse
  *
  * @param apiKey API 密钥
  * @param baseUrl 完整 API 根地址，例如 `https://api.openai.com/v1`
+ * @param text 用户可见文案解析（i18n 批 E）：HTTP 错误判语按状态码取资源，
+ *   由装配层注入（AppContainer/ViewModel 走 getString，单测给桩）
  * @param engine HTTP 引擎，单元测试可注入 Fake 实现
  */
 class OpenAiCompatibleClient(
     private val apiKey: String,
     baseUrl: String,
+    private val text: (res: Int, args: Array<out Any?>) -> String,
     private val engine: HttpClientEngine = KtorHttpClientEngine()
 ) {
 
@@ -131,14 +135,14 @@ class OpenAiCompatibleClient(
             // 原始响应体只进日志：排查时必须有它（此前既不进 UI 也不进日志，
             // 用户只看到「请求过于频繁」而无从判断真因），但可能含冗长的网关堆栈
             Log.w(TAG, "HTTP ${response.statusCode} on ${request.url}: $body")
-            // 面向用户的友好文案 + 网关给出的具体原因
+            // 面向用户的友好文案（状态码判语 + 网关给出的具体原因）
+            val code = response.statusCode
+            val base = text(ApiException.baseMessageRes(code), ApiException.baseMessageArgs(code))
+            val shown = ApiException.detailShown(ApiResponse.errorMessage(body))
             throw ApiException(
-                statusCode = response.statusCode,
+                statusCode = code,
                 responseBody = body,
-                message = ApiException.friendlyMessage(
-                    response.statusCode,
-                    ApiResponse.errorMessage(body)
-                )
+                message = if (shown == null) base else text(R.string.api_error_detail_fmt, arrayOf(base, shown))
             )
         }
         return response

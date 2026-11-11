@@ -1,5 +1,6 @@
 package com.meapet.mobile.security
 
+import com.meapet.mobile.R
 import java.io.File
 
 /** API Key 一路的迁移接缝（生产实现=SettingsManager，测试注入内存假档）。 */
@@ -35,6 +36,8 @@ class AtRestMigrator(
     private val memoryFile: File,
     private val apiKeySettings: ApiKeySettings,
     private val crypto: AtRestCrypto,
+    /** 拒绝理由的文案解析（i18n 批 E）：MigrationRejectedException 的 message 直显给用户。 */
+    private val text: (res: Int, args: Array<out Any?>) -> String,
 ) {
 
     companion object {
@@ -63,7 +66,7 @@ class AtRestMigrator(
         var discarded = 0
         listOf(chatFile, memoryFile).forEach { file ->
             if (file.isFile && CipherFileFormat.isEncryptedFile(file)) {
-                if (file.delete()) discarded++ else throw MigrationRejectedException("${file.name} 删不动，旧数据仍在盘上")
+                if (file.delete()) discarded++ else throw MigrationRejectedException(text(R.string.migrator_delete_failed_fmt, arrayOf(file.name)))
             }
         }
         if (ValueCipher.isEncoded(apiKeySettings.peekRawStored())) {
@@ -103,7 +106,7 @@ class AtRestMigrator(
     private suspend fun run(direction: MigrationDirection, onStep: (String) -> Unit): Int {
         val progress = readProgress()
         if (progress != null && progress.direction != direction) {
-            throw MigrationRejectedException("存在未完成的反向转换（${progress.direction}），先按原方向续传")
+            throw MigrationRejectedException(text(R.string.migrator_reverse_in_progress_fmt, arrayOf(progress.direction)))
         }
         // 同方向重跑是幂等的（逐文件各归一态），所以"开关已经是这个态"不是拒绝理由——
         // 不一致收敛（UI 的"再应用一次"）走的就是这条路。只有"关着且盘上没有密文"才是空操作。
@@ -117,14 +120,14 @@ class AtRestMigrator(
         if (direction == MigrationDirection.ENABLE) {
             val provider = crypto.provider()
             if (!provider.keyExists() && anythingCipherish()) {
-                throw MigrationRejectedException(
-                    "密钥不在场但盘上已有密文；生成新钥会把旧数据变成解不开的孤儿，先走「重置加密（旧数据作废）」"
-                )
+                throw MigrationRejectedException(text(R.string.migrator_key_missing_cipher_present, emptyArray()))
             }
             try {
                 provider.ensureKey()
             } catch (e: Exception) {
-                throw MigrationRejectedException("Keystore 密钥生成失败：${e.message ?: e.javaClass.simpleName}")
+                throw MigrationRejectedException(
+                    text(R.string.migrator_keystore_generate_failed_fmt, arrayOf(e.message ?: e.javaClass.simpleName))
+                )
             }
         }
         var done = progress?.doneSteps ?: emptySet()
@@ -170,18 +173,18 @@ class AtRestMigrator(
         val encrypted = CipherFileFormat.isEncryptedFile(target)
         if (toCipher && !encrypted) {
             val reason = crypto.tryWrite(target, tmpName, target.readBytes())
-            if (reason != null) throw MigrationRejectedException("${target.name} 加密失败: $reason")
+            if (reason != null) throw MigrationRejectedException(text(R.string.migrator_encrypt_failed_fmt, arrayOf(target.name, reason)))
         } else if (!toCipher && encrypted) {
             val plain = try {
                 crypto.readPlain(target)
             } catch (e: KeyUnavailableException) {
-                throw MigrationRejectedException("${target.name} 无法解密（密钥档），还原中止: ${e.message}")
+                throw MigrationRejectedException(text(R.string.migrator_decrypt_aborted_fmt, arrayOf(target.name, e.message ?: "")))
             }
             val tmp = File(target.parentFile, tmpName)
             tmp.writeBytes(plain)
             if (!tmp.renameTo(target)) {
                 target.delete()
-                if (!tmp.renameTo(target)) throw MigrationRejectedException("${target.name} 原子替换失败")
+                if (!tmp.renameTo(target)) throw MigrationRejectedException(text(R.string.migrator_swap_failed_fmt, arrayOf(target.name)))
             }
         }
     }
@@ -203,7 +206,7 @@ class AtRestMigrator(
     /** 标记目录在真机上是"首次转换时才存在"的（cacheDir 下我们自己的子目录），所以这里必须自己造。 */
     private fun writeProgress(direction: MigrationDirection, done: Set<String>) {
         if (!dir.isDirectory && !dir.mkdirs()) {
-            throw MigrationRejectedException("进度标记目录建不出来（${dir.path}），转换不启动")
+            throw MigrationRejectedException(text(R.string.migrator_progress_dir_failed_fmt, arrayOf(dir.path)))
         }
         val body = """{"direction":"$direction","done":[${done.joinToString(",") { "\"$it\"" }}]}"""
         progressFile().writeText(body)

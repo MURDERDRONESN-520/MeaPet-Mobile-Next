@@ -1,12 +1,15 @@
 package com.meapet.mobile.security
 
+import com.meapet.mobile.R
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -26,8 +29,24 @@ private class FakeApiKeySettings : ApiKeySettings {
  */
 class AtRestMigratorTest {
 
+    /** 文案桩（i18n 批E）：迁移异常文案走注入 resolver，断言钉「«R<id>»:args」形。 */
+    private fun stubText(res: Int, vararg args: Any?): String = "«R$res»:" + args.joinToString(":")
+
     @get:Rule
     val tmp = TemporaryFolder()
+
+    /** 密文档文案桩（i18n 批E）：两个对象单例的 resolve 由 AppContainer 注入，测试里自装自拆。 */
+    @Before
+    fun setUp() {
+        CipherFileFormat.resolve = { res, args -> "«R$res»:" + args.joinToString(":") }
+        ValueCipher.resolve = { res, args -> "«R$res»:" + args.joinToString(":") }
+    }
+
+    @After
+    fun tearDown() {
+        CipherFileFormat.resolve = null
+        ValueCipher.resolve = null
+    }
 
     @Test
     fun enable_encryptsAllThreePaths_andFlipsToggleLast() = runTest {
@@ -37,7 +56,7 @@ class AtRestMigratorTest {
         val chat = File(dir, "chat.json").apply { writeText("[{\"a\":1}]") }
         val memory = File(dir, "mem.json").apply { writeText("[]") }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(File(dir, "cache").apply { mkdirs() }, chat, memory, settings, crypto)
+        val migrator = AtRestMigrator(File(dir, "cache").apply { mkdirs() }, chat, memory, settings, crypto, ::stubText)
 
         assertEquals(3, migrator.enable())
         assertTrue("聊天必须落密文", CipherFileFormat.isEncryptedFile(chat))
@@ -61,7 +80,7 @@ class AtRestMigratorTest {
         val chat = File(dir, "chat.json").apply { writeText("[{\"a\":1}]") }
         val memory = File(dir, "mem.json").apply { writeText("[]") }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(File(dir, "cache/security"), chat, memory, settings, crypto)
+        val migrator = AtRestMigrator(File(dir, "cache/security"), chat, memory, settings, crypto, ::stubText)
 
         var seenMidRun: MigrationProgress? = null
         assertEquals(3, migrator.enable { seenMidRun = seenMidRun ?: migrator.pendingProgress() })
@@ -82,7 +101,7 @@ class AtRestMigratorTest {
         val chat = File(dir, "chat.json").apply { writeText("[{\"a\":1}]") }
         val memory = File(dir, "mem.json").apply { writeText("[]") }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(File(dir, "cache/security"), chat, memory, settings, crypto)
+        val migrator = AtRestMigrator(File(dir, "cache/security"), chat, memory, settings, crypto, ::stubText)
 
         assertFalse("前提：初装时没有钥", provider.keyExists())
         assertEquals(3, migrator.enable())
@@ -102,12 +121,13 @@ class AtRestMigratorTest {
         val memory = File(dir, "mem.json").apply { writeText("[]") }
         val cache = File(dir, "cache")
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        AtRestMigrator(cache, chat, memory, settings, crypto).enable()
+        AtRestMigrator(cache, chat, memory, settings, crypto, ::stubText).enable()
 
         val lostKey = FakeDataKeyProvider().apply { freshInstall() }
         val revived = AtRestMigrator(
             cache, chat, memory, settings,
-            AtRestCrypto.providerBacked({ settings.atRestEnabled }, lostKey)
+            AtRestCrypto.providerBacked({ settings.atRestEnabled }, lostKey),
+            ::stubText
         )
         val error = runCatching { revived.enable() }.exceptionOrNull()
         assertTrue("必须拒绝而不是换钥", error is MigrationRejectedException)
@@ -124,7 +144,7 @@ class AtRestMigratorTest {
         val memory = File(dir, "mem.json")
         val cache = File(dir, "cache").apply { mkdirs() }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(cache, chat, memory, settings, crypto)
+        val migrator = AtRestMigrator(cache, chat, memory, settings, crypto, ::stubText)
         chat.writeText("[{\"a\":1}]")
         memory.writeText("[]")
         migrator.enable()
@@ -148,7 +168,7 @@ class AtRestMigratorTest {
         val memory = File(dir, "mem.json").apply { writeText("[2]") }
         val cache = File(dir, "cache").apply { mkdirs() }
         val crypto = AtRestCrypto.providerBacked({ true }, provider)
-        val migrator = AtRestMigrator(cache, chat, memory, settings, crypto)
+        val migrator = AtRestMigrator(cache, chat, memory, settings, crypto, ::stubText)
 
         // 模拟"设置+记忆已做完、聊天没做就被杀"
         File(cache, "at_rest_migration.json").writeText("""{"direction":"ENABLE","done":["settings","memory"]}""")
@@ -171,7 +191,7 @@ class AtRestMigratorTest {
         val settings = FakeApiKeySettings()
         val cache = File(dir, "cache").apply { mkdirs() }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(cache, File(dir, "chat.json"), File(dir, "mem.json"), settings, crypto)
+        val migrator = AtRestMigrator(cache, File(dir, "chat.json"), File(dir, "mem.json"), settings, crypto, ::stubText)
         File(cache, "at_rest_migration.json").writeText("""{"direction":"ENABLE","done":["settings"]}""")
 
         try {
@@ -192,7 +212,7 @@ class AtRestMigratorTest {
         val memory = File(dir, "mem.json").apply { writeText("[3]") }
         val cache = File(dir, "cache").apply { mkdirs() }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(cache, chat, memory, settings, crypto)
+        val migrator = AtRestMigrator(cache, chat, memory, settings, crypto, ::stubText)
         migrator.enable()
         provider.exists = false // 密钥丢了
 
@@ -200,7 +220,8 @@ class AtRestMigratorTest {
             migrator.disable()
             fail("密钥丢失竟然还原成功")
         } catch (expected: MigrationRejectedException) {
-            assertTrue("理由必须点出密钥档", expected.message!!.contains("密钥"))
+            // 批E：理由文案已资源化（migrator_decrypt_aborted_fmt），钉 id 而不是钉中文词
+            assertTrue("理由必须点出密钥档", expected.message!!.contains(R.string.migrator_decrypt_aborted_fmt.toString()))
         }
         assertTrue("密文必须原样留盘", CipherFileFormat.isEncryptedFile(memory))
         assertNotNull("进度标记要留着，修好原因可续传", migrator.pendingProgress())
@@ -213,7 +234,7 @@ class AtRestMigratorTest {
         val settings = FakeApiKeySettings()
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
         val migrator = AtRestMigrator(
-            File(dir, "cache").apply { mkdirs() }, File(dir, "chat.json"), File(dir, "mem.json"), settings, crypto
+            File(dir, "cache").apply { mkdirs() }, File(dir, "chat.json"), File(dir, "mem.json"), settings, crypto, ::stubText
         )
         assertEquals(0, migrator.disable())
         assertFalse(settings.atRestEnabled)
@@ -228,7 +249,7 @@ class AtRestMigratorTest {
         val chat = File(dir, "chat.json").apply { writeText("[1]") }
         val memory = File(dir, "mem.json").apply { writeText("[2]") }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(File(dir, "cache").apply { mkdirs() }, chat, memory, settings, crypto)
+        val migrator = AtRestMigrator(File(dir, "cache").apply { mkdirs() }, chat, memory, settings, crypto, ::stubText)
         migrator.enable()
 
         chat.writeText("[被另一路写回明文的会话]") // 已知边界：转换间隙的旧语义写入
@@ -247,7 +268,7 @@ class AtRestMigratorTest {
         val settings = FakeApiKeySettings()
         val chat = File(dir, "chat.json").apply { writeText("[1]") }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(File(dir, "cache").apply { mkdirs() }, chat, File(dir, "mem.json"), settings, crypto)
+        val migrator = AtRestMigrator(File(dir, "cache").apply { mkdirs() }, chat, File(dir, "mem.json"), settings, crypto, ::stubText)
         migrator.enable()
         settings.atRestEnabled = false // 开关掉了，密文还在
 
@@ -265,7 +286,7 @@ class AtRestMigratorTest {
         val memory = File(dir, "mem.json").apply { writeText("[2]") }
         val cache = File(dir, "cache").apply { mkdirs() }
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
-        val migrator = AtRestMigrator(cache, chat, memory, settings, crypto)
+        val migrator = AtRestMigrator(cache, chat, memory, settings, crypto, ::stubText)
         migrator.enable()
 
         // 模拟密钥丢失

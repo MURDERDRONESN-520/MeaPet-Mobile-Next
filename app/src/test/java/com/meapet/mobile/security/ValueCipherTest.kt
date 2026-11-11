@@ -1,14 +1,27 @@
 package com.meapet.mobile.security
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Test
 
 /** API Key 值级密文（k1: 自描述）的编解码与分流。 */
 class ValueCipherTest {
+
+    /** 文案桩（i18n 批E）：对象单例的 resolve 由 AppContainer 注入，测试里自装自拆。 */
+    @Before
+    fun setUp() {
+        ValueCipher.resolve = { res, args -> "«R$res»:" + args.joinToString(":") }
+    }
+
+    @After
+    fun tearDown() {
+        ValueCipher.resolve = null
+    }
 
     @Test
     fun roundtrip_andPlaintextPassesThroughBothWays() {

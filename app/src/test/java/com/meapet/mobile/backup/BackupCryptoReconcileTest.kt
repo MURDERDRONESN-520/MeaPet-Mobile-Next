@@ -2,6 +2,7 @@ package com.meapet.mobile.backup
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.meapet.mobile.R
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ConversationStore
@@ -13,11 +14,13 @@ import com.meapet.mobile.security.FakeDataKeyProvider
 import com.meapet.mobile.security.KeyUnavailableException
 import com.meapet.mobile.security.fakeCrypto
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -31,6 +34,17 @@ class BackupCryptoReconcileTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    /** 文案桩（i18n 批E）：对象单例的 resolve 由 AppContainer 注入，测试里自装自拆。 */
+    @Before
+    fun setUp() {
+        CipherFileFormat.resolve = { res, args -> "«R$res»:" + args.joinToString(":") }
+    }
+
+    @After
+    fun tearDown() {
+        CipherFileFormat.resolve = null
+    }
 
     private val chatText = """[{"role":"user","content":"加密机里的一条"}]"""
     private val memoryText = """[{"id":"m1","type":"FACTUAL","content":"加密机里的一条记忆"}]"""
@@ -96,7 +110,11 @@ class BackupCryptoReconcileTest {
             BackupCollector.collect(setOf(BackupCategory.CHAT), sources(chat, null, fakeCrypto(provider) { true }))
             fail("密钥丢失竟然出了条目")
         } catch (expected: KeyUnavailableException) {
-            assertTrue("理由必须说清解不开", expected.message!!.isNotBlank())
+            // 批E：密钥丢失文案已资源化（「«R<id>»:<文件长>」）；上一测的无接线卫兵仍是 BackupCollector 原文，不动
+            assertTrue(
+                "expected=${expected.message}",
+                expected.message!!.contains(R.string.cipher_key_absent_fmt.toString())
+            )
         }
     }
 

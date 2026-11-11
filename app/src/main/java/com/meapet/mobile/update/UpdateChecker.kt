@@ -1,6 +1,7 @@
 package com.meapet.mobile.update
 
 import android.util.Log
+import com.meapet.mobile.R
 import com.meapet.mobile.client.HttpClientEngine
 import com.meapet.mobile.core.runCatchingLog
 import kotlinx.coroutines.CancellationException
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 class UpdateChecker(
     private val currentVersionProvider: () -> String,
+    private val text: (res: Int, args: Array<out Any?>) -> String,
     private val engine: HttpClientEngine = KtorHttpClientEngine(),
 ) {
 
@@ -45,17 +47,17 @@ class UpdateChecker(
                 )
             )
             if (response.statusCode == 404) {
-                return UpdateCheckResult.Failed("尚未发布正式版本")
+                return UpdateCheckResult.Failed(text(R.string.update_no_releases_yet, emptyArray()))
             }
             if (response.statusCode !in 200..299) {
-                return UpdateCheckResult.Failed("检测失败（HTTP ${response.statusCode}）")
+                return UpdateCheckResult.Failed(text(R.string.update_check_http_failed_fmt, arrayOf(response.statusCode)))
             }
             val parsed = runCatchingLog(TAG) { readReleases(response.bodyAsText(), releasesUrl) }
-                ?: return UpdateCheckResult.Failed("解析版本信息失败")
+                ?: return UpdateCheckResult.Failed(text(R.string.update_parse_failed, emptyArray()))
             if (parsed.isEmpty()) {
                 // 空清单与解不出来是两回事：Gitee 上仓库建好但还没发版时返回 200 + []（实测）。
                 // 报「解析失败」会让人以为地址填错了，而实际只是还没发版。
-                return UpdateCheckResult.Failed("尚未发布正式版本")
+                return UpdateCheckResult.Failed(text(R.string.update_no_releases_yet, emptyArray()))
             }
             val release = parsed.maxWith { a, b -> compareVersions(a.versionName, b.versionName) }
             if (isNewer(release.versionName, current)) {
@@ -67,7 +69,7 @@ class UpdateChecker(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "update check failed: ${e.message}")
-            UpdateCheckResult.Failed(e.message ?: "网络异常，检测失败")
+            UpdateCheckResult.Failed(e.message ?: text(R.string.update_network_failed, emptyArray()))
         }
     }
 

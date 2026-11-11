@@ -1247,7 +1247,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         if (_state.value.visionProbeRunning) return
         viewModelScope.launch {
             _state.update { it.copy(visionProbeRunning = true, visionProbeMessage = null) }
-            val outcome = VisionProbe.probe(container.apiClient, settingsManager.getModel())
+            val outcome = VisionProbe.probe(container.apiClient, settingsManager.getModel(), ::text)
             val message = when (outcome) {
                 is VisionProbeOutcome.Supported -> {
                     settingsManager.setScreenVisionChatModel(true)
@@ -1375,7 +1375,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             container.reloadClient()
 
             val result = withContext(Dispatchers.IO) {
-                val client = OpenAiCompatibleClient(apiKey = apiKey, baseUrl = apiUrl)
+                val client = OpenAiCompatibleClient(apiKey = apiKey, baseUrl = apiUrl, text = ::text)
                 try {
                     Result.success(ApiResponse.modelIds(client.listModels()))
                 } catch (e: CancellationException) {

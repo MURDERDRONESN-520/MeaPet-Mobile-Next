@@ -1,5 +1,6 @@
 package com.meapet.mobile.security
 
+import com.meapet.mobile.R
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
@@ -15,6 +16,16 @@ import javax.crypto.Cipher
  * 与 MAGIC 不可能撞车，所以嗅探不需要任何旁路标记。
  */
 object CipherFileFormat {
+
+    /**
+     * 对象单例不持 Context，文案解析由 AppContainer init 注入（i18n L3 批 E，同 PetFormLoadFailure）。
+     * 解密链在接线前不可达；未注入即抛说明接线缺失，不静默回退中文。
+     */
+    @Volatile
+    var resolve: ((res: Int, args: Array<out Any?>) -> String)? = null
+
+    private fun text(res: Int, vararg args: Any?): String =
+        resolve?.invoke(res, args) ?: error("CipherFileFormat.resolve not injected")
 
     const val MAGIC: String = "MPETENC1"
     private val MAGIC_BYTES = MAGIC.encodeToByteArray()
@@ -54,7 +65,7 @@ object CipherFileFormat {
     }
 
     fun decode(data: ByteArray, provider: DataKeyProvider): ByteArray {
-        if (!isEncrypted(data)) throw CorruptCiphertextException("密文头缺失（非 $MAGIC 格式）")
+        if (!isEncrypted(data)) throw CorruptCiphertextException(text(R.string.cipher_header_missing_fmt, MAGIC))
         return decryptBody(data, HEADER_BYTES, data.size.toLong(), provider)
     }
 
@@ -65,7 +76,7 @@ object CipherFileFormat {
     /** 解整个文件到内存字节（导出解密与损坏分流用）。 */
     fun decodeFile(file: File, provider: DataKeyProvider): ByteArray {
         val length = file.length()
-        if (length < HEADER_BYTES) throw CorruptCiphertextException("密文文件过短: $length 字节")
+        if (length < HEADER_BYTES) throw CorruptCiphertextException(text(R.string.cipher_file_too_short_fmt, length))
         return decryptBody(file.readBytes(), HEADER_BYTES, length, provider)
     }
 
@@ -104,13 +115,13 @@ object CipherFileFormat {
         var pos = from
         val out = ByteArrayOutputStream()
         while (pos < bytes.size) {
-            if (bytes.size - pos < 4) throw CorruptCiphertextException("块长度字段被截断")
+            if (bytes.size - pos < 4) throw CorruptCiphertextException(text(R.string.cipher_chunk_length_truncated))
             val total = (bytes[pos].toInt() and 0xFF shl 24) or
                 (bytes[pos + 1].toInt() and 0xFF shl 16) or
                 (bytes[pos + 2].toInt() and 0xFF shl 8) or
                 (bytes[pos + 3].toInt() and 0xFF)
             if (total < MIN_CHUNK || total > bytes.size - pos - 4) {
-                throw CorruptCiphertextException("块长度 $total 越界（剩余 ${bytes.size - pos - 4}）")
+                throw CorruptCiphertextException(text(R.string.cipher_chunk_length_out_of_range_fmt, total, bytes.size - pos - 4))
             }
             val iv = bytes.copyOfRange(pos + 4, pos + 4 + AesGcmEngine.IV_BYTES)
             val chunk = bytes.copyOfRange(pos + 4 + AesGcmEngine.IV_BYTES, pos + 4 + total)
@@ -118,11 +129,11 @@ object CipherFileFormat {
             val plain = try {
                 provider.decryptCipher(iv).doFinal(chunk)
             } catch (badTag: AEADBadTagException) {
-                throw KeyUnavailableException("密文校验失败（密钥已丢失或被更换，数据仍在盘上，$fileLength 字节）", badTag)
+                throw KeyUnavailableException(text(R.string.cipher_tag_mismatch_fmt, fileLength), badTag)
             } catch (still: Exception) {
                 // 密钥本来就不在场（取钥即败）归密钥档；否则按文件损坏档
                 if (!provider.keyExists()) {
-                    throw KeyUnavailableException("Keystore 密钥不在场，$fileLength 字节密文无法解开", still)
+                    throw KeyUnavailableException(text(R.string.cipher_key_absent_fmt, fileLength), still)
                 }
                 throw classify(still, fileLength)
             }
@@ -134,8 +145,8 @@ object CipherFileFormat {
     /** 取钥/解码的其余异常分流：BadPadding 归密钥档，其余归文件损坏档。 */
     private fun classify(failure: Throwable, fileLength: Long): Exception = when {
         failure is BadPaddingException ->
-            KeyUnavailableException("密文填充校验失败（密钥档），数据仍在盘上，$fileLength 字节", failure)
+            KeyUnavailableException(text(R.string.cipher_padding_failed_fmt, fileLength), failure)
         failure is CorruptCiphertextException -> failure
-        else -> CorruptCiphertextException("密文解密异常: ${failure.javaClass.simpleName}", failure)
+        else -> CorruptCiphertextException(text(R.string.cipher_decrypt_unexpected_fmt, failure.javaClass.simpleName), failure)
     }
 }

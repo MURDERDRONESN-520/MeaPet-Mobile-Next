@@ -854,4 +854,99 @@
     <string name="settings_models_empty">The endpoint returned no models</string>
     <string name="settings_models_fetch_failed">Failed to fetch the model list</string>
     <string name="common_clause_separator">"; "</string>
+
+    <!-- Batch E: API error verdicts (client layer emits res-ids; callers assemble the message) -->
+    <string name="api_error_401">API key is invalid or missing. Please set a correct API key in Settings</string>
+    <string name="api_error_402">API balance is insufficient. Please top up and try again</string>
+    <string name="api_error_403">The API key has no access permission. Please check the key\'s permissions</string>
+    <string name="api_error_404">The endpoint does not exist. Please check the API URL</string>
+    <string name="api_error_429">Too many requests. Please try again later</string>
+    <string name="api_error_generic">API request failed (HTTP %1$d)</string>
+    <string name="api_error_detail_fmt">%1$s\n(Server response: %2$s)</string>
+
+    <!-- Batch E: update check -->
+    <string name="update_no_releases_yet">No stable release published yet</string>
+    <string name="update_check_http_failed_fmt">Check failed (HTTP %1$d)</string>
+    <string name="update_parse_failed">Failed to parse the version info</string>
+    <string name="update_network_failed">Network error; update check failed</string>
+
+    <!-- Batch E: vision capability probe -->
+    <string name="vision_probe_auth_or_url">Authentication or URL is wrong</string>
+    <string name="vision_probe_http_fmt">HTTP %1$d</string>
+    <string name="vision_probe_network">Network error</string>
+
+    <!-- Batch E: bootloader lock probe -->
+    <string name="boot_trust_unreadable">None of the boot state props are readable (not provided by the ROM, or the app lacks permission)</string>
+
+    <!-- Batch E: encryption migration orchestration -->
+    <string name="migrator_delete_failed_fmt">Could not delete %1$s; the old data is still on disk</string>
+    <string name="migrator_reverse_in_progress_fmt">An unfinished conversion in the opposite direction (%1$s) exists; resume in the original direction first</string>
+    <string name="migrator_key_missing_cipher_present">The key is missing while ciphertext exists on disk; generating a new key would orphan the old data. Run \"Reset encryption (discard old data)\" first</string>
+    <string name="migrator_keystore_generate_failed_fmt">Failed to generate the Keystore key: %1$s</string>
+    <string name="migrator_encrypt_failed_fmt">Failed to encrypt %1$s: %2$s</string>
+    <string name="migrator_decrypt_aborted_fmt">Cannot decrypt %1$s (key issue); restore aborted: %2$s</string>
+    <string name="migrator_swap_failed_fmt">Atomic replacement failed for %1$s</string>
+    <string name="migrator_progress_dir_failed_fmt">Cannot create the progress-marker directory (%1$s); conversion will not start</string>
+
+    <!-- Batch E: file-level ciphertext format -->
+    <string name="cipher_header_missing_fmt">Missing ciphertext header (not a %1$s file)</string>
+    <string name="cipher_file_too_short_fmt">Ciphertext file is too short: %1$d bytes</string>
+    <string name="cipher_chunk_length_truncated">The chunk length field is truncated</string>
+    <string name="cipher_chunk_length_out_of_range_fmt">Chunk length %1$d is out of range (%2$d bytes remaining)</string>
+    <string name="cipher_tag_mismatch_fmt">Ciphertext verification failed (the key is lost or was replaced; the data is still on disk, %1$d bytes)</string>
+    <string name="cipher_key_absent_fmt">The Keystore key is absent; %1$d bytes of ciphertext cannot be decrypted</string>
+    <string name="cipher_padding_failed_fmt">Ciphertext padding verification failed (key issue); the data is still on disk, %1$d bytes</string>
+    <string name="cipher_decrypt_unexpected_fmt">Unexpected error while decrypting: %1$s</string>
+
+    <!-- Batch E: value-level ciphertext (API key path) -->
+    <string name="value_cipher_base64_invalid">Cannot base64-decode the encrypted value</string>
+    <string name="value_cipher_too_short_fmt">Encrypted value is too short: %1$d bytes</string>
+    <string name="value_cipher_tag_mismatch">API key ciphertext verification failed (the key is lost or was replaced)</string>
+    <string name="value_cipher_key_absent">The Keystore key is absent; the API key cannot be decrypted</string>
+    <string name="value_cipher_decrypt_unexpected_fmt">Unexpected error while decrypting the value: %1$s</string>
+
+    <!-- Batch E: backup package inspection and import -->
+    <string name="backup_inspect_missing_manifest">manifest.json is missing</string>
+    <string name="backup_inspect_unknown_path_fmt">Unknown path in the package: %1$s</string>
+    <string name="backup_inspect_unregistered_fmt">The entry is not registered in the manifest: %1$s</string>
+    <string name="backup_inspect_schema_unsupported_fmt">Entry %1$s: schema %2$s is not supported (supported values: %3$s)</string>
+    <string name="backup_inspect_duplicate_entry_fmt">Duplicate entry for the same category: %1$s</string>
+    <string name="backup_inspect_size_mismatch_fmt">Entry %1$s byte count mismatch: manifest=%2$d, actual=%3$d</string>
+    <string name="backup_inspect_oversize_fmt">A text entry exceeds %1$d MiB after decompression; refusing to read it fully into memory</string>
+    <string name="backup_format_manifest_unparsable_fmt">manifest.json cannot be parsed: %1$s</string>
+    <string name="backup_format_unsupported_fmt">Unsupported format: %1$d (zero migration; reject outright)</string>
+    <string name="backup_import_rolled_back_fmt">Import failed; attempted to roll back %1$d categories</string>
+    <string name="backup_open_input_failed">Cannot open the selected file</string>
+    <string name="backup_open_output_failed">Cannot write to the selected location</string>
+
+    <!-- Batch E: TTS model download/import (Error state and failure chain) -->
+    <string name="tts_model_no_url">The model download URL is not configured</string>
+    <string name="tts_model_download_incomplete">Download finished but the files are incomplete</string>
+    <string name="tts_model_download_failed">Download failed</string>
+    <string name="tts_model_import_failed">Import failed</string>
+    <string name="tts_model_http_failed_fmt">HTTP %1$d: %2$s</string>
+    <string name="tts_model_size_mismatch_fmt">File size mismatch: %1$s expected %2$d, got %3$d</string>
+    <string name="tts_model_write_failed_fmt">Failed to write to disk: %1$s</string>
+    <string name="tts_model_file_too_large_fmt">File is too large: %1$s</string>
+    <string name="tts_model_zip_missing_fmt">The resource pack is missing models: %1$s</string>
+    <string name="tts_model_zip_incomplete">Import failed: files are incomplete</string>
+
+    <!-- Batch E: slash command help texts (command names themselves stay as-is) -->
+    <string name="slash_desc_compact">Compress older conversation into a recap summary</string>
+    <string name="slash_desc_clear">Clear the current conversation</string>
+    <string name="slash_desc_memory">View Mea\'s memories</string>
+    <string name="slash_desc_retry">Resend the last question</string>
+    <string name="slash_desc_rewind">Rewind from here</string>
+    <string name="slash_desc_export">Export the conversation as JSON (SAF)</string>
+    <string name="slash_desc_context">Show current context usage</string>
+    <string name="slash_desc_gomoku">Start a Gomoku game</string>
+    <string name="slash_desc_xiangqi">Start a Xiangqi game</string>
+    <string name="slash_desc_ludo">Start a Ludo game</string>
+    <string name="slash_desc_go">Start a Go game (9×9)</string>
+    <string name="slash_desc_chess">Start a Chess game</string>
+    <string name="slash_hint_rewind">(count)</string>
+
+    <!-- Batch E: log export share dialog -->
+    <string name="log_export_share_subject">MeaPet log %1$s</string>
+    <string name="log_export_share_title">Share logs with the developer</string>
 </resources>

@@ -1,10 +1,13 @@
 package com.meapet.mobile.security
 
+import com.meapet.mobile.R
 import java.io.File
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -14,6 +17,17 @@ import org.junit.Test
  * 所以编解码、长度字段、分流判据这些**真逻辑**全部在测试里走真码。
  */
 class CipherFileFormatTest {
+
+    /** 文案桩（i18n 批E）：对象单例的 resolve 由 AppContainer 注入，测试里自装自拆。 */
+    @Before
+    fun setUp() {
+        CipherFileFormat.resolve = { res, args -> "«R$res»:" + args.joinToString(":") }
+    }
+
+    @After
+    fun tearDown() {
+        CipherFileFormat.resolve = null
+    }
 
     @Test
     fun roundtrip_emptyPlain_singleChunk() {
@@ -95,7 +109,9 @@ class CipherFileFormatTest {
             CipherFileFormat.decode(good.copyOfRange(0, good.size - 3), provider)
             fail("截断竟然解开了")
         } catch (expected: CorruptCiphertextException) {
-            assertTrue(expected.message!!.isNotBlank())
+            // 批E：文案走注入 resolver，钉「«R<id>»:…」形。截尾 3 字节落在正文本上，
+            // 长度字段仍完整——「宣称长于剩余」走的还是越界分支（与下例同键），实测钉形。
+            assertTrue("expected=${expected.message}", expected.message!!.startsWith("«R${R.string.cipher_chunk_length_out_of_range_fmt}»:"))
         }
         // MAGIC 在、长度字段宣称超出剩余字节
         val lying = (CipherFileFormat.MAGIC + "!!!!").encodeToByteArray() + byteArrayOf(0x7F, 0, 0, 0)
@@ -103,7 +119,7 @@ class CipherFileFormatTest {
             CipherFileFormat.decode(lying, provider)
             fail("长度字段越界竟然解开了")
         } catch (expected: CorruptCiphertextException) {
-            assertTrue(expected.message!!.isNotBlank())
+            assertTrue("expected=${expected.message}", expected.message!!.startsWith("«R${R.string.cipher_chunk_length_out_of_range_fmt}»:"))
         }
     }
 

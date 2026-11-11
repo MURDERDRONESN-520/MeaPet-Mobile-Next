@@ -3,6 +3,7 @@ package com.meapet.mobile.backup
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.meapet.mobile.R
 import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
@@ -13,7 +14,7 @@ import java.time.format.DateTimeFormatter
  *
  * 口令不在这里出现——它由 UI 收集、按次传给 exporter/importer，本层只管字节搬运。
  */
-class BackupService(context: Context) {
+class BackupService(private val context: Context) {
 
     private val resolver = context.contentResolver
 
@@ -39,7 +40,8 @@ class BackupService(context: Context) {
     fun stageForRead(uri: Uri): File {
         val target = File(stagingDir, "in_${System.currentTimeMillis()}.zip")
         resolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "无法打开所选文件" }
+            // IllegalArgumentException 类型保持不变：BackupViewModel 靠它识别「打开输入流失败」的前缀分类
+            input ?: throw IllegalArgumentException(context.getString(R.string.backup_open_input_failed))
             target.outputStream().use { input.copyTo(it) }
         }
         return target
@@ -47,7 +49,7 @@ class BackupService(context: Context) {
 
     /** 打开 SAF「创建文档」给出的目标流（导出写这里，明文不落盘）。 */
     fun openWriteSink(uri: Uri) = resolver.openOutputStream(uri)
-        ?: throw ManifestRejectException("无法写入所选位置")
+        ?: throw ManifestRejectException(context.getString(R.string.backup_open_output_failed))
 
     /**
      * 进页清扫：删掉暂存目录里剩下的东西。

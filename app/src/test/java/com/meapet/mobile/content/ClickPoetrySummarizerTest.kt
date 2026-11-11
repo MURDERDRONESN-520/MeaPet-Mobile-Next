@@ -53,7 +53,7 @@ class ClickPoetrySummarizerTest {
         timeoutMillis: Long = 15_000
     ): Pair<ClickPoetrySummarizer, FakeHttpClientEngine> {
         val engine = FakeHttpClientEngine(handler)
-        val client = OpenAiCompatibleClient(apiKey = "k", baseUrl = "https://example.com/v1", engine = engine)
+        val client = OpenAiCompatibleClient(apiKey = "k", baseUrl = "https://example.com/v1", text = ::stubText, engine = engine)
         val summarizer = ClickPoetrySummarizer(
             clientProvider = { client },
             modelProvider = { model },
@@ -141,7 +141,8 @@ class ClickPoetrySummarizerTest {
         })
         val outcome = summarizer.summarize("素材")
         assertFalse(outcome.ok)
-        assertTrue(outcome.failureReason!!.contains("API Key 无效或未填写"))
+        // 批E：判语文案进资源（api_error_401），message 首行是 resolver 解的整串，钉 id
+        assertTrue(outcome.failureReason!!.contains(R.string.api_error_401.toString()))
     }
 
     @Test

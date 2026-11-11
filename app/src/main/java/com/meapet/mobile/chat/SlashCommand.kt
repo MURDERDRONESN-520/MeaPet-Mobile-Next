@@ -1,5 +1,8 @@
 package com.meapet.mobile.chat
 
+import androidx.annotation.StringRes
+import com.meapet.mobile.R
+
 /**
  * 聊天输入框里的斜杠命令表 + 判定。
  *
@@ -15,15 +18,18 @@ package com.meapet.mobile.chat
  * 也不静默吞掉——静默吞掉会让人以为应用坏了（isKnownCommand 原判）。
  *
  * 命令不是话：命令提交不发进模型、不入历史，只清掉输入框并执行。
+ *
+ * 命令名（含 /五子棋 这类中文别名）不迁（同 /compact 口径）；**帮助文案**在
+ * 批 E 资源化——[Entry] 只带资源 id，由弹层（唯一消费者）在展示时解析。
  */
 object SlashCommand {
 
     /** 预览弹层用的一条命令条目（形状对齐 dsh-tui 的 SlashCommand）。 */
     data class Entry(
         val name: String,
-        val description: String,
+        @StringRes val descriptionRes: Int,
         /** 补全回填后提示的参数槽（如「(条数)」）；无参数命令给 null。 */
-        val argumentHint: String? = null
+        @StringRes val argumentHintRes: Int? = null
     )
 
     /** 压缩当前对话上下文。 */
@@ -58,18 +64,18 @@ object SlashCommand {
 
     /** 预览列表：全部已知命令，按列出顺序展示。 */
     val ENTRIES = listOf(
-        Entry(COMPACT, "把旧对话压成前情摘要"),
-        Entry(CLEAR, "清空当前对话"),
-        Entry(MEMORY, "查看 Mea 的记忆"),
-        Entry(RETRY, "重发上一条提问"),
-        Entry(REWIND, "从此处往前撤回", "(条数)"),
-        Entry(EXPORT, "导出对话原文（SAF）"),
-        Entry(CONTEXT, "看当前上下文用量"),
-        Entry(GOMOKU, "开一局五子棋"),
-        Entry(XIANGQI, "开一局象棋"),
-        Entry(LUDO, "开一局飞行棋"),
-        Entry(GO, "开一局围棋（9路）"),
-        Entry(CHESS, "开一局国际象棋"),
+        Entry(COMPACT, R.string.slash_desc_compact),
+        Entry(CLEAR, R.string.slash_desc_clear),
+        Entry(MEMORY, R.string.slash_desc_memory),
+        Entry(RETRY, R.string.slash_desc_retry),
+        Entry(REWIND, R.string.slash_desc_rewind, R.string.slash_hint_rewind),
+        Entry(EXPORT, R.string.slash_desc_export),
+        Entry(CONTEXT, R.string.slash_desc_context),
+        Entry(GOMOKU, R.string.slash_desc_gomoku),
+        Entry(XIANGQI, R.string.slash_desc_xiangqi),
+        Entry(LUDO, R.string.slash_desc_ludo),
+        Entry(GO, R.string.slash_desc_go),
+        Entry(CHESS, R.string.slash_desc_chess),
     )
 
     /**

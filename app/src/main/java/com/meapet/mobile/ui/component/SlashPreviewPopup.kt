@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.meapet.mobile.R
 import com.meapet.mobile.chat.SlashCommand
 
 /**
@@ -47,6 +49,7 @@ fun SlashPreviewPopup(
 ) {
     val candidates = SlashCommand.previewEntries(input)
     if (candidates.isEmpty()) return
+    val context = LocalContext.current
 
     Box(
         modifier = modifier
@@ -79,11 +82,12 @@ fun SlashPreviewPopup(
                     )
                     Text(
                         text = buildString {
-                            entry.argumentHint?.let {
-                                append(it)
+                            // Entry 只带资源 id（批 E）：帮助文案在展示时解析，跟着 per-app locale 走
+                            entry.argumentHintRes?.let {
+                                append(context.getString(it))
                                 append(" — ")
                             }
-                            append(entry.description)
+                            append(context.getString(entry.descriptionRes))
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

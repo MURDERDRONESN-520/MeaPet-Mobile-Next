@@ -36,7 +36,7 @@ class ChatServiceVisionTest {
 
     private fun service(cm: ConversationManager, engine: FakeHttpClientEngine, sm: SettingsManager) = ChatService(
         clientProvider = {
-            OpenAiCompatibleClient(apiKey = "sk-test", baseUrl = "https://api.example.com/v1", engine = engine)
+            OpenAiCompatibleClient(apiKey = "sk-test", baseUrl = "https://api.example.com/v1", text = { res, _ -> "«R$res»" }, engine = engine)
         },
         conversationManager = cm,
         memoryManager = null,

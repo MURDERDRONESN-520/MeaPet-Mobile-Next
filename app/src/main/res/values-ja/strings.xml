@@ -854,4 +854,99 @@
     <string name="settings_models_empty">エンドポイントがモデルを 1 つも返しませんでした</string>
     <string name="settings_models_fetch_failed">モデル一覧の取得に失敗しました</string>
     <string name="common_clause_separator">；</string>
+
+    <!-- バッチE：API エラーの判語（client 層はリソース ID を出し、呼び出し側で文を組み立てる） -->
+    <string name="api_error_401">API キーが無効か未入力です。設定で正しい API キーを入力してください</string>
+    <string name="api_error_402">API の残高が不足しています。チャージしてからお試しください</string>
+    <string name="api_error_403">API キーにアクセス権がありません。キーの権限を確認してください</string>
+    <string name="api_error_404">エンドポイントが存在しません。API アドレスを確認してください</string>
+    <string name="api_error_429">リクエストが集中しています。しばらくしてからお試しください</string>
+    <string name="api_error_generic">API リクエストに失敗しました（HTTP %1$d）</string>
+    <string name="api_error_detail_fmt">%1$s\n（サーバーの応答：%2$s）</string>
+
+    <!-- バッチE：アップデート確認 -->
+    <string name="update_no_releases_yet">正式版はまだリリースされていません</string>
+    <string name="update_check_http_failed_fmt">確認に失敗しました（HTTP %1$d）</string>
+    <string name="update_parse_failed">バージョン情報の解析に失敗しました</string>
+    <string name="update_network_failed">ネットワーク異常のため、更新を確認できませんでした</string>
+
+    <!-- バッチE：画像認識能力のプローブ -->
+    <string name="vision_probe_auth_or_url">認証またはアドレスに誤りがあります</string>
+    <string name="vision_probe_http_fmt">HTTP %1$d</string>
+    <string name="vision_probe_network">ネットワーク異常</string>
+
+    <!-- バッチE：ブートローダーロック状態のプローブ -->
+    <string name="boot_trust_unreadable">起動状態のキーを 1 つも読み取れませんでした（ROM が未提供、またはアプリに読み取り権限がありません）</string>
+
+    <!-- バッチE：暗号化マイグレーション編成 -->
+    <string name="migrator_delete_failed_fmt">%1$s を削除できず、旧データはまだディスク上にあります</string>
+    <string name="migrator_reverse_in_progress_fmt">逆向きの変換が未完了です（%1$s）。先に元の方向で再開してください</string>
+    <string name="migrator_key_missing_cipher_present">鍵が不在ですがディスク上に暗号文があります。新しい鍵を生成すると旧データが解読不能な孤立データになります。先に「暗号化をリセット（旧データを破棄）」を実行してください</string>
+    <string name="migrator_keystore_generate_failed_fmt">Keystore 鍵の生成に失敗しました：%1$s</string>
+    <string name="migrator_encrypt_failed_fmt">%1$s の暗号化に失敗しました：%2$s</string>
+    <string name="migrator_decrypt_aborted_fmt">%1$s を復号できません（鍵の問題）。復元を中止しました：%2$s</string>
+    <string name="migrator_swap_failed_fmt">%1$s のアトミック置換に失敗しました</string>
+    <string name="migrator_progress_dir_failed_fmt">進捗マーカー用ディレクトリを作成できません（%1$s）。変換を開始しません</string>
+
+    <!-- バッチE：ファイルレベル暗号文フォーマット -->
+    <string name="cipher_header_missing_fmt">暗号文ヘッダーがありません（%1$s 形式ではありません）</string>
+    <string name="cipher_file_too_short_fmt">暗号文ファイルが短すぎます：%1$d バイト</string>
+    <string name="cipher_chunk_length_truncated">チャンク長フィールドが途中で切れています</string>
+    <string name="cipher_chunk_length_out_of_range_fmt">チャンク長 %1$d が範囲外です（残り %2$d）</string>
+    <string name="cipher_tag_mismatch_fmt">暗号文の検証に失敗しました（鍵が紛失または変更されました。データはまだディスク上にあります：%1$d バイト）</string>
+    <string name="cipher_key_absent_fmt">Keystore 鍵が存在しないため、%1$d バイトの暗号文を復号できません</string>
+    <string name="cipher_padding_failed_fmt">暗号文のパディング検証に失敗しました（鍵の問題）。データはまだディスク上にあります：%1$d バイト</string>
+    <string name="cipher_decrypt_unexpected_fmt">復号中に予期しないエラー：%1$s</string>
+
+    <!-- バッチE：値レベル暗号文（API キー経路） -->
+    <string name="value_cipher_base64_invalid">値レベル暗号文の base64 デコードに失敗しました</string>
+    <string name="value_cipher_too_short_fmt">値レベル暗号文が短すぎます：%1$d バイト</string>
+    <string name="value_cipher_tag_mismatch">API キーの暗号文検証に失敗しました（鍵が紛失または変更されました）</string>
+    <string name="value_cipher_key_absent">Keystore 鍵が存在しないため、API キーを復号できません</string>
+    <string name="value_cipher_decrypt_unexpected_fmt">値レベル暗号文の復号中に予期しないエラー：%1$s</string>
+
+    <!-- バッチE：バックアップ読み込み検証とインポート -->
+    <string name="backup_inspect_missing_manifest">manifest.json がありません</string>
+    <string name="backup_inspect_unknown_path_fmt">パッケージ内の不明なパス：%1$s</string>
+    <string name="backup_inspect_unregistered_fmt">manifest に登録されていないエントリ：%1$s</string>
+    <string name="backup_inspect_schema_unsupported_fmt">エントリ %1$s の schema=%2$s は未対応です（対応値 %3$s）</string>
+    <string name="backup_inspect_duplicate_entry_fmt">同カテゴリのエントリが重複しています：%1$s</string>
+    <string name="backup_inspect_size_mismatch_fmt">エントリ %1$s のバイト数が一致しません：manifest=%2$d、実際=%3$d</string>
+    <string name="backup_inspect_oversize_fmt">テキストエントリの解凍後サイズが %1$d MiB を超えるため、メモリへの一括読み込みを拒否しました</string>
+    <string name="backup_format_manifest_unparsable_fmt">manifest.json を解析できません：%1$s</string>
+    <string name="backup_format_unsupported_fmt">未対応の format です：%1$d（ゼロ移行、即拒否）</string>
+    <string name="backup_import_rolled_back_fmt">インポートに失敗しました。%1$d カテゴリのロールバックを試みました</string>
+    <string name="backup_open_input_failed">選択したファイルを開けません</string>
+    <string name="backup_open_output_failed">選択した場所に書き込めません</string>
+
+    <!-- バッチE：TTS モデルのダウンロード/インポート（Error 状態と失敗経路） -->
+    <string name="tts_model_no_url">モデルのダウンロード URL が設定されていません</string>
+    <string name="tts_model_download_incomplete">ダウンロード完了しましたが、ファイルが不完全です</string>
+    <string name="tts_model_download_failed">ダウンロードに失敗しました</string>
+    <string name="tts_model_import_failed">インポートに失敗しました</string>
+    <string name="tts_model_http_failed_fmt">HTTP %1$d：%2$s</string>
+    <string name="tts_model_size_mismatch_fmt">ファイルサイズが一致しません：%1$s 期待 %2$d、実際 %3$d</string>
+    <string name="tts_model_write_failed_fmt">ディスクへの書き込みに失敗しました：%1$s</string>
+    <string name="tts_model_file_too_large_fmt">ファイルが大きすぎます：%1$s</string>
+    <string name="tts_model_zip_missing_fmt">リソースパックにモデルがありません：%1$s</string>
+    <string name="tts_model_zip_incomplete">インポートに失敗しました：ファイルが不完全です</string>
+
+    <!-- バッチE：スラッシュコマンドのヘルプ文（コマンド名自体は移行しない） -->
+    <string name="slash_desc_compact">古い会話をあらすじに圧縮します</string>
+    <string name="slash_desc_clear">現在の会話を消去します</string>
+    <string name="slash_desc_memory">Mea の記憶を表示します</string>
+    <string name="slash_desc_retry">最後の質問を再送します</string>
+    <string name="slash_desc_rewind">ここから前を取り消します</string>
+    <string name="slash_desc_export">会話の原文をエクスポートします（SAF）</string>
+    <string name="slash_desc_context">現在のコンテキスト使用量を表示します</string>
+    <string name="slash_desc_gomoku">五目並べを始めます</string>
+    <string name="slash_desc_xiangqi">シャンチ（象棋）を始めます</string>
+    <string name="slash_desc_ludo">飛行棋を始めます</string>
+    <string name="slash_desc_go">囲碁（9 路）を始めます</string>
+    <string name="slash_desc_chess">チェスを始めます</string>
+    <string name="slash_hint_rewind">(件数)</string>
+
+    <!-- バッチE：ログエクスポートの共有ダイアログ -->
+    <string name="log_export_share_subject">MeaPet ログ %1$s</string>
+    <string name="log_export_share_title">開発者にログを共有します</string>
 </resources>

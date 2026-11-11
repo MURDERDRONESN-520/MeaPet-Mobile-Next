@@ -77,7 +77,7 @@ class MemoryServiceTest {
                 contentType = "application/json"
             )
         }
-        return OpenAiCompatibleClient(apiKey = "k", baseUrl = "https://example.com/v1", engine = engine)
+        return OpenAiCompatibleClient(apiKey = "k", baseUrl = "https://example.com/v1", text = { res, _ -> "«R$res»" }, engine = engine)
     }
 
     // ── applyOps ──────────────────────────────────────

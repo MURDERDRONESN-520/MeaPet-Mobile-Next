@@ -93,10 +93,11 @@ class AppContainer(
     }
 
     init {
-        // PetFormLoadFailure 是对象单例不持 Context，文案解析从这里注入（i18n L3 批 B3b）
-        com.meapet.mobile.live2d.PetFormLoadFailure.resolve = { res, args ->
-            context.getString(res, *args)
-        }
+        // 对象单例不持 Context，文案解析从这里注入（i18n L3 批 B3b/E）
+        val resolver = { res: Int, args: Array<out Any?> -> context.getString(res, *args) }
+        com.meapet.mobile.live2d.PetFormLoadFailure.resolve = resolver
+        com.meapet.mobile.security.CipherFileFormat.resolve = resolver
+        com.meapet.mobile.security.ValueCipher.resolve = resolver
     }
     /**
      * 常驻加密密钥档（封形 A）。首次触碰才生成/读取——出厂默认关，
@@ -115,6 +116,7 @@ class AppContainer(
             memoryFile = File(context.filesDir, "meapet_memories.json"),
             apiKeySettings = settingsManager,
             crypto = atRestCrypto,
+            text = { res, args -> context.getString(res, *args) },
         )
     }
 
@@ -251,7 +253,10 @@ class AppContainer(
 
     /** 版本更新检测（独立 HTTP 引擎，不与用户 API Key 绑定）。 */
     val updateChecker: UpdateChecker by lazy {
-        UpdateChecker(currentVersionProvider = { readAppVersion() })
+        UpdateChecker(
+            currentVersionProvider = { readAppVersion() },
+            text = { res, args -> context.getString(res, *args) },
+        )
     }
 
     /** 主界面背景壁纸导入与清理（相册 URI → filesDir）。 */
@@ -638,6 +643,7 @@ class AppContainer(
         return OpenAiCompatibleClient(
             apiKey = apiKey,
             baseUrl = baseUrl,
+            text = { res, args -> context.getString(res, *args) },
             engine = KtorHttpClientEngine()
         )
     }

@@ -1,5 +1,6 @@
 package com.meapet.mobile.backup
 
+import com.meapet.mobile.R
 import java.io.File
 
 /** 一次落地的撤销动作（null = 该类原本无内容，撤销即"清成没有"由实现侧自己决定）。 */
@@ -42,7 +43,10 @@ class BackupImportException(message: String, cause: Throwable? = null) : Excepti
  * 回滚只覆盖回灌中途失败（磁盘满、权限、第三方文件坏）。回滚动作自己也失败时
  * 不再继续回滚其余类别——那需要人介入，异常链里把两边都带上。
  */
-class BackupImporter(private val applier: BackupApplier) {
+class BackupImporter(
+    private val applier: BackupApplier,
+    private val text: (res: Int, args: Array<out Any?>) -> String,
+) {
 
     /** 固定顺序：设置最先（它决定后续热刷读到什么），壁纸最后（唯一动文件的）。 */
     private val order = listOf(
@@ -59,7 +63,7 @@ class BackupImporter(private val applier: BackupApplier) {
         password: CharArray,
         selected: Set<BackupCategory>,
     ): BackupImportSummary {
-        val contents = BackupInspector.inspect(stageFile, password)
+        val contents = BackupInspector.inspect(stageFile, password, text)
         val plan = order.filter { it in selected && contents.perCategory.containsKey(it) }
         val undos = mutableListOf<Pair<BackupCategory, BackupUndo>>()
         val tempFiles = mutableListOf<File>()
@@ -69,11 +73,11 @@ class BackupImporter(private val applier: BackupApplier) {
                 val (path, header) = contents.perCategory.getValue(category)
                 val undo = when (category) {
                     BackupCategory.SETTINGS ->
-                        applier.applySettings(BackupInspector.readText(contents, category, stageFile, password)!!)
+                        applier.applySettings(BackupInspector.readText(contents, category, stageFile, password, text)!!)
                     BackupCategory.CHAT ->
-                        applier.applyChat(BackupInspector.readText(contents, category, stageFile, password)!!)
+                        applier.applyChat(BackupInspector.readText(contents, category, stageFile, password, text)!!)
                     BackupCategory.MEMORY ->
-                        applier.applyMemory(BackupInspector.readText(contents, category, stageFile, password)!!)
+                        applier.applyMemory(BackupInspector.readText(contents, category, stageFile, password, text)!!)
                     BackupCategory.PET_FORM -> {
                         val out = File(stageFile.parentFile, "pet_forms_in.zip")
                         tempFiles += out
@@ -107,7 +111,7 @@ class BackupImporter(private val applier: BackupApplier) {
         } catch (t: Throwable) {
             val rollbackError = runRollback(undos)
             throw BackupImportException(
-                "导入失败，已尝试回滚 ${undos.size} 个类别",
+                text(R.string.backup_import_rolled_back_fmt, arrayOf(undos.size)),
                 if (rollbackError != null) t.apply { addSuppressed(rollbackError) } else t
             )
         } finally {

@@ -855,4 +855,99 @@
     <string name="settings_models_empty">接口未返回任何模型</string>
     <string name="settings_models_fetch_failed">获取模型列表失败</string>
     <string name="common_clause_separator">；</string>
+
+    <!-- 批E：API 异常判语（client 层出 res-id，调用方组句） -->
+    <string name="api_error_401">API Key 无效或未填写，请在设置中填写正确的 API Key</string>
+    <string name="api_error_402">API 余额不足，请充值后再试</string>
+    <string name="api_error_403">API Key 无权限访问，请检查密钥权限</string>
+    <string name="api_error_404">接口地址不存在，请检查 API 地址是否填写正确</string>
+    <string name="api_error_429">请求过于频繁，请稍后再试</string>
+    <string name="api_error_generic">API 请求失败（HTTP %1$d）</string>
+    <string name="api_error_detail_fmt">%1$s\n（服务端返回：%2$s）</string>
+
+    <!-- 批E：更新检测 -->
+    <string name="update_no_releases_yet">尚未发布正式版本</string>
+    <string name="update_check_http_failed_fmt">检测失败（HTTP %1$d）</string>
+    <string name="update_parse_failed">解析版本信息失败</string>
+    <string name="update_network_failed">网络异常，检测失败</string>
+
+    <!-- 批E：识图能力探测 -->
+    <string name="vision_probe_auth_or_url">鉴权或地址有误</string>
+    <string name="vision_probe_http_fmt">HTTP %1$d</string>
+    <string name="vision_probe_network">网络异常</string>
+
+    <!-- 批E：引导锁状态探针 -->
+    <string name="boot_trust_unreadable">引导状态键一个都读不到（ROM 未提供或应用无权读）</string>
+
+    <!-- 批E：加密迁移编排 -->
+    <string name="migrator_delete_failed_fmt">%1$s 删不动，旧数据仍在盘上</string>
+    <string name="migrator_reverse_in_progress_fmt">存在未完成的反向转换（%1$s），先按原方向续传</string>
+    <string name="migrator_key_missing_cipher_present">密钥不在场但盘上已有密文；生成新钥会把旧数据变成解不开的孤儿，先走「重置加密（旧数据作废）」</string>
+    <string name="migrator_keystore_generate_failed_fmt">Keystore 密钥生成失败：%1$s</string>
+    <string name="migrator_encrypt_failed_fmt">%1$s 加密失败：%2$s</string>
+    <string name="migrator_decrypt_aborted_fmt">%1$s 无法解密（密钥档），还原中止：%2$s</string>
+    <string name="migrator_swap_failed_fmt">%1$s 原子替换失败</string>
+    <string name="migrator_progress_dir_failed_fmt">进度标记目录建不出来（%1$s），转换不启动</string>
+
+    <!-- 批E：文件级密文格式 -->
+    <string name="cipher_header_missing_fmt">密文头缺失（非 %1$s 格式）</string>
+    <string name="cipher_file_too_short_fmt">密文文件过短：%1$d 字节</string>
+    <string name="cipher_chunk_length_truncated">块长度字段被截断</string>
+    <string name="cipher_chunk_length_out_of_range_fmt">块长度 %1$d 越界（剩余 %2$d）</string>
+    <string name="cipher_tag_mismatch_fmt">密文校验失败（密钥已丢失或被更换，数据仍在盘上，%1$d 字节）</string>
+    <string name="cipher_key_absent_fmt">Keystore 密钥不在场，%1$d 字节密文无法解开</string>
+    <string name="cipher_padding_failed_fmt">密文填充校验失败（密钥档），数据仍在盘上，%1$d 字节</string>
+    <string name="cipher_decrypt_unexpected_fmt">密文解密异常：%1$s</string>
+
+    <!-- 批E：值级密文（API Key 一路） -->
+    <string name="value_cipher_base64_invalid">值级密文 base64 解不动</string>
+    <string name="value_cipher_too_short_fmt">值级密文过短：%1$d 字节</string>
+    <string name="value_cipher_tag_mismatch">API Key 密文校验失败（密钥已丢失或被更换）</string>
+    <string name="value_cipher_key_absent">Keystore 密钥不在场，API Key 无法解密</string>
+    <string name="value_cipher_decrypt_unexpected_fmt">值级密文解密异常：%1$s</string>
+
+    <!-- 批E：备份读包校验与导入 -->
+    <string name="backup_inspect_missing_manifest">缺 manifest.json</string>
+    <string name="backup_inspect_unknown_path_fmt">包内未知路径：%1$s</string>
+    <string name="backup_inspect_unregistered_fmt">manifest 未登记该条目：%1$s</string>
+    <string name="backup_inspect_schema_unsupported_fmt">条目 %1$s schema=%2$s 不支持（支持值 %3$s）</string>
+    <string name="backup_inspect_duplicate_entry_fmt">同类别重复条目：%1$s</string>
+    <string name="backup_inspect_size_mismatch_fmt">条目 %1$s 字节数不符：manifest=%2$d 实际=%3$d</string>
+    <string name="backup_inspect_oversize_fmt">文本条目解压后超过 %1$d MiB，拒绝整读进内存</string>
+    <string name="backup_format_manifest_unparsable_fmt">manifest.json 无法解析：%1$s</string>
+    <string name="backup_format_unsupported_fmt">format 不支持：%1$d（零迁移，不等即拒）</string>
+    <string name="backup_import_rolled_back_fmt">导入失败，已尝试回滚 %1$d 个类别</string>
+    <string name="backup_open_input_failed">无法打开所选文件</string>
+    <string name="backup_open_output_failed">无法写入所选位置</string>
+
+    <!-- 批E：TTS 模型下载/导入（Error 态与下载失败链） -->
+    <string name="tts_model_no_url">未配置模型下载地址</string>
+    <string name="tts_model_download_incomplete">下载完成但文件不完整</string>
+    <string name="tts_model_download_failed">下载失败</string>
+    <string name="tts_model_import_failed">导入失败</string>
+    <string name="tts_model_http_failed_fmt">HTTP %1$d：%2$s</string>
+    <string name="tts_model_size_mismatch_fmt">文件大小不符：%1$s 期望 %2$d 实得 %3$d</string>
+    <string name="tts_model_write_failed_fmt">落盘失败：%1$s</string>
+    <string name="tts_model_file_too_large_fmt">文件过大：%1$s</string>
+    <string name="tts_model_zip_missing_fmt">资源包缺少模型：%1$s</string>
+    <string name="tts_model_zip_incomplete">导入失败：文件不完整</string>
+
+    <!-- 批E：斜杠命令帮助文案（命令名本体不迁） -->
+    <string name="slash_desc_compact">把旧对话压成前情摘要</string>
+    <string name="slash_desc_clear">清空当前对话</string>
+    <string name="slash_desc_memory">查看 Mea 的记忆</string>
+    <string name="slash_desc_retry">重发上一条提问</string>
+    <string name="slash_desc_rewind">从此处往前撤回</string>
+    <string name="slash_desc_export">导出对话原文（SAF）</string>
+    <string name="slash_desc_context">看当前上下文用量</string>
+    <string name="slash_desc_gomoku">开一局五子棋</string>
+    <string name="slash_desc_xiangqi">开一局象棋</string>
+    <string name="slash_desc_ludo">开一局飞行棋</string>
+    <string name="slash_desc_go">开一局围棋（9路）</string>
+    <string name="slash_desc_chess">开一局国际象棋</string>
+    <string name="slash_hint_rewind">(条数)</string>
+
+    <!-- 批E：日志导出分享对话框 -->
+    <string name="log_export_share_subject">MeaPet 日志 %1$s</string>
+    <string name="log_export_share_title">分享日志给开发者</string>
 </resources>

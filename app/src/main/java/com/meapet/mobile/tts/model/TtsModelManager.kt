@@ -3,6 +3,7 @@ package com.meapet.mobile.tts.model
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.meapet.mobile.R
 import com.meapet.mobile.security.CompromisedCaTrustManager
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -143,7 +144,7 @@ class TtsModelManager(private val context: Context) {
         }
         try {
             if (files.isEmpty()) {
-                _state.value = TtsModelState.Error("未配置模型下载地址")
+                _state.value = TtsModelState.Error(context.getString(R.string.tts_model_no_url))
                 return@withContext
             }
             modelDir.mkdirs()
@@ -173,13 +174,13 @@ class TtsModelManager(private val context: Context) {
                 }
                 refreshState()
                 if (_state.value != TtsModelState.Ready) {
-                    _state.value = TtsModelState.Error("下载完成但文件不完整")
+                    _state.value = TtsModelState.Error(context.getString(R.string.tts_model_download_incomplete))
                 } else {
                     Log.i(TAG, "模型下载完成，共 ${files.size} 个文件")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "模型下载失败", e)
-                _state.value = TtsModelState.Error(e.message ?: "下载失败")
+                _state.value = TtsModelState.Error(e.message ?: context.getString(R.string.tts_model_download_failed))
             }
         } finally {
             // tryLock 成功才走到这里；unlock 需持有锁（协程 Mutex 不绑定线程）
@@ -203,7 +204,7 @@ class TtsModelManager(private val context: Context) {
 
         val response = client.get(file.url)
         if (response.status.value !in 200..299) {
-            throw IllegalStateException("HTTP ${response.status.value}：${file.relativePath}")
+            throw IllegalStateException(context.getString(R.string.tts_model_http_failed_fmt, response.status.value, file.relativePath))
         }
 
         val channel = response.bodyAsChannel()
@@ -221,11 +222,11 @@ class TtsModelManager(private val context: Context) {
         if (file.expectedSize > 0 && tmp.length() != file.expectedSize) {
             tmp.delete()
             throw IllegalStateException(
-                "文件大小不符：${file.relativePath} 期望 ${file.expectedSize} 实得 ${tmp.length()}"
+                context.getString(R.string.tts_model_size_mismatch_fmt, file.relativePath, file.expectedSize, tmp.length())
             )
         }
         if (target.exists()) target.delete()
-        if (!tmp.renameTo(target)) throw IllegalStateException("落盘失败：${file.relativePath}")
+        if (!tmp.renameTo(target)) throw IllegalStateException(context.getString(R.string.tts_model_write_failed_fmt, file.relativePath))
     }
 
     /**
@@ -299,19 +300,22 @@ class TtsModelManager(private val context: Context) {
                     Result.success("导入成功")
                 }
                 missing.isNotEmpty() -> {
-                    val msg = "资源包缺少模型：${missing.joinToString("、")}"
+                    val msg = context.getString(
+                        R.string.tts_model_zip_missing_fmt,
+                        missing.joinToString(context.getString(R.string.common_list_separator))
+                    )
                     _state.value = TtsModelState.Error(msg)
                     Result.failure(IllegalStateException(msg))
                 }
                 else -> {
-                    val msg = "导入失败：文件不完整"
+                    val msg = context.getString(R.string.tts_model_zip_incomplete)
                     _state.value = TtsModelState.Error(msg)
                     Result.failure(IllegalStateException(msg))
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "zip 导入失败", e)
-            _state.value = TtsModelState.Error(e.message ?: "导入失败")
+            _state.value = TtsModelState.Error(e.message ?: context.getString(R.string.tts_model_import_failed))
             Result.failure(e)
         }
     }
@@ -351,12 +355,12 @@ class TtsModelManager(private val context: Context) {
                 val n = zis.read(buf, 0, buf.size)
                 if (n < 0) break
                 total += n
-                if (total > maxSize) throw IllegalStateException("文件过大：${target.name}")
+                if (total > maxSize) throw IllegalStateException(context.getString(R.string.tts_model_file_too_large_fmt, target.name))
                 out.write(buf, 0, n)
             }
         }
         if (target.exists()) target.delete()
-        if (!tmp.renameTo(target)) throw IllegalStateException("落盘失败：${target.name}")
+        if (!tmp.renameTo(target)) throw IllegalStateException(context.getString(R.string.tts_model_write_failed_fmt, target.name))
     }
 
     /** 删除模型文件，释放空间；调用方负责随后关闭语音开关。 */

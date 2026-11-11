@@ -1,5 +1,6 @@
 package com.meapet.mobile.backup
 
+import com.meapet.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,6 +8,9 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class BackupFormatTest {
+
+    /** 文案桩（i18n 批E）：decode 的拒绝文案走注入 resolver，断言钉「«R<id>»:args」形。 */
+    private fun stubText(res: Int, vararg args: Any?): String = "«R$res»:" + args.joinToString(":")
 
     @Test
     fun roundtrip_keepsTwoLevelVersionsBytesAndPaths() {
@@ -19,7 +23,7 @@ class BackupFormatTest {
                 ManifestEntry("wallpaper", schema = 1, bytes = 640, path = "files/wallpaper/wallpaper_123.jpg"),
             ),
         )
-        val back = BackupFormat.decode(BackupFormat.encode(manifest))
+        val back = BackupFormat.decode(BackupFormat.encode(manifest), ::stubText)
         assertEquals(manifest, back)
         assertTrue(back.entries.all { BackupFormat.entrySupported(it) })
         assertEquals(1_048_576L, back.entries[0].bytes)
@@ -38,10 +42,11 @@ class BackupFormatTest {
     fun formatMismatch_rejectsWholePackage() {
         val text = BackupFormat.encode(BackupManifest(2, "t", emptyList()))
         try {
-            BackupFormat.decode(text)
+            BackupFormat.decode(text, ::stubText)
             fail("format=2 竟然被放行")
         } catch (expected: ManifestRejectException) {
-            assertTrue(expected.message!!.contains("format 不支持: 2"))
+            // 批E：拒绝文案已资源化（backup_format_unsupported_fmt，带 format 值实参），钉 id
+            assertEquals("«R${R.string.backup_format_unsupported_fmt}»:2", expected.message)
         }
     }
 

@@ -67,7 +67,8 @@ class BackupExporterTest {
                 headers.forEach { assertTrue("每条都应加密: ${it.fileName}", it.isEncrypted) }
 
                 val manifest = BackupFormat.decode(
-                    String(readAll(zf.getInputStream(byPath["manifest.json"]!!)), Charsets.UTF_8)
+                    String(readAll(zf.getInputStream(byPath["manifest.json"]!!)), Charsets.UTF_8),
+                    { res, _ -> "«R$res»" }
                 )
                 assertEquals(4, manifest.entries.size)
                 manifest.entries.forEach { entry ->

@@ -20,6 +20,9 @@ import kotlin.test.assertTrue
 
 class OpenAiCompatibleClientTest {
 
+    /** i18n 批E：文案改注入 resolver；测试桩统一钉「«R<id>»」形（断言钉形，不钉具体 id）。 */
+    private val stubText: (res: Int, args: Array<out Any?>) -> String = { res, _ -> "«R$res»" }
+
     @Test
     fun listModelsReturnsRawJson() = runTest {
         val fakeEngine = FakeHttpClientEngine { request ->
@@ -36,6 +39,7 @@ class OpenAiCompatibleClientTest {
         val client = OpenAiCompatibleClient(
             apiKey = "sk-test",
             baseUrl = "https://api.openai.com/v1",
+            text = stubText,
             engine = fakeEngine
         )
 
@@ -59,6 +63,7 @@ class OpenAiCompatibleClientTest {
         val client = OpenAiCompatibleClient(
             apiKey = "sk-test",
             baseUrl = "https://api.openai.com/v1",
+            text = stubText,
             engine = fakeEngine
         )
 
@@ -83,6 +88,7 @@ class OpenAiCompatibleClientTest {
         val client = OpenAiCompatibleClient(
             apiKey = "sk-wrong",
             baseUrl = "https://api.openai.com",
+            text = stubText,
             engine = fakeEngine
         )
 
@@ -91,6 +97,8 @@ class OpenAiCompatibleClientTest {
         }
         assertEquals(401, exception.statusCode)
         assertEquals("""{"error":"invalid key"}""", exception.responseBody)
+        // 错误文案已资源化：钉「由 resolver 解出」的形，而不是钉某语言的具体字符串
+        assertTrue(exception.message?.startsWith("«R") == true, "message=${exception.message}")
     }
 
     @Test
@@ -102,6 +110,7 @@ class OpenAiCompatibleClientTest {
         val client = OpenAiCompatibleClient(
             apiKey = "sk-test",
             baseUrl = "https://api.openai.com",
+            text = stubText,
             engine = fakeEngine
         )
 
@@ -149,6 +158,7 @@ class OpenAiCompatibleClientTest {
         val client = OpenAiCompatibleClient(
             apiKey = "sk-test",
             baseUrl = "https://api.openai.com/v1",
+            text = stubText,
             engine = fakeEngine
         )
 
@@ -183,6 +193,7 @@ class OpenAiCompatibleClientTest {
         val client = OpenAiCompatibleClient(
             apiKey = "sk-test",
             baseUrl = "https://api.openai.com/v1",
+            text = stubText,
             engine = fakeEngine
         )
 
@@ -212,6 +223,7 @@ class OpenAiCompatibleClientTest {
         val client = OpenAiCompatibleClient(
             apiKey = "sk-test",
             baseUrl = "https://api.openai.com/v1",
+            text = stubText,
             engine = fakeEngine
         )
 
@@ -234,6 +246,7 @@ class OpenAiCompatibleClientTest {
         val client = OpenAiCompatibleClient(
             apiKey = "sk-test",
             baseUrl = "https://api.openai.com/v1/",
+            text = stubText,
             engine = fakeEngine
         )
         client.listModels()
@@ -249,6 +262,7 @@ class OpenAiCompatibleClientTest {
         OpenAiCompatibleClient(
             apiKey = "sk-test",
             baseUrl = "https://api.openai.com",
+            text = stubText,
             engine = fakeEngine
         ).chatCompletion(
             ApiRequest.chatCompletion(
@@ -277,6 +291,7 @@ class OpenAiCompatibleClientTest {
             OpenAiCompatibleClient(
                 apiKey = "sk-test",
                 baseUrl = input,
+                text = stubText,
                 engine = fakeEngine
             ).listModels()
         }

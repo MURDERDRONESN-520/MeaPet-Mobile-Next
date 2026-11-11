@@ -1,5 +1,6 @@
 package com.meapet.mobile.backup
 
+import com.meapet.mobile.R
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.model.FileHeader
 import java.io.ByteArrayOutputStream
@@ -42,12 +43,12 @@ object BackupInspector {
 
     private const val COPY_BUFFER_BYTES = 8 * 1024
 
-    private fun oversize(): Nothing = throw ManifestRejectException(
-        "文本条目解压后超过 ${MAX_TEXT_ENTRY_BYTES / 1024 / 1024} MiB，拒绝整读进内存"
+    private fun oversize(text: (res: Int, args: Array<out Any?>) -> String): Nothing = throw ManifestRejectException(
+        text(R.string.backup_inspect_oversize_fmt, arrayOf(MAX_TEXT_ENTRY_BYTES / 1024 / 1024))
     )
 
     /** 边读边计数，越界即抛（调用方的中间体清理由 [BackupImporter] 的 finally 负责）。 */
-    private fun InputStream.readBounded(): ByteArray {
+    private fun InputStream.readBounded(text: (res: Int, args: Array<out Any?>) -> String): ByteArray {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(COPY_BUFFER_BYTES)
         var total = 0L
@@ -55,7 +56,7 @@ object BackupInspector {
             val n = read(buf)
             if (n < 0) break
             total += n
-            if (total > MAX_TEXT_ENTRY_BYTES) oversize()
+            if (total > MAX_TEXT_ENTRY_BYTES) oversize(text)
             out.write(buf, 0, n)
         }
         return out.toByteArray()
@@ -66,36 +67,45 @@ object BackupInspector {
         target.outputStream().use { sink -> this.copyTo(sink) }
     }
 
-    fun inspect(stageFile: File, password: CharArray): BackupContents {
+    fun inspect(
+        stageFile: File,
+        password: CharArray,
+        text: (res: Int, args: Array<out Any?>) -> String,
+    ): BackupContents {
         ZipFile(stageFile, password).use { zip ->
             val headers: List<FileHeader> = zip.fileHeaders
             val byPath = headers.associateBy { it.fileName }
 
             val manifestHeader = byPath[BackupExporter.MANIFEST_ENTRY]
-                ?: throw ManifestRejectException("缺 manifest.json")
-            val manifest = BackupFormat.decode(zip.readEntryText(manifestHeader))
+                ?: throw ManifestRejectException(text(R.string.backup_inspect_missing_manifest, emptyArray()))
+            val manifest = BackupFormat.decode(zip.readEntryText(manifestHeader, text), text)
 
             val perCategory = mutableMapOf<BackupCategory, Pair<String, FileHeader>>()
             headers.forEach { header ->
                 if (header.fileName == BackupExporter.MANIFEST_ENTRY) return@forEach
                 val path = header.fileName
                 val category = BackupCategory.fromPath(path)
-                    ?: throw ManifestRejectException("包内未知路径: $path")
+                    ?: throw ManifestRejectException(text(R.string.backup_inspect_unknown_path_fmt, arrayOf(path)))
                 val entry = manifest.entries.firstOrNull { it.path == path }
-                    ?: throw ManifestRejectException("manifest 未登记该条目: $path")
+                    ?: throw ManifestRejectException(text(R.string.backup_inspect_unregistered_fmt, arrayOf(path)))
                 if (!BackupFormat.entrySupported(entry)) {
                     throw ManifestRejectException(
-                        "条目 ${entry.name} schema=${entry.schema} 不支持" +
-                            "（支持值 ${BackupFormat.SUPPORTED_SCHEMA[entry.name]}）"
+                        text(
+                            R.string.backup_inspect_schema_unsupported_fmt,
+                            arrayOf(entry.name, entry.schema, BackupFormat.SUPPORTED_SCHEMA[entry.name]),
+                        )
                     )
                 }
                 if (perCategory.containsKey(category)) {
-                    throw ManifestRejectException("同类别重复条目: $path")
+                    throw ManifestRejectException(text(R.string.backup_inspect_duplicate_entry_fmt, arrayOf(path)))
                 }
                 // bytes 只做合理性对账（不当校验和用，完整性由解密失败兜）
                 if (entry.bytes != header.uncompressedSize) {
                     throw ManifestRejectException(
-                        "条目 ${entry.name} 字节数不符: manifest=${entry.bytes} 实际=${header.uncompressedSize}"
+                        text(
+                            R.string.backup_inspect_size_mismatch_fmt,
+                            arrayOf(entry.name, entry.bytes, header.uncompressedSize),
+                        )
                     )
                 }
                 perCategory[category] = path to header
@@ -105,9 +115,15 @@ object BackupInspector {
     }
 
     /** 选定类别 → 内容文本；未选的类别不解密。 */
-    fun readText(contents: BackupContents, category: BackupCategory, stageFile: File, password: CharArray): String? {
+    fun readText(
+        contents: BackupContents,
+        category: BackupCategory,
+        stageFile: File,
+        password: CharArray,
+        text: (res: Int, args: Array<out Any?>) -> String,
+    ): String? {
         val pair = contents.perCategory[category] ?: return null
-        return ZipFile(stageFile, password).use { zip -> zip.readEntryText(zip.getFileHeader(pair.first)) }
+        return ZipFile(stageFile, password).use { zip -> zip.readEntryText(zip.getFileHeader(pair.first), text) }
     }
 
     /** 选定类别 → 把条目解出到目标文件（壁纸这类二进制不走内存）。 */
@@ -127,6 +143,6 @@ object BackupInspector {
         return true
     }
 
-    private fun ZipFile.readEntryText(header: FileHeader): String =
-        getInputStream(header).use { it.readBounded().toString(Charsets.UTF_8) }
+    private fun ZipFile.readEntryText(header: FileHeader, text: (res: Int, args: Array<out Any?>) -> String): String =
+        getInputStream(header).use { it.readBounded(text).toString(Charsets.UTF_8) }
 }
