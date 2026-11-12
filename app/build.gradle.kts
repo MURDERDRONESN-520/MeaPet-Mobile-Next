@@ -117,6 +117,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 人测装机与 release 同证书：免卸载直覆盖装，debug 与 release 可互换。
+            // 证书不齐时缺省（debug keystore），不阻塞构建。
+            if (canSignRelease) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
             // 开启 R8（代码收缩/混淆 + 资源收缩）；keep 规则见 proguard-rules.pro
             optimization {

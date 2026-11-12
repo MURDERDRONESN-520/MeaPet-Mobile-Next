@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -233,7 +234,7 @@ private fun TwoLineClock(bottom: @Composable () -> Unit) {
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .fillMaxSize(),
-        horizontalAlignment = Alignment.Start,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = rememberNowMinute().format(minuteFormatter),
@@ -251,13 +252,17 @@ private fun togetherText(firstChatDate: Long): String =
         ?.let { stringResource(R.string.widget_together_days_fmt, it) }
         ?: stringResource(R.string.widget_together_placeholder)
 
-/** 相处一行：未落首日=占位不谎称（口径见 WidgetModel）。 */
+/** 相处一行：未落首日=占位不谎称（口径见 WidgetModel）。
+ *  autoSize 缩字：en/ja 文案比 zh 长一倍多，定字号会溢出组件（人测 2026-11-12）。 */
 @Composable
 private fun TogetherLine(firstChatDate: Long, fontSize: Int = 12) {
     Text(
         text = togetherText(firstChatDate),
         fontSize = fontSize.sp,
         maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = fontSize.sp),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -266,6 +271,8 @@ private fun TogetherContent(firstChatDate: Long) {
     Text(
         text = togetherText(firstChatDate),
         fontSize = 16.sp,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 16.sp),
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .fillMaxSize(),
@@ -377,6 +384,7 @@ private fun DialClockContent(showDate: Boolean, showTogether: Boolean, firstChat
                 text = togetherText(firstChatDate),
                 fontSize = 9.sp,
                 maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 9.sp),
                 modifier = Modifier.offset(y = (radiusDp / 2).dp),
             )
         }
