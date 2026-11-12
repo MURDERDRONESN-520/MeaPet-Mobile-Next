@@ -6,6 +6,7 @@ import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.config.AppConfig
+import com.meapet.mobile.i18n.AiLanguage
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryOpsProtocol
 import com.meapet.mobile.settings.SettingsManager
@@ -72,6 +73,16 @@ class ChatService(
             java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
                 .withZone(java.time.ZoneOffset.UTC)
                 .format(java.time.Instant.now())
+
+        /**
+         * 显式回复语言指令（i18n L4-C，#175）：用户裁「全本地化」时 AI 链路的
+         * 回复语言不再只靠人设暗推——每轮请求尾部显式压一句，与输入语言脱钩。
+         */
+        fun replyLanguageInstruction(lang: AiLanguage): String = when (lang) {
+            AiLanguage.ZH -> "（请用简体中文回复。）"
+            AiLanguage.EN -> "(Please reply in English.)"
+            AiLanguage.JA -> "（日本語で返答してください。）"
+        }
     }
 
     /**
@@ -102,6 +113,7 @@ class ChatService(
     ): Result<Pair<ChatMessage, ChatMessage>> {
         return withContext(Dispatchers.IO) {
             val content = userMessage.content
+            val lang = language()
             try {
                 // 1) 用户消息先入史：apiMessages 由历史构建，当前消息必须已在其中。
                 //    失败路径不再把它回滚出历史，而是标 failed（见 ChatMessage.failed）：
@@ -119,10 +131,13 @@ class ChatService(
                 val maxTokens = settingsManager.getMaxTokens()
 
                 // 4) 构建 API 请求。时间与记忆回忆一起压在历史之后：都是每轮都变的内容，
-                //    放前面会让排在其后的协议说明与全部历史都无法命中服务端 prefix cache
+                //    放前面会让排在其后的协议说明与全部历史都无法命中服务端 prefix cache。
+                //    回复语言指令也压这里（i18n L4-C，#175）：显式一句、放在最尾，
+                //    不进 systemPrompt/历史——它是「每轮都该在场」的强约束，不是会话内容。
                 val tailContext = listOfNotNull(
-                    TimeContext.describe(),
-                    memoryContext?.tail?.takeIf { it.isNotBlank() }
+                    TimeContext.describe(lang = lang),
+                    memoryContext?.tail?.takeIf { it.isNotBlank() },
+                    replyLanguageInstruction(lang)
                 ).joinToString("\n\n")
 
                 // 记忆关闭时 stable 为空（模型压根没收到协议说明），历史里也不该回贴协议块

@@ -1,5 +1,6 @@
 package com.meapet.mobile.chat
 
+import com.meapet.mobile.i18n.AiLanguage
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -13,20 +14,34 @@ import java.util.Locale
  * 时间随每轮请求变化，因此**不写入会话历史**；也不放在首条 system 消息里，
  * 而是与相关回忆一起压到对话历史之后的尾部消息中——否则它每轮一变，
  * 排在它后面的协议说明与全部历史就都无法命中服务端的 prefix cache。
+ *
+ * i18n L4-C（#175）：星期名与标签按 AI 语种出文（en 走英文星期名，
+ * ja 走「（日本語の曜日）」）。数字日期与时区段是跨语言约定俗成，不译。
  */
 object TimeContext {
 
-    private val formatter = DateTimeFormatter
-        .ofPattern("yyyy-MM-dd HH:mm EEEE", Locale.CHINA)
+    // 每语言一个 formatter（懒建，纯 JVM 无 Context）
+    private val formatters: Map<AiLanguage, DateTimeFormatter> = mapOf(
+        AiLanguage.ZH to DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm EEEE", Locale.CHINA),
+        AiLanguage.EN to DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm a EEEE", Locale.ENGLISH),
+        AiLanguage.JA to DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm EEEE", Locale.JAPAN),
+    )
+
+    private fun header(lang: AiLanguage): String = when (lang) {
+        AiLanguage.ZH -> "【当前时间】"
+        AiLanguage.EN -> "[Current time] "
+        AiLanguage.JA -> "【現在時刻】"
+    }
 
     /**
      * 生成时间说明文本。
      *
      * @param now 当前时间（含时区），默认取设备时钟与系统时区；测试可注入固定值
+     * @param lang AI 语种（i18n L4-C），决定星期名与标签语言
      */
-    fun describe(now: ZonedDateTime = ZonedDateTime.now()): String {
+    fun describe(now: ZonedDateTime = ZonedDateTime.now(), lang: AiLanguage = AiLanguage.ZH): String {
         // 同时给出时区 id 与 UTC 偏移：模型换算跨时区问题时用得上
         val offset = now.offset.id.let { if (it == "Z") "+00:00" else it }
-        return "【当前时间】${now.format(formatter)}（${now.zone.id}，UTC$offset）"
+        return "${header(lang)}${now.format(formatters.getValue(lang))}（${now.zone.id}，UTC$offset）"
     }
 }
