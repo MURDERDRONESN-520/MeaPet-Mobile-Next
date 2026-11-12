@@ -226,6 +226,7 @@ class AppContainer(
             repository = memoryRepository,
             summarizationClient = { apiClient },
             settingsManager = settingsManager,
+            language = { aiLanguage },
             config = config
         )
     }
@@ -236,6 +237,7 @@ class AppContainer(
             service = memoryService,
             repository = memoryRepository,
             settingsManager = settingsManager,
+            language = { aiLanguage },
             config = config
         )
     }

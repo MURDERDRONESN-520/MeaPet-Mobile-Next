@@ -163,4 +163,89 @@ class ContextCompactTest {
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()!!.message!!.contains(R.string.chat_error_compact_no_model.toString()))
     }
+
+
+    // ── 提示词随 AI 语种（i18n L4-D，#176）────────────────────────
+
+    /** 带语种出口的服务桩；fake 引擎抛出供断言请求体。 */
+    private fun engineIn(reply: String) = com.meapet.mobile.client.test.FakeHttpClientEngine {
+        HttpResponse(
+            statusCode = 200,
+            body = """{"choices":[{"message":{"role":"assistant","content":"$reply"}}]}""".encodeToByteArray(),
+            contentType = "application/json"
+        )
+    }
+
+    private fun serviceIn(
+        cm: ConversationManager,
+        engine: com.meapet.mobile.client.test.FakeHttpClientEngine,
+        lang: com.meapet.mobile.i18n.AiLanguage
+    ) = ChatService(
+        clientProvider = {
+            OpenAiCompatibleClient(
+                apiKey = "sk-test",
+                baseUrl = "https://api.example.com/v1",
+                text = { res, _ -> "«R$res»" },
+                engine = engine
+            )
+        },
+        conversationManager = cm,
+        memoryManager = null,
+        settingsManager = settings(),
+        postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+        errorText = ::stubErrorText,
+        language = { lang }
+    )
+
+    private fun requestBody(engine: com.meapet.mobile.client.test.FakeHttpClientEngine): String =
+        (engine.requests.last().body as com.meapet.mobile.client.RequestBody.Json).content
+
+    @Test
+    fun `英文压缩请求用英文指令和英文说话人标签`() = runTest {
+        val engine = engineIn("user prefers tests")
+        val cm = ConversationManager(maxSize = 50)
+        cm.addMessages(history(12))
+
+        serviceIn(cm, engine, com.meapet.mobile.i18n.AiLanguage.EN).compactContext().getOrThrow()
+
+        val body = requestBody(engine)
+        assertTrue("指令应英文: $body", body.contains("previous recap"))
+        assertFalse("不该混入中文指令: $body", body.contains("请把下面这段对话压缩"))
+        assertTrue("说话人标签应英文: $body", body.contains("User: 第 0 句"))
+        assertTrue("材料围栏三语同形: $body", body.contains("---\\n"))
+    }
+
+    @Test
+    fun `日文压缩请求用日文指令和日文说话人标签`() = runTest {
+        val engine = engineIn("要約済み")
+        val cm = ConversationManager(maxSize = 50)
+        cm.addMessages(history(12))
+
+        serviceIn(cm, engine, com.meapet.mobile.i18n.AiLanguage.JA).compactContext().getOrThrow()
+
+        val body = requestBody(engine)
+        assertTrue("指令应日文: $body", body.contains("前情あらすじ"))
+        assertFalse("不该混入中文指令: $body", body.contains("请把下面这段对话压缩"))
+        assertTrue("说话人标签应日文: $body", body.contains("ユーザー: 第 0 句"))
+    }
+
+    @Test
+    fun `摘要抬头随语种写入且跨语言可剥离`() = runTest {
+        // EN 会话写 EN 抬头；stripSummaryPrefix 对任一语言抬头都能剥——
+        // 历史里持久化的是写入当时的抬头，跨语言切换后旧摘要仍要能正确展示
+        val engine = engineIn("recap text")
+        val cm = ConversationManager(maxSize = 50)
+        cm.addMessages(history(12))
+        serviceIn(cm, engine, com.meapet.mobile.i18n.AiLanguage.EN).compactContext().getOrThrow()
+
+        val summary = cm.getMessages().first()
+        assertTrue("EN 摘要抬头: " + summary.content, summary.content.startsWith("[Previous recap]\n"))
+        assertFalse("摘要不是用户消息", summary.isUser)
+        assertEquals("recap text", ChatService.stripSummaryPrefix(summary.content))
+
+        // 旧语言抬头同样可剥，非摘要文本原样返回
+        assertEquals("正文", ChatService.stripSummaryPrefix("【前情摘要】\n正文"))
+        assertEquals("本文", ChatService.stripSummaryPrefix("【前情あらすじ】\n本文"))
+        assertEquals("普通文本原样", ChatService.stripSummaryPrefix("普通文本原样"))
+    }
 }

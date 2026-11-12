@@ -1,5 +1,6 @@
 package com.meapet.mobile.memory
 
+import com.meapet.mobile.i18n.AiLanguage
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -7,6 +8,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MemoryOpsProtocolTest {
+
+    private val allLangs = AiLanguage.entries
 
     // ── 正常解析 ──────────────────────────────────────
 
@@ -274,5 +277,52 @@ class MemoryOpsProtocolTest {
             reminder.contains("勿把你的提议当事实") || reminder.contains("提议当事实"),
             "收尾提醒应禁止把助手提议当事实"
         )
+    }
+
+    @Test
+    fun zhVariantIsTheDefault() {
+        // 默认参数沿用 ZH：存量调用点（含测试）行为不变
+        assertEquals(MemoryOpsProtocol.instructions(), MemoryOpsProtocol.instructions(AiLanguage.ZH))
+        assertEquals(MemoryOpsProtocol.reminder(), MemoryOpsProtocol.reminder(AiLanguage.ZH))
+    }
+
+    @Test
+    fun allVariantsCarryParseableFenceAndAsciiEnums() {
+        // 解析层的承重件不随语言变：围栏字面、三种 type、keywords 字段名都必须在每种变体里逐字出现
+        for (lang in allLangs) {
+            val text = MemoryOpsProtocol.instructions(lang) + "\n" + MemoryOpsProtocol.reminder(lang)
+            assertTrue(text.contains("```${MemoryOpsProtocol.FENCE_LANG}"), "$lang 变体缺围栏")
+            for (type in listOf("SHORT_TERM", "CORE_TRAIT", "FACTUAL")) {
+                assertTrue(text.contains(type), "$lang 变体缺 $type 枚举说明")
+            }
+            assertTrue(text.contains("keywords"), "$lang 变体缺 keywords 字段名")
+            assertTrue(text.contains("op:") && text.contains("targetId"), "$lang 变体缺 op/targetId 键名")
+        }
+    }
+
+    @Test
+    fun allVariantsForbidRecordingAssistantProposals() {
+        // 第 5 条踩坑（模型把自己的邀请写成用户事实）在三种变体里都必须写明
+        val en = MemoryOpsProtocol.instructions(AiLanguage.EN)
+        val ja = MemoryOpsProtocol.instructions(AiLanguage.JA)
+        assertTrue(en.contains("never record your own answers/invitations/proposals"))
+        assertTrue(ja.contains("あなた自身の回答/誘い/提案を事実として記録することも禁止"))
+        val jaReminder = MemoryOpsProtocol.reminder(AiLanguage.JA)
+        assertTrue(jaReminder.contains("提案を事実として扱わない"))
+    }
+
+    @Test
+    fun reminderNamesLookupWordsInEveryLanguage() {
+        for (lang in allLangs) {
+            val reminder = MemoryOpsProtocol.reminder(lang)
+            assertTrue(reminder.contains("keywords"))
+            assertTrue(reminder.contains("[]"))
+            val lookupWord = when (lang) {
+                AiLanguage.ZH -> "查找词"
+                AiLanguage.EN -> "lookup words"
+                AiLanguage.JA -> "検索語"
+            }
+            assertTrue(reminder.contains(lookupWord))
+        }
     }
 }

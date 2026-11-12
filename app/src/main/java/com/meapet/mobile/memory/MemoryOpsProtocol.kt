@@ -1,6 +1,7 @@
 package com.meapet.mobile.memory
 
 import android.util.Log
+import com.meapet.mobile.i18n.AiLanguage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -91,44 +92,126 @@ object MemoryOpsProtocol {
      * 5. 模型会把**自己台词里的邀请/提议**写成用户已发生的事实
      *    （你说「一起去食堂吗」→ 记成「用户今天和你去了食堂」）。
      *    必须强调：只记用户自述或已确认的内容，禁止把助手提议当事实。
+     *
+     * i18n L4-D（#176）：随 AI 语种三语化。**协议层的承重件一律不随语言变**——
+     * 围栏字面 [FENCE_LANG]、op/type/targetId/importance/keywords 等 ASCII 键名与枚举值
+     * 在三种变体里逐字同形（[parseType] 只认 `MemoryType.valueOf`），变体只翻措辞与示例内容。
+     * zh 变体与迁移前逐字节一致（存量装机零感知）。
      */
-    fun instructions(): String = """
-        【记忆协议】
-        你必须在每轮回复的最后附加一个 ```$FENCE_LANG 块，声明要创建/更新/删除哪些记忆。
-        它不展示给用户，正文里绝不要提及；它也**不属于你的台词**——人设的字数上限与语气要求
-        一概不适用，不要为了回复简短而省略它。
+    fun instructions(lang: AiLanguage = AiLanguage.ZH): String = when (lang) {
+        AiLanguage.ZH -> """
+            【记忆协议】
+            你必须在每轮回复的最后附加一个 ```$FENCE_LANG 块，声明要创建/更新/删除哪些记忆。
+            它不展示给用户，正文里绝不要提及；它也**不属于你的台词**——人设的字数上限与语气要求
+            一概不适用，不要为了回复简短而省略它。
 
-        ```$FENCE_LANG
-        [{"op":"create","type":"SHORT_TERM","content":"主人这周在赶毕业论文，压力很大","importance":0.5,"keywords":["毕业论文","赶论文","论文","学业压力"]}]
-        ```
+            ```$FENCE_LANG
+            [{"op":"create","type":"SHORT_TERM","content":"主人这周在赶毕业论文，压力很大","importance":0.5,"keywords":["毕业论文","赶论文","论文","学业压力"]}]
+            ```
 
-        - op: create（默认）/ update / delete，后两者需 targetId，引用下文【用户人设】【相关回忆】里的 id
-        - type: SHORT_TERM（最近经历、状态、在忙的事、提到的人/地点）
-          / CORE_TRAIT（稳定的性格与喜好厌恶）/ FACTUAL（姓名、生日、职业等客观事实）
-          合理选择 type
-        - content 写清主语（「主人说明天要去面试」而非「要去面试」）；importance 取 0~1
-        - keywords 是**查找词**（3~8 个）：用户以后聊到相关话题时会说出口、用来把这条记忆捞回来的词。
-          要覆盖具体事物 + 相关话题/类别（如「主人喜欢炸鸡」→ 炸鸡、喜欢、喜好、食物），
-          别只从 content 机械摘词，也别塞「主人」「用户」「记忆」「对话」这类对检索无用的词
+            - op: create（默认）/ update / delete，后两者需 targetId，引用下文【用户人设】【相关回忆】里的 id
+            - type: SHORT_TERM（最近经历、状态、在忙的事、提到的人/地点）
+              / CORE_TRAIT（稳定的性格与喜好厌恶）/ FACTUAL（姓名、生日、职业等客观事实）
+              合理选择 type
+            - content 写清主语（「主人说明天要去面试」而非「要去面试」）；importance 取 0~1
+            - keywords 是**查找词**（3~8 个）：用户以后聊到相关话题时会说出口、用来把这条记忆捞回来的词。
+              要覆盖具体事物 + 相关话题/类别（如「主人喜欢炸鸡」→ 炸鸡、喜欢、喜好、食物），
+              别只从 content 机械摘词，也别塞「主人」「用户」「记忆」「对话」这类对检索无用的词
 
-        只能记用户侧、且明确说过/确认过的信息；禁止记猜测与可能，也禁止记你自己的回答/邀请/提议
-        （你说「一起去食堂吗」≠ 用户去了食堂；用户没答应前不要记成计划）。
-        优先记以后还能用到的：稳定偏好、身份事实、未完结的事、用户自己提出的计划、重要情绪与关系。
-        一说完就没用的闲聊、重复已知内容、纯寒暄，通常不必记，
-        也不要整轮空着；[] 只适合纯问候或用户整轮都在问你、且没有自述信息时。
-        发现记错或过时的信息，用 update / delete 修正，不要重复创建。
-    """.trimIndent()
+            只能记用户侧、且明确说过/确认过的信息；禁止记猜测与可能，也禁止记你自己的回答/邀请/提议
+            （你说「一起去食堂吗」≠ 用户去了食堂；用户没答应前不要记成计划）。
+            优先记以后还能用到的：稳定偏好、身份事实、未完结的事、用户自己提出的计划、重要情绪与关系。
+            一说完就没用的闲聊、重复已知内容、纯寒暄，通常不必记，
+            也不要整轮空着；[] 只适合纯问候或用户整轮都在问你、且没有自述信息时。
+            发现记错或过时的信息，用 update / delete 修正，不要重复创建。
+        """.trimIndent()
+        AiLanguage.EN -> """
+            [Memory protocol]
+            At the end of every reply you must append a ```$FENCE_LANG block declaring which memories to create/update/delete.
+            It is never shown to the user and must not be mentioned in the visible text; it is also **not part of your lines** —
+            your persona's length caps and tone rules do not apply to it. Never skip it to keep the reply short.
+
+            ```$FENCE_LANG
+            [{"op":"create","type":"SHORT_TERM","content":"Master is rushing his graduation thesis this week, under heavy pressure","importance":0.5,"keywords":["graduation thesis","rushing the thesis","thesis","academic pressure"]}]
+            ```
+
+            - op: create (default) / update / delete — the latter two need targetId, referencing ids
+              in [User persona] and [Related memories] below
+            - type: SHORT_TERM (recent events, current states, what is in progress, people/places mentioned)
+              / CORE_TRAIT (stable personality, likes and dislikes) / FACTUAL (objective facts like name, birthday, occupation)
+              choose the type that fits
+            - content must name its subject ("Master says he has an interview tomorrow", not "has an interview tomorrow"); importance is 0~1
+            - keywords are **lookup words** (3~8): the words the user would actually say when bringing the topic up
+              again later, used to retrieve this memory. Cover the concrete thing plus related topics/categories
+              (e.g. "Master loves fried chicken" → fried chicken, loves, taste, food);
+              do not just mechanically copy words out of content, and do not stuff in useless-for-retrieval words
+              like "Master", "user", "memory", "conversation"
+
+            Record only user-side information that was explicitly stated/confirmed; never record guesses or maybes,
+            and never record your own answers/invitations/proposals as facts
+            (your "shall we go to the canteen together" ≠ the user went to the canteen; do not record it as a plan
+            before the user agrees). Prefer what will still be useful later: stable preferences, identity facts,
+            unfinished business, plans the user proposed themselves, important emotions and relationships.
+            Small talk that is useless the moment it is said, repeats of known content, and pure pleasantries usually
+            need no memory — but do not leave the turn empty either; [] fits only pure greetings or turns where the
+            user was entirely asking you questions and stated nothing. If something recorded is wrong or outdated,
+            fix it with update / delete instead of creating duplicates.
+        """.trimIndent()
+        AiLanguage.JA -> """
+            【記憶プロトコル】
+            毎回の返答の最後に必ず ```$FENCE_LANG ブロックを付け、作成/更新/削除する記憶を宣言すること。
+            このブロックはユーザーには表示されないので本文で言及してはならない。**あなたの台詞にも属さない**——
+            人設の字数上限や口調の指定は一切適用されない。返答を短くするために省略しないこと。
+
+            ```$FENCE_LANG
+            [{"op":"create","type":"SHORT_TERM","content":"ご主人様は今週卒業論文に追われていて、プレッシャーが大きい","importance":0.5,"keywords":["卒業論文","論文","締め切り","学業のプレッシャー"]}]
+            ```
+
+            - op: create（デフォルト）/ update / delete。後の二つは targetId が必要で、下の
+              【ユーザー人物像】【関連する記憶】内の id を引用すること
+            - type: SHORT_TERM（最近の出来事・今の状態・進行中のこと・出てきた人/場所）
+              / CORE_TRAIT（安定した性格と好き嫌い）/ FACTUAL（名前・誕生日・職業などの客観的事実）
+              適切な type を選ぶこと
+            - content は主語を明記する（「ご主人様は明日面接に行くと言った」であり、「面接に行く」だけにしない）；importance は 0〜1
+            - keywords は**検索語**（3〜8 個）：ユーザーが後日この話題を持ち出すときに口にする、この記憶を
+              引き戻すための言葉。具体的な物事 + 関連する話題/カテゴリをカバーすること
+              （例：「ご主人様は唐揚げが好き」→ 唐揚げ、好き、好み、食べ物）。
+              content から機械的に単語を抜き出すだけにせず、「ご主人様」「ユーザー」「記憶」「会話」のような
+              検索に役立たない語を詰め込まないこと
+
+            記録できるのはユーザー側の、明示的に言った/確認された情報だけ。推測や可能性の記録は禁止で、
+            あなた自身の回答/誘い/提案を事実として記録することも禁止
+            （あなたの「一緒に食堂に行かない？」≠ ユーザーが食堂に行った；ユーザーが同意する前に予定として
+            記録しないこと）。今後も使えるものを優先して記録する：安定した好み、身元の事実、未完の用事、
+            ユーザー自身が立てた計画、重要な感情や関係。言った瞬間に用がなくなる雑談、既知情報の繰り返し、
+            純粋な挨拶は通常記録不要——ただし丸ごと空にするのもだめで、[] は純粋な挨拶や、ユーザーが一通り
+            質問してきて自分の情報がなかったターンにだけ使う。記録した内容が間違いや古い情報だと気づいたら、
+            重複して作らず update / delete で直すこと。
+        """.trimIndent()
+    }
 
     /**
      * 收尾提醒，拼在**整个请求的最末尾**（对话历史之后）。
      *
      * [instructions] 在首条 system 消息里，离生成点隔着几十条历史，模型写到末尾时
-     * 注意力已经散了。这里用一句话把要求顶回视野内。
+     * 注意力已经散了。这里用一句话把要求顶回视野内。三语变体的承重件（围栏字面、
+     * `[]`、keywords 字段名）与 zh 同形。
      */
-    fun reminder(): String =
-        "（提醒：回复正文写完后务必附加 ```$FENCE_LANG 块；" +
-            "只记用户说过/确认过的，勿把你的提议当事实；" +
-            "有可复用信息就记，纯寒暄可 []；keywords 写查找词。）"
+    fun reminder(lang: AiLanguage = AiLanguage.ZH): String = when (lang) {
+        AiLanguage.ZH ->
+            "（提醒：回复正文写完后务必附加 ```$FENCE_LANG 块；" +
+                "只记用户说过/确认过的，勿把你的提议当事实；" +
+                "有可复用信息就记，纯寒暄可 []；keywords 写查找词。）"
+        AiLanguage.EN ->
+            "(Reminder: after writing the visible reply, always append a ```$FENCE_LANG block; " +
+                "record only what the user said/confirmed, never treat your own proposals as facts; " +
+                "record reusable information when present, an empty [] is fine for pure small talk; " +
+                "write keywords as lookup words.)"
+        AiLanguage.JA ->
+            "（注意：本文を書き終えたら必ず ```$FENCE_LANG ブロックを添えること；" +
+                "ユーザーが言った/確認したことだけを記録し、自分の提案を事実として扱わないこと；" +
+                "再利用できる情報があれば記録し、純粋な挨拶なら [] で構わない；keywords は検索語で書くこと。）"
+    }
 
     /**
      * 从模型原始回复中剥离记忆协议块，返回干净的可见回复与解析出的操作列表。

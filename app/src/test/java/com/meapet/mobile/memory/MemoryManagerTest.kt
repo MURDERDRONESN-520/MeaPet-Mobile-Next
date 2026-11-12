@@ -1,6 +1,7 @@
 package com.meapet.mobile.memory
 
 import com.meapet.mobile.config.AppConfig
+import com.meapet.mobile.i18n.AiLanguage
 import com.meapet.mobile.settings.SettingsManager
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -103,10 +104,15 @@ class MemoryManagerTest {
 
     // ── buildContext ──────────────────────────────────
 
-    private fun contextManager(repo: MemoryRepository, memoryEnabled: Boolean = true) = MemoryManager(
+    private fun contextManager(
+        repo: MemoryRepository,
+        memoryEnabled: Boolean = true,
+        lang: () -> AiLanguage = { AiLanguage.ZH }
+    ) = MemoryManager(
         service = mock(),
         repository = repo,
         settingsManager = FakeSettings(interval = 10, memoryEnabled = memoryEnabled).build(),
+        language = lang,
         config = AppConfig.DEFAULT
     )
 
@@ -167,6 +173,69 @@ class MemoryManagerTest {
         assertEquals(cap, stable.lines().count { it.startsWith("- [f") }, "注入条数应封顶")
         assertFalse(stable.contains("事实0"), "重要性最低的应被挤出注入")
         assertEquals(cap + 5, repo.getAll().size, "封顶只影响注入，不影响存储")
+    }
+
+    @Test
+    fun contextFollowsEnglishLanguage() = runTest {
+        val repo = MemoryRepository(tmp.newFolder())
+        repo.save(MemoryItem(id = "f1", content = "User's name is Xiaoming", type = MemoryType.FACTUAL))
+        repo.save(
+            MemoryItem(
+                id = "m1",
+                content = "User likes sour fruit",
+                type = MemoryType.SHORT_TERM,
+                keywords = listOf("fruit")
+            )
+        )
+
+        val ctx = contextManager(repo, lang = { AiLanguage.EN }).buildContext("fruit today")
+
+        assertTrue(ctx.stable.startsWith(MemoryOpsProtocol.instructions(AiLanguage.EN)), "英文协议说明应在最前")
+        assertTrue(ctx.stable.contains("[User persona]"), "人设段头应英文")
+        assertFalse(ctx.stable.contains("【用户人设】"), "英文上下文不该混入中文段头")
+        assertFalse(ctx.stable.contains("【记忆协议】"), "英文上下文不该混入中文协议")
+        assertTrue(ctx.tail.trimEnd().endsWith(MemoryOpsProtocol.reminder(AiLanguage.EN)), "收尾提醒应英文")
+        assertTrue(ctx.tail.contains("[Related memories]"), "回忆段头应英文")
+    }
+
+    @Test
+    fun contextFollowsJapaneseLanguage() = runTest {
+        val repo = MemoryRepository(tmp.newFolder())
+        repo.save(MemoryItem(id = "f1", content = "ユーザーの名前は小明", type = MemoryType.FACTUAL))
+        repo.save(
+            MemoryItem(
+                id = "m1",
+                content = "ユーザーは酸っぱい果物が好き",
+                type = MemoryType.SHORT_TERM,
+                keywords = listOf("果物")
+            )
+        )
+
+        val ctx = contextManager(repo, lang = { AiLanguage.JA }).buildContext("今日も果物を買った")
+
+        assertTrue(ctx.stable.startsWith(MemoryOpsProtocol.instructions(AiLanguage.JA)))
+        assertTrue(ctx.stable.contains("【ユーザー人物像】"))
+        assertFalse(ctx.stable.contains("【用户人设】"))
+        assertFalse(ctx.stable.contains("【记忆协议】"))
+        assertTrue(ctx.tail.contains("【関連する記憶】"), "命中回忆段头应日文")
+        assertTrue(ctx.tail.contains("ユーザーは酸っぱい果物が好き"))
+        assertTrue(ctx.tail.trimEnd().endsWith(MemoryOpsProtocol.reminder(AiLanguage.JA)))
+    }
+
+    @Test
+    fun personaFactsOnlyGoToStablePartInEveryLanguage() = runTest {
+        // 前缀缓存承重：人设事实不进每轮变化的长尾，三语都不得破
+        val repo = MemoryRepository(tmp.newFolder())
+        repo.save(MemoryItem(id = "f1", content = "用户叫小明", type = MemoryType.FACTUAL))
+
+        val en = contextManager(repo, lang = { AiLanguage.EN }).buildContext("查一下")
+        val ja = contextManager(repo, lang = { AiLanguage.JA }).buildContext("調べて")
+
+        assertTrue(en.stable.contains("用户叫小明"))
+        assertFalse(en.tail.contains("用户叫小明"))
+        assertTrue(ja.stable.contains("用户叫小明"))
+        assertFalse(ja.tail.contains("用户叫小明"))
+        assertTrue(en.tail.trimEnd().endsWith(MemoryOpsProtocol.reminder(AiLanguage.EN)))
     }
 
     @Test

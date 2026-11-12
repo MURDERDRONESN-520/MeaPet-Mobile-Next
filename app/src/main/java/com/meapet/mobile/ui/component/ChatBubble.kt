@@ -38,6 +38,7 @@ import com.meapet.mobile.R
 import com.meapet.mobile.avatar.AvatarSpec
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
+import com.meapet.mobile.chat.ChatService
 
 /** 气泡宽度上限（dp）。表格类内容需要横向空间，固定 280dp 在大屏上是浪费。 */
 private const val MAX_BUBBLE_WIDTH_DP = 460
@@ -229,9 +230,10 @@ private fun SummaryBubble(message: ChatMessage, modifier: Modifier, alpha: Float
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f * alpha))
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            // 正文去掉【前情摘要】抬头——抬头已经由这格样式本身表达了
+            // 正文去掉摘要抬头——抬头已经由这格样式本身表达了。
+            // 抬头是写入当时的语言（i18n L4-D）：历史里可能有任意语言变体，逐个试
             Text(
-                text = message.content.removePrefix("【前情摘要】\n").trim(),
+                text = ChatService.stripSummaryPrefix(message.content),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
                 style = MaterialTheme.typography.bodySmall,
                 lineHeight = 20.sp

@@ -2,6 +2,7 @@ package com.meapet.mobile.memory
 
 import android.util.Log
 import com.meapet.mobile.config.AppConfig
+import com.meapet.mobile.i18n.AiLanguage
 import com.meapet.mobile.settings.SettingsManager
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,12 +33,16 @@ import kotlinx.coroutines.sync.withLock
  * @param service 记忆业务服务
  * @param repository 记忆存储器
  * @param settingsManager 设置管理器（读取记忆开关、摘要轮次）
+ * @param language 当前 AI 语种（i18n L4-D，#176）：协议说明、段头与类型标签随它三语化。
+ *   每次 `buildContext` 现取——语言切了下一轮就换，不缓存。
  * @param config 应用配置（读取相关回忆注入条数上限）
  */
 class MemoryManager(
     private val service: MemoryService,
     private val repository: MemoryRepository,
     private val settingsManager: SettingsManager,
+    /** 当前 AI 语种（i18n L4-D，#176）：每轮现取，人设/协议/记忆同语种。 */
+    private val language: () -> AiLanguage = { AiLanguage.ZH },
     private val config: AppConfig = AppConfig.DEFAULT
 ) {
     companion object {
@@ -109,36 +114,40 @@ class MemoryManager(
      * [AppConfig.maxPersonaFacts] 限制；短期/长期记忆按关键词匹配注入，受
      * [AppConfig.maxContextMemories] 限制。
      *
+     * 段头/类型标签与协议说明同语种（i18n L4-D，#176）：协议变体文本里按字面引用
+     * 这些段头，三处必须同源。
+     *
      * @param currentInput 用户当前输入，用于匹配相关的短期/长期记忆
      * @return 两段上下文；记忆关闭时返回 [MemoryContext.EMPTY]
      */
     suspend fun buildContext(currentInput: String): MemoryContext {
         if (!isMemoryEnabled()) {
-            Log.i(TAG, "buildContext skipped: 记忆开关已关闭，本轮不会注入记忆协议说明")
+            Log.i(TAG, "buildContext skipped: memory disabled, no protocol/persona injected")
             return MemoryContext.EMPTY
         }
 
+        val lang = language()
         val facts = repository.getPersonaFacts(maxCount = config.maxPersonaFacts)
         val recollections = repository.getRelevant(currentInput, maxCount = config.maxContextMemories)
 
         val stable = buildString {
-            append(MemoryOpsProtocol.instructions())
+            append(MemoryOpsProtocol.instructions(lang))
             if (facts.isNotEmpty()) {
                 appendLine()
                 appendLine()
-                appendLine("【用户人设】（永久，可引用 id 更新/删除）")
-                facts.forEach { appendLine("- [${it.id}] (${typeLabel(it.type)}) ${it.content}") }
+                appendLine(personaHeader(lang))
+                facts.forEach { appendLine("- [${it.id}] (${typeLabel(lang, it.type)}) ${it.content}") }
             }
         }.trimEnd()
 
         val tail = buildString {
             if (recollections.isNotEmpty()) {
-                appendLine("【相关回忆】（关键词匹配，只有相关时才出现，可引用 id 更新/删除）")
-                recollections.forEach { appendLine("- [${it.id}] (${typeLabel(it.type)}) ${it.content}") }
+                appendLine(recollectionsHeader(lang))
+                recollections.forEach { appendLine("- [${it.id}] (${typeLabel(lang, it.type)}) ${it.content}") }
                 appendLine()
             }
             // 提醒必须是最后一段：越靠近生成点，模型越不容易忘了输出协议块
-            append(MemoryOpsProtocol.reminder())
+            append(MemoryOpsProtocol.reminder(lang))
         }
 
         Log.d(
@@ -201,10 +210,45 @@ class MemoryManager(
         Log.i(TAG, "Memory manager reset")
     }
 
-    private fun typeLabel(type: MemoryType): String = when (type) {
-        MemoryType.SHORT_TERM -> "短期"
-        MemoryType.LONG_TERM -> "长期"
-        MemoryType.CORE_TRAIT -> "特质"
-        MemoryType.FACTUAL -> "事实"
+    /**
+     * 类型标签（i18n L4-D，#176）：随 AI 语种走，与协议说明变体里的枚举说明对应。
+     * 枚举值本身（SHORT_TERM…）是 ASCII 协议件不译，这里译的只是拼给模型看的注释词。
+     */
+    private fun typeLabel(lang: AiLanguage, type: MemoryType): String = when (lang) {
+        AiLanguage.ZH -> when (type) {
+            MemoryType.SHORT_TERM -> "短期"
+            MemoryType.LONG_TERM -> "长期"
+            MemoryType.CORE_TRAIT -> "特质"
+            MemoryType.FACTUAL -> "事实"
+        }
+        AiLanguage.EN -> when (type) {
+            MemoryType.SHORT_TERM -> "short-term"
+            MemoryType.LONG_TERM -> "long-term"
+            MemoryType.CORE_TRAIT -> "core trait"
+            MemoryType.FACTUAL -> "fact"
+        }
+        AiLanguage.JA -> when (type) {
+            MemoryType.SHORT_TERM -> "短期"
+            MemoryType.LONG_TERM -> "長期"
+            MemoryType.CORE_TRAIT -> "特性"
+            MemoryType.FACTUAL -> "事実"
+        }
+    }
+
+    /**
+     * 【用户人设】段头（i18n L4-D，#176）。协议说明变体里按字面引用了这两个段头，
+     * 文本与头必须同源同变——引用 [MemoryOpsProtocol] 里的同语言常量而不是各写一份。
+     */
+    private fun personaHeader(lang: AiLanguage): String = when (lang) {
+        AiLanguage.ZH -> "【用户人设】（永久，可引用 id 更新/删除）"
+        AiLanguage.EN -> "[User persona] (permanent; cite the id to update/delete)"
+        AiLanguage.JA -> "【ユーザー人物像】（恒久。id を引用して更新/削除）"
+    }
+
+    /** 【相关回忆】段头（i18n L4-D，#176），同 [personaHeader] 的同源要求。 */
+    private fun recollectionsHeader(lang: AiLanguage): String = when (lang) {
+        AiLanguage.ZH -> "【相关回忆】（关键词匹配，只有相关时才出现，可引用 id 更新/删除）"
+        AiLanguage.EN -> "[Related memories] (keyword-matched, only appears when relevant; cite the id to update/delete)"
+        AiLanguage.JA -> "【関連する記憶】（キーワード一致。関連する時だけ現れ、id を引用して更新/削除）"
     }
 }
