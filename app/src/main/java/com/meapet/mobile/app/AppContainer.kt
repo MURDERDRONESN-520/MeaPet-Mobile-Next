@@ -127,6 +127,15 @@ class AppContainer(
     /** 应用缓存目录（导形象包这类临时产物落这里）。 */
     val cacheDir: File get() = context.cacheDir
 
+    /**
+     * 当前 AI 语种（i18n L4，#161）：提示词/协议/人设变体与回复语言指令的语种键。
+     * 每次取值现解析（per-app locale 33+ 可被系统设置随时改），不缓存。
+     */
+    val aiLanguage: com.meapet.mobile.i18n.AiLanguage
+        get() = com.meapet.mobile.i18n.AppLangResolver.resolve(
+            com.meapet.mobile.ui.i18n.AppLocales.effectiveLanguage(context)
+        ) { com.meapet.mobile.i18n.AppLangResolver.systemTag() }
+
     val settingsManager: SettingsManager by lazy {
         SettingsManager(context, atRestDataKeyProvider)
     }
