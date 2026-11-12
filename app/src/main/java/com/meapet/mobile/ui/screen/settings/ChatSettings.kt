@@ -23,7 +23,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.R
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
-import com.meapet.mobile.settings.SettingsKeys
 
 // ═══════════════════════════════════════════════════
 //  对话：System Prompt 与记忆系统
@@ -54,13 +53,14 @@ internal fun SystemPromptSection(
         Spacer(Modifier.height(8.dp))
 
         // 恢复默认：首次点击变红字「确认恢复？」，再次点击才执行；失焦/超时自动还原
+        // （i18n L4-B：复位 = 删键 = 出厂跟随语言；文本框立即换成**当前语言**的变体）
         OutlinedButton(
             onClick = {
                 if (confirmReset) {
                     confirmReset = false
                     // 1. 立即更新本地编辑状态（文本框内容瞬间变化）
-                    local.systemPrompt = SettingsKeys.Defaults.SYSTEM_PROMPT
-                    // 2. 异步写入 DataStore
+                    local.systemPrompt = viewModel.currentFactoryPrompt()
+                    // 2. 异步删键 DataStore
                     viewModel.resetSystemPrompt()
                 } else {
                     confirmReset = true

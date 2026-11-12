@@ -57,7 +57,9 @@ data class SettingsUiState(
     val model: String = SettingsKeys.Defaults.MODEL,
     val temperature: Double = SettingsKeys.Defaults.TEMPERATURE,
     val maxTokens: Int = SettingsKeys.Defaults.MAX_TOKENS,
-    val systemPrompt: String = SettingsKeys.Defaults.SYSTEM_PROMPT,
+    val systemPrompt: String = com.meapet.mobile.i18n.PersonaTexts.DEFAULTS.getValue(
+        com.meapet.mobile.i18n.AiLanguage.ZH
+    ),
     val enableMemory: Boolean = SettingsKeys.Defaults.ENABLE_MEMORY,
     val enableAutoSummary: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY,
     val summaryInterval: Int = SettingsKeys.Defaults.SUMMARY_INTERVAL,
@@ -254,7 +256,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             model = settingsManager.getModel(),
             temperature = settingsManager.getTemperature(),
             maxTokens = settingsManager.getMaxTokens(),
-            systemPrompt = settingsManager.getSystemPrompt(),
+            systemPrompt = settingsManager.getSystemPrompt(container.aiLanguage),
             enableMemory = settingsManager.isMemoryEnabled(),
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
@@ -457,20 +459,28 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /** 保存 System Prompt（失焦/离开页面时调用）；值有变化才落盘。 */
+    /** 保存 System Prompt（失焦/离开页面时调用）；值有变化才落盘。出厂变体与缺席等值，不落盘。 */
     fun saveSystemPrompt(prompt: String) {
         viewModelScope.launch {
-            if (prompt == settingsManager.getSystemPrompt()) return@launch
-            settingsManager.setSystemPrompt(prompt)
+            if (prompt == settingsManager.getSystemPrompt(container.aiLanguage)) return@launch
+            if (com.meapet.mobile.i18n.PersonaTexts.isFactoryVariant(prompt)) {
+                settingsManager.removeSystemPrompt()
+            } else {
+                settingsManager.setSystemPrompt(prompt)
+            }
         }
     }
 
-    /** 将 System Prompt 恢复为默认值并持久化。 */
+    /** 将 System Prompt 恢复为出厂（i18n L4-B：删键——缺席 = 出厂跟随语言）。 */
     fun resetSystemPrompt() {
         viewModelScope.launch {
-            settingsManager.setSystemPrompt(SettingsKeys.Defaults.SYSTEM_PROMPT)
+            settingsManager.removeSystemPrompt()
         }
     }
+
+    /** 当前语言的出厂人设文本（复位按钮把文本框立即换成这个，i18n L4-B）。 */
+    fun currentFactoryPrompt(): String =
+        com.meapet.mobile.i18n.PersonaTexts.DEFAULTS.getValue(container.aiLanguage)
 
     fun updateTemperature(temp: Double) {
         viewModelScope.launch { settingsManager.setTemperature(temp) }

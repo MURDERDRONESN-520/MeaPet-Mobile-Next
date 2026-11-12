@@ -137,7 +137,7 @@ class AppContainer(
         ) { com.meapet.mobile.i18n.AppLangResolver.systemTag() }
 
     val settingsManager: SettingsManager by lazy {
-        SettingsManager(context, atRestDataKeyProvider)
+        SettingsManager(context, atRestDataKeyProvider) { aiLanguage }
     }
 
     /** 文件级常驻加密接缝：开关关（出厂态）时行为与明文时代逐字节一致。导出线也用它做解密读。 */
@@ -251,6 +251,7 @@ class AppContainer(
             errorText = { res, arg ->
                 context.getString(res, *(arg?.let { arrayOf<Any?>(it) } ?: emptyArray()))
             },
+            language = { aiLanguage },
             config = config
         )
     }

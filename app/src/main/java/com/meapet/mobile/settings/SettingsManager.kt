@@ -40,6 +40,8 @@ import kotlinx.coroutines.runBlocking
 class SettingsManager(
     context: Context,
     private val dataKeyProvider: com.meapet.mobile.security.DataKeyProvider? = null,
+    /** 当前 AI 语种 provider（i18n L4-B）：systemPromptFlow 按「键缺席 = 出厂跟随语言」解析展示。 */
+    private val aiLanguageProvider: () -> com.meapet.mobile.i18n.AiLanguage = { com.meapet.mobile.i18n.AiLanguage.ZH },
 ) : com.meapet.mobile.security.ApiKeySettings {
 
     private val dataStore = context.appDataStore
@@ -171,9 +173,9 @@ class SettingsManager(
         prefs[KEY_SUMMARY_INTERVAL] ?: SettingsKeys.Defaults.SUMMARY_INTERVAL
     }
 
-    /** System prompt 流。 */
+    /** System prompt 流。键缺席 = 出厂人设，跟随语言（i18n L4-B，#174）。 */
     val systemPromptFlow: Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_SYSTEM_PROMPT] ?: SettingsKeys.Defaults.SYSTEM_PROMPT
+        com.meapet.mobile.i18n.PersonaTexts.resolve(prefs[KEY_SYSTEM_PROMPT], aiLanguageProvider())
     }
 
     /** 主题模式流。 */
@@ -453,7 +455,15 @@ class SettingsManager(
     fun getModel(): String = currentPrefs()[KEY_MODEL] ?: SettingsKeys.Defaults.MODEL
     fun getTemperature(): Double = currentPrefs()[KEY_TEMPERATURE] ?: SettingsKeys.Defaults.TEMPERATURE
     fun getMaxTokens(): Int = currentPrefs()[KEY_MAX_TOKENS] ?: SettingsKeys.Defaults.MAX_TOKENS
-    fun getSystemPrompt(): String = currentPrefs()[KEY_SYSTEM_PROMPT] ?: SettingsKeys.Defaults.SYSTEM_PROMPT
+    /**
+     * 生效 System Prompt（i18n L4-B，#174）：键**缺席 = 出厂人设跟随语言**——没有存过
+     * 自定义值时，按 [lang] 取 PersonaTexts 的变体（zh 变体即既有出厂值，存量装机不变）；
+     * 存过自定义值（含与出厂变体等值的旧盘）就原样用，不随语言变。
+     */
+    fun getSystemPrompt(lang: com.meapet.mobile.i18n.AiLanguage): String =
+        com.meapet.mobile.i18n.PersonaTexts.resolve(currentPrefs()[KEY_SYSTEM_PROMPT], lang)
+
+    fun getSystemPrompt(): String = getSystemPrompt(com.meapet.mobile.i18n.AiLanguage.ZH)
     fun isMemoryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_MEMORY] ?: SettingsKeys.Defaults.ENABLE_MEMORY
     fun isAutoSummaryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_AUTO_SUMMARY] ?: SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY
     fun getSummaryInterval(): Int = currentPrefs()[KEY_SUMMARY_INTERVAL] ?: SettingsKeys.Defaults.SUMMARY_INTERVAL
@@ -726,6 +736,15 @@ class SettingsManager(
 
     suspend fun setSystemPrompt(prompt: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SYSTEM_PROMPT] = prompt }
+    }
+
+    /**
+     * 复位 System Prompt（i18n L4-B）：**删键**而不是写默认值——「出厂」这一格的语义
+     * 是键缺席，删掉后各语言各取各的变体。旧版把 zh 变体写回盘上的行为由
+     * [getSystemPrompt] 的等值归一在读取侧兜住。
+     */
+    suspend fun removeSystemPrompt() {
+        cachedPrefs = dataStore.edit { prefs -> prefs.remove(KEY_SYSTEM_PROMPT) }
     }
 
     suspend fun setThemeMode(mode: String) {

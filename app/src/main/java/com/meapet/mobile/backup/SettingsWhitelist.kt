@@ -104,10 +104,18 @@ object SettingsWhitelist {
             // 头像一格存两档，图片档的值是**本机绝对路径**（设备绑定，与 wallpaper_path 同列）。
             // 整值进包会把路径交给拿到包的人，还会让新机器指着不存在的文件；所以进包的只有
             // 「这是图片档」那半句，图本体走 AVATAR 类别，落地后由 applier 回写全值。
-            val value = if (key.name == SettingsKeys.AVATAR && raw is String) {
-                if (raw.startsWith(IMAGE_PREFIX)) IMAGE_PREFIX else raw
-            } else {
-                raw
+            var value: Any = raw
+            if (key.name == SettingsKeys.AVATAR && raw is String) {
+                value = if (raw.startsWith(IMAGE_PREFIX)) IMAGE_PREFIX else raw
+            }
+            // system_prompt 是「一格存出厂/自定义两档」：出厂变体整值进包等于把整套人设
+            // 文本硬塞进包里，且目标机的语言变体才是它该落的那格（i18n L4-B）——所以
+            // 出厂变体一律不入包（缺键 = 出厂跟随语言，导入侧按目标机语言自取变体），
+            // 只有用户自定义值才整值进包。
+            if (key.name == SettingsKeys.SYSTEM_PROMPT &&
+                raw is String && com.meapet.mobile.i18n.PersonaTexts.isFactoryVariant(raw)
+            ) {
+                continue
             }
             properties[key.name] = when (kind) {
                 Kind.Str -> JsonPrimitive(value as String)

@@ -100,6 +100,28 @@ class SettingsWhitelistTest {
         assertTrue("文本档整值进包", SettingsWhitelist.encodeFrom(textMode).contains("喵"))
     }
 
+    /**
+     * system_prompt 是「出厂/自定义」两档：出厂变体不入包（缺键 = 出厂跟随语言，
+     * 目标机按自己的语言变体取，i18n L4-B）；自定义值整值进包，逐位回来。
+     */
+    @Test
+    fun export_dropsFactoryPersonaKeepsCustom() {
+        for (variant in com.meapet.mobile.i18n.PersonaTexts.DEFAULTS.values) {
+            val snapshot = mutablePreferencesOf().apply {
+                this[stringPreferencesKey("system_prompt")] = variant
+            }
+            val text = SettingsWhitelist.encodeFrom(snapshot)
+            assertFalse("出厂变体不该进包（${variant.take(12)}…）", text.contains("system_prompt"))
+        }
+
+        val custom = "你是测试人设，语气随意。"
+        val customSnapshot = mutablePreferencesOf().apply {
+            this[stringPreferencesKey("system_prompt")] = custom
+        }
+        val back = SettingsWhitelist.decodeTo(SettingsWhitelist.encodeFrom(customSnapshot))
+        assertEquals(custom, back[stringPreferencesKey("system_prompt")])
+    }
+
     @Test
     fun roundtrip_preservesAllWhitelistedValues() {
         val text = SettingsWhitelist.encodeFrom(snapshot())

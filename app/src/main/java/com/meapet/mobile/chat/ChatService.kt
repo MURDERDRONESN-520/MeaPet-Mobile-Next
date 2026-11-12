@@ -48,6 +48,8 @@ class ChatService(
     private val settingsManager: SettingsManager,
     private val postProcessScope: CoroutineScope,
     private val errorText: (res: Int, arg: Any?) -> String,
+    /** 当前 AI 语种（i18n L4，#161）：人设变体与回复语言指令都按它取。每次发送现取，语言切了立即生效。 */
+    private val language: () -> com.meapet.mobile.i18n.AiLanguage = { com.meapet.mobile.i18n.AiLanguage.ZH },
     private val config: AppConfig = AppConfig.DEFAULT
 ) {
     companion object {
@@ -110,8 +112,8 @@ class ChatService(
                 // 2) 获取记忆上下文（拆成稳定段与每轮都变的尾部段，见 MemoryContext）
                 val memoryContext = memoryManager?.buildContext(content)
 
-                // 3) 获取设置
-                val systemPrompt = settingsManager.getSystemPrompt()
+                // 3) 获取设置（人设键缺席 = 出厂跟随语言，i18n L4-B）
+                val systemPrompt = settingsManager.getSystemPrompt(language())
                 val model = settingsManager.getModel()
                 val temperature = settingsManager.getTemperature()
                 val maxTokens = settingsManager.getMaxTokens()
