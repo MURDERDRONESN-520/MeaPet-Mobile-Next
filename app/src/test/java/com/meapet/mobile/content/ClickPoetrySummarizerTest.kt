@@ -166,4 +166,66 @@ class ClickPoetrySummarizerTest {
         assertFalse(outcome.ok)
         assertTrue(outcome.failureReason!!.contains(R.string.poetry_summarize_timeout.toString()))
     }
+
+    // ── 提示词随 AI 语种（i18n L4-E，#177）────────────────────────
+
+    private fun summarizerIn(
+        lang: com.meapet.mobile.i18n.AiLanguage,
+        content: String = "ok"
+    ): Pair<ClickPoetrySummarizer, FakeHttpClientEngine> {
+        val engine = FakeHttpClientEngine {
+            HttpResponse(200, fakeChatResponse(content).encodeToByteArray(), "application/json")
+        }
+        val client = OpenAiCompatibleClient(apiKey = "k", baseUrl = "https://example.com/v1", text = ::stubText, engine = engine)
+        return ClickPoetrySummarizer(
+            clientProvider = { client },
+            modelProvider = { "test-model" },
+            resolveText = ::stubText,
+            language = { lang }
+        ) to engine
+    }
+
+    @Test
+    fun `英文会话 桌宠口吻与资料围栏都是英文`() = runTest {
+        val (summarizer, engine) = summarizerIn(com.meapet.mobile.i18n.AiLanguage.EN)
+        summarizer.summarize("a fetched passage")
+        val body = (engine.requests.single().body as RequestBody.Json).content
+        assertTrue(body, body.contains("desktop pet"))
+        assertTrue(body, body.contains("<<MATERIAL"))
+        assertTrue(body, body.contains("<<END MATERIAL>>"))
+        assertFalse("不该混入中文围栏正文: $body", body.contains("仅作素材"))
+        assertFalse("不该混入中文桌宠口吻: $body", body.contains("你是桌宠"))
+        assertTrue("上限数字要进提示词: $body", body.contains("60"))
+    }
+
+    @Test
+    fun `日文会话 桌宠口吻与资料围栏都是日文`() = runTest {
+        val (summarizer, engine) = summarizerIn(com.meapet.mobile.i18n.AiLanguage.JA)
+        summarizer.summarize("取得した文章")
+        val body = (engine.requests.single().body as RequestBody.Json).content
+        assertTrue(body, body.contains("デスクトップペット"))
+        assertTrue(body, body.contains("<<資料"))
+        assertTrue(body, body.contains("<<END 資料>>"))
+        assertFalse("不该混入中文口吻: $body", body.contains("你是桌宠"))
+    }
+
+    @Test
+    fun `语种切换后同实例下一次总结即用新语种`() = runTest {
+        var lang = com.meapet.mobile.i18n.AiLanguage.ZH
+        val engine = FakeHttpClientEngine {
+            HttpResponse(200, fakeChatResponse("好").encodeToByteArray(), "application/json")
+        }
+        val client = OpenAiCompatibleClient(apiKey = "k", baseUrl = "https://example.com/v1", text = ::stubText, engine = engine)
+        val summarizer = ClickPoetrySummarizer(
+            clientProvider = { client },
+            modelProvider = { "test-model" },
+            resolveText = ::stubText,
+            language = { lang }
+        )
+        summarizer.summarize("素材")
+        lang = com.meapet.mobile.i18n.AiLanguage.EN
+        summarizer.summarize("material")
+        val second = (engine.requests.last().body as RequestBody.Json).content
+        assertTrue("提供者应按次现取: $second", second.contains("desktop pet"))
+    }
 }

@@ -4,6 +4,7 @@ import android.util.Log
 import com.meapet.mobile.client.HttpClientEngine
 import com.meapet.mobile.client.HttpMethod
 import com.meapet.mobile.client.HttpRequest
+import com.meapet.mobile.i18n.AiLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -26,21 +27,25 @@ data class WeatherReading(
  * 只负责"发一发 + 判成败 + 解析"，不含刷新节奏与缓存（那是 [WeatherRepository] 的职责）。
  * 用 [engine] 抽象，单元测试注入 Fake 引擎，无需真实网络。
  *
- * 解析口径（`?format=j1&lang=zh-cn`）：
+ * 解析口径（`?format=j1&lang=<wttrLang>`）：
  * - `current_condition[0].temp_C` 字符串温度；
- * - 现象取 `lang_zh-cn[0].value`——注意键名带连字符，只能按字符串下标取；
- * - 中文档缺失时回落 `weatherDesc[0].value`（英文）。
+ * - 现象取 `lang_<wttrLang>[0].value`——注意键名带连字符，只能按字符串下标取；
+ * - 该语言档缺失时回落 `weatherDesc[0].value`（英文）。
  *
  * 任何非"可用读数"（非 2xx、缺数组、缺字段）都返回 null，不抛异常。
+ *
+ * i18n L4-E（#177）：现象语种随 AI 语种。[language] 是提供者而非值——每轮现取。
  */
 class WeatherClient(
-    private val engine: HttpClientEngine
+    private val engine: HttpClientEngine,
+    private val language: () -> AiLanguage = { AiLanguage.ZH }
 ) {
 
     suspend fun fetch(query: String): WeatherReading? {
         return try {
+            val lang = language()
             val url = "$BASE_URL/${URLEncoder.encode(query, "UTF-8").replace("+", "%20")}" +
-                "?format=j1&lang=zh-cn"
+                "?format=j1&lang=${lang.wttrLang}"
             val response = engine.execute(
                 HttpRequest(method = HttpMethod.GET, url = url, headers = mapOf("Accept" to "application/json"))
             )
@@ -51,7 +56,7 @@ class WeatherClient(
             val obj = json.parseToJsonElement(response.bodyAsText()).jsonObject
             val current = obj["current_condition"]?.jsonArray?.firstOrNull()?.jsonObject ?: return null
             val temp = current.str("temp_C")?.takeIf { it.isNotBlank() } ?: return null
-            val condition = current.zhCondition() ?: current.enCondition() ?: return null
+            val condition = current.localizedCondition(lang) ?: current.enCondition() ?: return null
             WeatherReading(tempC = temp, condition = condition)
         } catch (e: CancellationException) {
             throw e
@@ -61,9 +66,8 @@ class WeatherClient(
         }
     }
 
-    /** 中文现象：`lang_zh-cn` 键带连字符，只能字符串下标取。 */
-    private fun kotlinx.serialization.json.JsonObject.zhCondition(): String? =
-        (this["lang_zh-cn"] as? kotlinx.serialization.json.JsonArray)
+    private fun kotlinx.serialization.json.JsonObject.localizedCondition(lang: AiLanguage): String? =
+        (this["lang_${lang.wttrLang}"] as? kotlinx.serialization.json.JsonArray)
             ?.firstOrNull()?.jsonObject?.str("value")
 
     private fun kotlinx.serialization.json.JsonObject.enCondition(): String? =

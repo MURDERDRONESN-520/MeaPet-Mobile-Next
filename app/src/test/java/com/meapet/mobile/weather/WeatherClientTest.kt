@@ -49,6 +49,38 @@ class WeatherClientTest {
         assertEquals("Clear", reading?.condition)
     }
 
+    // ── 现象语种随 AI 语种（i18n L4-E，#177）────────────────────────
+
+    @Test
+    fun `英文会话请求 lang_en 并解 lang_en 现象`() = runTest {
+        val engine = FakeHttpClientEngine {
+            response(200, """{"current_condition":[{"temp_C":"3","lang_en":[{"value":"Light drizzle"}],"weatherDesc":[{"value":"Light drizzle"}]}]}""")
+        }
+        val reading = WeatherClient(engine, language = { com.meapet.mobile.i18n.AiLanguage.EN }).fetch("Beijing")
+        assertEquals("Light drizzle", reading?.condition)
+        assertTrue(engine.requests.single().url.endsWith("?format=j1&lang=en"))
+    }
+
+    @Test
+    fun `日文会话请求 lang_ja 并解 lang_ja 现象`() = runTest {
+        val engine = FakeHttpClientEngine {
+            response(200, """{"current_condition":[{"temp_C":"3","lang_ja":[{"value":"霧雨"}],"weatherDesc":[{"value":"Light drizzle"}]}]}""")
+        }
+        val reading = WeatherClient(engine, language = { com.meapet.mobile.i18n.AiLanguage.JA }).fetch("東京")
+        assertEquals("霧雨", reading?.condition)
+        assertTrue(engine.requests.single().url.endsWith("?format=j1&lang=ja"))
+    }
+
+    @Test
+    fun `en 档缺失仍回落英文 weatherDesc`() = runTest {
+        val english = """{"current_condition":[{"temp_C":"-1","weatherDesc":[{"value":"Clear"}]}]}"""
+        val reading = WeatherClient(
+            FakeHttpClientEngine { response(200, english) },
+            language = { com.meapet.mobile.i18n.AiLanguage.EN }
+        ).fetch("Beijing")
+        assertEquals("Clear", reading?.condition)
+    }
+
     @Test
     fun `缺温度或缺现象即失败`() = runTest {
         val noTemp = """{"current_condition":[{"lang_zh-cn":[{"value":"晴"}]}]}"""

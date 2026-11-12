@@ -636,6 +636,9 @@
     <string name="widget_location_placeholder">場所 —</string>
     <string name="widget_game_fallback">ゲーム</string>
 
+    <!-- WidgetLayer.kt：カレンダーの日付書式（i18n L4-E、DateTimeFormatter パターン） -->
+    <string name="widget_calendar_date_pattern">M月d日</string>
+
     <!-- WidgetLayer.kt：日历表头（周一起始） -->
     <string-array name="widget_weekdays">
         <item>月</item>

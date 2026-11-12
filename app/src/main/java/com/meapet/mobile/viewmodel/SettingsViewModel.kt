@@ -1257,7 +1257,12 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         if (_state.value.visionProbeRunning) return
         viewModelScope.launch {
             _state.update { it.copy(visionProbeRunning = true, visionProbeMessage = null) }
-            val outcome = VisionProbe.probe(container.apiClient, settingsManager.getModel(), ::text)
+            val outcome = VisionProbe.probe(
+                container.apiClient,
+                settingsManager.getModel(),
+                ::text,
+                container.aiLanguage
+            )
             val message = when (outcome) {
                 is VisionProbeOutcome.Supported -> {
                     settingsManager.setScreenVisionChatModel(true)

@@ -30,4 +30,12 @@ class VisionProbeTest {
         assertFalse(VisionProbe.isCorrect(""))
         assertFalse(VisionProbe.isCorrect("抱歉，我看不到图片。"))
     }
+
+    @Test
+    fun questionFollowsLanguage() {
+        // 题干随 AI 语种出（i18n L4-E，#177），判分仍只看数字
+        assertTrue(VisionProbe.question(com.meapet.mobile.i18n.AiLanguage.ZH).contains("数字"))
+        assertTrue(VisionProbe.question(com.meapet.mobile.i18n.AiLanguage.EN).contains("number"))
+        assertTrue(VisionProbe.question(com.meapet.mobile.i18n.AiLanguage.JA).contains("数字"))
+    }
 }

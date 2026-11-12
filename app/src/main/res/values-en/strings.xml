@@ -636,6 +636,9 @@
     <string name="widget_location_placeholder">Location —</string>
     <string name="widget_game_fallback">Game</string>
 
+    <!-- WidgetLayer.kt: calendar date pattern (i18n L4-E, DateTimeFormatter pattern) -->
+    <string name="widget_calendar_date_pattern">MMM d</string>
+
     <!-- WidgetLayer.kt：日历表头（周一起始） -->
     <string-array name="widget_weekdays">
         <item>Mon</item>

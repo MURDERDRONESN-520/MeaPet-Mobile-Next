@@ -10,6 +10,7 @@ import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
+import com.meapet.mobile.i18n.AiLanguage
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 
@@ -37,7 +38,15 @@ object VisionProbe {
     /** 测试图里的数字。改这里必须同步改图与判分。 */
     const val EXPECTED = "7"
 
-    const val QUESTION = "只回答图中的数字，不要解释。"
+    /**
+     * 探测题（i18n L4-E，#177）：随 AI 语种出题，避免英文会话里夹一句中文指令。
+     * 判分只看数字（[isCorrect]），与题干措辞无关。
+     */
+    fun question(lang: AiLanguage): String = when (lang) {
+        AiLanguage.ZH -> "只回答图中的数字，不要解释。"
+        AiLanguage.EN -> "Answer only with the number shown in the image; do not explain."
+        AiLanguage.JA -> "画像に写っている数字だけを答えてください。説明は不要です。"
+    }
 
     private const val SIZE = 128
 
@@ -52,6 +61,7 @@ object VisionProbe {
         client: OpenAiCompatibleClient,
         model: String,
         text: (res: Int, args: Array<out Any?>) -> String,
+        language: AiLanguage = AiLanguage.ZH,
     ): VisionProbeOutcome {
         val body = ApiRequest.chatCompletion(
             model = model,
@@ -59,7 +69,7 @@ object VisionProbe {
                 ApiRequest.visionMessage(
                     role = "user",
                     content = listOf(
-                        ApiRequest.textContent(QUESTION),
+                        ApiRequest.textContent(question(language)),
                         ApiRequest.imageUrlContent(testImageDataUrl()),
                     ),
                 )

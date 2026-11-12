@@ -9,6 +9,17 @@ package com.meapet.mobile.i18n
 enum class AiLanguage {
     ZH, EN, JA;
 
+    /**
+     * wttr.in 的现象语种档（i18n L4-E，#177）。wttr.in 用 `zh-cn` / `en` / `ja` 三档，
+     * 与语言 tag 的写法不同（无国家码、小写），不能拿 `tag` 直接拼。
+     */
+    val wttrLang: String
+        get() = when (this) {
+            ZH -> "zh-cn"
+            EN -> "en"
+            JA -> "ja"
+        }
+
     companion object {
         /** 语言 tag（zh-CN / en-US / ja-JP 等）→ 枚举；只看主子码，未知回落 ZH（项目默认语）。 */
         fun fromTag(tag: String?): AiLanguage {

@@ -175,7 +175,8 @@ class AppContainer(
                     connectTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS,
                     requestTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS,
                     socketTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS
-                )
+                ),
+                language = { aiLanguage },
             ),
             scope = applicationScope,
         )
@@ -191,6 +192,7 @@ class AppContainer(
             clientProvider = { apiClient },
             modelProvider = { settingsManager.getModel() },
             resolveText = { res, args -> context.getString(res, *args) },
+            language = { aiLanguage },
             logger = { Log.w("ClickPoetrySummary", it) }
         )
     }

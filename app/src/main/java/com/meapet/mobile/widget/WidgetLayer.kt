@@ -413,12 +413,13 @@ private fun SquareDateCell(text: String, modifier: Modifier = Modifier) {
 
 // ── 日历（人裁 2026-11-09：x月x日 与当月表；标今日、周一起始）──
 
-private val dateTextFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA)
-
 @Composable
 private fun CalendarDateTextContent() {
+    // 日期格式随 UI 语种（i18n L4-E，#177）：三语各一种形状，不跟 JVM 默认 locale 漂
+    val pattern = stringResource(R.string.widget_calendar_date_pattern)
+    val formatter = remember(pattern) { DateTimeFormatter.ofPattern(pattern, Locale.CHINA) }
     Text(
-        text = LocalDate.now(ZoneId.systemDefault()).format(dateTextFormatter),
+        text = LocalDate.now(ZoneId.systemDefault()).format(formatter),
         fontSize = 18.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
