@@ -4,6 +4,7 @@ import android.util.Log
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.audio.TtsAudioPlayer
+import com.meapet.mobile.i18n.AiLanguage
 import com.meapet.mobile.tts.g2p.TtsLanguage
 import com.meapet.mobile.tts.model.TtsModelManager
 import com.meapet.mobile.tts.model.TtsModelState
@@ -22,14 +23,17 @@ import java.util.concurrent.atomic.AtomicInteger
  * 主界面与悬浮窗两路 LLM 回复都汇聚到这里：[speak] 先查对应开关与模型就绪，
  * 满足则把整段回复一次性合成后播放。新回复到达时取消上一段（旧话不念完）。
  *
- * 当前仅支持中文，整段一次合成（不分句、不并行），保持实现简单可靠。
+ * 语种策略（i18n L5-F）：中文走 VITS，英文走 piper（英文包就绪时）；日文无引擎、
+ * 诚实跳过——不拿其他语种的引擎冒充。整段一次合成（不分句、不并行）。
  */
 class TtsManager(
     private val settingsManager: SettingsManager,
     private val modelManager: TtsModelManager,
     private val synthesizer: TtsSynthesizer,
     private val player: TtsAudioPlayer,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    /** AI 会话语种提供者（每次 speak 现取，切语言即时生效；i18n L5-F）。 */
+    private val language: () -> AiLanguage = { AiLanguage.ZH }
 ) {
     companion object {
         private const val TAG = "TtsManager"
@@ -98,9 +102,21 @@ class TtsManager(
             Log.d(TAG, "本次会话已静音，跳过朗读")
             return
         }
-        if (modelManager.state.value != TtsModelState.Ready) {
-            Log.d(TAG, "模型未就绪（state=${modelManager.state.value}），跳过朗读")
-            return
+        val lang = TtsLanguage.fromAi(language())
+        when {
+            lang == TtsLanguage.JA -> {
+                Log.i(TAG, "日文无 TTS 引擎，不朗读（不回落中文）")
+                return
+            }
+            lang == TtsLanguage.EN && !modelManager.isEnglishModelReady() -> {
+                Log.d(TAG, "英文模型包未就绪（需 en_us.onnx + en_us.json），跳过朗读")
+                return
+            }
+            lang == TtsLanguage.ZH && modelManager.state.value != TtsModelState.Ready -> {
+                Log.d(TAG, "中文模型未就绪（state=${modelManager.state.value}），跳过朗读")
+                return
+            }
+            else -> {}
         }
         var text = message.content.trim()
         if (text.isEmpty()) {
@@ -131,8 +147,8 @@ class TtsManager(
             try {
                 Log.d(TAG, "speak: 开始合成 '${text.take(20)}' (${text.length} 字, lenScale=$lengthScale)")
                 val audio = synthesizer.synthesize(
-                    text, TtsLanguage.ZH,
-                    config = TtsSynthesizer.SynthesisConfig(lengthScale = lengthScale)
+                    text, lang,
+                    config = TtsSynthesizer.Companion.SynthesisConfig(lengthScale = lengthScale)
                 )
                 Log.d(TAG, "speak: 合成完成，audio=${audio.size} 样本")
                 // 合成期间可能有更新的 speak/stop（cancel 对 native 推理无效）：

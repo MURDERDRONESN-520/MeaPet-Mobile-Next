@@ -1,15 +1,30 @@
 package com.meapet.mobile.tts.g2p
 
 /**
- * TTS 发音语言。本期仅开放中文；枚举保留以便后续扩展。
+ * TTS 发音语言。
+ *
+ * - [ZH] 中文：四模块 VITS（[VitsSynthesizer]），隐式回退项；
+ * - [EN] 英文：piper 整图（[PiperVoice]）；
+ * - [JA] 日文：本期无引擎，语音路线不可用（见 TtsManager 的语种策略）。
+ *
+ * 日文不得回退成中文：拿中文引擎去读日文文本只会念出乱码。
  */
 enum class TtsLanguage(val tag: String) {
-    ZH("ZH");
+    ZH("ZH"),
+    EN("EN"),
+    JA("JA");
 
     companion object {
         /** 从设置里存的字符串解析，容错回退中文。 */
         fun fromStored(value: String?): TtsLanguage =
             entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: ZH
+
+        /** AI 会话语种 → TTS 发音语种（i18n L5-F）。 */
+        fun fromAi(language: com.meapet.mobile.i18n.AiLanguage): TtsLanguage = when (language) {
+            com.meapet.mobile.i18n.AiLanguage.ZH -> ZH
+            com.meapet.mobile.i18n.AiLanguage.EN -> EN
+            com.meapet.mobile.i18n.AiLanguage.JA -> JA
+        }
     }
 }
 

@@ -154,7 +154,7 @@
     <string name="settings_retry">Retry</string>
     <string name="settings_import_local">Import from local storage</string>
     <string name="settings_tts_not_downloaded">Voice model not downloaded</string>
-    <string name="settings_tts_not_downloaded_desc">About 72MB; voice unlocks after the download. If the network is restricted, import from a local zip</string>
+    <string name="settings_tts_not_downloaded_desc">About 132MB (Chinese 72MB + English 60MB); Chinese and English voices unlock after the download. If the network is restricted, import from a local zip</string>
     <string name="settings_tts_not_downloaded_no_url">No model download URL configured; import from a local zip</string>
     <string name="settings_tts_download">Download model</string>
 
@@ -932,6 +932,8 @@
     <string name="tts_model_write_failed_fmt">Failed to write to disk: %1$s</string>
     <string name="tts_model_file_too_large_fmt">File is too large: %1$s</string>
     <string name="tts_model_zip_missing_fmt">The resource pack is missing models: %1$s</string>
+    <string name="tts_model_import_ok">Import successful</string>
+    <string name="tts_model_zip_invalid_en">Invalid English voice pack: json is missing phoneme_id_map</string>
     <string name="tts_model_zip_incomplete">Import failed: files are incomplete</string>
 
     <!-- Batch E: slash command help texts (command names themselves stay as-is) -->

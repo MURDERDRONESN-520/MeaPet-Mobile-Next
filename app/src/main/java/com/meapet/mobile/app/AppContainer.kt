@@ -34,9 +34,11 @@ import com.meapet.mobile.screen.ocr.PpOcrEngine
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.whitelist.EntryHealth
 import com.meapet.mobile.settings.SettingsManager
+import com.meapet.mobile.tts.PiperVoice
 import com.meapet.mobile.tts.TtsManager
 import com.meapet.mobile.tts.TtsSynthesizer
 import com.meapet.mobile.tts.VitsOnnxEngine
+import com.meapet.mobile.tts.VitsSynthesizer
 import com.meapet.mobile.tts.audio.TtsAudioPlayer
 import com.meapet.mobile.tts.g2p.ChineseG2p
 import com.meapet.mobile.tts.g2p.G2pProcessor
@@ -450,9 +452,13 @@ class AppContainer(
         TtsManager(
             settingsManager = settingsManager,
             modelManager = ttsModelManager,
-            synthesizer = TtsSynthesizer(vitsEngine, g2pProcessor),
+            synthesizer = TtsSynthesizer(
+                VitsSynthesizer(vitsEngine, g2pProcessor),
+                PiperVoice(ttsModelManager)
+            ),
             player = TtsAudioPlayer(),
-            scope = applicationScope
+            scope = applicationScope,
+            language = { aiLanguage }
         ).also { wireVoiceMutex() }
     }
 

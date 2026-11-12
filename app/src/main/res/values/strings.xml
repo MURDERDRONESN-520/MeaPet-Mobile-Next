@@ -155,7 +155,7 @@
     <string name="settings_retry">重试</string>
     <string name="settings_import_local">从本地导入</string>
     <string name="settings_tts_not_downloaded">语音模型未下载</string>
-    <string name="settings_tts_not_downloaded_desc">约 72MB，下载后开放语音功能；网络受限可从本地 zip 导入</string>
+    <string name="settings_tts_not_downloaded_desc">约 132MB（中文 72MB + 英文 60MB），下载后开放中英两种语音；网络受限可从本地 zip 导入</string>
     <string name="settings_tts_not_downloaded_no_url">未配置模型下载地址，可从本地 zip 导入</string>
     <string name="settings_tts_download">下载模型</string>
 
@@ -933,6 +933,8 @@
     <string name="tts_model_write_failed_fmt">落盘失败：%1$s</string>
     <string name="tts_model_file_too_large_fmt">文件过大：%1$s</string>
     <string name="tts_model_zip_missing_fmt">资源包缺少模型：%1$s</string>
+    <string name="tts_model_import_ok">导入成功</string>
+    <string name="tts_model_zip_invalid_en">英文语音模型包无效：json 缺少 phoneme_id_map</string>
     <string name="tts_model_zip_incomplete">导入失败：文件不完整</string>
 
     <!-- 批E：斜杠命令帮助文案（命令名本体不迁） -->

@@ -1,58 +1,72 @@
 package com.meapet.mobile.tts
 
-import com.meapet.mobile.tts.g2p.G2pProcessor
+import android.util.Log
 import com.meapet.mobile.tts.g2p.TtsLanguage
 
 /**
- * VITS 推理编排：G2P → enc_p → dp → 时长展开/先验展开/采样 → flow → dec → 波形。
+ * TTS 每语言合成策略（i18n L5-F，#178）：按 [TtsLanguage] 选路线，不做跨语种冒充。
  *
- * 对应 `mea_vits_inference.py` 的 `synthesize()`，单句一次性合成，返回 22050Hz fp32 波形。
- * 分句/流式调度在 [TtsManager]，本类只负责「一段文本 → 一段音频」。
+ * - [TtsLanguage.ZH] -> [vits]（四模块 VITS，中文模型四件就绪）；
+ * - [TtsLanguage.EN] -> [piper]（piper 整图，`en_us.onnx` + `en_us.json` 就绪）；
+ * - [TtsLanguage.JA] -> 无引擎，[isAvailable] 恒 false、[synthesize] 返回空数组。
+ *   调用方据此走「诚实不可用」分支（提示 / 静默），**不得**回落中文念日文。
+ *
+ * 就绪判定按路线各自的模型文件做，与用户语音开关无关。
  */
 class TtsSynthesizer(
-    private val engine: VitsOnnxEngine,
-    private val g2p: G2pProcessor,
-    private val config: SynthesisConfig = SynthesisConfig()
+    private val vits: VitsSynthesizer,
+    private val piper: PiperVoice
 ) {
     companion object {
-        const val SAMPLE_RATE = 22050
+        private const val TAG = "TtsSynthesizer"
+
+        /** 播放器统一按此采样率建 AudioTrack（VITS 与 piper lessac 同为 22050）。 */
+        const val SAMPLE_RATE = VitsSynthesizer.SAMPLE_RATE
+
+        /** 合成度量的统一入口；中文四模块只用三个尺度（与 VitsSynthesizer 逐字段对齐）。 */
+        data class SynthesisConfig(
+            val noiseScale: Float = VitsSynthesizer.SynthesisConfig().noiseScale,
+            val noiseScaleW: Float = VitsSynthesizer.SynthesisConfig().noiseScaleW,
+            val lengthScale: Float = VitsSynthesizer.SynthesisConfig().lengthScale
+        )
     }
 
-    data class SynthesisConfig(
-        val noiseScale: Float = 0.55f,     // 音高随机性，越大越有感情；0.667→55 更稳，契合角色平淡语气
-        val noiseScaleW: Float = 0.7f,   // 时长随机性，越大节奏越自然；0.8→0.7 节奏更顺
-        val lengthScale: Float = 1.0f     // 语速：<1 变快，>1 变慢
-    )
+    /** 该语种当前是否有可用引擎（模型文件齐 + 路线存在）。 */
+    fun isAvailable(lang: TtsLanguage): Boolean = when (lang) {
+        TtsLanguage.ZH -> true
+        TtsLanguage.EN -> piper.isAvailable()
+        TtsLanguage.JA -> false
+    }
 
     /**
-     * 单句合成。
-     * @param config 当句的合成参数（默认语速等可被设置覆盖）；不传用默认
-     * @return 22050Hz fp32 波形；文本无有效内容时返回空数组
+     * 合成一段回复。
+     *
+     * @return 波形；路线不可用、或文本无有效内容时返回空数组（调用方据此不播、不改播放态）
      */
     fun synthesize(
         text: String,
         lang: TtsLanguage,
-        config: SynthesisConfig = this.config
-    ): FloatArray {
-        val ids = g2p.textToIds(text, lang)
-        if (ids.isEmpty()) return FloatArray(0)
-
-        val enc = engine.runEnc(ids.map { it.toLong() }.toLongArray())
-        val logw = engine.runDp(enc.xEnc, enc.xMask, config.noiseScaleW)
-
-        val (attn, yLengths) = DurationExpander.buildAttention(
-            logw = logw,
-            xMask = enc.xMask,
-            lengthScale = config.lengthScale
+        config: SynthesisConfig = SynthesisConfig()
+    ): FloatArray = when (lang) {
+        TtsLanguage.ZH -> vits.synthesize(
+            text,
+            TtsLanguage.ZH,
+            VitsSynthesizer.SynthesisConfig(
+                noiseScale = config.noiseScale,
+                noiseScaleW = config.noiseScaleW,
+                lengthScale = config.lengthScale
+            )
         )
-        val mPExp = DurationExpander.expandPrior(attn, enc.mP)
-        val logsPExp = DurationExpander.expandPrior(attn, enc.logsP)
-        val zP = DurationExpander.sampleZp(mPExp, logsPExp, config.noiseScale)
-
-        val z = engine.runFlow(zP, yLengths)
-        return engine.runDec(z, yLengths)
+        TtsLanguage.EN -> piper.synthesize(text, config.lengthScale)
+        TtsLanguage.JA -> {
+            Log.i(TAG, "日文语种无 TTS 引擎，不合成（不回落中文）")
+            FloatArray(0)
+        }
     }
 
-    /** 释放底层 ONNX session 与 native 内存（删模型时调用，防止 73MB+ 泄漏）。 */
-    fun closeEngine() = engine.close()
+    /** 释放两条路线的 native session（删模型/导入新包时调用）。 */
+    fun closeEngine() {
+        vits.closeEngine()
+        piper.closeEngine()
+    }
 }

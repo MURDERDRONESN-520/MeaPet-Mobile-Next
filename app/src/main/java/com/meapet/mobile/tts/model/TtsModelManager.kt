@@ -45,6 +45,19 @@ class TtsModelManager(private val context: Context) {
         /** 必需模型文件名（4 件齐全才算模型就绪）。 */
         val REQUIRED_MODEL_FILES = listOf("enc_p.onnx", "dp.onnx", "flow.onnx", "dec.onnx")
 
+        /** 英文 piper 模型文件名：整图 onnx + 同名 json（音素表/推理尺度）。 */
+        const val EN_ONNX_FILE = "en_us.onnx"
+        const val EN_JSON_FILE = "en_us.json"
+
+        /** 英文 piper 包必需文件（两件齐全才算模型就绪）。 */
+        val EN_REQUIRED_FILES = listOf(EN_ONNX_FILE, EN_JSON_FILE)
+
+        /** 英文包预期大小（en_US-lessac-medium，实测）。 */
+        val EN_EXPECTED_SIZES = mapOf(
+            EN_ONNX_FILE to 63_201_294L,
+            EN_JSON_FILE to 4_885L
+        )
+
         /** 4 个模型的预期大小（字节），用于下载完整性粗校验。 */
         val EXPECTED_SIZES = mapOf(
             "enc_p.onnx" to 25_668_587L,
@@ -92,8 +105,16 @@ class TtsModelManager(private val context: Context) {
     }
 
     /** 模型 4 件是否已就绪。 */
-    fun isModelReady(): Boolean =
-        REQUIRED_MODEL_FILES.all { File(modelDir, it).let { f -> f.exists() && f.length() > 0 } }
+    fun isModelReady(): Boolean = packReady(REQUIRED_MODEL_FILES)
+
+    /** 英文 piper 包（`en_us.onnx` + `en_us.json`）是否已就绪。 */
+    fun isEnglishModelReady(): Boolean = packReady(EN_REQUIRED_FILES)
+
+    private fun packReady(files: List<String>): Boolean =
+        files.all { File(modelDir, it).let { f -> f.exists() && f.length() > 0 } }
+
+    /** 中英两包都齐 = 全部就绪（设置页「语音已就绪」以两包都齐为准）。 */
+    private fun allPacksReady(): Boolean = isModelReady() && isEnglishModelReady()
 
     /** 模型就绪即可用（原生库随 APK 分发，无需单独下载）。 */
     fun isReady(): Boolean = isModelReady()
@@ -103,18 +124,20 @@ class TtsModelManager(private val context: Context) {
 
     /** 启动/操作后按磁盘实际状态刷新状态流。 */
     fun refreshState() {
-        _state.value = if (isReady()) TtsModelState.Ready else TtsModelState.NotDownloaded
+        _state.value = if (allPacksReady()) TtsModelState.Ready else TtsModelState.NotDownloaded
     }
 
     /**
-     * 由 baseUrl 生成下载清单（4 个模型）。baseUrl 为空返回空列表（未配置）。
-     * 约定：远端模型与本地同名（`$baseUrl/enc_p.onnx` 等）。
+     * 由 baseUrl 生成下载清单（中文 4 件 + 英文 2 件）。baseUrl 为空返回空列表（未配置）。
+     * 约定：远端模型与本地同名、同目录（`$baseUrl/enc_p.onnx`、`$baseUrl/en_us.onnx` 等）。
      */
     fun buildDownloadFiles(baseUrl: String): List<ModelFile> {
         if (baseUrl.isBlank()) return emptyList()
         val base = baseUrl.trimEnd('/')
-        return REQUIRED_MODEL_FILES.map { name ->
-            ModelFile(url = "$base/$name", relativePath = name, expectedSize = EXPECTED_SIZES[name] ?: 0L)
+        val names = REQUIRED_MODEL_FILES + EN_REQUIRED_FILES
+        val sizes = EXPECTED_SIZES + EN_EXPECTED_SIZES
+        return names.map { name ->
+            ModelFile(url = "$base/$name", relativePath = name, expectedSize = sizes[name] ?: 0L)
         }
     }
 
@@ -261,15 +284,17 @@ class TtsModelManager(private val context: Context) {
             if (entries.isEmpty()) {
                 return@withContext Result.failure(IllegalStateException("zip 为空或无法解析"))
             }
-            val baseDir = resolveBaseDir(entries)   // "" = 根级平铺
+            val expected = detectPackFiles(entries)   // 识别包格式（zh 四件 / en 两件）
+            val baseDir = resolveBaseDir(entries, expected)   // "" = 根级平铺
             val resolve = { name: String ->
                 val rel = name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
                 if (rel.contains('/')) null else rel
             }
 
-            // 写入目标：先清理旧文件再解压，防止残留半套模型
+            // 写入目标：先清理本包对应的旧文件再解压，防止残留半套模型；
+            // 另一语种的包不动（中英两套模型并存，导入匆称覆盖）
             modelDir.mkdirs()
-            modelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
+            modelDir.listFiles()?.forEach { if (it.isFile && it.name in expected) it.delete() }
 
             val seenModels = mutableSetOf<String>()
             val maxEntrySize = 256L * 1024 * 1024   // 单条目上限（zip 炸弹粗防御）
@@ -283,7 +308,7 @@ class TtsModelManager(private val context: Context) {
                     if (entry.isDirectory) { zis.closeEntry(); continue }
                     val rel = resolve(name) ?: run { zis.closeEntry(); continue }
 
-                    if (rel in REQUIRED_MODEL_FILES) {
+                    if (rel in expected) {
                         writeEntry(zis, File(modelDir, rel), maxEntrySize, buf)
                         seenModels.add(rel)
                     }
@@ -292,13 +317,12 @@ class TtsModelManager(private val context: Context) {
                 }
             }
 
-            val missing = REQUIRED_MODEL_FILES.filterNot { it in seenModels }
+            val missing = expected.filterNot { it in seenModels }
+            if (missing.isEmpty() && expected.first() == EN_ONNX_FILE) {
+                validateEnglishPack()   // piper json 必须能解出音素表，坏包当导入失败
+            }
             refreshState()
             when {
-                _state.value == TtsModelState.Ready -> {
-                    Log.i(TAG, "zip 导入完成：${seenModels.size} 个 onnx")
-                    Result.success("导入成功")
-                }
                 missing.isNotEmpty() -> {
                     val msg = context.getString(
                         R.string.tts_model_zip_missing_fmt,
@@ -308,9 +332,8 @@ class TtsModelManager(private val context: Context) {
                     Result.failure(IllegalStateException(msg))
                 }
                 else -> {
-                    val msg = context.getString(R.string.tts_model_zip_incomplete)
-                    _state.value = TtsModelState.Error(msg)
-                    Result.failure(IllegalStateException(msg))
+                    Log.i(TAG, "zip 导入完成：${seenModels.size} 个文件")
+                    Result.success(context.getString(R.string.tts_model_import_ok))
                 }
             }
         } catch (e: Exception) {
@@ -324,7 +347,13 @@ class TtsModelManager(private val context: Context) {
      * 从全部条目里确定资源所在基准目录：根级有模型文件就用 ""，
      * 否则从第一层子目录开始，最多下探 2 层，取第一个命中的目录；找不到返回 ""。
      */
-    private fun resolveBaseDir(entries: List<String>): String {
+    /** 识别 zip 是哪类语言包：含 en_us.onnx 就是英文 piper 包，否则按中文四件包。 */
+    private fun detectPackFiles(entries: List<String>): List<String> {
+        val names = entries.map { it.substringAfterLast('/') }.toSet()
+        return if (EN_ONNX_FILE in names) EN_REQUIRED_FILES else REQUIRED_MODEL_FILES
+    }
+
+    private fun resolveBaseDir(entries: List<String>, resourceFiles: List<String> = REQUIRED_MODEL_FILES): String {
         val candidateDirs = mutableListOf("")
         entries.map { it.substringBefore('/') }.filter { it.isNotEmpty() }.toSet()
             .forEach { candidateDirs.add(it) }
@@ -338,11 +367,24 @@ class TtsModelManager(private val context: Context) {
             val prefix = if (dir.isEmpty()) "" else "$dir/"
             val hasResource = entries.any { name ->
                 val rel = name.removePrefix(prefix)
-                !rel.contains('/') && rel in REQUIRED_MODEL_FILES
+                !rel.contains('/') && rel in resourceFiles
             }
             if (hasResource) return dir
         }
         return ""
+    }
+
+    /** 英文包就绪校验：json 必须含 phoneme_id_map 且 pad 为 id 0（与 piper 推理口径一致）。 */
+    private fun validateEnglishPack() {
+        val json = File(modelDir, EN_JSON_FILE)
+        val ok = runCatching {
+            val map = (kotlinx.serialization.json.Json.parseToJsonElement(json.readText())
+                    as kotlinx.serialization.json.JsonObject)["phoneme_id_map"]
+                    as kotlinx.serialization.json.JsonObject
+            val pad = map["_"] as kotlinx.serialization.json.JsonArray
+            (pad.first() as kotlinx.serialization.json.JsonPrimitive).content.toIntOrNull() == 0
+        }.getOrDefault(false)
+        if (!ok) throw IllegalStateException(context.getString(R.string.tts_model_zip_invalid_en))
     }
 
     /** 把当前 zip entry 逐块写入目标文件（`.part` 临时文件 + 原子改名）。 */
