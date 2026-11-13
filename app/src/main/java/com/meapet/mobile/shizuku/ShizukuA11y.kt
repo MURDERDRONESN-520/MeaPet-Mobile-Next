@@ -40,8 +40,9 @@ import rikka.shizuku.ShizukuBinderWrapper
  * ## 依赖面
  * `dev.rikka.shizuku:api:13.1.2` 传递携带 `dev.rikka.shizuku:aidl:13.1.2`（compile 作用域），
  * `moe.shizuku.server.*` 的 Stub/Proxy 编译期可见、随 APK 打包，不本地持 AIDL 源。
- * [IShizukuService.newProcess] 自 13.1.1 起官方弃用、拟于 API 14 移除；此处以
- * [Shizuku.getServerPatchVersion] 3 封顶（13.x 的最后一版补丁），更老的服务端不支持本路。
+ * [IShizukuService.newProcess] 自 13.1.1 起官方弃用的是便捷入口，直接经 binder transact 是
+ * 官方指引的等价路径，13.x 服务端全系支持（设备 13.5.4 patch=5 装机实测可用，见 Z2 证据）；
+ * 服务端主版本 ≥13 才走本路。
  */
 object ShizukuA11y {
 
@@ -51,8 +52,8 @@ object ShizukuA11y {
     private const val KEY_SERVICES = "enabled_accessibility_services"
     private const val KEY_ENABLED = "accessibility_enabled"
 
-    /** 13.x 补丁号上限：newProcess 在这条线之后进入移除程序。 */
-    private const val MAX_SERVER_PATCH = 3
+    /** newProcess 是 13.x 基础接口（弃用线在主版本 14）；更老的服务端 AIDL 布局不同，本路不用。 */
+    private const val MIN_SERVER_VERSION = 13
 
     /** 单条命令硬超时：Shizuku 服务端卡死时不许无限挂。 */
     private const val CMD_TIMEOUT_MS = 10_000L
@@ -169,9 +170,8 @@ object ShizukuA11y {
 
     private fun service(): IShizukuService? {
         if (!Shizuku.pingBinder()) return null
-        val patch = Shizuku.getServerPatchVersion()
-        if (patch > MAX_SERVER_PATCH) {
-            Log.i(TAG, "Shizuku 服务端补丁 $patch 已越 newProcess 支持线，本路不启用")
+        if (Shizuku.getVersion() < MIN_SERVER_VERSION) {
+            Log.i(TAG, "Shizuku 服务端版本 ${Shizuku.getVersion()} 过老（需 ≥$MIN_SERVER_VERSION），本路不启用")
             return null
         }
         return try {
