@@ -220,3 +220,26 @@ nothing to fix, so formula rendering stays as it is.
 - **Live2D shader fonts** — `assets/org/scilab/forge/jlatexmath/fonts/licences/`
   inside the jlatexmath AAR carry the Knuth License, the `dsrom` license and an
   SIL Open Font License text; they travel with that component.
+
+---
+
+## Supertonic English TTS model (downloaded, NOT bundled in the APK)
+
+- **Used by:** `app/src/main/java/com/meapet/mobile/tts/SupertonicEngine.kt` and
+  `SupertonicFrontend.kt`. Model files: `duration_predictor.onnx`, `text_encoder.onnx`,
+  `vector_estimator.onnx`, `vocoder.onnx`, `tts.json`, `unicode_indexer.json`,
+  `voice_styles/M1.json` (~263 MB total). They are fetched at runtime from the configured
+  model-download base URL or imported from a local zip; they never ship inside the APK.
+- **Source:** [Supertone/supertonic](https://huggingface.co/Supertone/supertonic)
+  (files pinned from the OSS archive `supertone-oss-archive/supertonic`).
+- **Copyright:** Copyright (c) 2025 Supertone Inc.
+- **License:** BigScience Open RAIL-M. **License text:** `LICENSES/OpenRAIL-M.txt` in this
+  repository.
+- **Downstream obligations (License Section 4 and Attachment A):** whoever copies, re-hosts
+  or re-packages these model files — including whoever fills `ttsModelBaseUrl` or builds the
+  zip import pack — must ship the license text together with the files and pass the
+  Attachment A use-based restrictions downstream, at the same scope at minimum. The license
+  is non-copyleft: it does not change the MIT terms of this repository's sources.
+- The earlier English speech path (Piper-style VITS weights with an espeak-ng GPL-3.0 text
+  frontend) was retired when Supertonic was adopted; that path never shipped the espeak-ng
+  library in the distributed APK, and no GPL component is distributed with this product.
