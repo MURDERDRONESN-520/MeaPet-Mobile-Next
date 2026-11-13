@@ -22,10 +22,11 @@ import java.io.File
 import java.util.zip.ZipInputStream
 
 /**
- * TTS 模型（4 个 ONNX，共 ~73MB）的下载 / 校验 / 导入管理。
+ * TTS 模型（中文 VITS 4 个 ONNX ~73MB + 英文 Supertonic 7 件 ~263MB）的下载 / 校验 / 导入管理。
  *
  * ## 分发模型（不打进 APK，按需下载 / 本地 zip 导入以减小体积）
- * - 4 个 ONNX（共 ~73MB）→ `filesDir/tts_model/`
+ * - 中文 4 个 ONNX（共 ~73MB）→ `filesDir/tts_model/`
+ * - 英文 Supertonic 7 件（共 ~263MB）→ `filesDir/tts_model/supertonic/`
  *
  * ## 原生库加载
  * ONNX Runtime 原生库（libonnxruntime.so）随 AAR 打包进 APK（仅 arm64-v8a / armeabi-v7a，
@@ -42,21 +43,49 @@ class TtsModelManager(private val context: Context) {
         private const val TAG = "TtsModelManager"
         private const val MODEL_DIR = "tts_model"
 
-        /** 必需模型文件名（4 件齐全才算模型就绪）。 */
+        /** 必需模型文件名（4 件齐全才算中文模型就绪）。 */
         val REQUIRED_MODEL_FILES = listOf("enc_p.onnx", "dp.onnx", "flow.onnx", "dec.onnx")
 
-        /** 英文 piper 模型文件名：整图 onnx + 同名 json（音素表/推理尺度）。 */
-        const val EN_ONNX_FILE = "en_us.onnx"
-        const val EN_JSON_FILE = "en_us.json"
+        /**
+         * 英文 Supertonic 包（i18n L5-G #179）：四图 ONNX + 配置/码点表/音色向量共 7 件，
+         * 落在 `tts_model/supertonic/` 子目录（模型 ~263MB，许可 BigScience OpenRAIL-M，非 copyleft）。
+         * 替代 piper/espeak 包以解除 GPL-3.0 依赖。
+         */
+        const val ST_DIR = "supertonic"
+        const val ST_DURATION_PREDICTOR = "$ST_DIR/duration_predictor.onnx"
+        const val ST_TEXT_ENCODER = "$ST_DIR/text_encoder.onnx"
+        const val ST_VECTOR_ESTIMATOR = "$ST_DIR/vector_estimator.onnx"
+        const val ST_VOCODER = "$ST_DIR/vocoder.onnx"
+        const val ST_TTS_JSON = "$ST_DIR/tts.json"
+        const val ST_UNICODE_INDEXER = "$ST_DIR/unicode_indexer.json"
+        const val ST_VOICE_STYLE = "$ST_DIR/voice_styles/M1.json"
+        const val ST_STYLE_TTL_KEY = "style_ttl"
+        const val ST_STYLE_DP_KEY = "style_dp"
 
-        /** 英文 piper 包必需文件（两件齐全才算模型就绪）。 */
-        val EN_REQUIRED_FILES = listOf(EN_ONNX_FILE, EN_JSON_FILE)
-
-        /** 英文包预期大小（en_US-lessac-medium，实测）。 */
-        val EN_EXPECTED_SIZES = mapOf(
-            EN_ONNX_FILE to 63_201_294L,
-            EN_JSON_FILE to 4_885L
+        /** 英文 Supertonic 包必需文件（七件齐全才算英文路线就绪）。 */
+        val ST_REQUIRED_FILES = listOf(
+            ST_DURATION_PREDICTOR,
+            ST_TEXT_ENCODER,
+            ST_VECTOR_ESTIMATOR,
+            ST_VOCODER,
+            ST_TTS_JSON,
+            ST_UNICODE_INDEXER,
+            ST_VOICE_STYLE
         )
+
+        /** 英文包七件预期大小（字节，官方 OSS 文件实测）。 */
+        val ST_EXPECTED_SIZES = mapOf(
+            ST_DURATION_PREDICTOR to 1_500_789L,
+            ST_TEXT_ENCODER to 27_348_373L,
+            ST_VECTOR_ESTIMATOR to 132_471_364L,
+            ST_VOCODER to 101_405_066L,
+            ST_TTS_JSON to 8_645L,
+            ST_UNICODE_INDEXER to 262_134L,
+            ST_VOICE_STYLE to 421_053L
+        )
+
+        /** piper 时代遗留英文包文件（退役后一次性清理，防止 63MB 死重）。 */
+        private val LEGACY_PIPER_FILES = listOf("en_us.onnx", "en_us.json")
 
         /** 4 个模型的预期大小（字节），用于下载完整性粗校验。 */
         val EXPECTED_SIZES = mapOf(
@@ -99,22 +128,30 @@ class TtsModelManager(private val context: Context) {
         refreshState()
         // 一次性迁移：旧版本把 libonnxruntime.so 下载到 filesDir/tts_model/lib/<abi>/，
         // 现改为随 APK 打包，异步清理老用户升级后的残留目录（~20MB，不阻塞启动）。
+        // 同一清理顺带删除已退役的 piper 英文包（en_us.*，63MB 死重；Supertonic 接管英文路线）。
         CoroutineScope(Dispatchers.IO).launch {
             runCatching { File(modelDir, "lib").deleteRecursively() }
+            runCatching { LEGACY_PIPER_FILES.forEach { File(modelDir, it).delete() } }
         }
     }
 
-    /** 模型 4 件是否已就绪。 */
+    /** 中文模型 4 件是否已就绪。 */
     fun isModelReady(): Boolean = packReady(REQUIRED_MODEL_FILES)
 
-    /** 英文 piper 包（`en_us.onnx` + `en_us.json`）是否已就绪。 */
-    fun isEnglishModelReady(): Boolean = packReady(EN_REQUIRED_FILES)
+    /** 英文 Supertonic 包（`supertonic/` 下七件）是否已就绪。 */
+    fun isEnglishModelReady(): Boolean = packReady(ST_REQUIRED_FILES)
 
     private fun packReady(files: List<String>): Boolean =
         files.all { File(modelDir, it).let { f -> f.exists() && f.length() > 0 } }
 
-    /** 中英两包都齐 = 全部就绪（设置页「语音已就绪」以两包都齐为准）。 */
-    private fun allPacksReady(): Boolean = isModelReady() && isEnglishModelReady()
+    /**
+     * [TtsModelState.Ready] 只看中文包（L5-G 起与英文包解耦）。
+     *
+     * 代价对账（禁忌 4）：旧口径"两包都齐才 Ready"在 piper 时代只多要 63MB，尚可接受；
+     * Supertonic 包 263MB，若仍捆绑，纯中文用户会被挡在语音开关外——维持旧口径的拒绝理由即此。
+     * 英文路线的就绪由 [isEnglishModelReady] 在 TtsManager 语种门控单独把关，UI 不受影响。
+     */
+    private fun allPacksReady(): Boolean = isModelReady()
 
     /** 模型就绪即可用（原生库随 APK 分发，无需单独下载）。 */
     fun isReady(): Boolean = isModelReady()
@@ -128,14 +165,14 @@ class TtsModelManager(private val context: Context) {
     }
 
     /**
-     * 由 baseUrl 生成下载清单（中文 4 件 + 英文 2 件）。baseUrl 为空返回空列表（未配置）。
-     * 约定：远端模型与本地同名、同目录（`$baseUrl/enc_p.onnx`、`$baseUrl/en_us.onnx` 等）。
+     * 由 baseUrl 生成下载清单（中文 4 件 + 英文 Supertonic 7 件）。baseUrl 为空返回空列表（未配置）。
+     * 约定：远端目录结构与本地相对路径一致（`$baseUrl/enc_p.onnx`、`$baseUrl/supertonic/vocoder.onnx` 等）。
      */
     fun buildDownloadFiles(baseUrl: String): List<ModelFile> {
         if (baseUrl.isBlank()) return emptyList()
         val base = baseUrl.trimEnd('/')
-        val names = REQUIRED_MODEL_FILES + EN_REQUIRED_FILES
-        val sizes = EXPECTED_SIZES + EN_EXPECTED_SIZES
+        val names = REQUIRED_MODEL_FILES + ST_REQUIRED_FILES
+        val sizes = EXPECTED_SIZES + ST_EXPECTED_SIZES
         return names.map { name ->
             ModelFile(url = "$base/$name", relativePath = name, expectedSize = sizes[name] ?: 0L)
         }
@@ -255,11 +292,15 @@ class TtsModelManager(private val context: Context) {
     /**
      * 从本地 zip 资源包手动导入（绕过 GitHub 下载，供网络受限用户使用）。
      *
-     * 约定格式：zip 内**平铺无目录**，只含 4 个 ONNX：`enc_p.onnx` / `dp.onnx` / `flow.onnx` /
-     * `dec.onnx`（原生库已随 APK 分发，资源包不再携带 so；旧资源包里多余的 so 会被跳过）。
+     * 支持两类包（按条目自动识别）：
+     * - 中文四件包：`enc_p.onnx` / `dp.onnx` / `flow.onnx` / `dec.onnx`
+     * - 英文 Supertonic 七件包：`duration_predictor.onnx` / `text_encoder.onnx` /
+     *   `vector_estimator.onnx` / `vocoder.onnx` / `tts.json` / `unicode_indexer.json` /
+     *   `voice_styles/M1.json`（原生库已随 APK 分发，旧资源包里多余的 so 会被跳过）
      *
-     * 兼容打包时误嵌套子文件夹的情况：根级没有资源文件时，自动到子目录查找
-     * （最多 2 层），取第一个命中的资源所在目录作为基准，其余目录忽略。
+     * 条目匹配按**相对路径后缀**：zip 内平铺、带任意层目录、只带文件名均可
+     * （如 `supertonic/voice_styles/M1.json`、`voice_styles/M1.json`、`M1.json` 都命中），
+     * 命中后统一写到本包约定的本地相对路径。
      *
      * 逐文件 `.part` 临时写盘后原子改名（与 [download] 一致，中断不留半文件）；
      * 完成后 [refreshState]，缺件/失败进 [TtsModelState.Error] 并列出缺项。
@@ -271,7 +312,7 @@ class TtsModelManager(private val context: Context) {
             val stream = resolver.openInputStream(uri)
                 ?: return@withContext Result.failure(IllegalStateException("无法读取所选文件"))
 
-            // 第一遍：列出全部条目，确定资源所在基准目录（根级优先，最多下探 2 层）
+            // 第一遍：列出全部条目，识别包类型
             val entries = ZipInputStream(stream).use { zis ->
                 buildList {
                     while (true) {
@@ -284,17 +325,15 @@ class TtsModelManager(private val context: Context) {
             if (entries.isEmpty()) {
                 return@withContext Result.failure(IllegalStateException("zip 为空或无法解析"))
             }
-            val expected = detectPackFiles(entries)   // 识别包格式（zh 四件 / en 两件）
-            val baseDir = resolveBaseDir(entries, expected)   // "" = 根级平铺
-            val resolve = { name: String ->
-                val rel = name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
-                if (rel.contains('/')) null else rel
+            val expected = detectPackFiles(entries)   // 中文四件 / 英文七件
+            val matchRel = { name: String ->
+                expected.firstOrNull { exp -> name == exp || name.endsWith("/$exp") || exp.endsWith("/$name") }
             }
 
             // 写入目标：先清理本包对应的旧文件再解压，防止残留半套模型；
             // 另一语种的包不动（中英两套模型并存，导入匆称覆盖）
             modelDir.mkdirs()
-            modelDir.listFiles()?.forEach { if (it.isFile && it.name in expected) it.delete() }
+            expected.forEach { File(modelDir, it).delete() }
 
             val seenModels = mutableSetOf<String>()
             val maxEntrySize = 256L * 1024 * 1024   // 单条目上限（zip 炸弹粗防御）
@@ -304,22 +343,20 @@ class TtsModelManager(private val context: Context) {
                 val buf = ByteArray(64 * 1024)
                 while (true) {
                     val entry = zis.nextEntry ?: break
-                    val name = entry.name
                     if (entry.isDirectory) { zis.closeEntry(); continue }
-                    val rel = resolve(name) ?: run { zis.closeEntry(); continue }
+                    val rel = matchRel(entry.name) ?: run { zis.closeEntry(); continue }
 
-                    if (rel in expected) {
+                    if (rel !in seenModels) {
                         writeEntry(zis, File(modelDir, rel), maxEntrySize, buf)
                         seenModels.add(rel)
                     }
-                    // 其他条目（旧资源包里多余的 so 等）：跳过不解压
                     zis.closeEntry()
                 }
             }
 
             val missing = expected.filterNot { it in seenModels }
-            if (missing.isEmpty() && expected.first() == EN_ONNX_FILE) {
-                validateEnglishPack()   // piper json 必须能解出音素表，坏包当导入失败
+            if (missing.isEmpty() && expected.first() == ST_DURATION_PREDICTOR) {
+                validateEnglishPack()   // Supertonic 配置必须可解且采样率口径一致，坏包当导入失败
             }
             refreshState()
             when {
@@ -343,46 +380,21 @@ class TtsModelManager(private val context: Context) {
         }
     }
 
-    /**
-     * 从全部条目里确定资源所在基准目录：根级有模型文件就用 ""，
-     * 否则从第一层子目录开始，最多下探 2 层，取第一个命中的目录；找不到返回 ""。
-     */
-    /** 识别 zip 是哪类语言包：含 en_us.onnx 就是英文 piper 包，否则按中文四件包。 */
+    /** 识别 zip 是哪类语言包：含 duration_predictor.onnx 就是英文 Supertonic 包，否则按中文四件包。 */
     private fun detectPackFiles(entries: List<String>): List<String> {
         val names = entries.map { it.substringAfterLast('/') }.toSet()
-        return if (EN_ONNX_FILE in names) EN_REQUIRED_FILES else REQUIRED_MODEL_FILES
+        return if (ST_DURATION_PREDICTOR.substringAfterLast('/') in names) ST_REQUIRED_FILES
+        else REQUIRED_MODEL_FILES
     }
 
-    private fun resolveBaseDir(entries: List<String>, resourceFiles: List<String> = REQUIRED_MODEL_FILES): String {
-        val candidateDirs = mutableListOf("")
-        entries.map { it.substringBefore('/') }.filter { it.isNotEmpty() }.toSet()
-            .forEach { candidateDirs.add(it) }
-        // 第一层子目录的子目录（最多 2 层）
-        entries.mapNotNull { e ->
-            val parts = e.split('/')
-            if (parts.size >= 3 && parts[0].isNotEmpty()) parts[0] + "/" + parts[1] else null
-        }.toSet().forEach { candidateDirs.add(it) }
-
-        for (dir in candidateDirs) {
-            val prefix = if (dir.isEmpty()) "" else "$dir/"
-            val hasResource = entries.any { name ->
-                val rel = name.removePrefix(prefix)
-                !rel.contains('/') && rel in resourceFiles
-            }
-            if (hasResource) return dir
-        }
-        return ""
-    }
-
-    /** 英文包就绪校验：json 必须含 phoneme_id_map 且 pad 为 id 0（与 piper 推理口径一致）。 */
+    /** 英文包就绪校验：tts.json 必须可解且 `ae.sample_rate` 为 44100（与播放器口径一致）。 */
     private fun validateEnglishPack() {
-        val json = File(modelDir, EN_JSON_FILE)
+        val json = File(modelDir, ST_TTS_JSON)
         val ok = runCatching {
-            val map = (kotlinx.serialization.json.Json.parseToJsonElement(json.readText())
-                    as kotlinx.serialization.json.JsonObject)["phoneme_id_map"]
+            val root = kotlinx.serialization.json.Json.parseToJsonElement(json.readText())
                     as kotlinx.serialization.json.JsonObject
-            val pad = map["_"] as kotlinx.serialization.json.JsonArray
-            (pad.first() as kotlinx.serialization.json.JsonPrimitive).content.toIntOrNull() == 0
+            val ae = root["ae"] as kotlinx.serialization.json.JsonObject
+            (ae["sample_rate"] as kotlinx.serialization.json.JsonPrimitive).content.toIntOrNull() == 44100
         }.getOrDefault(false)
         if (!ok) throw IllegalStateException(context.getString(R.string.tts_model_zip_invalid_en))
     }

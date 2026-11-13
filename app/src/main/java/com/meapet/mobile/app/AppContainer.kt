@@ -34,7 +34,7 @@ import com.meapet.mobile.screen.ocr.PpOcrEngine
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.whitelist.EntryHealth
 import com.meapet.mobile.settings.SettingsManager
-import com.meapet.mobile.tts.PiperVoice
+import com.meapet.mobile.tts.SupertonicEngine
 import com.meapet.mobile.tts.TtsManager
 import com.meapet.mobile.tts.TtsSynthesizer
 import com.meapet.mobile.tts.VitsOnnxEngine
@@ -454,7 +454,7 @@ class AppContainer(
             modelManager = ttsModelManager,
             synthesizer = TtsSynthesizer(
                 VitsSynthesizer(vitsEngine, g2pProcessor),
-                PiperVoice(ttsModelManager)
+                SupertonicEngine(ttsModelManager)
             ),
             player = TtsAudioPlayer(),
             scope = applicationScope,

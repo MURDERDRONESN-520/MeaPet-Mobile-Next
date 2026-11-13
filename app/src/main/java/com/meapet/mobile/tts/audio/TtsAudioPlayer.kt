@@ -9,7 +9,7 @@ import android.util.Log
 import com.meapet.mobile.tts.TtsSynthesizer
 
 /**
- * TTS 音频播放器：AudioTrack 播放 22050Hz 单声道 PCM16。
+ * TTS 音频播放器：AudioTrack 按段指定采样率（默认 22050，英文 Supertonic 44100）播放单声道 PCM16。
  *
  * 整段一次播放：[play] 提交到**专用守护线程**写完即播；[stop] 打断。线程安全。
  *
@@ -74,9 +74,12 @@ class TtsAudioPlayer {
     /**
      * fp32 波形（[-1,1]）→ int16 并播放。对应参考 `audio * 32767` 转 int16。
      * 新段到达会先停止旧段。
+     *
+     * @param sampleRate 本段波形的采样率（中文 VITS 22050 / 英文 Supertonic 44100），
+     *                   默认 [SAMPLE_RATE]；AudioTrack 按本段实际率创建。
      */
-    fun play(audio: FloatArray) {
-        Log.d(TAG, "play: audio=${audio.size} 样本 (~${audio.size / (SAMPLE_RATE / 1000f) / 1000f}s)，thread=${Thread.currentThread().name}")
+    fun play(audio: FloatArray, sampleRate: Int = SAMPLE_RATE) {
+        Log.d(TAG, "play: audio=${audio.size} 样本 rate=$sampleRate (~${audio.size / (sampleRate / 1000f) / 1000f}s)，thread=${Thread.currentThread().name}")
         // PCM 转换放锁外：与段调度无关，长段转换不应阻塞 stop（触摸语音互斥路径）
         val pcm = ShortArray(audio.size) { i ->
             (audio[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
@@ -86,7 +89,7 @@ class TtsAudioPlayer {
             stopInternal()
             val gen = synchronized(generationLock) { ++generation }
             isPlaying = true
-            playThread = Thread({ writePcm(pcm, gen) }, "TtsAudioPlayer").apply {
+            playThread = Thread({ writePcm(pcm, gen, sampleRate) }, "TtsAudioPlayer").apply {
                 isDaemon = true
                 start()
             }
@@ -176,13 +179,13 @@ class TtsAudioPlayer {
     private fun isCurrent(gen: Int): Boolean =
         synchronized(generationLock) { gen == generation }
 
-    private fun writePcm(pcm: ShortArray, gen: Int) {
+    private fun writePcm(pcm: ShortArray, gen: Int, sampleRate: Int) {
         try {
             if (!isCurrent(gen)) {
                 Log.d(TAG, "writePcm gen=$gen: 已过期（被 stop/新段取代），丢弃")
                 return
             }
-            val t = obtainTrack(pcm.size)
+            val t = obtainTrack(pcm.size, sampleRate)
             Log.d(TAG, "writePcm gen=$gen: track 已创建 session=${t.audioSessionId} buffer=${t.bufferSizeInFrames} 帧")
             // 注册末尾帧标记：硬件播到最后一帧时回调（真实播放完成）
             t.setPositionNotificationPeriod(pcm.size)   // 周期回调（兜底）
@@ -247,9 +250,9 @@ class TtsAudioPlayer {
      * 调用前提：playLock 已串行化段调度，正常路径下旧写线程已退出；
      * 兜底 release 仅兜底 join 超时等异常残留。
      */
-    private fun obtainTrack(minSamples: Int): AudioTrack {
+    private fun obtainTrack(minSamples: Int, sampleRate: Int): AudioTrack {
         val minBuf = AudioTrack.getMinBufferSize(
-            SAMPLE_RATE,
+            sampleRate,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT
         )
@@ -268,7 +271,7 @@ class TtsAudioPlayer {
                 )
                 .setAudioFormat(
                     AudioFormat.Builder()
-                        .setSampleRate(SAMPLE_RATE)
+                        .setSampleRate(sampleRate)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()

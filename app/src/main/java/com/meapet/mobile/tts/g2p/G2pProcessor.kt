@@ -4,7 +4,7 @@ package com.meapet.mobile.tts.g2p
  * TTS 发音语言。
  *
  * - [ZH] 中文：四模块 VITS（[VitsSynthesizer]），隐式回退项；
- * - [EN] 英文：piper 整图（[PiperVoice]）；
+ * - [EN] 英文：Supertonic 四图（[SupertonicEngine]，纯码点前端、无 G2P 词典）；
  * - [JA] 日文：本期无引擎，语音路线不可用（见 TtsManager 的语种策略）。
  *
  * 日文不得回退成中文：拿中文引擎去读日文文本只会念出乱码。

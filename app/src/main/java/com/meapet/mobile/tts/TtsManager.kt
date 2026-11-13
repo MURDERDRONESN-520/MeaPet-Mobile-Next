@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * 主界面与悬浮窗两路 LLM 回复都汇聚到这里：[speak] 先查对应开关与模型就绪，
  * 满足则把整段回复一次性合成后播放。新回复到达时取消上一段（旧话不念完）。
  *
- * 语种策略（i18n L5-F）：中文走 VITS，英文走 piper（英文包就绪时）；日文无引擎、
+ * 语种策略（i18n L5-F/L5-G）：中文走 VITS，英文走 Supertonic（英文包就绪时）；日文无引擎、
  * 诚实跳过——不拿其他语种的引擎冒充。整段一次合成（不分句、不并行）。
  */
 class TtsManager(
@@ -109,7 +109,7 @@ class TtsManager(
                 return
             }
             lang == TtsLanguage.EN && !modelManager.isEnglishModelReady() -> {
-                Log.d(TAG, "英文模型包未就绪（需 en_us.onnx + en_us.json），跳过朗读")
+                Log.d(TAG, "英文模型包未就绪（需 supertonic/ 七件），跳过朗读")
                 return
             }
             lang == TtsLanguage.ZH && modelManager.state.value != TtsModelState.Ready -> {
@@ -161,7 +161,8 @@ class TtsManager(
                     // 真正开始播放前才亮（合成 / 排队阶段喇叭保持熄灭）
                     _isPlaying.value = true
                     onPlaybackStart?.invoke()   // 互斥：停掉未完的触摸语音
-                    player.play(audio)          // 播完经 onPlaybackComplete 解除 isPlaying
+                    // 中英采样率不同（22050 / 44100），播放器按语种采样率建 track
+                    player.play(audio, synthesizer.sampleRateFor(lang))   // 播完经 onPlaybackComplete 解除 isPlaying
                 } else {
                     Log.w(TAG, "speak: 合成为空数组，静默跳过（无声！）")
                     _isPlaying.value = false

@@ -154,7 +154,7 @@
     <string name="settings_retry">Retry</string>
     <string name="settings_import_local">Import from local storage</string>
     <string name="settings_tts_not_downloaded">Voice model not downloaded</string>
-    <string name="settings_tts_not_downloaded_desc">About 132MB (Chinese 72MB + English 60MB); Chinese and English voices unlock after the download. If the network is restricted, import from a local zip</string>
+    <string name="settings_tts_not_downloaded_desc">About 323MB (Chinese 72MB + English 251MB); Chinese and English voices unlock after the download. If the network is restricted, import from a local zip</string>
     <string name="settings_tts_not_downloaded_no_url">No model download URL configured; import from a local zip</string>
     <string name="settings_tts_download">Download model</string>
 
@@ -542,7 +542,7 @@
     <string name="onboarding_body_settings_appearance">Tap \"Appearance\" — theme, color presets, and wallpaper live here.</string>
     <string name="onboarding_body_settings_data">Tap \"Data &amp; backup\" — this last section governs how your data stays on the phone and how it moves out.</string>
     <string name="onboarding_body_back_to_root">Tap this back arrow at the top left to return to the settings home.</string>
-    <string name="onboarding_body_voice_model_intro">The pet\'s speech is synthesized on this device; the voice never leaves your phone. To use voice, fetch the model first: \"Download model\" is about 72MB — if the network is inconvenient, \"Import from local storage\" that zip instead.</string>
+    <string name="onboarding_body_voice_model_intro">The pet\'s speech is synthesized on this device; the voice never leaves your phone. To use voice, fetch the model first: \"Download model\" is about 323MB — if the network is inconvenient, \"Import from local storage\" that zip instead.</string>
     <string name="onboarding_body_voice_model_ready">The model is in place — the two switches below can be turned on now.</string>
     <string name="onboarding_body_voice_model_not_ready">The model isn\'t installed yet — tap \"Download model\" or \"Import from local storage\" above first. Skip this step for now; those two switches only light up once it\'s installed.</string>
     <string name="onboarding_body_voice_switch">The main screen reads chat-page replies aloud; the floating window reads the pet-bubble replies aloud — one switch per place. They stay grey until the model is installed.</string>
@@ -933,7 +933,7 @@
     <string name="tts_model_file_too_large_fmt">File is too large: %1$s</string>
     <string name="tts_model_zip_missing_fmt">The resource pack is missing models: %1$s</string>
     <string name="tts_model_import_ok">Import successful</string>
-    <string name="tts_model_zip_invalid_en">Invalid English voice pack: json is missing phoneme_id_map</string>
+    <string name="tts_model_zip_invalid_en">Invalid English voice pack: tts.json is unreadable or sample rate is not 44100</string>
     <string name="tts_model_zip_incomplete">Import failed: files are incomplete</string>
 
     <!-- Batch E: slash command help texts (command names themselves stay as-is) -->

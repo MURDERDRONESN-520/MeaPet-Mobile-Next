@@ -154,7 +154,7 @@
     <string name="settings_retry">再試行</string>
     <string name="settings_import_local">ローカルからインポート</string>
     <string name="settings_tts_not_downloaded">音声モデル未ダウンロード</string>
-    <string name="settings_tts_not_downloaded_desc">約 132MB（中国語 72MB + 英語 60MB）。ダウンロード後に中英の音声機能が使えます。ネットワークが制限されている場合はローカル zip からインポートできます</string>
+    <string name="settings_tts_not_downloaded_desc">約 323MB（中国語 72MB + 英語 251MB）。ダウンロード後に中英の音声機能が使えます。ネットワークが制限されている場合はローカル zip からインポートできます</string>
     <string name="settings_tts_not_downloaded_no_url">モデルのダウンロード URL が未設定です。ローカル zip からインポートできます</string>
     <string name="settings_tts_download">モデルをダウンロード</string>
 
@@ -542,7 +542,7 @@
     <string name="onboarding_body_settings_appearance">「外観」をタップ。テーマ・配色プリセット・背景壁紙はここにあります。</string>
     <string name="onboarding_body_settings_data">「データとバックアップ」をタップ。最後のセクションは、データを端末にどう残し、どう運び出すかを扱います。</string>
     <string name="onboarding_body_back_to_root">左上のこの戻る矢印をタップして、設定のホームに戻ります。</string>
-    <string name="onboarding_body_voice_model_intro">ペットの発話は端末内で合成され、声が端末の外に出ることはありません。音声を使うには先にモデルを取得します。「モデルをダウンロード」は約 72MB。通信が不便なら、その zip を「ローカルからインポート」してください。</string>
+    <string name="onboarding_body_voice_model_intro">ペットの発話は端末内で合成され、声が端末の外に出ることはありません。音声を使うには先にモデルを取得します。「モデルをダウンロード」は約 323MB。通信が不便なら、その zip を「ローカルからインポート」してください。</string>
     <string name="onboarding_body_voice_model_ready">モデルは準備できています。下の2つのスイッチは今オンにできます。</string>
     <string name="onboarding_body_voice_model_not_ready">モデルがまだ入っていません。先に上の「モデルをダウンロード」か「ローカルからインポート」をタップ。このステップは飛ばして構いません。入った後にこの2つが明るくなります。</string>
     <string name="onboarding_body_voice_switch">メイン画面はチャット画面の返信を、フローティングウィンドウはペットの吹き出しの返信を読み上げます。スイッチは1か所につき1つ。モデルが入っていない間はグレーです。</string>
@@ -933,7 +933,7 @@
     <string name="tts_model_file_too_large_fmt">ファイルが大きすぎます：%1$s</string>
     <string name="tts_model_zip_missing_fmt">リソースパックにモデルがありません：%1$s</string>
     <string name="tts_model_import_ok">インポートしました</string>
-    <string name="tts_model_zip_invalid_en">英語音声パックが不正です：json に phoneme_id_map がありません</string>
+    <string name="tts_model_zip_invalid_en">英語音声パックが不正です：tts.json を読み込めないか、サンプルレートが 44100 ではありません</string>
     <string name="tts_model_zip_incomplete">インポートに失敗しました：ファイルが不完全です</string>
 
     <!-- バッチE：スラッシュコマンドのヘルプ文（コマンド名自体は移行しない） -->
