@@ -148,24 +148,22 @@ class TtsModelManager(private val context: Context) {
     private fun packReady(files: List<String>): Boolean =
         files.all { File(modelDir, it).let { f -> f.exists() && f.length() > 0 } }
 
-    /**
-     * [TtsModelState.Ready] 只看中文包（L5-G 起与英文包解耦）。
-     *
-     * 代价对账（禁忌 4）：旧口径"两包都齐才 Ready"在 piper 时代只多要 63MB，尚可接受；
-     * Supertonic 包 263MB，若仍捆绑，纯中文用户会被挡在语音开关外——维持旧口径的拒绝理由即此。
-     * 英文路线的就绪由 [isEnglishModelReady] 在 TtsManager 语种门控单独把关，UI 不受影响。
-     */
-    private fun allPacksReady(): Boolean = isModelReady()
-
     /** 模型就绪即可用（原生库随 APK 分发，无需单独下载）。 */
     fun isReady(): Boolean = isModelReady()
 
     /** 模型文件绝对路径（供 ONNX 引擎加载）。 */
     fun modelFile(name: String): File = File(modelDir, name)
 
-    /** 启动/操作后按磁盘实际状态刷新状态流。 */
+    /**
+     * 启动/操作后按磁盘实际状态刷新状态流。
+     *
+     * [TtsModelState.Ready] 只看中文包（L5-G 起与英文包解耦）。
+     * 代价对账（禁忌 4）：旧口径"两包都齐才 Ready"在 piper 时代只多要 63MB，尚可接受；
+     * Supertonic 包 263MB，若仍捆绑，纯中文用户会被挡在语音开关外——维持旧口径的拒绝理由即此。
+     * 英文路线的就绪由 [isEnglishModelReady] 在 TtsManager 语种门控单独把关，UI 不受影响。
+     */
     fun refreshState() {
-        _state.value = if (allPacksReady()) TtsModelState.Ready else TtsModelState.NotDownloaded
+        _state.value = if (isModelReady()) TtsModelState.Ready else TtsModelState.NotDownloaded
     }
 
     /**
