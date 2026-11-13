@@ -17,6 +17,7 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dManager
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryStats
+import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenKeywordTrigger
 import com.meapet.mobile.update.UpdateCheckResult
@@ -276,8 +277,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.ShowMemories -> showMemories()
             is ChatEvent.DismissMemories -> dismissMemories()
             is ChatEvent.DeleteMemory -> deleteMemory(event.id)
-            is ChatEvent.AddMemory -> addMemory(event.content)
-            is ChatEvent.UpdateMemory -> updateMemory(event.id, event.content)
+            is ChatEvent.AddMemory -> addMemory(event.content, event.type, event.importance)
+            is ChatEvent.UpdateMemory -> updateMemory(event.id, event.content, event.type, event.importance)
             is ChatEvent.RetryLastMessage -> retryLastMessage()
             is ChatEvent.RetryMessage -> retryMessageById(event.id)
             is ChatEvent.Regenerate -> regenerate(event.messageId)
@@ -737,19 +738,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** 人工新增一条记忆并刷新对话框列表。 */
-    private fun addMemory(content: String) {
+    private fun addMemory(content: String, type: MemoryType, importance: Float) {
         val mm = memoryManager
         viewModelScope.launch {
-            mm.addMemory(content.trim())
+            mm.addMemory(content.trim(), type, importance)
             refreshMemoryDialog(mm)
         }
     }
 
-    /** 人工修改一条记忆的正文并刷新对话框列表。 */
-    private fun updateMemory(id: String, content: String) {
+    /** 人工修改一条记忆（正文/类型/重要性）并刷新对话框列表。 */
+    private fun updateMemory(id: String, content: String, type: MemoryType, importance: Float) {
         val mm = memoryManager
         viewModelScope.launch {
-            mm.updateMemoryContent(id, content.trim())
+            mm.updateMemory(id, content.trim(), type, importance)
             refreshMemoryDialog(mm)
         }
     }

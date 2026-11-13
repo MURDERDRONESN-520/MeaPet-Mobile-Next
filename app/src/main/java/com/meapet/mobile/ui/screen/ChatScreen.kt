@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +41,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +53,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -745,8 +749,12 @@ private fun ChatPage(
                 onDismiss = { chatViewModel.onEvent(ChatEvent.DismissMemories) },
                 onDeleteMemory = { id -> chatViewModel.onEvent(ChatEvent.DeleteMemory(id)) },
                 onClearAll = { chatViewModel.onEvent(ChatEvent.ClearMemory) },
-                onAddMemory = { content -> chatViewModel.onEvent(ChatEvent.AddMemory(content)) },
-                onUpdateMemory = { id, content -> chatViewModel.onEvent(ChatEvent.UpdateMemory(id, content)) }
+                onAddMemory = { content, type, importance ->
+                    chatViewModel.onEvent(ChatEvent.AddMemory(content, type, importance))
+                },
+                onUpdateMemory = { id, content, type, importance ->
+                    chatViewModel.onEvent(ChatEvent.UpdateMemory(id, content, type, importance))
+                }
             )
         }
     }
@@ -974,8 +982,8 @@ private fun MemoryDialog(
     onDismiss: () -> Unit,
     onDeleteMemory: (String) -> Unit,
     onClearAll: () -> Unit,
-    onAddMemory: (String) -> Unit,
-    onUpdateMemory: (String, String) -> Unit
+    onAddMemory: (String, MemoryType, Float) -> Unit,
+    onUpdateMemory: (String, String, MemoryType, Float) -> Unit
 ) {
     var confirmClearAll by remember { mutableStateOf(false) }
     // 编辑器目标（人裁 2026-11-08 第一步）：左上「新增」=adding；行内「修改」=editing 该条
@@ -986,9 +994,9 @@ private fun MemoryDialog(
         MemoryEditorDialog(
             original = editing,
             onDismiss = { adding = false; editing = null },
-            onSubmit = { content ->
+            onSubmit = { content, type, importance ->
                 val target = editing
-                if (target == null) onAddMemory(content) else onUpdateMemory(target.id, content)
+                if (target == null) onAddMemory(content, type, importance) else onUpdateMemory(target.id, content, type, importance)
                 adding = false
                 editing = null
             }
@@ -1148,32 +1156,70 @@ private fun MemoryDialog(
 }
 
 /**
- * 记忆编辑器：新增与修改共用一框（形态照抄 EditMessageDialog——单正文框+保存/取消，
- * 人裁第一步只改正文；type/importance/keywords 见 MemoryManager.addMemory 口径）。
+ * 记忆编辑器：新增与修改共用一框（形态照抄 EditMessageDialog——正文框+保存/取消）。
+ * 第二步（人令 2026-11-14）起类型四选一（FlowRow 窄屏可换行）与重要性滑条可编：
+ * 新增初值仍按 FACTUAL·0.9 定档（理由见 MemoryManager.addMemory），但不再是定死的口径。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MemoryEditorDialog(
     original: MemoryItem?,
     onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit,
+    onSubmit: (String, MemoryType, Float) -> Unit,
 ) {
     var text by remember(original?.id) { mutableStateOf(original?.content ?: "") }
+    var type by remember(original?.id) { mutableStateOf(original?.type ?: MemoryType.FACTUAL) }
+    var importance by remember(original?.id) { mutableStateOf(original?.importance ?: 0.9f) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (original == null) R.string.memory_editor_new else R.string.memory_editor_edit)) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    MemoryType.entries.forEach { candidate ->
+                        FilterChip(
+                            selected = candidate == type,
+                            onClick = { type = candidate },
+                            label = {
+                                Text(
+                                    stringResource(memoryTypeLabelRes(candidate)),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.memory_importance_fmt, (importance * 100).toInt()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+                Slider(
+                    value = importance,
+                    onValueChange = { importance = it },
+                    valueRange = 0f..1f,
+                    steps = 19
+                )
+            }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSubmit(text) },
-                enabled = text.isNotBlank() && text.trim() != original?.content
+                onClick = { onSubmit(text.trim(), type, importance) },
+                enabled = text.isNotBlank() &&
+                    (text.trim() != original?.content ||
+                        type != original?.type ||
+                        importance != original?.importance)
             ) { Text(stringResource(R.string.memory_save)) }
         },
         dismissButton = {

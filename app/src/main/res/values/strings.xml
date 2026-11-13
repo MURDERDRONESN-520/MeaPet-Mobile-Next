@@ -796,6 +796,7 @@
     <string name="memory_close">关闭</string>
     <string name="memory_editor_new">新增记忆</string>
     <string name="memory_editor_edit">修改这条记忆</string>
+    <string name="memory_importance_fmt">重要性 %1$d%%</string>
     <string name="memory_save">保存</string>
     <string name="memory_cancel">取消</string>
     <string name="screen_model_missing_fmt">资源包缺少：%1$s</string>

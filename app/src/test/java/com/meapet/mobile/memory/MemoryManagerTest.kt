@@ -258,23 +258,38 @@ class MemoryManagerTest {
         assertEquals(0, settings.storedCount, "开关关闭时不应计数")
     }
 
-    // ── 人工新增/修改（memory-edit-support 第一步）──────────────────
+    // ── 人工新增/修改（memory-edit-support 第一步 + 第二步 type/importance 可编）──────────
 
     @Test
-    fun manualAddCreatesHighImportanceFactual() = runTest {
+    fun manualAddDefaultsToHighImportanceFactual() = runTest {
         val repo = MemoryRepository(tmp.newFolder())
 
         val item = contextManager(repo).addMemory("用户青霉素过敏")
 
-        assertEquals(MemoryType.FACTUAL, item.type, "手写记忆落事实——persona 通道是唯一不依赖 keywords 的注入路径")
+        assertEquals(MemoryType.FACTUAL, item.type, "手写记忆默认落事实——persona 通道是唯一不依赖 keywords 的注入路径")
         assertEquals(0.9f, item.importance, "人亲手写的=明示意图，重要性封顶排序时不能被挤掉")
         assertEquals(item, repo.findById(item.id), "save 即 upsert，新增应立刻可读回")
     }
 
     @Test
-    fun manualUpdateChangesOnlyContent() = runTest {
+    fun manualAddAcceptsTypeAndImportanceOverride() = runTest {
         val repo = MemoryRepository(tmp.newFolder())
-        repo.save(
+
+        val item = contextManager(repo).addMemory(
+            "用户偏好夜聊",
+            type = MemoryType.CORE_TRAIT,
+            importance = 0.65f
+        )
+
+        assertEquals(MemoryType.CORE_TRAIT, item.type)
+        assertEquals(0.65f, item.importance)
+        assertEquals(item, repo.findById(item.id))
+    }
+
+    @Test
+    fun manualUpdateChangesContentTypeImportanceKeepsRest() = runTest {
+        val repo = MemoryRepository(tmp.newFolder())
+        val original = repo.save(
             MemoryItem(
                 id = "m1",
                 content = "旧",
@@ -285,14 +300,17 @@ class MemoryManagerTest {
         )
         val mgr = contextManager(repo)
 
-        mgr.updateMemoryContent("m1", "新")
-        mgr.updateMemoryContent("不存在", "无视")
+        mgr.updateMemory("m1", "新", MemoryType.CORE_TRAIT, 0.85f)
+        mgr.updateMemory("不存在", "无视", MemoryType.FACTUAL, 0.9f)
 
         val after = repo.findById("m1")!!
         assertEquals("新", after.content)
-        assertEquals(MemoryType.LONG_TERM, after.type, "type/importance/keywords 应原样保留")
-        assertEquals(0.3f, after.importance)
-        assertEquals(listOf("旧词"), after.keywords)
+        assertEquals(MemoryType.CORE_TRAIT, after.type, "第二步起 type/importance 可编")
+        assertEquals(0.85f, after.importance)
+        assertEquals(listOf("旧词"), after.keywords, "keywords 仍不开放人工编辑")
+        assertEquals(original.id, after.id)
+        assertEquals(original.createdAt, after.createdAt, "id/时间戳/访问记录原样保留")
+        assertEquals(original.accessCount, after.accessCount)
         assertEquals(1, repo.getAll().size, "改不存在的 id 不得误新建")
     }
 }

@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
  *
  * 记忆该不该记、记什么，主要由大模型在回复中通过 [MemoryOpsProtocol] 自己声明；
  * 本类负责把声明的操作转交给 [MemoryService] 落库，以及按设置的轮次触发摘要。
- * 人工新增/修改（[addMemory]、[updateMemoryContent]）不经模型，直接走 [MemoryRepository.save]。
+ * 人工新增/修改（[addMemory]、[updateMemory]）不经模型，直接走 [MemoryRepository.save]。
  *
  * ## 用法示例
  * ```kotlin
@@ -171,24 +171,29 @@ class MemoryManager(
     /**
      * 人工新增一条记忆（「查看记忆」悬浮窗的「新增」入口）。
      *
-     * 落 FACTUAL 而非短期/长期：[MemoryRepository.getRelevant] 只认模型创建时给的 keywords，
+     * 默认落 FACTUAL 而非短期/长期：[MemoryRepository.getRelevant] 只认模型创建时给的 keywords，
      * 手写记忆没有这份列表，只有 persona 通道（[MemoryRepository.getPersonaFacts]）每轮全量注入、
      * 不依赖关键词——否则"新增了但模型永远看不见"。重要性 0.9：人亲手写的就是明示意图，
      * 条数封顶按重要性排序时不能挤掉它。
+     * 二者都是编辑器初值而非定死口径（第二步，人令 2026-11-14：type/importance 可编）。
      */
-    suspend fun addMemory(content: String): MemoryItem = repository.save(
+    suspend fun addMemory(
+        content: String,
+        type: MemoryType = MemoryType.FACTUAL,
+        importance: Float = 0.9f,
+    ): MemoryItem = repository.save(
         MemoryItem(
             id = MemoryItem.newId(),
             content = content,
-            type = MemoryType.FACTUAL,
-            importance = 0.9f,
+            type = type,
+            importance = importance.coerceIn(0f, 1f),
         )
     )
 
-    /** 人工修改记忆正文：只换 content，id/type/importance/keywords 与访问记录原样保留。 */
-    suspend fun updateMemoryContent(id: String, content: String) {
+    /** 人工修改记忆：换 content/type/importance（第二步起可编），id/keywords/访问记录与来源原样保留。 */
+    suspend fun updateMemory(id: String, content: String, type: MemoryType, importance: Float) {
         val existing = repository.findById(id) ?: return
-        repository.save(existing.copy(content = content))
+        repository.save(existing.copy(content = content, type = type, importance = importance.coerceIn(0f, 1f)))
     }
 
     /**
