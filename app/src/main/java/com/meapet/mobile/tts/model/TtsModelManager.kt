@@ -36,6 +36,10 @@ import java.util.zip.ZipInputStream
  * ## 配置
  * 远程地址经 BuildConfig 从 local.properties 注入到 AppConfig（`ttsModelBaseUrl`）。
  * 联调期可手动把文件推到 `filesDir/tts_model/` 跳过下载。
+ *
+ * ## 许可义务（分发方必读）
+ * 英文 Supertonic 模型按 BigScience OpenRAIL-M 分发：**自托管下载目录或打 zip 导入包时，
+ * 须随模型文件一并携带 `LICENSES/OpenRAIL-M.txt` 全文与仓库根 `NOTICE` 的署名**（见 NOTICE）。
  */
 class TtsModelManager(private val context: Context) {
 
