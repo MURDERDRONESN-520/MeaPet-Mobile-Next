@@ -288,7 +288,7 @@ class SettingsManager(
         prefs[KEY_WALLPAPER_PATH] ?: SettingsKeys.Defaults.WALLPAPER_PATH
     }
 
-    /** 主界面背景壁纸模糊强度流（0~1，0 = 不模糊）。 */
+    /** 当前形象流（空 = 内置；`live2d:<id>` = 导入目录）。 */
     val petFormFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_PET_FORM] ?: SettingsKeys.Defaults.PET_FORM
     }
