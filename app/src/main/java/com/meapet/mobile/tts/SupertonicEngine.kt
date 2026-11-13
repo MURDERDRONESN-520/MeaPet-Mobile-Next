@@ -51,8 +51,12 @@ class SupertonicEngine(private val modelManager: TtsModelManager) {
         private const val STYLE_TTL_LEN = 50 * 256
         private const val STYLE_DP_LEN = 8 * 16
 
-        // best-of-N 种子序：11 在 12 句抽样中 7 次夺冠，放首位让提前停止最常触发。
-        private val SEEDS = intArrayOf(11, 2, 7, 42)
+        // best-of-N 种子序：种子 realization 不跨 RNG 域迁移（numpy MT19937 调出的中奖种子在
+        // java.util.Random 域失效，设备第三轮抽样实证）。现集由 JavaRandom 复刻域扫描选出
+        // （1..80 种子 × 12 句，/tmp/st_seedscan*.py）：11 首命中 7/12，全集覆盖 11/12；
+        // 唯一未达线句 "My app version is 1.8.0." 在 80 种子内无 ≥0.030 实现——
+        // voiced×zcr 对数字密集句天然低（元音多 zcr 小），属指标伪阴性，音质以用户实听为准。
+        private val SEEDS = intArrayOf(11, 22, 26, 43)
         private const val ACCEPT_SCORE = 0.030f
     }
 
