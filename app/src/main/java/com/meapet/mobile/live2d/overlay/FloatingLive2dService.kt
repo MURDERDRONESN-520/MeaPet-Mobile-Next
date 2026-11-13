@@ -32,6 +32,7 @@ import kotlin.random.Random
 import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenRead
 import com.meapet.mobile.screen.SelfCaptureShield
+import com.meapet.mobile.shizuku.ShizukuA11y
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -431,7 +432,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             isLocked = { touchHandler.locked },
             onToggleLock = { toggleLock() },
             onOpenAlpha = { toggleAlphaWindow() },
-            onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() }
+            onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
+            onEnableAccessibility = { enableAccessibilityFromOverlay() }
         )
         inputWindow = OverlayInputWindow(this, onSend = ::sendFromOverlay, onClose = { inputWindow?.hide() })
     }
@@ -669,6 +671,30 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     )
                 )
             }
+        }
+    }
+
+    /**
+     * 双击菜单「启动无障碍」：经 Shizuku 以 shell 身份补写识屏无障碍启用串（追加式 + 回读校验），
+     * 见 [ShizukuA11y]。结果进气泡，四档各一句话——显式动作必须有反馈；不做任何无声重试。
+     */
+    private fun enableAccessibilityFromOverlay() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        val attached = container.screenRecognitionController.isServiceAttached
+        serviceScope.launch {
+            val outcome = ShizukuA11y.run(applicationContext, attached)
+            Log.i(
+                TAG, "启动无障碍：$outcome" +
+                    (ShizukuA11y.lastFailureReason?.let { "（$it）" } ?: "")
+            )
+            bubbleWindow?.addBubble(
+                when (outcome) {
+                    ShizukuA11y.Outcome.ENABLED -> getString(R.string.overlay_bubble_a11y_enabled)
+                    ShizukuA11y.Outcome.ALREADY_ON -> getString(R.string.overlay_bubble_a11y_already_on)
+                    ShizukuA11y.Outcome.SHIZUKU_UNAVAILABLE -> getString(R.string.overlay_bubble_a11y_need_shizuku)
+                    ShizukuA11y.Outcome.WRITE_FAILED -> getString(R.string.overlay_bubble_a11y_write_failed)
+                }
+            )
         }
     }
 }

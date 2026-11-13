@@ -381,8 +381,8 @@
     <string name="settings_shizuku_not_installed_desc">Shizuku チャネルを使うには先に Shizuku（moe.shizuku.privileged.api）をインストール。なくても問題ありません：スクリーン認識は従来どおりアクセシビリティを使います。</string>
     <string name="settings_shizuku_not_running_desc">Shizuku アプリで「ワイヤレスデバッグ」か root でサーバを起動。起動までの間、スクリーン認識は従来どおりアクセシビリティを使います。</string>
     <string name="settings_shizuku_blocked_desc">許可リクエストが以前に拒否されています——ここをもう一度タップしてもダイアログは出ません。Shizuku アプリで本アプリを手動で許可してください。</string>
-    <string name="settings_shizuku_no_permission_desc">許可後、本アプリは Shizuku 経由で shell レベルの操作を行えます。この段階は許可面の提供のみ。アクセシビリティ自動有効化と代替チャネルの論証は進行ドキュメントにあり、決定待ちです。</string>
-    <string name="settings_shizuku_granted_desc">許可は整いました。この段階は「許可できる」まで——その後何に使うか（アクセシビリティ自動有効化／代替チャネル）は決定待ちです。</string>
+    <string name="settings_shizuku_no_permission_desc">許可後、本アプリは Shizuku 経由で shell レベルの操作を行えます：起動時にシステムから落ちたアクセシビリティ バインドの復帰、オーバーレイメニュー「アクセシビリティを有効化」からの手動実行。</string>
+    <string name="settings_shizuku_granted_desc">許可は整いました。アプリ起動時に、システムから落ちたアクセシビリティのバインドを復帰させます（システムの有効文字列にサービスがあるのにバインドされていない場合のみ。未有効のユーザーに代わって有効化することはありません）。オーバーレイメニューの「アクセシビリティを有効化」でいつでも手動実行できます。</string>
     <string name="settings_shizuku_request">許可をリクエスト</string>
     <string name="settings_ocr_model_ready">OCR モデルはインポート済み</string>
     <string name="settings_ocr_model_ready_desc">端末内文字認識モデルの準備完了。スクリーンショットはローカルでのみ認識し、アップロードしません</string>
@@ -667,6 +667,7 @@
     <string name="overlay_menu_unlock">ロック解除</string>
     <string name="overlay_menu_lock">ロック</string>
     <string name="overlay_menu_alpha">不透明度</string>
+    <string name="overlay_menu_enable_accessibility">アクセシビリティを有効化</string>
 
     <!-- OverlayInputWindow.kt / OverlayAlphaWindow.kt（关闭行复用 common_close；输入占位复用 chat_input_placeholder） -->
     <string name="overlay_cd_send">送信</string>
@@ -689,6 +690,10 @@
     <string name="overlay_bubble_screen_enabled_not_bound">システム設定では有効ですが、サービスがバインドされていません。端末を再起動するか、ユーザー補助で「メル スクリーン認識」を一度オフにしてからオンにしてください</string>
     <string name="overlay_bubble_screen_service_unavailable">スクリーン認識サービスが未接続です。システムのユーザー補助で有効にしてください</string>
     <string name="overlay_bubble_screen_no_text">画面からテキストを読み取れませんでした</string>
+    <string name="overlay_bubble_a11y_enabled">Shizuku で「メル スクリーン認識」のアクセシビリティを有効にしました</string>
+    <string name="overlay_bubble_a11y_already_on">スクリーン認識のアクセシビリティは既に実行中です</string>
+    <string name="overlay_bubble_a11y_need_shizuku">アクセシビリティの代行有効化には、先にスクリーン認識設定で Shizuku を許可してください</string>
+    <string name="overlay_bubble_a11y_write_failed">Shizuku 経由でアクセシビリティ設定を書き込めませんでした。システム設定で手動で有効にしてください</string>
 
     <!-- FloatingLive2dService.kt：识屏请求の合成ユーザーメッセージ（対話履歴に入る） -->
     <string name="overlay_screen_ask_auto_msg">自分の画面に今何があるか、見てみて。</string>

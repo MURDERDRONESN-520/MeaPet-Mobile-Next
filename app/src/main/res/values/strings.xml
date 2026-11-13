@@ -382,8 +382,8 @@
     <string name="settings_shizuku_not_installed_desc">想走 Shizuku 通道先安装 Shizuku（moe.shizuku.privileged.api）。没装也不影响：识屏照旧走无障碍。</string>
     <string name="settings_shizuku_not_running_desc">在 Shizuku 应用里用「无线调试」或 root 激活服务端。激活前识屏照旧走无障碍。</string>
     <string name="settings_shizuku_blocked_desc">授权请求被拒过——再到这里点一次不会弹窗，须去 Shizuku 应用里手动允许本应用。</string>
-    <string name="settings_shizuku_no_permission_desc">允许后本应用才能经 Shizuku 执行 shell 级操作。第一步只交付授权面；自动拉起无障碍与替代通道的论证见推进文档，待拍板。</string>
-    <string name="settings_shizuku_granted_desc">授权已就位。本步只到「可以授权」为止——后续拿它做什么（自动启用无障碍/替代通道）待拍板。</string>
+    <string name="settings_shizuku_no_permission_desc">允许后本应用才能经 Shizuku 执行 shell 级操作：启动时救回被系统掉落的无障碍绑定、悬浮窗菜单「启动无障碍」手动代启。</string>
+    <string name="settings_shizuku_granted_desc">授权已就位。应用启动时会用它救回被系统掉落的无障碍绑定（仅限系统串里已启用但服务没绑上的场合，绝不代未启用过的用户开启）；悬浮窗菜单「启动无障碍」可随时手动触发。</string>
     <string name="settings_shizuku_request">请求授权</string>
     <string name="settings_ocr_model_ready">OCR 模型已导入</string>
     <string name="settings_ocr_model_ready_desc">端侧识字模型就绪；截图仅在本地识别、不上传</string>
@@ -668,6 +668,7 @@
     <string name="overlay_menu_unlock">解锁</string>
     <string name="overlay_menu_lock">锁定</string>
     <string name="overlay_menu_alpha">透明度</string>
+    <string name="overlay_menu_enable_accessibility">启动无障碍</string>
 
     <!-- OverlayInputWindow.kt / OverlayAlphaWindow.kt（关闭行复用 common_close；输入占位复用 chat_input_placeholder） -->
     <string name="overlay_cd_send">发送</string>
@@ -690,6 +691,10 @@
     <string name="overlay_bubble_screen_enabled_not_bound">系统里已启用，但服务没绑上——重启一次手机，或在无障碍里把「梅尔识屏」关掉再开</string>
     <string name="overlay_bubble_screen_service_unavailable">识屏服务未连接，去系统无障碍里启用</string>
     <string name="overlay_bubble_screen_no_text">没读到屏幕上的文字</string>
+    <string name="overlay_bubble_a11y_enabled">已通过 Shizuku 启用「梅尔识屏」无障碍服务</string>
+    <string name="overlay_bubble_a11y_already_on">识屏无障碍服务已在运行</string>
+    <string name="overlay_bubble_a11y_need_shizuku">需要先在识屏设置里授权 Shizuku，才能代启无障碍</string>
+    <string name="overlay_bubble_a11y_write_failed">经 Shizuku 写入无障碍设置失败，请到系统设置手动开启</string>
 
     <!-- FloatingLive2dService.kt：识屏请求的合成用户消息（进对话历史） -->
     <string name="overlay_screen_ask_auto_msg">主动看一眼屏幕上现在是什么。</string>

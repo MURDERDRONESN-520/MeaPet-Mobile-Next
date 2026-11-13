@@ -381,8 +381,8 @@
     <string name="settings_shizuku_not_installed_desc">To use the Shizuku channel, install Shizuku first (moe.shizuku.privileged.api). Not having it is fine: screen recognition still goes through accessibility.</string>
     <string name="settings_shizuku_not_running_desc">In the Shizuku app, start the server with \"Wireless debugging\" or root. Until then, screen recognition still goes through accessibility.</string>
     <string name="settings_shizuku_blocked_desc">An authorization request was denied before — tapping here again won\'t show a dialog; open the Shizuku app and allow this app manually.</string>
-    <string name="settings_shizuku_no_permission_desc">With authorization, this app can perform shell-level operations through Shizuku. This step only delivers the authorization surface; the argument for auto-enabling accessibility and the alternative channels is in the progress document, pending a decision.</string>
-    <string name="settings_shizuku_granted_desc">Authorization is in place. This step only goes as far as \"can be authorized\" — what it will be used for later (auto-enabling accessibility / alternative channels) is pending a decision.</string>
+    <string name="settings_shizuku_no_permission_desc">With authorization, this app can perform shell-level operations through Shizuku: restoring a dropped accessibility binding at startup, and manual \"Enable accessibility\" from the overlay menu.</string>
+    <string name="settings_shizuku_granted_desc">Authorization is in place. At startup the app uses it to restore an accessibility binding the system dropped (only when the service is in the system\'s enabled string but not bound — it never enables on behalf of users who never opted in); the overlay menu\'s \"Enable accessibility\" triggers it manually anytime.</string>
     <string name="settings_shizuku_request">Request authorization</string>
     <string name="settings_ocr_model_ready">OCR model imported</string>
     <string name="settings_ocr_model_ready_desc">The on-device text-recognition model is ready; screenshots are recognized only locally and never uploaded</string>
@@ -667,6 +667,7 @@
     <string name="overlay_menu_unlock">Unlock</string>
     <string name="overlay_menu_lock">Lock</string>
     <string name="overlay_menu_alpha">Opacity</string>
+    <string name="overlay_menu_enable_accessibility">Enable accessibility</string>
 
     <!-- OverlayInputWindow.kt / OverlayAlphaWindow.kt（关闭行复用 common_close；输入占位复用 chat_input_placeholder） -->
     <string name="overlay_cd_send">Send</string>
@@ -689,6 +690,10 @@
     <string name="overlay_bubble_screen_enabled_not_bound">Enabled in the system, but the service isn\'t bound — reboot the phone, or toggle \"Mel screen recognition\" off and on in Accessibility</string>
     <string name="overlay_bubble_screen_service_unavailable">Screen recognition service not connected — enable it in system Accessibility</string>
     <string name="overlay_bubble_screen_no_text">Couldn\'t read any text from the screen</string>
+    <string name="overlay_bubble_a11y_enabled">\"Mel screen recognition\" accessibility enabled via Shizuku</string>
+    <string name="overlay_bubble_a11y_already_on">Screen-recognition accessibility is already running</string>
+    <string name="overlay_bubble_a11y_need_shizuku">Authorize Shizuku in screen-recognition settings first to enable accessibility</string>
+    <string name="overlay_bubble_a11y_write_failed">Failed to write accessibility settings via Shizuku; enable it manually in system settings</string>
 
     <!-- FloatingLive2dService.kt：识屏请求的合成用户消息（进对话历史） -->
     <string name="overlay_screen_ask_auto_msg">Take a look at what\'s on the screen right now.</string>

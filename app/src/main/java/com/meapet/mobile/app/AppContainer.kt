@@ -28,6 +28,7 @@ import com.meapet.mobile.memory.MemoryService
 import com.meapet.mobile.screen.ScreenAskFlow
 import com.meapet.mobile.screen.vision.SmolVlmEngine
 import com.meapet.mobile.screen.vision.SmolVlmModelManager
+import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.ScreenRecognitionGate
 import com.meapet.mobile.screen.ocr.PpOcrEngine
@@ -49,6 +50,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
@@ -92,6 +94,12 @@ class AppContainer(
 
         /** 检索线报错提示里失败理由的截断长度（理由全文进日志，气泡只给短的一截）。 */
         private const val ERROR_REASON_MAX_CHARS = 60
+
+        /**
+         * 启动后等多久才判「服务真没绑上」：健康态下 system_server 会在进程起来的头几秒重绑
+         * 无障碍服务；等过这个宽限窗还不在场，才认为是 ROM 掉了绑定、值得 Shizuku 去救。
+         */
+        private const val A11Y_RESCUE_GRACE_MS = 10_000L
     }
 
     init {
@@ -611,6 +619,23 @@ class AppContainer(
                     }.onFailure { Log.w(TAG, "壁纸预热失败", it) }
                 }
             ).joinAll()
+        }
+        // Shizuku 无障碍急救（voice 2026-11-14 裁决）：部分 ROM 进程结束后掉无障碍绑定。
+        // 等 [A11Y_RESCUE_GRACE_MS] 宽限窗过后仍处于 ENABLED_NOT_BOUND（系统串里已启用、
+        // 进程侧没绑上）才救；ABSENT（用户从未启用）绝不代写授权串，健康态不碰设置，
+        // Shizuku 未授权/未运行静默放弃。结果只进日志——启动路径不弹任何 UI。
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching {
+                delay(A11Y_RESCUE_GRACE_MS)
+                val attached = screenRecognitionController.isServiceAttached
+                val tri = ScreenRecognitionAccess.stateOf(context, attached)
+                if (tri == ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND) {
+                    val outcome = com.meapet.mobile.shizuku.ShizukuA11y.run(context, attached)
+                    Log.i(TAG, "无障碍急救（Shizuku）：outcome=$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
+                } else {
+                    Log.i(TAG, "无障碍急救：无需（tri=$tri attached=$attached）")
+                }
+            }.onFailure { Log.w(TAG, "无障碍急救失败", it) }
         }
     }
 
