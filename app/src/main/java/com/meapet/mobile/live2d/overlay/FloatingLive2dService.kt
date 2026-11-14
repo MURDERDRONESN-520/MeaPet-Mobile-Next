@@ -22,6 +22,7 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
+import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.screen.ScreenCaptureGuard
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.app.AppContainer
@@ -89,11 +90,20 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private var trimRatioY: Float? = null
 
     /**
-     * 用户填的悬浮窗长宽（dp）。两轴都 >0 才算填了——填了就以它为准，
-     * 自动量测只负责把立绘居中铺进这个框，不再改框的大小。
+     * 悬浮窗规格（比例 / 窗高 / 立绘高 / 启用自动）。
+     * 设置页与手势写的是同一份真值，服务这边只认这一份。
      */
-    private var userWinDp: Pair<Float, Float> = 0f to 0f
-    private val userSizeSet: Boolean get() = userWinDp.first > 0f && userWinDp.second > 0f
+    private var spec = SettingsManager.OverlayWinSpec(0f, 0f, 0f, 0f, true)
+
+    /** 内容框量测结果：clip 单位框 + 出厂尺度下的三个读数（dp）。 */
+    private var measuredUnits: OverlayContentFit.Units? = null
+    private var measuredBoxHDp = 0f
+    private var measuredArtHDp = 0f
+    private var measuredRatio = 0f
+
+    /** 捏合起点快照，用来把连续的距离比换算成绝对 dp（不逐帧累积，避免漂移）。 */
+    private var pinchStartArtHDp = 0f
+    private var pinchStartWinHDp = 0f
 
     /** 主线程 Handler（延迟任务：开菜单确认等）。 */
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -141,7 +151,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             glSurfaceView = { if (::glSurfaceView.isInitialized) glSurfaceView else null },
             onWindowChanged = { repositionOverlayAnchors() },
             onTap = { onOverlayTap() },
-            onPinchRatio = { persistPinchSize() }
+            onArtPinchStart = { pinchStartArtHDp = effectiveArtHDp(); pinchStartWinHDp = effectiveWinHDp() },
+            onArtPinchRatio = { r -> onArtPinch(r) },
+            onArtPinchEnd = { persistSpec() },
+            onWinPinchStart = { pinchStartWinHDp = effectiveWinHDp() },
+            onWinPinchEnd = { r -> onWinPinch(r) }
         )
     }
 
@@ -356,20 +370,17 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun createFloatingWindow() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        val saved = (applicationContext as? MeaPetApplication)?.container
-            ?.settingsManager?.getOverlayWinSizeDp() ?: (0f to 0f)
-        userWinDp = saved
-        val winWidth = if (saved.first > 0f) (saved.first * density).toInt() else (150 * density).toInt()
-        val winHeight = if (saved.second > 0f) (saved.second * density).toInt()
-        else (OVERLAY_DEFAULT_HEIGHT_DP * density).toInt()
+        spec = (applicationContext as? MeaPetApplication)?.container
+            ?.settingsManager?.getOverlayWinSpec() ?: spec
+        val (winWidth, winHeight) = windowSizePx()
 
         renderer = Live2dOverlayRenderer(
             isShuttingDown = { Live2dRenderState.shuttingDown.value },
             onLoadFailed = { stopSelf() },
             onModelAspect = { aspect -> mainHandler.post { applyModelAspect(aspect) } },
             contentPadPx = (CONTENT_PAD_DP * density).toInt(),
-            onContentBox = { w, h, cx, cy, units ->
-                mainHandler.post { applyContentBox(w, h, cx, cy, units) }
+            onContentBox = { w, h, cx, cy, padPx, units ->
+                mainHandler.post { applyContentBox(w, h, cx, cy, padPx, units) }
             },
         ).also { it.setOpacity(overlayAlpha) }
 
@@ -424,8 +435,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun applyModelAspect(aspect: Float) {
         val lp = layoutParams ?: return
         if (!glSurfaceView.isAttachedToWindow) return
-        if (userSizeSet) {
-            // 用户报了长宽，画布比例就不再有发言权（比例只决定自动模式下的那一下塑形）
+        if (spec.winHDp > 0f || measuredRatio > 0f) {
+            // 规格已经定过（用户捏过或量测回填过），画布比例不再抢方向盘——
+            // 窗的形状归比例，大小归手势，画布比例只在第一次塑形时说话。
             touchHandler.aspect = lp.width.toFloat() / lp.height
             return
         }
@@ -467,49 +479,94 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         Log.d(TAG, "Overlay 窗口按画布比例调整为 ${w}x$h（aspect=$aspect）")
     }
 
-    /**
-     * 内容框量测结果 → 缩窗。
+        /**
+     * 内容框量测结果落地（主线程）。
      *
-     * 悬浮窗的透明死区实测占窗面积 68.5%（画布四周的空白，不是 letterbox），
-     * Android 又按**窗框**分发触摸（`InputDispatcher` 投递前就选定目标窗，
-     * 窗内不消费不会落到下层），所以消除死区只能把窗本身缩到内容框。
+     * 三件事按顺序：① 把读数换成 dp 存进 measured* 快照（比例、窗高、立绘高）；
+     * ② 用户还没定过的字段回填并落盘，让设置页一进去就有数（不是空框）；
+     * ③ 交回 [applyOverlaySpec] 统一落窗——这里不自己算尺寸，免得两处口径分家。
      *
-     * 两条不变量：
-     * - 角色绝对尺寸不变：绘制目标同步换成内容框（[Live2dOverlayRenderer.setContentRect]），
-     *   contain 的是「内容框+pad」而不是画布；
-     * - 角色屏幕位置不变：新窗按**内容中心**对齐旧窗里的内容中心，而不是对齐窗角。
+     * 量测只该减面积：建议框比当前窗还大（pad 被污染、全透明误判）就当坏数据丢掉。
      */
     private fun applyContentBox(
         boxWidth: Int,
         boxHeight: Int,
         contentCenterX: Int,
         contentCenterY: Int,
+        padPx: Int,
         units: OverlayContentFit.Units
     ) {
         val lp = layoutParams ?: return
-        if (!glSurfaceView.isAttachedToWindow) return
-        if (userSizeSet) {
-            // 大小归用户，量测只交出「立绘在哪」：换绘制目标让它居中铺进这个框
-            glSurfaceView.queueEvent { renderer?.setContentRect(units) }
-            Log.d(TAG, "用户已填长宽 ${userWinDp.first.toInt()}x${userWinDp.second.toInt()}dp，缩窗让位，仅居中")
+        if (boxWidth <= 0 || boxHeight <= 0) return
+        if (boxWidth >= lp.width && boxHeight >= lp.height && measuredRatio == 0f) {
+            Log.d(TAG, "内容框 $boxWidth x$boxHeight 不小于当前窗 ${lp.width}x${lp.height}，按坏数据丢弃")
             return
         }
+        measuredUnits = units
+        measuredRatio = boxWidth.toFloat() / boxHeight
+        measuredBoxHDp = boxHeight / density
+        // 立绘高 = 内容框高去掉 pad（pad 是留给动作振幅的余量，不是立绘本身）
+        measuredArtHDp = ((boxHeight - 2 * padPx) / density).coerceAtLeast(1f)
+
+        var dirty = false
+        if (spec.artHDp <= 0f) { spec = spec.copy(artHDp = measuredArtHDp); dirty = true }
+        if (spec.winHDp <= 0f) { spec = spec.copy(winHDp = measuredBoxHDp); dirty = true }
+        if (spec.auto && !spec.hasRatio) {
+            spec = spec.copy(ratioW = boxWidth / density, ratioH = boxHeight / density)
+            dirty = true
+        }
+        if (dirty) persistSpec()
+        applyOverlaySpec(keepCenterX = contentCenterX, keepCenterY = contentCenterY)
+    }
+
+    /** 当前生效的立绘高（dp）。 */
+    private fun effectiveArtHDp(): Float =
+        if (spec.artHDp > 0f) spec.artHDp else measuredArtHDp.coerceAtLeast(OVERLAY_DEFAULT_HEIGHT_DP)
+
+    /** 当前生效的窗高（dp）：用户/手势定过的优先，否则用量测框，都没有就出厂值。 */
+    private fun effectiveWinHDp(): Float = when {
+        spec.winHDp > 0f -> spec.winHDp
+        measuredBoxHDp > 0f -> measuredBoxHDp
+        else -> OVERLAY_DEFAULT_HEIGHT_DP
+    }
+
+    /** 生效比例：开了自动且量到过就用实测，否则用用户填的。 */
+    private fun effectiveRatio(): Float =
+        if (spec.auto && measuredRatio > 0f) measuredRatio else spec.ratio
+
+    /** 窗口该是多大：高是唯一个数，宽由高 × 比例推，两边各夹进合法区间。 */
+    private fun windowSizePx(): Pair<Int, Int> {
         val minPx = (OverlayTouchHandler.MIN_WIN_DP * density).toInt()
         val maxPx = (OverlayTouchHandler.MAX_WIN_DP * density).toInt()
-        val w = boxWidth.coerceIn(minPx, maxPx)
-        val h = boxHeight.coerceIn(minPx, maxPx)
-        // 量测只该减面积。建议值不小于当前窗（pad 被污染、全透明误判、已缩到极限）一律丢弃——
-        // 缩窗的目标就是削面积，反向建议按定义就是坏数据，落地只会把死区放大。
-        if (w >= lp.width && h >= lp.height) {
-            Log.d(TAG, "缩窗建议 ${w}x$h 不小于当前 ${lp.width}x${lp.height}，丢弃")
+        val h = (effectiveWinHDp() * density).toInt().coerceIn(minPx, maxPx)
+        val r = effectiveRatio()
+        val w = if (r > 0f) (h * r).toInt().coerceIn(minPx, maxPx) else h
+        return w to h
+    }
+
+    /** 立绘的绝对尺度（每 clip 单位多少像素）；没量过就退回 fit 模式（返回 0）。 */
+    private fun artPxPerUnit(): Float {
+        val u = measuredUnits ?: return 0f
+        val artDp = effectiveArtHDp()
+        if (artDp <= 0f || u.hhy <= 0f) return 0f
+        return artDp * density / (2f * u.hhy)
+    }
+
+    /**
+     * 把当前规格落到窗口与绘制目标上——**唯一出口**，任何改动（手势、设置页、量测回填）都走这里。
+     *
+     * 锚点用窗中心：立绘本来就画在窗中心，锚窗中心就不会看着看着位移。
+     */
+    private fun applyOverlaySpec(keepCenterX: Int = -1, keepCenterY: Int = -1) {
+        val lp = layoutParams ?: return
+        if (!glSurfaceView.isAttachedToWindow) return
+        val (w, h) = windowSizePx()
+        val centerScreenX = if (keepCenterX >= 0) lp.x + keepCenterX else lp.x + lp.width / 2
+        val centerScreenY = if (keepCenterY >= 0) lp.y + keepCenterY else lp.y + lp.height / 2
+        if (w == lp.width && h == lp.height && keepCenterX < 0) {
+            pushDrawTarget()
             return
         }
-        // 记下「内容框窗 / 缩窗前基准窗」，换形象时按它把窗恢复回基准再量（见 applyModelAspect）
-        trimRatioX = w.toFloat() / lp.width
-        trimRatioY = h.toFloat() / lp.height
-
-        val centerScreenX = lp.x + contentCenterX
-        val centerScreenY = lp.y + contentCenterY
         val dm = resources.displayMetrics
         lp.width = w
         lp.height = h
@@ -517,61 +574,69 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         lp.y = (centerScreenY - h / 2).coerceIn(0, (dm.heightPixels - h).coerceAtLeast(0))
         touchHandler.aspect = w.toFloat() / h
         runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
-            .onFailure { Log.w(TAG, "缩窗失败，保持原窗", it); return }
-        // 窗与绘制目标一起生效：先改窗（上面），再把目标投回 GL 线程
-        glSurfaceView.queueEvent { renderer?.setContentRect(units) }
+            .onFailure { Log.w(TAG, "规格应用失败，保持原窗", it); return }
+        pushDrawTarget()
         repositionOverlayAnchors()
-        Log.d(TAG, "Overlay 缩窗到内容框：${w}x$h @(${lp.x},${lp.y})")
+        Log.d(TAG, "规格生效：窗 ${w}x$h @(${lp.x},${lp.y}) 立绘高 ${effectiveArtHDp().toInt()}dp " +
+            "比例 ${"%.3f".format(effectiveRatio())} 自动=${spec.auto}")
     }
 
-    /**
-     * 捏合结束后把**实际窗尺寸**写进设置（dp），下次启动还是这一档。
-     *
-     * 写结果而不是写倍数：设置里那格现在就是「窗口长宽」本身，捏合改出来的就是它。
-     * 先置 userWinDp 再落盘，是为了吃掉「自己写回去又收到自己发的那一次」这发回声。
-     */
-    private fun persistPinchSize() {
-        val lp = layoutParams ?: return
-        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
-        userWinDp = sm.clampOverlayWinDp(lp.width / density) to sm.clampOverlayWinDp(lp.height / density)
-        serviceScope.launch { runCatching { sm.setOverlayWinSizeDp(userWinDp.first, userWinDp.second) } }
-        Log.d(TAG, "捏合后写回窗长宽 ${userWinDp.first.toInt()}x${userWinDp.second.toInt()}dp")
+    private fun pushDrawTarget() {
+        val units = measuredUnits
+        val pxPerUnit = artPxPerUnit()
+        glSurfaceView.queueEvent { renderer?.setDrawTarget(units, pxPerUnit) }
     }
 
-    /** 设置页改长宽时原地生效，不必关开悬浮窗。 */
-    private fun observeOverlayWinSize() {
+    /** 两指：立绘大小。窗口跟着等比走，否则角色一长大就被窗裁掉。 */
+    private fun onArtPinch(ratio: Float) {
+        if (ratio <= 0f) return
         val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        spec = spec.copy(
+            artHDp = sm.clampOverlayWinDp(pinchStartArtHDp * ratio),
+            winHDp = sm.clampOverlayWinDp(pinchStartWinHDp * ratio)
+        )
+        applyOverlaySpec()
+    }
+
+    /** 三指：窗口大小。立绘尺度不动，超出矩形的像素按用户自己的选择裁掉。 */
+    private fun onWinPinch(ratio: Float) {
+        if (ratio <= 0f) return
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        spec = spec.copy(winHDp = sm.clampOverlayWinDp(pinchStartWinHDp * ratio))
+        applyOverlaySpec()
+        persistSpec()
+    }
+
+    /** 落盘当前规格；先落内存再写盘，收到自己发的回声时按值相等跳过。 */
+    private fun persistSpec() {
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        val snapshot = spec
         serviceScope.launch {
-            sm.overlayWinSizeFlow.collect { (w, h) ->
-                if (w == userWinDp.first && h == userWinDp.second) return@collect
-                userWinDp = w to h
-                applyUserWinSize()
+            runCatching {
+                sm.updateOverlayWinSpec(
+                    ratioW = snapshot.ratioW, ratioH = snapshot.ratioH,
+                    winHDp = snapshot.winHDp, artHDp = snapshot.artHDp, auto = snapshot.auto
+                )
             }
         }
     }
 
-    /** 按用户填的 dp 改窗，以窗中心为锚（立绘本来就居中在框里，锚窗中心就不位移）。 */
-    private fun applyUserWinSize() {
-        val lp = layoutParams ?: return
-        if (!userSizeSet || !glSurfaceView.isAttachedToWindow) return
-        val minPx = (OverlayTouchHandler.MIN_WIN_DP * density).toInt()
-        val maxPx = (OverlayTouchHandler.MAX_WIN_DP * density).toInt()
-        val w = (userWinDp.first * density).toInt().coerceIn(minPx, maxPx)
-        val h = (userWinDp.second * density).toInt().coerceIn(minPx, maxPx)
-        if (w == lp.width && h == lp.height) return
-
-        val cx = lp.x + lp.width / 2
-        val cy = lp.y + lp.height / 2
-        val dm = resources.displayMetrics
-        lp.width = w
-        lp.height = h
-        lp.x = (cx - w / 2).coerceIn(0, (dm.widthPixels - w).coerceAtLeast(0))
-        lp.y = (cy - h / 2).coerceIn(0, (dm.heightPixels - h).coerceAtLeast(0))
-        touchHandler.aspect = w.toFloat() / h
-        runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
-            .onFailure { Log.w(TAG, "长宽应用失败，保持原窗", it); return }
-        repositionOverlayAnchors()
-        Log.d(TAG, "用户长宽生效：窗 ${w}x$h @(${lp.x},${lp.y})")
+    /** 设置页改比例或拨「启用自动」时原地生效。 */
+    private fun observeOverlayWinSize() {
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        serviceScope.launch {
+            sm.overlayWinSpecFlow.collect { incoming ->
+                if (incoming == spec) return@collect
+                // 只接受「人从设置页改的两格」：比例与开关。
+                // 高与立绘高是手势那侧的真值，不能被这条流反向覆盖（否则捏完又被旧值抬回去）。
+                spec = spec.copy(
+                    ratioW = incoming.ratioW,
+                    ratioH = incoming.ratioH,
+                    auto = incoming.auto
+                )
+                applyOverlaySpec()
+            }
+        }
     }
 
     // ================ Overlay sub-windows ================

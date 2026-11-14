@@ -341,65 +341,59 @@ internal fun AppearanceSection(
 
     Spacer(Modifier.height(12.dp))
 
-    // ── 悬浮窗长宽（dp）──
-    // 窗口本来就是矩形，那就直接让人报两个数，而不是给一个「倍数」让他猜最后剩多少空白。
-    // 留空或 0 = 交还给自动量测的内容框尺寸；悬浮窗里捏合改完写的也是这一格，两边同一个真值。
-    fun fmtDp(v: Float) = if (v > 0f) v.toInt().toString() else ""
-    var localWinW by remember { mutableStateOf(fmtDp(state.overlayWinWDp)) }
-    var localWinH by remember { mutableStateOf(fmtDp(state.overlayWinHDp)) }
-    LaunchedEffect(state.overlayWinWDp, state.overlayWinHDp) {
-        val w = fmtDp(state.overlayWinWDp)
-        val h = fmtDp(state.overlayWinHDp)
-        if (localWinW != w) localWinW = w
-        if (localWinH != h) localWinH = h
+    // ── 悬浮窗矩形 ──
+    // 这一页只管**形状**。大小是连续量，数字框给不出手感，交回悬浮窗里的手势：
+    // 两指捏立绘、三指捏窗口。比例预填的是量测到的立绘外接框，所以一进来就有数、不是空框。
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_overlay_auto),
+        description = stringResource(R.string.settings_overlay_auto_desc),
+        checked = state.overlayWinAuto,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateOverlayWinAuto(it) }
+    )
+
+    val ratioW = state.overlayRatioW.toInt().coerceAtLeast(0).toString()
+    val ratioH = state.overlayRatioH.toInt().coerceAtLeast(0).toString()
+    var localRatioW by remember { mutableStateOf(ratioW) }
+    var localRatioH by remember { mutableStateOf(ratioH) }
+    LaunchedEffect(ratioW, ratioH) {
+        if (localRatioW != ratioW) localRatioW = ratioW
+        if (localRatioH != ratioH) localRatioH = ratioH
     }
     Text(
-        text = stringResource(R.string.settings_overlay_size_title),
+        text = stringResource(R.string.settings_overlay_ratio_title),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value = localWinW,
-            onValueChange = { localWinW = it.filter(Char::isDigit).take(3) },
+            value = localRatioW,
+            onValueChange = { localRatioW = it.filter(Char::isDigit).take(3) },
             modifier = Modifier
                 .weight(1f)
-                .saveOnFocusChange { commitOverlayWinSize(localWinW, localWinH, viewModel) },
-            label = { Text(stringResource(R.string.settings_overlay_size_w)) },
+                .saveOnFocusChange { commitOverlayRatio(localRatioW, localRatioH, viewModel) },
+            label = { Text(stringResource(R.string.settings_overlay_ratio_w)) },
+            enabled = !state.overlayWinAuto,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true
         )
         OutlinedTextField(
-            value = localWinH,
-            onValueChange = { localWinH = it.filter(Char::isDigit).take(3) },
+            value = localRatioH,
+            onValueChange = { localRatioH = it.filter(Char::isDigit).take(3) },
             modifier = Modifier
                 .weight(1f)
-                .saveOnFocusChange { commitOverlayWinSize(localWinW, localWinH, viewModel) },
-            label = { Text(stringResource(R.string.settings_overlay_size_h)) },
+                .saveOnFocusChange { commitOverlayRatio(localRatioW, localRatioH, viewModel) },
+            label = { Text(stringResource(R.string.settings_overlay_ratio_h)) },
+            enabled = !state.overlayWinAuto,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true
         )
     }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.settings_overlay_size_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        OutlinedButton(
-            onClick = {
-                localWinW = ""
-                localWinH = ""
-                viewModel.updateOverlayWinSizeDp(0f, 0f)
-            }
-        ) {
-            Text(stringResource(R.string.settings_overlay_size_auto))
-        }
-    }
+    Text(
+        text = stringResource(R.string.settings_overlay_ratio_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 
     Spacer(Modifier.height(12.dp))
     SectionTitle(stringResource(R.string.settings_section_theme))
@@ -720,8 +714,9 @@ private fun ColorPresetSelector(
  *
  * 两个框一起写：只改一边时另一边沿用当前文本值，避免出现「宽已改、高被清零」这种半提交。
  */
-private fun commitOverlayWinSize(wText: String, hText: String, viewModel: SettingsViewModel) {
+private fun commitOverlayRatio(wText: String, hText: String, viewModel: SettingsViewModel) {
     val w = wText.toIntOrNull() ?: 0
     val h = hText.toIntOrNull() ?: 0
-    viewModel.updateOverlayWinSizeDp(w.toFloat(), h.toFloat())
+    if (w <= 0 || h <= 0) return
+    viewModel.updateOverlayRatio(w.toFloat(), h.toFloat())
 }

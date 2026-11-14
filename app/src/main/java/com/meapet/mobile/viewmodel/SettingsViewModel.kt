@@ -82,9 +82,15 @@ data class SettingsUiState(
     val ttsModelUrlConfigured: Boolean = false,
     // ── 界面外观 ──
     val chatBubbleAlpha: Double = SettingsKeys.Defaults.CHAT_BUBBLE_ALPHA,
-    /** 悬浮窗长宽（dp）；0 = 未填，悬浮窗用自动量测的内容框尺寸兜底。与捏合共用同一格。 */
-    val overlayWinWDp: Float = SettingsKeys.Defaults.OVERLAY_WIN_W_DP,
+    /**
+     * 悬浮窗矩形：比例两边（只取商）、高 dp、立绘高 dp、启用自动。
+     * 0 的 ratio/高 = 还没定过，等悬浮窗侧的内容框量测回填。
+     */
+    val overlayRatioW: Float = SettingsKeys.Defaults.OVERLAY_WIN_RATIO_W,
+    val overlayRatioH: Float = SettingsKeys.Defaults.OVERLAY_WIN_RATIO_H,
     val overlayWinHDp: Float = SettingsKeys.Defaults.OVERLAY_WIN_H_DP,
+    val overlayArtHDp: Float = SettingsKeys.Defaults.OVERLAY_ART_H_DP,
+    val overlayWinAuto: Boolean = SettingsKeys.Defaults.OVERLAY_WIN_AUTO,
     // ── 更新 ──
     val enableAutoUpdateCheck: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_UPDATE_CHECK,
     val isCheckingUpdate: Boolean = false,
@@ -271,8 +277,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsModelState = ttsModelManager.state.value,
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
-            overlayWinWDp = settingsManager.getOverlayWinSizeDp().first,
-            overlayWinHDp = settingsManager.getOverlayWinSizeDp().second,
+            overlayRatioW = settingsManager.getOverlayWinSpec().ratioW,
+            overlayRatioH = settingsManager.getOverlayWinSpec().ratioH,
+            overlayWinHDp = settingsManager.getOverlayWinSpec().winHDp,
+            overlayArtHDp = settingsManager.getOverlayWinSpec().artHDp,
+            overlayWinAuto = settingsManager.getOverlayWinSpec().auto,
             // 语言现值必须问 AppLocales：33+ 真值在系统 per-app locale（DataStore 恒 system），
             // 只读 DataStore 会把「系统里已设 en」错显成「跟随系统」
             appLanguage = AppLocales.effectiveLanguage(getApplication()),
@@ -349,7 +358,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 界面外观
         subscribe(settingsManager.avatarFlow) { s, v -> s.copy(avatar = v) }
         subscribe(settingsManager.chatBubbleAlphaFlow) { s, v -> s.copy(chatBubbleAlpha = v) }
-        subscribe(settingsManager.overlayWinSizeFlow) { s, v -> s.copy(overlayWinWDp = v.first, overlayWinHDp = v.second) }
+        subscribe(settingsManager.overlayWinSpecFlow) { s, v ->
+            s.copy(
+                overlayRatioW = v.ratioW,
+                overlayRatioH = v.ratioH,
+                overlayWinHDp = v.winHDp,
+                overlayArtHDp = v.artHDp,
+                overlayWinAuto = v.auto
+            )
+        }
 
         // 更新
         subscribe(settingsManager.enableAutoUpdateCheckFlow) { s, e -> s.copy(enableAutoUpdateCheck = e) }
@@ -1160,13 +1177,17 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * 更新悬浮窗长宽（dp）。0 = 交还给自动量测。
+     * 更新悬浮窗矩形的长宽比（两边各一个数，落盘只取商）。
      *
-     * 落盘即可，不需要这里去动窗：悬浮窗服务订阅同一格并原地生效（`observeOverlayWinSize`），
-     * 悬浮窗没开时写进去也只是下次启动的初值。
+     * 只写比例两格，高与立绘高原样留着——大小不归这一页管（三指捏窗、两指捏立绘）。
      */
-    fun updateOverlayWinSizeDp(wDp: Float, hDp: Float) {
-        viewModelScope.launch { settingsManager.setOverlayWinSizeDp(wDp, hDp) }
+    fun updateOverlayRatio(w: Float, h: Float) {
+        viewModelScope.launch { settingsManager.updateOverlayWinSpec(ratioW = w, ratioH = h) }
+    }
+
+    /** 启用自动：比例跟随量测到的立绘长宽比。取消勾选不清任何已存的数。 */
+    fun updateOverlayWinAuto(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.updateOverlayWinSpec(auto = enabled) }
     }
 
     // ── 识屏 ──────────────────────────────────────────

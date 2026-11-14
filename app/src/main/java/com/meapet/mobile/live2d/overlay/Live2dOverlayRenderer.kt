@@ -36,8 +36,8 @@ class Live2dOverlayRenderer(
     private val onModelAspect: (Float) -> Unit = {},
     private val contentPadPx: Int = 0,
     private val onContentBox:
-        (w: Int, h: Int, centerX: Int, centerY: Int, units: OverlayContentFit.Units) -> Unit =
-        { _, _, _, _, _ -> }
+        (w: Int, h: Int, centerX: Int, centerY: Int, padPx: Int, units: OverlayContentFit.Units) -> Unit =
+        { _, _, _, _, _, _ -> }
 ) : GLSurfaceView.Renderer {
 
     private var model: Live2dModel? = null
@@ -54,6 +54,13 @@ class Live2dOverlayRenderer(
 
     /** 上一帧实际用的 projection，px→clip 反解要沿它走（layout 平移自动吸收在内）。 */
     private var lastProjection: OverlayContentFit.Projection? = null
+
+    /**
+     * 立绘的绝对尺度（每 clip 单位多少像素）。>0 = 按矩形画（窗口只是命中区，可裁可留白）；
+     * 0 = 退回 [OverlayContentFit.fit]，内容铺满窗口。由服务按「立绘高 dp」算好投过来。
+     */
+    @Volatile
+    private var artPxPerUnit = 0f
 
     private var probe = OverlayCoverageProbe(onResult = ::applyMeasurement)
 
@@ -174,7 +181,9 @@ class Live2dOverlayRenderer(
             // 未量测时目标退回整张画布，与改动前的两分支写法逐元素等价（OverlayContentFitTest 钉住）。
             val canvasAspect = if (core.canvasHeight > 0f) core.canvasWidth / core.canvasHeight else 1f
             val rect = fitRect ?: OverlayContentFit.fullCanvas(canvasAspect)
-            val proj = OverlayContentFit.fit(winWidth, winHeight, rect) ?: return
+            val absScale = artPxPerUnit
+            val proj = (if (absScale > 0f) OverlayContentFit.fixedScale(winWidth, winHeight, fitRect, absScale)
+                        else OverlayContentFit.fit(winWidth, winHeight, rect)) ?: return
             lastProjection = proj
             // 统一走 setWidth：CubismModelMatrix.setWidth/scale 都是绝对赋值，
             // 不再按分支换 setHeight，单位约定只有一套，px↔clip 反解才不会错。
@@ -212,12 +221,18 @@ class Live2dOverlayRenderer(
         val cy = m.top + (m.bottom - m.top + 1) / 2
         Log.d(TAG, "内容框量测完成：窗 ${m.winWidth}x${m.winHeight} → ${size.first}x${size.second} " +
             "pad=$padPx amp=${m.amplitudePx} 内容中心=($cx,$cy) 样本=${m.samples}")
-        onContentBox(size.first, size.second, cx, cy, units)
+        onContentBox(size.first, size.second, cx, cy, padPx, units)
     }
 
-    /** 缩窗落地后由 Service 投回 GL 线程：绘制目标换成内容框。 */
-    fun setContentRect(units: OverlayContentFit.Units) {
-        fitRect = units
+    /**
+     * 绘制目标（由 Service 经 queueEvent 投到 GL 线程）。
+     *
+     * @param units 内容框（clip 单位）；null = 还没量，按整张画布
+     * @param pxPerUnit 立绘绝对尺度；<=0 = 让内容铺满窗口
+     */
+    fun setDrawTarget(units: OverlayContentFit.Units?, pxPerUnit: Float) {
+        if (units != null) fitRect = units
+        artPxPerUnit = pxPerUnit.coerceAtLeast(0f)
     }
 
     private fun loadModel() {

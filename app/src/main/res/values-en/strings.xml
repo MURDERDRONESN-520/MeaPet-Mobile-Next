@@ -108,11 +108,12 @@
     <string name="settings_reset_default">Restore default</string>
     <string name="settings_wallpaper_blur_fmt">Background blur: %1$d%%</string>
     <string name="settings_bubble_alpha_fmt">Chat bubble opacity: %1$d%%</string>
-    <string name="settings_overlay_size_title">Overlay window size (dp)</string>
-    <string name="settings_overlay_size_w">Width</string>
-    <string name="settings_overlay_size_h">Height</string>
-    <string name="settings_overlay_size_desc">The window is exactly this rectangle, with the artwork centered and fitted inside. Leave blank to trim to the auto-measured content box. Two-finger pinch in the overlay writes the same value.</string>
-    <string name="settings_overlay_size_auto">Auto</string>
+        <string name="settings_overlay_auto">Use automatic ratio</string>
+    <string name="settings_overlay_auto_desc">Follows the measured artwork bounding box; turn off to use the ratio below. Turning it off keeps your saved numbers.</string>
+    <string name="settings_overlay_ratio_title">Window aspect ratio</string>
+    <string name="settings_overlay_ratio_w">Width</string>
+    <string name="settings_overlay_ratio_h">Height</string>
+    <string name="settings_overlay_ratio_desc">Only the width/height ratio is used; it shapes the touch rectangle. Sizes aren’t set here: pinch with two fingers scales the artwork, three fingers scale the window. A rectangle smaller than the artwork crops what sticks out.</string>
     <string name="settings_section_theme">Theme</string>
     <string name="settings_theme_mode_label">Theme mode</string>
     <string name="settings_dynamic_color">Use system dynamic color</string>

@@ -109,11 +109,12 @@
     <string name="settings_reset_default">恢复默认</string>
     <string name="settings_wallpaper_blur_fmt">背景模糊: %1$d%%</string>
     <string name="settings_bubble_alpha_fmt">聊天气泡透明度: %1$d%%</string>
-    <string name="settings_overlay_size_title">悬浮窗长宽（dp）</string>
-    <string name="settings_overlay_size_w">宽</string>
-    <string name="settings_overlay_size_h">高</string>
-    <string name="settings_overlay_size_desc">窗口就是这个矩形，立绘始终居中铺在里面；留空则按自动量测的内容框收紧。悬浮窗里双指捏合改的是同一格。</string>
-    <string name="settings_overlay_size_auto">恢复自动</string>
+        <string name="settings_overlay_auto">启用自动</string>
+    <string name="settings_overlay_auto_desc">比例跟随量测到的立绘外接框；关掉才用下面手填的比例。取消勾选不清除已存的数。</string>
+    <string name="settings_overlay_ratio_title">窗口长宽比</string>
+    <string name="settings_overlay_ratio_w">宽</string>
+    <string name="settings_overlay_ratio_h">高</string>
+    <string name="settings_overlay_ratio_desc">只取宽与高的比值，决定触摸矩形的形状。大小不在这里填：悬浮窗里两指捏立绘、三指捏窗口。矩形比立绘小会裁掉超出部分。</string>
     <string name="settings_section_theme">主题</string>
     <string name="settings_theme_mode_label">主题模式</string>
     <string name="settings_dynamic_color">使用系统动态颜色</string>

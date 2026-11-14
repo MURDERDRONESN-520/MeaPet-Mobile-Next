@@ -93,4 +93,19 @@ object OverlayContentFit {
         val newH = bottom - top + 1 + 2 * padPx
         return units to (newW to newH)
     }
+
+    /**
+     * 立绘按**绝对尺度**画：pxPerUnit = 每 clip 单位多少像素，内容中心钉在窗中心。
+     *
+     * 与 [fit] 的分工就是这一条：fit 让内容铺满窗口（窗=立绘的框，两者合一，
+     * 于是「窗口大小」和「立绘大小」抢同一个自由度）；fixedScale 让窗口只是一个矩形——
+     * 比立绘小就裁、比立绘大就留白，大小与形状各管各的。
+     */
+    fun fixedScale(winW: Int, winH: Int, center: Units?, pxPerUnit: Float): Projection? {
+        if (winW <= 0 || winH <= 0 || pxPerUnit <= 0f) return null
+        val a = 2f * pxPerUnit / winW
+        val b = 2f * pxPerUnit / winH
+        return Projection(a, b, -a * (center?.cx ?: 0f), -b * (center?.cy ?: 0f))
+    }
+
 }

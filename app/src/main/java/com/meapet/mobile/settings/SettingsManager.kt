@@ -103,8 +103,11 @@ class SettingsManager(
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
     private val KEY_PET_NAME = stringPreferencesKey(SettingsKeys.PET_NAME)
-    private val KEY_OVERLAY_WIN_W_DP = floatPreferencesKey(SettingsKeys.OVERLAY_WIN_W_DP)
+    private val KEY_OVERLAY_WIN_RATIO_W = floatPreferencesKey(SettingsKeys.OVERLAY_WIN_RATIO_W)
+    private val KEY_OVERLAY_WIN_RATIO_H = floatPreferencesKey(SettingsKeys.OVERLAY_WIN_RATIO_H)
     private val KEY_OVERLAY_WIN_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_WIN_H_DP)
+    private val KEY_OVERLAY_ART_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_ART_H_DP)
+    private val KEY_OVERLAY_WIN_AUTO = booleanPreferencesKey(SettingsKeys.OVERLAY_WIN_AUTO)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
@@ -309,12 +312,13 @@ class SettingsManager(
     }
 
     /**
-     * 悬浮窗长宽流（dp）。0 = 用户没填，由悬浮窗用自动量测的内容框尺寸兜底；
-     * 读出来一律夹进 [48, 600]dp（与捏合同一把尺），不信存储里的值。
+     * 悬浮窗矩形的三要素 + 自动开关，打包成一条流。
+     *
+     * 读出来一律夹进合法区间（比例两边各 [20,1000]、高 [48,600]dp），不信存储里的值；
+     * 0 = 还没定过，由悬浮窗侧的内容框量测回填。
      */
-    val overlayWinSizeFlow: Flow<Pair<Float, Float>> = dataStore.data.map { prefs ->
-        clampOverlayWinDp(prefs[KEY_OVERLAY_WIN_W_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_W_DP) to
-            clampOverlayWinDp(prefs[KEY_OVERLAY_WIN_H_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_H_DP)
+    val overlayWinSpecFlow: Flow<OverlayWinSpec> = dataStore.data.map { prefs ->
+        overlayWinSpecFrom(prefs)
     }
 
     /** 形象摆位的全局偏移（屏幕比例，正=右/下）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -583,23 +587,67 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_NAME] = value }
     }
 
-    /** 单边合法区间（dp）；0 = 未填，原样返回。 */
+    /**
+     * 悬浮窗矩形规格：比例（只取商）、高（dp）、立绘高（dp）、自动开关。
+     * 全 0 的 ratio/高 = 还没定过，等内容框量测回填。
+     */
+    data class OverlayWinSpec(
+        val ratioW: Float,
+        val ratioH: Float,
+        val winHDp: Float,
+        val artHDp: Float,
+        val auto: Boolean
+    ) {
+        /** 比例是否可用（两数都 >0）。 */
+        val hasRatio: Boolean get() = ratioW > 0f && ratioH > 0f
+        val ratio: Float get() = if (hasRatio) ratioW / ratioH else 0f
+    }
+
+    private fun clampOverlayRatioSide(v: Float): Float = when {
+        v.isNaN() || v.isInfinite() || v < 0f -> 0f
+        v == 0f -> 0f
+        else -> v.coerceIn(20f, 1000f)
+    }
+
+    /** 单边高（dp）合法区间 [48,600]；0 = 未定，原样返回。 */
     fun clampOverlayWinDp(v: Float): Float = when {
-        v.isNaN() || v.isInfinite() -> 0f
-        v <= 0f -> 0f
+        v.isNaN() || v.isInfinite() || v < 0f -> 0f
+        v == 0f -> 0f
         else -> v.coerceIn(48f, 600f)
     }
 
-    /** 悬浮窗长宽（dp，同步读，供服务建窗用）。任一为 0 = 未填。 */
-    fun getOverlayWinSizeDp(): Pair<Float, Float> = Pair(
-        clampOverlayWinDp(currentPrefs()[KEY_OVERLAY_WIN_W_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_W_DP),
-        clampOverlayWinDp(currentPrefs()[KEY_OVERLAY_WIN_H_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_H_DP)
-    )
+    private fun overlayWinSpecFrom(prefs: Preferences): OverlayWinSpec =
+        OverlayWinSpec(
+            ratioW = clampOverlayRatioSide(prefs[KEY_OVERLAY_WIN_RATIO_W] ?: SettingsKeys.Defaults.OVERLAY_WIN_RATIO_W),
+            ratioH = clampOverlayRatioSide(prefs[KEY_OVERLAY_WIN_RATIO_H] ?: SettingsKeys.Defaults.OVERLAY_WIN_RATIO_H),
+            winHDp = clampOverlayWinDp(prefs[KEY_OVERLAY_WIN_H_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_H_DP),
+            artHDp = clampOverlayWinDp(prefs[KEY_OVERLAY_ART_H_DP] ?: SettingsKeys.Defaults.OVERLAY_ART_H_DP),
+            auto = prefs[KEY_OVERLAY_WIN_AUTO] ?: SettingsKeys.Defaults.OVERLAY_WIN_AUTO
+        )
 
-    suspend fun setOverlayWinSizeDp(wDp: Float, hDp: Float) {
+    /** 同步读，供服务建窗用。 */
+    fun getOverlayWinSpec(): OverlayWinSpec = overlayWinSpecFrom(currentPrefs())
+
+    /**
+     * 局部写入：只动传进来的字段，其余原样留着。
+     *
+     * 这四格是同一个规格的不同面（比例由量测回填、高由三指写、立绘高由两指写、开关由人拨），
+     * 整格覆盖会互相抹掉，所以一律按字段合并。
+     */
+    suspend fun updateOverlayWinSpec(
+        ratioW: Float? = null,
+        ratioH: Float? = null,
+        winHDp: Float? = null,
+        artHDp: Float? = null,
+        auto: Boolean? = null
+    ) {
         cachedPrefs = dataStore.edit { prefs ->
-            prefs[KEY_OVERLAY_WIN_W_DP] = clampOverlayWinDp(wDp)
-            prefs[KEY_OVERLAY_WIN_H_DP] = clampOverlayWinDp(hDp)
+            val now = overlayWinSpecFrom(prefs)
+            prefs[KEY_OVERLAY_WIN_RATIO_W] = ratioW?.let { clampOverlayRatioSide(it) } ?: now.ratioW
+            prefs[KEY_OVERLAY_WIN_RATIO_H] = ratioH?.let { clampOverlayRatioSide(it) } ?: now.ratioH
+            prefs[KEY_OVERLAY_WIN_H_DP] = winHDp?.let { clampOverlayWinDp(it) } ?: now.winHDp
+            prefs[KEY_OVERLAY_ART_H_DP] = artHDp?.let { clampOverlayWinDp(it) } ?: now.artHDp
+            prefs[KEY_OVERLAY_WIN_AUTO] = auto ?: now.auto
         }
     }
 

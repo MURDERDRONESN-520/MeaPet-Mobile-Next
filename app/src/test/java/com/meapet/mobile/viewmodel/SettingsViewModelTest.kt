@@ -84,9 +84,10 @@ class SettingsViewModelTest {
         Answer { invocation ->
             if (Flow::class.java.isAssignableFrom(invocation.method.returnType)) {
                 emptyFlow<Any>()
-            } else if (invocation.method.returnType == kotlin.Pair::class.java) {
-                // 同上兜底：成对的同步 getter（如悬浮窗长宽 dp）返回「还没人设过」= 0 to 0。
-                0f to 0f
+            } else if (invocation.method.returnType == SettingsManager.OverlayWinSpec::class.java) {
+                // 同上兜底：悬浮窗规格返回「这台机器上还没人定过」= 全 0 + 自动开，
+                // 正是服务侧会走量测回填的那一支。
+                SettingsManager.OverlayWinSpec(0f, 0f, 0f, 0f, true)
             } else if (invocation.method.returnType == String::class.java) {
                 // 同步 getter 的兜底：新加一格设置而忘了点名 stub 时，null 会在 initialState
                 // 的非空参数上炸成 NPE，红一整片互不相关的用例（今天第四次撞同一形状）。

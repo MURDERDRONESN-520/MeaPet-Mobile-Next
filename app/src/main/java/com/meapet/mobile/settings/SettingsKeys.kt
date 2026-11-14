@@ -207,12 +207,17 @@ object SettingsKeys {
      */
     const val SCREEN_A11Y_EVER_ENABLED = "screen_a11y_ever_enabled"
     /**
-     * 悬浮窗的长宽（dp）。窗口本来就是矩形，那就让用户直接报两个数，
-     * 而不是给一个「倍数」让他猜最后剩多少空白。0 = 未填，用自动量测的内容框尺寸兜底。
-     * 捏合写同一格（写的是结果尺寸，不是倍数），设置页两个输入框读写同一格。
+     * 悬浮窗**矩形**的长宽比（两格只取商，dp 只是让人看得懂：预填就是量测到的立绘外接框尺寸）。
+     * 0 = 还没量过，由内容框量测回填。
      */
-    const val OVERLAY_WIN_W_DP = "overlay_win_w_dp"
+    const val OVERLAY_WIN_RATIO_W = "overlay_win_ratio_w"
+    const val OVERLAY_WIN_RATIO_H = "overlay_win_ratio_h"
+    /** 悬浮窗矩形的高（dp），宽按上面的比例推。三指捏合写这格。0 = 用自动量测值。 */
     const val OVERLAY_WIN_H_DP = "overlay_win_h_dp"
+    /** 立绘本身的高（dp），与窗口大小无关——两指捏合写这格。0 = 出厂尺度（画布铺基准窗）。 */
+    const val OVERLAY_ART_H_DP = "overlay_art_h_dp"
+    /** 启用自动：比例跟随量测到的立绘长宽比；关掉就用用户填的比例。取消勾选不清任何数据。 */
+    const val OVERLAY_WIN_AUTO = "overlay_win_auto"
 
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
@@ -344,8 +349,11 @@ object SettingsKeys {
         const val WALLPAPER_BLUR = 0.0
         const val PET_FORM = ""
         const val PET_NAME = "梅尔"
-        const val OVERLAY_WIN_W_DP = 0f
+        const val OVERLAY_WIN_RATIO_W = 0f
+        const val OVERLAY_WIN_RATIO_H = 0f
         const val OVERLAY_WIN_H_DP = 0f
+        const val OVERLAY_ART_H_DP = 0f
+        const val OVERLAY_WIN_AUTO = true
         const val AVATAR = ""
         const val PET_TEXTURE_MAX_EDGE = 2048
         const val UPDATE_CHECK_URL = ""

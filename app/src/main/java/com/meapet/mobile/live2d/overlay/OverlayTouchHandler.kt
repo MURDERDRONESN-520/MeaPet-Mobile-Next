@@ -29,8 +29,17 @@ class OverlayTouchHandler(
     private val glSurfaceView: () -> View?,
     private val onWindowChanged: () -> Unit,
     private val onTap: () -> Unit,
-    /** 一次捏合结束时的尺寸比（新/旧，按宽算，捏合保比例所以两轴同值）；服务用它写回缩放设置。 */
-    private val onPinchRatio: (Float) -> Unit = {}
+    /**
+     * 两指捏合 = 立绘大小。窗口不动，只把「相对捏合起点的距离比」报出去（[onArtPinchStart] 之后开始）。
+     * 三指捏合 = 窗口大小。走本类原来的改窗分支（窗就是被捏的那个矩形），
+     * 结束后由 [onWinPinchEnd] 报尺寸比，服务据此写回设置。
+     */
+    private val onArtPinchStart: () -> Unit = {},
+    private val onArtPinchRatio: (Float) -> Unit = {},
+    private val onWinPinchStart: () -> Unit = {},
+    private val onWinPinchEnd: (Float) -> Unit = {},
+    /** 两指捏合结束（落盘用，别在 MOVE 里写 DataStore）。 */
+    private val onArtPinchEnd: () -> Unit = {}
 ) {
     companion object {
         /** 判定为轻触（而非拖动）的最大位移，单位 dp。 */
@@ -74,6 +83,10 @@ class OverlayTouchHandler(
     private var pinchStartDist = 0f
     private var pinchStartW = 0
     private var pinchStartH = 0
+    /** 当前捏合归谁：0 = 没捏，2 = 两指捏立绘，3 = 三指捏窗口。 */
+    private var pinchFingers = 0
+    /** 本次手势里出现过的最大手数，用来挡住「捏完抬手被算成单击取诗」。 */
+    private var maxPointers = 0
 
     /**
      * 本次手势本视图有没有吃过 DOWN。
@@ -94,6 +107,8 @@ class OverlayTouchHandler(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 gestureActive = true
+                maxPointers = 1
+                pinchFingers = 0
                 // First finger down → prepare for drag or tap
                 dragStartX = params.x
                 dragStartY = params.y
@@ -104,11 +119,23 @@ class OverlayTouchHandler(
             MotionEvent.ACTION_CANCEL -> gestureActive = false
 
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // Second finger down → prepare for pinch
-                if (event.pointerCount == 2) {
-                    pinchStartDist = calcPointerDistance(event)
-                    pinchStartW = params.width
-                    pinchStartH = params.height
+                maxPointers = event.pointerCount
+                when (event.pointerCount) {
+                    // 两指 → 捏立绘：窗口尺寸不动，尺度交回服务（两指改窗是旧语义，
+                    // 那时窗与立绘是同一个东西，现在拆开了）
+                    2 -> {
+                        pinchFingers = 2
+                        pinchStartDist = calcPointerDistance(event)
+                        onArtPinchStart()
+                    }
+                    // 三指 → 捏窗口：记下起点，MOVE 里改 params
+                    3 -> {
+                        pinchFingers = 3
+                        pinchStartDist = calcPointerDistance(event)
+                        pinchStartW = params.width
+                        pinchStartH = params.height
+                        onWinPinchStart()
+                    }
                 }
             }
 
@@ -116,8 +143,11 @@ class OverlayTouchHandler(
                 // 锁定期间不改变窗口位置/尺寸；dragStart* 锚点在 DOWN 时已记录，
                 // ACTION_UP 的轻触位移判定仍以最初按下点为基准，不受影响
                 if (locked) return
-                if (event.pointerCount >= 2 && pinchStartDist > 0f) {
-                    // --- PINCH: resize window ---
+                if (pinchFingers == 2 && pinchStartDist > 0f && event.pointerCount == 2) {
+                    // --- 两指：立绘大小，窗口不动 ---
+                    onArtPinchRatio(calcPointerDistance(event) / pinchStartDist)
+                } else if (pinchFingers == 3 && pinchStartDist > 0f && event.pointerCount >= 3) {
+                    // --- 三指：窗口大小 ---
                     val curDist = calcPointerDistance(event)
                     val ratio = curDist / pinchStartDist
                     var newW = (pinchStartW * ratio).toInt().coerceIn(minWinPx, maxWinPx)
@@ -145,11 +175,16 @@ class OverlayTouchHandler(
             MotionEvent.ACTION_POINTER_UP -> {
                 // 捏合结束（两指 → 一指）：把拖动锚点重置到剩余手指的当前位置，
                 // 否则下一个 MOVE 会按 ACTION_DOWN 时的旧锚点计算，窗口猛跳
-                if (event.pointerCount == 2) {
-                    val wasPinching = pinchStartDist > 0f && pinchStartW > 0
-                    val pinchRatio = if (wasPinching) params.width.toFloat() / pinchStartW else 0f
+                if (event.pointerCount == 2 || event.pointerCount == 3) {
+                    if (pinchFingers == 3) {
+                        val winRatio = if (pinchStartW > 0) params.width.toFloat() / pinchStartW else 0f
+                        if (winRatio > 0f && winRatio != 1f) onWinPinchEnd(winRatio)
+                    }
+                    if (pinchFingers == 2) onArtPinchEnd()
+                    // 手数一变，捏合状态整体作废：剩下的手指要么重新起手，要么只拖窗。
+                    // 三指→两指不自动接上立绘捏合——那会把第三指抬起瞬间的抖动当成缩放。
+                    pinchFingers = 0
                     pinchStartDist = 0f
-                    if (wasPinching && pinchRatio > 0f && pinchRatio != 1f) onPinchRatio(pinchRatio)
                     // rawX/rawY 只对 pointer 0 提供，用「raw − 视图内坐标」求出
                     // 窗口到屏幕的偏移，再换算出剩余手指的屏幕坐标
                     val offX = event.rawX - event.getX(0)
@@ -166,9 +201,12 @@ class OverlayTouchHandler(
                 // 轻触判定：位移在 TAP_SLOP 内视为轻触，交由调用方处理（双击/三击）
                 gestureActive = false
                 pinchStartDist = 0f
+                val twoOrMore = maxPointers >= 2
+                maxPointers = 0
+                pinchFingers = 0
                 val dx = event.rawX - dragStartRawX
                 val dy = event.rawY - dragStartRawY
-                if (sqrt((dx * dx + dy * dy).toDouble()) < TAP_SLOP_DP * density) {
+                if (!twoOrMore && sqrt((dx * dx + dy * dy).toDouble()) < TAP_SLOP_DP * density) {
                     onTap()
                 }
             }

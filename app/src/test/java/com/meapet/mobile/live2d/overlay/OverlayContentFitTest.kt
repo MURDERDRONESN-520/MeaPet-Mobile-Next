@@ -121,4 +121,42 @@ class OverlayContentFitTest {
         assertNull(OverlayContentFit.measure(p, 0, 436, 10, 10, 20, 20, 8))
         assertNull(OverlayContentFit.measure(p, 311, 436, 200, 200, 100, 100, 8))
     }
+
+    /**
+     * 拆开之后要钉住的不变量：**立绘画多大只由 pxPerUnit 决定，与窗口尺寸无关**。
+     * 合一的那版做不到这条（窗缩角色就缩），这正是人否掉它的原因。
+     */
+    @Test
+    fun artworkSizeIsIndependentOfWindowSize() {
+        val units = OverlayContentFit.Units(cx = 0.15f, cy = 0.29f, hhx = 0.46f, hhy = 0.96f)
+        val artHDp = 150f
+        val density = 2f
+        val artHPx = artHDp * density
+        val pxPerUnit = artHPx / (2f * units.hhy)
+
+        for ((w, h) in listOf(178 * 2 to 335 * 2, 100 to 200, 900 to 400)) {
+            val proj = OverlayContentFit.fixedScale(w, h, units, pxPerUnit)!!
+            val drawnH = 2f * units.hhy * (proj.b * h / 2f)
+            assertEquals("窗 ${w}x$h 时立绘仍应画成 $artHPx px 高", artHPx, drawnH, 0.5f)
+            // 内容中心恒落窗中心
+            val pxX = ((proj.a * units.cx + proj.tx) + 1f) / 2f * w
+            val pxY = (1f - (proj.b * units.cy + proj.ty)) / 2f * h
+            assertEquals(w / 2f, pxX, 0.5f)
+            assertEquals(h / 2f, pxY, 0.5f)
+        }
+    }
+
+    /** 窗口比立绘小时，超出部分必然落在窗外（= 被裁），这是拆开语义的另一面。 */
+    @Test
+    fun smallerWindowCropsArtwork() {
+        val units = OverlayContentFit.Units(0f, 0f, 0.46f, 0.96f)
+        val pxPerUnit = 300f / (2f * units.hhy)   // 立绘高 300px
+        val drawnW = 2f * units.hhx * pxPerUnit
+        val drawnH = 2f * units.hhy * pxPerUnit
+        assertTrue("窗小于立绘时应判定为会裁", drawnH > 200f && drawnW > 100f)
+        val proj = OverlayContentFit.fixedScale(100, 200, units, pxPerUnit)!!
+        // 尺度不该因为窗小而自动缩（那是 fit 的行为）
+        assertEquals(pxPerUnit, proj.a * 100f / 2f, 0.01f)
+        assertEquals(pxPerUnit, proj.b * 200f / 2f, 0.01f)
+    }
 }
