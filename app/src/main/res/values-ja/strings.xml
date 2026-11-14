@@ -108,8 +108,11 @@
     <string name="settings_reset_default">デフォルトに戻す</string>
     <string name="settings_wallpaper_blur_fmt">背景ぼかし: %1$d%%</string>
     <string name="settings_bubble_alpha_fmt">チャットバブル不透明度: %1$d%%</string>
-    <string name="settings_overlay_scale_fmt">オーバーレイの立ち絵サイズ: %1$d%%</string>
-    <string name="settings_overlay_scale_desc">ウィンドウは立ち絵が実際に占める範囲に詰められます。ここでは詰める前の大きさを決めます（ピンチと同じ値）。</string>
+    <string name="settings_overlay_size_title">オーバーレイウィンドウサイズ（dp）</string>
+    <string name="settings_overlay_size_w">幅</string>
+    <string name="settings_overlay_size_h">高さ</string>
+    <string name="settings_overlay_size_desc">ウィンドウはこの長方形そのもので、立ち絵は常に中央に収まります。空欄なら自動計測の内容框に合わせます。オーバーレイ中のピンチも同じ値を書きます。</string>
+    <string name="settings_overlay_size_auto">自動に戻す</string>
     <string name="settings_section_theme">テーマ</string>
     <string name="settings_theme_mode_label">テーマモード</string>
     <string name="settings_dynamic_color">システムのダイナミックカラーを使用</string>

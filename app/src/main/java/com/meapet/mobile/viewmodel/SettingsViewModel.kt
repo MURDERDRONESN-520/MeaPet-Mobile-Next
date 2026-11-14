@@ -82,8 +82,9 @@ data class SettingsUiState(
     val ttsModelUrlConfigured: Boolean = false,
     // ── 界面外观 ──
     val chatBubbleAlpha: Double = SettingsKeys.Defaults.CHAT_BUBBLE_ALPHA,
-    /** 悬浮窗立绘大小（相对默认 218dp 高的倍数），与捏合共用同一格。 */
-    val overlayPetScale: Float = SettingsKeys.Defaults.OVERLAY_PET_SCALE,
+    /** 悬浮窗长宽（dp）；0 = 未填，悬浮窗用自动量测的内容框尺寸兜底。与捏合共用同一格。 */
+    val overlayWinWDp: Float = SettingsKeys.Defaults.OVERLAY_WIN_W_DP,
+    val overlayWinHDp: Float = SettingsKeys.Defaults.OVERLAY_WIN_H_DP,
     // ── 更新 ──
     val enableAutoUpdateCheck: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_UPDATE_CHECK,
     val isCheckingUpdate: Boolean = false,
@@ -270,7 +271,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsModelState = ttsModelManager.state.value,
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
-            overlayPetScale = settingsManager.getOverlayPetScale(),
+            overlayWinWDp = settingsManager.getOverlayWinSizeDp().first,
+            overlayWinHDp = settingsManager.getOverlayWinSizeDp().second,
             // 语言现值必须问 AppLocales：33+ 真值在系统 per-app locale（DataStore 恒 system），
             // 只读 DataStore 会把「系统里已设 en」错显成「跟随系统」
             appLanguage = AppLocales.effectiveLanguage(getApplication()),
@@ -347,7 +349,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 界面外观
         subscribe(settingsManager.avatarFlow) { s, v -> s.copy(avatar = v) }
         subscribe(settingsManager.chatBubbleAlphaFlow) { s, v -> s.copy(chatBubbleAlpha = v) }
-        subscribe(settingsManager.overlayPetScaleFlow) { s, v -> s.copy(overlayPetScale = v) }
+        subscribe(settingsManager.overlayWinSizeFlow) { s, v -> s.copy(overlayWinWDp = v.first, overlayWinHDp = v.second) }
 
         // 更新
         subscribe(settingsManager.enableAutoUpdateCheckFlow) { s, e -> s.copy(enableAutoUpdateCheck = e) }
@@ -1158,13 +1160,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * 更新悬浮窗立绘大小（倍数）。
+     * 更新悬浮窗长宽（dp）。0 = 交还给自动量测。
      *
-     * 落盘即可，不需要这里去动窗：悬浮窗服务订阅同一格并原地生效（`observeOverlayScale`），
+     * 落盘即可，不需要这里去动窗：悬浮窗服务订阅同一格并原地生效（`observeOverlayWinSize`），
      * 悬浮窗没开时写进去也只是下次启动的初值。
      */
-    fun updateOverlayPetScale(scale: Float) {
-        viewModelScope.launch { settingsManager.setOverlayPetScale(scale) }
+    fun updateOverlayWinSizeDp(wDp: Float, hDp: Float) {
+        viewModelScope.launch { settingsManager.setOverlayWinSizeDp(wDp, hDp) }
     }
 
     // ── 识屏 ──────────────────────────────────────────

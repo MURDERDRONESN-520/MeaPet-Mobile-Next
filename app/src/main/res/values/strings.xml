@@ -109,8 +109,11 @@
     <string name="settings_reset_default">恢复默认</string>
     <string name="settings_wallpaper_blur_fmt">背景模糊: %1$d%%</string>
     <string name="settings_bubble_alpha_fmt">聊天气泡透明度: %1$d%%</string>
-    <string name="settings_overlay_scale_fmt">悬浮窗立绘大小: %1$d%%</string>
-    <string name="settings_overlay_scale_desc">窗口会按立绘实际占到的范围收紧；这里定的是收紧前的那一档大小，与悬浮窗里双指捏合同一格。</string>
+    <string name="settings_overlay_size_title">悬浮窗长宽（dp）</string>
+    <string name="settings_overlay_size_w">宽</string>
+    <string name="settings_overlay_size_h">高</string>
+    <string name="settings_overlay_size_desc">窗口就是这个矩形，立绘始终居中铺在里面；留空则按自动量测的内容框收紧。悬浮窗里双指捏合改的是同一格。</string>
+    <string name="settings_overlay_size_auto">恢复自动</string>
     <string name="settings_section_theme">主题</string>
     <string name="settings_theme_mode_label">主题模式</string>
     <string name="settings_dynamic_color">使用系统动态颜色</string>

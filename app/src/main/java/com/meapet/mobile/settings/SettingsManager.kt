@@ -103,7 +103,8 @@ class SettingsManager(
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
     private val KEY_PET_NAME = stringPreferencesKey(SettingsKeys.PET_NAME)
-    private val KEY_OVERLAY_PET_SCALE = floatPreferencesKey(SettingsKeys.OVERLAY_PET_SCALE)
+    private val KEY_OVERLAY_WIN_W_DP = floatPreferencesKey(SettingsKeys.OVERLAY_WIN_W_DP)
+    private val KEY_OVERLAY_WIN_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_WIN_H_DP)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
@@ -307,9 +308,13 @@ class SettingsManager(
         )
     }
 
-    /** 悬浮窗立绘缩放流（读出来一律夹进合法区间，不信存储里的值）。 */
-    val overlayPetScaleFlow: Flow<Float> = dataStore.data.map { prefs ->
-        clampOverlayPetScale(prefs[KEY_OVERLAY_PET_SCALE] ?: SettingsKeys.Defaults.OVERLAY_PET_SCALE)
+    /**
+     * 悬浮窗长宽流（dp）。0 = 用户没填，由悬浮窗用自动量测的内容框尺寸兜底；
+     * 读出来一律夹进 [48, 600]dp（与捏合同一把尺），不信存储里的值。
+     */
+    val overlayWinSizeFlow: Flow<Pair<Float, Float>> = dataStore.data.map { prefs ->
+        clampOverlayWinDp(prefs[KEY_OVERLAY_WIN_W_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_W_DP) to
+            clampOverlayWinDp(prefs[KEY_OVERLAY_WIN_H_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_H_DP)
     }
 
     /** 形象摆位的全局偏移（屏幕比例，正=右/下）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -578,17 +583,24 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_NAME] = value }
     }
 
-    fun clampOverlayPetScale(v: Float): Float =
-        if (v.isNaN() || v.isInfinite()) SettingsKeys.Defaults.OVERLAY_PET_SCALE
-        else v.coerceIn(SettingsKeys.OVERLAY_PET_SCALE_MIN, SettingsKeys.OVERLAY_PET_SCALE_MAX)
+    /** 单边合法区间（dp）；0 = 未填，原样返回。 */
+    fun clampOverlayWinDp(v: Float): Float = when {
+        v.isNaN() || v.isInfinite() -> 0f
+        v <= 0f -> 0f
+        else -> v.coerceIn(48f, 600f)
+    }
 
-    /** 悬浮窗立绘缩放（同步读，供服务建窗用）。 */
-    fun getOverlayPetScale(): Float = clampOverlayPetScale(
-        currentPrefs()[KEY_OVERLAY_PET_SCALE] ?: SettingsKeys.Defaults.OVERLAY_PET_SCALE
+    /** 悬浮窗长宽（dp，同步读，供服务建窗用）。任一为 0 = 未填。 */
+    fun getOverlayWinSizeDp(): Pair<Float, Float> = Pair(
+        clampOverlayWinDp(currentPrefs()[KEY_OVERLAY_WIN_W_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_W_DP),
+        clampOverlayWinDp(currentPrefs()[KEY_OVERLAY_WIN_H_DP] ?: SettingsKeys.Defaults.OVERLAY_WIN_H_DP)
     )
 
-    suspend fun setOverlayPetScale(scale: Float) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_PET_SCALE] = clampOverlayPetScale(scale) }
+    suspend fun setOverlayWinSizeDp(wDp: Float, hDp: Float) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_OVERLAY_WIN_W_DP] = clampOverlayWinDp(wDp)
+            prefs[KEY_OVERLAY_WIN_H_DP] = clampOverlayWinDp(hDp)
+        }
     }
 
     /** 导入时纹理单边上限；读出来一律夹进合法值（0 = 原画质，否则 [512, 2048]，不信存储里的值）。 */

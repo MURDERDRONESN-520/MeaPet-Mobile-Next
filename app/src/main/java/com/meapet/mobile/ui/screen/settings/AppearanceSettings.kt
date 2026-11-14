@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -339,31 +341,65 @@ internal fun AppearanceSection(
 
     Spacer(Modifier.height(12.dp))
 
-    // ── 悬浮窗立绘大小 ──
-    // 与捏合写同一格：滑条细调、捏合粗调，都落盘，下次启动还是这一档。
-    // 悬浮窗开着时服务订阅同一格原地生效，不用关开重进。
-    var localOverlayScale by remember { mutableStateOf(state.overlayPetScale) }
-    LaunchedEffect(state.overlayPetScale) {
-        if (localOverlayScale != state.overlayPetScale) localOverlayScale = state.overlayPetScale
+    // ── 悬浮窗长宽（dp）──
+    // 窗口本来就是矩形，那就直接让人报两个数，而不是给一个「倍数」让他猜最后剩多少空白。
+    // 留空或 0 = 交还给自动量测的内容框尺寸；悬浮窗里捏合改完写的也是这一格，两边同一个真值。
+    fun fmtDp(v: Float) = if (v > 0f) v.toInt().toString() else ""
+    var localWinW by remember { mutableStateOf(fmtDp(state.overlayWinWDp)) }
+    var localWinH by remember { mutableStateOf(fmtDp(state.overlayWinHDp)) }
+    LaunchedEffect(state.overlayWinWDp, state.overlayWinHDp) {
+        val w = fmtDp(state.overlayWinWDp)
+        val h = fmtDp(state.overlayWinHDp)
+        if (localWinW != w) localWinW = w
+        if (localWinH != h) localWinH = h
     }
     Text(
-        text = stringResource(R.string.settings_overlay_scale_fmt, (localOverlayScale * 100).toInt()),
+        text = stringResource(R.string.settings_overlay_size_title),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
-    Slider(
-        value = localOverlayScale,
-        onValueChange = { localOverlayScale = it },
-        onValueChangeFinished = { viewModel.updateOverlayPetScale(localOverlayScale) },
-        valueRange = OVERLAY_PET_SCALE_RANGE,
-        modifier = Modifier.fillMaxWidth(),
-        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
-    )
-    Text(
-        text = stringResource(R.string.settings_overlay_scale_desc),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = localWinW,
+            onValueChange = { localWinW = it.filter(Char::isDigit).take(3) },
+            modifier = Modifier
+                .weight(1f)
+                .saveOnFocusChange { commitOverlayWinSize(localWinW, localWinH, viewModel) },
+            label = { Text(stringResource(R.string.settings_overlay_size_w)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = localWinH,
+            onValueChange = { localWinH = it.filter(Char::isDigit).take(3) },
+            modifier = Modifier
+                .weight(1f)
+                .saveOnFocusChange { commitOverlayWinSize(localWinW, localWinH, viewModel) },
+            label = { Text(stringResource(R.string.settings_overlay_size_h)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true
+        )
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.settings_overlay_size_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        OutlinedButton(
+            onClick = {
+                localWinW = ""
+                localWinH = ""
+                viewModel.updateOverlayWinSizeDp(0f, 0f)
+            }
+        ) {
+            Text(stringResource(R.string.settings_overlay_size_auto))
+        }
+    }
 
     Spacer(Modifier.height(12.dp))
     SectionTitle(stringResource(R.string.settings_section_theme))
@@ -677,4 +713,15 @@ private fun ColorPresetSelector(
             }
         }
     }
+}
+
+/**
+ * 悬浮窗长宽输入框的落盘：只认数字，越界由 SettingsManager 夹，空/0 = 交回自动量测。
+ *
+ * 两个框一起写：只改一边时另一边沿用当前文本值，避免出现「宽已改、高被清零」这种半提交。
+ */
+private fun commitOverlayWinSize(wText: String, hText: String, viewModel: SettingsViewModel) {
+    val w = wText.toIntOrNull() ?: 0
+    val h = hText.toIntOrNull() ?: 0
+    viewModel.updateOverlayWinSizeDp(w.toFloat(), h.toFloat())
 }
