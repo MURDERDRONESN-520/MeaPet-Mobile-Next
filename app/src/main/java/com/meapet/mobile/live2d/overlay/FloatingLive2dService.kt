@@ -687,6 +687,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 TAG, "启动无障碍：$outcome" +
                     (ShizukuA11y.lastFailureReason?.let { "（$it）" } ?: "")
             )
+            // 手动急救成功=本机又确认过服务在场，旗标置位（与 onServiceConnected 同语义）
+            if (outcome == ShizukuA11y.Outcome.ENABLED || outcome == ShizukuA11y.Outcome.ALREADY_ON) {
+                container.applicationScope.launch {
+                    container.settingsManager.setScreenA11yEverEnabled(true)
+                }
+            }
             bubbleWindow?.addBubble(
                 when (outcome) {
                     ShizukuA11y.Outcome.ENABLED -> getString(R.string.overlay_bubble_a11y_enabled)

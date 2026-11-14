@@ -10,6 +10,7 @@ import com.meapet.mobile.app.MeaPetApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -140,6 +141,13 @@ class ScreenRecognitionService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         controller?.attach(this)
+        // 既往在场旗标置位（voice 2026-11-14 修订）：服务真在场=系统串里必在，是「用户启用过」
+        // 的权威时刻。此后 ROM 清掉授权串时，启动急救才可据此代写恢复（旗标缺席的 ABSENT 仍绝不写）。
+        (applicationContext as? MeaPetApplication)?.container?.let { container ->
+            container.applicationScope.launch {
+                container.settingsManager.setScreenA11yEverEnabled(true)
+            }
+        }
         Log.i(TAG, "识屏前台检测服务已连接（已注册进读取编排，片 2a 可读节点文字）")
     }
 
@@ -164,6 +172,21 @@ class ScreenRecognitionService : AccessibilityService() {
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         controller?.detach(this)
         gate?.clear()
+        // 消歧（voice 2026-11-14 修订）：解绑时系统串里本组件还在 = 只是掉绑，保旗标；
+        // 串里没了 = 用户在系统设置里亲手关了（或整串被 ROM 清）——按用户关闭清旗标，
+        // 此后启动急救不再代写，尊重「关闭」这一动作。
+        val container = (applicationContext as? MeaPetApplication)?.container
+        if (container != null) {
+            val stillEnabled = runCatching { ScreenRecognitionAccess.isServiceEnabled(this) }.getOrDefault(false)
+            if (!stillEnabled) {
+                container.applicationScope.launch {
+                    container.settingsManager.setScreenA11yEverEnabled(false)
+                }
+                Log.i(TAG, "onUnbind：系统串已无本组件，清既往在场旗标")
+            } else {
+                Log.i(TAG, "onUnbind：系统串仍含本组件（掉绑），保旗标")
+            }
+        }
         return super.onUnbind(intent)
     }
 

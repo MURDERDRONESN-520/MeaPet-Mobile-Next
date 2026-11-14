@@ -191,6 +191,14 @@ object SettingsKeys {
     const val SCREEN_RECOGNITION_BLACKLIST_LABELS = "screen_recognition_blacklist_labels"
     /** 周期自动档「主动看一眼」的触发间隔（秒，x 档）。默认 150、可调。 */
     const val SCREEN_RECOGNITION_INTERVAL_SEC = "screen_recognition_interval_sec"
+    /**
+     * 识屏无障碍「既往在场」旗标——启动 Shizuku 急救的消歧依据（voice 2026-11-14 修订）：
+     * ABSENT 三态区分不了「用户从没开过」与「ROM 清了授权串」，单看系统串会让急救对核心
+     * 痛点（掉授权）天然不出手。旗标语义=「本机曾确认过服务在场」：onServiceConnected /
+     * Shizuku 急救成功时置位；onUnbind 时读系统串消歧——串里还在（掉绑）保旗标，
+     * 串里没了（用户主动关）清旗标。旗标缺席的 ABSENT 绝不代写，边界不变。
+     */
+    const val SCREEN_A11Y_EVER_ENABLED = "screen_a11y_ever_enabled"
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
     /**
@@ -276,6 +284,7 @@ object SettingsKeys {
 
         // 识屏——总开关默认关（装机不读）；周期档 x=150s、抖动 P=5s（自动档本身默认关，见 ViewModel）。
         const val SCREEN_RECOGNITION_ENABLED = false
+        const val SCREEN_A11Y_EVER_ENABLED = false
         const val SCREEN_RECOGNITION_INTERVAL_SEC = 150
         const val SCREEN_RECOGNITION_JITTER_SEC = 5
         // 图像通道（OCR）默认关：不截屏、不读像素，须另行明示开启。

@@ -632,8 +632,15 @@ class AppContainer(
                 if (tri == ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND) {
                     val outcome = com.meapet.mobile.shizuku.ShizukuA11y.run(context, attached)
                     Log.i(TAG, "无障碍急救（Shizuku）：outcome=$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
+                } else if (tri == ScreenRecognitionAccess.ServiceState.ABSENT &&
+                    settingsManager.isScreenA11yEverEnabled()
+                ) {
+                    // 旗标消歧（voice 2026-11-14 修订）：ABSENT+既往在场=授权串被 ROM 清掉，
+                    // 代写恢复自己的组件；真·从未启用（旗标缺席）的 ABSENT 仍绝不代写。
+                    val outcome = com.meapet.mobile.shizuku.ShizukuA11y.run(context, attached)
+                    Log.i(TAG, "无障碍急救（ABSENT+旗标在，ROM 清串恢复）：outcome=$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
                 } else {
-                    Log.i(TAG, "无障碍急救：无需（tri=$tri attached=$attached）")
+                    Log.i(TAG, "无障碍急救：无需（tri=$tri attached=$attached 旗标=${settingsManager.isScreenA11yEverEnabled()}）")
                 }
             }.onFailure { Log.w(TAG, "无障碍急救失败", it) }
         }

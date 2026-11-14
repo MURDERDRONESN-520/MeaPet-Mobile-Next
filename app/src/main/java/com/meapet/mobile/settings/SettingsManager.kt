@@ -117,6 +117,7 @@ class SettingsManager(
     private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
     private val KEY_SCREEN_RECOGNITION_INTERVAL_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC)
     private val KEY_SCREEN_RECOGNITION_JITTER_SEC = intPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC)
+    private val KEY_SCREEN_A11Y_EVER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_A11Y_EVER_ENABLED)
     private val KEY_SCREEN_OCR_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_OCR_ENABLED)
     private val KEY_SCREEN_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_ENABLED)
     private val KEY_SCREEN_VISION_CHAT_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_CHAT_MODEL)
@@ -594,6 +595,10 @@ class SettingsManager(
     fun isScreenRecognitionEnabled(): Boolean =
         currentPrefs()[KEY_SCREEN_RECOGNITION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_RECOGNITION_ENABLED
 
+    /** 识屏无障碍「既往在场」旗标（同步读取；语义见 [SettingsKeys.SCREEN_A11Y_EVER_ENABLED]）。 */
+    fun isScreenA11yEverEnabled(): Boolean =
+        currentPrefs()[KEY_SCREEN_A11Y_EVER_ENABLED] ?: SettingsKeys.Defaults.SCREEN_A11Y_EVER_ENABLED
+
     /** 识屏黑名单包名集合（同步读取；默认空）。 */
     fun getScreenRecognitionBlacklist(): Set<String> =
         currentPrefs()[KEY_SCREEN_RECOGNITION_BLACKLIST] ?: emptySet()
@@ -929,6 +934,12 @@ class SettingsManager(
     suspend fun setScreenRecognitionEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_RECOGNITION_ENABLED] = enabled }
         Log.i(TAG, "识屏总开关: $enabled")
+    }
+
+    /** 旗标落盘——无障碍服务连接/急救成功的现场写入，写入侧禁止直翻 false（消歧走 onUnbind）。 */
+    suspend fun setScreenA11yEverEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_A11Y_EVER_ENABLED] = enabled }
+        Log.i(TAG, "识屏无障碍既往在场旗标: $enabled")
     }
 
     suspend fun setScreenRecognitionBlacklist(packages: Set<String>) {
