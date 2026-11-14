@@ -67,4 +67,16 @@ class SlashCommandTest {
         assertTrue("前缀过滤命中 rewind", SlashCommand.previewEntries("/r").any { it.name == SlashCommand.REWIND })
         assertTrue("命令表 12 条：7 条旧 + 5 款游戏", SlashCommand.ENTRIES.size == 12)
     }
+
+    /** 人 2026-11-15 裁：命令字面一律英文。中文写法不再当命令（照旧普通话发给模型，不静默吞）。 */
+    @Test
+    fun gameCommandsAreEnglishLiterals() {
+        for (cmd in listOf("/gomoku", "/xiangqi", "/ludo", "/go", "/chess")) {
+            assertTrue("$cmd 应是已知命令", SlashCommand.isKnownCommand(cmd))
+            assertTrue("弹层该能按前缀列出 $cmd",
+                SlashCommand.previewEntries(cmd).any { it.name == cmd })
+        }
+        assertFalse("中文命令名已不再是命令", SlashCommand.isKnownCommand("/五子棋"))
+    }
+
 }

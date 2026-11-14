@@ -19,8 +19,9 @@ import com.meapet.mobile.R
  *
  * 命令不是话：命令提交不发进模型、不入历史，只清掉输入框并执行。
  *
- * 命令名（含 /五子棋 这类中文别名）不迁（同 /compact 口径）；**帮助文案**在
+ * 命令名是**字面量、不本地化**（同 /compact 口径，且已定为全英文）；**帮助文案**在
  * 批 E 资源化——[Entry] 只带资源 id，由弹层（唯一消费者）在展示时解析。
+ * 所以中文说明配英文命令是有意为之，不是漏迁。
  */
 object SlashCommand {
 
@@ -54,11 +55,14 @@ object SlashCommand {
     const val CONTEXT = "/context"
 
     // 五款棋直接进入（人裁 2026-11-09：不摆组件也想开一局走 /命令）。
-    const val GOMOKU = "/五子棋"
-    const val XIANGQI = "/象棋"
-    const val LUDO = "/飞行棋"
-    const val GO = "/围棋"
-    const val CHESS = "/国际象棋"
+    // 命令名一律英文（人 2026-11-15 裁「中文的 /命令改成英文，以符合用户习惯」）：
+    // 斜杠命令这一层是「主流 Agent」的键入面，中英混排会让手打的人去猜哪一种写法有效。
+    // 说明文案仍是本地化的（开一局五子棋 / Start a game of Gomoku），变的只有命令字面。
+    const val GOMOKU = "/gomoku"
+    const val XIANGQI = "/xiangqi"
+    const val LUDO = "/ludo"
+    const val GO = "/go"
+    const val CHESS = "/chess"
 
     private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS)
 
