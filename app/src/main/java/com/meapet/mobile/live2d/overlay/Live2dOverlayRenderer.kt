@@ -35,6 +35,8 @@ class Live2dOverlayRenderer(
     private val onLoadFailed: () -> Unit,
     private val onModelAspect: (Float) -> Unit = {},
     private val contentPadPx: Int = 0,
+    /** 边框线宽（px，由服务按密度换算）。 */
+    private val boundsThicknessPx: Int = 4,
     private val onContentBox:
         (w: Int, h: Int, centerX: Int, centerY: Int, padPx: Int, units: OverlayContentFit.Units) -> Unit =
         { _, _, _, _, _, _ -> }
@@ -63,6 +65,42 @@ class Live2dOverlayRenderer(
     private var artPxPerUnit = 0f
 
     private var probe = OverlayCoverageProbe(onResult = ::applyMeasurement)
+
+    /**
+     * 三指捏合期间画出窗口边框（GL 线程读，主线程经 queueEvent 写）。
+     *
+     * 窗口本身全透明，不画边框就是在捏一个看不见的框——人提的原话。
+     */
+    @Volatile
+    private var showBounds = false
+
+    /** 设置是否画窗口边框（GL 线程投递）。 */
+    fun setShowBounds(show: Boolean) {
+        showBounds = show
+    }
+
+    /**
+     * 用「视口 + 清屏」当画笔描四条边：省掉一整套 shader，也不会与模型的混合状态纠缠。
+     *
+     * 必须在 [OverlayCoverageProbe.step] 之后调用——探针读回的是 alpha，
+     * 边框要是先进了缓冲，量测会把 2dp 的描边当成立绘的一部分。
+     */
+    private fun drawWindowBounds(thicknessPx: Int) {
+        val w = winWidth
+        val h = winHeight
+        if (w <= 0 || h <= 0) return
+        val t = thicknessPx.coerceAtLeast(1).coerceAtMost(minOf(w, h) / 2)
+        GLES20.glClearColor(1f, 0.42f, 0.84f, 1f)
+        GLES20.glViewport(0, 0, w, t)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glViewport(0, h - t, w, t)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glViewport(0, 0, t, h)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glViewport(w - t, 0, t, h)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glViewport(0, 0, w, h)
+    }
 
     /**
      * 悬浮窗整体不透明度（0.0~1.0）。
@@ -153,6 +191,8 @@ class Live2dOverlayRenderer(
                 }
                 // PNG 立绘一路不缩窗：它的 contain 还套着用户摆位（PetPlacement），
                 // 窗口尺寸一变摆位分数就换基准，会与摆位叠加漂移。另立工作项再处理。
+                // 但边框要画——三指捏的是窗口，与形象是哪一路无关。
+                if (showBounds) drawWindowBounds(boundsThicknessPx)
                 return
             }
 
@@ -199,6 +239,7 @@ class Live2dOverlayRenderer(
             CubismOffscreenManagerAndroid.getInstance().endFrameProcess()
             CubismOffscreenManagerAndroid.getInstance().releaseStaleRenderTextures()
             probe.step(winWidth, winHeight)
+            if (showBounds) drawWindowBounds(boundsThicknessPx)
         } catch (e: Exception) {
             Log.e(TAG, "Render error: ${e.message}")
         }

@@ -154,8 +154,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onArtPinchStart = { pinchStartArtHDp = effectiveArtHDp(); pinchStartWinHDp = effectiveWinHDp() },
             onArtPinchRatio = { r -> onArtPinch(r) },
             onArtPinchEnd = { persistSpec() },
-            onWinPinchStart = { pinchStartWinHDp = effectiveWinHDp() },
-            onWinPinchEnd = { r -> onWinPinch(r) }
+            onWinPinchStart = { beginWindowPinch() },
+            onWinPinchEnd = { r -> endWindowPinch(r) }
         )
     }
 
@@ -379,6 +379,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onLoadFailed = { stopSelf() },
             onModelAspect = { aspect -> mainHandler.post { applyModelAspect(aspect) } },
             contentPadPx = (CONTENT_PAD_DP * density).toInt(),
+            boundsThicknessPx = (2 * density).toInt(),
             onContentBox = { w, h, cx, cy, padPx, units ->
                 mainHandler.post { applyContentBox(w, h, cx, cy, padPx, units) }
             },
@@ -587,24 +588,42 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         glSurfaceView.queueEvent { renderer?.setDrawTarget(units, pxPerUnit) }
     }
 
-    /** 两指：立绘大小。窗口跟着等比走，否则角色一长大就被窗裁掉。 */
+    /**
+     * 两指：**只**改立绘大小，窗口一律不动。
+     *
+     * 我上一版让窗口等比跟着走，理由是「角色一长大就被窗裁」——那条理由被人否了：
+     * 窗是命中区，裁不裁是人的事，两指没有资格替它改尺寸。
+     */
     private fun onArtPinch(ratio: Float) {
         if (ratio <= 0f) return
         val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
-        spec = spec.copy(
-            artHDp = sm.clampOverlayWinDp(pinchStartArtHDp * ratio),
-            winHDp = sm.clampOverlayWinDp(pinchStartWinHDp * ratio)
-        )
+        spec = spec.copy(artHDp = sm.clampOverlayWinDp(pinchStartArtHDp * ratio))
         applyOverlaySpec()
     }
 
-    /** 三指：窗口大小。立绘尺度不动，超出矩形的像素按用户自己的选择裁掉。 */
-    private fun onWinPinch(ratio: Float) {
-        if (ratio <= 0f) return
+    /**
+     * 三指按下：窗口大小捏合开始，并把**矩形边框**显出来。
+     *
+     * 窗口本身是透明的，不画边框就是在捏一个看不见的框——人提的原话。
+     */
+    private fun beginWindowPinch() {
+        pinchStartWinHDp = effectiveWinHDp()
+        setShowBounds(true)
+    }
+
+    /** 三指抬起：收边框；尺寸真的变过才写回设置（纯误触不留痕）。 */
+    private fun endWindowPinch(ratio: Float) {
+        setShowBounds(false)
+        if (ratio <= 0f || ratio == 1f) return
         val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
         spec = spec.copy(winHDp = sm.clampOverlayWinDp(pinchStartWinHDp * ratio))
         applyOverlaySpec()
         persistSpec()
+    }
+
+    private fun setShowBounds(show: Boolean) {
+        if (!::glSurfaceView.isInitialized) return
+        runCatching { glSurfaceView.queueEvent { renderer?.setShowBounds(show) } }
     }
 
     /** 落盘当前规格；先落内存再写盘，收到自己发的回声时按值相等跳过。 */

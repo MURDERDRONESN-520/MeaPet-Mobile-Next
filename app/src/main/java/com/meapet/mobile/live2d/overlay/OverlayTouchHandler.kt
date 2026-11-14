@@ -177,8 +177,9 @@ class OverlayTouchHandler(
                 // 否则下一个 MOVE 会按 ACTION_DOWN 时的旧锚点计算，窗口猛跳
                 if (event.pointerCount == 2 || event.pointerCount == 3) {
                     if (pinchFingers == 3) {
-                        val winRatio = if (pinchStartW > 0) params.width.toFloat() / pinchStartW else 0f
-                        if (winRatio > 0f && winRatio != 1f) onWinPinchEnd(winRatio)
+                        // 一定要报出去：边框的显与隐必须成对，只在不报比例变化时跳过落盘
+                        val winRatio = if (pinchStartW > 0) params.width.toFloat() / pinchStartW else 1f
+                        onWinPinchEnd(winRatio)
                     }
                     if (pinchFingers == 2) onArtPinchEnd()
                     // 手数一变，捏合状态整体作废：剩下的手指要么重新起手，要么只拖窗。
