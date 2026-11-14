@@ -107,6 +107,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 未覆盖：PNG 立绘一路不做（它的 contain 套 `PetPlacement`，窗尺寸一变摆位基准就漂，且贴底对齐做不到
     居中）；换形象后按各自内容框重测只过了代码未装机。两面转工作项 `overlay-form-switch-and-png-path`。
 
+- **斜杠命令预览：滚不动与底色透字**（人 2026-11-15 装机判为两条真问题）。
+  - 滚动：表里 12 条命令，弹层只见 5 条且**滚不动**——`/export`、`/context` 与四款棋够不着。
+    根因两处叠加：`candidates.take(5)` 让第 6 条以后压根没进 compose（滚到头也没东西），
+    且 `verticalScroll` 写在 `heightIn(max=…)` 之前，封顶没限住视口、滚动不生效。
+    现在全部条目进 compose，封顶排在滚动之前；「最多可见 5 条」的封顶值不变。
+  - 底色：`surface.copy(alpha = 0.96f)` 之下，retry/rewind 两行背后能读清底下那屏聊天气泡的残影。
+    新增外观页「命令预览不透明度」滑杆（0.6~1.0，`slash_preview_alpha`），**默认 1.0**——
+    缺陷不该让人装完还得先去发现滑杆才算修好；想更透自己往下滑，下限 0.6 再低就读不清命令。
+- **五款棋的斜杠命令改英文**（人 2026-11-15 裁「以符合用户习惯」）——`/五子棋 /象棋 /飞行棋 /围棋 /国际象棋`
+  改为 `/gomoku /xiangqi /ludo /go /chess`。命令这一层是主流 Agent 的键入面，中英混排会让人猜哪种写法有效。
+  说明文案仍是本地化的（`开一局五子棋` / `Start a game of Gomoku`），变的只有命令字面；
+  中文写法**不再是命令**，照旧当普通话发给模型，不静默吞。顺带删掉 `GameType.slashName`
+  （同一批字面量的第二份拷贝、无任何读取点，改名时不会报错只会静静过期）。
+
 ### Fixed
 
 - **旧 both-on 状态不再把识屏设置页锁死**（人 2026-11-06 点破：「自动关对方情况不存在，因为会变灰，
