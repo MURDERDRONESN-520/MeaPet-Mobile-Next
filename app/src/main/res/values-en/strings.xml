@@ -108,6 +108,8 @@
     <string name="settings_reset_default">Restore default</string>
     <string name="settings_wallpaper_blur_fmt">Background blur: %1$d%%</string>
     <string name="settings_bubble_alpha_fmt">Chat bubble opacity: %1$d%%</string>
+    <string name="settings_overlay_scale_fmt">Overlay pet size: %1$d%%</string>
+    <string name="settings_overlay_scale_desc">The overlay window is trimmed to the area the artwork actually covers; this sets the size it is trimmed from, the same value two-finger pinch writes.</string>
     <string name="settings_section_theme">Theme</string>
     <string name="settings_theme_mode_label">Theme mode</string>
     <string name="settings_dynamic_color">Use system dynamic color</string>

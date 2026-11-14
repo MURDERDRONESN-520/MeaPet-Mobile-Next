@@ -103,6 +103,7 @@ class SettingsManager(
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
     private val KEY_PET_NAME = stringPreferencesKey(SettingsKeys.PET_NAME)
+    private val KEY_OVERLAY_PET_SCALE = floatPreferencesKey(SettingsKeys.OVERLAY_PET_SCALE)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
@@ -304,6 +305,11 @@ class SettingsManager(
         com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(
             prefs[KEY_PET_TEXTURE_MAX_EDGE] ?: SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE
         )
+    }
+
+    /** 悬浮窗立绘缩放流（读出来一律夹进合法区间，不信存储里的值）。 */
+    val overlayPetScaleFlow: Flow<Float> = dataStore.data.map { prefs ->
+        clampOverlayPetScale(prefs[KEY_OVERLAY_PET_SCALE] ?: SettingsKeys.Defaults.OVERLAY_PET_SCALE)
     }
 
     /** 形象摆位的全局偏移（屏幕比例，正=右/下）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -570,6 +576,19 @@ class SettingsManager(
         val trimmed = name.trim()
         val value = if (trimmed.isBlank()) "" else trimmed
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_NAME] = value }
+    }
+
+    fun clampOverlayPetScale(v: Float): Float =
+        if (v.isNaN() || v.isInfinite()) SettingsKeys.Defaults.OVERLAY_PET_SCALE
+        else v.coerceIn(SettingsKeys.OVERLAY_PET_SCALE_MIN, SettingsKeys.OVERLAY_PET_SCALE_MAX)
+
+    /** 悬浮窗立绘缩放（同步读，供服务建窗用）。 */
+    fun getOverlayPetScale(): Float = clampOverlayPetScale(
+        currentPrefs()[KEY_OVERLAY_PET_SCALE] ?: SettingsKeys.Defaults.OVERLAY_PET_SCALE
+    )
+
+    suspend fun setOverlayPetScale(scale: Float) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_PET_SCALE] = clampOverlayPetScale(scale) }
     }
 
     /** 导入时纹理单边上限；读出来一律夹进合法值（0 = 原画质，否则 [512, 2048]，不信存储里的值）。 */

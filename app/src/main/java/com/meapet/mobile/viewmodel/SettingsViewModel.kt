@@ -82,6 +82,8 @@ data class SettingsUiState(
     val ttsModelUrlConfigured: Boolean = false,
     // ── 界面外观 ──
     val chatBubbleAlpha: Double = SettingsKeys.Defaults.CHAT_BUBBLE_ALPHA,
+    /** 悬浮窗立绘大小（相对默认 218dp 高的倍数），与捏合共用同一格。 */
+    val overlayPetScale: Float = SettingsKeys.Defaults.OVERLAY_PET_SCALE,
     // ── 更新 ──
     val enableAutoUpdateCheck: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_UPDATE_CHECK,
     val isCheckingUpdate: Boolean = false,
@@ -268,6 +270,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsModelState = ttsModelManager.state.value,
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
+            overlayPetScale = settingsManager.getOverlayPetScale(),
             // 语言现值必须问 AppLocales：33+ 真值在系统 per-app locale（DataStore 恒 system），
             // 只读 DataStore 会把「系统里已设 en」错显成「跟随系统」
             appLanguage = AppLocales.effectiveLanguage(getApplication()),
@@ -344,6 +347,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 界面外观
         subscribe(settingsManager.avatarFlow) { s, v -> s.copy(avatar = v) }
         subscribe(settingsManager.chatBubbleAlphaFlow) { s, v -> s.copy(chatBubbleAlpha = v) }
+        subscribe(settingsManager.overlayPetScaleFlow) { s, v -> s.copy(overlayPetScale = v) }
 
         // 更新
         subscribe(settingsManager.enableAutoUpdateCheckFlow) { s, e -> s.copy(enableAutoUpdateCheck = e) }
@@ -1151,6 +1155,16 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 更新背景壁纸模糊强度（0~1，0 = 不模糊）。 */
     fun updateWallpaperBlur(blur: Double) {
         viewModelScope.launch { settingsManager.setWallpaperBlur(blur) }
+    }
+
+    /**
+     * 更新悬浮窗立绘大小（倍数）。
+     *
+     * 落盘即可，不需要这里去动窗：悬浮窗服务订阅同一格并原地生效（`observeOverlayScale`），
+     * 悬浮窗没开时写进去也只是下次启动的初值。
+     */
+    fun updateOverlayPetScale(scale: Float) {
+        viewModelScope.launch { settingsManager.setOverlayPetScale(scale) }
     }
 
     // ── 识屏 ──────────────────────────────────────────

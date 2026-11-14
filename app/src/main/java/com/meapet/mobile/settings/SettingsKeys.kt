@@ -206,6 +206,20 @@ object SettingsKeys {
      * 串里没了（用户主动关）清旗标。旗标缺席的 ABSENT 绝不代写，边界不变。
      */
     const val SCREEN_A11Y_EVER_ENABLED = "screen_a11y_ever_enabled"
+    /**
+     * 悬浮窗立绘缩放（相对默认 218dp 高的倍数）。
+     * 窗口基准尺寸、内容框缩窗、pad 全按它等比走，所以它是悬浮窗唯一的尺寸自由度。
+     * 捏合与设置页滑条写同一格；读出来一律夹进 [OVERLAY_PET_SCALE_MIN, MAX]。
+     */
+    const val OVERLAY_PET_SCALE = "overlay_pet_scale"
+
+    /**
+     * 悬浮窗立绘缩放的合法区间。
+     * 端点就是窗口单边区间 48dp / 600dp 除以默认高 218dp——滑条能到的地方与捏合一致，
+     * 否则捏到最小后重开会被抬回一个更大的值（两把尺互相顶）。
+     */
+    const val OVERLAY_PET_SCALE_MIN = 0.22f
+    const val OVERLAY_PET_SCALE_MAX = 2.8f
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
     /**
@@ -336,6 +350,7 @@ object SettingsKeys {
         const val WALLPAPER_BLUR = 0.0
         const val PET_FORM = ""
         const val PET_NAME = "梅尔"
+        const val OVERLAY_PET_SCALE = 1f
         const val AVATAR = ""
         const val PET_TEXTURE_MAX_EDGE = 2048
         const val UPDATE_CHECK_URL = ""

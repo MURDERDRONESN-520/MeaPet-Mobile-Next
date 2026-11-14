@@ -87,6 +87,14 @@ internal val WALLPAPER_BLUR_RANGE = 0f..1f
 internal const val WALLPAPER_BLUR_STEPS = 19
 
 /**
+ * 悬浮窗立绘大小滑杆：端点 = 窗口单边 48dp/600dp ÷ 默认高 218dp，
+ * 与捏合能到的区间一致（两把尺不互相顶）。
+ */
+internal val OVERLAY_PET_SCALE_RANGE =
+    com.meapet.mobile.settings.SettingsKeys.OVERLAY_PET_SCALE_MIN..
+        com.meapet.mobile.settings.SettingsKeys.OVERLAY_PET_SCALE_MAX
+
+/**
  * 壁纸预览盒纵横比（宽 / 高）。竖图源也按此比例 cover 裁剪，避免溢出盒高叠到下方按钮。
  * 2:1 略宽于手机屏宽/盒高（约 2.2:1），视觉舒展。
  */

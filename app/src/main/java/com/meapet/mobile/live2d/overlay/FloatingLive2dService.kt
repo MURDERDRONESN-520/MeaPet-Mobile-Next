@@ -67,6 +67,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         /** 内容框四周留白基数（dp）；实际 pad 取 max(本值, 2×实测待机振幅)。 */
         private const val CONTENT_PAD_DP = 8f
 
+        /** 默认基准窗高度（dp）——「立绘缩放」这一格就是以它为 1.0 倍。 */
+        private const val OVERLAY_DEFAULT_HEIGHT_DP = 218f
+
         fun start(context: Context) {
             context.startForegroundService(Intent(context, FloatingLive2dService::class.java))
         }
@@ -84,6 +87,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** 缩窗后窗尺寸 / 缩窗前基准窗尺寸（两轴各一）；null = 当前窗就是基准窗。 */
     private var trimRatioX: Float? = null
     private var trimRatioY: Float? = null
+
+    /** 已经落到窗口上的用户缩放，用来分辨「设置页改的」与「自己刚捏出来的回声」。 */
+    private var appliedScale = 1f
 
     /** 主线程 Handler（延迟任务：开菜单确认等）。 */
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -130,7 +136,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             windowManager = { windowManager },
             glSurfaceView = { if (::glSurfaceView.isInitialized) glSurfaceView else null },
             onWindowChanged = { repositionOverlayAnchors() },
-            onTap = { onOverlayTap() }
+            onTap = { onOverlayTap() },
+            onPinchRatio = { ratio -> persistPinchScale(ratio) }
         )
     }
 
@@ -170,6 +177,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 在 takeScreenshot 前摘掉/透明化自家浮层，见 [SelfCaptureShield]。
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
         observeAutoScreenTrigger()
+        observeOverlayScale()
     }
 
     // ── 周期自动档（片 7）──────────────────────────────
@@ -344,8 +352,13 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun createFloatingWindow() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        val winWidth = (150 * density).toInt()
-        val winHeight = (218 * density).toInt()
+        // 初始尺寸 = 默认 150×218dp 按用户缩放等比放大；模型加载后 applyModelAspect 会按
+        // 画布比例重新塑形，所以这里只需要给出「用户要的那一档大小」。
+        val scale = (applicationContext as? MeaPetApplication)?.container
+            ?.settingsManager?.getOverlayPetScale() ?: 1f
+        appliedScale = scale
+        val winWidth = (150 * density * scale).toInt()
+        val winHeight = (OVERLAY_DEFAULT_HEIGHT_DP * density * scale).toInt()
 
         renderer = Live2dOverlayRenderer(
             isShuttingDown = { Live2dRenderState.shuttingDown.value },
@@ -408,8 +421,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun applyModelAspect(aspect: Float) {
         val lp = layoutParams ?: return
         if (!glSurfaceView.isAttachedToWindow) return
-        val minPx = (100 * density).toInt()
-        val maxPx = (600 * density).toInt()
+        val minPx = (OverlayTouchHandler.MIN_WIN_DP * density).toInt()
+        val maxPx = (OverlayTouchHandler.MAX_WIN_DP * density).toInt()
 
         // 换形象（画布比例变）时 lp 里装的是「内容框窗」。先按缩窗比例恢复回基准窗，
         // 再按新画布比例塑形——否则每次都拿已缩小的尺寸去推新尺寸，一路棘轮式缩水。
@@ -467,8 +480,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     ) {
         val lp = layoutParams ?: return
         if (!glSurfaceView.isAttachedToWindow) return
-        val minPx = (100 * density).toInt()
-        val maxPx = (600 * density).toInt()
+        val minPx = (OverlayTouchHandler.MIN_WIN_DP * density).toInt()
+        val maxPx = (OverlayTouchHandler.MAX_WIN_DP * density).toInt()
         val w = boxWidth.coerceIn(minPx, maxPx)
         val h = boxHeight.coerceIn(minPx, maxPx)
         // 量测只该减面积。建议值不小于当前窗（pad 被污染、全透明误判、已缩到极限）一律丢弃——
@@ -495,6 +508,64 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         glSurfaceView.queueEvent { renderer?.setContentRect(units) }
         repositionOverlayAnchors()
         Log.d(TAG, "Overlay 缩窗到内容框：${w}x$h @(${lp.x},${lp.y})")
+    }
+
+    /**
+     * 捏合结束后把结果写回「立绘缩放」设置，下次启动还是这一档。
+     *
+     * 捏合改的是**实际窗**（缩窗之后就是内容框那一档），设置里存的却是**基准窗**的缩放，
+     * 两者差一个 trimRatio。不除回去，下次启动会按已缩小的尺寸再缩一遍（棘轮）。
+     */
+    private fun persistPinchScale(ratio: Float) {
+        val lp = layoutParams ?: return
+        if (ratio <= 0f) return
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        val baseHeightPx = lp.height / (trimRatioY ?: 1f)
+        val scale = sm.clampOverlayPetScale(baseHeightPx / (OVERLAY_DEFAULT_HEIGHT_DP * density))
+        appliedScale = scale
+        serviceScope.launch { runCatching { sm.setOverlayPetScale(scale) } }
+        Log.d(TAG, "捏合后写回立绘缩放 $scale（基准高 ${(baseHeightPx / density).toInt()}dp）")
+    }
+
+    /** 设置页滑条改缩放时原地生效，不必关开悬浮窗。 */
+    private fun observeOverlayScale() {
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        serviceScope.launch {
+            sm.overlayPetScaleFlow.collect { s ->
+                if (s == appliedScale) return@collect
+                appliedScale = s
+                if (layoutParams != null && glSurfaceView.isAttachedToWindow) scaleWindowBy(s)
+            }
+        }
+    }
+
+    /**
+     * 按目标缩放把窗重算到 `基准窗 × scale`（再乘缩窗比例），以内容中心为锚。
+     *
+     * 不拿「当前窗 × 倍数」：那样一旦中途被缩窗或别的改动插进来，倍数就会累积漂移。
+     */
+    private fun scaleWindowBy(scale: Float) {
+        val lp = layoutParams ?: return
+        if (scale <= 0f) return
+        val minPx = (OverlayTouchHandler.MIN_WIN_DP * density).toInt()
+        val maxPx = (OverlayTouchHandler.MAX_WIN_DP * density).toInt()
+        val baseH = (OVERLAY_DEFAULT_HEIGHT_DP * density * scale).toInt().coerceIn(minPx, maxPx)
+        val targetH = (baseH * (trimRatioY ?: 1f)).toInt().coerceIn(minPx, maxPx)
+        val targetW = (lp.width * (targetH.toFloat() / lp.height)).toInt().coerceIn(minPx, maxPx)
+        if (targetW == lp.width && targetH == lp.height) return
+
+        val cx = lp.x + lp.width / 2
+        val cy = lp.y + lp.height / 2
+        val dm = resources.displayMetrics
+        lp.width = targetW
+        lp.height = targetH
+        lp.x = (cx - targetW / 2).coerceIn(0, (dm.widthPixels - targetW).coerceAtLeast(0))
+        lp.y = (cy - targetH / 2).coerceIn(0, (dm.heightPixels - targetH).coerceAtLeast(0))
+        touchHandler.aspect = targetW.toFloat() / targetH
+        runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
+            .onFailure { Log.w(TAG, "缩放应用失败，保持原窗", it); return }
+        repositionOverlayAnchors()
+        Log.d(TAG, "立绘缩放 $scale → 窗 ${targetW}x$targetH")
     }
 
     // ================ Overlay sub-windows ================

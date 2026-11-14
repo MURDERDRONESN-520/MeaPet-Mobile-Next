@@ -338,6 +338,34 @@ internal fun AppearanceSection(
     )
 
     Spacer(Modifier.height(12.dp))
+
+    // ── 悬浮窗立绘大小 ──
+    // 与捏合写同一格：滑条细调、捏合粗调，都落盘，下次启动还是这一档。
+    // 悬浮窗开着时服务订阅同一格原地生效，不用关开重进。
+    var localOverlayScale by remember { mutableStateOf(state.overlayPetScale) }
+    LaunchedEffect(state.overlayPetScale) {
+        if (localOverlayScale != state.overlayPetScale) localOverlayScale = state.overlayPetScale
+    }
+    Text(
+        text = stringResource(R.string.settings_overlay_scale_fmt, (localOverlayScale * 100).toInt()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Slider(
+        value = localOverlayScale,
+        onValueChange = { localOverlayScale = it },
+        onValueChangeFinished = { viewModel.updateOverlayPetScale(localOverlayScale) },
+        valueRange = OVERLAY_PET_SCALE_RANGE,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+    )
+    Text(
+        text = stringResource(R.string.settings_overlay_scale_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    Spacer(Modifier.height(12.dp))
     SectionTitle(stringResource(R.string.settings_section_theme))
 
     // ── 主题模式 ──

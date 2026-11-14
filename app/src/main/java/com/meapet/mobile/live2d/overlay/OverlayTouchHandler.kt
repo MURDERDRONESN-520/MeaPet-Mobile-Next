@@ -28,11 +28,22 @@ class OverlayTouchHandler(
     private val windowManager: () -> WindowManager?,
     private val glSurfaceView: () -> View?,
     private val onWindowChanged: () -> Unit,
-    private val onTap: () -> Unit
+    private val onTap: () -> Unit,
+    /** 一次捏合结束时的尺寸比（新/旧，按宽算，捏合保比例所以两轴同值）；服务用它写回缩放设置。 */
+    private val onPinchRatio: (Float) -> Unit = {}
 ) {
     companion object {
         /** 判定为轻触（而非拖动）的最大位移，单位 dp。 */
         private const val TAP_SLOP_DP = 24f
+
+        /**
+         * 窗口单边合法区间（dp）。
+         *
+         * 下限从 100dp 降到 48dp：内容框缩窗之后，100dp 会顶住比它更小的立绘
+         * （内置模型内容框实测 142px = 71dp），死区就削不掉；上限维持 600dp 不变。
+         */
+        const val MIN_WIN_DP = 48f
+        const val MAX_WIN_DP = 600f
     }
 
     /**
@@ -42,8 +53,8 @@ class OverlayTouchHandler(
     @Volatile
     var locked: Boolean = false
 
-    private val minWinPx: Int get() = (100 * density).toInt()
-    private val maxWinPx: Int get() = (600 * density).toInt()
+    private val minWinPx: Int get() = (MIN_WIN_DP * density).toInt()
+    private val maxWinPx: Int get() = (MAX_WIN_DP * density).toInt()
     /**
      * 窗口宽高比（w/h）。由模型画布比例决定（导入的模型比例任意），
      * 默认值仍是内置模型那套手调比例，模型还没加载完时按它算。
@@ -135,7 +146,10 @@ class OverlayTouchHandler(
                 // 捏合结束（两指 → 一指）：把拖动锚点重置到剩余手指的当前位置，
                 // 否则下一个 MOVE 会按 ACTION_DOWN 时的旧锚点计算，窗口猛跳
                 if (event.pointerCount == 2) {
+                    val wasPinching = pinchStartDist > 0f && pinchStartW > 0
+                    val pinchRatio = if (wasPinching) params.width.toFloat() / pinchStartW else 0f
                     pinchStartDist = 0f
+                    if (wasPinching && pinchRatio > 0f && pinchRatio != 1f) onPinchRatio(pinchRatio)
                     // rawX/rawY 只对 pointer 0 提供，用「raw − 视图内坐标」求出
                     // 窗口到屏幕的偏移，再换算出剩余手指的屏幕坐标
                     val offX = event.rawX - event.getX(0)
