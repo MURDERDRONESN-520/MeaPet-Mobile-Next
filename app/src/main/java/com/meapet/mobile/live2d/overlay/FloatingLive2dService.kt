@@ -64,6 +64,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         /** 双击后延迟开菜单的确认时长，ms——留出时间判断是否会有第三击（三击关悬浮窗）。 */
         private const val TAP_CONFIRM_MS = 250L
 
+        /** 内容框四周留白基数（dp）；实际 pad 取 max(本值, 2×实测待机振幅)。 */
+        private const val CONTENT_PAD_DP = 8f
+
         fun start(context: Context) {
             context.startForegroundService(Intent(context, FloatingLive2dService::class.java))
         }
@@ -344,6 +347,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             isShuttingDown = { Live2dRenderState.shuttingDown.value },
             onLoadFailed = { stopSelf() },
             onModelAspect = { aspect -> mainHandler.post { applyModelAspect(aspect) } },
+            contentPadPx = (CONTENT_PAD_DP * density).toInt(),
+            onContentBox = { w, h, cx, cy, units ->
+                mainHandler.post { applyContentBox(w, h, cx, cy, units) }
+            },
         ).also { it.setOpacity(overlayAlpha) }
 
         glSurfaceView = object : GLSurfaceView(this) {
@@ -419,6 +426,52 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
         repositionOverlayAnchors()
         Log.d(TAG, "Overlay 窗口按画布比例调整为 ${w}x$h（aspect=$aspect）")
+    }
+
+    /**
+     * 内容框量测结果 → 缩窗。
+     *
+     * 悬浮窗的透明死区实测占窗面积 68.5%（画布四周的空白，不是 letterbox），
+     * Android 又按**窗框**分发触摸（`InputDispatcher` 投递前就选定目标窗，
+     * 窗内不消费不会落到下层），所以消除死区只能把窗本身缩到内容框。
+     *
+     * 两条不变量：
+     * - 角色绝对尺寸不变：绘制目标同步换成内容框（[Live2dOverlayRenderer.setContentRect]），
+     *   contain 的是「内容框+pad」而不是画布；
+     * - 角色屏幕位置不变：新窗按**内容中心**对齐旧窗里的内容中心，而不是对齐窗角。
+     */
+    private fun applyContentBox(
+        boxWidth: Int,
+        boxHeight: Int,
+        contentCenterX: Int,
+        contentCenterY: Int,
+        units: OverlayContentFit.Units
+    ) {
+        val lp = layoutParams ?: return
+        if (!glSurfaceView.isAttachedToWindow) return
+        val minPx = (100 * density).toInt()
+        val maxPx = (600 * density).toInt()
+        val w = boxWidth.coerceIn(minPx, maxPx)
+        val h = boxHeight.coerceIn(minPx, maxPx)
+        if (w == lp.width && h == lp.height) {
+            glSurfaceView.queueEvent { renderer?.setContentRect(units) }
+            return
+        }
+
+        val centerScreenX = lp.x + contentCenterX
+        val centerScreenY = lp.y + contentCenterY
+        val dm = resources.displayMetrics
+        lp.width = w
+        lp.height = h
+        lp.x = (centerScreenX - w / 2).coerceIn(0, (dm.widthPixels - w).coerceAtLeast(0))
+        lp.y = (centerScreenY - h / 2).coerceIn(0, (dm.heightPixels - h).coerceAtLeast(0))
+        touchHandler.aspect = w.toFloat() / h
+        runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
+            .onFailure { Log.w(TAG, "缩窗失败，保持原窗", it); return }
+        // 窗与绘制目标一起生效：先改窗（上面），再把目标投回 GL 线程
+        glSurfaceView.queueEvent { renderer?.setContentRect(units) }
+        repositionOverlayAnchors()
+        Log.d(TAG, "Overlay 缩窗到内容框：${w}x$h @(${lp.x},${lp.y})")
     }
 
     // ================ Overlay sub-windows ================

@@ -25,12 +25,19 @@ import javax.microedition.khronos.opengles.GL10
  *
  * @param isShuttingDown 服务是否正在关闭（@Volatile，GL 线程读取）
  * @param onLoadFailed 模型加载失败后的收尾回调（主线程调用）
+ * @param onModelAspect 画布宽高比（w/h）——窗口要按它定形状，不能写死 150/218
+ * @param contentPadPx 内容框四周留白基数（px，由 8dp 换算）；实际 pad 取 `max(基数, 2×实测振幅)`
+ * @param onContentBox 内容框量测完成后的回调（**GL 线程**发出，接收方须自己回主线程）：
+ *   建议窗口尺寸（内容框 + 2×pad）、内容中心在旧窗口里的像素位置、换算好的 clip 内容框
  */
 class Live2dOverlayRenderer(
     private val isShuttingDown: () -> Boolean,
     private val onLoadFailed: () -> Unit,
-    /** 模型画布宽高比（w/h）——窗口要按它定形状，不能写死 150/218。 */
-    private val onModelAspect: (Float) -> Unit = {}
+    private val onModelAspect: (Float) -> Unit = {},
+    private val contentPadPx: Int = 0,
+    private val onContentBox:
+        (w: Int, h: Int, centerX: Int, centerY: Int, units: OverlayContentFit.Units) -> Unit =
+        { _, _, _, _, _ -> }
 ) : GLSurfaceView.Renderer {
 
     private var model: Live2dModel? = null
@@ -41,6 +48,14 @@ class Live2dOverlayRenderer(
     private var modelLoaded = false
     private val portrait = com.meapet.mobile.live2d.PortraitRenderer()
     private var reportedAspect: Float? = null
+
+    /** 绘制目标（clip 单位）；null = 还没量，按整张画布铺窗。GL 线程读写。 */
+    private var fitRect: OverlayContentFit.Units? = null
+
+    /** 上一帧实际用的 projection，px→clip 反解要沿它走（layout 平移自动吸收在内）。 */
+    private var lastProjection: OverlayContentFit.Projection? = null
+
+    private var probe = OverlayCoverageProbe(onResult = ::applyMeasurement)
 
     /**
      * 悬浮窗整体不透明度（0.0~1.0）。
@@ -86,6 +101,9 @@ class Live2dOverlayRenderer(
         }
 
         textureManager = Live2dTextureManager()
+        // 这里**不**重置探针与内容框：EGL 上下文重建（如切后台）时窗口尺寸没变，
+        // 内容框是 clip 单位的量、与 surface 无关，重测反而会在已缩小的窗里量到 frac≈1，
+        // 把角色留在缩小后的尺度上。只有换形象才作废（见 onDrawFrame 的 PetFormReload 分支）。
         portrait.reset()
         // surface 重建时旧 GL 上下文已销毁（GL 资源随之释放），
         // 但 moc/model 的 native 内存仍需显式释放后再重新加载
@@ -109,6 +127,10 @@ class Live2dOverlayRenderer(
                 releaseModel()
                 portrait.reset()
                 reportedAspect = null
+                // 换形象 = 换几何：旧内容框作废，探针重新量一遍
+                fitRect = null
+                lastProjection = null
+                probe = OverlayCoverageProbe(onResult = ::applyMeasurement)
             }
 
             // 静态立绘形象：不加载 Cubism，画一张图并把比例报给窗口
@@ -122,6 +144,8 @@ class Live2dOverlayRenderer(
                         onModelAspect(a)
                     }
                 }
+                // PNG 立绘一路不缩窗：它的 contain 还套着用户摆位（PetPlacement），
+                // 窗口尺寸一变摆位分数就换基准，会与摆位叠加漂移。另立工作项再处理。
                 return
             }
 
@@ -139,24 +163,24 @@ class Live2dOverlayRenderer(
 
             Live2dPal.updateTime()
 
-            val aspect = winWidth.toFloat() / winHeight.toFloat()
-            val displayRatio = winHeight.toFloat() / winWidth.toFloat()
-
             CubismOffscreenManagerAndroid.getInstance().beginFrameProcess()
             projection.loadIdentity()
 
             val core = m.model ?: return
             val mm = m.modelMatrix ?: return
-            val canvasRatio = core.canvasHeight / core.canvasWidth
-            // 窗口比例已按画布比例对齐（见 onModelAspect），这里只做 contain：
-            // 长边占满、短边留白，任何模型都不裁切。不再套模型专用的 zoom/位移常量。
-            if (canvasRatio < displayRatio) {
-                mm.setWidth(2.0f)
-                projection.scale(1.0f, aspect)
-            } else {
-                mm.setHeight(2.0f)
-                projection.scale(1.0f / aspect, 1.0f)
-            }
+            // contain 的目标是「内容框」而不是整张画布：画布四周的空白实测占窗面积 68.5%，
+            // 窗口已按内容框缩下来了（Service.applyContentBox），这里必须同步换目标，
+            // 否则 contain 会把角色跟着窗口一起缩小。
+            // 未量测时目标退回整张画布，与改动前的两分支写法逐元素等价（OverlayContentFitTest 钉住）。
+            val canvasAspect = if (core.canvasHeight > 0f) core.canvasWidth / core.canvasHeight else 1f
+            val rect = fitRect ?: OverlayContentFit.fullCanvas(canvasAspect)
+            val proj = OverlayContentFit.fit(winWidth, winHeight, rect) ?: return
+            lastProjection = proj
+            // 统一走 setWidth：CubismModelMatrix.setWidth/scale 都是绝对赋值，
+            // 不再按分支换 setHeight，单位约定只有一套，px↔clip 反解才不会错。
+            mm.setWidth(2.0f)
+            projection.scale(proj.a, proj.b)
+            projection.translate(proj.tx, proj.ty)
 
             m.update()
             // 悬浮窗整体不透明度：每帧同步到渲染器（GL 内乘 alpha，所有机型统一生效）
@@ -165,9 +189,35 @@ class Live2dOverlayRenderer(
 
             CubismOffscreenManagerAndroid.getInstance().endFrameProcess()
             CubismOffscreenManagerAndroid.getInstance().releaseStaleRenderTextures()
+            probe.step(winWidth, winHeight)
         } catch (e: Exception) {
             Log.e(TAG, "Render error: ${e.message}")
         }
+    }
+
+    /**
+     * 探针出结果（GL 线程）：像素框 → clip 内容框 + 建议窗尺寸，报给 Service 去缩窗。
+     *
+     * 这里**不**直接改 fitRect：绘制目标与窗口尺寸必须一起生效，
+     * 由 Service 缩完窗后经 [setContentRect] 投回 GL 线程，免得出现「窗已小、目标还大」的中间帧。
+     */
+    private fun applyMeasurement(m: OverlayCoverageProbe.Measurement) {
+        val proj = lastProjection ?: return
+        val padPx = maxOf(contentPadPx, 2 * m.amplitudePx)
+        val measured = OverlayContentFit.measure(
+            proj, m.winWidth, m.winHeight, m.left, m.top, m.right, m.bottom, padPx
+        ) ?: return
+        val (units, size) = measured
+        val cx = m.left + (m.right - m.left + 1) / 2
+        val cy = m.top + (m.bottom - m.top + 1) / 2
+        Log.d(TAG, "内容框量测完成：窗 ${m.winWidth}x${m.winHeight} → ${size.first}x${size.second} " +
+            "pad=$padPx amp=${m.amplitudePx} 内容中心=($cx,$cy) 样本=${m.samples}")
+        onContentBox(size.first, size.second, cx, cy, units)
+    }
+
+    /** 缩窗落地后由 Service 投回 GL 线程：绘制目标换成内容框。 */
+    fun setContentRect(units: OverlayContentFit.Units) {
+        fitRect = units
     }
 
     private fun loadModel() {
