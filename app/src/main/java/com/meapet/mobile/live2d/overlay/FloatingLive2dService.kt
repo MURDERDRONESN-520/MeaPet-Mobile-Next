@@ -149,7 +149,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             layoutParams = { layoutParams },
             windowManager = { windowManager },
             glSurfaceView = { if (::glSurfaceView.isInitialized) glSurfaceView else null },
-            onWindowChanged = { repositionOverlayAnchors() },
+            onWindowChanged = { repositionOverlayAnchors(); syncBoundsSize() },
             onTap = { onOverlayTap() },
             onArtPinchStart = { beginArtPinch() },
             onArtPinchRatio = { r -> onArtPinch(r) },
@@ -577,9 +577,22 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
             .onFailure { Log.w(TAG, "规格应用失败，保持原窗", it); return }
         pushDrawTarget()
+        syncBoundsSize()
         repositionOverlayAnchors()
         Log.d(TAG, "规格生效：窗 ${w}x$h @(${lp.x},${lp.y}) 立绘高 ${effectiveArtHDp().toInt()}dp " +
             "比例 ${"%.3f".format(effectiveRatio())} 自动=${spec.auto}")
+    }
+
+    /**
+     * 把窗口真实尺寸投给渲染器。
+     *
+     * 任何改窗路径都要过这里：三指捏合是在手势类里直接 `updateViewLayout` 的，
+     * 不走 `applyOverlaySpec`，边框若只在那儿同步就会滞后成旧尺寸。
+     */
+    private fun syncBoundsSize() {
+        val lp = layoutParams ?: return
+        if (!::glSurfaceView.isInitialized) return
+        runCatching { glSurfaceView.queueEvent { renderer?.setBoundsSize(lp.width, lp.height) } }
     }
 
     private fun pushDrawTarget() {

@@ -75,6 +75,25 @@ class Live2dOverlayRenderer(
     @Volatile
     private var showBounds = false
 
+    /**
+     * 边框要按**窗口**的尺寸画，不是按 surface 缓冲的尺寸。
+     *
+     * 快速缩小窗时缓冲会滞后一两帧：窗已经变小，缓冲还是旧的大尺寸，
+     * 按缓冲描边就画到窗口外面去了（人报现场「三指缩小窗口时速度过快会导致部分品红色边框
+     * 暂时超出窗口外」）。这里由服务在每次改窗后投来真值，描边再夹进缓冲范围内。
+     */
+    @Volatile
+    private var boundsW = 0
+
+    @Volatile
+    private var boundsH = 0
+
+    /** 投递窗口真实尺寸（GL 线程消费）。 */
+    fun setBoundsSize(w: Int, h: Int) {
+        boundsW = w
+        boundsH = h
+    }
+
     /** 设置是否画窗口边框（GL 线程投递）。 */
     fun setShowBounds(show: Boolean) {
         showBounds = show
@@ -91,8 +110,9 @@ class Live2dOverlayRenderer(
      * 边框要是先进了缓冲，量测会把这几像素的描边当成立绘的一部分。
      */
     private fun drawWindowBounds(thicknessPx: Int) {
-        val w = winWidth
-        val h = winHeight
+        // 窗口真值优先；没投来过（或还没缩窗）就用缓冲尺寸。两值取小，保证不越出缓冲。
+        val w = minOf(if (boundsW > 0) boundsW else winWidth, winWidth)
+        val h = minOf(if (boundsH > 0) boundsH else winHeight, winHeight)
         if (w <= 0 || h <= 0) return
         val t = thicknessPx.coerceAtLeast(1).coerceAtMost(minOf(w, h) / 2)
         GLES20.glClearColor(1f, 0.42f, 0.84f, 1f)
