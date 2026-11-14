@@ -83,7 +83,6 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     VOICE(R.string.settings_page_voice),
     SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
     SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
-    DLC(R.string.settings_page_dlc),
     DATA(R.string.settings_page_data),
     LOCATION(R.string.settings_page_location),
     ABOUT(R.string.settings_page_about),
@@ -332,9 +331,7 @@ internal fun SettingsScreen(
                             ScreenRecognitionMasterCard(state, settingsViewModel, darkTheme)
                         }
                         SettingsCard {
-                            ScreenImageChannelCard(state, settingsViewModel, local, darkTheme) {
-                                page = SettingsPage.DLC
-                            }
+                            ScreenImageChannelCard(state, settingsViewModel, local, darkTheme)
                         }
                         SettingsCard {
                             ScreenAutoTriggerCard(state, settingsViewModel, darkTheme)
@@ -347,13 +344,6 @@ internal fun SettingsScreen(
                     // 黑名单页自带应用清单滚动，不再套卡片
                     SettingsPage.SCREEN_RECOGNITION_BLACKLIST -> {
                         ScreenBlacklistPage(state = state, viewModel = settingsViewModel)
-                    }
-
-                    // DLC 页：可装的能力包（第一版只有本地识屏那一包，人 2026-11-15 裁乙搬来）
-                    SettingsPage.DLC -> {
-                        DlcScreen(state, settingsViewModel, darkTheme) {
-                            page = SettingsPage.SCREEN_RECOGNITION
-                        }
                     }
 
                     SettingsPage.ABOUT -> {
@@ -443,17 +433,6 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_screen,
                 summary = if (state.screenRecEnabled) stringResource(R.string.settings_summary_screen_on)
                           else stringResource(R.string.settings_summary_screen_off)
-            )
-        )
-        add(
-            SettingsEntry(
-                page = SettingsPage.DLC,
-                // 图标暂借"参数"那枚：仓里没有 DLC/拼图形状的资源，开发者选项那行也是这么借
-                // ic_settings_about 的（:470）。真要做图标属于外观债，不塞进这一刀
-                iconRes = R.drawable.ic_settings_params,
-                // 摘要复用 dlcLocalBundleSummary：根页这行与页内那格的读数必须同源，
-                // 否则"根页说没开、点进去说开着"这种两处真值漂移就回来了
-                summary = dlcLocalBundleSummary(state)
             )
         )
         add(

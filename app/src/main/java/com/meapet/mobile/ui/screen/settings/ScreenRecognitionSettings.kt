@@ -144,7 +144,7 @@ internal fun ScreenRecognitionMasterCard(
 }
 
 /**
- * 块二：图像通道（云端这一路 + 通往本地那一路的指路行）。
+ * 块二：图像通道（OCR 与画面两路）。
  *
  * 「启用识图」是**伞开关**：它关掉时，云端与本地两枝都不存在（不渲染），
  * 画面既不发出去也不在本机看。伞开着时，云端与本地**二选一**（人 2026-11-06 裁）：
@@ -154,11 +154,6 @@ internal fun ScreenRecognitionMasterCard(
  * 锁的方向**不对称**：本地枝"云端一开就锁"，云端枝只在"本地独占"时锁。因为两枝同时为真在
  * 改版前是合法状态（老配置与老备份都可能带过来），双向都锁等于把页面锁死；给云端留活口，
  * 它一被操作就把本地关掉，旧状态就此收拢，优先级也和 `resolveScreenRoute` 一致。
- *
- * **2026-11-15 起本地那一枝不在这页**（人裁乙：OCR 与本地 VLM 是捆绑的，整包进 DLC 页）。
- * 挪走的只有入口：键、与门、锁向、路由判定一行没动，`localVisionSummary` 与锁提示随枝搬走，
- * 本页底下留指路行——二选一的另一边不能因为换了页就读不出来。
- * 摘要仍报 OCR 现值：它报的是"图像通道"整条通道的现值，指路行就在本节里，不是许诺。
  */
 @Composable
 internal fun ScreenImageChannelCard(
@@ -166,13 +161,11 @@ internal fun ScreenImageChannelCard(
     viewModel: SettingsViewModel,
     local: SettingsLocalState,
     darkTheme: Boolean,
-    /** 跳 DLC 页（本地识字与本地看图住那里）。 */
-    onOpenDlc: () -> Unit,
 ) {
     val cloudPicked = state.screenVisionChatModel || state.screenVisionTwoModel
     val localPicked = state.screenLocalVisionEnabled
-    // 锁的方向不对称，理由见 visionBranchLocks 的注释。本页只关心云端这一侧锁不锁
-    val cloudLocked = visionBranchLocks(cloudPicked, localPicked).first
+    // 锁的方向不对称，理由见 visionBranchLocks 的注释
+    val (cloudLocked, localLocked) = visionBranchLocks(cloudPicked, localPicked)
 
     // 引导指到哪儿就展开到哪儿：小节默认折起，不替用户展开，洞会指在一个收起的标题上
     val tourWants: (TourStep) -> Boolean = { step -> OnboardingTour.active && OnboardingTour.step == step }
@@ -185,9 +178,25 @@ internal fun ScreenImageChannelCard(
             expanded = channelOpen || tourWants(TourStep.SCREEN_OCR),
             onToggle = { channelOpen = !channelOpen }
         ) {
-            // 本地识字（OCR）与本地看图（VLM）2026-11-15 整包搬进 DLC 页（人裁乙：OCR 与本地 VLM 是捆绑的）。
-            // 搬的只有入口位置：screenOcrEnabled / screenLocalVisionEnabled 两个键、与门、
-            // 不对称锁向、四态路由一律不动，本节底下留一行只读指示说当前走哪一路。
+            val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+            val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_screen_channel_enable),
+                description = when {
+                    !ocrApiSupported -> stringResource(R.string.settings_screen_channel_need_api)
+                    !ocrModelReady -> stringResource(R.string.settings_screen_channel_need_model)
+                    state.screenOcrEnabled -> stringResource(R.string.settings_screen_channel_on)
+                    else -> stringResource(R.string.settings_screen_channel_off)
+                },
+                checked = state.screenOcrEnabled && ocrApiSupported && ocrModelReady,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateScreenOcrEnabled(it) },
+                enabled = ocrApiSupported && ocrModelReady
+            )
+            Spacer(Modifier.height(8.dp))
+            OcrModelCard(state, viewModel)
+
+            Spacer(Modifier.height(12.dp))
             // 洞框在伞开关这一行：云端/本地两枝要伞拨开才存在，洞框不住不存在的节点
             TourHole(TourStep.SCREEN_CLOUD) {
                 SettingsSwitchRow(
@@ -284,20 +293,43 @@ internal fun ScreenImageChannelCard(
                     )
                 }
 
-                Spacer(Modifier.height(12.dp))
-                // 本地枝整包搬去 DLC 页了，但"当前是不是本地在跑"必须在本页也读得出来：
-                // 二选一的另一边彻底隐身，等于把与门变成看不见的东西（人 2026-11-15 裁乙时点名的实现要求）。
-                // 这里不重算路由——route 的真值在 resolveScreenRoute，本页只指路，摘要在 DLC 页那一格里读。
-                Text(
-                    text = stringResource(R.string.settings_screen_local_bundle_pointer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(6.dp))
-                NavRow(
-                    label = stringResource(R.string.settings_nav_local_bundle),
-                    onClick = onOpenDlc,
-                )
+                Spacer(Modifier.height(8.dp))
+                var localVisionOpen by rememberSaveable { mutableStateOf(true) }
+                Column(modifier = Modifier.blockedWhen(localLocked)) {
+                    CollapsibleSection(
+                        title = stringResource(R.string.settings_screen_local_section),
+                        summary = localVisionSummary(state),
+                        expanded = localVisionOpen,
+                        onToggle = { localVisionOpen = !localVisionOpen }
+                    ) {
+                        SmolVlmModelCard(state, viewModel)
+                        Spacer(Modifier.height(8.dp))
+                        val visionModelReady = state.smolVlmModelState is SmolVlmModelState.Ready
+                        // 这一格在你的树里没有，但我留着：它是"要不要在本机多花 10–30 秒看图"的
+                        // 唯一 opt-in。导入了模型就自动看图，等于把成本与隐私决定权交给"装过模型"
+                        SettingsSwitchRow(
+                            label = stringResource(R.string.settings_screen_local_enable),
+                            description = when {
+                                !visionModelReady -> stringResource(R.string.settings_screen_local_need_model)
+                                state.screenLocalVisionEnabled ->
+                                    stringResource(R.string.settings_screen_local_on)
+                                else -> stringResource(R.string.settings_screen_local_off)
+                            },
+                            checked = state.screenLocalVisionEnabled && visionModelReady,
+                            darkTheme = darkTheme,
+                            onCheckedChange = { viewModel.updateScreenLocalVisionEnabled(it) },
+                            enabled = visionModelReady
+                        )
+                    }
+                }
+                if (localLocked) {
+                    Text(
+                        text = stringResource(R.string.settings_screen_local_locked),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
         }
     }
@@ -433,7 +465,7 @@ internal fun Modifier.blockedWhen(blocked: Boolean): Modifier =
  * 与 OCR 卡同形：**只有本地导入**一条路，不下载、不打进 APK。
  */
 @Composable
-internal fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
+private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
     val pickZip = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -732,7 +764,7 @@ private fun ShizukuStatusCard() {
  * 由用户从本地 zip 导入。状态机 [PpOcrModelState]：未导入 / 导入中 / 已导入 / 错误。
  */
 @Composable
-internal fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
+private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
     val pickZip = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->

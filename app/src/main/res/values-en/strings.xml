@@ -20,7 +20,6 @@
     <string name="settings_page_avatar">Avatar</string>
     <string name="settings_page_voice">Voice</string>
     <string name="settings_page_screen_recognition">Screen recognition</string>
-    <string name="settings_page_dlc">DLC</string>
     <string name="settings_page_blacklist">Blacklist</string>
     <string name="settings_page_data">Data &amp; backup</string>
     <string name="settings_page_location">Location</string>
@@ -347,7 +346,7 @@
     <string name="settings_screen_cloud_model_hint">e.g. qwen-vl-max; leave empty to skip the two-model branch</string>
     <string name="settings_screen_cloud_probe">Detect vision capability</string>
     <string name="settings_screen_cloud_fail_fmt">Cloud vision has failed %1$d times in a row and has fallen back to local screen reading. Change the configuration or re-run the detection to recover.</string>
-    <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" on the DLC page.</string>
+    <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
     <string name="settings_screen_local_section">Import a local vision model</string>
     <string name="settings_screen_local_ready">Model imported</string>
     <string name="settings_screen_local_not_ready">Model not imported</string>
@@ -357,11 +356,7 @@
     <string name="settings_screen_local_need_model">Import a vision model locally first</string>
     <string name="settings_screen_local_on">On: after a screenshot, the image is looked at on this device and a description line is added (costs 10–30 extra seconds)</string>
     <string name="settings_screen_local_off">Off: only text is read; the screen image is never looked at</string>
-    <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options on the Screen recognition page.</string>
-    <string name="settings_dlc_local_title">On-device screen pack</string>
-    <string name="settings_dlc_local_umbrella_off">On-device vision is released by the \"Enable image vision\" switch on the Screen recognition page: while it is off this branch does not exist, and no frame is looked at on this device. On-device OCR is not governed by that switch and has its own.</string>
-    <string name="settings_screen_local_bundle_pointer">On-device OCR and on-device vision moved to the DLC page — they are one pack (read text on-device + look at frames on-device). Cloud and local are still an either/or; which one is running is readable in the summary of that DLC row.</string>
-    <string name="settings_nav_local_bundle">On-device OCR and vision</string>
+    <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
     <string name="settings_screen_section_auto">Periodic look</string>
     <string name="settings_screen_auto_enable">Enable periodic look</string>
     <string name="settings_screen_auto_on">On: looks at the screen and replies every x±P seconds (skips when the screen is off; failures stay quiet)</string>
