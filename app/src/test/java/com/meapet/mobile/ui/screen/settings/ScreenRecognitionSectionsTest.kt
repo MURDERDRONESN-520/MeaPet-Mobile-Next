@@ -142,6 +142,35 @@ class ScreenRecognitionSectionsTest {
             visionBranchLocks(true, true).first && visionBranchLocks(true, true).second)
     }
 
+    /**
+     * DLC 页那一格的摘要：本地识字现值 + 本地看图**生效值**。
+     *
+     * 钉的是搬页之后仍然成立的那条：伞关着就不能报"本机看图已开"。
+     * 这一格从识屏页整包搬来（人 2026-11-15 裁乙），搬走的只有入口位置；
+     * 若摘要改成直接读 `screenLocalVisionEnabled`，与门就在读数面上被抹掉了。
+     */
+    @Test
+    fun dlcBundleSummaryNeverClaimsVisionWhileUmbrellaIsOff() {
+        assertEquals(
+            R.string.settings_screen_ocr_off to R.string.settings_screen_local_watch_off,
+            dlcLocalBundleSummaryParts(state())
+        )
+        assertEquals(
+            "伞关着，本地识图那格即使开着也不许报已开",
+            R.string.settings_screen_local_watch_off,
+            dlcLocalBundleSummaryParts(state(localVision = true, smolVlmReady = true)).second
+        )
+        assertEquals(
+            R.string.settings_screen_ocr_on to R.string.settings_screen_local_watch_off,
+            dlcLocalBundleSummaryParts(state(ocr = true))
+        )
+        assertEquals(
+            "伞开 + 本地开 + 模型就绪，才升成本机看图已开",
+            R.string.settings_screen_local_watch_on,
+            dlcLocalBundleSummaryParts(state(vision = true, localVision = true, smolVlmReady = true)).second
+        )
+    }
+
     /** 伞开关关掉时，端侧那一路必须也不跑——哪怕它自己那格还开着、模型也导入了。 */
     @Test
     fun umbrellaOffStopsLocalVisionToo() {

@@ -20,6 +20,7 @@
     <string name="settings_page_avatar">アバター</string>
     <string name="settings_page_voice">音声</string>
     <string name="settings_page_screen_recognition">スクリーン認識</string>
+    <string name="settings_page_dlc">DLC</string>
     <string name="settings_page_blacklist">ブラックリスト</string>
     <string name="settings_page_data">データとバックアップ</string>
     <string name="settings_page_location">場所</string>
@@ -346,7 +347,7 @@
     <string name="settings_screen_cloud_model_hint">例 qwen-vl-max。空欄なら二モデル枝は使いません</string>
     <string name="settings_screen_cloud_probe">画像認識能力を検出</string>
     <string name="settings_screen_cloud_fail_fmt">クラウド画像認識が連続 %1$d 回失敗し、ローカルスクリーン認識へフォールバックしました。設定を変更するか再検出で復旧できます。</string>
-    <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
+    <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に DLC ページの「ローカル画像認識を有効化」をオフにしてください。</string>
     <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
     <string name="settings_screen_local_ready">モデルはインポート済み</string>
     <string name="settings_screen_local_not_ready">モデル未インポート</string>
@@ -356,7 +357,11 @@
     <string name="settings_screen_local_need_model">先にローカルから画像認識モデルをインポート</string>
     <string name="settings_screen_local_on">オン：スクリーンショット後、端末内で画像を見て画面描写を一言添えます（10〜30 秒余分にかかります）</string>
     <string name="settings_screen_local_off">オフ：テキストのみ読み取り、画像は見ません</string>
-    <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
+    <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に「スクリーン認識」ページのクラウド 2 モードを両方オフにしてください。</string>
+    <string name="settings_dlc_local_title">端末内スクリーン機能パック</string>
+    <string name="settings_dlc_local_umbrella_off">端末内画像認識は「スクリーン認識」ページの有効化スイッチで放行されます：オフならこの枝は存在せず、端末内で画面を見ることもありません。端末内文字認識はそれに縛られず、独自スイッチを持ちます。</string>
+    <string name="settings_screen_local_bundle_pointer">端末内文字認識と端末内画像認識は「DLC」ページへ移りました（両者は束ねた一つのパック：端末内での文字読み + 画面 viewing）。クラウドとローカルは引き続き二者択一で、どちらが動いているかは DLC 側の摘要に読めます。</string>
+    <string name="settings_nav_local_bundle">端末内の文字認識と画像認識</string>
     <string name="settings_screen_section_auto">周期的に見る</string>
     <string name="settings_screen_auto_enable">周期的に見るを有効化</string>
     <string name="settings_screen_auto_on">オン：x±P 秒ごとに画面を見て返答します（画面オフはスキップ、失敗してもうるさくしません）</string>

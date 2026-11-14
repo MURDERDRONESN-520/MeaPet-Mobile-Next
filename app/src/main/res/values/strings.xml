@@ -21,6 +21,7 @@
     <string name="settings_page_avatar">头像</string>
     <string name="settings_page_voice">语音</string>
     <string name="settings_page_screen_recognition">识屏</string>
+    <string name="settings_page_dlc">DLC</string>
     <string name="settings_page_blacklist">黑名单</string>
     <string name="settings_page_data">数据与备份</string>
     <string name="settings_page_location">地点</string>
@@ -347,7 +348,7 @@
     <string name="settings_screen_cloud_model_hint">如 qwen-vl-max；留空则不走两模型支</string>
     <string name="settings_screen_cloud_probe">检测识图能力</string>
     <string name="settings_screen_cloud_fail_fmt">云端识图已连续失败 %1$d 次，已回退本地识屏。修改配置或重新检测可恢复。</string>
-    <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
+    <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先到「DLC」页把「启用本地识图」关掉。</string>
     <string name="settings_screen_local_section">导入本地识图模型</string>
     <string name="settings_screen_local_ready">模型已导入</string>
     <string name="settings_screen_local_not_ready">模型未导入</string>
@@ -357,7 +358,13 @@
     <string name="settings_screen_local_need_model">需先从本地导入识图模型</string>
     <string name="settings_screen_local_on">已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）</string>
     <string name="settings_screen_local_off">关闭中：只读文字，不看画面</string>
-    <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
+    <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先到「识屏」页把云端两档都关掉。</string>
+    <!-- DLCSettings.kt：本地识字与本地看图整包从识屏页搬来（人 2026-11-15 裁乙），
+         下面三条里"伞开关"指的是识屏页那个「启用识图」——它与本地识图是与门，不是冗余 -->
+    <string name="settings_dlc_local_title">本地识屏能力包</string>
+    <string name="settings_dlc_local_umbrella_off">本地看图要用「识屏」页的「启用识图」开关来放行：它关着时这一枝不存在，画面不在本机被看。本地识字不受它管，另有自己的开关。</string>
+    <string name="settings_screen_local_bundle_pointer">本地识字与本地看图已移入「DLC」页（两者是捆绑的一包：本机读字 + 本机看图）。云端与本地仍是二选一，当前走哪一路在 DLC 页那一格的摘要里读得到。</string>
+    <string name="settings_nav_local_bundle">本地识字与本地看图</string>
     <string name="settings_screen_section_auto">周期看</string>
     <string name="settings_screen_auto_enable">启用周期看</string>
     <string name="settings_screen_auto_on">已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）</string>
