@@ -43,7 +43,10 @@ class OverlayCoverageProbe(
     private var unionR = -1
     private var unionT = Int.MAX_VALUE
     private var unionB = -1
-    private var minInst = Int.MAX_VALUE
+    private var minInstW = Int.MAX_VALUE
+    private var minInstH = Int.MAX_VALUE
+    private var maxInstW = -1
+    private var maxInstH = -1
     private var samples = 0
     private var done = false
 
@@ -57,7 +60,8 @@ class OverlayCoverageProbe(
             frame = 0
             samples = 0
             unionL = Int.MAX_VALUE; unionR = -1; unionT = Int.MAX_VALUE; unionB = -1
-            minInst = Int.MAX_VALUE
+            minInstW = Int.MAX_VALUE; minInstH = Int.MAX_VALUE
+            maxInstW = -1; maxInstH = -1
         }
         frame++
         if (frame < startFrame) return
@@ -95,21 +99,29 @@ class OverlayCoverageProbe(
         if (r > unionR) unionR = r
         if (t < unionT) unionT = t
         if (b > unionB) unionB = b
-        val inst = maxOf(r - l + 1, b - t + 1)
-        if (inst < minInst) minInst = inst
+        val instW = r - l + 1
+        val instH = b - t + 1
+        if (instW < minInstW) minInstW = instW
+        if (instH < minInstH) minInstH = instH
+        if (instW > maxInstW) maxInstW = instW
+        if (instH > maxInstH) maxInstH = instH
         samples++
     }
 
     private fun finish(width: Int, height: Int) {
         done = true
-        if (unionR < 0 || samples == 0) {
-            Log.d(TAG, "window=${width}x$height samples=$samples EMPTY（全透明或没量到，跳过缩窗）")
+        if (unionR < 0 || samples < 2) {
+            Log.d(TAG, "window=${width}x$height samples=$samples EMPTY（全透明或样本不足，跳过缩窗）")
             return
         }
-        val amp = maxOf(0, maxOf(width, height) - minInst)
+        val unionW = unionR - unionL + 1
+        val unionH = unionB - unionT + 1
+        // 振幅 = 并集框 − 瞬时最小框（同轴同量相比）。
+        // 拿「窗口尺寸 − 内容框」当振幅会把 68.5% 的死区本身算进 pad，缩窗反而变成扩窗。
+        val amp = maxOf(unionW - minInstW, unionH - minInstH)
         Log.d(TAG, "window=${width}x$height samples=$samples union=[$unionL,$unionT..$unionR,$unionB] " +
-            "size=${unionR - unionL + 1}x${unionB - unionT + 1} " +
-            "frac=${"%.3f".format((unionR - unionL + 1).toFloat() / width)}x${"%.3f".format((unionB - unionT + 1).toFloat() / height)} amp=$amp")
+            "size=${unionW}x$unionH frac=${"%.3f".format(unionW.toFloat() / width)}x${"%.3f".format(unionH.toFloat() / height)} " +
+            "inst=${minInstW}..$maxInstW x ${minInstH}..$maxInstH amp=$amp")
         onResult(Measurement(width, height, unionL, unionT, unionR, unionB, amp, samples))
     }
 

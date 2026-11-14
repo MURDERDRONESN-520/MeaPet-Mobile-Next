@@ -64,19 +64,33 @@ class OverlayTouchHandler(
     private var pinchStartW = 0
     private var pinchStartH = 0
 
+    /**
+     * 本次手势本视图有没有吃过 DOWN。
+     *
+     * 没吃过就绝不动窗：`dragStartRaw*` 还是上一轮（或初始 0）的值，
+     * `params.x = dragStartX + (rawX - dragStartRawX)` 会算出一个巨大的位移，
+     * 症状是「点一下空白，整扇窗甩到手指位置」——窗级分发不看应用是否消费，
+     * DOWN 返回 false 之后 MOVE/UP 照样进得来，所以这道闸必须在手势侧。
+     */
+    private var gestureActive = false
+
     fun handleTouch(event: MotionEvent) {
         val params = layoutParams() ?: return
         val wm = windowManager() ?: return
         val view = glSurfaceView() ?: return
 
+        if (event.actionMasked != MotionEvent.ACTION_DOWN && !gestureActive) return
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                gestureActive = true
                 // First finger down → prepare for drag or tap
                 dragStartX = params.x
                 dragStartY = params.y
                 dragStartRawX = event.rawX
                 dragStartRawY = event.rawY
             }
+
+            MotionEvent.ACTION_CANCEL -> gestureActive = false
 
             MotionEvent.ACTION_POINTER_DOWN -> {
                 // Second finger down → prepare for pinch
@@ -136,6 +150,7 @@ class OverlayTouchHandler(
 
             MotionEvent.ACTION_UP -> {
                 // 轻触判定：位移在 TAP_SLOP 内视为轻触，交由调用方处理（双击/三击）
+                gestureActive = false
                 pinchStartDist = 0f
                 val dx = event.rawX - dragStartRawX
                 val dy = event.rawY - dragStartRawY

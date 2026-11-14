@@ -81,6 +81,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private var renderer: Live2dOverlayRenderer? = null
     private var layoutParams: WindowManager.LayoutParams? = null
 
+    /** 缩窗后窗尺寸 / 缩窗前基准窗尺寸（两轴各一）；null = 当前窗就是基准窗。 */
+    private var trimRatioX: Float? = null
+    private var trimRatioY: Float? = null
+
     /** 主线程 Handler（延迟任务：开菜单确认等）。 */
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -407,6 +411,18 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         val minPx = (100 * density).toInt()
         val maxPx = (600 * density).toInt()
 
+        // 换形象（画布比例变）时 lp 里装的是「内容框窗」。先按缩窗比例恢复回基准窗，
+        // 再按新画布比例塑形——否则每次都拿已缩小的尺寸去推新尺寸，一路棘轮式缩水。
+        val rx = trimRatioX
+        val ry = trimRatioY
+        val restored = rx != null && ry != null && rx in 0.05f..1f && ry in 0.05f..1f
+        if (restored) {
+            lp.width = (lp.width / rx!!).toInt()
+            lp.height = (lp.height / ry!!).toInt()
+        }
+        trimRatioX = null
+        trimRatioY = null
+
         var h = lp.height.coerceIn(minPx, maxPx)
         var w = (h * aspect).toInt()
         when {
@@ -415,7 +431,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
         w = w.coerceIn(minPx, maxPx)
         h = h.coerceIn(minPx, maxPx)
-        if (w == lp.width && h == lp.height) {
+        // 恢复过基准就必须落一次 updateViewLayout：此时 lp 与「实际窗」已经不等，
+        // 拿相等判断早退会把窗永远留在已缩小的尺寸上（棘轮）。
+        if (w == lp.width && h == lp.height && !restored) {
             touchHandler.aspect = w.toFloat() / h
             return
         }
@@ -453,10 +471,15 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         val maxPx = (600 * density).toInt()
         val w = boxWidth.coerceIn(minPx, maxPx)
         val h = boxHeight.coerceIn(minPx, maxPx)
-        if (w == lp.width && h == lp.height) {
-            glSurfaceView.queueEvent { renderer?.setContentRect(units) }
+        // 量测只该减面积。建议值不小于当前窗（pad 被污染、全透明误判、已缩到极限）一律丢弃——
+        // 缩窗的目标就是削面积，反向建议按定义就是坏数据，落地只会把死区放大。
+        if (w >= lp.width && h >= lp.height) {
+            Log.d(TAG, "缩窗建议 ${w}x$h 不小于当前 ${lp.width}x${lp.height}，丢弃")
             return
         }
+        // 记下「内容框窗 / 缩窗前基准窗」，换形象时按它把窗恢复回基准再量（见 applyModelAspect）
+        trimRatioX = w.toFloat() / lp.width
+        trimRatioY = h.toFloat() / lp.height
 
         val centerScreenX = lp.x + contentCenterX
         val centerScreenY = lp.y + contentCenterY
