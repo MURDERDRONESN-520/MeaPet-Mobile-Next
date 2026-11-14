@@ -59,15 +59,18 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
     val context = LocalContext.current
     val appVersion = remember(context) { AppInfo.readVersion(context) }
     val linkStyle = MaterialTheme.typography.bodySmall
+    val state by viewModel.state.collectAsState()
     // 连点版本号 5 下解锁开发者选项（Android 惯例彩蛋形状）；解锁后计数无副作用
     var versionTaps by remember { mutableIntStateOf(0) }
 
     SectionTitle(stringResource(R.string.settings_section_app_info))
 
-    Text(stringResource(R.string.settings_about_app_title), style = MaterialTheme.typography.titleMedium)
+    // 项目名只认「MeaPet」和「梅尔桌宠」一对（人 2026-11-14 裁：一中一英，不随语言设置变），
+    // 所以不走 strings.xml——那会随 locale 挑文件。写死在代码里。
+    Text("MeaPet —— 梅尔桌宠", style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(2.dp))
     Text(
-        stringResource(R.string.settings_about_tagline),
+        stringResource(R.string.settings_about_tagline, state.petName),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

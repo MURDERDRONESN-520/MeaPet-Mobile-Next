@@ -58,8 +58,8 @@
 
     <!-- AboutSettings.kt -->
     <string name="settings_section_app_info">アプリ情報</string>
-    <string name="settings_about_app_title">MeaPet —— メルデスクトップペット</string>
-    <string name="settings_about_tagline">Live2D ベースの AI メル。まだとても未完成ですが、初版には 0.14B トークンを費やしました</string>
+
+    <string name="settings_about_tagline">Live2D ベースの AI %1$s。まだとても未完成ですが、初版には 0.14B トークンを費やしました</string>
     <string name="settings_about_toast_dev_enabled">開発者向けオプションを有効化しました</string>
     <string name="settings_about_link_model_source">Live2D モデル提供元</string>
     <string name="settings_about_link_repo">コードリポジトリ</string>
@@ -129,6 +129,8 @@
 
     <!-- ChatSettings.kt -->
     <string name="settings_prompt_reset_confirm">元に戻しますか？</string>
+    <string name="settings_pet_name_label">ペットの名前</string>
+    <string name="settings_pet_name_desc">バージョン情報ページのサブタイトルとチャット入力プレースホルダーに表示されるペットの名前。空欄で既定の「メル」に戻ります</string>
     <string name="settings_section_memory">メモリシステム</string>
     <string name="settings_memory_enable">メモリを有効化</string>
     <string name="settings_memory_enable_desc">会話から抽出した重要情報を保持します</string>
@@ -426,7 +428,7 @@
     <string name="common_overlay">フローティングウィンドウ</string>
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：チャット領域 -->
-    <string name="chat_input_placeholder">Mea にメッセージを送る...</string>
+    <string name="chat_input_placeholder">%1$s にメッセージを送る...</string>
     <string name="chat_injected_collapse">スクリーン注入 · 画面の内容（折りたたむ）</string>
     <string name="chat_injected_expand">スクリーン注入 · 画面の内容（タップで表示）</string>
     <string name="chat_summary_title">これまでのあらすじ</string>
@@ -455,7 +457,7 @@
 
     <!-- PrivacyPolicyContent.kt：プライバシーポリシー本文（バージョン/日付の定数はコード側に固定） -->
     <string name="privacy_section_overview">一、概要</string>
-    <string name="privacy_overview_body">本プライバシーポリシーは %1$s（以下「開発者」）が定め、適用されるものです。MeaPet（メルデスクトップペット）アプリに適用されます。本アプリは統計 SDK を一切含まず、利用データを収集しません。画面の内容を読み取る場合については第三節を参照してください。本ポリシーは、アプリでのデータの取り扱いとあなたの権利を説明するものです。</string>
+    <string name="privacy_overview_body">本プライバシーポリシーは %1$s（以下「開発者」）が定め、適用されるものです。MeaPet（梅尔桌宠）アプリに適用されます。本アプリは統計 SDK を一切含まず、利用データを収集しません。画面の内容を読み取る場合については第三節を参照してください。本ポリシーは、アプリでのデータの取り扱いとあなたの権利を説明するものです。</string>
     <string name="privacy_section_data_handling">二、データの取り扱い</string>
     <string name="privacy_data_bullet_1">本アプリは統計 SDK を含まず、利用データを収集・送信しません</string>
     <string name="privacy_data_bullet_2">チャット・メモリ・設定などのデータは本機にのみ保存され、アップロードされません</string>

@@ -59,8 +59,8 @@
 
     <!-- AboutSettings.kt -->
     <string name="settings_section_app_info">应用信息</string>
-    <string name="settings_about_app_title">MeaPet —— 梅尔桌宠</string>
-    <string name="settings_about_tagline">一只基于 Live2D 的 AI 梅尔 非常不完善 但是初版花了我 0.14B Tokens</string>
+
+    <string name="settings_about_tagline">一只基于 Live2D 的 AI %1$s 非常不完善 但是初版花了我 0.14B Tokens</string>
     <string name="settings_about_toast_dev_enabled">开发者选项已启用</string>
     <string name="settings_about_link_model_source">Live2D 模型来源</string>
     <string name="settings_about_link_repo">代码仓库</string>
@@ -130,6 +130,8 @@
 
     <!-- ChatSettings.kt -->
     <string name="settings_prompt_reset_confirm">确认恢复？</string>
+    <string name="settings_pet_name_label">桌宠名</string>
+    <string name="settings_pet_name_desc">关于页副标题与聊天输入占位里的桌宠名字；留空恢复默认「梅尔」</string>
     <string name="settings_section_memory">记忆系统</string>
     <string name="settings_memory_enable">启用记忆</string>
     <string name="settings_memory_enable_desc">保留对话中提取的重要信息</string>
@@ -427,7 +429,7 @@
     <string name="common_overlay">悬浮窗</string>
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：聊天区 -->
-    <string name="chat_input_placeholder">给 Mea 发个消息...</string>
+    <string name="chat_input_placeholder">给 %1$s 发个消息...</string>
     <string name="chat_injected_collapse">识屏注入 · 屏幕内容（收起）</string>
     <string name="chat_injected_expand">识屏注入 · 屏幕内容（点开查看）</string>
     <string name="chat_summary_title">前情摘要</string>

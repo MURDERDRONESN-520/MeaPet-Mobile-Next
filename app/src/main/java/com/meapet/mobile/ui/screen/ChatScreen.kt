@@ -625,6 +625,7 @@ private fun ChatPage(
                 onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
                 isLoading = state.isLoading,
                 onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
+                petName = petSettings.petName,
             )
         }
 

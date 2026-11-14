@@ -114,6 +114,8 @@ data class SettingsUiState(
     // ── 形象（立绘线）──
     /** 当前形象：空 = 内置；`live2d:<id>` = 导入的模型目录。 */
     val petForm: String = SettingsKeys.Defaults.PET_FORM,
+    /** 桌宠名（UI 文案专名，关于页/隐私政策占位取值）。 */
+    val petName: String = SettingsKeys.Defaults.PET_NAME,
     /** 导入时纹理单边上限；0 = 原画质（不降），默认 2048 是保守档。 */
     val petTextureMaxEdge: Int = SettingsKeys.Defaults.PET_TEXTURE_MAX_EDGE,
     /** 已导入的形象清单。 */
@@ -282,6 +284,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             wallpaperPath = settingsManager.getWallpaperPath(),
             wallpaperBlur = settingsManager.getWallpaperBlur(),
             petForm = settingsManager.getPetForm(),
+            petName = settingsManager.getPetName(),
             petTextureMaxEdge = settingsManager.getPetTextureMaxEdge(),
             petForms = petFormStore.installed(),
             petOffsetX = settingsManager.getPetOffsetX(),
@@ -366,6 +369,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.wallpaperPathFlow) { s, p -> s.copy(wallpaperPath = p) }
         subscribe(settingsManager.wallpaperBlurFlow) { s, v -> s.copy(wallpaperBlur = v) }
         subscribe(settingsManager.petFormFlow) { s, f -> s.copy(petForm = f) }
+        subscribe(settingsManager.petNameFlow) { s, n -> s.copy(petName = n) }
         subscribe(settingsManager.petTextureMaxEdgeFlow) { s, e -> s.copy(petTextureMaxEdge = e) }
         subscribe(settingsManager.widgetsFlow) { s, w -> s.copy(widgets = w) }
         subscribe(settingsManager.firstChatDateFlow) { s, t -> s.copy(firstChatDate = t) }
@@ -1203,6 +1207,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 云端识图模型名（同构两模型支）。 */
     fun updateScreenVisionModel(model: String) {
         viewModelScope.launch { settingsManager.setScreenVisionModel(model) }
+    }
+
+    /** 桌宠名（UI 文案专名）；失焦保存，空值由落盘侧清洗成回落。 */
+    fun savePetName(name: String) {
+        viewModelScope.launch {
+            if (name == settingsManager.getPetName()) return@launch
+            settingsManager.setPetName(name)
+        }
     }
 
     /** 周期自动触发开关（默认关；熄屏跳过且不发声、失败静默）。 */

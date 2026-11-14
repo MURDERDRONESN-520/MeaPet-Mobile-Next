@@ -90,6 +90,13 @@ object SettingsKeys {
     const val WALLPAPER_BLUR = "wallpaper_blur"
     /** 当前形象：空 = 内置；`live2d:<id>` = 用户导入的模型目录名。 */
     const val PET_FORM = "pet_form"
+
+    /**
+     * 桌宠名（UI 文案里的专名，人 2026-11-12 裁只做纯 UI 文案这一层）。
+     * 供关于页标题/副标题与隐私政策开头的「梅尔桌宠」占位取值；空 = 回落默认「梅尔」。
+     * 人设提示词（L4 人设文本）不读这格——那句用户本就能改系统提示词。
+     */
+    const val PET_NAME = "pet_name"
     /**
      * 助手头像（聊天列表那颗圆点）。**一格存两档**：空串 = 出厂 `M`；
      * 其它文本 = 用户自定义的那 1 个字素；`image:<绝对路径>` = 图片档。
@@ -328,6 +335,7 @@ object SettingsKeys {
         const val WALLPAPER_PATH = ""
         const val WALLPAPER_BLUR = 0.0
         const val PET_FORM = ""
+        const val PET_NAME = "梅尔"
         const val AVATAR = ""
         const val PET_TEXTURE_MAX_EDGE = 2048
         const val UPDATE_CHECK_URL = ""

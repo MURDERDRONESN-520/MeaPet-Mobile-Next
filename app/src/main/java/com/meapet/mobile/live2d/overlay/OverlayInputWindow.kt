@@ -25,6 +25,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import com.meapet.mobile.R
+import com.meapet.mobile.settings.SettingsKeys
 import kotlin.math.roundToInt
 
 /**
@@ -59,6 +60,8 @@ class OverlayInputWindow(
     context: Context,
     private val onSend: (String) -> Unit,
     private val onClose: () -> Unit,
+    /** 占位文案里的桌宠名；空 = 回落资源默认「梅尔」。构造期解析（窗口存活不切语言，同文案口径）。 */
+    petName: String = "",
 ) {
     companion object {
         private const val TAG = "OverlayInputWindow"
@@ -92,7 +95,12 @@ class OverlayInputWindow(
 
     private val ctx: Context = context
     // 构造期解析文案（i18n L3 批 B3b）：窗口存活期间切语言不即时刷新，重开才换。
-    private val placeholder = ctx.getString(R.string.chat_input_placeholder)
+    // 构造期解析文案（i18n L3 批 B3b）：窗口存活期间切语言不即时刷新，重开才换。
+    // 占位里的桌宠名随配置；构造方传空（异常路径）时回落默认「梅尔」，别留出「给  发个消息」。
+    private val placeholder = ctx.getString(
+        R.string.chat_input_placeholder,
+        petName.ifBlank { SettingsKeys.Defaults.PET_NAME }
+    )
     private val windowManager = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val density = ctx.resources.displayMetrics.density
     private val palette = OverlayPalette.resolve(ctx)

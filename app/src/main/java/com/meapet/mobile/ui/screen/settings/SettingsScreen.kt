@@ -273,7 +273,7 @@ internal fun SettingsScreen(
 
                     SettingsPage.CHAT -> {
                         TourHole(TourStep.CHAT_PROMPT) {
-                            SettingsCard { SystemPromptSection(settingsViewModel, local) }
+                            SettingsCard { SystemPromptSection(settingsViewModel, local, state) }
                         }
                         TourHole(TourStep.CHAT_MEMORY) {
                             SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }

@@ -54,9 +54,13 @@ fun ChatInputBar(
     modifier: Modifier = Modifier,
     /** 输入框在 root 坐标系里的位置（引导遮罩用）。 */
     onInputBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    /** 占位文案里的桌宠名；只影响默认占位（placeholder 非空时不用它）。 */
+    petName: String = "",
 ) {
     // 默认占位文案在组合期解析：默认参数处拿不到 stringResource（非组合期），收窄成 null 再就地解析。
-    val effectivePlaceholder = placeholder ?: stringResource(R.string.chat_input_placeholder)
+    // 占位里的桌宠名（人 2026-11-14 指认「给 Mea 发个消息」也是桌宠名）与关于页同源。
+    val effectivePlaceholder = placeholder
+        ?: stringResource(R.string.chat_input_placeholder, petName)
     Surface(
         modifier = modifier
             .fillMaxWidth()

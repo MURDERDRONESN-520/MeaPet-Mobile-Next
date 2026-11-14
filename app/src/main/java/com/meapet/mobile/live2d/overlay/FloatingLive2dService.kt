@@ -435,7 +435,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
             onEnableAccessibility = { enableAccessibilityFromOverlay() }
         )
-        inputWindow = OverlayInputWindow(this, onSend = ::sendFromOverlay, onClose = { inputWindow?.hide() })
+        inputWindow = OverlayInputWindow(
+            this,
+            onSend = ::sendFromOverlay,
+            onClose = { inputWindow?.hide() },
+            petName = (applicationContext as? MeaPetApplication)?.container?.settingsManager?.getPetName().orEmpty()
+        )
     }
 
     /** 切换锁定态（内存态）：锁定后人物不可拖动/缩放，轻触操作不变。 */

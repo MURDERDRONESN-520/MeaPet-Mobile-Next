@@ -102,6 +102,7 @@ class SettingsManager(
     private val KEY_WALLPAPER_PATH = stringPreferencesKey(SettingsKeys.WALLPAPER_PATH)
     private val KEY_WALLPAPER_BLUR = doublePreferencesKey(SettingsKeys.WALLPAPER_BLUR)
     private val KEY_PET_FORM = stringPreferencesKey(SettingsKeys.PET_FORM)
+    private val KEY_PET_NAME = stringPreferencesKey(SettingsKeys.PET_NAME)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
@@ -292,6 +293,11 @@ class SettingsManager(
     /** 当前形象流（空 = 内置；`live2d:<id>` = 导入目录）。 */
     val petFormFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_PET_FORM] ?: SettingsKeys.Defaults.PET_FORM
+    }
+
+    /** 桌宠名流（UI 文案专名；空 = 回落默认「梅尔」）。 */
+    val petNameFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_PET_NAME]?.takeIf { it.isNotBlank() } ?: SettingsKeys.Defaults.PET_NAME
     }
 
     val petTextureMaxEdgeFlow: Flow<Int> = dataStore.data.map { prefs ->
@@ -555,6 +561,16 @@ class SettingsManager(
 
     /** 当前形象：空 = 内置；`live2d:<id>` = 导入目录。 */
     fun getPetForm(): String = currentPrefs()[KEY_PET_FORM] ?: SettingsKeys.Defaults.PET_FORM
+
+    /** 桌宠名（UI 文案专名）；空 = 回落默认「梅尔」。 */
+    fun getPetName(): String =
+        currentPrefs()[KEY_PET_NAME]?.takeIf { it.isNotBlank() } ?: SettingsKeys.Defaults.PET_NAME
+
+    suspend fun setPetName(name: String) {
+        val trimmed = name.trim()
+        val value = if (trimmed.isBlank()) "" else trimmed
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_NAME] = value }
+    }
 
     /** 导入时纹理单边上限；读出来一律夹进合法值（0 = 原画质，否则 [512, 2048]，不信存储里的值）。 */
     fun getPetTextureMaxEdge(): Int = com.meapet.mobile.live2d.PetFormStore.clampMaxEdge(

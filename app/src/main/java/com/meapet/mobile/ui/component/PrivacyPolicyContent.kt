@@ -43,6 +43,7 @@ private fun PrivacyBackupSection(title: String) {
  *
  * 供设置页的隐私政策子页使用。本应用不包含任何统计 SDK：
  * 政策声明不采集使用数据，并说明数据导出与自动备份的边界。
+ * 开头的「MeaPet（梅尔桌宠）」是项目名（人 2026-11-14 裁：固定一对，不随桌宠名配置、不随语言变）。
  */
 @Composable
 fun PrivacyPolicyContent() {
