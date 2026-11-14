@@ -67,9 +67,10 @@ class Live2dOverlayRenderer(
     private var probe = OverlayCoverageProbe(onResult = ::applyMeasurement)
 
     /**
-     * 三指捏合期间画出窗口边框（GL 线程读，主线程经 queueEvent 写）。
+     * 捏合期间画出窗口边框（GL 线程读，主线程经 queueEvent 写）。
      *
      * 窗口本身全透明，不画边框就是在捏一个看不见的框——人提的原话。
+     * 两指与三指都显：两指捏的是立绘，那条边正好是「角色长过矩形就会被裁」的裁切线。
      */
     @Volatile
     private var showBounds = false
@@ -80,10 +81,14 @@ class Live2dOverlayRenderer(
     }
 
     /**
-     * 用「视口 + 清屏」当画笔描四条边：省掉一整套 shader，也不会与模型的混合状态纠缠。
+     * 用「裁剪框 + 清屏」描四条边。
+     *
+     * **必须开 GL_SCISSOR_TEST**：`glClear` 不受 `glViewport` 限制，只受裁剪框限制。
+     * 上一版只换了视口就 clear，四次各刷整张缓冲——结果不是边框而是把窗口涂满品红，
+     * 连模型一起洗掉（人报「不是边框，而是品红涂满窗口」）。
      *
      * 必须在 [OverlayCoverageProbe.step] 之后调用——探针读回的是 alpha，
-     * 边框要是先进了缓冲，量测会把 2dp 的描边当成立绘的一部分。
+     * 边框要是先进了缓冲，量测会把这几像素的描边当成立绘的一部分。
      */
     private fun drawWindowBounds(thicknessPx: Int) {
         val w = winWidth
@@ -91,14 +96,17 @@ class Live2dOverlayRenderer(
         if (w <= 0 || h <= 0) return
         val t = thicknessPx.coerceAtLeast(1).coerceAtMost(minOf(w, h) / 2)
         GLES20.glClearColor(1f, 0.42f, 0.84f, 1f)
-        GLES20.glViewport(0, 0, w, t)
+        GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
+        // GL 原点在左下；四条带：下、上、左、右
+        GLES20.glScissor(0, 0, w, t)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        GLES20.glViewport(0, h - t, w, t)
+        GLES20.glScissor(0, h - t, w, t)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        GLES20.glViewport(0, 0, t, h)
+        GLES20.glScissor(0, 0, t, h)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        GLES20.glViewport(w - t, 0, t, h)
+        GLES20.glScissor(w - t, 0, t, h)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
         GLES20.glViewport(0, 0, w, h)
     }
 

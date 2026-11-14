@@ -151,9 +151,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             glSurfaceView = { if (::glSurfaceView.isInitialized) glSurfaceView else null },
             onWindowChanged = { repositionOverlayAnchors() },
             onTap = { onOverlayTap() },
-            onArtPinchStart = { pinchStartArtHDp = effectiveArtHDp(); pinchStartWinHDp = effectiveWinHDp() },
+            onArtPinchStart = { beginArtPinch() },
             onArtPinchRatio = { r -> onArtPinch(r) },
-            onArtPinchEnd = { persistSpec() },
+            onArtPinchEnd = { endArtPinch() },
             onWinPinchStart = { beginWindowPinch() },
             onWinPinchEnd = { r -> endWindowPinch(r) }
         )
@@ -586,6 +586,18 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         val units = measuredUnits
         val pxPerUnit = artPxPerUnit()
         glSurfaceView.queueEvent { renderer?.setDrawTarget(units, pxPerUnit) }
+    }
+
+    /** 两指按下：记下起点并显出窗口边框（角色长过矩形时那就是裁切线）。 */
+    private fun beginArtPinch() {
+        pinchStartArtHDp = effectiveArtHDp()
+        setShowBounds(true)
+    }
+
+    /** 两指抬起：收边框并落盘。 */
+    private fun endArtPinch() {
+        setShowBounds(false)
+        persistSpec()
     }
 
     /**
