@@ -82,6 +82,8 @@ data class SettingsUiState(
     val ttsModelUrlConfigured: Boolean = false,
     // ── 界面外观 ──
     val chatBubbleAlpha: Double = SettingsKeys.Defaults.CHAT_BUBBLE_ALPHA,
+    /** 斜杠命令预览弹层的底色不透明度。 */
+    val slashPreviewAlpha: Double = SettingsKeys.Defaults.SLASH_PREVIEW_ALPHA,
     /**
      * 悬浮窗矩形：比例两边（只取商）、高 dp、立绘高 dp、启用自动。
      * 0 的 ratio/高 = 还没定过，等悬浮窗侧的内容框量测回填。
@@ -277,6 +279,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsModelState = ttsModelManager.state.value,
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
+            slashPreviewAlpha = settingsManager.getSlashPreviewAlpha(),
             overlayRatioW = settingsManager.getOverlayWinSpec().ratioW,
             overlayRatioH = settingsManager.getOverlayWinSpec().ratioH,
             overlayWinHDp = settingsManager.getOverlayWinSpec().winHDp,
@@ -358,6 +361,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 界面外观
         subscribe(settingsManager.avatarFlow) { s, v -> s.copy(avatar = v) }
         subscribe(settingsManager.chatBubbleAlphaFlow) { s, v -> s.copy(chatBubbleAlpha = v) }
+        subscribe(settingsManager.slashPreviewAlphaFlow) { s, v -> s.copy(slashPreviewAlpha = v) }
         subscribe(settingsManager.overlayWinSpecFlow) { s, v ->
             s.copy(
                 overlayRatioW = v.ratioW,
@@ -1174,6 +1178,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 更新背景壁纸模糊强度（0~1，0 = 不模糊）。 */
     fun updateWallpaperBlur(blur: Double) {
         viewModelScope.launch { settingsManager.setWallpaperBlur(blur) }
+    }
+
+    /** 斜杠预览弹层底色不透明度（0.6~1.0）。 */
+    fun updateSlashPreviewAlpha(alpha: Double) {
+        viewModelScope.launch { settingsManager.setSlashPreviewAlpha(alpha) }
     }
 
     /**

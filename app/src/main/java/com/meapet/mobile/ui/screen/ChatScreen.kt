@@ -617,6 +617,7 @@ private fun ChatPage(
                 SlashPreviewPopup(
                     input = state.inputText,
                     onPick = { name -> chatViewModel.onEvent(ChatEvent.UpdateInput("$name ")) },
+                    backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
                 )
             }
             ChatInputBar(

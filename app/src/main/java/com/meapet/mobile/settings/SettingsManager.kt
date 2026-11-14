@@ -89,6 +89,7 @@ class SettingsManager(
     private val KEY_TTS_OVERLAY_ENABLED = booleanPreferencesKey(SettingsKeys.TTS_OVERLAY_ENABLED)
     private val KEY_TTS_LENGTH_SCALE = doublePreferencesKey(SettingsKeys.TTS_LENGTH_SCALE)
     private val KEY_CHAT_BUBBLE_ALPHA = doublePreferencesKey(SettingsKeys.CHAT_BUBBLE_ALPHA)
+    private val KEY_SLASH_PREVIEW_ALPHA = doublePreferencesKey(SettingsKeys.SLASH_PREVIEW_ALPHA)
     private val KEY_ENABLE_AUTO_UPDATE_CHECK = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_UPDATE_CHECK)
     private val KEY_ENABLE_CLICK_POETRY = booleanPreferencesKey(SettingsKeys.ENABLE_CLICK_POETRY)
     private val KEY_CLICK_POETRY_PRIVACY_ACKED = booleanPreferencesKey(SettingsKeys.CLICK_POETRY_PRIVACY_ACKED)
@@ -238,6 +239,11 @@ class SettingsManager(
     /** 主页聊天气泡透明度流（0.2~1.0，1.0 不透明）。 */
     val chatBubbleAlphaFlow: Flow<Double> = dataStore.data.map { prefs ->
         prefs[KEY_CHAT_BUBBLE_ALPHA] ?: SettingsKeys.Defaults.CHAT_BUBBLE_ALPHA
+    }
+
+    /** 斜杠预览弹层底色不透明度流（读出来夹进 [0.6,1.0]，太透就读不清了）。 */
+    val slashPreviewAlphaFlow: Flow<Double> = dataStore.data.map { prefs ->
+        clampSlashPreviewAlpha(prefs[KEY_SLASH_PREVIEW_ALPHA] ?: SettingsKeys.Defaults.SLASH_PREVIEW_ALPHA)
     }
 
     /** 启动自动检查更新开关流（默认开启）。 */
@@ -882,6 +888,18 @@ class SettingsManager(
 
     suspend fun setTtsLengthScale(scale: Double) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TTS_LENGTH_SCALE] = scale }
+    }
+
+    /** 下限 0.6：再低就变成「隔着毛玻璃读命令」，装机已经证明 0.96 都不干净。 */
+    fun clampSlashPreviewAlpha(v: Double): Double =
+        if (v.isNaN()) SettingsKeys.Defaults.SLASH_PREVIEW_ALPHA else v.coerceIn(0.6, 1.0)
+
+    fun getSlashPreviewAlpha(): Double = clampSlashPreviewAlpha(
+        currentPrefs()[KEY_SLASH_PREVIEW_ALPHA] ?: SettingsKeys.Defaults.SLASH_PREVIEW_ALPHA
+    )
+
+    suspend fun setSlashPreviewAlpha(alpha: Double) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SLASH_PREVIEW_ALPHA] = clampSlashPreviewAlpha(alpha) }
     }
 
     suspend fun setChatBubbleAlpha(alpha: Double) {

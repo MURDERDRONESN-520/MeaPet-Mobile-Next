@@ -39,12 +39,14 @@ private const val PREVIEW_MAX_VISIBLE = 5
  * - 两列：左列命令名、右列灰字 `argumentHint — description`；
  * - 点按一条 → 回填 `/name` 到输入框（后随一个空格，进下一步参数输入）。
  *
- * 弹层出现在输入栏正上方，高度封顶 5 条，不至于把输入框顶出屏。
+ * 弹层出现在输入栏正上方，高度封顶 5 条、超出可滚到全部条目，不至于把输入框顶出屏。
  */
 @Composable
 fun SlashPreviewPopup(
     input: String,
     onPick: (String) -> Unit,
+    /** 弹层底色不透明度（外观页那条滑杆）。装机实测 0.96 会透出底下聊天文字，默认给到 1.0。 */
+    backgroundAlpha: Float = 1f,
     modifier: Modifier = Modifier
 ) {
     val candidates = SlashCommand.previewEntries(input)
@@ -60,12 +62,16 @@ fun SlashPreviewPopup(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha))
+                // 封顶必须排在 verticalScroll **之前**：写在内侧时视口没被限住，
+                // 滚动条根本不会生效（装机实测「7 条只见 5 条且滚不动」的第二个根因）。
+                .heightIn(max = (PREVIEW_MAX_VISIBLE * 40).dp)
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 4.dp)
-                .heightIn(max = (PREVIEW_MAX_VISIBLE * 40).dp)
         ) {
-            candidates.take(PREVIEW_MAX_VISIBLE).forEach { entry ->
+            // 全部条目都要进 compose：原先 take(5) 让第 6、7 条压根不存在，
+            // 「超出可滚动」就成了空话——滚到头也没东西。
+            candidates.forEach { entry ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -82,6 +82,10 @@ internal const val SUMMARY_INTERVAL_STEPS = 26
 internal val CHAT_BUBBLE_ALPHA_RANGE = 0.2f..1.0f
 internal const val CHAT_BUBBLE_ALPHA_STEPS = 15
 
+/** 斜杠预览弹层不透明度滑杆：0.6~1.0，steps=19 → 每段 0.02。 */
+internal val SLASH_PREVIEW_ALPHA_RANGE = 0.6f..1.0f
+internal const val SLASH_PREVIEW_ALPHA_STEPS = 19
+
 /** 背景壁纸模糊滑杆：0~1，0 = 不模糊；steps=19 → 均分 20 段，每段恰 0.05。 */
 internal val WALLPAPER_BLUR_RANGE = 0f..1f
 internal const val WALLPAPER_BLUR_STEPS = 19

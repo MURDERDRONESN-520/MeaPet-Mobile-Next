@@ -42,6 +42,11 @@ object SettingsKeys {
     // ── 界面外观 ─────────────────────────────────────
     /** 主页聊天气泡透明度：0.2~1.0，1.0 为不透明。 */
     const val CHAT_BUBBLE_ALPHA = "chat_bubble_alpha"
+    /**
+     * 斜杠命令预览弹层的底色不透明度。装机实测 0.96 会让底下聊天文字透成残影压在读表上，
+     * 默认给 1.0；要更透由人在外观页自己滑。
+     */
+    const val SLASH_PREVIEW_ALPHA = "slash_preview_alpha"
 
     // ── 更新 ────────────────────────────────────────
     /** 启动时自动检查更新（默认开启；关闭后仅在关于页手动检测）。 */
@@ -322,6 +327,7 @@ object SettingsKeys {
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0
+        const val SLASH_PREVIEW_ALPHA = 1.0
 
         // 更新
         const val ENABLE_AUTO_UPDATE_CHECK = true

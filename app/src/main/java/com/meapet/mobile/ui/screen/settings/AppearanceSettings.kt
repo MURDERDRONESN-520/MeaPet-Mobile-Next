@@ -339,6 +339,33 @@ internal fun AppearanceSection(
         colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
     )
 
+    Spacer(Modifier.height(8.dp))
+
+    // ── 斜杠命令预览弹层 ──
+    // 装机实测：0.96 的底色会让底下那屏聊天文字透成残影压在读表上，所以给一条独立滑杆，
+    // 默认 1.0（干净）；想透一点由自己往下滑，下限 0.6 再低就读不清命令了。
+    val slashAlpha = state.slashPreviewAlpha.toFloat().coerceIn(0.6f, 1.0f)
+    var localSlashAlpha by remember { mutableStateOf(slashAlpha) }
+    LaunchedEffect(state.slashPreviewAlpha) {
+        if (localSlashAlpha != state.slashPreviewAlpha.toFloat()) {
+            localSlashAlpha = state.slashPreviewAlpha.toFloat()
+        }
+    }
+    Text(
+        text = stringResource(R.string.settings_slash_alpha_fmt, (localSlashAlpha * 100).toInt()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Slider(
+        value = localSlashAlpha,
+        onValueChange = { localSlashAlpha = it },
+        onValueChangeFinished = { viewModel.updateSlashPreviewAlpha(localSlashAlpha.toDouble()) },
+        valueRange = SLASH_PREVIEW_ALPHA_RANGE,
+        steps = SLASH_PREVIEW_ALPHA_STEPS,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+    )
+
     Spacer(Modifier.height(12.dp))
 
     // ── 悬浮窗矩形 ──

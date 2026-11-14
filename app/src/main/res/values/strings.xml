@@ -109,6 +109,7 @@
     <string name="settings_reset_default">恢复默认</string>
     <string name="settings_wallpaper_blur_fmt">背景模糊: %1$d%%</string>
     <string name="settings_bubble_alpha_fmt">聊天气泡透明度: %1$d%%</string>
+    <string name="settings_slash_alpha_fmt">命令预览不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">启用自动</string>
     <string name="settings_overlay_auto_desc">比例跟随量测到的立绘外接框；关掉才用下面手填的比例。取消勾选不清除已存的数。</string>
     <string name="settings_overlay_ratio_title">窗口长宽比</string>

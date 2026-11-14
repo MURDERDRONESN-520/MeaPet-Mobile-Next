@@ -108,6 +108,7 @@
     <string name="settings_reset_default">Restore default</string>
     <string name="settings_wallpaper_blur_fmt">Background blur: %1$d%%</string>
     <string name="settings_bubble_alpha_fmt">Chat bubble opacity: %1$d%%</string>
+    <string name="settings_slash_alpha_fmt">Command preview opacity: %1$d%%</string>
         <string name="settings_overlay_auto">Use automatic ratio</string>
     <string name="settings_overlay_auto_desc">Follows the measured artwork bounding box; turn off to use the ratio below. Turning it off keeps your saved numbers.</string>
     <string name="settings_overlay_ratio_title">Window aspect ratio</string>
