@@ -63,6 +63,10 @@ class MainActivity : ComponentActivity() {
     /** 开发者选项「显示触摸 T 字」的覆盖层，与 glSurfaceView 同坐标空间。 */
     private lateinit var tapZoneOverlay: com.meapet.mobile.live2d.TapZoneOverlayView
     private lateinit var container: AppContainer
+
+    /** onCreate 同步读出的壁纸真值，作 Compose collectAsState 的 initial（见 onCreate 预置段注释）。 */
+    @Volatile private var initialWallpaperPath: String = ""
+    @Volatile private var initialWallpaperBlur: Double = 0.0
     private var insetsController: WindowInsetsControllerCompat? = null
 
     /** 等待悬浮窗 Service 完全停止后再恢复本 Activity GL 渲染的订阅任务。 */
@@ -115,11 +119,16 @@ class MainActivity : ComponentActivity() {
         }
 
         // 首帧即预置背景壁纸路径与模糊强度（从 DataStore 读），避免旋转/重建后先闪纯色再上壁纸；
-        // 后续由 Compose 内 wallpaperPathFlow / wallpaperBlurFlow 响应式接管（见 setContent）
+        // 后续由 Compose 内 wallpaperPathFlow / wallpaperBlurFlow 响应式接管（见 setContent）。
+        // 读出的真值同时存进成员变量：Compose collectAsState 的 initial 必须用它——
+        // 曾用 initial=""（空串）让首帧把 wallpaperPath 经 ifBlank{null} 篡改回 null、
+        // 存储回放再写回真值，每次冷启触发第二次 GL 线程同步解码（wallpaper-initial-clobber）。
         try {
             val d = Live2dDelegate.getInstance()
-            d.wallpaperPath = container.settingsManager.getWallpaperPath().ifBlank { null }
-            d.wallpaperBlur = container.settingsManager.getWallpaperBlur().toFloat()
+            initialWallpaperPath = container.settingsManager.getWallpaperPath()
+            initialWallpaperBlur = container.settingsManager.getWallpaperBlur()
+            d.wallpaperPath = initialWallpaperPath.ifBlank { null }
+            d.wallpaperBlur = initialWallpaperBlur.toFloat()
         } catch (_: Exception) {}
 
         // 主界面单击取诗：与悬浮窗同一道门控（开关 + 概率），命中即异步取诗走 tap 消息通路
@@ -167,9 +176,9 @@ class MainActivity : ComponentActivity() {
 
                 // 背景壁纸：设置变化实时同步到 GL（GL 线程每帧读，下帧即生效）
                 val wallpaperPath by container.settingsManager.wallpaperPathFlow
-                    .collectAsState(initial = "")
+                    .collectAsState(initial = initialWallpaperPath)
                 val wallpaperBlur by container.settingsManager.wallpaperBlurFlow
-                    .collectAsState(initial = 0.0)
+                    .collectAsState(initial = initialWallpaperBlur)
                 LaunchedEffect(wallpaperPath) {
                     Live2dDelegate.getInstance().wallpaperPath = wallpaperPath.ifBlank { null }
                 }
