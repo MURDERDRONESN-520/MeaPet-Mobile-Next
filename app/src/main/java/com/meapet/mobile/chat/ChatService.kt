@@ -347,10 +347,17 @@ class ChatService(
      *
      * 撤回即"当没说过"——历史、显示、下一轮的上下文三处一起没有，不留半截。
      */
-    fun recall(ids: Set<String>): Int = conversationManager.removeByIds(ids)
+    /**
+     * 删除（多选删除＝人裁的"清除历史"唯一入口）。
+     * 归属判定与跨片落盘都在 [ConversationManager.removeEverywhere]，这里只是转发——
+     * 让调用方猜某条 id 住在活动段还是归档片，迟早会猜出"按钮点了没反应"。
+     */
+    suspend fun recall(ids: Set<String>): Int = conversationManager.removeEverywhere(ids)
 
     /** 就地改写一条消息的正文（修改重发用）。 */
-    fun replaceContent(id: String, content: String): Boolean = conversationManager.replaceContent(id, content)
+    /** 改正文：活动段走内存列表，归档段落到片里改写（人已裁归档行支持修改）。 */
+    suspend fun replaceContent(id: String, content: String): Boolean =
+        conversationManager.replaceContentEverywhere(id, content)
 
     /** 移除某条消息之后的全部内容（修改重发的前半段）。 */
     fun removeAfter(id: String): Int = conversationManager.removeAfter(id)
@@ -531,6 +538,16 @@ class ChatService(
      * 而这一格的全部价值就是"数说得准"。
      */
     fun getContextHistory(): List<ChatMessage> = conversationManager.contextWindow()
+
+    /**
+     * 归档片月份（从新到旧）与单片内容。**归档只供人翻**——
+     * 它们回到模型视野的唯一途径是日记与笔记，而且都不是直接回流：
+     * 日记把那段事件**总结成新的条目**再经检索命中注入，笔记是人**自己写下的那条**。
+     * 把归档原文重新塞回上下文这条路不存在，也不该存在。
+     */
+    fun archivedMonths(): List<java.time.YearMonth> = conversationManager.archivedMonths()
+
+    suspend fun loadShard(month: java.time.YearMonth): List<ChatMessage> = conversationManager.loadShard(month)
 
     /** 清除历史。 */
     fun clearHistory() {

@@ -35,7 +35,17 @@ data class ChatUiState(
     val memoryDialog: MemoryDialogUi? = null,
     val exportRequest: Int = 0,
     val activeGame: GameType? = null,
-    val gameTick: Int = 0
+    val gameTick: Int = 0,
+    /**
+     * 从归档片翻出来的更早消息，排在当前可见段**之前**。
+     *
+     * 它们是只读的历史：不进上下文、不参与预算、也不被 `/compact` 收拢。
+     * 归档只该因为"人往上翻"而重新出现在屏幕上，不该因为别的原因回到模型的视野里——
+     * 所以它单独一格，不并进 [messages]。
+     */
+    val olderMessages: List<ChatMessage> = emptyList(),
+    /** 还有更早的片可翻。为 false 时列表顶部不再挂"上滑加载"的钩子。 */
+    val hasMoreHistory: Boolean = false,
 )
 
 /** UI 层展示的更新提示。 */

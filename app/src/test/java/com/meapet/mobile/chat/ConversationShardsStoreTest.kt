@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -117,4 +118,60 @@ class ConversationShardsStoreTest {
         assertEquals(listOf("a"), octShard.messages.map { it.id })
         assertEquals(listOf("c"), storeIn(dir).loadEnvelope().messages.map { it.id })
     }
+    /**
+     * 归档行支持修改与多选删除（人裁），所以删除必须能同时落到活动段与归档片。
+     * 这条同时钉住那个顺序坑：活动段先删完再判归属，就会把"刚被删的"误认成"在片里的"，
+     * 结果是活动段漏删、归档段被当成活动段处理。
+     */
+    @Test
+    fun deleteReachesBothActiveAndShard() = runTest {
+        val dir = tmp.newFolder()
+        val seed = listOf(msg("o1", oct, 4), msg("o2", oct, 9), msg("n1", nov, 5), msg("n2", nov, 11))
+        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+            .persist(ConversationEnvelope(contextStart = 2, messages = seed))
+        val manager = ConversationManager(contextBudget = 50, store = storeIn(dir))
+        manager.restore(storeIn(dir).loadEnvelope())
+
+        assertEquals(listOf("n1", "n2"), manager.getMessages().map { it.id }, "启动滚动已把十月那段归档")
+        assertEquals(1, manager.archivedMonths().size)
+
+        val removed = manager.removeEverywhere(setOf("o1", "n1"))
+
+        assertEquals(2, removed, "一段在片里、一段在活动，两边都要数进来")
+        assertEquals(listOf("n2"), manager.getMessages().map { it.id })
+        val shard = assertNotNull(storeIn(dir).loadArchived(oct))
+        assertEquals(listOf("o2"), shard.messages.map { it.id })
+    }
+
+    /** 片被删空就该从索引里消失——留着空片等于凭空多出一个"那个月存在过"的假象。 */
+    @Test
+    fun emptiedShardLeavesTheIndex() = runTest {
+        val dir = tmp.newFolder()
+        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+            .persist(ConversationEnvelope(contextStart = 1, messages = listOf(msg("o1", oct, 4), msg("n1", nov, 5))))
+        val manager = ConversationManager(contextBudget = 50, store = storeIn(dir))
+        manager.restore(storeIn(dir).loadEnvelope())
+
+        assertEquals(1, manager.removeEverywhere(setOf("o1")), "只删得掉片里那条")
+        assertEquals(emptyList<java.time.YearMonth>(), manager.archivedMonths(), "空片要删掉文件")
+    }
+
+    /** 改归档段的一条：改到片里，且"未送达"标记一并清掉——改完就是改后的那句。 */
+    @Test
+    fun editReachesTheShardAndClearsFailed() = runTest {
+        val dir = tmp.newFolder()
+        val failedOld = ChatMessage(role = ChatRole.user, content = "十月没说出去的那句", id = "o1",
+            timestamp = at(oct, 4), failed = true)
+        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+            .persist(ConversationEnvelope(contextStart = 1, messages = listOf(failedOld, msg("n1", nov, 5))))
+        val manager = ConversationManager(contextBudget = 50, store = storeIn(dir))
+        manager.restore(storeIn(dir).loadEnvelope())
+
+        assertTrue(manager.replaceContentEverywhere("o1", "改后的那句"))
+
+        val shard = assertNotNull(storeIn(dir).loadArchived(oct))
+        assertEquals("改后的那句", shard.messages.single().content)
+        assertFalse(shard.messages.single().failed, "改完不该还挂着未送达")
+    }
+
 }

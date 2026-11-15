@@ -84,12 +84,14 @@ fun ChatBubble(
     modifier: Modifier = Modifier,
     alpha: Float = 1f,
     onRetry: () -> Unit = {},
+    /** 归档段只读式呈现：失败那句的"重试"会把一个月前的话重新发出去，那不该是个按钮。 */
+    archived: Boolean = false,
     onLongPress: (Offset) -> Unit = { },
     avatar: AvatarSpec = AvatarSpec.Default,
 ) {
     when (message.role) {
         // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
-        ChatRole.user -> if (message.injected) InjectedNotice(message, modifier) else UserBubble(message, modifier, alpha, onRetry)
+        ChatRole.user -> if (message.injected) InjectedNotice(message, modifier) else UserBubble(message, modifier, alpha, onRetry, archived)
         // 前情摘要虽然挂在 assistant 角色上（否则不会被发回模型），但它不是模型说的话：
         // 走自己的居中圆角气泡，不占 LLM 那一侧、也不挂那颗"M"头像（用户 2026-11-05 第 8 格）
         ChatRole.assistant -> if (message.summary) SummaryBubble(message, modifier, alpha)
@@ -104,6 +106,7 @@ private fun UserBubble(
     modifier: Modifier,
     alpha: Float,
     onRetry: () -> Unit,
+    archived: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -133,7 +136,9 @@ private fun UserBubble(
 
         // 发送失败：话留着、标出来、就地可重试。旧实现是失败即回滚，用户那句话在
         // 重启后凭空消失（2026-11-05 报的最严重那一格），这里就是它的替代品。
-        if (message.failed) {
+        // 归档段例外：标还是标，但"重试"会把一个月前没发出去的那句重新发一遍，
+        // 那不是重试，是替用户突然开口。
+        if (message.failed && !archived) {
             Row(
                 modifier = Modifier.padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically

@@ -66,6 +66,12 @@ fun MessageRow(
     onEdit: (ChatMessage) -> Unit,
     onEnterSelecting: () -> Unit,
     avatar: AvatarSpec = AvatarSpec.Default,
+    /**
+     * 这条来自归档片。人已裁归档段**只支持修改与多选删除**，所以这里关掉其余入口：
+     * 重生成/重试会把陈年句子重新发给模型，撤回会连带撤掉一条并不存在的"下一句"。
+     * 修改与多选删除照常——它们已经能落到片上（`ChatService.recall` / `replaceContent`）。
+     */
+    archived: Boolean = false,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var copyOpen by remember { mutableStateOf(false) }
@@ -121,6 +127,7 @@ fun MessageRow(
                     message = message,
                     alpha = bubbleAlpha,
                     onRetry = onRetry,
+                    archived = archived,
                     avatar = avatar,
                     // 助手正文是 View：它给的是窗口坐标，先换成根坐标再减去行的位置
                     onLongPress = { windowPos ->
@@ -136,7 +143,7 @@ fun MessageRow(
 
                 // 这两个键是对"刚得到的这句回复"做的：最后一条还是提问时没有对象，
                 // 摘要与流式中的那半句也不该被重新生成（用户 2026-11-05 第 3 格）
-                if (isLast && !selecting && message.isAssistant && !message.summary &&
+                if (isLast && !selecting && !archived && message.isAssistant && !message.summary &&
                     !message.isStreaming
                 ) {
                     MessageQuickActions(
@@ -155,6 +162,7 @@ fun MessageRow(
             onCopy = { copyOpen = true },
             onEdit = { onEdit(message) },
             onRecall = onRecall,
+            showRecall = !archived,
             onMultiSelect = {
                 onEnterSelecting()
                 onToggleCheck()

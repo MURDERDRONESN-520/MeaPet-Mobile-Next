@@ -82,6 +82,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (existingMessages.isNotEmpty()) {
             _state.update { it.copy(messages = existingMessages) }
         }
+        val shardsAtStart = chatService.archivedMonths()
+        if (shardsAtStart.isNotEmpty()) {
+            _state.update { it.copy(hasMoreHistory = true) }
+        }
 
         // 等启动预热（磁盘加载会话历史/记忆）完成后刷新消息列表：
         // ViewModel 往往先于异步加载完成而创建，此时 getHistory() 还是空的
@@ -260,6 +264,45 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      *
      * 仅聊天页启用（设置页/隐私页禁止触摸穿透触发语音），由 ChatScreen 页面切换时调用。
      */
+    /**
+     * 待翻的归档片队列。空 = 还没初始化或已翻到头。
+     *
+     * 翻页进度记在 VM 而不是 store/manager 里，是因为它属于"这个人这次翻到哪了"，
+     * 不属于数据本身——换台设备重进，从头翻才是对的。
+     */
+    private var pendingShards: List<java.time.YearMonth> = emptyList()
+    private var loadingOlder = false
+
+    /** 上滑翻更早的归档历史。翻到头就把 [ChatUiState.hasMoreHistory] 落下来，别再挂钩子。 */
+    fun loadOlderHistory() {
+        if (loadingOlder) return
+        viewModelScope.launch {
+            loadingOlder = true
+            try {
+                if (pendingShards.isEmpty()) {
+                    pendingShards = chatService.archivedMonths().sortedDescending()
+                }
+                val month = pendingShards.firstOrNull()
+                if (month == null) {
+                    _state.update { it.copy(hasMoreHistory = false) }
+                    return@launch
+                }
+                pendingShards = pendingShards.drop(1)
+                val older = chatService.loadShard(month)
+                _state.update { cur ->
+                    cur.copy(
+                        // 去重是必需的：一条消息在归档前若被 /compact 留在活动片里，
+                        // 两片就都有它，列表会撞重复 key 直接崩
+                        olderMessages = (older + cur.olderMessages).distinctBy { it.id },
+                        hasMoreHistory = pendingShards.isNotEmpty(),
+                    )
+                }
+            } finally {
+                loadingOlder = false
+            }
+        }
+    }
+
     fun updateZoneTouchEnabled(enabled: Boolean) {
         Live2dDelegate.getInstance().zoneTouchEnabled = enabled
     }
@@ -346,9 +389,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         val idx = _state.value.messages.indexOfFirst { it.id == target.id }
         val ids = _state.value.messages.drop(idx).map { it.id }
-        chatService.recall(ids.toSet())
-        _state.update { current ->
-            current.copy(messages = current.messages.filterNot { it.id in ids })
+        // 删除现在可能要落到归档片上（那是挂锁的 suspend 路径），所以整段进协程；
+        // 状态更新跟着调用走，不能留在外面——留外面会在落盘前就把气泡撤掉，
+        // 失败时界面与盘上不一致
+        viewModelScope.launch {
+            chatService.recall(ids.toSet())
+            _state.update { current ->
+                current.copy(messages = current.messages.filterNot { it.id in ids })
+            }
         }
     }
 
@@ -608,8 +656,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-        chatService.recall(dropIds)
-        _state.update { it.copy(messages = it.messages.filterNot { m -> m.id in dropIds }) }
+        viewModelScope.launch {
+            chatService.recall(dropIds)
+            _state.update { it.copy(messages = it.messages.filterNot { m -> m.id in dropIds }) }
+        }
     }
 
     /**
@@ -654,16 +704,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun editMessage(id: String, content: String) {
         if (content.isBlank()) return
         val target = _state.value.messages.firstOrNull { it.id == id } ?: return
-        if (!chatService.replaceContent(id, content)) return
-        _state.update { current ->
-            current.copy(
-                messages = current.messages.map {
-                    if (it.id == id) it.copy(content = content, failed = false) else it
-                },
-                // 改的是最新一条助手回复时，界面不该还挂着"正在思考"
-                notice = if (target.isUser) text(R.string.chat_edit_done_question)
-                else text(R.string.chat_edit_done_reply)
-            )
+        viewModelScope.launch {
+            if (!chatService.replaceContent(id, content)) return@launch
+            _state.update { current ->
+                current.copy(
+                    messages = current.messages.map {
+                        if (it.id == id) it.copy(content = content, failed = false) else it
+                    },
+                    // 改的是最新一条助手回复时，界面不该还挂着"正在思考"
+                    notice = if (target.isUser) text(R.string.chat_edit_done_question)
+                    else text(R.string.chat_edit_done_reply)
+                )
+            }
         }
     }
 

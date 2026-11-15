@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -132,6 +133,44 @@ class ChatViewModelTest {
         vm.advance()
 
         assertEquals(listOf(msg), vm.state.value.messages)
+    }
+
+    /**
+     * 上滑翻更早的归档历史。
+     *
+     * 钉三件事：月份**从新到旧**取、翻到头要把 hasMoreHistory 落下来（否则列表顶部
+     * 一直挂着触发钩子连环空跑）、以及归档原文只进屏幕——
+     * 它回到模型视野的唯一途径是日记与笔记，而且都不是直接回流。
+     */
+    @Test
+    fun `上滑翻页按月份从新到旧取归档片且翻到头就停`() = runTest(dispatcher.scheduler) {
+        val current = ChatMessage(role = ChatRole.user, content = "本月")
+        whenever(chatService.getHistory()).thenReturn(listOf(current))
+        whenever(chatService.archivedMonths()).thenReturn(
+            listOf(java.time.YearMonth.of(2026, 9), java.time.YearMonth.of(2026, 11), java.time.YearMonth.of(2026, 10))
+        )
+        wheneverBlocking { chatService.loadShard(java.time.YearMonth.of(2026, 11)) }
+            .thenReturn(listOf(ChatMessage(role = ChatRole.user, content = "十一月")))
+        wheneverBlocking { chatService.loadShard(java.time.YearMonth.of(2026, 10)) }.thenReturn(emptyList())
+        wheneverBlocking { chatService.loadShard(java.time.YearMonth.of(2026, 9)) }
+            .thenReturn(listOf(ChatMessage(role = ChatRole.user, content = "九月")))
+
+        val vm = ChatViewModel(application)
+        vm.advance()
+        assertTrue("有归档片就该挂着翻页", vm.state.value.hasMoreHistory)
+
+        vm.loadOlderHistory(); vm.advance()
+        assertEquals(listOf("十一月"), vm.state.value.olderMessages.map { it.content })
+        assertTrue(vm.state.value.hasMoreHistory)
+
+        vm.loadOlderHistory(); vm.advance()   // 十月是空片
+        assertEquals(listOf("十一月"), vm.state.value.olderMessages.map { it.content })
+        vm.loadOlderHistory(); vm.advance()   // 九月
+        assertEquals("拼出来必须是时间正序，倒着翻也不该把列表排乱",
+            listOf("九月", "十一月"), vm.state.value.olderMessages.map { it.content })
+        assertFalse("翻到头就该停", vm.state.value.hasMoreHistory)
+
+        assertEquals("归档只进 olderMessages，不混进当前会话段", listOf(current), vm.state.value.messages)
     }
 
     /**

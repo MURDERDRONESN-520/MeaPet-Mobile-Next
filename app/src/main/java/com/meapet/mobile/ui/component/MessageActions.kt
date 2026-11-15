@@ -64,6 +64,9 @@ fun MessageActionMenu(
     onEdit: () -> Unit,
     onRecall: () -> Unit,
     onMultiSelect: () -> Unit,
+    /** 归档段不给"撤回"：撤回的语义是撤掉刚说出去的话并连带它的回复，对已经归档的历史不成立。
+     *  人已裁归档段只支持修改与多选删除。 */
+    showRecall: Boolean = true,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -80,10 +83,12 @@ fun MessageActionMenu(
                 onClick = { onDismiss(); onEdit() }
             )
         }
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.common_recall)) },
-            onClick = { onDismiss(); onRecall() }
-        )
+        if (showRecall) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.common_recall)) },
+                onClick = { onDismiss(); onRecall() }
+            )
+        }
         DropdownMenuItem(
             text = { Text(stringResource(R.string.common_multi_select)) },
             onClick = { onDismiss(); onMultiSelect() }

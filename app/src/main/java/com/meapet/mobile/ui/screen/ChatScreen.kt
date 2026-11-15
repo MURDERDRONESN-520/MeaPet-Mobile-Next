@@ -583,6 +583,7 @@ private fun ChatPage(
                         recalling = false
                         pickedIds.clear()
                     },
+                    onLoadOlder = { chatViewModel.loadOlderHistory() },
                 )
             }
         }
@@ -884,11 +885,15 @@ private fun MessageList(
     onTogglePick: (String) -> Unit,
     onEnterSelecting: () -> Unit,
     onExitSelecting: () -> Unit,
+    onLoadOlder: () -> Unit,
 ) {
     // 兜底去重：消息列表出现重复 id 一定是上游 bug，但 LazyColumn 撞到重复 key 是
     // 直接抛 IllegalArgumentException 崩掉整个应用（不是渲染错乱），代价过高，
     // 所以在唯一的消费点加一道保险。真正的修复始终在产生 state 的地方。
-    val uniqueMessages = remember(state.messages) { state.messages.distinctBy { it.id } }
+    // 归档片翻出来的更早消息排在前面（state.olderMessages），它们只进屏幕不进上下文。
+    val uniqueMessages = remember(state.olderMessages, state.messages) {
+        (state.olderMessages + state.messages).distinctBy { it.id }
+    }
     // 两档全量渲染，「最近一组」只是初始锚位：自动滚动停在底，白区 clipToBounds 负责
     // 视觉截断；上滑翻更早消息是白区的固有交互，不是档3 专属。
     // system（点击反馈字幕）不在这里画：它有自己的浮层（见 Layer 1.5），列表里再留一份
@@ -899,6 +904,34 @@ private fun MessageList(
     //（进入多选要同时隐藏底部输入栏，状态不放高一点就管不到那一层）
     var editing by remember { mutableStateOf<ChatMessage?>(null) }
     val picked = pickedIds
+
+    // 上滑翻更早：滚到顶且**确实还能往上滚**时才要，否则一屏装得下的短会话会一进来就连环触发。
+    // 加载前记下当前顶条的 id，prepend 之后按回它——不然翻完一跳，眼睛找的位置没了。
+    var olderAnchorId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(listState, state.hasMoreHistory) {
+        if (!state.hasMoreHistory) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow {
+            Triple(
+                listState.firstVisibleItemIndex,
+                listState.firstVisibleItemScrollOffset,
+                listState.layoutInfo.let { it.visibleItemsInfo.size to it.totalItemsCount },
+            )
+        }.collect { (index, offset, counts) ->
+            val canScrollUp = counts.first < counts.second
+            // 靠近顶部三行内就够，不必滚到像素级的顶：要求 offset==0 时人必须正好停在
+            // 第一条的上边缘，实测那样根本触发不了（第一条被遮半截时 offset 已经不为 0）
+            if (index <= 2 && canScrollUp && olderAnchorId == null) {
+                olderAnchorId = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
+                onLoadOlder()
+            }
+        }
+    }
+    LaunchedEffect(uniqueMessages.size) {
+        val anchor = olderAnchorId ?: return@LaunchedEffect
+        val idx = uniqueMessages.indexOfFirst { it.id == anchor }
+        if (idx > 0) listState.scrollToItem(idx)
+        olderAnchorId = null
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -926,6 +959,11 @@ private fun MessageList(
                 }
             }
 
+            // 归档翻出来的那一段是**只读**的：撤回/编辑/重生成那些动作的 id 不在当前历史里，
+            // 后端点了只会静默无反应。与其摆一排做不到的按钮，不如按"翻历史"的语义只画气泡本体
+            // ——归档回到模型视野的唯一途径是日记与笔记，都不是直接回流，UI 也不该假装能改它。
+            val archivedIds = state.olderMessages.map { it.id }.toSet()
+
             items(
                 items = visibleMessages,
                 key = { it.id }
@@ -943,6 +981,7 @@ private fun MessageList(
                     onRetry = { onRetryById(message.id) },
                     onRecall = { onRecall(listOf(message.id)) },
                     onEdit = { editing = it },
+                    archived = message.id in archivedIds,
                 )
             }
 

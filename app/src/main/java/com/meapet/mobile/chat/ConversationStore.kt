@@ -58,12 +58,64 @@ class ConversationStore(
     private val mutex = Mutex()
     private val file: File get() = File(dir, FILE_NAME)
 
+    /** 分片所在目录。列归档片要用（片名即索引），但**不许**绕过本类直接写这里的文件。 */
+    val shardDir: File get() = dir
+
     /**
      * 导出用：回源文件（不存在则 null）。原文透传、不重新序列化——
      * 本类的形态（List<ChatMessage>）一旦变化，旧包仍按当时字节导出的形状存在。
      * 不加锁是安全的：[persist] 走 tmp+rename 原子替换，读到的永远是完整快照。
      */
     fun backupFile(): File? = file.takeIf { it.isFile }
+
+    /**
+     * 从归档片里删掉这些 id，返回删掉的条数。
+     *
+     * 人已裁：归档段支持**修改与多选删除**，所以"历史"这个词现在横跨好几个文件，
+     * 删除与改写必须一起能落到归档片上——否则屏幕给的是做不到的按钮，
+     * 点了静默无反应，比不给按钮更坏。
+     *
+     * 代价如实写着：每次都是**全片扫描**（片名即索引，没有反向表）。
+     * 一年重度使用也就十几片、每片几百条，删一条扫一遍完全够；
+     * 真要建索引了，那属于人已排期的"分片管理器"，不在本次。
+     * 一片被删空就直接删文件——留着空片会让索引里多出一个不存在的时间段。
+     */
+    suspend fun removeFromShards(ids: Set<String>): Int = mutex.withLock {
+        var removed = 0
+        ConversationShards.archivedMonths(dir).forEach { month ->
+            val target = File(dir, ConversationShards.shardName(month))
+            if (!target.isFile) return@forEach
+            val envelope = runCatching { ConversationFormat.read(decodeTextLocked(target)).envelope }
+                .onFailure { Log.w(TAG, "Shard $month unreadable; skipped during delete", it) }
+                .getOrNull() ?: return@forEach
+            val kept = envelope.messages.filterNot { it.id in ids }
+            if (kept.size == envelope.messages.size) return@forEach
+            removed += envelope.messages.size - kept.size
+            if (kept.isEmpty()) {
+                if (!target.delete()) Log.w(TAG, "Empty shard $month could not be removed")
+            } else {
+                writeSnapshotLocked(target, envelope.copy(messages = kept), tmpTag = "shard")
+            }
+        }
+        removed
+    }
+
+    /** 改写归档片里某条的正文。返回是否改到。 */
+    suspend fun editInShard(id: String, content: String): Boolean = mutex.withLock {
+        for (month in ConversationShards.archivedMonths(dir)) {
+            val target = File(dir, ConversationShards.shardName(month))
+            if (!target.isFile) continue
+            val envelope = runCatching { ConversationFormat.read(decodeTextLocked(target)).envelope }.getOrNull() ?: continue
+            val idx = envelope.messages.indexOfFirst { it.id == id }
+            if (idx < 0) continue
+            val edited = envelope.messages.toMutableList()
+            // failed 一并清掉：改完的话就是"改后的那句"，不该还挂着"未送达"
+            edited[idx] = edited[idx].copy(content = content, failed = false)
+            writeSnapshotLocked(target, envelope.copy(messages = edited), tmpTag = "shard")
+            return@withLock true
+        }
+        false
+    }
 
     /**
      * 导入用：按**本类自己的**解析口径判定包内文本是不是合法会话快照。

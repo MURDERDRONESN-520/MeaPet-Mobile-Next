@@ -149,6 +149,44 @@ class ConversationManager(
     /** 当前显示锚点（测试与诊断用）。 */
     val displayAnchorId: String? get() = synchronized(lock) { displayAfterId }
 
+    /**
+     * 归档片月份，从新到旧。**片名即索引**——列目录加一个正则就是全部，
+     * 所以这里不需要任何"已翻过哪些片"的记账，翻页进度由调用方自己握着。
+     */
+    fun archivedMonths(): List<java.time.YearMonth> = store?.let { ConversationShards.archivedMonths(it.shardDir) } ?: emptyList()
+
+    /** 这条消息在**当前历史列表**里吗。归档段不在——改写要走 store 的片内路径。 */
+    fun ownsMessage(id: String): Boolean = synchronized(lock) { messages.any { it.id == id } }
+
+    /** 读一片归档历史（只读，不并进内存列表，也不进上下文）。 */
+    suspend fun loadShard(month: java.time.YearMonth): List<ChatMessage> =
+        store?.loadArchived(month)?.messages ?: emptyList()
+
+    /** 归档段的删除与改写（人已裁：归档行支持修改 + 多选删除）。 */
+    suspend fun removeFromShards(ids: Set<String>): Int = store?.removeFromShards(ids) ?: 0
+
+    suspend fun editInShard(id: String, content: String): Boolean = store?.editInShard(id, content) ?: false
+
+    /**
+     * 删除一条历史里的消息——**活动段与归档片都要能删**，所以归属判定在这里，
+     * 不在调用方：让 UI/服务层各自猜某条 id 住在哪儿，迟早会猜出"点了没反应"。
+     *
+     * id 必须**先分类再动手**。活动段一旦先删掉，`ownsMessage` 对"刚被删的"和
+     * "本来就在片里的"就都给 false，那时再分就会把活动段漏删、把归档段当活动段。
+     */
+    suspend fun removeEverywhere(ids: Set<String>): Int {
+        if (ids.isEmpty()) return 0
+        val archived = ids.filterNot { ownsMessage(it) }.toSet()
+        val active = ids - archived
+        var removed = if (active.isNotEmpty()) removeByIds(active) else 0
+        if (archived.isNotEmpty()) removed += removeFromShards(archived)
+        return removed
+    }
+
+    /** 改正文：同上，先判归属再落到对应的存储。 */
+    suspend fun replaceContentEverywhere(id: String, content: String): Boolean =
+        if (ownsMessage(id)) replaceContent(id, content) else editInShard(id, content)
+
     /** 当前压缩边界指向的摘要 id（测试与诊断用）。 */
     val compactBoundaryId: String? get() = synchronized(lock) { compactSummaryId }
 
