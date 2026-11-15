@@ -129,7 +129,7 @@ class ConversationShardsStoreTest {
         val seed = listOf(msg("o1", oct, 4), msg("o2", oct, 9), msg("n1", nov, 5), msg("n2", nov, 11))
         ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 2, messages = seed))
-        val manager = ConversationManager(contextBudget = 50, store = storeIn(dir))
+        val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = storeIn(dir))
         manager.restore(storeIn(dir).loadEnvelope())
 
         assertEquals(listOf("n1", "n2"), manager.getMessages().map { it.id }, "启动滚动已把十月那段归档")
@@ -149,7 +149,7 @@ class ConversationShardsStoreTest {
         val dir = tmp.newFolder()
         ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 1, messages = listOf(msg("o1", oct, 4), msg("n1", nov, 5))))
-        val manager = ConversationManager(contextBudget = 50, store = storeIn(dir))
+        val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = storeIn(dir))
         manager.restore(storeIn(dir).loadEnvelope())
 
         assertEquals(1, manager.removeEverywhere(setOf("o1")), "只删得掉片里那条")
@@ -164,7 +164,7 @@ class ConversationShardsStoreTest {
             timestamp = at(oct, 4), failed = true)
         ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 1, messages = listOf(failedOld, msg("n1", nov, 5))))
-        val manager = ConversationManager(contextBudget = 50, store = storeIn(dir))
+        val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = storeIn(dir))
         manager.restore(storeIn(dir).loadEnvelope())
 
         assertTrue(manager.replaceContentEverywhere("o1", "改后的那句"))

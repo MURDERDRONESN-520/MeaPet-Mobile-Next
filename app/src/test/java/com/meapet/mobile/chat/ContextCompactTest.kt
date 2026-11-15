@@ -72,7 +72,7 @@ class ContextCompactTest {
 
     @Test
     fun `短对话不压缩，历史原样`() = runTest {
-        val cm = ConversationManager(contextBudget = 50)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(4))
 
         val result = service(cm, "摘要").compactContext()
@@ -87,7 +87,7 @@ class ContextCompactTest {
 
     @Test
     fun `压缩后是一条可发送角色的摘要加最近几轮`() = runTest {
-        val cm = ConversationManager(contextBudget = 50)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(12))
 
         val outcome = service(cm, "用户在聊测试，约定了 X").compactContext().getOrThrow()
@@ -122,7 +122,7 @@ class ContextCompactTest {
     fun `压缩不删原文也不留副本文件`() = runTest {
         val dir = Files.createTempDirectory("compact").toFile()
         val store = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
-        val cm = ConversationManager(contextBudget = 50, store = store)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = store)
         cm.addMessages(history(12))
 
         service(cm, "摘要正文").compactContext().getOrThrow()
@@ -143,7 +143,7 @@ class ContextCompactTest {
     /** 第二次压缩：新摘要成为边界，旧摘要落到历史那一侧（人翻得到，模型不再带）。 */
     @Test
     fun `第二次压缩把上一段摘要让给历史`() = runTest {
-        val cm = ConversationManager(contextBudget = 50)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(12))
         val first = service(cm, "第一段摘要").compactContext().getOrThrow().summary
         cm.addMessages(history(8, offset = 100))
@@ -159,7 +159,7 @@ class ContextCompactTest {
 
     @Test
     fun `模型没返回摘要时历史一个字都不动`() = runTest {
-        val cm = ConversationManager(contextBudget = 50)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(12))
         val before = cm.getMessages().map { it.id }
 
@@ -172,7 +172,7 @@ class ContextCompactTest {
     @Test
     fun `没配模型名时直接拒绝，不发请求`() = runTest {
         val blank = mock<SettingsManager>().also { whenever(it.getModel()).thenReturn("") }
-        val cm = ConversationManager(contextBudget = 50)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(12))
         val svc = ChatService(
             clientProvider = {
@@ -230,7 +230,7 @@ class ContextCompactTest {
     @Test
     fun `英文压缩请求用英文指令和英文说话人标签`() = runTest {
         val engine = engineIn("user prefers tests")
-        val cm = ConversationManager(contextBudget = 50)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(12))
 
         serviceIn(cm, engine, com.meapet.mobile.i18n.AiLanguage.EN).compactContext().getOrThrow()
@@ -245,7 +245,7 @@ class ContextCompactTest {
     @Test
     fun `日文压缩请求用日文指令和日文说话人标签`() = runTest {
         val engine = engineIn("要約済み")
-        val cm = ConversationManager(contextBudget = 50)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(12))
 
         serviceIn(cm, engine, com.meapet.mobile.i18n.AiLanguage.JA).compactContext().getOrThrow()
@@ -261,7 +261,7 @@ class ContextCompactTest {
         // EN 会话写 EN 抬头；stripSummaryPrefix 对任一语言抬头都能剥——
         // 历史里持久化的是写入当时的抬头，跨语言切换后旧摘要仍要能正确展示
         val engine = engineIn("recap text")
-        val cm = ConversationManager(contextBudget = 50)
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(12))
         serviceIn(cm, engine, com.meapet.mobile.i18n.AiLanguage.EN).compactContext().getOrThrow()
 

@@ -8,10 +8,12 @@ package com.meapet.mobile.config
  *
  * @property defaultApiUrl 默认 API 基础 URL
  * @property defaultModel 默认模型名
- * @property maxHistoryMessages 单次请求送的最大历史消息数（滑动窗口）
- * @property historyTrimBatch 历史超限时一次性裁掉的条数。逐条裁剪会让每轮请求的
- *   消息前缀都不一样，服务端的自动 prefix cache 全程无法命中；批量裁一次，
- *   中间这些轮的前缀完全相同
+ *
+ * 这里**不再有**"历史送多少条 / 一次裁几条"两格：那是旧的 `maxHistoryMessages` +
+ * `historyTrimBatch`，它们把"发给模型多少"和"给用户留多少"绑成同一个数，
+ * 超预算就就地删历史。分层之后预算是 token 阈值、按轮次前进、且没有删历史的权力，
+ * 口径在 `ContextBudget` 与 `ConversationManager`，默认值在 `SettingsKeys.Defaults`。
+ *
  * @property memorySummaryModel 用于记忆总结的模型名（null = 使用 defaultModel）
  * @property maxMemoryItems 记忆库最多保留条目数
  * @property maxContextMemories 注入上下文时最多取几条记忆
@@ -27,8 +29,6 @@ package com.meapet.mobile.config
 data class AppConfig(
     val defaultApiUrl: String = "https://api.deepseek.com",
     val defaultModel: String = "deepseek-v4-flash",
-    val maxHistoryMessages: Int = 35,
-    val historyTrimBatch: Int = 8,
     val memorySummaryModel: String? = null,
     val maxMemoryItems: Int = 500,
     val maxContextMemories: Int = 5,

@@ -67,7 +67,7 @@ class ConversationStoreTest {
 
     @Test
     fun restoreMergesBeforeExistingAndDeduplicates() {
-        val manager = ConversationManager(contextBudget = 50)
+        val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         val newDuringLoad = msg(ChatRole.user, "加载期间的新消息")
         manager.addMessage(newDuringLoad)
 
@@ -88,7 +88,7 @@ class ConversationStoreTest {
     fun managerPersistsOnChange() = runTest {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir, backgroundScope)
-        val manager = ConversationManager(contextBudget = 50, store = store)
+        val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = store)
 
         manager.addMessage(msg(ChatRole.user, "第一条"))
         // persistAsync 是合并异步写；测试里直接同步落盘当前快照验证链路。

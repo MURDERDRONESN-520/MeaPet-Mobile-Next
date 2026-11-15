@@ -98,6 +98,10 @@
     <string name="settings_param_temperature_help_title">Temperature（ランダム性）</string>
     <string name="settings_param_temperature_help">返答のランダムさを決めます。低いほど高確率の語を選びやすくなり、回答は安定して設定に忠実に。高いほど語彙が多彩で意外性が出ますが、脱線や矛盾もしやすくなります。\n\nペットとの雑談は 0.8〜1.2 を推奨。厳密に指示に従わせたいときは 0.3 未満へ。\n\n注意：0 にしても毎回同一の出力は保証されません。プロバイダによって上限が 1.0 のものがあり、推論モデルはこのパラメータを無視します。</string>
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
+    <string name="settings_context_window_label">モデルのコンテキストウィンドウ（トークン）</string>
+    <string name="settings_context_window_help_fmt">ウィンドウ %1$d トークン。予算からは出力予約 %2$d と余裕分を差し引いています。ここを下げても履歴は消えません。</string>
+    <string name="settings_context_window_invalid">0 より大きい整数（トークン数）を入力してください</string>
+    <string name="settings_context_window_too_small_fmt">このウィンドウでは出力予約 %1$d トークンと余裕分に入り切りません——上の MaxToken を下げるか、より大きなウィンドウを入力してください</string>
 
     <!-- AppearanceSettings.kt（テーマプリセット名を含む） -->
     <string name="settings_section_form">ペット</string>

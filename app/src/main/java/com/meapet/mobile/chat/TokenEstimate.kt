@@ -1,0 +1,28 @@
+package com.meapet.mobile.chat
+
+/**
+ * 上下文的 token 估算。
+ *
+ * **这是估算，不是会计**：客户端拿不到 provider 回传的真实 usage，中文也没有本地精确分词。
+ * 口径照原来 `/context` 那格——汉字约 1.6 char/token（Qwen/DeepSeek 的实测区间），
+ * 其余约 4 char/token，每条消息再按角色/结构固定加 8。
+ *
+ * 从 `ChatViewModel` 里搬出来是因为上下文游标也要用它：
+ * 预算判断在 [ConversationManager]，用量展示在 VM，两处各写一份估算公式
+ * 迟早会让"屏幕上说的数"和"实际切的数"对不上——那正是这次分层要消灭的那类分家。
+ */
+object TokenEstimate {
+
+    /** 一条消息的结构性开销（角色标记、分隔符），粗估用。 */
+    private const val PER_MESSAGE_OVERHEAD = 8
+
+    fun tokens(text: String): Int {
+        val cjk = text.count { it.code in 0x4E00..0x9FFF }
+        val other = text.length - cjk
+        return (cjk / 1.6).toInt() + (other + 3) / 4
+    }
+
+    fun tokens(message: ChatMessage): Int = tokens(message.content) + PER_MESSAGE_OVERHEAD
+
+    fun tokens(messages: List<ChatMessage>): Int = messages.sumOf { tokens(it) }
+}

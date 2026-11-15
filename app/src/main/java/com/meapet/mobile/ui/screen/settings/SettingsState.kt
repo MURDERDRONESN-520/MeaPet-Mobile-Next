@@ -26,6 +26,8 @@ internal class SettingsLocalState(initial: SettingsUiState) {
     var systemPrompt by mutableStateOf(initial.systemPrompt)
     var temperature by mutableStateOf(initial.temperature.toFloat())
     var maxTokens by mutableStateOf(initial.maxTokens.toFloat())
+    /** 上下文窗口那一格用字符串存：数字输入框在滑杆上根本没法表达"128000"这种手填值。 */
+    var contextWindow by mutableStateOf(initial.contextWindowTokens.toString())
     var summaryInterval by mutableStateOf(initial.summaryInterval.toFloat())
     var apiKeyVisible by mutableStateOf(false)
 
@@ -39,6 +41,7 @@ internal class SettingsLocalState(initial: SettingsUiState) {
         viewModel.saveModel(model)
         viewModel.saveSystemPrompt(systemPrompt)
         viewModel.updateScreenVisionModel(visionModel)
+        viewModel.saveContextWindowTokens(contextWindow)
     }
 }
 

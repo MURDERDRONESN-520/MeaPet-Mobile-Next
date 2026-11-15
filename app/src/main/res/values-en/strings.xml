@@ -98,6 +98,10 @@
     <string name="settings_param_temperature_help_title">Temperature (randomness)</string>
     <string name="settings_param_temperature_help">Controls how random replies are. Lower values make the model prefer high-probability words, so answers are steadier and stick closer to the persona; higher values give more varied, surprising wording, but drift off-topic or contradict themselves more easily.\n\nFor casual pet chat, 0.8–1.2 is suggested; drop below 0.3 when it must follow instructions strictly.\n\nNote: 0 does not guarantee identical output every time; some providers cap at 1.0, and reasoning models ignore this parameter.</string>
     <string name="settings_param_max_tokens_fmt">Max tokens: %1$d</string>
+    <string name="settings_context_window_label">Model context window (tokens)</string>
+    <string name="settings_context_window_help_fmt">Window of %1$d tokens; the budget already subtracts the %2$d-token output reserve plus headroom. Lowering this never deletes history.</string>
+    <string name="settings_context_window_invalid">Enter an integer greater than 0 (token count)</string>
+    <string name="settings_context_window_too_small_fmt">This window cannot fit the %1$d-token output reserve plus headroom — lower MaxToken above, or enter a larger window</string>
 
     <!-- AppearanceSettings.kt（含主题预设名） -->
     <string name="settings_section_form">Pet</string>

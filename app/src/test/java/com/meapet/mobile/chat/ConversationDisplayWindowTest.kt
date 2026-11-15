@@ -17,7 +17,7 @@ class ConversationDisplayWindowTest {
     private fun msg(id: String) = ChatMessage(role = ChatRole.user, content = "c-$id", id = id)
 
     private fun managerWith(vararg ids: String): ConversationManager {
-        val m = ConversationManager(contextBudget = 50)
+        val m = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         ids.forEach { m.addMessage(msg(it)) }
         return m
     }
@@ -80,7 +80,7 @@ class ConversationDisplayWindowTest {
         val envelope = m.snapshotEnvelope()
         assertEquals("c", envelope.displayAfterId)
 
-        val reopened = ConversationManager(contextBudget = 50)
+        val reopened = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         reopened.restore(envelope)
         assertEquals("c", reopened.displayAnchorId)
         assertTrue(reopened.displayWindow().isEmpty())

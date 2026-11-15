@@ -58,6 +58,10 @@ data class SettingsUiState(
     val model: String = SettingsKeys.Defaults.MODEL,
     val temperature: Double = SettingsKeys.Defaults.TEMPERATURE,
     val maxTokens: Int = SettingsKeys.Defaults.MAX_TOKENS,
+    /** 模型上下文窗口（token）。上下文预算由它算，见 `ContextBudget`。 */
+    val contextWindowTokens: Int = SettingsKeys.Defaults.CONTEXT_WINDOW_TOKENS,
+    /** 上一格填错时的拒绝理由（已解析成文案）。null = 没有错误。 */
+    val contextWindowError: String? = null,
     val systemPrompt: String = com.meapet.mobile.i18n.PersonaTexts.DEFAULTS.getValue(
         com.meapet.mobile.i18n.AiLanguage.ZH
     ),
@@ -287,6 +291,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             model = settingsManager.getModel(),
             temperature = settingsManager.getTemperature(),
             maxTokens = settingsManager.getMaxTokens(),
+            contextWindowTokens = settingsManager.getContextWindowTokens(),
             systemPrompt = settingsManager.getSystemPrompt(container.aiLanguage),
             enableMemory = settingsManager.isMemoryEnabled(),
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
@@ -360,6 +365,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.modelFlow) { s, m -> s.copy(model = m) }
         subscribe(settingsManager.temperatureFlow) { s, t -> s.copy(temperature = t) }
         subscribe(settingsManager.maxTokensFlow) { s, t -> s.copy(maxTokens = t) }
+        subscribe(settingsManager.contextWindowTokensFlow) { s, t -> s.copy(contextWindowTokens = t) }
         subscribe(settingsManager.systemPromptFlow) { s, p -> s.copy(systemPrompt = p) }
         subscribe(settingsManager.enableMemoryFlow) { s, e -> s.copy(enableMemory = e) }
         subscribe(settingsManager.enableAutoSummaryFlow) { s, e -> s.copy(enableAutoSummary = e) }
@@ -548,6 +554,32 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     fun updateTemperature(temp: Double) {
         viewModelScope.launch { settingsManager.setTemperature(temp) }
+    }
+
+    /**
+     * 保存模型上下文窗口。**校验在写入侧**：装不下就拒不落盘，
+     * 并把理由摆回那一格——读的时候静默夹一个数，人看到的和生效的就不是一回事。
+     */
+    fun saveContextWindowTokens(raw: String) {
+        val tokens = raw.trim().toIntOrNull()
+        if (tokens == null || tokens <= 0) {
+            _state.update { it.copy(contextWindowError = text(R.string.settings_context_window_invalid)) }
+            return
+        }
+        viewModelScope.launch {
+            val reason = settingsManager.setContextWindowTokens(tokens, settingsManager.getMaxTokens())
+            _state.update {
+                it.copy(
+                    contextWindowError = when (reason) {
+                        com.meapet.mobile.chat.ContextBudget.Reason.TooSmallForOutputReserve ->
+                            text(R.string.settings_context_window_too_small_fmt, settingsManager.getMaxTokens())
+                        com.meapet.mobile.chat.ContextBudget.Reason.WindowUnset ->
+                            text(R.string.settings_context_window_invalid)
+                        null -> null
+                    }
+                )
+            }
+        }
     }
 
     fun updateMaxTokens(tokens: Int) {

@@ -209,9 +209,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * 进列表。
      *
      * ## 合并规则（修复长对话错位）
-     * [ConversationManager] 有滑动窗口（超 [config.maxHistoryMessages] 从头部裁剪最旧消息），
-     * 而本 ViewModel 的内存列表**从不裁剪**。若用「history + 所有不在 history 的消息」重建，
-     * 被窗口裁掉的旧消息会被误判为"新消息"拼到列表末尾 → 顺序错乱。
+     * 服务侧返回的列表可能**比本 VM 内存里的短**——归档切走了旧段、多选删除撤掉了旧条
+     * （分层改造之前第三个原因才是真凶：滑动窗口把旧消息裁掉了，那已经是历史的一部分，
+     * 现在预算没有这个权力）。若用「history + 所有不在 history 的消息」重建，
+     * 这些消失的旧消息会被误判为"新消息"拼到列表末尾 → 顺序错乱。
      *
      * 正确合并：**以 history 最后一个 id 为分界**——history 之前的消息一律以 history 为准
      * （丢弃本 ViewModel 里已落后的旧副本）；history 之后才是真正的新追加（乐观消息、
@@ -229,9 +230,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * 把会话历史合并进当前 UI 消息列表（[reloadHistory] 与启动预热共用）。
      *
-     * [ConversationManager] 有滑动窗口（超 [config.maxHistoryMessages] 从头部裁剪最旧消息），
-     * 而本 ViewModel 的内存列表**从不裁剪**。若用「history + 所有不在 history 的消息」重建，
-     * 被窗口裁掉的旧消息会被误判为"新消息"拼到列表末尾 → 顺序错乱。
+     * 服务侧返回的列表可能**比本 VM 内存里的短**——归档切走了旧段、多选删除撤掉了旧条
+     * （分层改造之前第三个原因才是真凶：滑动窗口把旧消息裁掉了，那已经是历史的一部分，
+     * 现在预算没有这个权力）。若用「history + 所有不在 history 的消息」重建，
+     * 这些消失的旧消息会被误判为"新消息"拼到列表末尾 → 顺序错乱。
      *
      * 正确合并：**以 history 最后一个 id 为分界**——history 之前的消息一律以 history 为准
      * （丢弃本 ViewModel 里已落后的旧副本）；history 之后才是真正的新追加（乐观消息、
@@ -406,18 +408,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * 口径写明是估算：中文按 ~1.6 char/token + 系统提示固定开销，非精确会计。 */
     private fun showContextUsage() {
         val history = chatService.getContextHistory().filter { !it.isSystem && !it.failed }
-        val tokens = history.sumOf { it.content.tokenEstimateCn() } + history.size * 8
+        val tokens = com.meapet.mobile.chat.TokenEstimate.tokens(history)
         _state.update {
             it.copy(notice = text(R.string.chat_context_usage_fmt, history.size, tokens) +
                 text(R.string.chat_context_usage_note))
         }
-    }
-
-    private fun String.tokenEstimateCn(): Int {
-        val cjk = count { it.code in 0x4E00..0x9FFF }
-        val other = length - cjk
-        // 粗估：汉字按 ~1.6 char/token（Qwen/DeepSeek 实测区间），其余按 ~4 char/token
-        return (cjk / 1.6).toInt() + (other + 3) / 4
     }
 
     /**

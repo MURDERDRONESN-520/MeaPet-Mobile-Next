@@ -265,4 +265,33 @@ internal fun ModelParamsSection(
         modifier = Modifier.fillMaxWidth(),
         colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
     )
+
+    Spacer(Modifier.height(8.dp))
+
+    // 上下文窗口：预算由它算（ContextBudget），不是"留多少历史"。
+    // 这格必须明说"调小不删历史"——在这个数过去真的会删东西，用户的直觉是对的，
+    // 规格改了就要把话说改，不然人不敢碰这一格。
+    OutlinedTextField(
+        value = local.contextWindow,
+        onValueChange = { local.contextWindow = it.filter { c -> c.isDigit() } },
+        label = { Text(stringResource(R.string.settings_context_window_label)) },
+        supportingText = {
+            Text(
+                text = state.contextWindowError
+                    ?: stringResource(
+                        R.string.settings_context_window_help_fmt,
+                        state.contextWindowTokens,
+                        local.maxTokens.toInt(),
+                    ),
+                color = if (state.contextWindowError != null) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        isError = state.contextWindowError != null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        singleLine = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .saveOnFocusChange { viewModel.saveContextWindowTokens(local.contextWindow) },
+    )
 }

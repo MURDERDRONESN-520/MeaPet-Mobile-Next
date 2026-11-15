@@ -27,6 +27,7 @@ class SettingsWhitelistTest {
         this[stringPreferencesKey("update_check_url")] =
             "https://api.github.com/repos/example/my-fork/releases/latest"
         this[intPreferencesKey("max_tokens")] = 4096
+        this[intPreferencesKey("context_window_tokens")] = 128000
         this[intPreferencesKey("summary_interval")] = 10
         this[doublePreferencesKey("temperature")] = 0.7
         this[doublePreferencesKey("chat_bubble_alpha")] = 0.85
@@ -129,6 +130,7 @@ class SettingsWhitelistTest {
         assertEquals("https://example.test/v1", back[stringPreferencesKey("api_url")])
         assertEquals("包含\"引号\"与换行\n的长文本", back[stringPreferencesKey("system_prompt")])
         assertEquals(4096, back[intPreferencesKey("max_tokens")])
+        assertEquals("W 丢了会退回保守默认，症状是新机器上它记不住细节", 128000, back[intPreferencesKey("context_window_tokens")])
         assertEquals(0.7, back[doublePreferencesKey("temperature")]!!, 0.0)
         assertEquals(0.85, back[doublePreferencesKey("chat_bubble_alpha")]!!, 0.0)
         assertEquals(true, back[booleanPreferencesKey("enable_click_poetry")])

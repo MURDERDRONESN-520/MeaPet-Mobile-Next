@@ -99,6 +99,10 @@
     <string name="settings_param_temperature_help_title">Temperature（随机度）</string>
     <string name="settings_param_temperature_help">决定回复的随机程度。数值越低，模型越倾向挑高概率的词，回答更稳定、更贴合设定；越高则用词更多样、更有意外感，但也更容易偏题或前后矛盾。\n\n桌宠闲聊建议 0.8~1.2；需要它严格听指令时降到 0.3 以下。\n\n注意：设为 0 也不保证每次输出完全一致；部分提供商上限为 1.0，推理模型会忽略此参数。</string>
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
+    <string name="settings_context_window_label">模型上下文窗口（token）</string>
+    <string name="settings_context_window_help_fmt">窗口 %1$d token；预算已从中扣掉输出预留 %2$d 与余量。调小这一格不会删除任何历史。</string>
+    <string name="settings_context_window_invalid">请填一个大于 0 的整数（token 数）</string>
+    <string name="settings_context_window_too_small_fmt">这个窗口装不下 %1$d token 的输出预留加余量——先把上面的 MaxToken 调小，或填一个更大的窗口</string>
 
     <!-- AppearanceSettings.kt（含 ui/theme 预设名） -->
     <string name="settings_section_form">形象</string>

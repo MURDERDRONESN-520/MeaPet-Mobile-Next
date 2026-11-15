@@ -102,49 +102,75 @@ class ConversationManagerTest {
         assertEquals("你是梅尔", system.content)
     }
 
-    // ── 窗口裁剪 ──────────────────────────────────────
+    // ── 上下文游标（token 阈值 + 轮次对齐）──────────────
+
+    /** 一条 "m<i>" 消息的估算开销：1 个非汉字字符 → (0/1.6) + (1+3)/4 = 1，加结构 8。 */
+    private val MSG_TOKENS = TokenEstimate.tokens(ChatMessage(role = ChatRole.user, content = "m0"))
+
+    private fun turn(i: Int) = listOf(
+        ChatMessage(role = ChatRole.user, content = "问$i"),
+        ChatMessage(role = ChatRole.assistant, content = "答$i"),
+    )
 
     /**
-     * 上下文预算只管"发多少"，**无权删历史**（原规格 bug 的修法）。
+     * 游标按**轮次**前进：不超阈值一动不动，超了一次退到 retain 以下，
+     * 且落点永远是提问起点。
      *
-     * 这条原先叫 `trimRemovesABatchSoThePrefixStaysStableForSeveralTurns`，断言的是
-     * 第 11 条进来后列表剩 6 条、注释写「应从最老的开始丢」——它把错误规格钉住了。
-     * 它真正要保护的**前缀稳定**那半截有价值（服务端自动 prefix cache 的唯一来源），
-     * 所以批量前进的断言保留，只是搬到一个不再销毁历史的游标上。
+     * 这条替代了原先的 `trimRemovesABatchSoThePrefixStaysStableForSeveralTurns`——
+     * 那条断言的是"第 11 条进来后列表剩 6 条"，把"预算销毁历史"这个错误规格钉住了。
+     * 它要保护的前缀稳定留下来了，但保护方式从"固定条数"换成"轮次边界"：
+     * 固定条数会把一条提问和它的回复切开，模型会收到一句没有提问的孤儿回答
+     * （官方不变量：成对绝不拆开，`region.ts:143-147`）。
      */
     @Test
-    fun contextCursorAdvancesInBatchesWithoutDestroyingHistory() {
-        val mgr = ConversationManager(contextBudget = 10, contextBatch = 4)
-        repeat(10) { mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m$it")) }
-        assertEquals(10, mgr.size)
+    fun cursorMovesOnlyOnPressureAndOnlyToATurnStart() {
+        val threshold = MSG_TOKENS * 10
+        val mgr = ConversationManager(contextTokenBudget = { threshold })
+        repeat(5) { mgr.addMessages(turn(it)) }         // 10 条 = 恰好到阈值，不该动
+        assertEquals(0, mgr.contextStartPosition, "没超阈值就一个字节都不动")
+        assertEquals(10, mgr.contextWindow().size)
 
-        // 第 11 条越预算：游标一次前进 4 格，历史一条不少
-        mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m10"))
-        assertEquals(11, mgr.size, "历史必须完整")
+        mgr.addMessages(turn(5))                        // 12 条 → 超阈值
         val window = mgr.contextWindow()
-        assertEquals(7, window.size, "窗口在 预算-批量+1 .. 预算 间浮动，与原实现同一把尺")
-        assertEquals("m4", window.first().content, "被挡在窗口外的只是不发，不是被删")
+        assertEquals(12, mgr.size, "历史一条不少")
+        assertTrue(window.size * MSG_TOKENS <= threshold, "窗口回到阈值内")
+        assertTrue(window.first().isUser, "落点必须是提问起点——成对不拆开")
+        // retain = 阈值的一半 = 5 条的量；往前数到第 6 条就超了，
+        // 所以最靠前且仍在 retain 内的提问起点是问4（窗口 4 条）
+        assertEquals("问4", window.first().content)
 
-        // 之后几轮游标不动，前缀逐字保持——这才是批量前进的意义
+        // 再进一轮：窗口仍在上一次切出的余量里，游标不动 → 前缀逐字保持
         val prefix = window.map { it.content }
-        mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m11"))
-        mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m12"))
-        assertEquals(13, mgr.size)
-        assertEquals(prefix, mgr.contextWindow().take(prefix.size).map { it.content })
+        mgr.addMessages(turn(6))
+        assertEquals(prefix, mgr.contextWindow().take(prefix.size).map { it.content },
+            "前缀稳定是这套设计的唯一目的；每轮都挪游标等于放弃 prefix cache")
+    }
+
+    /** 阈值再小也要留下最近一轮，且当前这句提问永远在窗口里。 */
+    @Test
+    fun tinyBudgetKeepsTheLastTurnWhole() {
+        val mgr = ConversationManager(contextTokenBudget = { MSG_TOKENS })   // 只装得下一条
+        mgr.addMessages(turn(0))
+        mgr.addMessages(turn(1))
+
+        val window = mgr.contextWindow()
+        assertTrue(window.isNotEmpty(), "预算再小也不能把窗口切成空")
+        assertTrue(window.first().isUser, "不能出现一句没有提问的孤儿回答")
+        assertEquals("问1", window.first().content)
+        assertEquals(4, mgr.size, "历史不受预算影响")
     }
 
     /**
      * 预算调小只让窗口收窄，不删任何东西。
-     * 这条是「提供商页要给用户一个上下文预算输入框」的安全前提——没有它，
-     * 那个输入框就是一个"看起来调小、实际删历史"的按钮。
+     * 这条是提供商页那个 W 输入框的安全前提——没有它，那格就是个"看起来调小、实际删历史"的按钮。
      */
     @Test
     fun loweringBudgetOnlyNarrowsTheWindow() {
-        val mgr = ConversationManager(contextBudget = 100, contextBatch = 1)
+        val mgr = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         repeat(40) { mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m$it")) }
         assertEquals(40, mgr.contextWindow().size)
 
-        val tight = ConversationManager(contextBudget = 5, contextBatch = 1)
+        val tight = ConversationManager(contextTokenBudget = { MSG_TOKENS * 5 })
         mgr.getMessages().forEach { tight.addMessage(it) }
         assertEquals(40, tight.size, "换个小预算的实例接管，历史不该因此少一条")
         assertTrue(tight.contextWindow().size <= 5, "窗口按新预算收窄即可")

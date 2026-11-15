@@ -23,7 +23,7 @@ import java.nio.file.Files
 class ConversationMessageOpsTest {
 
     private fun manager(store: ConversationStore? = null) =
-        ConversationManager(contextBudget = 50, store = store)
+        ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = store)
 
     // ── ① 失败标记 ────────────────────────────────────
 

@@ -222,9 +222,18 @@ class AppContainer(
     /** 会话历史管理器。 */
     val conversationManager: ConversationManager by lazy {
         ConversationManager(
-            // 这两个数现在管的是"发多少"，不再是"留多少"（历史是追加式的）
-            contextBudget = config.maxHistoryMessages,
-            contextBatch = config.historyTrimBatch,
+            // 预算单位是 token 不是条数（照 DeepSeek Harness），且每轮现取：
+            // W 与 O 都是设置项，改完下一轮生效，不等重启。
+            // 校验在写入侧（SettingsManager.setContextWindowTokens），所以这里理论上
+            // 拿不到 Rejected；真拿到了（老盘/手改文件）就退回兜底值，
+            // 而不是让会话发不出请求——预算算不出来是设置问题，不该演变成聊天故障。
+            contextTokenBudget = {
+                val w = settingsManager.getContextWindowTokens()
+                val o = settingsManager.getMaxTokens()
+                (com.meapet.mobile.chat.ContextBudget.thresholdTokens(w, o)
+                    as? com.meapet.mobile.chat.ContextBudget.Verdict.Ok)?.thresholdTokens
+                    ?: com.meapet.mobile.chat.ConversationManager.DEFAULT_TOKEN_BUDGET
+            },
             store = conversationStore
         )
     }

@@ -108,7 +108,7 @@ class ConversationUpgradeTest {
         // manager 不接 store：接了就有两个写者（异步 collector 与本测试的同步 persist），
         // 各持一把锁往同一个文件写，谁最后落地没定义——上一版就是被这个竞态咬到的，
         // 量出来的是"哪个快照后落盘"，不是"游标对不对"。
-        val writer = ConversationManager(contextBudget = 6, contextBatch = 4)
+        val writer = ConversationManager(contextTokenBudget = {6})
         repeat(20) { writer.addMessage(ChatMessage(role = ChatRole.user, content = "m$it")) }
         val start = writer.contextStartPosition
         val sent = writer.contextWindow().size
@@ -123,7 +123,7 @@ class ConversationUpgradeTest {
         assertEquals(start, reader.contextStart, "游标必须原样回来")
         assertEquals(20, reader.messages.size)
 
-        val reopened = ConversationManager(contextBudget = 6, contextBatch = 4)
+        val reopened = ConversationManager(contextTokenBudget = {6})
         reopened.restore(reader)
         assertEquals(start, reopened.contextStartPosition, "restore 不该平移游标")
         assertEquals(sent, reopened.contextWindow().size)

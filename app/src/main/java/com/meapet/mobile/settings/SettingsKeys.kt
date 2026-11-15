@@ -11,6 +11,12 @@ object SettingsKeys {
     const val MODEL = "model"
     const val TEMPERATURE = "temperature"
     const val MAX_TOKENS = "max_tokens"
+
+    /**
+     * 模型的上下文窗口大小（token）。上下文预算由它算（见 `ContextBudget`），
+     * 所以这一格填错的后果是"它记得多少"，不是"历史被删多少"——分层之后预算没有删历史的权力。
+     */
+    const val CONTEXT_WINDOW_TOKENS = "context_window_tokens"
     const val ENABLE_MEMORY = "enable_memory"
     const val ENABLE_AUTO_SUMMARY = "enable_auto_summary"
     const val SUMMARY_INTERVAL = "summary_interval"
@@ -300,6 +306,8 @@ object SettingsKeys {
         const val MODEL = "deepseek-v4-flash"
         const val TEMPERATURE = 0.7
         const val MAX_TOKENS = 4096
+        /** 保守默认：宁可少带，也不要撞上限报错。接大窗口模型的人自己往上调。 */
+        const val CONTEXT_WINDOW_TOKENS = 32_768
         const val ENABLE_MEMORY = true
         const val ENABLE_AUTO_SUMMARY = true
         const val SUMMARY_INTERVAL = 10

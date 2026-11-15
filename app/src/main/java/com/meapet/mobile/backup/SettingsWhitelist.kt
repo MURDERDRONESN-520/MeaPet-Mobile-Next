@@ -49,7 +49,9 @@ object SettingsWhitelist {
     ).map(::stringPreferencesKey)
 
     private val INT_KEYS = listOf(
-        "max_tokens", "summary_interval",
+        // context_window_tokens 必须跟着备份：换机后 W 丢了，预算会退回保守默认，
+        // 症状是"新机器上它突然记不住之前聊过的细节"——没人会往备份白名单上想
+        "max_tokens", "context_window_tokens", "summary_interval",
     ).map(::intPreferencesKey)
 
     private val DOUBLE_KEYS = listOf(
@@ -82,7 +84,7 @@ object SettingsWhitelist {
     private val ALL: List<Preferences.Key<*>> = TYPED.map { it.first }
 
     /** 防漂移哨兵：封版清单=25 键。键集变动必须同步改这个数（即再过一次 G4）。 */
-    const val KEY_COUNT = 25
+    const val KEY_COUNT = 26
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"

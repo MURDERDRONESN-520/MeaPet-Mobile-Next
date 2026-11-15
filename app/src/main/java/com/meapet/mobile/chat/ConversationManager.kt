@@ -30,14 +30,14 @@ import kotlinx.coroutines.flow.update
  * 启动时 [restore] 在 IO 线程执行，可能与发送链路并发访问，
  * 所有读写方法用 [lock] 串行化。
  *
- * @param contextBudget 上下文窗口最多带多少条消息（**不是**保留多少条历史）
- * @param contextBatch 窗口超限时游标一次前进几格：每轮前进一格会让前缀每轮都变，
- *   服务端自动 prefix cache 全程不命中；按批前进才有稳定的前缀
+ * @param contextTokenBudget 上下文窗口的 token 阈值。**单位是 token 不是条数**——
+ *   照 DeepSeek Harness 的口径（`thresholdRatio` 那一套），条数在模型之间不可移植：
+ *   35 条中文闲聊和 35 条带代码的问答根本不是一个体量。
+ *   每轮现取：W 与 O 都是设置项，改完下一轮就生效，不等重启。
  * @param store 会话持久化存储（null = 纯内存，不落盘）
  */
 class ConversationManager(
-    private val contextBudget: Int = 50,
-    private val contextBatch: Int = 1,
+    private val contextTokenBudget: () -> Int = { DEFAULT_TOKEN_BUDGET },
     private val store: ConversationStore? = null
 ) {
     private val lock = Any()
@@ -78,6 +78,12 @@ class ConversationManager(
 
     companion object {
         private const val TAG = "ConversationManager"
+
+        /** 没接设置时的兜底阈值。量级相当于 32k 窗口扣掉输出与余量后的八成。 */
+        const val DEFAULT_TOKEN_BUDGET = 8_000
+
+        /** 超阈值后一次退到阈值的这个比例以下，换取随后许多轮的前缀稳定。 */
+        const val RETAIN_OF_THRESHOLD = 0.5f
     }
 
     /** 当前消息数量。 */
@@ -448,9 +454,16 @@ class ConversationManager(
      * 这个方法的前身叫 `trimWindow`，它就地删消息并落盘，
      * 于是"发给模型多少"这件事获得了销毁用户历史的权力。
      *
-     * 游标按批前进的理由保留原样：每轮前进一格会让前缀每轮都变，
-     * 服务端自动 prefix cache 全程无法命中；批量前进才有稳定的前缀。
-     * 代价与原来一样：有效窗口在 `contextBudget-contextBatch+1 .. contextBudget` 间浮动。
+     * 三条规则，前两条是官方口径、第三条是照官方读出来的本仓真 bug：
+     * 1. **不超阈值就不动**。每轮都挪游标的话前缀每轮都变，服务端自动 prefix cache 全程不命中。
+     * 2. **超了就一次退到 retain 以下**（阈值的 [RETAIN_OF_THRESHOLD]），不是刚好退进阈值——
+     *    刚好退进去等于下一轮又超、又退，前缀照样每轮漂。
+     *    这里没照抄官方的 0.16：那是**压缩后**在百万 token 窗口上的留量，
+     *    搬到本仓 32k 的默认 W 上会把窗口砍到约 4k token，太狠。
+     *    0.5 是本仓自己定的回填系数，别在注释里假装它是官方数。
+     * 3. **落点必须是提问起点**。原先按固定条数前进（`contextStart += 8`），
+     *    会把一条提问和它的回复切开，模型收到一句没有提问的孤儿回答。
+     *    官方有"成对绝不拆开"这条不变量（`region.ts:143-147`），本仓原来没有。
      */
     private fun advanceContextCursor() {
         if (messages.isEmpty()) {
@@ -461,11 +474,47 @@ class ConversationManager(
         // 否则模型丢掉前情去续话，而"续不上话"正是压缩最不该引入的退化
         val floor = boundaryIndex()
         if (contextStart < floor) contextStart = floor
-        while (messages.size - contextStart > contextBudget) {
-            contextStart += contextBatch.coerceAtLeast(1)
+
+        val threshold = contextTokenBudget().coerceAtLeast(1)
+        // 没超阈值就一个字节都不动：这条是前缀稳定的全部来源
+        if (windowTokens(contextStart) <= threshold) return
+
+        val retain = (threshold * RETAIN_OF_THRESHOLD).toInt().coerceAtLeast(1)
+        // 从尾部往前累加，取"累计量仍在 retain 内"的最靠前的提问起点。
+        // 保底是最近一轮的起点：预算再小也不把当前这一轮切掉，否则模型看不见要回答的话。
+        var candidate = lastTurnStart(floor)
+        var acc = 0
+        var i = messages.size - 1
+        while (i >= floor) {
+            acc += TokenEstimate.tokens(messages[i])
+            if (acc > retain) break
+            if (isTurnStart(i)) candidate = i
+            i--
         }
-        // 最新一条永远要在窗口里，否则模型看不到本轮要回答的话
-        contextStart = contextStart.coerceIn(floor, (messages.size - 1).coerceAtLeast(floor))
+        contextStart = candidate.coerceIn(floor, (messages.size - 1).coerceAtLeast(floor))
+    }
+
+    /** 提问起点。注入的识屏消息也算——它在 API 里就是一个 user 轮。 */
+    private fun isTurnStart(index: Int): Boolean = messages.getOrNull(index)?.role == ChatRole.user
+
+    /** 最近一轮的起点；整段没有 user 消息时退回下界——宁可少切，也别把窗口切成空。 */
+    private fun lastTurnStart(floor: Int): Int {
+        for (i in messages.indices.reversed()) if (i >= floor && isTurnStart(i)) return i
+        return floor
+    }
+
+    /**
+     * 从 [index] 到末尾的估算 token 数。
+     *
+     * 不缓存后缀和：窗口本身被阈值界定住，从游标往后加一遍就是 O(窗口)，
+     * 而缓存要靠"每处改动都记得置脏"才正确——那种约定漏一处就是拿旧数字做预算决定。
+     * 少一个可变状态比省一次遍历值钱。
+     */
+    private fun windowTokens(index: Int): Int {
+        if (index >= messages.size) return 0
+        var total = 0
+        for (i in index until messages.size) total += TokenEstimate.tokens(messages[i])
+        return total
     }
 
     /**

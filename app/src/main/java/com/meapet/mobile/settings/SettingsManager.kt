@@ -76,6 +76,7 @@ class SettingsManager(
     private val KEY_MODEL = stringPreferencesKey(SettingsKeys.MODEL)
     private val KEY_TEMPERATURE = doublePreferencesKey(SettingsKeys.TEMPERATURE)
     private val KEY_MAX_TOKENS = intPreferencesKey(SettingsKeys.MAX_TOKENS)
+    private val KEY_CONTEXT_WINDOW_TOKENS = intPreferencesKey(SettingsKeys.CONTEXT_WINDOW_TOKENS)
     private val KEY_ENABLE_MEMORY = booleanPreferencesKey(SettingsKeys.ENABLE_MEMORY)
     private val KEY_ENABLE_AUTO_SUMMARY = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_SUMMARY)
     private val KEY_SUMMARY_INTERVAL = intPreferencesKey(SettingsKeys.SUMMARY_INTERVAL)
@@ -167,6 +168,11 @@ class SettingsManager(
     /** Max tokens 流。 */
     val maxTokensFlow: Flow<Int> = dataStore.data.map { prefs ->
         prefs[KEY_MAX_TOKENS] ?: SettingsKeys.Defaults.MAX_TOKENS
+    }
+
+    /** 模型上下文窗口（token）流。提供商页那格输入框吃它。 */
+    val contextWindowTokensFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_CONTEXT_WINDOW_TOKENS] ?: SettingsKeys.Defaults.CONTEXT_WINDOW_TOKENS
     }
 
     /** 记忆开关流。 */
@@ -491,6 +497,8 @@ class SettingsManager(
     fun getModel(): String = currentPrefs()[KEY_MODEL] ?: SettingsKeys.Defaults.MODEL
     fun getTemperature(): Double = currentPrefs()[KEY_TEMPERATURE] ?: SettingsKeys.Defaults.TEMPERATURE
     fun getMaxTokens(): Int = currentPrefs()[KEY_MAX_TOKENS] ?: SettingsKeys.Defaults.MAX_TOKENS
+    fun getContextWindowTokens(): Int =
+        currentPrefs()[KEY_CONTEXT_WINDOW_TOKENS] ?: SettingsKeys.Defaults.CONTEXT_WINDOW_TOKENS
     /**
      * 生效 System Prompt（i18n L4-B，#174）：键**缺席 = 出厂人设跟随语言**——没有存过
      * 自定义值时，按 [lang] 取 PersonaTexts 的变体（zh 变体即既有出厂值，存量装机不变）；
@@ -841,6 +849,19 @@ class SettingsManager(
 
     suspend fun setMaxTokens(tokens: Int) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_MAX_TOKENS] = tokens }
+    }
+
+    /**
+     * 写模型上下文窗口。**校验在写入侧**：装不下就当场拒，不写进去一个算不出预算的值——
+     * 读的时候静默夹一个数，人看到的和生效的就不是一回事了。
+     * @return null = 已写入；否则是要展示的拒绝理由
+     */
+    suspend fun setContextWindowTokens(tokens: Int, outputReserve: Int): com.meapet.mobile.chat.ContextBudget.Reason? {
+        val reason = com.meapet.mobile.chat.ContextBudget.validate(tokens, outputReserve) ?: run {
+            cachedPrefs = dataStore.edit { prefs -> prefs[KEY_CONTEXT_WINDOW_TOKENS] = tokens }
+            return null
+        }
+        return reason
     }
 
     suspend fun setEnableMemory(enabled: Boolean) {
