@@ -928,9 +928,13 @@ private fun MessageList(
     }
     LaunchedEffect(uniqueMessages.size) {
         val anchor = olderAnchorId ?: return@LaunchedEffect
+        // **先落闸再按位**。scrollToItem 是挂起函数，被下一次重组或滚动打断时它后面的语句
+        // 就不执行了——闸留在那儿，之后每次滑到顶部都被"还在回锚"挡住，翻页翻到第二页就断
+        // （2026-11-16 装机实测：翻进 100 条后停在第九月 020 问，最后 40 条永远翻不到）。
+        // 按位失败最多让人停在这一页的开头，闸门焊死是翻不动。
+        olderAnchorId = null
         val idx = uniqueMessages.indexOfFirst { it.id == anchor }
         if (idx > 0) listState.scrollToItem(idx)
-        olderAnchorId = null
     }
 
     Box(modifier = Modifier.fillMaxSize()) {

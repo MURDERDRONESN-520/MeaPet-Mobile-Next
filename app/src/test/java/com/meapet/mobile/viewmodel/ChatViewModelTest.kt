@@ -143,32 +143,37 @@ class ChatViewModelTest {
      * 它回到模型视野的唯一途径是日记与笔记，而且都不是直接回流。
      */
     @Test
-    fun `上滑翻页按月份从新到旧取归档片且翻到头就停`() = runTest(dispatcher.scheduler) {
+    fun `上滑翻页按轮次取页，翻到底再触发也不重读盘`() = runTest(dispatcher.scheduler) {
         val current = ChatMessage(role = ChatRole.user, content = "本月")
         whenever(chatService.getHistory()).thenReturn(listOf(current))
         whenever(chatService.archivedMonths()).thenReturn(
-            listOf(java.time.YearMonth.of(2026, 9), java.time.YearMonth.of(2026, 11), java.time.YearMonth.of(2026, 10))
+            listOf(java.time.YearMonth.of(2026, 9), java.time.YearMonth.of(2026, 11))
         )
-        wheneverBlocking { chatService.loadShard(java.time.YearMonth.of(2026, 11)) }
-            .thenReturn(listOf(ChatMessage(role = ChatRole.user, content = "十一月")))
-        wheneverBlocking { chatService.loadShard(java.time.YearMonth.of(2026, 10)) }.thenReturn(emptyList())
-        wheneverBlocking { chatService.loadShard(java.time.YearMonth.of(2026, 9)) }
-            .thenReturn(listOf(ChatMessage(role = ChatRole.user, content = "九月")))
+        // 池子由旧到新，一共 4 条：够不上"至少 50 条且两轮"的下限，
+        // 于是第一页就该把整池翻光并收掉钩子——这正是按片翻做不到的（一片只有两条时会卡住）
+        val pool = listOf(
+            ChatMessage(role = ChatRole.user, content = "九月问"),
+            ChatMessage(role = ChatRole.assistant, content = "九月答"),
+            ChatMessage(role = ChatRole.user, content = "十一月问"),
+            ChatMessage(role = ChatRole.assistant, content = "十一月答"),
+        )
+        wheneverBlocking { chatService.loadOlderPool() }.thenReturn(pool)
 
         val vm = ChatViewModel(application)
         vm.advance()
         assertTrue("有归档片就该挂着翻页", vm.state.value.hasMoreHistory)
 
         vm.loadOlderHistory(); vm.advance()
-        assertEquals(listOf("十一月"), vm.state.value.olderMessages.map { it.content })
-        assertTrue(vm.state.value.hasMoreHistory)
-
-        vm.loadOlderHistory(); vm.advance()   // 十月是空片
-        assertEquals(listOf("十一月"), vm.state.value.olderMessages.map { it.content })
-        vm.loadOlderHistory(); vm.advance()   // 九月
         assertEquals("拼出来必须是时间正序，倒着翻也不该把列表排乱",
-            listOf("九月", "十一月"), vm.state.value.olderMessages.map { it.content })
-        assertFalse("翻到头就该停", vm.state.value.hasMoreHistory)
+            pool.map { it.content }, vm.state.value.olderMessages.map { it.content })
+        assertFalse("翻到底就该停", vm.state.value.hasMoreHistory)
+        verifyBlocking(chatService, Mockito.times(1)) { loadOlderPool() }
+
+        // 旧实现拿"待翻月份空了"同时表达"还没读盘"和"真翻完了"，翻完再滑一下就把已翻出的
+        // 月份重新排回来。现在两态分开：池子空是终态，不会再碰盘。
+        vm.loadOlderHistory(); vm.advance()
+        assertEquals(pool.map { it.content }, vm.state.value.olderMessages.map { it.content })
+        verifyBlocking(chatService, Mockito.times(1)) { loadOlderPool() }
 
         assertEquals("归档只进 olderMessages，不混进当前会话段", listOf(current), vm.state.value.messages)
     }

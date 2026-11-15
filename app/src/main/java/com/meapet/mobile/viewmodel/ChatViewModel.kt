@@ -1,5 +1,6 @@
 package com.meapet.mobile.viewmodel
 
+import android.util.Log
 import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
@@ -9,6 +10,7 @@ import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ChatService
 import com.meapet.mobile.chat.ChatUiState
+import com.meapet.mobile.chat.HistoryPager
 import com.meapet.mobile.chat.SystemBubblePolicy
 import com.meapet.mobile.chat.MemoryDialogUi
 import com.meapet.mobile.chat.UpdateNoticeUi
@@ -272,31 +274,35 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * 翻页进度记在 VM 而不是 store/manager 里，是因为它属于"这个人这次翻到哪了"，
      * 不属于数据本身——换台设备重进，从头翻才是对的。
      */
-    private var pendingShards: List<java.time.YearMonth> = emptyList()
+    /**
+     * 还没翻出来的归档池（由旧到新）。null = 本次会话还没读盘，[loadOlderHistory] 第一次
+     * 触发时读一次；空列表 = 真的翻到头了。这两个状态必须分开写——旧实现拿"列表空了"
+     * 同时表达这两件事，于是翻到最后一片会重扫一遍片目录，把已翻出的月份又摆回来。
+     */
+    private var olderPool: List<ChatMessage>? = null
     private var loadingOlder = false
 
-    /** 上滑翻更早的归档历史。翻到头就把 [ChatUiState.hasMoreHistory] 落下来，别再挂钩子。 */
+    /** 上滑翻更早的归档历史，**按轮次取页**。翻到头就把 [ChatUiState.hasMoreHistory] 落下来，别再挂钩子。 */
     fun loadOlderHistory() {
         if (loadingOlder) return
         viewModelScope.launch {
             loadingOlder = true
             try {
-                if (pendingShards.isEmpty()) {
-                    pendingShards = chatService.archivedMonths().sortedDescending()
-                }
-                val month = pendingShards.firstOrNull()
-                if (month == null) {
+                val pool = olderPool ?: chatService.loadOlderPool()
+                if (pool.isEmpty()) {
+                    olderPool = pool
                     _state.update { it.copy(hasMoreHistory = false) }
                     return@launch
                 }
-                pendingShards = pendingShards.drop(1)
-                val older = chatService.loadShard(month)
+                val taken = HistoryPager.takePage(pool)
+                olderPool = taken.remaining
+                Log.i(TAG, "Paged in ${taken.page.size} older message(s), ${taken.remaining.size} left in archive pool")
                 _state.update { cur ->
                     cur.copy(
-                        // 去重是必需的：一条消息在归档前若被 /compact 留在活动片里，
+                        // 去重是必需的：一条消息若在归档前被 /compact 留在活动片里，
                         // 两片就都有它，列表会撞重复 key 直接崩
-                        olderMessages = (older + cur.olderMessages).distinctBy { it.id },
-                        hasMoreHistory = pendingShards.isNotEmpty(),
+                        olderMessages = (taken.page + cur.olderMessages).distinctBy { it.id },
+                        hasMoreHistory = taken.remaining.isNotEmpty(),
                     )
                 }
             } finally {
@@ -1011,4 +1017,5 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private companion object { const val TAG = "ChatViewModel" }
 }

@@ -1,10 +1,12 @@
 package com.meapet.mobile.chat
 
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 
 /**
  * 会话历史管理器。
@@ -167,6 +169,20 @@ class ConversationManager(
     /** 读一片归档历史（只读，不并进内存列表，也不进上下文）。 */
     suspend fun loadShard(month: java.time.YearMonth): List<ChatMessage> =
         store?.loadArchived(month)?.messages ?: emptyList()
+
+    /**
+     * 翻阅用的**一池**归档历史：所有片按月份由旧到新拼起来，只读，不进上下文。
+     *
+     * 为什么一次读全而不是逐片读：一页要"至少 50 条且含两个提问起点"，而一片可能只有三条
+     * ——按片取就永远满足不了下限，除非允许一页跨片。既然允许跨片，池子就是更简单的形状，
+     * 还顺手把"翻完最后一片"和"这个月只有一条"这两件事分开处理掉了。
+     */
+    suspend fun loadArchivedPool(): List<ChatMessage> = withContext(Dispatchers.IO) {
+        val store = this@ConversationManager.store ?: return@withContext emptyList()
+        ConversationShards.archivedMonths(store.shardDir)
+            .sorted()
+            .flatMap { store.loadArchived(it)?.messages ?: emptyList() }
+    }
 
     /** 归档段的删除与改写（人已裁：归档行支持修改 + 多选删除）。 */
     suspend fun removeFromShards(ids: Set<String>): Int = store?.removeFromShards(ids) ?: 0

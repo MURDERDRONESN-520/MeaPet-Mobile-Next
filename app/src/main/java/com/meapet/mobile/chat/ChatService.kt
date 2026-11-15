@@ -549,6 +549,9 @@ class ChatService(
 
     suspend fun loadShard(month: java.time.YearMonth): List<ChatMessage> = conversationManager.loadShard(month)
 
+    /** 上滑翻阅用的归档池（所有片由旧到新）。切页交给 [HistoryPager]，这里不管粒度。 */
+    suspend fun loadOlderPool(): List<ChatMessage> = conversationManager.loadArchivedPool()
+
     /** 清除历史。 */
     fun clearHistory() {
         conversationManager.clear()
