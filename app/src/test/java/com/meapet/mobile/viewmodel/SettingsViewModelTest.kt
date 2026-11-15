@@ -8,6 +8,7 @@ import com.meapet.mobile.config.AppConfig
 import com.meapet.mobile.screen.GateDecision
 import com.meapet.mobile.screen.ForegroundState
 import com.meapet.mobile.screen.ScreenRecognitionGate
+import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.screen.vision.SmolVlmModelManager
@@ -105,6 +106,7 @@ class SettingsViewModelTest {
     private lateinit var ttsModelManager: TtsModelManager
     private lateinit var ppOcrModelManager: PpOcrModelManager
     private lateinit var smolVlmModelManager: SmolVlmModelManager
+    private lateinit var dlcPackManager: DlcPackManager
     private lateinit var screenRecognitionGate: ScreenRecognitionGate
 
     @Before
@@ -124,6 +126,7 @@ class SettingsViewModelTest {
         ttsModelManager = mock()
         ppOcrModelManager = mock()
         smolVlmModelManager = mock()
+        dlcPackManager = mock()
         screenRecognitionGate = mock()
 
         // container 经 doReturn 注入（by lazy 属性）
@@ -132,6 +135,7 @@ class SettingsViewModelTest {
         Mockito.doReturn(ttsModelManager).`when`(container).ttsModelManager
         Mockito.doReturn(ppOcrModelManager).`when`(container).ppOcrModelManager
         Mockito.doReturn(smolVlmModelManager).`when`(container).smolVlmModelManager
+        Mockito.doReturn(dlcPackManager).`when`(container).dlcPackManager
         Mockito.doReturn(screenRecognitionGate).`when`(container).screenRecognitionGate
         Mockito.doReturn(AppConfig.DEFAULT).`when`(container).config
 
@@ -178,6 +182,7 @@ class SettingsViewModelTest {
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))
         // OCR 模型管理器（state 流）+ 识屏闸前台快照流（initialState 与 init 订阅同步读取）
         whenever(ppOcrModelManager.state).thenReturn(MutableStateFlow(PpOcrModelState.NotImported))
+        whenever(dlcPackManager.busy).thenReturn(MutableStateFlow(false))
         whenever(smolVlmModelManager.state).thenReturn(MutableStateFlow<SmolVlmModelState>(SmolVlmModelState.NotImported))
         whenever(screenRecognitionGate.state).thenReturn(
             MutableStateFlow(ForegroundState(packageName = null, decision = GateDecision.NO_PACKAGE))

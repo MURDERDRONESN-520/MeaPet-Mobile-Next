@@ -163,7 +163,9 @@ internal fun ScreenImageChannelCard(
     darkTheme: Boolean,
 ) {
     val cloudPicked = state.screenVisionChatModel || state.screenVisionTwoModel
-    val localPicked = state.screenLocalVisionEnabled
+    // 本地那一侧算不算"被选中"，要看包装载没有：关着包但子开关还是老值时，
+    // 不许它把云端这一枝锁灰——灰掉一枝看得见的、理由却是一枝看不见的，等于把人往坏车上引
+    val localPicked = state.dlcLocalScreenEnabled && state.screenLocalVisionEnabled
     // 锁的方向不对称，理由见 visionBranchLocks 的注释
     val (cloudLocked, localLocked) = visionBranchLocks(cloudPicked, localPicked)
 
@@ -178,23 +180,26 @@ internal fun ScreenImageChannelCard(
             expanded = channelOpen || tourWants(TourStep.SCREEN_OCR),
             onToggle = { channelOpen = !channelOpen }
         ) {
-            val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-            val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
-            SettingsSwitchRow(
-                label = stringResource(R.string.settings_screen_channel_enable),
-                description = when {
-                    !ocrApiSupported -> stringResource(R.string.settings_screen_channel_need_api)
-                    !ocrModelReady -> stringResource(R.string.settings_screen_channel_need_model)
-                    state.screenOcrEnabled -> stringResource(R.string.settings_screen_channel_on)
-                    else -> stringResource(R.string.settings_screen_channel_off)
-                },
-                checked = state.screenOcrEnabled && ocrApiSupported && ocrModelReady,
-                darkTheme = darkTheme,
-                onCheckedChange = { viewModel.updateScreenOcrEnabled(it) },
-                enabled = ocrApiSupported && ocrModelReady
-            )
-            Spacer(Modifier.height(8.dp))
-            OcrModelCard(state, viewModel)
+            if (state.dlcLocalScreenEnabled) {
+                val ocrApiSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                val ocrModelReady = state.ppOcrModelState is PpOcrModelState.Ready
+                SettingsSwitchRow(
+                    label = stringResource(R.string.settings_screen_channel_enable),
+                    description = when {
+                        !ocrApiSupported -> stringResource(R.string.settings_screen_channel_need_api)
+                        !ocrModelReady -> stringResource(R.string.settings_screen_channel_need_model)
+                        state.screenOcrEnabled -> stringResource(R.string.settings_screen_channel_on)
+                        else -> stringResource(R.string.settings_screen_channel_off)
+                    },
+                    checked = state.screenOcrEnabled && ocrApiSupported && ocrModelReady,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateScreenOcrEnabled(it) },
+                    enabled = ocrApiSupported && ocrModelReady
+                )
+                // 导入面不在这页了（人 2026-11-15 定：DLC 页右下角的 ＋ 才是包级导入口）。
+                // 这里只留开关；资源没进来时上面那句描述会实话写明"需先导入"。
+                // 也不放指路文字：引导属于新手引导的活，设置页不越界（人 2026-11-15 裁）
+            }
 
             Spacer(Modifier.height(12.dp))
             // 洞框在伞开关这一行：云端/本地两枝要伞拨开才存在，洞框不住不存在的节点
@@ -293,20 +298,14 @@ internal fun ScreenImageChannelCard(
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
-                var localVisionOpen by rememberSaveable { mutableStateOf(true) }
-                Column(modifier = Modifier.blockedWhen(localLocked)) {
-                    CollapsibleSection(
-                        title = stringResource(R.string.settings_screen_local_section),
-                        summary = localVisionSummary(state),
-                        expanded = localVisionOpen,
-                        onToggle = { localVisionOpen = !localVisionOpen }
-                    ) {
-                        SmolVlmModelCard(state, viewModel)
-                        Spacer(Modifier.height(8.dp))
+                // 本地这一枝同样受包装载闸管：关包时不渲染，运行时也不生效
+                // （闸在 ScreenRecognitionController 的 localVisionEffective，不只在这儿藏）
+                // 扁平成一行（人 2026-11-15 裁：「导入本地识图模型/启用本地识图」两行并一行）：
+                // 不再套折叠小节，导入面在 DLC 页的 ＋，本行只管开与关
+                if (state.dlcLocalScreenEnabled) {
+                    Spacer(Modifier.height(8.dp))
+                    Column(modifier = Modifier.blockedWhen(localLocked)) {
                         val visionModelReady = state.smolVlmModelState is SmolVlmModelState.Ready
-                        // 这一格在你的树里没有，但我留着：它是"要不要在本机多花 10–30 秒看图"的
-                        // 唯一 opt-in。导入了模型就自动看图，等于把成本与隐私决定权交给"装过模型"
                         SettingsSwitchRow(
                             label = stringResource(R.string.settings_screen_local_enable),
                             description = when {
@@ -321,14 +320,14 @@ internal fun ScreenImageChannelCard(
                             enabled = visionModelReady
                         )
                     }
-                }
-                if (localLocked) {
-                    Text(
-                        text = stringResource(R.string.settings_screen_local_locked),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                    if (localLocked) {
+                        Text(
+                            text = stringResource(R.string.settings_screen_local_locked),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
             }
         }
@@ -461,71 +460,6 @@ internal fun Modifier.blockedWhen(blocked: Boolean): Modifier =
         }
 
 /**
- * 本地识图模型卡（SmolVLM2 三件套 + 词表，约 262MB）。
- * 与 OCR 卡同形：**只有本地导入**一条路，不下载、不打进 APK。
- */
-@Composable
-private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
-    val pickZip = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importSmolVlmModelZip(it) }
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            when (val st = state.smolVlmModelState) {
-                is SmolVlmModelState.Ready -> {
-                    Text(stringResource(R.string.settings_vision_model_ready), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_vision_model_ready_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { viewModel.deleteSmolVlmModel() }) {
-                        Text(stringResource(R.string.settings_delete_model))
-                    }
-                }
-                is SmolVlmModelState.Importing -> {
-                    Text(stringResource(R.string.settings_vision_model_importing), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_vision_model_importing_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                }
-                is SmolVlmModelState.Error -> {
-                    Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
-                    Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                    ) { Text(stringResource(R.string.settings_import_again)) }
-                }
-                is SmolVlmModelState.NotImported -> {
-                    Text(stringResource(R.string.settings_vision_model_not_imported), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_vision_model_not_imported_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                    ) { Text(stringResource(R.string.settings_import_local)) }
-                }
-            }
-        }
-    }
-}
-
-/**
  * 识屏总开关那一行的说明。**开启后的后果写在关闭态这一支**——告知要落在拨开关之前，
  * 不是拨完之后（用户 2026-10-30 裁：「文案已经承担了弹窗的功能，不应该强行分割」）。
  * L3 资源化后这里只钉**分支映射**：哪一态给哪条资源，文案本体在三语 strings.xml。
@@ -561,9 +495,18 @@ internal fun accessibilityEnableNoticeRes(): Int = R.string.settings_screen_serv
 // ── 折叠小节的现值摘要：收起时也要读得出"这一节现在是什么情形"，且只报现值不报许诺 ──
 // 选支是纯函数（单测钉住分支映射），组合期再 stringResource 解析成串。
 
-/** 图像通道：OCR 与识图两路各自的现值。 */
+/**
+ * 图像通道：OCR 与识图两路各自的现值。
+ *
+ * OCR 这一侧先看 DLC 包装载没有——没装载时那一格压根不渲染，
+ * 摘要却报"已开/未开"就是把没显示的东西报成现值了（摘要的铁律，见本文件顶部那段）。
+ */
 internal fun imageChannelSummaryParts(state: SettingsUiState): Pair<Int, Int> =
-    (if (state.screenOcrEnabled) R.string.settings_screen_ocr_on else R.string.settings_screen_ocr_off) to
+    (when {
+        !state.dlcLocalScreenEnabled -> R.string.settings_screen_ocr_not_loaded
+        state.screenOcrEnabled -> R.string.settings_screen_ocr_on
+        else -> R.string.settings_screen_ocr_off
+    }) to
         (if (state.screenVisionEnabled) R.string.settings_screen_vision_on else R.string.settings_screen_vision_off)
 
 @Composable
@@ -587,20 +530,6 @@ internal fun cloudVisionSummary(state: SettingsUiState): String =
         R.string.settings_screen_cloud_forward_fmt -> stringResource(res, state.screenVisionModel)
         else -> stringResource(res)
     }
-
-/** 端侧识图：模型状态 + 那一路的开关。成本（10–30 秒）写在开关描述里，这里只报有没有。 */
-internal fun localVisionSummaryParts(state: SettingsUiState): Pair<Int, Int> {
-    val ready = state.smolVlmModelState is SmolVlmModelState.Ready
-    return (if (ready) R.string.settings_screen_local_ready else R.string.settings_screen_local_not_ready) to
-        if (ready && state.screenLocalVisionEnabled) R.string.settings_screen_local_watch_on
-        else R.string.settings_screen_local_watch_off
-}
-
-@Composable
-internal fun localVisionSummary(state: SettingsUiState): String {
-    val (model, watching) = localVisionSummaryParts(state)
-    return stringResource(R.string.settings_screen_summary_join_fmt, stringResource(model), stringResource(watching))
-}
 
 /** 周期看：关着就只说关，开着把节奏一起报出来。 */
 @StringRes
@@ -737,8 +666,8 @@ private fun ShizukuStatusCard() {
                     ShizukuAuth.State.NO_PERMISSION ->
                         if (requestBlocked) stringResource(R.string.settings_shizuku_blocked_desc)
                         else stringResource(R.string.settings_shizuku_no_permission_desc)
-                    ShizukuAuth.State.GRANTED ->
-                        stringResource(R.string.settings_shizuku_granted_desc)
+                    // 已授权不给说明（人 2026-11-15 裁：去掉"授权已就位…"那整段）
+                    ShizukuAuth.State.GRANTED -> ""
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
@@ -751,78 +680,6 @@ private fun ShizukuStatusCard() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(stringResource(R.string.settings_shizuku_request))
-                }
-            }
-        }
-    }
-}
-
-/**
- * OCR 模型导入状态卡（图像通道 PP-OCRv4）。
- *
- * 与语音模型卡同形，但**只有本地导入**一条路（不做下载、不打进 APK）：det/rec/dict 三件
- * 由用户从本地 zip 导入。状态机 [PpOcrModelState]：未导入 / 导入中 / 已导入 / 错误。
- */
-@Composable
-private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
-    val pickZip = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importPpOcrModelZip(it) }
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            when (val st = state.ppOcrModelState) {
-                is PpOcrModelState.Ready -> {
-                    Text(stringResource(R.string.settings_ocr_model_ready), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_ocr_model_ready_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { viewModel.deletePpOcrModel() }) {
-                        Text(stringResource(R.string.settings_delete_model))
-                    }
-                }
-                is PpOcrModelState.Importing -> {
-                    Text(stringResource(R.string.settings_ocr_model_importing), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_ocr_model_importing_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                }
-                is PpOcrModelState.Error -> {
-                    Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        st.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                    ) { Text(stringResource(R.string.settings_import_again)) }
-                }
-                is PpOcrModelState.NotImported -> {
-                    Text(stringResource(R.string.settings_ocr_model_not_imported), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_ocr_model_not_imported_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-                    ) { Text(stringResource(R.string.settings_import_local)) }
                 }
             }
         }

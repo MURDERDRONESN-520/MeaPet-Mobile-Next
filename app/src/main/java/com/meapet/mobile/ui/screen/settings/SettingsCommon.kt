@@ -239,10 +239,12 @@ internal fun SettingsSwitchRow(
     checked: Boolean,
     darkTheme: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    /** 整行的手势/装饰挂点（如 DLC 装载行的长按进多选）。默认无。 */
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically

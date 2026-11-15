@@ -148,7 +148,7 @@ enum class TourStep {
     CHAT_PROMPT,
     /** 对话页：记忆卡。 */
     CHAT_MEMORY,
-    /** 外观页：AppearanceSection 卡。 */
+    /** 外观页：形象卡（桌宠名 / 悬浮窗形状）。 */
     APPEARANCE_MAIN,
     /** 外观页：形象卡（内置/导入、画质档、位置大小入口）。 */
     APPEARANCE_PETFORM,

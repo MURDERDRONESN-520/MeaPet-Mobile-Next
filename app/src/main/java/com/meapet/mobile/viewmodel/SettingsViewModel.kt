@@ -20,6 +20,7 @@ import com.meapet.mobile.tts.model.TtsModelState
 import com.meapet.mobile.backup.SettingsWhitelist
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
+import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.localVisionAfterCloudOn
 import com.meapet.mobile.screen.VisionProbe
 import com.meapet.mobile.screen.VisionProbeOutcome
@@ -213,6 +214,22 @@ data class SettingsUiState(
     val screenAutoTriggerEnabled: Boolean = SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED,
     /** 本地识图子开关（端侧 SmolVLM2；默认关）。 */
     val screenLocalVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
+    /** DLC「本地识屏」包装载态：识屏页那两格显示与否、运行时生效与否都看它。 */
+    val dlcLocalScreenEnabled: Boolean = false,
+    /**
+     * 「本地识屏」DLC 包是否**已导入**（包级，与装载态两轴分开，丙）。
+     * 派生值：两路状态机任一出现过 Importing/Error/Ready ⇒ 包在设备上；
+     * 双双 NotImported ⇒ 没导入过（或刚删干净），DLC 页就不该有那一行。
+     */
+    val dlcLocalScreenImported: Boolean = false,
+    /** 最近一次包导入的失败信息（成功或从未导过为 null）。 */
+    val dlcImportError: String? = null,
+    /**
+     * 包级导入进行中（选完文件立刻真，整条链跑完才假）。
+     * 与两路状态机的 Importing 并列：转圈判据**取或**，别只看状态机——
+     * 读声明/开 SAF 流/验包那一段状态机还没进 Importing，只看它会漏。
+     */
+    val dlcPackBusy: Boolean = false,
     /** 本地识图模型导入状态。 */
     val smolVlmModelState: SmolVlmModelState = SmolVlmModelState.NotImported,
 ) {
@@ -235,6 +252,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private val ttsModelManager: TtsModelManager = container.ttsModelManager
     private val ppOcrModelManager: PpOcrModelManager = container.ppOcrModelManager
     private val smolVlmModelManager: SmolVlmModelManager = container.smolVlmModelManager
+    private val dlcPackManager: DlcPackManager = container.dlcPackManager
     private val updateChecker: UpdateChecker = container.updateChecker
     private val petFormStore = com.meapet.mobile.live2d.PetFormStore(application)
 
@@ -326,6 +344,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenVisionTwoModel = settingsManager.isScreenVisionTwoModel(),
             screenAutoTriggerEnabled = settingsManager.isScreenAutoTriggerEnabled(),
             screenLocalVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
+            dlcLocalScreenEnabled = settingsManager.isDlcLocalScreenEnabled(),
+            dlcLocalScreenImported = dlcLocalPackImported(ppOcrModelManager.state.value, smolVlmModelManager.state.value),
+            dlcPackBusy = dlcPackManager.busy.value,
             smolVlmModelState = smolVlmModelManager.state.value
         )
     }
@@ -420,7 +441,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenRecognitionJitterSecFlow) { s, v -> s.copy(screenRecJitterSec = v) }
         subscribe(settingsManager.screenRecognitionBlacklistFlow) { s, set -> s.copy(screenRecBlacklist = set) }
         subscribe(settingsManager.screenRecognitionBlacklistLabelsFlow) { s, m -> s.copy(screenRecBlacklistLabels = m) }
-        subscribe(ppOcrModelManager.state) { s, st -> s.copy(ppOcrModelState = st) }
+        subscribe(ppOcrModelManager.state) { s, st ->
+            s.copy(
+                ppOcrModelState = st,
+                dlcLocalScreenImported = dlcLocalPackImported(st, s.smolVlmModelState),
+            )
+        }
+        subscribe(dlcPackManager.busy) { s, b -> s.copy(dlcPackBusy = b) }
         subscribe(settingsManager.screenOcrEnabledFlow) { s, e -> s.copy(screenOcrEnabled = e) }
         subscribe(settingsManager.screenVisionEnabledFlow) { s, e -> s.copy(screenVisionEnabled = e) }
         subscribe(settingsManager.screenVisionChatModelFlow) { s, e -> s.copy(screenVisionChatModel = e) }
@@ -429,7 +456,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenVisionTwoModelFlow) { s, e -> s.copy(screenVisionTwoModel = e) }
         subscribe(settingsManager.screenAutoTriggerEnabledFlow) { s, e -> s.copy(screenAutoTriggerEnabled = e) }
         subscribe(settingsManager.screenLocalVisionEnabledFlow) { s, e -> s.copy(screenLocalVisionEnabled = e) }
-        subscribe(smolVlmModelManager.state) { s, st -> s.copy(smolVlmModelState = st) }
+        subscribe(settingsManager.dlcLocalScreenEnabledFlow) { s, e -> s.copy(dlcLocalScreenEnabled = e) }
+        subscribe(smolVlmModelManager.state) { s, st ->
+            s.copy(
+                smolVlmModelState = st,
+                dlcLocalScreenImported = dlcLocalPackImported(s.ppOcrModelState, st),
+            )
+        }
 
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
@@ -1278,6 +1311,72 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /**
+     * DLC「本地识屏」包装载开关。
+     *
+     * 关包只把这一路的两个子开关**挡在生效之外**，不动它们的值：
+     * 重新装载后回到用户原来配的样子，关一次包等于把 OCR 与本地识图设置清零是没法接受的。
+     */
+    fun updateDlcLocalScreenEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setDlcLocalScreenEnabled(enabled) }
+    }
+
+    /**
+     * 卸载（多选态垃圾桶）：删掉两路**资源文件**，装载开关与子开关的值都不动——
+     * 资源没了装载自然落空（两路状态机回 NotImported，DLC 页那行随之消失），
+     * 配置保留，重新导入即回到原样。删前先释放引擎，别让 session 抱着将被覆盖/删除的文件。
+     */
+    fun unloadDlcLocalScreenPack() {
+        viewModelScope.launch {
+            container.releaseOcrEngine()
+            container.releaseSmolVlmEngine()
+            ppOcrModelManager.deleteModel()
+            smolVlmModelManager.deleteModel()
+        }
+    }
+
+    /**
+     * 「本地识屏」包是否已导入：两路状态机任一离开 NotImported 就算包在设备上。
+     * 纯派生，不落盘——没有"导入"这个独立存储，设备上有没有文件是唯一现值。
+     */
+    private fun dlcLocalPackImported(ocr: PpOcrModelState, vlm: SmolVlmModelState): Boolean =
+        ocr != PpOcrModelState.NotImported || vlm != SmolVlmModelState.NotImported
+
+    /**
+     * 导入一个 DLC 包（`DLC-LocalScreen.zip`，平铺模型文件 + 包内 `dlc.json`）。
+     *
+     * 包级三件事（读声明 / 验包 / 分发）在 [DlcPackManager]，落盘仍走两个模型管理器各自的
+     * `importFromZip`——它们只解压自己认得的文件名，同一包喂两家各取所需，两层零耦合。
+     */
+    fun importDlcPack(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val result = dlcPackManager.importPack(
+                uri,
+                ocrImport = { u ->
+                    container.releaseOcrEngine()
+                    ppOcrModelManager.importFromZip(u)
+                },
+                vlmImport = { u ->
+                    container.releaseSmolVlmEngine()
+                    smolVlmModelManager.importFromZip(u)
+                },
+            )
+            result.onFailure { failure ->
+                _state.update {
+                    it.copy(
+                        dlcImportError = text(
+                            R.string.settings_dlc_import_failed_fmt,
+                            failure.message ?: text(R.string.settings_import_failed)
+                        )
+                    )
+                }
+            }
+            result.onSuccess {
+                _state.update { it.copy(dlcImportError = null) }
+            }
+        }
+    }
+
     /** 本地识图子开关（端侧 SmolVLM2 给画面补一句描述）。 */
     fun updateScreenLocalVisionEnabled(enabled: Boolean) {
         viewModelScope.launch {
@@ -1288,21 +1387,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             )
             if (chat != settingsManager.isScreenVisionChatModel()) settingsManager.setScreenVisionChatModel(chat)
             if (two != settingsManager.isScreenVisionTwoModel()) settingsManager.setScreenVisionTwoModel(two)
-        }
-    }
-
-    /** 从本地 zip 导入 SmolVLM2 三件套 + 词表；导入前释放旧引擎。 */
-    fun importSmolVlmModelZip(uri: android.net.Uri) {
-        viewModelScope.launch {
-            container.releaseSmolVlmEngine()
-            smolVlmModelManager.importFromZip(uri)
-        }
-    }
-
-    fun deleteSmolVlmModel() {
-        viewModelScope.launch {
-            container.releaseSmolVlmEngine()
-            smolVlmModelManager.deleteModel()
         }
     }
 
@@ -1335,26 +1419,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                     text(R.string.settings_vision_probe_failed_fmt, outcome.message)
             }
             _state.update { it.copy(visionProbeRunning = false, visionProbeMessage = message) }
-        }
-    }
-
-    /**
-     * 从本地 zip 资源包手动导入 PP-OCRv4 模型（det/rec/dict 三件）。
-     * 导入前先释放旧引擎，避免旧 session 占用即将被覆盖的模型文件。
-     */
-    fun importPpOcrModelZip(uri: android.net.Uri) {
-        viewModelScope.launch {
-            container.releaseOcrEngine()
-            ppOcrModelManager.importFromZip(uri)
-        }
-    }
-
-    /** 删除 OCR 模型并关掉图像通道子开关（引擎随之释放）。 */
-    fun deletePpOcrModel() {
-        viewModelScope.launch {
-            container.releaseOcrEngine()
-            ppOcrModelManager.deleteModel()
-            settingsManager.setScreenOcrEnabled(false)
         }
     }
 

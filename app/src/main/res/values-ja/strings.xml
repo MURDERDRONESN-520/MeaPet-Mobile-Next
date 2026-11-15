@@ -100,6 +100,7 @@
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
 
     <!-- AppearanceSettings.kt（テーマプリセット名を含む） -->
+    <string name="settings_section_form">ペット</string>
     <string name="settings_section_wallpaper">背景壁紙</string>
     <string name="settings_wallpaper_desc">ギャラリーから画像を選んでメイン画面のチャット背景に。即時反映、フローティングウィンドウは透明のまま</string>
     <string name="settings_wallpaper_cd_current">現在の壁紙</string>
@@ -327,7 +328,7 @@
     <string name="settings_screen_vision_off">画像認識オフ</string>
     <string name="settings_screen_channel_enable">画像チャネルを有効化</string>
     <string name="settings_screen_channel_need_api">Android 11 以上が必要</string>
-    <string name="settings_screen_channel_need_model">先にローカルから OCR モデルをインポート</string>
+    <string name="settings_screen_channel_need_model">先に DLC ページでローカル画面認識パックをインポート</string>
     <string name="settings_screen_channel_on">オン：ウィンドウテキストが空のとき画面ピクセルを取り込み、端末内でのみ文字認識、アップロードはしません</string>
     <string name="settings_screen_channel_off">オフ：ウィンドウテキストのみ読み取り、スクリーンショットは一切撮りません</string>
     <string name="settings_screen_vision_enable">画像認識を有効化</string>
@@ -347,13 +348,8 @@
     <string name="settings_screen_cloud_probe">画像認識能力を検出</string>
     <string name="settings_screen_cloud_fail_fmt">クラウド画像認識が連続 %1$d 回失敗し、ローカルスクリーン認識へフォールバックしました。設定を変更するか再検出で復旧できます。</string>
     <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
-    <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
-    <string name="settings_screen_local_ready">モデルはインポート済み</string>
-    <string name="settings_screen_local_not_ready">モデル未インポート</string>
-    <string name="settings_screen_local_watch_on">端末内で見るはオン</string>
-    <string name="settings_screen_local_watch_off">端末内で見るはオフ</string>
-    <string name="settings_screen_local_enable">ローカル画像認識を有効化</string>
-    <string name="settings_screen_local_need_model">先にローカルから画像認識モデルをインポート</string>
+    <string name="settings_screen_local_enable">ローカル画像認識モデルを有効化</string>
+    <string name="settings_screen_local_need_model">先に DLC ページでローカル画面認識パックをインポート</string>
     <string name="settings_screen_local_on">オン：スクリーンショット後、端末内で画像を見て画面描写を一言添えます（10〜30 秒余分にかかります）</string>
     <string name="settings_screen_local_off">オフ：テキストのみ読み取り、画像は見ません</string>
     <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
@@ -375,14 +371,7 @@
     <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません：あなたの設定の問題ではなく、システム側でバインドに失敗しています——起動して長い時間が経ちサービス接続数が満杯のときに多く（多数のアクセシビリティ・オーバーレイサービスが同時に動いている端末で特に顕著）。\n試せる 2 つの手：スマホを 1 回再起動する。またはシステムのアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
     <string name="settings_screen_service_enable_notice">スクリーン認識は、どのアプリがフォアグラウンドかを知るためにアクセシビリティサービスの存在を必要とします。システム設定で「メル スクリーン認識 · フォアグラウンド検知」を有効にしてください。\n項目が見つかりませんか？アプリストア経由でないインストール（adb インストール、ファイルマネージャーから開いてのインストールも含む）は、Android 13 以上では既定で「制限付き設定」にブロックされます：先にアクセシビリティページで本アプリの制限付き設定を許可してください（通常は右上のメニュー、またはアプリ名を長押し）。するとこのスイッチが現れます。</string>
     <string name="settings_screen_open_system_settings">システム設定で有効化</string>
-    <string name="settings_vision_model_ready">画像認識モデルはインポート済み</string>
-    <string name="settings_vision_model_ready_desc">端末内画像認識モデルの準備完了。画像は端末内でのみ推論し、アップロードしません</string>
-    <string name="settings_vision_model_importing">画像認識モデルをインポート中…</string>
-    <string name="settings_vision_model_importing_desc">3 点セットで約 262MB。解凍に少し時間がかかります</string>
     <string name="settings_import_failed">インポート失敗</string>
-    <string name="settings_import_again">再インポート</string>
-    <string name="settings_vision_model_not_imported">画像認識モデル未インポート</string>
-    <string name="settings_vision_model_not_imported_desc">端末内で画像を見るには SmolVLM2-256M（視覚エンコーダ／デコーダ／埋め込み／語彙表、約 262MB）が必要。ローカル zip からインポートし、ダウンロードはしません。</string>
     <string name="settings_shizuku_not_installed">Shizuku：未インストール</string>
     <string name="settings_shizuku_not_running">Shizuku：インストール済み、未起動</string>
     <string name="settings_shizuku_no_permission">Shizuku：起動済み、未許可</string>
@@ -391,13 +380,7 @@
     <string name="settings_shizuku_not_running_desc">Shizuku アプリで「ワイヤレスデバッグ」か root でサーバを起動。起動までの間、スクリーン認識は従来どおりアクセシビリティを使います。</string>
     <string name="settings_shizuku_blocked_desc">許可リクエストが以前に拒否されています——ここをもう一度タップしてもダイアログは出ません。Shizuku アプリで本アプリを手動で許可してください。</string>
     <string name="settings_shizuku_no_permission_desc">許可後、本アプリは Shizuku 経由で shell レベルの操作を行えます：起動時にシステムから落ちたアクセシビリティ バインドの復帰、オーバーレイメニュー「アクセシビリティを有効化」からの手動実行。</string>
-    <string name="settings_shizuku_granted_desc">許可は整いました。アプリ起動時に、システムから落ちたアクセシビリティのバインドを復帰させます（システムの有効文字列にサービスがあるのにバインドされていない場合のみ。未有効のユーザーに代わって有効化することはありません）。オーバーレイメニューの「アクセシビリティを有効化」でいつでも手動実行できます。</string>
     <string name="settings_shizuku_request">許可をリクエスト</string>
-    <string name="settings_ocr_model_ready">OCR モデルはインポート済み</string>
-    <string name="settings_ocr_model_ready_desc">端末内文字認識モデルの準備完了。スクリーンショットはローカルでのみ認識し、アップロードしません</string>
-    <string name="settings_ocr_model_importing">OCR モデルをインポート中…</string>
-    <string name="settings_ocr_model_not_imported">OCR モデル未インポート</string>
-    <string name="settings_ocr_model_not_imported_desc">端末内文字認識には PP-OCRv4 モデル（検出＋認識＋辞書、約 15MB）が必要。ローカル zip からインポート。ダウンロードもアプリ同梱もしません。</string>
     <string name="settings_blacklist_intro">以下は読み取り可能なアプリです：スイッチをオフにする＝ブラックリストへ除外（ペットは絶対に読み取りません）。除外済みアプリは上の「除外済み」セクションに列んでおり、いつでも解除できます。</string>
     <string name="settings_blacklist_loading">読み込み中…</string>
     <string name="settings_blacklist_empty_title">起動可能アプリ一覧を取得できませんでした</string>
@@ -408,8 +391,6 @@
     <string name="settings_remove">削除</string>
     <string name="settings_screen_summary_join_fmt">%1$s · %2$s</string>
     <string name="settings_screen_cloud_probing">検出中…</string>
-    <string name="settings_ocr_model_importing_desc">リソースパッケージを展開しています。しばらくお待ちください</string>
-    <string name="settings_delete_model">モデルを削除</string>
 
     <!-- ═══ i18n L3 批 B1：汎用コンポーネント文案（AI 訳、要人間レビュー；キー名はデフォルト版と一一対応） ═══ -->
 
@@ -969,4 +950,19 @@
     <!-- バッチE：ログエクスポートの共有ダイアログ -->
     <string name="log_export_share_subject">MeaPet ログ %1$s</string>
     <string name="log_export_share_title">開発者にログを共有します</string>
+    <!-- ── DLCSettings.kt：オプションパックのロード面 ──
+         表記の鉄則：ロード ≠ インポート。「未ロード（待ち）」は端末に資源がない事だけを意味する -->
+    <string name="settings_page_dlc">DLC</string>
+    <string name="settings_screen_ocr_not_loaded">端末内文字認識は未ロード</string>
+    <string name="settings_dlc_local_enable">ローカル画面認識パックをロード</string>
+    <string name="settings_dlc_local_on">ロード済み：「スクリーン認識」ページに「画像チャネルを有効化」と「ローカル画像認識を有効化」が現れ、端末内での読み取りが許可されます</string>
+    <string name="settings_dlc_local_off">未ロード：OCR も端末内画像認識も走りません。既存のスイッチ値は保持され、再ロードで戻ります</string>
+    <string name="settings_dlc_pack_loaded">ロード済み</string>
+    <string name="settings_dlc_pack_off">未ロード</string>
+    <string name="settings_dlc_pack_res_present">資源インポート済み（1 系統以上）</string>
+    <string name="settings_dlc_pack_res_missing">ロード待ち：モデル未インポート</string>
+    <string name="settings_dlc_import_desc">DLC パックをインポート</string>
+    <string name="settings_dlc_unload_desc">ローカル画面認識パックをアンロード</string>
+    <string name="settings_dlc_exit_select_desc">選択を終了</string>
+    <string name="settings_dlc_import_failed_fmt">インポート失敗：%1$s</string>
 </resources>

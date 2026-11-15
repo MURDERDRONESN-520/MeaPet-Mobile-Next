@@ -100,6 +100,7 @@
     <string name="settings_param_max_tokens_fmt">Max tokens: %1$d</string>
 
     <!-- AppearanceSettings.kt（含主题预设名） -->
+    <string name="settings_section_form">Pet</string>
     <string name="settings_section_wallpaper">Background wallpaper</string>
     <string name="settings_wallpaper_desc">Pick an image from the gallery as the main-screen chat background; it takes effect immediately and the floating window stays transparent</string>
     <string name="settings_wallpaper_cd_current">Current wallpaper</string>
@@ -327,7 +328,7 @@
     <string name="settings_screen_vision_off">Vision off</string>
     <string name="settings_screen_channel_enable">Enable image channel</string>
     <string name="settings_screen_channel_need_api">Requires Android 11+</string>
-    <string name="settings_screen_channel_need_model">Import an OCR model locally first</string>
+    <string name="settings_screen_channel_need_model">Import the local screen pack on the DLC page first</string>
     <string name="settings_screen_channel_on">On: when window text comes back empty, screen pixels are captured and recognized locally only, never uploaded</string>
     <string name="settings_screen_channel_off">Off: only window text is read; screenshots are never taken</string>
     <string name="settings_screen_vision_enable">Enable vision</string>
@@ -347,13 +348,8 @@
     <string name="settings_screen_cloud_probe">Detect vision capability</string>
     <string name="settings_screen_cloud_fail_fmt">Cloud vision has failed %1$d times in a row and has fallen back to local screen reading. Change the configuration or re-run the detection to recover.</string>
     <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
-    <string name="settings_screen_local_section">Import a local vision model</string>
-    <string name="settings_screen_local_ready">Model imported</string>
-    <string name="settings_screen_local_not_ready">Model not imported</string>
-    <string name="settings_screen_local_watch_on">On-device looking is on</string>
-    <string name="settings_screen_local_watch_off">On-device looking is off</string>
-    <string name="settings_screen_local_enable">Enable local vision</string>
-    <string name="settings_screen_local_need_model">Import a vision model locally first</string>
+    <string name="settings_screen_local_enable">Enable local vision model</string>
+    <string name="settings_screen_local_need_model">Import the local screen pack on the DLC page first</string>
     <string name="settings_screen_local_on">On: after a screenshot, the image is looked at on this device and a description line is added (costs 10–30 extra seconds)</string>
     <string name="settings_screen_local_off">Off: only text is read; the screen image is never looked at</string>
     <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
@@ -375,14 +371,7 @@
     <string name="settings_screen_service_bound_notice">The toggle in system settings is already on, but the service won\'t bind: this isn\'t a settings problem on your side — the system side fails to bind it. It\'s common after the device has been up a long time and the service connection pool is full (especially noticeable when many accessibility and overlay services are running at once).\nTwo things to try: reboot the phone once; or toggle \"Mel Screen Recognition\" off and back on in the system accessibility list. If it still fails, turn off a few unused accessibility services and come back to enable this one.</string>
     <string name="settings_screen_service_enable_notice">Screen recognition needs an accessibility service present to know which app is in the foreground. Go to system settings and enable \"Mel Screen Recognition · Foreground Detection\".\nCan\'t find it? Packages not installed from an app store (adb installs and packages opened from a file manager both count) are blocked by \"Restricted settings\" by default on Android 13 and above: first allow restricted settings for this app on the accessibility page (usually in the top-right menu, or long-press the app name); then this toggle will appear.</string>
     <string name="settings_screen_open_system_settings">Enable in system settings</string>
-    <string name="settings_vision_model_ready">Vision model imported</string>
-    <string name="settings_vision_model_ready_desc">The on-device vision model is ready; images are inferred only on this device and never uploaded</string>
-    <string name="settings_vision_model_importing">Importing the vision model…</string>
-    <string name="settings_vision_model_importing_desc">The three files total about 262MB; unpacking takes a moment</string>
     <string name="settings_import_failed">Import failed</string>
-    <string name="settings_import_again">Import again</string>
-    <string name="settings_vision_model_not_imported">Vision model not imported</string>
-    <string name="settings_vision_model_not_imported_desc">On-device vision needs SmolVLM2-256M (vision encoder / decoder / embeddings / tokenizer, about 262MB). Import from a local zip; nothing is downloaded.</string>
     <string name="settings_shizuku_not_installed">Shizuku: not installed</string>
     <string name="settings_shizuku_not_running">Shizuku: installed, not running</string>
     <string name="settings_shizuku_no_permission">Shizuku: running, not authorized</string>
@@ -391,13 +380,7 @@
     <string name="settings_shizuku_not_running_desc">In the Shizuku app, start the server with \"Wireless debugging\" or root. Until then, screen recognition still goes through accessibility.</string>
     <string name="settings_shizuku_blocked_desc">An authorization request was denied before — tapping here again won\'t show a dialog; open the Shizuku app and allow this app manually.</string>
     <string name="settings_shizuku_no_permission_desc">With authorization, this app can perform shell-level operations through Shizuku: restoring a dropped accessibility binding at startup, and manual \"Enable accessibility\" from the overlay menu.</string>
-    <string name="settings_shizuku_granted_desc">Authorization is in place. At startup the app uses it to restore an accessibility binding the system dropped (only when the service is in the system\'s enabled string but not bound — it never enables on behalf of users who never opted in); the overlay menu\'s \"Enable accessibility\" triggers it manually anytime.</string>
     <string name="settings_shizuku_request">Request authorization</string>
-    <string name="settings_ocr_model_ready">OCR model imported</string>
-    <string name="settings_ocr_model_ready_desc">The on-device text-recognition model is ready; screenshots are recognized only locally and never uploaded</string>
-    <string name="settings_ocr_model_importing">Importing the OCR model…</string>
-    <string name="settings_ocr_model_not_imported">OCR model not imported</string>
-    <string name="settings_ocr_model_not_imported_desc">On-device text recognition needs the PP-OCRv4 models (detection + recognition + dictionary, about 15MB). Import from a local zip; not downloaded and not bundled with the app.</string>
     <string name="settings_blacklist_intro">Below are the apps that can be read: turning a switch off = excluding it into the blacklist (the pet never reads it). Excluded apps are listed in the \"Excluded\" section above and can be removed anytime.</string>
     <string name="settings_blacklist_loading">Loading…</string>
     <string name="settings_blacklist_empty_title">Couldn\'t fetch the list of launchable apps</string>
@@ -408,8 +391,6 @@
     <string name="settings_remove">Remove</string>
     <string name="settings_screen_summary_join_fmt">%1$s · %2$s</string>
     <string name="settings_screen_cloud_probing">Checking…</string>
-    <string name="settings_ocr_model_importing_desc">Unpacking resource bundle, please wait</string>
-    <string name="settings_delete_model">Delete model</string>
 
     <!-- ═══ i18n L3 批 B1：通用组件文案（AI 译，待人审；键名与默认档一一对应） ═══ -->
 
@@ -969,4 +950,19 @@
     <!-- Batch E: log export share dialog -->
     <string name="log_export_share_subject">MeaPet log %1$s</string>
     <string name="log_export_share_title">Share logs with the developer</string>
+    <!-- ── DLCSettings.kt: the load surface for optional packs ──
+         Wording rule: loading != importing. "Pending load" only says the assets are not on the device -->
+    <string name="settings_page_dlc">DLC</string>
+    <string name="settings_screen_ocr_not_loaded">On-device OCR not loaded</string>
+    <string name="settings_dlc_local_enable">Load local screen pack</string>
+    <string name="settings_dlc_local_on">Loaded: the Screen recognition page shows \"Enable image channel\" and \"Enable local vision\", and only now may text and frames be read on this device</string>
+    <string name="settings_dlc_local_off">Not loaded: neither OCR nor on-device vision runs. Your existing switch values are kept, so reloading restores them</string>
+    <string name="settings_dlc_pack_loaded">Loaded</string>
+    <string name="settings_dlc_pack_off">Not loaded</string>
+    <string name="settings_dlc_pack_res_present">Assets imported (at least one)</string>
+    <string name="settings_dlc_pack_res_missing">Pending load: models not imported</string>
+    <string name="settings_dlc_import_desc">Import DLC pack</string>
+    <string name="settings_dlc_unload_desc">Unload local screen pack</string>
+    <string name="settings_dlc_exit_select_desc">Exit selection</string>
+    <string name="settings_dlc_import_failed_fmt">Import failed: %1$s</string>
 </resources>

@@ -27,6 +27,7 @@ import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemoryService
 import com.meapet.mobile.screen.ScreenAskFlow
 import com.meapet.mobile.screen.vision.SmolVlmEngine
+import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.vision.SmolVlmModelManager
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.ScreenRecognitionController
@@ -356,6 +357,11 @@ class AppContainer(
     /** 本地识图模型（SmolVLM2 三件套 + 词表）的本地导入与状态（不打进 APK、不下载）。 */
     val smolVlmModelManager: SmolVlmModelManager by lazy {
         SmolVlmModelManager(context)
+    }
+
+    /** DLC 包级导入（读 `dlc.json` 声明、验包、分发落盘给两个模型管理器）。 */
+    val dlcPackManager: DlcPackManager by lazy {
+        DlcPackManager(context)
     }
 
     private val smolVlmLock = Any()

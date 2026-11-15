@@ -40,6 +40,31 @@ fun localVisionActive(visionEnabled: Boolean, localVisionEnabled: Boolean): Bool
     visionEnabled && localVisionEnabled
 
 /**
+ * DLC 化后的**生效判定**：本地识图这一路要「包装载 ∧ 伞开 ∧ 自己开」三者齐了才跑。
+ *
+ * 与门 [localVisionActive] 一个字没改——包装载是**加在旁边的第二道闸**，不是把它换掉
+ * （人 2026-11-15 裁 DLC 时定的红线）。为什么闸要装在运行时而不只装在 UI 显示上：
+ * 只在识屏页把两格藏起来、底下照跑，那就不是可选包，是把开关藏进了别的页。
+ */
+fun localVisionEffective(
+    packLoaded: Boolean,
+    visionEnabled: Boolean,
+    localVisionEnabled: Boolean,
+): Boolean = packLoaded && localVisionActive(visionEnabled, localVisionEnabled)
+
+/** 同上，本地识字（OCR）这一路：包装载 ∧ 子开关开。 */
+fun localOcrEffective(packLoaded: Boolean, ocrEnabled: Boolean): Boolean = packLoaded && ocrEnabled
+
+/**
+ * 包装载态在**用户从没拨过它**时的派生值：本地两格里任一本来就开着，就算已装载。
+ *
+ * 不这么处理会静默吃掉老用户的既有行为——他一升级，识字与看图都停了，
+ * 还得自己去新页找回原来那个开关。真·默认关只对"两格都关着"的新状态成立。
+ */
+fun dlcLocalPackLoadedByDefault(ocrEnabled: Boolean, localVisionEnabled: Boolean): Boolean =
+    ocrEnabled || localVisionEnabled
+
+/**
  * 画面通道**二选一**（人 2026-11-06 裁）：开云端任一档，本地那一路自动关。
  * 只在"这次把云端打开"时改对方；关云端不该顺手把本地打开。
  */

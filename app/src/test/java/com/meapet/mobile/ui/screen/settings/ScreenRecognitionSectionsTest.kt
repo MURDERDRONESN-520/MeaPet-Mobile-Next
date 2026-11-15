@@ -2,6 +2,10 @@ package com.meapet.mobile.ui.screen.settings
 
 import com.meapet.mobile.R
 import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
+import com.meapet.mobile.screen.dlcLocalPackLoadedByDefault
+import com.meapet.mobile.screen.localOcrEffective
+import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.screen.localVisionEffective
 import com.meapet.mobile.screen.localVisionActive
 import com.meapet.mobile.screen.localVisionAfterCloudOn
 import com.meapet.mobile.screen.visionBranchLocks
@@ -32,6 +36,7 @@ class ScreenRecognitionSectionsTest {
         model: String = "",
         localVision: Boolean = false,
         smolVlmReady: Boolean = false,
+        pack: Boolean = true,
         auto: Boolean = false,
         interval: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_INTERVAL_SEC,
         jitter: Int = SettingsKeys.Defaults.SCREEN_RECOGNITION_JITTER_SEC,
@@ -42,6 +47,7 @@ class ScreenRecognitionSectionsTest {
         screenVisionTwoModel = twoModel,
         screenVisionModel = model,
         screenLocalVisionEnabled = localVision,
+        dlcLocalScreenEnabled = pack,
         smolVlmModelState = if (smolVlmReady) SmolVlmModelState.Ready else SmolVlmModelState.NotImported,
         screenAutoTriggerEnabled = auto,
         screenRecIntervalSec = interval,
@@ -62,6 +68,60 @@ class ScreenRecognitionSectionsTest {
             R.string.settings_screen_ocr_off to R.string.settings_screen_vision_on,
             imageChannelSummaryParts(state(vision = true))
         )
+        // 包没装载时不许报"已开/未开"：那一格压根没渲染，报它就是报一个看不见的现值
+        assertEquals(
+            R.string.settings_screen_ocr_not_loaded,
+            imageChannelSummaryParts(state(ocr = true, pack = false)).first
+        )
+    }
+
+    /**
+     * 装载闸是**加在旁边的第二道闸**，不许把 11-06 那条与门替换掉：
+     * 三道齐了才生效，任一不开都不生效；而关掉包装不许改动 OCR / 本地识图自己的开关值
+     * （值保留在 ViewModel 层，这里钉的是判定式本身）。
+     */
+    @Test
+    fun packGateIsAnExtraGateNotAReplacement() {
+        assertTrue(localVisionEffective(packLoaded = true, visionEnabled = true, localVisionEnabled = true))
+        assertFalse(localVisionEffective(packLoaded = false, visionEnabled = true, localVisionEnabled = true))
+        assertFalse(localVisionEffective(packLoaded = true, visionEnabled = false, localVisionEnabled = true))
+        assertFalse(localVisionEffective(packLoaded = true, visionEnabled = true, localVisionEnabled = false))
+
+        assertTrue(localOcrEffective(packLoaded = true, ocrEnabled = true))
+        assertFalse("包装载了也不许替 OCR 子开关点头", localOcrEffective(packLoaded = true, ocrEnabled = false))
+        assertFalse(localOcrEffective(packLoaded = false, ocrEnabled = true))
+    }
+
+    /** 从没拨过装载开关的老配置：本地两格任一开着就算已装载，别让人一升级就静默失去在用的功能。 */
+    @Test
+    fun neverTouchedPackDerivesFromExistingLocalSwitches() {
+        assertFalse(dlcLocalPackLoadedByDefault(ocrEnabled = false, localVisionEnabled = false))
+        assertTrue(dlcLocalPackLoadedByDefault(ocrEnabled = true, localVisionEnabled = false))
+        assertTrue(dlcLocalPackLoadedByDefault(ocrEnabled = false, localVisionEnabled = true))
+    }
+
+    /**
+     * DLC 页摘要的**两轴不许压成一格**（丙：导入 ≠ 装载）：
+     * 拨了开关但资源没进设备，是"已装载 + 待装载"，不是"好了"，也不是"没装"。
+     * 压成一轴的话，用户会以为开关一拨模型就到了设备上。
+     */
+    @Test
+    fun dlcPackSummaryKeepsLoadAndImportAxesApart() {
+        val none = state(pack = false).copy(ppOcrModelState = PpOcrModelState.NotImported)
+        assertEquals(
+            R.string.settings_dlc_pack_off to R.string.settings_dlc_pack_res_missing,
+            dlcLocalPackSummaryParts(none)
+        )
+        assertEquals(
+            "开关拨了、资源没进来：两轴各说各的",
+            R.string.settings_dlc_pack_loaded to R.string.settings_dlc_pack_res_missing,
+            dlcLocalPackSummaryParts(none.copy(dlcLocalScreenEnabled = true))
+        )
+        assertEquals(
+            "只导入 OCR 一路也算资源在场——这包是捆绑卖的，缺哪一路由那两格逐条讲",
+            R.string.settings_dlc_pack_res_present,
+            dlcLocalPackSummaryParts(none.copy(dlcLocalScreenEnabled = true, ppOcrModelState = PpOcrModelState.Ready)).second
+        )
     }
 
     @Test
@@ -77,22 +137,6 @@ class ScreenRecognitionSectionsTest {
             cloudVisionSummaryRes(state(twoModel = true))
         )
         assertEquals(R.string.settings_screen_cloud_none, cloudVisionSummaryRes(state()))
-    }
-
-    @Test
-    fun localSummaryDistinguishesMissingModelFromSwitchOff() {
-        assertEquals(
-            R.string.settings_screen_local_not_ready to R.string.settings_screen_local_watch_off,
-            localVisionSummaryParts(state())
-        )
-        assertEquals(
-            R.string.settings_screen_local_ready to R.string.settings_screen_local_watch_off,
-            localVisionSummaryParts(state(smolVlmReady = true))
-        )
-        assertEquals(
-            R.string.settings_screen_local_ready to R.string.settings_screen_local_watch_on,
-            localVisionSummaryParts(state(smolVlmReady = true, localVision = true))
-        )
     }
 
     @Test

@@ -101,6 +101,7 @@
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
 
     <!-- AppearanceSettings.kt（含 ui/theme 预设名） -->
+    <string name="settings_section_form">形象</string>
     <string name="settings_section_wallpaper">背景壁纸</string>
     <string name="settings_wallpaper_desc">从相册选一张图片作为主界面聊天背景，实时生效；悬浮窗保持透明</string>
     <string name="settings_wallpaper_cd_current">当前壁纸</string>
@@ -328,7 +329,7 @@
     <string name="settings_screen_vision_off">识图未开</string>
     <string name="settings_screen_channel_enable">启用图像通道</string>
     <string name="settings_screen_channel_need_api">需 Android 11 及以上</string>
-    <string name="settings_screen_channel_need_model">需先从本地导入 OCR 模型</string>
+    <string name="settings_screen_channel_need_model">需先在 DLC 页导入本地识屏包</string>
     <string name="settings_screen_channel_on">已开启：文字读空时截取屏幕像素，仅在本地识字、不上传</string>
     <string name="settings_screen_channel_off">关闭中：只读窗口文字，绝不截屏</string>
     <string name="settings_screen_vision_enable">启用识图</string>
@@ -348,13 +349,8 @@
     <string name="settings_screen_cloud_probe">检测识图能力</string>
     <string name="settings_screen_cloud_fail_fmt">云端识图已连续失败 %1$d 次，已回退本地识屏。修改配置或重新检测可恢复。</string>
     <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
-    <string name="settings_screen_local_section">导入本地识图模型</string>
-    <string name="settings_screen_local_ready">模型已导入</string>
-    <string name="settings_screen_local_not_ready">模型未导入</string>
-    <string name="settings_screen_local_watch_on">本机看图已开</string>
-    <string name="settings_screen_local_watch_off">本机看图未开</string>
-    <string name="settings_screen_local_enable">启用本地识图</string>
-    <string name="settings_screen_local_need_model">需先从本地导入识图模型</string>
+    <string name="settings_screen_local_enable">启用本地识图模型</string>
+    <string name="settings_screen_local_need_model">需先在 DLC 页导入本地识屏包</string>
     <string name="settings_screen_local_on">已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）</string>
     <string name="settings_screen_local_off">关闭中：只读文字，不看画面</string>
     <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
@@ -376,14 +372,7 @@
     <string name="settings_screen_service_bound_notice">系统里这一格已经打开，但服务没绑上：不是你的设置问题，是系统侧绑不动它——常见于开机久了服务连接数占满（这台机器上同时挂着不少无障碍与悬浮服务时尤其明显）。\n可行的两步：重启一次手机；或在系统无障碍列表里把「梅尔识屏」关掉再打开一次。仍不行就先关掉几个不用的无障碍服务，再回来开本服务。</string>
     <string name="settings_screen_service_enable_notice">识屏需要无障碍服务在场才能知道当前在哪个应用。去系统设置里启用「梅尔识屏 · 前台检测」。\n找不到这一项？不是从应用商店装的包（adb 装的、文件管理器点开装的都算）在 Android 13 及以上默认被「受限设置」挡住：先在无障碍页里允许本应用的受限设置（一般在右上角菜单里，或长按应用名），这个开关才会出现。</string>
     <string name="settings_screen_open_system_settings">去系统设置启用</string>
-    <string name="settings_vision_model_ready">识图模型已导入</string>
-    <string name="settings_vision_model_ready_desc">端侧看图模型就绪；画面只在本机推理、不上传</string>
-    <string name="settings_vision_model_importing">正在导入识图模型…</string>
-    <string name="settings_vision_model_importing_desc">三件套约 262MB，解压需要一点时间</string>
     <string name="settings_import_failed">导入失败</string>
-    <string name="settings_import_again">重新导入</string>
-    <string name="settings_vision_model_not_imported">识图模型未导入</string>
-    <string name="settings_vision_model_not_imported_desc">端侧看图需 SmolVLM2-256M（视觉编码器/解码器/词嵌入/词表，约 262MB）。从本地 zip 导入，不下载。</string>
     <string name="settings_shizuku_not_installed">Shizuku：未安装</string>
     <string name="settings_shizuku_not_running">Shizuku：已安装，未激活</string>
     <string name="settings_shizuku_no_permission">Shizuku：已激活，未授权</string>
@@ -392,13 +381,7 @@
     <string name="settings_shizuku_not_running_desc">在 Shizuku 应用里用「无线调试」或 root 激活服务端。激活前识屏照旧走无障碍。</string>
     <string name="settings_shizuku_blocked_desc">授权请求被拒过——再到这里点一次不会弹窗，须去 Shizuku 应用里手动允许本应用。</string>
     <string name="settings_shizuku_no_permission_desc">允许后本应用才能经 Shizuku 执行 shell 级操作：启动时救回被系统掉落的无障碍绑定、悬浮窗菜单「启动无障碍」手动代启。</string>
-    <string name="settings_shizuku_granted_desc">授权已就位。应用启动时会用它救回被系统掉落的无障碍绑定（仅限系统串里已启用但服务没绑上的场合，绝不代未启用过的用户开启）；悬浮窗菜单「启动无障碍」可随时手动触发。</string>
     <string name="settings_shizuku_request">请求授权</string>
-    <string name="settings_ocr_model_ready">OCR 模型已导入</string>
-    <string name="settings_ocr_model_ready_desc">端侧识字模型就绪；截图仅在本地识别、不上传</string>
-    <string name="settings_ocr_model_importing">正在导入 OCR 模型…</string>
-    <string name="settings_ocr_model_not_imported">OCR 模型未导入</string>
-    <string name="settings_ocr_model_not_imported_desc">端侧识字需 PP-OCRv4 模型（检测+识别+字典，约 15MB）。从本地 zip 导入，不下载、不打进应用。</string>
     <string name="settings_blacklist_intro">下面是可读取的应用：把开关关掉＝排除进黑名单（桌宠对它绝不读取）。已排除的应用列在上方「已排除」一节，可随时移除。</string>
     <string name="settings_blacklist_loading">加载中…</string>
     <string name="settings_blacklist_empty_title">没取到可启动应用列表</string>
@@ -409,8 +392,6 @@
     <string name="settings_remove">移除</string>
     <string name="settings_screen_summary_join_fmt">%1$s · %2$s</string>
     <string name="settings_screen_cloud_probing">检测中…</string>
-    <string name="settings_ocr_model_importing_desc">正在解压资源包，请稍候</string>
-    <string name="settings_delete_model">删除模型</string>
 
     <!-- ═══ i18n L3 批 B1：通用组件文案（ui/component/；默认档=中文原文；en/ja 为 AI 译待人审） ═══ -->
 
@@ -970,4 +951,19 @@
     <!-- 批E：日志导出分享对话框 -->
     <string name="log_export_share_subject">MeaPet 日志 %1$s</string>
     <string name="log_export_share_title">分享日志给开发者</string>
+    <!-- ── DLCSettings.kt：可选包的装载面（人 2026-11-15 裁：DLC 页管启用，功能格留在原页）──
+         措辞铁律：装载 ≠ 导入。"待装载"只说资源没进设备，不许暗示拨了开关模型就到了 -->
+    <string name="settings_page_dlc">DLC</string>
+    <string name="settings_screen_ocr_not_loaded">本地识字未装载</string>
+    <string name="settings_dlc_local_enable">装载本地识屏包</string>
+    <string name="settings_dlc_local_on">已装载：识屏页出现「启用图像通道」与「启用本地识图」两格，运行时才允许在本机读字、看图</string>
+    <string name="settings_dlc_local_off">未装载：OCR 与本机看图都不跑。你已有的开关值保留着，重新装载就回到原样</string>
+    <string name="settings_dlc_pack_loaded">已装载</string>
+    <string name="settings_dlc_pack_off">未装载</string>
+    <string name="settings_dlc_pack_res_present">资源已导入（至少一路）</string>
+    <string name="settings_dlc_pack_res_missing">待装载：模型未导入</string>
+    <string name="settings_dlc_import_desc">导入 DLC 包</string>
+    <string name="settings_dlc_import_failed_fmt">导入失败：%1$s</string>
+    <string name="settings_dlc_unload_desc">卸载本地识屏包</string>
+    <string name="settings_dlc_exit_select_desc">退出多选</string>
 </resources>

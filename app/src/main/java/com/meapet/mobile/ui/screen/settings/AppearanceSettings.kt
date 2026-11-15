@@ -77,17 +77,100 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 // ═══════════════════════════════════════════════════
-//  外观：背景壁纸、气泡透明度、主题模式与配色预设
+//  外观：形象（桌宠名 / 悬浮窗形状）、背景壁纸、主题
 // ═══════════════════════════════════════════════════
 
-/** 背景壁纸：当前预览 + 从相册选图 + 恢复默认 + 模糊强度。 */
+/**
+ * 形象：桌宠名 + 悬浮窗矩形（自动开关 + 长宽比）。
+ *
+ * 切分（人 2026-11-15 裁）：外观原来一整卡混装——壁纸、模糊、窗口长宽比、主题、语言
+ * 挤在一个层次里；实际层次是形象（桌宠本体）与纹理（背景）两轴。长宽比塑造的是
+ * 立绘外接框（桌宠的窗口形状），归形象不归壁纸。
+ * 标题由所在卡的 SettingsCard 出。
+ */
+@Composable
+internal fun PetIdentitySection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    darkTheme: Boolean
+) {
+    // 桌宠名（人 2026-11-15 裁：从对话页的人设区挪进形象——名字属于形象，不属于 prompt）
+    var petName by remember(state.petName) { mutableStateOf(state.petName) }
+    OutlinedTextField(
+        value = petName,
+        onValueChange = { petName = it },
+        modifier = Modifier
+            .fillMaxWidth()
+            .saveOnFocusChange { viewModel.savePetName(petName) },
+        label = { Text(stringResource(R.string.settings_pet_name_label)) },
+        supportingText = { Text(stringResource(R.string.settings_pet_name_desc)) },
+        singleLine = true
+    )
+
+    Spacer(Modifier.height(12.dp))
+
+    // ── 悬浮窗矩形 ──
+    // 这一节只管**形状**。大小是连续量，数字框给不出手感，交回悬浮窗里的手势：
+    // 两指捏立绘、三指捏窗口。比例预填的是量测到的立绘外接框，所以一进来就有数、不是空框。
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_overlay_auto),
+        description = stringResource(R.string.settings_overlay_auto_desc),
+        checked = state.overlayWinAuto,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateOverlayWinAuto(it) }
+    )
+
+    val ratioW = state.overlayRatioW.toInt().coerceAtLeast(0).toString()
+    val ratioH = state.overlayRatioH.toInt().coerceAtLeast(0).toString()
+    var localRatioW by remember { mutableStateOf(ratioW) }
+    var localRatioH by remember { mutableStateOf(ratioH) }
+    LaunchedEffect(ratioW, ratioH) {
+        if (localRatioW != ratioW) localRatioW = ratioW
+        if (localRatioH != ratioH) localRatioH = ratioH
+    }
+    Text(
+        text = stringResource(R.string.settings_overlay_ratio_title),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = localRatioW,
+            onValueChange = { localRatioW = it.filter(Char::isDigit).take(3) },
+            modifier = Modifier
+                .weight(1f)
+                .saveOnFocusChange { commitOverlayRatio(localRatioW, localRatioH, viewModel) },
+            label = { Text(stringResource(R.string.settings_overlay_ratio_w)) },
+            enabled = !state.overlayWinAuto,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = localRatioH,
+            onValueChange = { localRatioH = it.filter(Char::isDigit).take(3) },
+            modifier = Modifier
+                .weight(1f)
+                .saveOnFocusChange { commitOverlayRatio(localRatioW, localRatioH, viewModel) },
+            label = { Text(stringResource(R.string.settings_overlay_ratio_h)) },
+            enabled = !state.overlayWinAuto,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true
+        )
+    }
+    Text(
+        text = stringResource(R.string.settings_overlay_ratio_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+/** 背景壁纸：当前预览 + 从相册选图 + 恢复默认 + 模糊强度。标题由所在卡的 SettingsCard 出。 */
 @Composable
 internal fun BackgroundWallpaperSection(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     darkTheme: Boolean
 ) {
-    SectionTitle(stringResource(R.string.settings_section_wallpaper))
     Text(
         text = stringResource(R.string.settings_wallpaper_desc),
         style = MaterialTheme.typography.bodySmall,
@@ -300,18 +383,13 @@ private fun gaussianBlurBitmap(src: Bitmap, sigma: Float): Bitmap {
     return Bitmap.createBitmap(outPx, w, h, Bitmap.Config.ARGB_8888)
 }
 
-/** 外观：背景壁纸 + 聊天气泡透明度 + 主题（模式 / 动态颜色 / 颜色预设）。 */
+/** 主题：气泡 / 斜杠预览透明度 + 主题模式 + 语言 + 动态颜色 / 配色预设。标题由所在卡的 SettingsCard 出。 */
 @Composable
-internal fun AppearanceSection(
+internal fun ThemeSection(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     darkTheme: Boolean
 ) {
-    // ── 背景壁纸 ──
-    BackgroundWallpaperSection(state, viewModel, darkTheme)
-
-    Spacer(Modifier.height(12.dp))
-
     // ── 聊天气泡 ──
     // 透明度滑杆（0.2~1.0）。用本地 remember 拖动顺滑，松手才落盘（与语速一致）。
     val alpha = state.chatBubbleAlpha.toFloat().coerceIn(0.2f, 1.0f)
@@ -365,65 +443,6 @@ internal fun AppearanceSection(
         modifier = Modifier.fillMaxWidth(),
         colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
     )
-
-    Spacer(Modifier.height(12.dp))
-
-    // ── 悬浮窗矩形 ──
-    // 这一页只管**形状**。大小是连续量，数字框给不出手感，交回悬浮窗里的手势：
-    // 两指捏立绘、三指捏窗口。比例预填的是量测到的立绘外接框，所以一进来就有数、不是空框。
-    SettingsSwitchRow(
-        label = stringResource(R.string.settings_overlay_auto),
-        description = stringResource(R.string.settings_overlay_auto_desc),
-        checked = state.overlayWinAuto,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateOverlayWinAuto(it) }
-    )
-
-    val ratioW = state.overlayRatioW.toInt().coerceAtLeast(0).toString()
-    val ratioH = state.overlayRatioH.toInt().coerceAtLeast(0).toString()
-    var localRatioW by remember { mutableStateOf(ratioW) }
-    var localRatioH by remember { mutableStateOf(ratioH) }
-    LaunchedEffect(ratioW, ratioH) {
-        if (localRatioW != ratioW) localRatioW = ratioW
-        if (localRatioH != ratioH) localRatioH = ratioH
-    }
-    Text(
-        text = stringResource(R.string.settings_overlay_ratio_title),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = localRatioW,
-            onValueChange = { localRatioW = it.filter(Char::isDigit).take(3) },
-            modifier = Modifier
-                .weight(1f)
-                .saveOnFocusChange { commitOverlayRatio(localRatioW, localRatioH, viewModel) },
-            label = { Text(stringResource(R.string.settings_overlay_ratio_w)) },
-            enabled = !state.overlayWinAuto,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true
-        )
-        OutlinedTextField(
-            value = localRatioH,
-            onValueChange = { localRatioH = it.filter(Char::isDigit).take(3) },
-            modifier = Modifier
-                .weight(1f)
-                .saveOnFocusChange { commitOverlayRatio(localRatioW, localRatioH, viewModel) },
-            label = { Text(stringResource(R.string.settings_overlay_ratio_h)) },
-            enabled = !state.overlayWinAuto,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true
-        )
-    }
-    Text(
-        text = stringResource(R.string.settings_overlay_ratio_desc),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
-    Spacer(Modifier.height(12.dp))
-    SectionTitle(stringResource(R.string.settings_section_theme))
 
     // ── 主题模式 ──
     ThemeModeSelector(

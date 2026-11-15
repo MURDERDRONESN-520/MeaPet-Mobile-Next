@@ -284,6 +284,16 @@ object SettingsKeys {
      */
     const val SCREEN_LOCAL_VISION_ENABLED = "screen_local_vision_enabled"
 
+    /**
+     * DLC「本地识屏」包的装载开关：开了，识屏页才出现本地识字与本地看图那两格，运行时才允许生效。
+     *
+     * 这是加在既有闸旁边的**第二道闸**，不是替换：`screenOcrEnabled`、与门、四态路由、熔断
+     * 一律照旧（人 2026-11-15 裁 DLC 化时点名的红线）。
+     * 出厂默认关，但**无记录时按既有本地开关派生**——老用户不该因为多了一道闸就静默失去已在用的功能，
+     * 派生式见 `ScreenRoute.dlcLocalPackLoadedByDefault`。
+     */
+    const val DLC_LOCAL_SCREEN_ENABLED = "dlc_local_screen_enabled"
+
     /** 合理的默认值。 */
     object Defaults {
         const val API_URL = "https://api.deepseek.com/v1"
@@ -320,6 +330,7 @@ object SettingsKeys {
         const val SCREEN_VISION_MODEL = ""
         const val SCREEN_VISION_FAIL_COUNT = 0
         const val SCREEN_LOCAL_VISION_ENABLED = false
+        const val DLC_LOCAL_SCREEN_ENABLED = false
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_STAGE = 0

@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -83,6 +84,7 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     VOICE(R.string.settings_page_voice),
     SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
     SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
+    DLC(R.string.settings_page_dlc),
     DATA(R.string.settings_page_data),
     LOCATION(R.string.settings_page_location),
     ABOUT(R.string.settings_page_about),
@@ -239,6 +241,10 @@ internal fun SettingsScreen(
             )
         }
     ) { padding ->
+        // 外层 Box **不吃** Scaffold 的 padding——那是内容 Column 的事；
+        // 外层只负责给 FAB 一个全屏坐标系。padding 套两遍会把整页内容再顶下去一截
+        // （人 2026-11-15 报「所有选项被整体下移」，根因就是它）
+        Box(Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = page,
             transitionSpec = {
@@ -273,17 +279,21 @@ internal fun SettingsScreen(
 
                     SettingsPage.CHAT -> {
                         TourHole(TourStep.CHAT_PROMPT) {
-                            SettingsCard { SystemPromptSection(settingsViewModel, local, state) }
+                            SettingsCard { SystemPromptSection(settingsViewModel, local) }
                         }
                         TourHole(TourStep.CHAT_MEMORY) {
                             SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }
                         }
                     }
 
-                    // AppearanceSection 内部已含背景壁纸 / 气泡透明度 / 主题三小节
+                    // 切分（人 2026-11-15 裁）：外观原来一整卡混装——壁纸、模糊、窗口长宽比、
+                    // 主题、语言挤在一个层次里；实际层次是形象（桌宠本体）与纹理（背景）两轴，
+                    // 主题/语言是第三轴（界面），各归各卡。
                     SettingsPage.APPEARANCE -> {
                         TourHole(TourStep.APPEARANCE_MAIN) {
-                            SettingsCard { AppearanceSection(state, settingsViewModel, darkTheme) }
+                            SettingsCard(title = stringResource(R.string.settings_section_form)) {
+                                PetIdentitySection(state, settingsViewModel, darkTheme)
+                            }
                         }
                         TourHole(TourStep.APPEARANCE_PETFORM) {
                             SettingsCard { PetFormSection(state, settingsViewModel) }
@@ -291,6 +301,12 @@ internal fun SettingsScreen(
                         // 头像单开一页：两档 + 选图 + 裁剪，塞进外观主页会把那一页撑得太长
                         SettingsCard {
                             NavRow(stringResource(R.string.settings_nav_avatar), onClick = { page = SettingsPage.AVATAR })
+                        }
+                        SettingsCard(title = stringResource(R.string.settings_section_wallpaper)) {
+                            BackgroundWallpaperSection(state, settingsViewModel, darkTheme)
+                        }
+                        SettingsCard(title = stringResource(R.string.settings_section_theme)) {
+                            ThemeSection(state, settingsViewModel, darkTheme)
                         }
                     }
 
@@ -346,6 +362,11 @@ internal fun SettingsScreen(
                         ScreenBlacklistPage(state = state, viewModel = settingsViewModel)
                     }
 
+                    // DLC 页：装载面（一行开关）。＋ 是包级导入口，走下面的 FAB 槽
+                    SettingsPage.DLC -> {
+                        DlcScreen(state, settingsViewModel, darkTheme)
+                    }
+
                     SettingsPage.ABOUT -> {
                         SettingsCard { AppInfoSection(settingsViewModel) }
                         SettingsCard { UpdateSection(state, settingsViewModel, darkTheme) }
@@ -385,6 +406,19 @@ internal fun SettingsScreen(
 
                 Spacer(Modifier.height(24.dp))
             }
+        }
+
+        // ＋ 只在 DLC 页有：包级导入口。放在 Scaffold 内容层（Box 叠加），不在滚动的
+        // Column 里——固定屏幕右下角，与内容不在一个层面，不随页面滚动（人 2026-11-15 指出）
+        if (page == SettingsPage.DLC) {
+            DlcImportFab(
+                state = state,
+                viewModel = settingsViewModel,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 24.dp),
+            )
+        }
         }
     }
 }
@@ -433,6 +467,15 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_screen,
                 summary = if (state.screenRecEnabled) stringResource(R.string.settings_summary_screen_on)
                           else stringResource(R.string.settings_summary_screen_off)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.DLC,
+                // 图标暂借"参数"那枚：仓里没有 DLC/拼图形状资源，开发者选项那行也是这么借的。
+                // 真做图标属外观债，不塞进这一刀
+                iconRes = R.drawable.ic_settings_params,
+                summary = dlcLocalPackSummary(state)
             )
         )
         add(

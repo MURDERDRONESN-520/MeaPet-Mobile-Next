@@ -32,8 +32,7 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 @Composable
 internal fun SystemPromptSection(
     viewModel: SettingsViewModel,
-    local: SettingsLocalState,
-    state: SettingsUiState
+    local: SettingsLocalState
 ) {
     SectionTitle("System Prompt")
 
@@ -41,23 +40,6 @@ internal fun SystemPromptSection(
     var confirmReset by remember { mutableStateOf(false) }
 
     Column {
-        // 桌宠名（人 2026-11-14 裁配置入口进人设区）：关于页/隐私政策 UI 文案里的专名占位
-        var petName by remember(state.petName) { mutableStateOf(state.petName) }
-        OutlinedTextField(
-            value = petName,
-            onValueChange = { petName = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .saveOnFocusChange {
-                    viewModel.savePetName(petName)
-                },
-            label = { Text(stringResource(R.string.settings_pet_name_label)) },
-            supportingText = { Text(stringResource(R.string.settings_pet_name_desc)) },
-            singleLine = true
-        )
-
-        Spacer(Modifier.height(8.dp))
-
         OutlinedTextField(
             value = local.systemPrompt,
             onValueChange = { local.systemPrompt = it },

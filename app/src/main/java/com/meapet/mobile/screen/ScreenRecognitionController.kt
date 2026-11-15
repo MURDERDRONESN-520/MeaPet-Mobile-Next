@@ -158,11 +158,17 @@ class ScreenRecognitionController(
 
         // 两路都跑：子开关开即无条件取帧跑 OCR，与文本是否读到字无关（用户裁定 2026-10-24）。
         // 命中条目带合法 ROI 时只裁该像素区送检（隐私正向、省算力），无 ROI/越界回退整帧。
+        // 最前面那道是 DLC 包装载闸：包没装载就不取帧、不跑本地模型——只在界面上藏起那两格
+        // 而底下照跑，那不叫可选包，叫把开关藏进了别的页（人 2026-11-15 裁）。
+        val packLoaded = settingsManager.isDlcLocalScreenEnabled()
         val ocrLines: List<String>? =
-            if (settingsManager.isScreenOcrEnabled()) readOcrLines(pre.svc, entry?.roi, pre.fgPkg) else null
+            if (localOcrEffective(packLoaded, settingsManager.isScreenOcrEnabled()))
+                readOcrLines(pre.svc, entry?.roi, pre.fgPkg)
+            else null
 
         // 伞开关（「启用识图」）先管住能不能看画面，端侧这一路再要自己那格同意
-        val visionDesc = if (localVisionActive(
+        val visionDesc = if (localVisionEffective(
+                packLoaded = packLoaded,
                 visionEnabled = settingsManager.isScreenVisionEnabled(),
                 localVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
             )

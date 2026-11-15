@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.meapet.mobile.screen.dlcLocalPackLoadedByDefault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -131,6 +132,8 @@ class SettingsManager(
     private val KEY_SCREEN_VISION_MODEL = stringPreferencesKey(SettingsKeys.SCREEN_VISION_MODEL)
     private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
     private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
+    /** DLC「本地识屏」包的装载开关（第二道闸，细则见 SettingsKeys 那条注释）。 */
+    private val KEY_DLC_LOCAL_SCREEN_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_LOCAL_SCREEN_ENABLED)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
     private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
@@ -441,6 +444,11 @@ class SettingsManager(
     /** 本地识图（端侧 SmolVLM2）子开关流（默认关）。 */
     val screenLocalVisionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
+    }
+
+    /** DLC「本地识屏」包装载态流；无记录时按既有本地开关派生（不静默吃掉老用户的行为）。 */
+    val dlcLocalScreenEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        dlcLocalScreenOf(prefs)
     }
 
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
@@ -755,6 +763,17 @@ class SettingsManager(
     /** 本地识图子开关（端侧 SmolVLM2 出画面描述；默认关）。 */
     fun isScreenLocalVisionEnabled(): Boolean =
         currentPrefs()[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
+
+    /** DLC「本地识屏」包装载态（运行时那一侧读的同一个值，别再各自算一份）。 */
+    fun isDlcLocalScreenEnabled(): Boolean = dlcLocalScreenOf(currentPrefs())
+
+    /** 包装载态：显式值优先，没拨过就按本地两格既有状态派生。 */
+    private fun dlcLocalScreenOf(prefs: Preferences): Boolean =
+        prefs[KEY_DLC_LOCAL_SCREEN_ENABLED] ?: dlcLocalPackLoadedByDefault(
+            ocrEnabled = prefs[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED,
+            localVisionEnabled = prefs[KEY_SCREEN_LOCAL_VISION_ENABLED]
+                ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
+        )
 
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
@@ -1170,6 +1189,10 @@ class SettingsManager(
 
     suspend fun setScreenLocalVisionEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] = enabled }
+    }
+
+    suspend fun setDlcLocalScreenEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_LOCAL_SCREEN_ENABLED] = enabled }
     }
 
     /** 云端识图成功一次：清零累计失败。 */
