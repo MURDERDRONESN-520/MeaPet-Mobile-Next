@@ -1,0 +1,138 @@
+package com.meapet.mobile.knowledge
+
+import java.time.LocalDate
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+/**
+ * 检索编排的装机前验证：拿临时目录 + 假语义路把三层次序钉住。
+ *
+ * 这里刻意**不测云端**（`CloudSweepPath` 自己那层的网络行为要等配了 Key 的装机实测），
+ * 但假路能证明一件更重要的事：语义腿不可用时，字面腿仍然给得出召回——
+ * 默认档不该出现"没装嵌入也没网就彻底查不了"。
+ */
+class KnowledgeRetrieverTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val today = LocalDate.of(2026, 11, 18)
+
+    private class FakeSemantic(
+        private val scores: Map<String, Float>,
+        private val on: Boolean = true,
+    ) : SemanticPath {
+        var calls = 0
+        override val available: Boolean get() = on
+        override suspend fun score(question: String, candidates: List<KnowledgeCard>) =
+            candidates.mapNotNull { card -> scores[card.id]?.let { s -> calls++; RetrievalPolicy.Hit(card.id, s, RetrievalPolicy.Via.SEMANTIC) } }
+    }
+
+    private class ExplodingSemantic : SemanticPath {
+        override val available = false
+        override suspend fun score(question: String, candidates: List<KnowledgeCard>) =
+            throw AssertionError("available=false 的实现不该被调用")
+    }
+
+    private suspend fun repoWith(vararg cards: KnowledgeCard): KnowledgeRepository {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        cards.forEach { repo.save(it) }
+        return repo
+    }
+
+    private fun card(id: String, date: String, content: String, tags: List<String> = emptyList()) =
+        KnowledgeCard(id = id, content = content, date = date, summary = content, tags = tags)
+
+    @Test
+    fun emptyLibraryShortCircuitsEverything() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        val fake = FakeSemantic(emptyMap())
+        val out = KnowledgeRetriever(repo, listOf(fake)) { today }.retrieve("上周三做了什么")
+        assertEquals(RetrievalPolicy.Route.EMPTY_LIBRARY, out.route)
+        assertEquals(0, fake.calls, "空库不该白跑一次语义")
+    }
+
+    /** 窗口内只有一条＝答案已定位，语义腿一次都不该被调用。 */
+    @Test
+    fun narrowWindowSkipsSemanticEntirely() = runTest {
+        val repo = repoWith(
+            card("wed", "2026-11-11", "主人带我去看了海"),
+            card("other", "2026-11-05", "别的日子"),
+        )
+        val fake = FakeSemantic(mapOf("wed" to 0.9f))
+        val out = KnowledgeRetriever(repo, listOf(fake)) { today }.retrieve("上周三我们做了什么")
+        assertEquals(RetrievalPolicy.Route.INJECT, out.route)
+        assertEquals(listOf("wed"), out.hits.map { it.cardId })
+        assertEquals("上周三", out.timePhrase)
+        assertEquals(0, fake.calls)
+    }
+
+    @Test
+    fun emptyWindowSaysThereIsNoEntryNotLetsThink() = runTest {
+        val repo = repoWith(card("a", "2026-11-05", "上周的事"))
+        val out = KnowledgeRetriever(repo, listOf(FakeSemantic(emptyMap()))) { today }
+            .retrieve("上周三我们做了什么")
+        assertEquals(RetrievalPolicy.Route.NO_ENTRY_IN_WINDOW, out.route)
+        assertEquals("上周三", out.timePhrase)
+    }
+
+    /** 默认档最要紧的一条：语义腿不可用时，字面腿仍然要能召回。 */
+    @Test
+    fun lexicalLegStillCarriesRecallWithoutSemantic() = runTest {
+        val repo = repoWith(
+            card("sea", "2026-11-02", "主人带我去海边玩了", tags = listOf("海边")),
+            card("home", "2026-11-03", "在家下棋"),
+        )
+        val out = KnowledgeRetriever(repo, listOf(ExplodingSemantic())) { today }
+            .retrieve("海边那次是谁带我去的")
+        assertEquals(listOf("sea"), out.hits.map { it.cardId })
+        assertEquals(RetrievalPolicy.Via.LEXICAL, out.hits.first().via)
+    }
+
+    @Test
+    fun wideWindowFallsBackToFusionRanking() = runTest {
+        val week = (9..15).map { card("d$it", "2026-11-$it", "第${it}号的事") }
+        val repo = repoWith(*week.toTypedArray())
+        val fake = FakeSemantic(mapOf("d12" to 0.95f, "d14" to 0.7f, "d9" to 0.6f, "d11" to 0.5f))
+        val out = KnowledgeRetriever(repo, listOf(fake)) { today }.retrieve("上周哪天去了海边")
+        assertNotNull(out.hits.firstOrNull())
+        assertEquals("d12", out.hits.first().cardId, "窗口内多于 top-k 条时要按融合分排")
+        assertEquals(3, out.hits.size, "top-k=3 在日记里等于最多注三天")
+    }
+
+    /** 低把握不注入也不许升级——问话里不能带时间词，否则先被时间路判成"那几天没记"。 */
+    @Test
+    fun lowConfidenceClarifiesInsteadOfInjecting() = runTest {
+        val repo = repoWith(card("a", "2026-11-02", "普通的一天"))
+        val fake = FakeSemantic(mapOf("a" to 0.1f))
+        val out = KnowledgeRetriever(repo, listOf(fake)) { today }.retrieve("我们在哪看过雪")
+        assertEquals(RetrievalPolicy.Route.CLARIFY_THEN_BACKFILL, out.route)
+    }
+
+    /** 端侧嵌入是主路，但它现在不可用：不可用的实现一次都不该被调用，回退路照常跑。 */
+    @Test
+    fun unavailablePathIsSkippedAndFallbackStillRuns() = runTest {
+        val repo = repoWith(card("a", "2026-11-02", "去了海边"))
+        val cloud = FakeSemantic(mapOf("a" to 0.88f))
+        val out = KnowledgeRetriever(repo, listOf(LocalEmbeddingPath(), cloud)) { today }
+            .retrieve("海边那次")
+        assertEquals(listOf("a"), out.hits.map { it.cardId })
+        assertEquals(1, cloud.calls)
+        assertEquals(RetrievalPolicy.Via.SEMANTIC, out.hits.first().via)
+    }
+
+    /** 主路可用时它排在回退前面，回退就不该再白跑一次外发。 */
+    @Test
+    fun availablePrimarySuppressesNothingByItself() = runTest {
+        val repo = repoWith(card("a", "2026-11-02", "去了海边"))
+        val cloud = FakeSemantic(mapOf("a" to 0.9f), on = false)
+        val out = KnowledgeRetriever(repo, listOf(cloud)) { today }.retrieve("海边那次")
+        assertEquals(0, cloud.calls, "开关关掉后云端回退不该被调用")
+        assertEquals(RetrievalPolicy.Via.LEXICAL, out.hits.first().via, "字面腿独立支撑召回")
+    }
+}

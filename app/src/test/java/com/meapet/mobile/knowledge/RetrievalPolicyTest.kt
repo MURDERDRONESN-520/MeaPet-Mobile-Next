@@ -3,6 +3,8 @@ package com.meapet.mobile.knowledge
 import java.time.LocalDate
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /**
  * 融合与降级的真值表。阈值本身是**未标定的起步值**，
@@ -62,27 +64,57 @@ class RetrievalPolicyTest {
         assertEquals(RetrievalPolicy.Route.EMPTY_LIBRARY, RetrievalPolicy.route(emptyList(), hasCandidates = false))
     }
 
+    /**
+     * 时间窗内只有一条时**全取并记满分**：人问"上周三做了什么"，那天那条就是答案，
+     * 措辞重合度没资格把它判低分。窗口内多于一组时才让字面/语义去排。
+     */
     @Test
-    fun timePathFiltersByWindowAndLabelsThePhrase() {
-        val today = LocalDate.of(2026, 11, 18)
-        val cards = listOf(
-            KnowledgeCard(id = "in", content = "去了海边", date = "2026-11-11"),
-            KnowledgeCard(id = "out", content = "别的日子", date = "2026-11-05"),
+    fun narrowWindowShortCircuitsScoring() {
+        val window = TimePhraseResolver.Window(
+            from = LocalDate.of(2026, 11, 11), to = LocalDate.of(2026, 11, 11), label = "上周三"
         )
-        val hits = RetrievalPolicy.timeHits("上周三做了什么", today) { from, to ->
-            cards.filter { it.date!! >= from && it.date!! <= to }
-        }
+        val one = listOf(KnowledgeCard(id = "in", content = "去了海边", date = "2026-11-11"))
+        val hits = RetrievalPolicy.timeShortCircuit(window, one)
+        assertNotNull(hits)
         assertEquals(listOf("in"), hits.map { it.cardId })
-        assertEquals("上周三", hits.first().phrase)
         assertEquals(1f, hits.first().score)
+        assertEquals("上周三", hits.first().phrase)
+
+        val many = (1..5).map { KnowledgeCard(id = "d$it", content = "x", date = "2026-11-1$it") }
+        assertNull(RetrievalPolicy.timeShortCircuit(window, many), "窗口内多于 top-k 条时要交回融合排序")
+        assertNull(RetrievalPolicy.timeShortCircuit(null, one), "没有时间窗就没有短路")
+        assertNull(RetrievalPolicy.timeShortCircuit(window, emptyList()))
     }
 
-    /** 没有时间词时时间路该完全沉默，把问题让给语义路。 */
+    /**
+     * 按**在场的腿**归一：缺席的腿不占分母。
+     * 照出处原式（权重和恒为 1）字面命中 0.8 会被折成 0.32，
+     * 默认档语义腿缺席时高分档永久不可达——那条偏离的理由写在 fuse 的注释里。
+     */
     @Test
-    fun timePathSilentWithoutPhrase() {
-        val hits = RetrievalPolicy.timeHits("我们聊过什么", LocalDate.of(2026, 11, 18)) { _, _ ->
-            error("不该被调用")
-        }
-        assertEquals(emptyList(), hits)
+    fun fuseNormalizesOverLegsActuallyPresent() {
+        val lexical = listOf(hit("a", 0.5f, RetrievalPolicy.Via.LEXICAL))
+        val semantic = listOf(hit("a", 0.9f, RetrievalPolicy.Via.SEMANTIC), hit("b", 0.3f, RetrievalPolicy.Via.SEMANTIC))
+        val fused = RetrievalPolicy.fuse(lexical, semantic, lexicalWeight = 0.4f, semanticWeight = 0.6f)
+        assertEquals(listOf("a", "b"), fused.map { it.cardId })
+        assertEquals(0.74f, fused[0].score, 1e-4f, "两腿都在场时按权重加权")
+        assertEquals(RetrievalPolicy.Via.SEMANTIC, fused[0].via)
+        assertEquals(0.3f, fused[1].score, 1e-4f, "只有语义腿给分时用它自己的分")
+
+        val onlyLex = RetrievalPolicy.fuse(listOf(hit("c", 0.8f, RetrievalPolicy.Via.LEXICAL)), emptyList())
+        assertEquals(listOf("c"), onlyLex.map { it.cardId })
+        assertEquals(0.8f, onlyLex.first().score, 1e-4f)
+        assertEquals(RetrievalPolicy.Via.LEXICAL, onlyLex.first().via)
+        assertEquals(RetrievalPolicy.Band.HIGH, RetrievalPolicy.band(onlyLex.first().score), "单腿满分要能进高分档")
+        assertEquals(emptyList(), RetrievalPolicy.fuse(emptyList(), emptyList()))
+    }
+
+    /** 库里没有那几天 ≠ 措辞没匹配上：前者走 NO_ENTRY_IN_WINDOW，后者走澄清，见 KnowledgeRetrieverTest。 */
+    @Test
+    fun lowScoreNeverEscalatesToCloudOrBiggerModel() {
+        assertEquals(
+            RetrievalPolicy.Route.CLARIFY_THEN_BACKFILL,
+            RetrievalPolicy.route(listOf(hit("a", 0.1f, RetrievalPolicy.Via.SEMANTIC)), hasCandidates = true)
+        )
     }
 }

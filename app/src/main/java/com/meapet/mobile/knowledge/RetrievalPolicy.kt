@@ -1,7 +1,5 @@
 package com.meapet.mobile.knowledge
 
-import java.time.LocalDate
-
 /**
  * 检索融合与双阈值判定——**全是纯函数**，真值表进单测。
  *
@@ -24,8 +22,8 @@ object RetrievalPolicy {
 
     enum class Band { HIGH, REFERENCE, NONE }
 
-    /** 命中来自哪条路：时间路是确定性算出来的，语义路是模型翻出来的。 */
-    enum class Via { TIME, SEMANTIC }
+    /** 命中来自哪条路：时间路是确定性算出来的，字面路是端侧算出来的，语义路是模型/嵌入给的。 */
+    enum class Via { TIME, LEXICAL, SEMANTIC }
 
     data class Hit(
         val cardId: String,
@@ -82,22 +80,60 @@ object RetrievalPolicy {
 
         /** 库里压根没内容——这时候连澄清都不该装作"我再想想"。 */
         EMPTY_LIBRARY,
+
+        /**
+         * 时间窗解析出来了，但那几天一条都没记。
+         * 这跟"措辞没匹配上"是两句话：澄清只会让人换个说法再问一次，而答案是没有那天。
+         */
+        NO_ENTRY_IN_WINDOW,
     }
 
     /**
-     * 时间路：短语解析出窗口 → 直接按日期取候选。解析不出来返回空，交给语义路兜。
+     * 两路分数加权融合。出处 §6.3 的原式是"归一化后加权求和"，这里有一处**刻意的偏离**，
+     * 而且不偏离就跑不通：桌面方案里 dense 与 sparse **两条腿恒在**，权重和恒为 1，
+     * 单腿满分也只落到 0.6，够不着 0.8 的高分档——那在桌面无所谓，两条腿迟早都会给分。
+     * 而 MeaPet 默认档**语义腿可能整条缺席**（没装端侧嵌入、云端回退也没开），
+     * 照原式字面命中 0.9 会被折成 0.36，高分档永久不可达，结果是"库里明明有，一律走澄清"。
+     * ⇒ 按**实际在场的腿**归一：缺席的腿不占分母。两腿都给分时按权重加权，一致性好；
+     *   单腿给分时用它自己的分，刻度不被另一条腿的缺席拖走。
      *
-     * 这里刻意不做"窗口内条目再打分"：窗口内就是窗口内，分数写 1f 是如实描述，
-     * 不是给确定性结果套一个假的可信度刻度。
+     * 权重 0.4 字面 / 0.6 语义是**未标定起步值**：它偏语义，是因为语义腿在默认档更容易整条缺席，
+     * 在场时话语权要够。真标定要拿宠物语料跑召回集。
      */
-    fun timeHits(
-        question: String,
-        today: LocalDate,
-        candidatesInWindow: (from: String, to: String) -> List<KnowledgeCard>,
+    fun fuse(
+        lexical: List<Hit>,
+        semantic: List<Hit>,
+        lexicalWeight: Float = 0.4f,
+        semanticWeight: Float = 0.6f,
+        topK: Int = TOP_K,
     ): List<Hit> {
-        val window = TimePhraseResolver.findWindow(question, today) ?: return emptyList()
-        return candidatesInWindow(window.isoFrom, window.isoTo).map {
-            Hit(cardId = it.id, score = 1f, via = Via.TIME, phrase = window.label)
-        }
+        val lexById = lexical.associateBy { it.cardId }
+        val semById = semantic.associateBy { it.cardId }
+        return (lexById.keys + semById.keys).mapNotNull { id ->
+            val lex = lexById[id]?.score ?: 0f
+            val sem = semById[id]?.score ?: 0f
+            val denom = (if (lex > 0f) lexicalWeight else 0f) + (if (sem > 0f) semanticWeight else 0f)
+            if (denom <= 0f) return@mapNotNull null
+            val score = ((lex * lexicalWeight + sem * semanticWeight) / denom).coerceIn(0f, 1f)
+            val via = if (sem > lex) Via.SEMANTIC else Via.LEXICAL
+            Hit(id, score, via)
+        }.sortedByDescending { it.score }.take(topK)
+    }
+
+    /**
+     * 时间路命中。
+     *
+     * @param scopedInWindow 窗口内已有的条目；条数 ≤ [TOP_K] 时**全取且记满分**——
+     *   人问"上周三做了什么"而那天只有一条，那条就是答案，不该让措辞重合度把它判低分。
+     *   窗口内条目多（"上周"7 条）时才需要字面/语义在窗口里再排一次，
+     *   所以这里返回 null 让调用方去融合。
+     */
+    fun timeShortCircuit(
+        window: TimePhraseResolver.Window?,
+        scopedInWindow: List<KnowledgeCard>,
+        topK: Int = TOP_K,
+    ): List<Hit>? {
+        if (window == null || scopedInWindow.isEmpty() || scopedInWindow.size > topK) return null
+        return scopedInWindow.map { Hit(it.id, 1f, Via.TIME, window.label) }
     }
 }

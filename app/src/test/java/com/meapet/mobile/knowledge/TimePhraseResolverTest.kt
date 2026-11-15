@@ -87,6 +87,15 @@ class TimePhraseResolverTest {
         assertEquals("上周三", w.label)
     }
 
+    /** 整年窗口。「去年今天」这类复合说法刻意不支持：退化成整年（宽而不歪）好过猜某一天。 */
+    @Test
+    fun yearSpans() {
+        assertWindow("去年", "2025-01-01", "2025-12-31")
+        assertWindow("今年", "2026-01-01", "2026-11-18")
+        assertWindow("前年", "2024-01-01", "2024-12-31")
+        assertWindow("去年今天", "2025-01-01", "2025-12-31")
+    }
+
     @Test
     fun noTimePhraseIsNull() {
         assertNull(TimePhraseResolver.findWindow("我们聊过什么", today))

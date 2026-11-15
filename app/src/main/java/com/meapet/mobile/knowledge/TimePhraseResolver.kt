@@ -62,6 +62,7 @@ object TimePhraseResolver {
         // 人问的是某一天，答"上周整周"是把问题改了。「本周五」还没到 ⇒ 返回 null（日记无未来），
         // 而不是退回「本周」蒙一次。
         if (hasQualifiedWeekday(q)) return lastWeekday(q, today) ?: thisWeekWeekday(q, today)
+        yearSpan(q, today)?.let { return it }
         lastMonth(q, today)?.let { return it }
         thisMonth(q, today)?.let { return it }
         lastWeek(q, today)?.let { return it }
@@ -142,6 +143,22 @@ object TimePhraseResolver {
     }
 
     // ── 月 ──────────────────────────────────────────
+
+    /**
+     * 「今年」「去年」「前年」＝整年窗口。
+     * 「去年今天」这种复合说法**不支持**：会退化成整个去年（宽而不歪）。
+     * 不做两短语组合解析是刻意的——那需要一个真正的表达式解析器，
+     * 而这条腿的价值在确定性，不在覆盖全。
+     */
+    private fun yearSpan(q: String, today: LocalDate): Window? {
+        val hit = listOf("前年" to -2, "去年" to -1, "今年" to 0, "本年" to 0)
+            .firstOrNull { q.contains(it.first) } ?: return null
+        val year = today.year + hit.second
+        if (year > today.year) return null
+        val from = LocalDate.of(year, 1, 1)
+        val to = if (year == today.year) today else LocalDate.of(year, 12, 31)
+        return Window(from, to, hit.first)
+    }
 
     private fun thisMonth(q: String, today: LocalDate): Window? {
         if (!(q.contains("本月") || q.contains("这个月") || q.contains("这月") || q.contains("当月"))) return null
