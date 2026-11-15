@@ -71,7 +71,7 @@ class ConversationUpgradeTest {
             ChatMessage(role = ChatRole.user, content = "没送达的那句", failed = true),
             ChatMessage(role = ChatRole.assistant, content = "带记忆协议", memoryOpsBlock = "```memory\n[]\n```"),
         )
-        store.persist(messages)
+        store.persist(messages, 0)
 
         assertEquals(messages, ConversationStore(dir, backgroundScope).load())
     }
@@ -96,6 +96,30 @@ class ConversationUpgradeTest {
         assertEquals(1, store.parseSnapshot(v2)?.size)
         assertNull(store.parseSnapshot("""{"dataVersion":99,"messages":[]}"""), "过新的包整类拒绝")
         assertNull(store.parseSnapshot("""{"messages":[]}"""), "缺 dataVersion 的信封不猜版本")
+    }
+
+    /**
+     * 游标是持久化状态的一部分。丢掉它的后果不是报错而是账单：
+     * 下次启动按游标 0 组装上下文，第一次请求就把全量历史发给模型。
+     */
+    @Test
+    fun contextStartRoundTripsAndNeverShrinksHistory() = runTest {
+        val dir = tmp.newFolder()
+        val writer = ConversationManager(contextBudget = 6, contextBatch = 4, store = ConversationStore(dir, backgroundScope))
+        repeat(20) { writer.addMessage(ChatMessage(role = ChatRole.user, content = "m$it")) }
+        val start = writer.contextStartPosition
+        val sent = writer.contextWindow().size
+        assertEquals(20, writer.size, "越预算也不该少历史")
+        assertTrue(sent <= 6, "窗口按预算收，实际=$sent")
+
+        val reader = ConversationStore(dir, backgroundScope).loadEnvelope()
+        assertEquals(start, reader.contextStart, "游标必须原样回来")
+        assertEquals(20, reader.messages.size)
+
+        val reopened = ConversationManager(contextBudget = 6, contextBatch = 4)
+        reopened.restore(reader)
+        assertEquals(start, reopened.contextStartPosition, "restore 不该平移游标")
+        assertEquals(sent, reopened.contextWindow().size)
     }
 
     @Test

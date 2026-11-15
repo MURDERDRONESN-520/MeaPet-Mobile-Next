@@ -104,23 +104,50 @@ class ConversationManagerTest {
 
     // ── 窗口裁剪 ──────────────────────────────────────
 
+    /**
+     * 上下文预算只管"发多少"，**无权删历史**（原规格 bug 的修法）。
+     *
+     * 这条原先叫 `trimRemovesABatchSoThePrefixStaysStableForSeveralTurns`，断言的是
+     * 第 11 条进来后列表剩 6 条、注释写「应从最老的开始丢」——它把错误规格钉住了。
+     * 它真正要保护的**前缀稳定**那半截有价值（服务端自动 prefix cache 的唯一来源），
+     * 所以批量前进的断言保留，只是搬到一个不再销毁历史的游标上。
+     */
     @Test
-    fun trimRemovesABatchSoThePrefixStaysStableForSeveralTurns() {
-        val mgr = ConversationManager(maxSize = 10, trimBatch = 4)
+    fun contextCursorAdvancesInBatchesWithoutDestroyingHistory() {
+        val mgr = ConversationManager(contextBudget = 10, contextBatch = 4)
         repeat(10) { mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m$it")) }
         assertEquals(10, mgr.size)
 
-        // 第 11 条触发裁剪：一次砍到 maxSize-trimBatch = 6，而不是只砍 1 条
+        // 第 11 条越预算：游标一次前进 4 格，历史一条不少
         mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m10"))
-        assertEquals(6, mgr.size)
-        assertEquals("m5", mgr.getMessages().first().content, "应从最老的开始丢")
+        assertEquals(11, mgr.size, "历史必须完整")
+        val window = mgr.contextWindow()
+        assertEquals(7, window.size, "窗口在 预算-批量+1 .. 预算 间浮动，与原实现同一把尺")
+        assertEquals("m4", window.first().content, "被挡在窗口外的只是不发，不是被删")
 
-        // 之后连续几轮不再裁剪，前缀保持不变
-        val prefixAfterTrim = mgr.getMessages().map { it.content }
+        // 之后几轮游标不动，前缀逐字保持——这才是批量前进的意义
+        val prefix = window.map { it.content }
         mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m11"))
         mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m12"))
-        assertEquals(8, mgr.size)
-        assertEquals(prefixAfterTrim, mgr.getMessages().take(prefixAfterTrim.size).map { it.content })
+        assertEquals(13, mgr.size)
+        assertEquals(prefix, mgr.contextWindow().take(prefix.size).map { it.content })
+    }
+
+    /**
+     * 预算调小只让窗口收窄，不删任何东西。
+     * 这条是「提供商页要给用户一个上下文预算输入框」的安全前提——没有它，
+     * 那个输入框就是一个"看起来调小、实际删历史"的按钮。
+     */
+    @Test
+    fun loweringBudgetOnlyNarrowsTheWindow() {
+        val mgr = ConversationManager(contextBudget = 100, contextBatch = 1)
+        repeat(40) { mgr.addMessage(ChatMessage(role = ChatRole.user, content = "m$it")) }
+        assertEquals(40, mgr.contextWindow().size)
+
+        val tight = ConversationManager(contextBudget = 5, contextBatch = 1)
+        mgr.getMessages().forEach { tight.addMessage(it) }
+        assertEquals(40, tight.size, "换个小预算的实例接管，历史不该因此少一条")
+        assertTrue(tight.contextWindow().size <= 5, "窗口按新预算收窄即可")
     }
 
     @Test

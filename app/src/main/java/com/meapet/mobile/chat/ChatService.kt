@@ -166,7 +166,6 @@ class ChatService(
                     systemPrompt = systemPrompt,
                     stableContext = memoryContext?.stable ?: "",
                     tailContext = tailContext,
-                    maxMessages = config.maxHistoryMessages,
                     memoryOpsEchoTurns = if (memoryOn) config.memoryOpsEchoTurns else 0
                 )
 

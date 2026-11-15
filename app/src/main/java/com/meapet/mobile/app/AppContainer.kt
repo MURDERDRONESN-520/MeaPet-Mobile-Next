@@ -222,8 +222,9 @@ class AppContainer(
     /** 会话历史管理器。 */
     val conversationManager: ConversationManager by lazy {
         ConversationManager(
-            maxSize = config.maxHistoryMessages,
-            trimBatch = config.historyTrimBatch,
+            // 这两个数现在管的是"发多少"，不再是"留多少"（历史是追加式的）
+            contextBudget = config.maxHistoryMessages,
+            contextBatch = config.historyTrimBatch,
             store = conversationStore
         )
     }
@@ -604,7 +605,7 @@ class AppContainer(
         warmUpJob = applicationScope.launch(Dispatchers.IO) {
             listOf(
                 launch { memoryRepository.loadFromDisk() },
-                launch { conversationManager.restore(conversationStore.load()) },
+                launch { conversationManager.restore(conversationStore.loadEnvelope()) },
                 // Live2D 模型文件预读到内存缓存：模型加载在 GL 线程同步执行，
                 // asset 读取是最大耗时（阻塞主线程 onPause 数秒）。预热后 GL 线程
                 // 只做解析 + GL 上传，启动/切前后台不再长时间卡顿。

@@ -9,33 +9,42 @@ import kotlinx.coroutines.flow.update
 /**
  * 会话历史管理器。
  *
+ * ## 两层，不是一个列表
+ * - **历史记录**（[messages]）：追加式，只有人的显式动作会减少它（多选删除/撤回/编辑重发）。
+ *   上下文预算**无权删它**——这是本类原先最大的混淆：一份列表同时当"留多少"和"发多少"，
+ *   于是超预算的旧消息被就地删掉并落盘，用户说过的话因为省 token 而蒸发。
+ * - **上下文视图**（[contextWindow]）：从 [contextStart] 起的那一段，只决定发给模型什么，
+ *   游标按批前进。游标是"发多少"的答案，不是"留多少"的判决。
+ *
  * ## 职责
  * - 维护消息列表的添加、查询、清空；
- * - 实现滑动窗口：超出 [maxSize] 时丢弃最早的非 system 消息；
  * - 为 API 请求组装消息列表（含 system prompt）；
- * - 消息变更后通过 [ConversationStore] 异步持久化（可选）。
+ * - 消息变更后通过 [ConversationStore] 异步持久化（可选，游标一起落盘）。
  *
  * ## 低耦合
  * - 内存操作 + 可选的存储回调，不依赖其他业务模块；
- * - 但**确实关心消息角色**：system 消息不参与窗口裁剪（见 [trimWindow]）、
- *   也不进 API 历史（[buildApiMessages] 自行重组 system 前缀），
+ * - 但**确实关心消息角色**：system 消息不进 API 历史（[buildApiMessages] 自行重组 system 前缀），
  *   并提供 [lastUserMessage] / [lastAssistantMessage] 按角色查询。
  *
  * ## 线程安全
  * 启动时 [restore] 在 IO 线程执行，可能与发送链路并发访问，
  * 所有读写方法用 [lock] 串行化。
  *
- * @param maxSize 最大保留消息数
- * @param trimBatch 超限时一次裁掉的条数（见 [trimWindow]）
+ * @param contextBudget 上下文窗口最多带多少条消息（**不是**保留多少条历史）
+ * @param contextBatch 窗口超限时游标一次前进几格：每轮前进一格会让前缀每轮都变，
+ *   服务端自动 prefix cache 全程不命中；按批前进才有稳定的前缀
  * @param store 会话持久化存储（null = 纯内存，不落盘）
  */
 class ConversationManager(
-    private val maxSize: Int = 50,
-    private val trimBatch: Int = 1,
+    private val contextBudget: Int = 50,
+    private val contextBatch: Int = 1,
     private val store: ConversationStore? = null
 ) {
     private val lock = Any()
     private val messages = mutableListOf<ChatMessage>()
+
+    /** 上下文起点（[messages] 的下标）。持久化，且只前进不后退——除整体替换外。 */
+    private var contextStart = 0
 
     /**
      * 整体替换的代号，每次 [replaceAll] 加一。
@@ -53,11 +62,11 @@ class ConversationManager(
     /** 当前消息数量。 */
     val size: Int get() = synchronized(lock) { messages.size }
 
-    /** 添加一条消息。自动触发窗口裁剪。 */
+    /** 添加一条消息。超预算时只推进上下文游标，历史不减。 */
     fun addMessage(message: ChatMessage) {
         synchronized(lock) {
             messages.add(message)
-            trimWindow()
+            advanceContextCursor()
             persistLocked()
         }
         // 只记角色与长度，对话内容不进 Logcat（隐私）
@@ -68,7 +77,7 @@ class ConversationManager(
     fun addMessages(newMessages: List<ChatMessage>) {
         synchronized(lock) {
             messages.addAll(newMessages)
-            trimWindow()
+            advanceContextCursor()
             persistLocked()
         }
     }
@@ -78,32 +87,38 @@ class ConversationManager(
      *
      * 与 [addMessages] 的区别：插到已有消息**前面**（加载完成前可能已产生新对话），
      * 按 id 去重，且不触发回写（避免加载即覆盖）。
+     *
+     * 游标一起恢复：它是持久化状态的一部分，丢掉就等于下次启动把全量历史一次发给模型。
+     * 前插的旧消息占据列表头部，所以文件里的游标**不需要平移**——它本来就指向那一段。
+     * 恢复后再按当前预算收敛一次：配置调小过就要立即生效，而不是等下一条消息进来。
      */
-    fun restore(persisted: List<ChatMessage>) {
-        if (persisted.isEmpty()) return
+    fun restore(persisted: ConversationEnvelope) {
+        if (persisted.messages.isEmpty()) return
         synchronized(lock) {
             val existingIds = messages.map { it.id }.toSet()
-            messages.addAll(0, persisted.filter { it.id !in existingIds })
-            trimWindow()
+            messages.addAll(0, persisted.messages.filter { it.id !in existingIds })
+            contextStart = persisted.contextStart.coerceIn(0, (messages.size - 1).coerceAtLeast(0))
+            advanceContextCursor()
         }
-        Log.i(TAG, "Restored ${persisted.size} messages from disk (total: $size)")
+        Log.i(TAG, "Restored ${persisted.messages.size} messages from disk (total: $size, contextStart=$contextStartPosition)")
     }
 
-    /** 获取所有消息（不可变快照）。 */
+    /** 获取所有消息（不可变快照）。这是**历史记录**，不是上下文视图，两者不要混用。 */
     fun getMessages(): List<ChatMessage> = synchronized(lock) { messages.toList() }
 
     /**
-     * 导入用：**整体替换**当前窗口并回写。
+     * 导入用：**整体替换**历史并回写。
      *
      * 与 [restore] 的区别是语义要求——导入是"以包内内容为准覆盖"，
      * restore 的前插去重会把旧消息留在窗口里，那不是导入。
-     * 空列表是合法输入（清空会话）；替换后照常裁剪窗口，与日常追加同一口径。
+     * 空列表是合法输入（清空会话）。替换后游标按当前预算重指，与日常追加同一口径。
      */
     fun replaceAll(newMessages: List<ChatMessage>) {
         synchronized(lock) {
             messages.clear()
             messages.addAll(newMessages)
-            trimWindow()
+            contextStart = 0
+            advanceContextCursor()
             persistLocked()
         }
         _snapshotRevision.update { it + 1 }
@@ -117,7 +132,7 @@ class ConversationManager(
      * 服务端的自动 prefix cache 才有可能命中：
      * ```
      * system  : systemPrompt + stableContext   ← 基本不变
-     * 历史消息 ...                              ← 追加式增长（裁剪见 trimWindow）
+     * 上下文窗口内的历史 ...                    ← 追加式增长，游标按批前进（见 advanceContextCursor）
      * user    : <system-reminder>tailContext</system-reminder>  ← 每轮都变，紧贴本轮提问之前
      * user    : 本轮提问
      * ```
@@ -132,7 +147,6 @@ class ConversationManager(
      * @param stableContext 轮与轮之间基本不变的上下文，拼进首条 system 消息
      * @param tailContext 每轮都变的上下文（时间、相关回忆、收尾提醒），
      *   作为 user 角色的 `<system-reminder>` 紧贴本轮提问之前；空则不生成该条
-     * @param maxMessages 最大消息数（滑动窗口，从末尾取）
      * @param memoryOpsEchoTurns 最近多少条助手消息要把 [ChatMessage.memoryOpsBlock] 贴回正文
      *   （0 = 不贴）。仅影响发给模型的副本，不改动会话历史本身
      */
@@ -140,7 +154,6 @@ class ConversationManager(
         systemPrompt: String,
         stableContext: String = "",
         tailContext: String = "",
-        maxMessages: Int = 30,
         memoryOpsEchoTurns: Int = 0
     ): List<ChatMessage> {
         val systemContent = buildString {
@@ -153,7 +166,9 @@ class ConversationManager(
         val recentMessages = synchronized(lock) {
             // failed 的那条留在历史里给用户看，但**不进请求**：没送达过的话不能冒充送达过，
             // 否则下一轮模型会去"回答"一句它从没收到的提问（旧实现靠回滚挡这个，代价是用户的话蒸发）。
-            messages.filter { it.role != ChatRole.system && !it.failed }.takeLast(maxMessages)
+            // 窗口取自上下文游标，不再在这里另套一层 takeLast：
+            // 两个各自取尾的窗口叠在一起，前缀就会每轮漂移，批量前进的意义也没了。
+            contextWindow().filter { it.role != ChatRole.system && !it.failed }
         }
 
         val body = echoMemoryOps(recentMessages, memoryOpsEchoTurns).toMutableList()
@@ -178,13 +193,20 @@ class ConversationManager(
             text.replace("</system-reminder>", "<\\/system-reminder>") +
             "\n</system-reminder>"
 
-    /** 清除所有消息。 */
+    /**
+     * 清空**上下文**：游标推到末尾，历史一条不动。
+     *
+     * 这个方法的名字来自旧实现，那时"清空会话"确实是删除——因为窗口就是历史。
+     * 分层之后它只剩"让模型不再带着旧消息"这一件事；要真删历史，走 [removeByIds]（多选删除）。
+     * 名字与行为不一致是这里最容易骗过后来人的一点，所以留着名字、改掉行为、写下这段话；
+     * 改名（clearContext）留到调用侧一起收，不在本次偷偷扩散。
+     */
     fun clear() {
         synchronized(lock) {
-            messages.clear()
+            contextStart = messages.size
             persistLocked()
         }
-        Log.i(TAG, "Conversation cleared")
+        Log.i(TAG, "Context cleared (history of ${messages.size} messages kept)")
     }
 
     /** 按 id 移除消息。@return 是否有消息被移除 */
@@ -296,37 +318,41 @@ class ConversationManager(
         }
     }
 
-    /** 必须在持有 [lock] 时调用。 */
+    /** 必须在持有 [lock] 时调用。游标与历史一起落盘——只落历史会把游标静默归零。 */
     private fun persistLocked() {
-        store?.persistAsync(messages.toList())
+        store?.persistAsync(messages.toList(), contextStart)
     }
 
     /**
-     * 必须在持有 [lock] 时调用。
+     * 必须在持有 [lock] 时调用。**只动游标，不动历史**——
+     * 这个方法的前身叫 `trimWindow`，它就地删消息并落盘，
+     * 于是"发给模型多少"这件事获得了销毁用户历史的权力。
      *
-     * 超限时一次裁掉 [trimBatch] 条而非刚好一条：逐条裁剪会让每轮请求的消息前缀
-     * 都往后挪一格，服务端的自动 prefix cache 全程无法命中。批量裁一次，
-     * 之后的 [trimBatch] 轮前缀完全相同。代价是有效窗口在 maxSize-trimBatch..maxSize 间浮动。
+     * 游标按批前进的理由保留原样：每轮前进一格会让前缀每轮都变，
+     * 服务端自动 prefix cache 全程无法命中；批量前进才有稳定的前缀。
+     * 代价与原来一样：有效窗口在 `contextBudget-contextBatch+1 .. contextBudget` 间浮动。
      */
-    private fun trimWindow() {
-        if (messages.size <= maxSize) return
-        val systemCount = messages.count { it.role == ChatRole.system }
-        val nonSystemCount = messages.size - systemCount
-        val budget = (maxSize - systemCount - trimBatch).coerceAtLeast(1)
-        val excess = nonSystemCount - budget
-        if (excess > 0) {
-            // 就地从头部逐条裁掉最旧的 excess 条非 system 消息。
-            // 不能用「system 提前 + 尾部拼接」重建：会把 system 消息整体挪到最前，
-            // 打乱与 user/assistant 的原始交错顺序。
-            var toRemove = excess
-            val iterator = messages.iterator()
-            while (toRemove > 0 && iterator.hasNext()) {
-                if (iterator.next().role != ChatRole.system) {
-                    iterator.remove()
-                    toRemove--
-                }
-            }
-            Log.d(TAG, "Window trimmed: removed $excess messages (batch=$trimBatch)")
+    private fun advanceContextCursor() {
+        if (messages.isEmpty()) {
+            contextStart = 0
+            return
         }
+        while (messages.size - contextStart > contextBudget) {
+            contextStart += contextBatch.coerceAtLeast(1)
+        }
+        // 最新一条永远要在窗口里，否则模型看不到本轮要回答的话
+        contextStart = contextStart.coerceIn(0, messages.size - 1)
     }
+
+    /**
+     * 上下文视图：游标到末尾的那一段。**只读**，它不是历史的一个副本视图，
+     * 而是"发什么给模型"的唯一答案。
+     */
+    fun contextWindow(): List<ChatMessage> = synchronized(lock) {
+        if (messages.isEmpty()) return emptyList()
+        messages.subList(contextStart.coerceIn(0, messages.size), messages.size).toList()
+    }
+
+    /** 上下文起点，供持久化与测试观察。 */
+    val contextStartPosition: Int get() = synchronized(lock) { contextStart }
 }

@@ -31,7 +31,7 @@ class ConversationStoreTest {
             msg(ChatRole.assistant, "你好小明喵~\n多行\"内容\"也要撑住"),
             msg(ChatRole.system, "[系统] 触摸事件")
         )
-        store.persist(messages)
+        store.persist(messages, 0)
 
         val loaded = ConversationStore(dir, backgroundScope).load()
         assertEquals(messages, loaded)
@@ -57,7 +57,7 @@ class ConversationStoreTest {
     fun isStreamingIsNotPersisted() = runTest {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir, backgroundScope)
-        store.persist(listOf(msg(ChatRole.assistant, "回复中").copy(isStreaming = true)))
+        store.persist(listOf(msg(ChatRole.assistant, "回复中").copy(isStreaming = true)), 0)
 
         val loaded = ConversationStore(dir, backgroundScope).load()
         assertEquals(false, loaded.single().isStreaming)
@@ -67,7 +67,7 @@ class ConversationStoreTest {
 
     @Test
     fun restoreMergesBeforeExistingAndDeduplicates() {
-        val manager = ConversationManager(maxSize = 50)
+        val manager = ConversationManager(contextBudget = 50)
         val newDuringLoad = msg(ChatRole.user, "加载期间的新消息")
         manager.addMessage(newDuringLoad)
 
@@ -76,7 +76,9 @@ class ConversationStoreTest {
             msg(ChatRole.assistant, "历史2"),
             newDuringLoad // 重复 id，应被去重
         )
-        manager.restore(persisted)
+        // restore 吃信封而不是裸列表：上下文游标是持久化状态的一部分，
+        // 只交消息就等于启动时把游标归零，第一次请求会带上全量历史
+        manager.restore(ConversationEnvelope(messages = persisted))
 
         val contents = manager.getMessages().map { it.content }
         assertEquals(listOf("历史1", "历史2", "加载期间的新消息"), contents)
@@ -86,12 +88,12 @@ class ConversationStoreTest {
     fun managerPersistsOnChange() = runTest {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir, backgroundScope)
-        val manager = ConversationManager(maxSize = 50, store = store)
+        val manager = ConversationManager(contextBudget = 50, store = store)
 
         manager.addMessage(msg(ChatRole.user, "第一条"))
         // persistAsync 是合并异步写；测试里直接同步落盘当前快照验证链路。
         // 用同一 store 实例 load，与后台写共享同一把锁，避免并发窗口
-        store.persist(manager.getMessages())
+        store.persist(manager.getMessages(), 0)
 
         val loaded = store.load()
         assertEquals(1, loaded.size)

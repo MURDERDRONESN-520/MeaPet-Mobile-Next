@@ -18,6 +18,14 @@ import kotlinx.serialization.json.put
 @Serializable
 data class ConversationEnvelope(
     val dataVersion: Int = ConversationFormat.CURRENT_VERSION,
+    /**
+     * **上下文起点游标**：从这里往后的消息才发给模型。
+     *
+     * 它是"发多少"的唯一答案，与"留多少"无关——历史是追加式的，只有人的显式删除会减少它。
+     * 游标按批前进（见 `ConversationManager.contextBatch`），这是服务端 prefix cache 唯一的来源：
+     * 每轮前进一格的话，前缀每轮都变，缓存全程不命中。
+     */
+    val contextStart: Int = 0,
     val messages: List<ChatMessage> = emptyList(),
 )
 

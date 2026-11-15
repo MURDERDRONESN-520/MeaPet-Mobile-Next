@@ -23,7 +23,7 @@ import java.nio.file.Files
 class ConversationMessageOpsTest {
 
     private fun manager(store: ConversationStore? = null) =
-        ConversationManager(maxSize = 50, store = store)
+        ConversationManager(contextBudget = 50, store = store)
 
     // ── ① 失败标记 ────────────────────────────────────
 
@@ -151,7 +151,7 @@ class ConversationMessageOpsTest {
         cm.markFailed(failedMsg.id)
         cm.addMessage(injectedMsg)
         // persistAsync 是合并异步写，测试里按既有口径同步落一次盘（同一 store 实例、同一把锁）
-        store.persist(cm.getMessages())
+        store.persist(cm.getMessages(), 0)
 
         val reloaded = store.load()
         assertEquals(2, reloaded.size)

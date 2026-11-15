@@ -87,7 +87,7 @@ class ConversationStore(
     }
 
     /** 待落盘快照流。replay=1 + DROP_OLDEST = 天然 conflate，只写最新。 */
-    private val pending = MutableSharedFlow<List<ChatMessage>>(
+    private val pending = MutableSharedFlow<Pair<List<ChatMessage>, Int>>(
         replay = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
@@ -98,16 +98,19 @@ class ConversationStore(
      * 不检测的话数据静默丢失。
      */
     private val persistJob = scope.launch(Dispatchers.IO) {
-        pending.collect { snapshot ->
-            persist(snapshot)
+        pending.collect { (snapshot, contextStart) ->
+            // 走带锁的 persist，而不是直接调 persistLocked：
+            // collector 与同步 persist / load 是并发方，绕过锁就成了"读到写一半"
+            persist(snapshot, contextStart)
         }
     }
 
     /**
-     * 从磁盘加载会话历史。启动时调用一次。
+     * 从磁盘加载会话。启动时调用一次，返回**信封**——
+     * 上下文起点游标与消息必须一起交出去，只返回消息就等于把"发多少"的判断权丢回默认值。
      *
      * 三种"读不出来"必须分开处置，它们不是同一个错误：
-     * - 密钥档打不开密文 → 文件**原样留着**，返回空并报密钥错误（改名等于判死）；
+     * - 密钥档打不开密文 → 文件**原样留着**，返回空信封并报密钥错误（改名等于判死）；
      * - 文件比应用新（[ConversationTooNewException]）→ **原样留着**、拒载、提示升级。
      *   这不是损坏，把它挪进 `.corrupt` 就是把用户的新数据毁在旧应用手里；
      * - JSON 真的坏 → 备份成 `.corrupt` 后丢弃。
@@ -115,10 +118,11 @@ class ConversationStore(
      * 读到旧版本时按 [ConversationFormat] 的单向链升级，**升级前先把原文件另存一份**
      * （照 MC 的存档备份），再写回新格式——之后就不再认旧格式了。
      */
-    suspend fun load(): List<ChatMessage> = mutex.withLock {
+    suspend fun loadEnvelope(): ConversationEnvelope = mutex.withLock {
+        val empty = ConversationEnvelope(messages = emptyList())
         if (!file.exists()) {
             Log.d(TAG, "No persisted conversation found")
-            return emptyList()
+            return@withLock empty
         }
         val text = try {
             decodeTextLocked(file)
@@ -127,33 +131,35 @@ class ConversationStore(
         } catch (e: KeyUnavailableException) {
             // 密钥档：数据仍在盘上，改名 .corrupt 等于判死——只报错，返回空但不毁文件
             Log.e(TAG, "Conversation is encrypted but key is unavailable; file kept untouched", e)
-            return emptyList()
+            return@withLock empty
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load conversation, backing up corrupted file", e)
             backupCorruptedFileLocked()
-            return emptyList()
+            return@withLock empty
         }
         val read = try {
             ConversationFormat.read(text)
         } catch (e: ConversationTooNewException) {
             Log.e(TAG, "Conversation file is newer than this build; refusing to load, file kept untouched", e)
-            return emptyList()
+            return@withLock empty
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse conversation, backing up corrupted file", e)
             backupCorruptedFileLocked()
-            return emptyList()
+            return@withLock empty
         }
         if (read.needsWriteBack) {
             backupPreUpgradeFileLocked(read.fromVersion)
-            persistLocked(read.envelope.messages)
+            persistLocked(read.envelope.messages, read.envelope.contextStart)
             Log.i(TAG, "Conversation upgraded v${read.fromVersion}→v${ConversationFormat.CURRENT_VERSION}: ${read.envelope.messages.size} messages")
         }
-        val messages = read.envelope.messages
-        Log.i(TAG, "Loaded ${messages.size} conversation messages from disk")
-        messages
+        Log.i(TAG, "Loaded ${read.envelope.messages.size} messages (contextStart=${read.envelope.contextStart})")
+        read.envelope
     }
+
+    /** 兼容旧调用：只要消息，不要游标。 */
+    suspend fun load(): List<ChatMessage> = loadEnvelope().messages
 
     /**
      * 升级前留档：把**原样字节**另存成 `.v<from>.bak`。
@@ -172,25 +178,32 @@ class ConversationStore(
         }
     }
 
-    /** 提交当前会话快照，异步合并落盘（不阻塞调用方）。 */
-    fun persistAsync(snapshot: List<ChatMessage>) {
+    /**
+     * 提交当前会话快照（消息 + 上下文起点），异步合并落盘（不阻塞调用方）。
+     *
+     * `contextStart` **刻意没有默认值**：漏传一次就是游标归零，而下一次请求会照着归零后的
+     * 起点把全量历史发给模型——没有报错，只有账单。让每个调用方都必须表态，比留一个
+     * "忘了也不炸"的默认值便宜。
+     */
+    fun persistAsync(snapshot: List<ChatMessage>, contextStart: Int) {
         // scope 已取消时 collector 不在，emit 会静默丢弃——至少告警暴露问题
         if (!persistJob.isActive) {
             Log.w(TAG, "Persist collector inactive (scope cancelled?); dropping snapshot of ${snapshot.size} messages")
             return
         }
-        pending.tryEmit(snapshot)
+        pending.tryEmit(snapshot to contextStart)
     }
 
     /** 同步落盘一份快照（persistAsync 的底层实现；测试可直接调用）。 */
-    suspend fun persist(snapshot: List<ChatMessage>) {
-        mutex.withLock { persistLocked(snapshot) }
+    suspend fun persist(snapshot: List<ChatMessage>, contextStart: Int) {
+        mutex.withLock { persistLocked(snapshot, contextStart) }
     }
 
     // ── 内部 ──────────────────────────────────────────
 
     /** 必须在持有 [mutex] 时调用。 */
-    private fun persistLocked(snapshot: List<ChatMessage>) = writeSnapshotLocked(file, snapshot, "tmp")
+    private fun persistLocked(snapshot: List<ChatMessage>, contextStart: Int) =
+        writeSnapshotLocked(file, snapshot, contextStart, "tmp")
 
     /**
      * 把一份快照写到指定文件——正式历史与压缩副本共用这一条写路。
@@ -201,10 +214,15 @@ class ConversationStore(
      *
      * @param tmpTag 临时文件后缀，正式写与副本写各用一个，避免互踩同名 tmp
      */
-    private fun writeSnapshotLocked(target: File, snapshot: List<ChatMessage>, tmpTag: String) {
+    private fun writeSnapshotLocked(
+        target: File,
+        snapshot: List<ChatMessage>,
+        contextStart: Int = 0,
+        tmpTag: String,
+    ) {
         try {
             // 信封而不是裸数组：版本写在数据本身里，文件自述是几版（ConversationFormat）
-            val text = ConversationFormat.write(ConversationEnvelope(messages = snapshot))
+            val text = ConversationFormat.write(ConversationEnvelope(contextStart = contextStart, messages = snapshot))
             dir.mkdirs()
             val crypto = this.crypto
             if (crypto != null && crypto.enabled) {
@@ -238,7 +256,7 @@ class ConversationStore(
         if (snapshot.isEmpty()) return@withLock null
         val name = "$COMPACT_COPY_PREFIX$stamp.json"
         val target = File(dir, name)
-        writeSnapshotLocked(target, snapshot, "compact")
+        writeSnapshotLocked(target, snapshot, tmpTag = "compact")
         if (target.isFile) name else null
     }
 
