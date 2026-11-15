@@ -71,9 +71,16 @@ class ConversationStore(
      * 返回 null = 解不动，调用方必须拒绝这一类，不能让它进到回灌那一步。
      * 回灌走 ConversationManager.replaceAll → 常规落盘（重新序列化），不直接写原始字节：
      * 内存与磁盘由同一条路径决定，才不会一边新一边旧。
+     *
+     * 旧版本包（v1 裸数组）**在同一条单向升级链上升级**，不是另写一份兼容读——
+     * 读侧与导入侧共用一条链，才不会两边升得不一样。
+     * 比应用新的包在这里直接拒绝：宁可导入失败，不要静默丢字段。
      */
     fun parseSnapshot(text: String): List<ChatMessage>? = try {
-        json.decodeFromString<List<ChatMessage>>(text)
+        ConversationFormat.read(text).envelope.messages
+    } catch (e: ConversationTooNewException) {
+        Log.w(TAG, "Imported conversation package is newer than this build; rejected", e)
+        null
     } catch (e: Exception) {
         Log.w(TAG, "Import payload not parseable as conversation: ${e.javaClass.simpleName}")
         null
@@ -99,7 +106,14 @@ class ConversationStore(
     /**
      * 从磁盘加载会话历史。启动时调用一次。
      *
-     * 文件损坏时备份为 `.corrupt` 并返回空列表。
+     * 三种"读不出来"必须分开处置，它们不是同一个错误：
+     * - 密钥档打不开密文 → 文件**原样留着**，返回空并报密钥错误（改名等于判死）；
+     * - 文件比应用新（[ConversationTooNewException]）→ **原样留着**、拒载、提示升级。
+     *   这不是损坏，把它挪进 `.corrupt` 就是把用户的新数据毁在旧应用手里；
+     * - JSON 真的坏 → 备份成 `.corrupt` 后丢弃。
+     *
+     * 读到旧版本时按 [ConversationFormat] 的单向链升级，**升级前先把原文件另存一份**
+     * （照 MC 的存档备份），再写回新格式——之后就不再认旧格式了。
      */
     suspend fun load(): List<ChatMessage> = mutex.withLock {
         if (!file.exists()) {
@@ -119,16 +133,42 @@ class ConversationStore(
             backupCorruptedFileLocked()
             return emptyList()
         }
-        try {
-            val messages = json.decodeFromString<List<ChatMessage>>(text)
-            Log.i(TAG, "Loaded ${messages.size} conversation messages from disk")
-            messages
+        val read = try {
+            ConversationFormat.read(text)
+        } catch (e: ConversationTooNewException) {
+            Log.e(TAG, "Conversation file is newer than this build; refusing to load, file kept untouched", e)
+            return emptyList()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse conversation, backing up corrupted file", e)
             backupCorruptedFileLocked()
-            emptyList()
+            return emptyList()
+        }
+        if (read.needsWriteBack) {
+            backupPreUpgradeFileLocked(read.fromVersion)
+            persistLocked(read.envelope.messages)
+            Log.i(TAG, "Conversation upgraded v${read.fromVersion}→v${ConversationFormat.CURRENT_VERSION}: ${read.envelope.messages.size} messages")
+        }
+        val messages = read.envelope.messages
+        Log.i(TAG, "Loaded ${messages.size} conversation messages from disk")
+        messages
+    }
+
+    /**
+     * 升级前留档：把**原样字节**另存成 `.v<from>.bak`。
+     *
+     * 不复用 `.corrupt` 通道：那是坏文件，这是好文件的旧版本，两者语义相反——
+     * 混在一起之后想回滚时会分不清哪个能要。
+     * 复制字节而不是重新序列化，是为了密文模式下备份仍然是密的、且不被本机加密开关改写形态。
+     */
+    private fun backupPreUpgradeFileLocked(fromVersion: Int) {
+        try {
+            val backup = File(dir, "$FILE_NAME.v$fromVersion.bak")
+            file.copyTo(backup, overwrite = true)
+        } catch (e: Exception) {
+            // 留档失败不阻断升级：原文件此刻仍是完整的旧版本
+            Log.w(TAG, "Failed to keep pre-upgrade conversation backup", e)
         }
     }
 
@@ -163,7 +203,8 @@ class ConversationStore(
      */
     private fun writeSnapshotLocked(target: File, snapshot: List<ChatMessage>, tmpTag: String) {
         try {
-            val text = json.encodeToString(snapshot)
+            // 信封而不是裸数组：版本写在数据本身里，文件自述是几版（ConversationFormat）
+            val text = ConversationFormat.write(ConversationEnvelope(messages = snapshot))
             dir.mkdirs()
             val crypto = this.crypto
             if (crypto != null && crypto.enabled) {

@@ -171,9 +171,11 @@ class BackupImportTest {
     @Test
     fun tamperedPackage_rejectedByFormatOrSchema() {
         // 手工造三种坏包：未知路径条目 / schema 过新 / manifest 缺该条目
+        // "过新"的例子从 chat=2 改成 chat=3：会话条目已升到 2（裸数组→带 dataVersion 的信封），
+        // 2 现在是当前版；1 也仍然收（走单向升级链），收旧拒新由 BackupFormat 那条规则保证。
         listOf(
             Triple("files/unknown", 1, true),
-            Triple("files/chat", 2, true),
+            Triple("files/chat", 3, true),
             Triple("files/chat", 1, false),
         ).forEach { (path, schema, registerInManifest) ->
             val zip = File(dir, "bad_${path.replace('/', '_')}_${schema}_${registerInManifest}.zip")

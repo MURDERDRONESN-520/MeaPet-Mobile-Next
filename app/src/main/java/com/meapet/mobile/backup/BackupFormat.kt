@@ -36,10 +36,21 @@ object BackupFormat {
     val SUPPORTED_SCHEMA: Map<String, Int> = mapOf(
         "settings" to 1,
         "memory" to 1,
-        "chat" to 1,
+        // 会话升到 2：裸数组变成带 `dataVersion` 的信封（见 ConversationFormat）。
+        // 写侧只写 2；读侧 1 仍然收——但收的方式不是"兼容读分支"，而是把条目交给
+        // ConversationFormat 的**单向升级链**，链自己会把它升到 2。
+        "chat" to 2,
         "wallpaper" to 1,
         "pet_form" to 1,
         "avatar" to 1,
+    )
+
+    /**
+     * 允许导入的**旧** schema。列在这里而不是散写进各导入器，是为了让"哪些历史版本还收"
+     * 一眼可见、且拒绝过新版本的行为保持默认。
+     */
+    private val LEGACY_ACCEPTED: Map<String, Set<Int>> = mapOf(
+        "chat" to setOf(1),
     )
 
     private val json = Json {
@@ -63,8 +74,16 @@ object BackupFormat {
         return manifest
     }
 
-    fun entrySupported(entry: ManifestEntry): Boolean =
-        SUPPORTED_SCHEMA[entry.name] == entry.schema
+    /**
+     * 条目级是否可导入。**只允许"旧"，不允许"新"**：
+     * 低于当前版本但在 [LEGACY_ACCEPTED] 里的收（导入后由该类别自己的单向升级链升上去）；
+     * 高于当前版本的一律拒——旧应用读新数据只能靠猜，而猜错的代价是静默丢字段。
+     */
+    fun entrySupported(entry: ManifestEntry): Boolean {
+        val current = SUPPORTED_SCHEMA[entry.name] ?: return false
+        if (entry.schema == current) return true
+        return entry.schema < current && entry.name in LEGACY_ACCEPTED
+    }
 }
 
 enum class BackupCategory(val entryName: String) {

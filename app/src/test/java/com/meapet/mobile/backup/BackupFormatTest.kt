@@ -50,9 +50,17 @@ class BackupFormatTest {
         }
     }
 
+    /**
+     * 会话条目已升到 schema 2（裸数组 → 带 `dataVersion` 的信封）。
+     * 这条原先断言的是"schema=2 要拒"，钉的其实是**旧格式**——规格变了断言必须跟着变，
+     * 否则测试会把已经修好的行为再钉回去一次。
+     */
     @Test
     fun entrySchemaTooNew_orUnknownName_rejectsThatEntryOnly() {
-        assertFalse(BackupFormat.entrySupported(ManifestEntry("chat", schema = 2, bytes = 1, path = "files/chat")))
+        assertTrue("chat schema 2 是当前写侧版本", BackupFormat.entrySupported(ManifestEntry("chat", schema = 2, bytes = 1, path = "files/chat")))
+        assertTrue("v1 包要能导进来（导入后走单向升级链）", BackupFormat.entrySupported(ManifestEntry("chat", schema = 1, bytes = 1, path = "files/chat")))
+        assertFalse("比应用新的会话条目一律拒", BackupFormat.entrySupported(ManifestEntry("chat", schema = 3, bytes = 1, path = "files/chat")))
+        assertFalse("memory 没声明收旧版，schema 2 就是过新", BackupFormat.entrySupported(ManifestEntry("memory", schema = 2, bytes = 1, path = "files/memory")))
         assertFalse(BackupFormat.entrySupported(ManifestEntry("secrets", schema = 1, bytes = 1, path = "files/secrets")))
         assertEquals(null, BackupCategory.fromEntryName("secrets"))
         assertEquals(BackupCategory.WALLPAPER, BackupCategory.fromEntryName("wallpaper"))
