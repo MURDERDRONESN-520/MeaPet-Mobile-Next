@@ -65,6 +65,12 @@ class ChatViewModelTest {
         application = mock()
         container = mock()
         chatService = mock()
+        // 分层之后 VM 读的是 getDisplayHistory()（屏幕）与 getContextHistory()（/context 估算），
+        // 本文件的用例关心的是 VM 自己的逻辑，不关心屏幕该从哪条下标起——
+        // 所以这两个口子一律转发给既有的 getHistory() 桩。
+        // 用 thenAnswer 而不是 thenReturn：每个用例各自 whenever(getHistory()) 的桩要能透过来。
+        whenever(chatService.getDisplayHistory()).thenAnswer { chatService.getHistory() }
+        whenever(chatService.getContextHistory()).thenAnswer { chatService.getHistory() }
         // VM 订阅它的替换代号（导入整体换会话时 UI 要重读）；给真实例，测试里可直接驱动
         conversationManager = ConversationManager()
         memoryManager = mock()
@@ -176,7 +182,9 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `reloadHistory 丢弃被窗口裁剪的旧消息避免拼到末尾`() = runTest(dispatcher.scheduler) {
+    fun `reloadHistory 丢弃服务侧已不再返回的旧消息避免拼到末尾`() = runTest(dispatcher.scheduler) {
+        // 服务侧返回的比 UI 内存里的少，这件事现在有两个来路：归档切走了旧段、多选删除撤掉了旧条。
+        // 原先那个来路（上下文预算把旧消息裁掉）已经随分层改造消失了——预算不再有权删历史。
         // 模拟长对话：当前 UI 内存里已有 6 条（5 条旧 + 1 条最新）
         val old1 = ChatMessage(role = ChatRole.user, content = "旧1")
         val old2 = ChatMessage(role = ChatRole.assistant, content = "旧2")
@@ -192,14 +200,14 @@ class ChatViewModelTest {
         val vm = ChatViewModel(application)
         vm.advance()
 
-        // 悬浮窗期间会话被 ConversationManager 裁剪：只剩最近的 3 条（old3/old4 起）
+        // 归档/删除之后服务只剩最近的 4 条（old3/old4 起）
         whenever(chatService.getHistory()).thenReturn(
             listOf(old3, old4, latestUser, latestReply)
         )
 
         vm.reloadHistory()
 
-        // 被裁剪的 old1/old2 不应被拼到末尾；结果 = 新历史（有序）+ 无多余尾巴
+        // 服务侧已经没有的 old1/old2 不该被拼回末尾；结果 = 新历史（有序）+ 无多余尾巴
         assertEquals(
             listOf(old3, old4, latestUser, latestReply),
             vm.state.value.messages

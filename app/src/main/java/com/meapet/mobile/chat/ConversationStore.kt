@@ -42,6 +42,8 @@ class ConversationStore(
     private val dir: File,
     scope: CoroutineScope,
     private val crypto: AtRestCrypto? = null,
+    /** 周期线取哪个月。生产用当月；测试要能造出"跨月"的场景而不等一个月。 */
+    private val nowMonth: () -> java.time.YearMonth = { java.time.YearMonth.now() },
 ) {
     companion object {
         private const val TAG = "ConversationStore"
@@ -151,8 +153,60 @@ class ConversationStore(
             persistLocked(read.envelope)
             Log.i(TAG, "Conversation upgraded v${read.fromVersion}→v${ConversationFormat.CURRENT_VERSION}: ${read.envelope.messages.size} messages")
         }
-        Log.i(TAG, "Loaded ${read.envelope.messages.size} messages (contextStart=${read.envelope.contextStart})")
-        read.envelope
+        val active = rollArchiveLocked(read.envelope)
+        Log.i(TAG, "Loaded ${active.messages.size} messages (contextStart=${active.contextStart}, shards=${ConversationShards.archivedMonths(dir).size})")
+        active
+    }
+
+    /**
+     * 启动时把"比本月更早、且在压缩边界之前"的那一段挪进归档片。
+     *
+     * 只在启动切一次、不做后台常驻：常驻切割要为了一件事养一个调度器，
+     * 而这件事的正确性只取决于"下次读的时候别把归档段当上下文发出去"。
+     *
+     * 游标要跟着平移（切走的是头部），边界与显示锚点**不用**——它们存的是 id，
+     * 这正是当初不存下标的回报。
+     */
+    private fun rollArchiveLocked(envelope: ConversationEnvelope): ConversationEnvelope {
+        val messages = envelope.messages
+        if (messages.isEmpty()) return envelope
+        val boundaryIndex = envelope.compactSummaryId?.let { id ->
+            messages.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+        } ?: messages.size
+        val cut = ConversationShards.archiveCut(messages, nowMonth(), boundaryIndex, envelope.contextStart)
+        if (cut <= 0) return envelope
+
+        val archived = messages.take(cut)
+        val rest = messages.drop(cut)
+        ConversationShards.groupByMonth(archived).forEach { (month, slice) ->
+            val target = File(dir, ConversationShards.shardName(month))
+            val existing = if (target.isFile) {
+                runCatching { ConversationFormat.read(decodeTextLocked(target)).envelope.messages }.getOrNull()
+            } else null
+            val known = existing?.map { it.id }?.toSet() ?: emptySet()
+            val merged = (existing ?: emptyList()) + slice.filterNot { it.id in known }
+            writeSnapshotLocked(target, ConversationEnvelope(messages = merged), "shard")
+        }
+
+        val rolled = envelope.copy(
+            messages = rest,
+            contextStart = (envelope.contextStart - cut).coerceAtLeast(0),
+        )
+        persistLocked(rolled)
+        Log.i(TAG, "Archived $cut older messages into ${ConversationShards.archivedMonths(dir).size} shard(s); active now ${rest.size}")
+        return rolled
+    }
+
+    /**
+     * 读一个归档片（往回翻阅用）。单片可读是"后续要提供分片管理器"的前置条件，
+     * 所以这条不是为分页临时加的私货。
+     */
+    suspend fun loadArchived(month: java.time.YearMonth): ConversationEnvelope? = mutex.withLock {
+        val target = File(dir, ConversationShards.shardName(month))
+        if (!target.isFile) return@withLock null
+        runCatching { ConversationFormat.read(decodeTextLocked(target)).envelope }
+            .onFailure { Log.w(TAG, "Shard $month is not readable as a conversation envelope", it) }
+            .getOrNull()
     }
 
     /** 兼容旧调用：只要消息，不要游标。 */

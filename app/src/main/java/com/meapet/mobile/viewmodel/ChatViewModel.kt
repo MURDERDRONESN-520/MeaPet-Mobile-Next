@@ -78,7 +78,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         // 初始化时从 ConversationManager 加载已有消息
-        val existingMessages = chatService.getHistory()
+        val existingMessages = chatService.getDisplayHistory()
         if (existingMessages.isNotEmpty()) {
             _state.update { it.copy(messages = existingMessages) }
         }
@@ -87,7 +87,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // ViewModel 往往先于异步加载完成而创建，此时 getHistory() 还是空的
         viewModelScope.launch {
             container.warmUpJob.join()
-            val restored = chatService.getHistory()
+            val restored = chatService.getDisplayHistory()
             if (restored.isNotEmpty()) {
                 _state.update { current ->
                     current.copy(messages = mergeWithHistory(restored, current.messages))
@@ -110,7 +110,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             container.conversationManager.snapshotRevision
                 .drop(1)
-                .collect { _state.update { it.copy(messages = chatService.getHistory()) } }
+                .collect { _state.update { it.copy(messages = chatService.getDisplayHistory()) } }
         }
 
         // 续战：上局还没完就退出过 App，把存档摆回去
@@ -215,7 +215,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun reloadHistory() {
         if (_state.value.isLoading) return
-        val history = chatService.getHistory()
+        val history = chatService.getDisplayHistory()
         if (history.isEmpty()) return
         _state.update { cur ->
             cur.copy(messages = mergeWithHistory(history, cur.messages))
@@ -357,7 +357,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * 客户端拿不到真实的 token 数（provider 不回传 usage），这里只给估算值——
      * 口径写明是估算：中文按 ~1.6 char/token + 系统提示固定开销，非精确会计。 */
     private fun showContextUsage() {
-        val history = chatService.getHistory().filter { !it.isSystem && !it.failed }
+        val history = chatService.getContextHistory().filter { !it.isSystem && !it.failed }
         val tokens = history.sumOf { it.content.tokenEstimateCn() } + history.size * 8
         _state.update {
             it.copy(notice = text(R.string.chat_context_usage_fmt, history.size, tokens) +
@@ -634,7 +634,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         current.copy(
                             isLoading = false,
                             // 历史是追加的（多了一条摘要，原文一条没少），界面按服务端为准重读一遍
-                            messages = chatService.getHistory(),
+                            messages = chatService.getDisplayHistory(),
                             notice = text(R.string.chat_compact_done_fmt, outcome.foldedCount, outcome.keptCount)
                         )
                     }

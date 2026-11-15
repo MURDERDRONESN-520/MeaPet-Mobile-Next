@@ -162,9 +162,12 @@ class ConversationMessageOpsTest {
     @Test
     fun `旧格式的历史文件没有新字段也照样读得进来`() = runBlocking {
         val dir = Files.createTempDirectory("msgops-old").toFile()
-        // 1.8.0 之前落盘的形状：没有 failed / injected 两个键
+        // 1.8.0 之前落盘的形状：没有 failed / injected 两个键。
+        // 时间戳取"现在"而不是 1970——这条测的是缺字段读得进，不是跨月归档；
+        // 用 1970 会让它顺带撞上分片滚动，量到的是另一件事（归档后活动片为空，读回来 0 条）。
+        val now = System.currentTimeMillis()
         java.io.File(dir, "meapet_conversation.json").writeText(
-            """[{"role":"user","content":"旧版留下的一句话","id":"x1","timestamp":100}]"""
+            """[{"role":"user","content":"旧版留下的一句话","id":"x1","timestamp":$now}]"""
         )
 
         val loaded = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined)).load()

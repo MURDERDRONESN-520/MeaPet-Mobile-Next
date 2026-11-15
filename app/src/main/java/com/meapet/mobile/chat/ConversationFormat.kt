@@ -37,6 +37,16 @@ data class ConversationEnvelope(
      * 存 id 而不是存下标：多选删除会让下标整体平移，而 id 找不到时自然退化成"没有边界"。
      */
     val compactSummaryId: String? = null,
+    /**
+     * 显示锚点：**这条之后**的消息才出现在聊天列表里。null = 从头显示。
+     *
+     * 它是"清除对话＝清屏"的落点：清屏只移动这个锚点，历史与上下文都不动。
+     * 锚点必须是 id 而不是下标——归档切走一段、多选删除几条，都会让下标平移，
+     * 而"接着上次的位置"不该因为一次删除就跳到别的地方。
+     * 锚点指向的消息找不到时（已被归档或删掉）退化成"从当前片头显示"，
+     * 这是可接受的退化：宁可多看见几条，不要看不见正在说的这句。
+     */
+    val displayAfterId: String? = null,
     val messages: List<ChatMessage> = emptyList(),
 )
 

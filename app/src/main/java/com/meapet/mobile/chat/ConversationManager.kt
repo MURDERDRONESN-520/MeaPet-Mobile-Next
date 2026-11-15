@@ -54,6 +54,14 @@ class ConversationManager(
      */
     private var compactSummaryId: String? = null
 
+    /**
+     * 显示锚点：这条**之后**的消息才出现在聊天列表里。见 `ConversationEnvelope.displayAfterId`。
+     *
+     * 它是"清除对话＝清屏"唯一的落点——锚点之前的历史既没被删、也仍然在上下文里
+     * （上下文由 contextStart 与边界决定，与显示无关），只是不再出现在屏幕上。
+     */
+    private var displayAfterId: String? = null
+
     /** 边界在历史里的下标；没有边界（或摘要已被人删掉）就是 0。必须在持有 [lock] 时调用。 */
     private fun boundaryIndex(): Int = compactSummaryId?.let { id ->
         messages.indexOfFirst { it.id == id }
@@ -112,6 +120,7 @@ class ConversationManager(
             messages.addAll(0, persisted.messages.filter { it.id !in existingIds })
             contextStart = persisted.contextStart.coerceIn(0, (messages.size - 1).coerceAtLeast(0))
             compactSummaryId = persisted.compactSummaryId
+            displayAfterId = persisted.displayAfterId
             advanceContextCursor()
         }
         Log.i(TAG, "Restored ${persisted.messages.size} messages from disk (total: $size, contextStart=$contextStartPosition)")
@@ -122,6 +131,23 @@ class ConversationManager(
 
     /** 某条消息在**历史**里的下标；找不到返回 -1。压缩要按真实下标插摘要，不能按窗口内序号。 */
     fun indexOf(id: String): Int = synchronized(lock) { messages.indexOfFirst { it.id == id } }
+
+    /**
+     * 屏幕上的那段历史：锚点之后的一切。
+     *
+     * 与 [contextWindow] 是**两个独立的东西**——一个管人看见多少，一个管模型看见多少，
+     * 谁也不该顺带改另一个。锚点指向的消息找不到时（已被归档或多选删除）退回"整片都显示"：
+     * 宁可多看见几条，也不要看不见正在说的这句。
+     */
+    fun displayWindow(): List<ChatMessage> = synchronized(lock) {
+        val anchor = displayAfterId
+            ?: return@synchronized messages.toList()
+        val idx = messages.indexOfFirst { it.id == anchor }
+        if (idx < 0) messages.toList() else messages.drop(idx + 1)
+    }
+
+    /** 当前显示锚点（测试与诊断用）。 */
+    val displayAnchorId: String? get() = synchronized(lock) { displayAfterId }
 
     /** 当前压缩边界指向的摘要 id（测试与诊断用）。 */
     val compactBoundaryId: String? get() = synchronized(lock) { compactSummaryId }
@@ -141,6 +167,7 @@ class ConversationManager(
             // 导入以包内内容为准，本机原来的边界对新列表没有任何意义：
             // 那个 id 可能压根不在包里，留着它就是把游标钉死在一个不存在的记录上
             compactSummaryId = null
+            displayAfterId = null
             advanceContextCursor()
             persistLocked()
         }
@@ -230,6 +257,9 @@ class ConversationManager(
             // 边界一并摘掉，否则 advanceContextCursor 的下界会把摘要又拽回窗口里，
             // "清屏"就变成"还带着前情"
             compactSummaryId = null
+            // 显示锚点推到最新一条：屏幕上立刻什么都不剩，之后新说的照常出现。
+            // 这一步只动显示——历史与上下文各自另有归属。
+            displayAfterId = messages.lastOrNull()?.id
             persistLocked()
         }
         Log.i(TAG, "Context cleared (history of ${messages.size} messages kept)")
@@ -371,6 +401,7 @@ class ConversationManager(
     private fun envelopeLocked() = ConversationEnvelope(
         contextStart = contextStart,
         compactSummaryId = compactSummaryId,
+        displayAfterId = displayAfterId,
         messages = messages.toList(),
     )
 

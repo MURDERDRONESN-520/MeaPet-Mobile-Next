@@ -519,6 +519,19 @@ class ChatService(
     /** 获取当前会话历史。 */
     fun getHistory(): List<ChatMessage> = conversationManager.getMessages()
 
+    /**
+     * 屏幕上该显示的那段（锚点之后）。UI 状态一律走这条，
+     * 于是"清除对话＝清屏"只需要推锚点，不必碰历史也不必碰上下文。
+     */
+    fun getDisplayHistory(): List<ChatMessage> = conversationManager.displayWindow()
+
+    /**
+     * 真正会被发出去的那段。`/context` 的用量估算必须走这条——
+     * 它原先读 `getHistory()` 全量，分层之后那就是在报一个比实际大一圈的假数字，
+     * 而这一格的全部价值就是"数说得准"。
+     */
+    fun getContextHistory(): List<ChatMessage> = conversationManager.contextWindow()
+
     /** 清除历史。 */
     fun clearHistory() {
         conversationManager.clear()
