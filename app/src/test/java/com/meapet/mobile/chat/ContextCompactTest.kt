@@ -59,12 +59,12 @@ class ContextCompactTest {
         errorText = ::stubErrorText
     )
 
-    private fun history(n: Int): List<ChatMessage> = buildList {
+    private fun history(n: Int, offset: Int = 0): List<ChatMessage> = buildList {
         repeat(n) { i ->
             add(
                 ChatMessage(
                     role = if (i % 2 == 0) ChatRole.user else ChatRole.assistant,
-                    content = "第 $i 句"
+                    content = "第 ${i + offset} 句"
                 )
             )
         }
@@ -92,42 +92,69 @@ class ContextCompactTest {
 
         val outcome = service(cm, "用户在聊测试，约定了 X").compactContext().getOrThrow()
 
+        // 新规格：摘要**插在**被收拢那段之后，原文一条不少。
+        // 旧实现是 replaceAll(摘要 + 最近 6 条) ⇒ 列表剩 7 条，那 6 条原文就此消失。
         val after = cm.getMessages()
-        assertEquals("摘要 + 最近 6 条", 7, after.size)
-        val summary = after.first()
+        assertEquals("历史只多了一条摘要，被压缩的原文必须还在", 13, after.size)
+        val summary = after[6]
+        assertTrue("摘要要落在被收拢那 6 条之后", summary.summary)
         assertEquals("摘要挂在 assistant 上——system 角色不会被发给模型", ChatRole.assistant, summary.role)
         assertTrue("摘要要有可辨认的抬头: " + summary.content, summary.content.startsWith("【前情摘要】"))
-        assertTrue(
-            "摘要必须带 summary 标记——UI 靠它走自己的居中圆角气泡，而不是套一层助手气泡冒充模型在说话",
-            summary.summary
-        )
         assertTrue("模型给的正文要在里面", summary.content.contains("约定了 X"))
         assertEquals("最近一条原样留着", "第 11 句", after.last().content)
-        assertEquals(12 - 6, outcome.replacedCount)
+        assertEquals(12 - 6, outcome.foldedCount)
         assertEquals(6, outcome.keptCount)
+
+        // 上下文视图仍是"摘要 + 最近 6 条"——分层的意思就是：发的少，但留的全
+        val window = cm.contextWindow()
+        assertEquals(7, window.size)
+        assertEquals("边界（摘要）必须在窗口最前面", summary.id, window.first().id)
+        assertEquals(cm.compactBoundaryId, summary.id)
     }
 
+    /**
+     * 压缩只划界，不删原文，也不再写"可回退副本"。
+     *
+     * 副本机制的存在理由原本是"原文要被摘要替换掉，所以另存一份"。分层之后原文从来没被删，
+     * 再存一份就是第三份真值——所以这条测试现在钉的是**副本文件不许再出现**。
+     */
     @Test
-    fun `被替换掉的原文落成可回退副本`() = runTest {
+    fun `压缩不删原文也不留副本文件`() = runTest {
         val dir = Files.createTempDirectory("compact").toFile()
         val store = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
         val cm = ConversationManager(contextBudget = 50, store = store)
         cm.addMessages(history(12))
 
-        val outcome = service(cm, "摘要正文").compactContext().getOrThrow()
+        service(cm, "摘要正文").compactContext().getOrThrow()
 
-        assertNotNull("必须报出副本文件名，否则用户不知道去哪找原文", outcome.copyFile)
-        val copy = File(dir, outcome.copyFile!!)
-        assertTrue("副本要真在盘上: ${copy.absolutePath}", copy.isFile)
+        val sent = cm.buildApiMessages(systemPrompt = "p")
+        assertTrue("被收拢的第 0 句不该再发给模型", sent.none { it.content == "第 0 句" })
+        assertTrue("但它在历史里完好", cm.getMessages().any { it.content == "第 0 句" })
+        assertTrue("摘要要发给模型", sent.any { it.summary })
 
-        // 当前历史走的是 persistAsync（合并异步写），测试里按既有口径同步落一次再读回，
-        // 否则量到的是"写没写完"的时序，不是压缩的形状
-        store.persist(cm.getMessages(), 0)
-        val restored = store.load()
-        val copyText = runCatching { String(copy.readBytes()) }.getOrDefault("")
-        assertTrue("副本里该有被压掉的第 0 句: $copyText", copyText.contains("第 0 句"))
-        assertFalse("副本里不该混入保留下来的最近几条: $copyText", copyText.contains("第 11 句"))
-        assertEquals("当前历史仍是压缩后的形状", 7, restored.size)
+        store.persist(ConversationEnvelope(contextStart = cm.contextStartPosition, compactSummaryId = cm.compactBoundaryId, messages = cm.getMessages()))
+        val files = dir.list()!!
+        assertTrue("不该再有 compact 副本文件: ${files.joinToString()}", files.none { it.contains("compact") })
+
+        val restored = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined)).load()
+        assertEquals("重启后历史仍是 13 条", 13, restored.size)
+    }
+
+    /** 第二次压缩：新摘要成为边界，旧摘要落到历史那一侧（人翻得到，模型不再带）。 */
+    @Test
+    fun `第二次压缩把上一段摘要让给历史`() = runTest {
+        val cm = ConversationManager(contextBudget = 50)
+        cm.addMessages(history(12))
+        val first = service(cm, "第一段摘要").compactContext().getOrThrow().summary
+        cm.addMessages(history(8, offset = 100))
+
+        val second = service(cm, "第二段摘要").compactContext().getOrThrow().summary
+
+        assertEquals("边界要往前推到新摘要", second.id, cm.compactBoundaryId)
+        val sent = cm.buildApiMessages(systemPrompt = "p")
+        assertTrue("新摘要在上下文里", sent.any { it.id == second.id })
+        assertFalse("旧摘要不该再发给模型（它已经是历史的一部分）", sent.any { it.id == first.id })
+        assertTrue("旧摘要仍在历史里供人翻", cm.getMessages().any { it.id == first.id })
     }
 
     @Test
@@ -238,7 +265,8 @@ class ContextCompactTest {
         cm.addMessages(history(12))
         serviceIn(cm, engine, com.meapet.mobile.i18n.AiLanguage.EN).compactContext().getOrThrow()
 
-        val summary = cm.getMessages().first()
+        // 分层之后摘要是**插在**被收拢那段之后，不再是列表第一条（旧实现 replaceAll 把它顶到了最前）
+        val summary = cm.getMessages().single { it.summary }
         assertTrue("EN 摘要抬头: " + summary.content, summary.content.startsWith("[Previous recap]\n"))
         assertFalse("摘要不是用户消息", summary.isUser)
         assertEquals("recap text", ChatService.stripSummaryPrefix(summary.content))

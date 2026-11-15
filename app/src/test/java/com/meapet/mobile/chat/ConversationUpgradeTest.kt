@@ -71,7 +71,7 @@ class ConversationUpgradeTest {
             ChatMessage(role = ChatRole.user, content = "没送达的那句", failed = true),
             ChatMessage(role = ChatRole.assistant, content = "带记忆协议", memoryOpsBlock = "```memory\n[]\n```"),
         )
-        store.persist(messages, 0)
+        store.persist(ConversationEnvelope(messages = messages))
 
         assertEquals(messages, ConversationStore(dir, backgroundScope).load())
     }
@@ -105,12 +105,19 @@ class ConversationUpgradeTest {
     @Test
     fun contextStartRoundTripsAndNeverShrinksHistory() = runTest {
         val dir = tmp.newFolder()
-        val writer = ConversationManager(contextBudget = 6, contextBatch = 4, store = ConversationStore(dir, backgroundScope))
+        // manager 不接 store：接了就有两个写者（异步 collector 与本测试的同步 persist），
+        // 各持一把锁往同一个文件写，谁最后落地没定义——上一版就是被这个竞态咬到的，
+        // 量出来的是"哪个快照后落盘"，不是"游标对不对"。
+        val writer = ConversationManager(contextBudget = 6, contextBatch = 4)
         repeat(20) { writer.addMessage(ChatMessage(role = ChatRole.user, content = "m$it")) }
         val start = writer.contextStartPosition
         val sent = writer.contextWindow().size
         assertEquals(20, writer.size, "越预算也不该少历史")
         assertTrue(sent <= 6, "窗口按预算收，实际=$sent")
+
+        val envelope = writer.snapshotEnvelope()
+        assertEquals(start, envelope.contextStart, "manager 交出的信封必须带游标")
+        ConversationStore(dir, backgroundScope).persist(envelope)
 
         val reader = ConversationStore(dir, backgroundScope).loadEnvelope()
         assertEquals(start, reader.contextStart, "游标必须原样回来")
@@ -145,14 +152,4 @@ class ConversationUpgradeTest {
         }
     }
 
-    @Test
-    fun compactCopyIsAlsoAnEnvelopeSoItStaysReadable() = runTest {
-        val dir = tmp.newFolder()
-        val store = ConversationStore(dir, backgroundScope)
-        val name = assertNotNull(store.writeCompactCopy(listOf(ChatMessage(role = ChatRole.user, content = "被压掉的原文")), "20261116-0101"))
-        val copy = File(dir, name)
-
-        assertTrue(copy.readText().contains("\"dataVersion\":2"), "副本与正式历史共用一条写路，格式也必须一致")
-        assertEquals(1, ConversationStore(dir, backgroundScope).parseSnapshot(copy.readText())?.size, "副本要按同一口径读得回来")
-    }
 }

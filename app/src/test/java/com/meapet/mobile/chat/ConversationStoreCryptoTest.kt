@@ -52,7 +52,7 @@ class ConversationStoreCryptoTest {
         val provider = FakeDataKeyProvider()
         var on = true
         ConversationStore(dir, backgroundScope, fakeCrypto(provider) { on })
-            .persist(listOf(msg("密文往返")), 0)
+            .persist(ConversationEnvelope(messages = listOf(msg("密文往返"))))
         assertTrue("开关开着必须落密文", CipherFileFormat.isEncryptedFile(convFile(dir)))
 
         on = false
@@ -65,7 +65,7 @@ class ConversationStoreCryptoTest {
         val dir = tmp.newFolder()
         val provider = FakeDataKeyProvider()
         ConversationStore(dir, backgroundScope, fakeCrypto(provider) { true })
-            .persist(listOf(msg("唯一的数据")), 0)
+            .persist(ConversationEnvelope(messages = listOf(msg("唯一的数据"))))
         provider.exists = false
 
         val loaded = ConversationStore(dir, backgroundScope, fakeCrypto(provider) { true }).load()
@@ -79,7 +79,7 @@ class ConversationStoreCryptoTest {
         val dir = tmp.newFolder()
         val provider = FakeDataKeyProvider()
         ConversationStore(dir, backgroundScope, fakeCrypto(provider) { true })
-            .persist(listOf(msg("无接线也要留着")), 0)
+            .persist(ConversationEnvelope(messages = listOf(msg("无接线也要留着"))))
 
         val loaded = ConversationStore(dir, backgroundScope, null).load()
         assertTrue(loaded.isEmpty())
@@ -103,7 +103,7 @@ class ConversationStoreCryptoTest {
     @Test
     fun plaintextEraBehavior_unchangedWhenCryptoNull() = runTest {
         val dir = tmp.newFolder()
-        ConversationStore(dir, backgroundScope, null).persist(listOf(msg("明文如旧")), 0)
+        ConversationStore(dir, backgroundScope, null).persist(ConversationEnvelope(messages = listOf(msg("明文如旧"))))
         assertFalse(CipherFileFormat.isEncryptedFile(convFile(dir)))
         assertContents(listOf(msg("明文如旧")), ConversationStore(dir, backgroundScope, null).load())
     }

@@ -3,6 +3,7 @@ package com.meapet.mobile.backup
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.meapet.mobile.R
+import com.meapet.mobile.chat.ConversationEnvelope
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ConversationStore
@@ -128,7 +129,7 @@ class BackupCryptoReconcileTest {
             ChatMessage(ChatRole.user, "来回一趟 🐱\n多行\"照旧\""),
             ChatMessage(ChatRole.assistant, "收到")
         )
-        srcStore.persist(messages, 0)
+        srcStore.persist(ConversationEnvelope(messages = messages))
         val srcChat = requireNotNull(srcStore.backupFile()) { "源机会话未落盘" }
         assertTrue("源机磁盘是密文", CipherFileFormat.isEncryptedFile(srcChat))
 
@@ -142,7 +143,7 @@ class BackupCryptoReconcileTest {
         val dstDir = tmp.newFolder()
         val dstStore = ConversationStore(dstDir, backgroundScope, dstCrypto)
         val parsed = requireNotNull(dstStore.parseSnapshot(payload)) { "导出内容在目标机解析不动" }
-        dstStore.persist(parsed, 0)
+        dstStore.persist(ConversationEnvelope(messages = parsed))
 
         val dstFile = requireNotNull(dstStore.backupFile()) { "目标机未落盘" }
         assertTrue("目标机按本机开关落密文", CipherFileFormat.isEncryptedFile(dstFile))

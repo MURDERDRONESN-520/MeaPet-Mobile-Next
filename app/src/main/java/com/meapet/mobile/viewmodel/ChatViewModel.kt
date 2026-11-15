@@ -633,11 +633,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update { current ->
                         current.copy(
                             isLoading = false,
-                            // 历史已被整体替换，界面必须以服务端为准，不能继续显示旧副本
+                            // 历史是追加的（多了一条摘要，原文一条没少），界面按服务端为准重读一遍
                             messages = chatService.getHistory(),
-                            notice = text(R.string.chat_compact_done_fmt, outcome.replacedCount, outcome.keptCount) +
-                                if (outcome.copyFile != null) text(R.string.chat_compact_copy_saved_fmt, outcome.copyFile)
-                                else text(R.string.chat_compact_copy_missing)
+                            notice = text(R.string.chat_compact_done_fmt, outcome.foldedCount, outcome.keptCount)
                         )
                     }
                 },

@@ -46,9 +46,6 @@ class ConversationStore(
     companion object {
         private const val TAG = "ConversationStore"
         private const val FILE_NAME = "meapet_conversation.json"
-
-        /** /compact 的可回退副本前缀：同目录、同格式，读法与正式历史一致。 */
-        private const val COMPACT_COPY_PREFIX = "meapet_conversation_compact_"
     }
 
     private val json = Json {
@@ -87,7 +84,7 @@ class ConversationStore(
     }
 
     /** 待落盘快照流。replay=1 + DROP_OLDEST = 天然 conflate，只写最新。 */
-    private val pending = MutableSharedFlow<Pair<List<ChatMessage>, Int>>(
+    private val pending = MutableSharedFlow<ConversationEnvelope>(
         replay = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
@@ -98,10 +95,10 @@ class ConversationStore(
      * 不检测的话数据静默丢失。
      */
     private val persistJob = scope.launch(Dispatchers.IO) {
-        pending.collect { (snapshot, contextStart) ->
+        pending.collect { snapshot ->
             // 走带锁的 persist，而不是直接调 persistLocked：
             // collector 与同步 persist / load 是并发方，绕过锁就成了"读到写一半"
-            persist(snapshot, contextStart)
+            persist(snapshot)
         }
     }
 
@@ -151,7 +148,7 @@ class ConversationStore(
         }
         if (read.needsWriteBack) {
             backupPreUpgradeFileLocked(read.fromVersion)
-            persistLocked(read.envelope.messages, read.envelope.contextStart)
+            persistLocked(read.envelope)
             Log.i(TAG, "Conversation upgraded v${read.fromVersion}→v${ConversationFormat.CURRENT_VERSION}: ${read.envelope.messages.size} messages")
         }
         Log.i(TAG, "Loaded ${read.envelope.messages.size} messages (contextStart=${read.envelope.contextStart})")
@@ -179,50 +176,50 @@ class ConversationStore(
     }
 
     /**
-     * 提交当前会话快照（消息 + 上下文起点），异步合并落盘（不阻塞调用方）。
+     * 提交当前会话快照，异步合并落盘（不阻塞调用方）。
      *
-     * `contextStart` **刻意没有默认值**：漏传一次就是游标归零，而下一次请求会照着归零后的
-     * 起点把全量历史发给模型——没有报错，只有账单。让每个调用方都必须表态，比留一个
-     * "忘了也不炸"的默认值便宜。
+     * 收的是**整个信封**而不是散装参数：消息、上下文游标、压缩边界必须同帧落盘。
+     * 拆成三个入参时，漏传任何一个都不报错——漏游标等于下次发全量历史，
+     * 漏边界等于把已经压缩掉的原文重新发给模型。让写路只有一条，就没什么可漏的。
      */
-    fun persistAsync(snapshot: List<ChatMessage>, contextStart: Int) {
+    fun persistAsync(snapshot: ConversationEnvelope) {
         // scope 已取消时 collector 不在，emit 会静默丢弃——至少告警暴露问题
         if (!persistJob.isActive) {
-            Log.w(TAG, "Persist collector inactive (scope cancelled?); dropping snapshot of ${snapshot.size} messages")
+            Log.w(TAG, "Persist collector inactive (scope cancelled?); dropping snapshot of ${snapshot.messages.size} messages")
             return
         }
-        pending.tryEmit(snapshot to contextStart)
+        pending.tryEmit(snapshot)
     }
 
     /** 同步落盘一份快照（persistAsync 的底层实现；测试可直接调用）。 */
-    suspend fun persist(snapshot: List<ChatMessage>, contextStart: Int) {
-        mutex.withLock { persistLocked(snapshot, contextStart) }
+    suspend fun persist(snapshot: ConversationEnvelope) {
+        mutex.withLock { persistLocked(snapshot) }
     }
 
     // ── 内部 ──────────────────────────────────────────
 
     /** 必须在持有 [mutex] 时调用。 */
-    private fun persistLocked(snapshot: List<ChatMessage>, contextStart: Int) =
-        writeSnapshotLocked(file, snapshot, contextStart, "tmp")
+    private fun persistLocked(snapshot: ConversationEnvelope) =
+        writeSnapshotLocked(file, snapshot, "tmp")
 
     /**
-     * 把一份快照写到指定文件——正式历史与压缩副本共用这一条写路。
+     * 把一份信封写到指定文件。
      *
-     * 共用不是为了少写几行：**常驻加密开着时，任何落在盘上的对话副本都必须是密的**。
-     * 给副本单开一条 `writeText` 就等于绕着用户的加密设置把整段明文写进 filesDir，
-     * 那正是"加密只保护主文件"这种半吊子实现最容易出现的地方。
+     * `tmpTag` 分态这件事留着是有理由的：常驻加密开着时任何落盘的对话内容都必须是密的，
+     * 而明文临时文件与密文临时文件如果同名会互踩。目前只剩正式历史一条写路——
+     * `/compact` 的"可回退副本"随分层改造一起删掉了：历史变成追加式之后，
+     * 被压缩的原文**本来就在盘上**，再单独备份一份就是第三份真值。
      *
-     * @param tmpTag 临时文件后缀，正式写与副本写各用一个，避免互踩同名 tmp
+     * @param tmpTag 临时文件后缀
      */
     private fun writeSnapshotLocked(
         target: File,
-        snapshot: List<ChatMessage>,
-        contextStart: Int = 0,
+        snapshot: ConversationEnvelope,
         tmpTag: String,
     ) {
         try {
             // 信封而不是裸数组：版本写在数据本身里，文件自述是几版（ConversationFormat）
-            val text = ConversationFormat.write(ConversationEnvelope(contextStart = contextStart, messages = snapshot))
+            val text = ConversationFormat.write(snapshot)
             dir.mkdirs()
             val crypto = this.crypto
             if (crypto != null && crypto.enabled) {
@@ -245,19 +242,6 @@ class ConversationStore(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to persist conversation", e)
         }
-    }
-
-    /**
-     * 为 /compact 留一份**可回退副本**：把即将被摘要替换掉的那段原文单独落盘。
-     *
-     * @return 文件名（给用户看的那一句里要报出来），失败返回 null
-     */
-    suspend fun writeCompactCopy(snapshot: List<ChatMessage>, stamp: String): String? = mutex.withLock {
-        if (snapshot.isEmpty()) return@withLock null
-        val name = "$COMPACT_COPY_PREFIX$stamp.json"
-        val target = File(dir, name)
-        writeSnapshotLocked(target, snapshot, tmpTag = "compact")
-        if (target.isFile) name else null
     }
 
     /** 读侧解码：明文直读；密文走文件格（**密钥丢失抛 [KeyUnavailableException]**）。 */

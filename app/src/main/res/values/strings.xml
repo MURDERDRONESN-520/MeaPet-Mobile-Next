@@ -805,8 +805,6 @@
     <string name="chat_send_failed_hint">发送失败，请检查网络和 API Key</string>
     <string name="chat_retry_failed">重试失败</string>
     <string name="chat_compact_done_fmt">已把 %1$d 条旧对话压成前情摘要，最近 %2$d 条原样留着</string>
-    <string name="chat_compact_copy_saved_fmt">；原文副本：%1$s</string>
-    <string name="chat_compact_copy_missing">；副本没能写下（本机未接存储器），这段原文不可回退</string>
     <string name="chat_compact_failed_hint">压缩失败，历史原样保留</string>
     <string name="chat_edit_done_question">已修改这条提问</string>
     <string name="chat_edit_done_reply">已修改这条回复</string>

@@ -151,7 +151,7 @@ class ConversationMessageOpsTest {
         cm.markFailed(failedMsg.id)
         cm.addMessage(injectedMsg)
         // persistAsync 是合并异步写，测试里按既有口径同步落一次盘（同一 store 实例、同一把锁）
-        store.persist(cm.getMessages(), 0)
+        store.persist(ConversationEnvelope(messages = cm.getMessages()))
 
         val reloaded = store.load()
         assertEquals(2, reloaded.size)

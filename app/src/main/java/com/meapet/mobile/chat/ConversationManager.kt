@@ -47,6 +47,19 @@ class ConversationManager(
     private var contextStart = 0
 
     /**
+     * 压缩边界：`/compact` 那条摘要在历史里的 id。持久化。
+     *
+     * 它是游标的**下界**：摘要一旦落定就必须在上下文里，否则模型丢掉前情去续话。
+     * 存 id 不存下标，因为多选删除会让下标平移；id 找不到时自然退化成"没有边界"。
+     */
+    private var compactSummaryId: String? = null
+
+    /** 边界在历史里的下标；没有边界（或摘要已被人删掉）就是 0。必须在持有 [lock] 时调用。 */
+    private fun boundaryIndex(): Int = compactSummaryId?.let { id ->
+        messages.indexOfFirst { it.id == id }
+    }?.takeIf { it >= 0 } ?: 0
+
+    /**
      * 整体替换的代号，每次 [replaceAll] 加一。
      *
      * UI 侧（ChatViewModel）持有的是消息**副本**，日常追加由它自己同步更新；
@@ -98,6 +111,7 @@ class ConversationManager(
             val existingIds = messages.map { it.id }.toSet()
             messages.addAll(0, persisted.messages.filter { it.id !in existingIds })
             contextStart = persisted.contextStart.coerceIn(0, (messages.size - 1).coerceAtLeast(0))
+            compactSummaryId = persisted.compactSummaryId
             advanceContextCursor()
         }
         Log.i(TAG, "Restored ${persisted.messages.size} messages from disk (total: $size, contextStart=$contextStartPosition)")
@@ -105,6 +119,12 @@ class ConversationManager(
 
     /** 获取所有消息（不可变快照）。这是**历史记录**，不是上下文视图，两者不要混用。 */
     fun getMessages(): List<ChatMessage> = synchronized(lock) { messages.toList() }
+
+    /** 某条消息在**历史**里的下标；找不到返回 -1。压缩要按真实下标插摘要，不能按窗口内序号。 */
+    fun indexOf(id: String): Int = synchronized(lock) { messages.indexOfFirst { it.id == id } }
+
+    /** 当前压缩边界指向的摘要 id（测试与诊断用）。 */
+    val compactBoundaryId: String? get() = synchronized(lock) { compactSummaryId }
 
     /**
      * 导入用：**整体替换**历史并回写。
@@ -118,6 +138,9 @@ class ConversationManager(
             messages.clear()
             messages.addAll(newMessages)
             contextStart = 0
+            // 导入以包内内容为准，本机原来的边界对新列表没有任何意义：
+            // 那个 id 可能压根不在包里，留着它就是把游标钉死在一个不存在的记录上
+            compactSummaryId = null
             advanceContextCursor()
             persistLocked()
         }
@@ -204,6 +227,9 @@ class ConversationManager(
     fun clear() {
         synchronized(lock) {
             contextStart = messages.size
+            // 边界一并摘掉，否则 advanceContextCursor 的下界会把摘要又拽回窗口里，
+            // "清屏"就变成"还带着前情"
+            compactSummaryId = null
             persistLocked()
         }
         Log.i(TAG, "Context cleared (history of ${messages.size} messages kept)")
@@ -248,12 +274,25 @@ class ConversationManager(
     }
 
     /**
-     * 为 /compact 留一份可回退副本：把即将被摘要替换掉的那段原文交给存储器落盘。
+     * 登记一次压缩：把摘要**插进历史**、把边界推到它那里，原文一条不动。
      *
-     * @return 文件名（要说给用户看）；没接存储器或写失败时 null
+     * 前身是 `replaceAll(listOf(summary) + kept)`——那一步把被压缩的原文从历史里抹掉了，
+     * 于是"压缩上下文"顺带获得了销毁记录的权力，才需要额外写一份"可回退副本"去补救。
+     * 分层之后副本是多余的：原文本来就在盘上，摘要只是插在它后面的又一条记录。
+     *
+     * 插入位置是 [at]（被收拢那段的末尾之后），不是列表尾部——这样人在列表里从上往下
+     * 看到的就是三段：被压缩的原文 → 摘要（默认折叠）→ 仍在上下文里的原文。
      */
-    suspend fun writeCompactCopy(snapshot: List<ChatMessage>, stamp: String): String? =
-        store?.writeCompactCopy(snapshot, stamp)
+    fun compact(summary: ChatMessage, at: Int) {
+        synchronized(lock) {
+            val index = at.coerceIn(0, messages.size)
+            messages.add(index, summary)
+            compactSummaryId = summary.id
+            contextStart = index
+            persistLocked()
+            Log.i(TAG, "Context compacted at $index (history kept: ${messages.size}, boundary=${summary.id.take(8)})")
+        }
+    }
 
     /** 就地改写正文（修改重发用）；失败标记一并清掉，否则改完还挂着"未送达"。 */
     fun replaceContent(id: String, content: String): Boolean = synchronized(lock) {
@@ -318,10 +357,22 @@ class ConversationManager(
         }
     }
 
-    /** 必须在持有 [lock] 时调用。游标与历史一起落盘——只落历史会把游标静默归零。 */
+    /** 必须在持有 [lock] 时调用。消息、游标、边界必须同帧落盘。 */
     private fun persistLocked() {
-        store?.persistAsync(messages.toList(), contextStart)
+        store?.persistAsync(envelopeLocked())
     }
+
+    /**
+     * 当前会话的信封快照（消息 + 游标 + 边界）。落盘走它，测试也读它——
+     * 两边共用同一个构造点，才不会出现"测试自己拼一份、实现另拼一份"的假通过。
+     */
+    fun snapshotEnvelope(): ConversationEnvelope = synchronized(lock) { envelopeLocked() }
+
+    private fun envelopeLocked() = ConversationEnvelope(
+        contextStart = contextStart,
+        compactSummaryId = compactSummaryId,
+        messages = messages.toList(),
+    )
 
     /**
      * 必须在持有 [lock] 时调用。**只动游标，不动历史**——
@@ -337,11 +388,15 @@ class ConversationManager(
             contextStart = 0
             return
         }
+        // 摘要永远在窗口里：游标可以越过它后面的原文，但不能越过它本身，
+        // 否则模型丢掉前情去续话，而"续不上话"正是压缩最不该引入的退化
+        val floor = boundaryIndex()
+        if (contextStart < floor) contextStart = floor
         while (messages.size - contextStart > contextBudget) {
             contextStart += contextBatch.coerceAtLeast(1)
         }
         // 最新一条永远要在窗口里，否则模型看不到本轮要回答的话
-        contextStart = contextStart.coerceIn(0, messages.size - 1)
+        contextStart = contextStart.coerceIn(floor, (messages.size - 1).coerceAtLeast(floor))
     }
 
     /**

@@ -68,12 +68,6 @@ class ChatService(
         /** 摘要请求的输出上限。 */
         private const val COMPACT_SUMMARY_MAX_TOKENS = 800
 
-        /** 副本文件名里的时间戳（UTC 紧凑，与备份包命名同一口径）。 */
-        private fun compactStamp(): String =
-            java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
-                .withZone(java.time.ZoneOffset.UTC)
-                .format(java.time.Instant.now())
-
         /**
          * 显式回复语言指令（i18n L4-C，#175）：用户裁「全本地化」时 AI 链路的
          * 回复语言不再只靠人设暗推——每轮请求尾部显式压一句，与输入语言脱钩。
@@ -362,40 +356,42 @@ class ChatService(
     fun removeAfter(id: String): Int = conversationManager.removeAfter(id)
 
     /**
-     * /compact 的结果：新摘要、被替换掉的条数、原样保留的条数、可回退副本的文件名。
+     * /compact 的结果：新摘要、被收拢进摘要的条数、原样留在上下文里的条数。
      *
-     * @param copyFile 副本文件名（在会话历史同一目录）；null = 没写出来（存储器缺席或写失败），
-     *   这时要如实告诉用户"副本没留下"，不能报一句"已留副本"了事。
+     * 原先这里还有一个 `copyFile`——被替换掉的原文另存一份可回退副本。分层之后它没有存在理由：
+     * 原文从来没被删过，就在历史里，再备份一份只是造出第三份真值。
      */
     data class CompactOutcome(
         val summary: ChatMessage,
-        val replacedCount: Int,
+        val foldedCount: Int,
         val keptCount: Int,
-        val copyFile: String?
     )
 
     /**
-     * 压缩上下文：把旧对话交给模型压成一条「前情摘要」，用摘要替换掉那一段原文，
-     * 最近几轮原样留着，被替换的原文另存一份可回退副本（用户 2026-11-05 裁）。
+     * 压缩上下文：**用摘要替换当前上下文**（定义照 QoderCLI 的 /compact，人 2026-11-16 对齐）。
+     *
+     * 收拢的对象是**上下文窗口里的那一段**，不是整条历史——历史是追加式的，
+     * 压缩只改变"模型接下来看到什么"。摘要插在窗口内被收拢那段的后面，
+     * 于是人在列表里从上往下看到三段：被压缩的原文 → 摘要（默认折叠）→ 仍在上下文里的原文。
      *
      * 三条口径要钉住：
-     * - **摘要必须落在会被发送的角色上**。替换走 [ConversationManager.replaceAll]，
-     *   而组装请求时 system 角色只留开头那条系统提示——把摘要存成 system 消息等于压了个寂寞。
-     * - **近的留着**：最近 [COMPACT_KEEP_RECENT] 条原样保留。全压成一段摘要会让模型
+     * - **摘要必须落在会被发送的角色上**。组装请求时 system 角色只留开头那条系统提示，
+     *   把摘要存成 system 消息等于压了个寂寞，所以它是 assistant + `summary=true`。
+     * - **近的留着**：窗口里最近 [COMPACT_KEEP_RECENT] 条原样保留。全压成一段摘要会让模型
      *   丢掉正在进行的语气与指代（"上面那个"指的是谁），对话会突然变得不像在续话。
-     * - **失败就什么都不动**：模型没返回摘要时不改历史、不写副本，报错即可。
+     * - **失败就什么都不动**：模型没返回摘要时不改历史、不写边界，报错即可。
      *   压缩是省 token 的手段，不是拿用户记录去赌的操作。
      */
     suspend fun compactContext(): Result<CompactOutcome> = withContext(Dispatchers.IO) {
-        val history = conversationManager.getMessages().filterNot { it.role == ChatRole.system }
-        if (history.size < COMPACT_MIN_MESSAGES) {
+        val window = conversationManager.contextWindow().filterNot { it.role == ChatRole.system }
+        if (window.size < COMPACT_MIN_MESSAGES) {
             return@withContext Result.failure(
-                IllegalStateException(errorText(R.string.chat_error_compact_too_short, history.size))
+                IllegalStateException(errorText(R.string.chat_error_compact_too_short, window.size))
             )
         }
-        val cut = (history.size - COMPACT_KEEP_RECENT).coerceAtLeast(1)
-        val older = history.take(cut)
-        val kept = history.drop(cut)
+        val cut = (window.size - COMPACT_KEEP_RECENT).coerceAtLeast(1)
+        val older = window.take(cut)
+        val kept = window.drop(cut)
         val model = settingsManager.getModel()
         if (model.isBlank()) {
             return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_compact_no_model, null)))
@@ -419,8 +415,6 @@ class ChatService(
             if (text.isNullOrBlank()) {
                 return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_compact_no_summary, null)))
             }
-            val stamp = compactStamp()
-            val copyFile = conversationManager.writeCompactCopy(older, stamp)
             // 角色必须是 assistant（否则不会被发回模型），但 summary=true 让它走自己的
             // 居中圆角气泡，不冒充模型在说话、也不挂那个"M"头像
             val summary = ChatMessage(
@@ -428,13 +422,15 @@ class ChatService(
                 content = summaryPrefix(language()) + text.trim(),
                 summary = true
             )
-            conversationManager.replaceAll(listOf(summary) + kept)
+            // 插入点按"被收拢的最后一条"在历史里的真实下标算，不按窗口内的序号算：
+            // 窗口里被 filterNot 掉 system 消息之后，两套坐标就不等价了
+            val lastFolded = older.last().id
+            conversationManager.compact(summary, at = conversationManager.indexOf(lastFolded) + 1)
             Result.success(
                 CompactOutcome(
                     summary = summary,
-                    replacedCount = older.size,
+                    foldedCount = older.size,
                     keptCount = kept.size,
-                    copyFile = copyFile
                 )
             )
         } catch (e: CancellationException) {

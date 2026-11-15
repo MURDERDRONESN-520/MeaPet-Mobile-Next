@@ -31,7 +31,7 @@ class ConversationStoreTest {
             msg(ChatRole.assistant, "你好小明喵~\n多行\"内容\"也要撑住"),
             msg(ChatRole.system, "[系统] 触摸事件")
         )
-        store.persist(messages, 0)
+        store.persist(ConversationEnvelope(messages = messages))
 
         val loaded = ConversationStore(dir, backgroundScope).load()
         assertEquals(messages, loaded)
@@ -57,7 +57,7 @@ class ConversationStoreTest {
     fun isStreamingIsNotPersisted() = runTest {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir, backgroundScope)
-        store.persist(listOf(msg(ChatRole.assistant, "回复中").copy(isStreaming = true)), 0)
+        store.persist(ConversationEnvelope(messages = listOf(msg(ChatRole.assistant, "回复中").copy(isStreaming = true))))
 
         val loaded = ConversationStore(dir, backgroundScope).load()
         assertEquals(false, loaded.single().isStreaming)
@@ -93,7 +93,7 @@ class ConversationStoreTest {
         manager.addMessage(msg(ChatRole.user, "第一条"))
         // persistAsync 是合并异步写；测试里直接同步落盘当前快照验证链路。
         // 用同一 store 实例 load，与后台写共享同一把锁，避免并发窗口
-        store.persist(manager.getMessages(), 0)
+        store.persist(ConversationEnvelope(messages = manager.getMessages()))
 
         val loaded = store.load()
         assertEquals(1, loaded.size)

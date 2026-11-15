@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import com.meapet.mobile.R
@@ -210,6 +211,14 @@ private fun InjectedNotice(message: ChatMessage, modifier: Modifier) {
  */
 @Composable
 private fun SummaryBubble(message: ChatMessage, modifier: Modifier, alpha: Float) {
+    // 默认折叠：摘要是**发给模型的前情**，不是写给人读的一段。人真要看再点开。
+    // 历史变成追加式之后摘要会一条条攒在列表里，全展开就把聊天页变成了摘要墙。
+    // 展开态按 message.id 记，滚动与重组不该把它打回收起。
+    var expanded by remember(message.id) { mutableStateOf(false) }
+    // 正文去掉摘要抬头——抬头已经由这格样式本身表达了。
+    // 抬头是写入当时的语言（i18n L4-D）：历史里可能有任意语言变体，逐个试
+    val body = ChatService.stripSummaryPrefix(message.content)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -228,15 +237,18 @@ private fun SummaryBubble(message: ChatMessage, modifier: Modifier, alpha: Float
                 .widthIn(max = bubbleMaxWidth())
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f * alpha))
+                .clickable { expanded = !expanded }
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            // 正文去掉摘要抬头——抬头已经由这格样式本身表达了。
-            // 抬头是写入当时的语言（i18n L4-D）：历史里可能有任意语言变体，逐个试
             Text(
-                text = ChatService.stripSummaryPrefix(message.content),
+                text = body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
                 style = MaterialTheme.typography.bodySmall,
-                lineHeight = 20.sp
+                lineHeight = 20.sp,
+                // 收起时给一行带省略号的预览，而不是整段藏起来——
+                // 一句预览就够人判断"这条是不是我要点开的那条"
+                maxLines = if (expanded) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

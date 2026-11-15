@@ -804,8 +804,6 @@
     <string name="chat_send_failed_hint">送信失敗。ネットワークと API キーを確認してください</string>
     <string name="chat_retry_failed">再試行失敗</string>
     <string name="chat_compact_done_fmt">古い会話 %1$d 件を前情摘要に圧縮し、直近 %2$d 件はそのまま残しました</string>
-    <string name="chat_compact_copy_saved_fmt">；原文のコピー：%1$s</string>
-    <string name="chat_compact_copy_missing">；コピーを書き込めませんでした（端末にストレージ未接続）。この原文は復元できません</string>
     <string name="chat_compact_failed_hint">圧縮失敗。履歴は元のままです</string>
     <string name="chat_edit_done_question">この質問を修正しました</string>
     <string name="chat_edit_done_reply">この返信を修正しました</string>

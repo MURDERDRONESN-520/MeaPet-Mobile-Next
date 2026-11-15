@@ -804,8 +804,6 @@
     <string name="chat_send_failed_hint">Send failed — check the network and API key</string>
     <string name="chat_retry_failed">Retry failed</string>
     <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d kept as-is</string>
-    <string name="chat_compact_copy_saved_fmt">"; original copy: %1$s"</string>
-    <string name="chat_compact_copy_missing">"; the copy couldn\'t be written (no storage attached), so this original can\'t be recovered"</string>
     <string name="chat_compact_failed_hint">Compact failed; history left unchanged</string>
     <string name="chat_edit_done_question">Edited this prompt</string>
     <string name="chat_edit_done_reply">Edited this reply</string>

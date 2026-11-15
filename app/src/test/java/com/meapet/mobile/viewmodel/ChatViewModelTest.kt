@@ -473,9 +473,8 @@ class ChatViewModelTest {
             Result.success(
                 ChatService.CompactOutcome(
                     summary = ChatMessage(role = ChatRole.assistant, content = "【前情摘要】…"),
-                    replacedCount = 8,
+                    foldedCount = 8,
                     keptCount = 6,
-                    copyFile = "meapet_conversation_compact_20261105T120000Z.json"
                 )
             )
         )
@@ -486,10 +485,11 @@ class ChatViewModelTest {
 
         verify(chatService, never()).sendMessage(any<ChatMessage>(), anyOrNull())
         verifyBlocking(chatService) { compactContext() }
-        assertTrue(
-            "提示里要报出可回退副本的文件名，否则用户不知道去哪找回原文: " + vm.state.value.notice,
-            vm.state.value.notice!!.contains("meapet_conversation_compact_")
-        )
+        // 提示报的是"收拢多少、留着多少"。原先这里断言的是副本文件名——
+        // 分层之后原文从来没被删，副本机制已删，提示再报文件名等于继续骗用户"那东西被替换掉了"
+        val notice = requireNotNull(vm.state.value.notice)
+        assertTrue("提示要报出收拢条数: $notice", notice.contains("8"))
+        assertTrue("提示要报出保留条数: $notice", notice.contains("6"))
     }
 
     @Test
