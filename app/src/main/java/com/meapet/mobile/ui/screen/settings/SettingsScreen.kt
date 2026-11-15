@@ -286,24 +286,27 @@ internal fun SettingsScreen(
                         }
                     }
 
-                    // 切分（人 2026-11-15 裁）：外观原来一整卡混装——壁纸、模糊、窗口长宽比、
-                    // 主题、语言挤在一个层次里；实际层次是形象（桌宠本体）与纹理（背景）两轴，
-                    // 主题/语言是第三轴（界面），各归各卡。
+                    // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →
+                    // 桌宠外观 → 主题。标题一律卡内左上角黑灰字（SettingsCard 出）。
                     SettingsPage.APPEARANCE -> {
                         TourHole(TourStep.APPEARANCE_MAIN) {
-                            SettingsCard(title = stringResource(R.string.settings_section_form)) {
-                                PetIdentitySection(state, settingsViewModel, darkTheme)
+                            SettingsCard(title = stringResource(R.string.settings_section_wallpaper)) {
+                                BackgroundWallpaperSection(state, settingsViewModel, darkTheme)
                             }
                         }
                         TourHole(TourStep.APPEARANCE_PETFORM) {
-                            SettingsCard { PetFormSection(state, settingsViewModel) }
+                            SettingsCard(title = stringResource(R.string.settings_section_form)) {
+                                PetFormSection(state, settingsViewModel)
+                            }
                         }
-                        // 头像单开一页：两档 + 选图 + 裁剪，塞进外观主页会把那一页撑得太长
-                        SettingsCard {
+                        SettingsCard(title = stringResource(R.string.settings_section_overlay)) {
+                            OverlayWindowSection(state, settingsViewModel, darkTheme)
+                        }
+                        // 头像仍单开一页（两档 + 选图 + 裁剪，塞这一卡会撑太长），入口并进桌宠外观卡
+                        SettingsCard(title = stringResource(R.string.settings_section_pet_appearance)) {
+                            PetNameSection(state, settingsViewModel)
+                            Spacer(Modifier.height(8.dp))
                             NavRow(stringResource(R.string.settings_nav_avatar), onClick = { page = SettingsPage.AVATAR })
-                        }
-                        SettingsCard(title = stringResource(R.string.settings_section_wallpaper)) {
-                            BackgroundWallpaperSection(state, settingsViewModel, darkTheme)
                         }
                         SettingsCard(title = stringResource(R.string.settings_section_theme)) {
                             ThemeSection(state, settingsViewModel, darkTheme)

@@ -101,7 +101,7 @@
 
     <!-- AppearanceSettings.kt（含主题预设名） -->
     <string name="settings_section_form">Pet</string>
-    <string name="settings_section_wallpaper">Background wallpaper</string>
+    <string name="settings_section_wallpaper">Wallpaper &amp; background</string>
     <string name="settings_wallpaper_desc">Pick an image from the gallery as the main-screen chat background; it takes effect immediately and the floating window stays transparent</string>
     <string name="settings_wallpaper_cd_current">Current wallpaper</string>
     <string name="settings_wallpaper_default_bg">Currently the default solid-color background</string>
@@ -111,12 +111,12 @@
     <string name="settings_bubble_alpha_fmt">Chat bubble opacity: %1$d%%</string>
     <string name="settings_slash_alpha_fmt">Command preview opacity: %1$d%%</string>
         <string name="settings_overlay_auto">Use automatic ratio</string>
-    <string name="settings_overlay_auto_desc">Follows the measured artwork bounding box; turn off to use the ratio below. Turning it off keeps your saved numbers.</string>
     <string name="settings_overlay_ratio_title">Window aspect ratio</string>
     <string name="settings_overlay_ratio_w">Width</string>
     <string name="settings_overlay_ratio_h">Height</string>
-    <string name="settings_overlay_ratio_desc">Only the width/height ratio is used; it shapes the touch rectangle. Sizes aren’t set here: pinch with two fingers scales the artwork, three fingers scale the window. A rectangle smaller than the artwork crops what sticks out.</string>
     <string name="settings_section_theme">Theme</string>
+    <string name="settings_section_overlay">Overlay window</string>
+    <string name="settings_section_pet_appearance">Pet appearance</string>
     <string name="settings_theme_mode_label">Theme mode</string>
     <string name="settings_dynamic_color">Use system dynamic color</string>
     <string name="settings_dynamic_color_desc">Turn off to pick a preset theme color</string>
@@ -138,7 +138,7 @@
     <!-- ChatSettings.kt -->
     <string name="settings_prompt_reset_confirm">Restore default?</string>
     <string name="settings_pet_name_label">Pet name</string>
-    <string name="settings_pet_name_desc">The pet\'s name in the About page subtitle and chat input placeholder; leave empty to restore the default \"Mel\"</string>
+    <string name="settings_pet_name_desc">Leave empty to restore the default \"Mel\"</string>
     <string name="settings_section_memory">Memory system</string>
     <string name="settings_memory_enable">Enable memory</string>
     <string name="settings_memory_enable_desc">Keep important information extracted from conversations</string>
@@ -316,10 +316,10 @@
 
     <!-- ScreenRecognitionSettings.kt（识屏四块 + 黑名单页） -->
     <string name="settings_screen_master">Screen recognition master switch</string>
-    <string name="settings_screen_master_off">Off: the pet reads no screen content at all; when on, the foreground app is readable by default except those in the blacklist</string>
+    <string name="settings_screen_master_off">Off: when on, the foreground app is readable by default except the blacklist</string>
     <string name="settings_screen_master_bound">On: readable by default except the blacklist</string>
-    <string name="settings_screen_master_not_bound">On, but the foreground detection service isn\'t bound — not a single character can be read right now. The toggle in system settings is on; you don\'t need to touch it again, see \"Foreground detection\" below</string>
-    <string name="settings_screen_master_absent">On, but the foreground detection service isn\'t enabled — not a single character can be read right now; see \"Foreground detection\" below</string>
+    <string name="settings_screen_master_not_bound">On, but the foreground detection service isn\'t bound; nothing can be read right now</string>
+    <string name="settings_screen_master_absent">On, but the foreground detection service isn\'t enabled; nothing can be read right now</string>
     <string name="settings_screen_master_off_hint">The master switch is off: the three blocks below (Image channel / Periodic look / Blacklist) are greyed out; open this toggle first to interact with them.</string>
     <string name="settings_screen_section_channel">Image channel</string>
     <string name="settings_screen_ocr_on">OCR on</string>
@@ -332,17 +332,13 @@
     <string name="settings_screen_channel_on">On: when window text comes back empty, screen pixels are captured and recognized locally only, never uploaded</string>
     <string name="settings_screen_channel_off">Off: only window text is read; screenshots are never taken</string>
     <string name="settings_screen_vision_enable">Enable vision</string>
-    <string name="settings_screen_vision_on_desc">On: the pet can look at the screen now. Choose cloud or local — cloud sends the whole screen to your configured API; local only looks on this device</string>
-    <string name="settings_screen_vision_off_desc">Off: only window text and local OCR; the screen image is never looked at</string>
     <string name="settings_screen_cloud_section">Cloud vision</string>
     <string name="settings_screen_cloud_direct">Send the whole screen to the chat model</string>
     <string name="settings_screen_cloud_forward_fmt">Forward to %1$s</string>
     <string name="settings_screen_cloud_forward_no_model">Forwarding is selected but no vision model is set</string>
     <string name="settings_screen_cloud_none">Neither branch is selected; cloud isn\'t used for now</string>
     <string name="settings_screen_cloud_chat_model">The chat model supports vision</string>
-    <string name="settings_screen_cloud_chat_model_desc">Determined automatically by \"Detect vision capability\"; when on, the whole screen goes straight to the main model and the forwarding option below is unavailable</string>
     <string name="settings_screen_cloud_two_model">Separate vision model forwarding</string>
-    <string name="settings_screen_cloud_two_model_desc">The vision model describes the screen first, then the chat model takes over; mutually exclusive with the option above</string>
     <string name="settings_screen_cloud_model_label">Cloud vision model</string>
     <string name="settings_screen_cloud_model_hint">e.g. qwen-vl-max; leave empty to skip the two-model branch</string>
     <string name="settings_screen_cloud_probe">Detect vision capability</string>
@@ -369,7 +365,6 @@
     <string name="settings_screen_service_absent">Foreground detection: not enabled</string>
     <string name="settings_screen_service_bound_desc">The accessibility service is running and can sense the current foreground app (app name only; no screen content is read)</string>
     <string name="settings_screen_service_bound_notice">The toggle in system settings is already on, but the service won\'t bind: this isn\'t a settings problem on your side — the system side fails to bind it. It\'s common after the device has been up a long time and the service connection pool is full (especially noticeable when many accessibility and overlay services are running at once).\nTwo things to try: reboot the phone once; or toggle \"Mel Screen Recognition\" off and back on in the system accessibility list. If it still fails, turn off a few unused accessibility services and come back to enable this one.</string>
-    <string name="settings_screen_service_enable_notice">Screen recognition needs an accessibility service present to know which app is in the foreground. Go to system settings and enable \"Mel Screen Recognition · Foreground Detection\".\nCan\'t find it? Packages not installed from an app store (adb installs and packages opened from a file manager both count) are blocked by \"Restricted settings\" by default on Android 13 and above: first allow restricted settings for this app on the accessibility page (usually in the top-right menu, or long-press the app name); then this toggle will appear.</string>
     <string name="settings_screen_open_system_settings">Enable in system settings</string>
     <string name="settings_import_failed">Import failed</string>
     <string name="settings_shizuku_not_installed">Shizuku: not installed</string>
@@ -379,7 +374,6 @@
     <string name="settings_shizuku_not_installed_desc">To use the Shizuku channel, install Shizuku first (moe.shizuku.privileged.api). Not having it is fine: screen recognition still goes through accessibility.</string>
     <string name="settings_shizuku_not_running_desc">In the Shizuku app, start the server with \"Wireless debugging\" or root. Until then, screen recognition still goes through accessibility.</string>
     <string name="settings_shizuku_blocked_desc">An authorization request was denied before — tapping here again won\'t show a dialog; open the Shizuku app and allow this app manually.</string>
-    <string name="settings_shizuku_no_permission_desc">With authorization, this app can perform shell-level operations through Shizuku: restoring a dropped accessibility binding at startup, and manual \"Enable accessibility\" from the overlay menu.</string>
     <string name="settings_shizuku_request">Request authorization</string>
     <string name="settings_blacklist_intro">Below are the apps that can be read: turning a switch off = excluding it into the blacklist (the pet never reads it). Excluded apps are listed in the \"Excluded\" section above and can be removed anytime.</string>
     <string name="settings_blacklist_loading">Loading…</string>
@@ -554,7 +548,7 @@
     <string name="onboarding_body_screen_blacklist_setup">Go in and switch off apps you don\'t want read, such as banking and chat apps. Checked = readable; unchecked = never read.</string>
     <string name="onboarding_body_chat_prompt">This block of text says \"who it is and how it should talk\". Edit it to change persona and tone — it also affects the pet bubbles.</string>
     <string name="onboarding_body_chat_memory">Memory decides whether it remembers earlier conversations. On, it costs a bit of context; off, it only sees the last few turns.</string>
-    <string name="onboarding_body_appearance_main">Theme (light/dark/follow system), color presets, wallpaper, plus bubble opacity. The pet itself and the UI colors are all in this section.</string>
+    <string name="onboarding_body_appearance_main">Wallpaper &amp; background: pick an image, adjust blur, plus bubble and slash-preview opacity. Pet, overlay window, pet appearance, and theme each get their own card after this.</string>
     <string name="onboarding_body_appearance_petform">The avatar can become your own: import a PNG illustration, or import a Live2D model zip — however many sets a pack contains, import that many. The quality tier is fixed the moment you import; changing tiers takes effect only after importing again. \"Original quality\" does no downsampling; when VRAM can\'t cope, loading fails: it then falls back to the built-in renderer and a line here explains who replaced whom — your selected option isn\'t changed. Position and size aren\'t on this page — they\'re under \"Position &amp; size\" in the chat page\'s top-right three-dot menu: one-finger drag, two-finger pinch.</string>
     <string name="onboarding_body_menu_placement">Inside this top-right menu there\'s an item called \"Position &amp; size\", for adjusting the pet itself: once you\'re in, the input box and the menu step aside for a while — one-finger drag moves it, two-finger pinch resizes it, and the × at the bottom right or the back key exits. Position and size are one global copy shared by all avatars; if you ever drag it off the screen, go back to Settings \"Appearance → Avatar\" and tap \"Reset position &amp; size\".</string>
     <string name="onboarding_body_menu_compact">The compact row in this menu and typing /compact in the input box are the same thing: older turns are handed to the model and compressed into one \"Recap so far\"; the latest few turns stay verbatim, the replaced original is saved as a separate restorable copy, and the copy\'s filename is written in the notice. What it saves is the context length carried out on every later request; the command counts only when the whole input is exactly /compact — a sentence that merely contains the word compact goes out as usual and won\'t be swallowed as a command.</string>
@@ -955,8 +949,6 @@
     <string name="settings_page_dlc">DLC</string>
     <string name="settings_screen_ocr_not_loaded">On-device OCR not loaded</string>
     <string name="settings_dlc_local_enable">Load local screen pack</string>
-    <string name="settings_dlc_local_on">Loaded: the Screen recognition page shows \"Enable image channel\" and \"Enable local vision\", and only now may text and frames be read on this device</string>
-    <string name="settings_dlc_local_off">Not loaded: neither OCR nor on-device vision runs. Your existing switch values are kept, so reloading restores them</string>
     <string name="settings_dlc_pack_loaded">Loaded</string>
     <string name="settings_dlc_pack_off">Not loaded</string>
     <string name="settings_dlc_pack_res_present">Assets imported (at least one)</string>

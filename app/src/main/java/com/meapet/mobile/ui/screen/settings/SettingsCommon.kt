@@ -183,25 +183,16 @@ internal fun ParamLabelWithHelp(
 }
 
 /**
- * 设置卡片：圆角半透明 Surface 容器，可选组标题。
+ * 设置卡片：圆角半透明 Surface 容器，可选卡内标题。
  *
- * 页内每个逻辑小节各占一张卡片，小节标题由各 Section 用 [SectionTitle] 给出，
- * 所以 [title] 通常留空——页名已经在顶栏显示过了。
+ * [title] 渲染为**卡内左上角**的 [SectionTitle]——与「API 配置」等所有小节标题同款
+ * 黑灰字（人 2026-11-15 裁：卡外一行主题色大字与全应用风格不统一，废弃）。
  */
 @Composable
 internal fun SettingsCard(
     title: String? = null,
     content: @Composable () -> Unit
 ) {
-    if (title != null) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp)
-        )
-    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -214,6 +205,7 @@ internal fun SettingsCard(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
+            if (title != null) SectionTitle(title)
             content()
         }
     }
@@ -233,8 +225,9 @@ internal fun SectionTitle(title: String) {
 @Composable
 internal fun SettingsSwitchRow(
     label: String,
-    /** 说明行。默认空 = 不画——设置页只放"这格是什么 + 打开会发生什么"，
-     *  长解释归新手引导（用户 2026-11-04 逐条点名五处后定下的形状）。 */
+    /** 说明行。默认空 = 不画。只能是**简短的状态提示**（现值、缺什么才给，
+     *  如「需先在 DLC 页导入本地识屏包」）；介绍一律不给（人 2026-11-15 裁：
+     *  「允许后本应用才能经…」这类是介绍不是提示，介绍归新手引导）。 */
     description: String = "",
     checked: Boolean,
     darkTheme: Boolean,

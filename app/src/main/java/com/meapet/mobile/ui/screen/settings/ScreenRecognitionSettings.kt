@@ -206,10 +206,8 @@ internal fun ScreenImageChannelCard(
             TourHole(TourStep.SCREEN_CLOUD) {
                 SettingsSwitchRow(
                     label = stringResource(R.string.settings_screen_vision_enable),
-                    description = if (state.screenVisionEnabled)
-                        stringResource(R.string.settings_screen_vision_on_desc)
-                    else
-                        stringResource(R.string.settings_screen_vision_off_desc),
+                    // 伞开关不给说明（人 2026-11-15 裁：状态提示可以，介绍不行）——
+                    // 开没开、走云端还是本地，由下面两节的现值摘要各说各的
                     checked = state.screenVisionEnabled,
                     darkTheme = darkTheme,
                     onCheckedChange = { viewModel.updateScreenVisionEnabled(it) }
@@ -233,7 +231,6 @@ internal fun ScreenImageChannelCard(
                     ) {
                         SettingsSwitchRow(
                             label = stringResource(R.string.settings_screen_cloud_chat_model),
-                            description = stringResource(R.string.settings_screen_cloud_chat_model_desc),
                             checked = state.screenVisionChatModel,
                             darkTheme = darkTheme,
                             onCheckedChange = { viewModel.updateScreenVisionChatModel(it) }
@@ -241,7 +238,6 @@ internal fun ScreenImageChannelCard(
                         Spacer(Modifier.height(8.dp))
                         SettingsSwitchRow(
                             label = stringResource(R.string.settings_screen_cloud_two_model),
-                            description = stringResource(R.string.settings_screen_cloud_two_model_desc),
                             checked = state.screenVisionTwoModel,
                             darkTheme = darkTheme,
                             onCheckedChange = { viewModel.updateScreenVisionTwoModel(it) },
@@ -475,8 +471,8 @@ internal fun screenMasterNoticeRes(enabled: Boolean, service: ScreenRecognitionA
     }
 
 /**
- * 系统里已启用、服务却没绑上时的指引。与 [accessibilityEnableNoticeRes] 是两种病，
- * 不能拿同一句话糊：那道是「你还没开」，这句是「你开了，是系统绑不动」。
+ * 系统里已启用、服务却没绑上时的指引。与「你还没开」那种指引不是一种病，
+ * 不能拿同一句话糊：这句是「你开了，是系统绑不动」。
  *
  * 实测形态：`W ActivityManager: bindService exceeded max service connection number per
  * process, callerApp:system intent:{cmp=com.meapet.mobile/.screen.ScreenRecognitionService}`
@@ -485,12 +481,8 @@ internal fun screenMasterNoticeRes(enabled: Boolean, service: ScreenRecognitionA
 @StringRes
 internal fun accessibilityBoundNoticeRes(): Int = R.string.settings_screen_service_bound_notice
 
-/**
- * 无障碍未授权时的指引，含 Android 13+「受限设置」那一步——非商店安装的包默认被这道闸挡住，
- * 不提它，照着走的人在系统无障碍页里根本找不到本服务（裁单 25：这一步要写在引导里）。
- */
-@StringRes
-internal fun accessibilityEnableNoticeRes(): Int = R.string.settings_screen_service_enable_notice
+// 未启用态的长介绍（含 Android 13+ 受限设置那步）已整体撤出设置页（人 2026-11-15 裁：
+// 前台检测的大长串介绍去除）；受限设置的走法归新手引导讲，设置页只留「去系统设置」按钮。
 
 // ── 折叠小节的现值摘要：收起时也要读得出"这一节现在是什么情形"，且只报现值不报许诺 ──
 // 选支是纯函数（单测钉住分支映射），组合期再 stringResource 解析成串。
@@ -575,19 +567,23 @@ private fun ServiceStatusCard(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = when (state) {
-                    ScreenRecognitionAccess.ServiceState.BOUND ->
-                        stringResource(R.string.settings_screen_service_bound_desc)
-                    ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
-                        stringResource(accessibilityBoundNoticeRes())
-                    ScreenRecognitionAccess.ServiceState.ABSENT ->
-                        stringResource(accessibilityEnableNoticeRes())
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            val desc = when (state) {
+                ScreenRecognitionAccess.ServiceState.BOUND ->
+                    stringResource(R.string.settings_screen_service_bound_desc)
+                ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND ->
+                    stringResource(accessibilityBoundNoticeRes())
+                // 未启用不给长介绍（人 2026-11-15 裁）：按钮本身就是下一步动作
+                ScreenRecognitionAccess.ServiceState.ABSENT -> ""
+            }
+            // 空串不占位：Text("") 也会画出一条空行（2026-11-15 装机目视到）
+            if (desc.isNotEmpty()) {
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             if (!enabled) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
@@ -657,22 +653,26 @@ private fun ShizukuStatusCard() {
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = when (shizukuState) {
-                    ShizukuAuth.State.NOT_INSTALLED ->
-                        stringResource(R.string.settings_shizuku_not_installed_desc)
-                    ShizukuAuth.State.NOT_RUNNING ->
-                        stringResource(R.string.settings_shizuku_not_running_desc)
-                    ShizukuAuth.State.NO_PERMISSION ->
-                        if (requestBlocked) stringResource(R.string.settings_shizuku_blocked_desc)
-                        else stringResource(R.string.settings_shizuku_no_permission_desc)
-                    // 已授权不给说明（人 2026-11-15 裁：去掉"授权已就位…"那整段）
-                    ShizukuAuth.State.GRANTED -> ""
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            val desc = when (shizukuState) {
+                ShizukuAuth.State.NOT_INSTALLED ->
+                    stringResource(R.string.settings_shizuku_not_installed_desc)
+                ShizukuAuth.State.NOT_RUNNING ->
+                    stringResource(R.string.settings_shizuku_not_running_desc)
+                ShizukuAuth.State.NO_PERMISSION ->
+                    if (requestBlocked) stringResource(R.string.settings_shizuku_blocked_desc)
+                    else ""
+                // 已授权不给说明（人 2026-11-15 裁：去掉"授权已就位…"那整段）
+                ShizukuAuth.State.GRANTED -> ""
+            }
+            // 空串不占位：Text("") 也会画出一条空行（2026-11-15 装机目视到）
+            if (desc.isNotEmpty()) {
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             if (shizukuState == ShizukuAuth.State.NO_PERMISSION) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(

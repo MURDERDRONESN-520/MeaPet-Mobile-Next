@@ -101,7 +101,7 @@
 
     <!-- AppearanceSettings.kt（テーマプリセット名を含む） -->
     <string name="settings_section_form">ペット</string>
-    <string name="settings_section_wallpaper">背景壁紙</string>
+    <string name="settings_section_wallpaper">壁紙と背景</string>
     <string name="settings_wallpaper_desc">ギャラリーから画像を選んでメイン画面のチャット背景に。即時反映、フローティングウィンドウは透明のまま</string>
     <string name="settings_wallpaper_cd_current">現在の壁紙</string>
     <string name="settings_wallpaper_default_bg">現在はデフォルトの単色背景です</string>
@@ -111,12 +111,12 @@
     <string name="settings_bubble_alpha_fmt">チャットバブル不透明度: %1$d%%</string>
     <string name="settings_slash_alpha_fmt">コマンドプレビュー不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">自動で比率を決める</string>
-    <string name="settings_overlay_auto_desc">計測した立ち絵の外枠に追従します。オフにすると下の比率を使います。オフにしても保存値は消えません。</string>
     <string name="settings_overlay_ratio_title">ウィンドウの比率</string>
     <string name="settings_overlay_ratio_w">幅</string>
     <string name="settings_overlay_ratio_h">高さ</string>
-    <string name="settings_overlay_ratio_desc">幅と高さの比のみが有効で、タッチ矩形の形を決めます。サイズはここで設定しません：オーバーレイで2本指は立ち絵、3本指はウィンドウの拡大縮小です。矩形が立ち絵より小さいとはみ出し部分は切られます。</string>
     <string name="settings_section_theme">テーマ</string>
+    <string name="settings_section_overlay">オーバーレイウィンドウ</string>
+    <string name="settings_section_pet_appearance">ペットの外観</string>
     <string name="settings_theme_mode_label">テーマモード</string>
     <string name="settings_dynamic_color">システムのダイナミックカラーを使用</string>
     <string name="settings_dynamic_color_desc">オフにするとプリセットのテーマ色を選べます</string>
@@ -138,7 +138,7 @@
     <!-- ChatSettings.kt -->
     <string name="settings_prompt_reset_confirm">元に戻しますか？</string>
     <string name="settings_pet_name_label">ペットの名前</string>
-    <string name="settings_pet_name_desc">バージョン情報ページのサブタイトルとチャット入力プレースホルダーに表示されるペットの名前。空欄で既定の「メル」に戻ります</string>
+    <string name="settings_pet_name_desc">空欄で既定の「メル」に戻ります</string>
     <string name="settings_section_memory">メモリシステム</string>
     <string name="settings_memory_enable">メモリを有効化</string>
     <string name="settings_memory_enable_desc">会話から抽出した重要情報を保持します</string>
@@ -316,10 +316,10 @@
 
     <!-- ScreenRecognitionSettings.kt（識屏 4 ブロック + ブラックリストページ） -->
     <string name="settings_screen_master">スクリーン認識マスタースイッチ</string>
-    <string name="settings_screen_master_off">オフ：ペットは画面内容を一切読み取りません。オンにすると、ブラックリスト内アプリを除き、フォアグラウンドアプリは既定で読み取り可能になります</string>
+    <string name="settings_screen_master_off">オフ：オンにすると、ブラックリストを除くフォアグラウンドアプリを読み取れます</string>
     <string name="settings_screen_master_bound">オン：ブラックリスト以外は既定で読み取り可能</string>
-    <string name="settings_screen_master_not_bound">オンですが、フォアグラウンド検知サービスがバインドされていません——今は 1 文字も読めません。システム側のスイッチはオンなので触り直す必要はなく、下の「フォアグラウンド検知」を参照</string>
-    <string name="settings_screen_master_absent">オンですが、フォアグラウンド検知サービスが無効です——今は 1 文字も読めません。下の「フォアグラウンド検知」を参照</string>
+    <string name="settings_screen_master_not_bound">オンですが、フォアグラウンド検知サービスがバインドされておらず、今は読めません</string>
+    <string name="settings_screen_master_absent">オンですが、フォアグラウンド検知サービスが無効で、今は読めません</string>
     <string name="settings_screen_master_off_hint">マスタースイッチがオフです：下の 3 ブロック（画像チャネル／周期的に見る／ブラックリスト）はグレーアウトしています。触るには先にこのスイッチをオンにしてください。</string>
     <string name="settings_screen_section_channel">画像チャネル</string>
     <string name="settings_screen_ocr_on">OCR オン</string>
@@ -332,17 +332,13 @@
     <string name="settings_screen_channel_on">オン：ウィンドウテキストが空のとき画面ピクセルを取り込み、端末内でのみ文字認識、アップロードはしません</string>
     <string name="settings_screen_channel_off">オフ：ウィンドウテキストのみ読み取り、スクリーンショットは一切撮りません</string>
     <string name="settings_screen_vision_enable">画像認識を有効化</string>
-    <string name="settings_screen_vision_on_desc">オン：画面を見られるようになりました。クラウドかローカルの二択——クラウドは画面全体を設定済み API へ送り、ローカルは端末内だけを見ます</string>
-    <string name="settings_screen_vision_off_desc">オフ：ウィンドウテキストとローカル OCR のみ。画面画像は一切見ません</string>
     <string name="settings_screen_cloud_section">クラウド画像認識</string>
     <string name="settings_screen_cloud_direct">画面全体をチャットモデルへ直送</string>
     <string name="settings_screen_cloud_forward_fmt">%1$s へ転送</string>
     <string name="settings_screen_cloud_forward_no_model">転送を選択中ですが、画像認識モデルが未設定です</string>
     <string name="settings_screen_cloud_none">どちらの枝も未選択。当面クラウドは使いません</string>
     <string name="settings_screen_cloud_chat_model">チャットモデルが画像認識に対応</string>
-    <string name="settings_screen_cloud_chat_model_desc">「画像認識能力を検出」で自動判定。オンのときは画面全体をメインモデルへ直送し、下の転送モードは使えません</string>
     <string name="settings_screen_cloud_two_model">独立画像認識モデル転送</string>
-    <string name="settings_screen_cloud_two_model_desc">画像認識モデルが先に画面を描写し、次にチャットモデルへ渡します。上のモードと排他</string>
     <string name="settings_screen_cloud_model_label">クラウド画像認識モデル</string>
     <string name="settings_screen_cloud_model_hint">例 qwen-vl-max。空欄なら二モデル枝は使いません</string>
     <string name="settings_screen_cloud_probe">画像認識能力を検出</string>
@@ -369,7 +365,6 @@
     <string name="settings_screen_service_absent">フォアグラウンド検知：無効</string>
     <string name="settings_screen_service_bound_desc">アクセシビリティサービスが稼働中で、現在のフォアグラウンドアプリを把握できます（アプリ名のみ。画面内容は読み取りません）</string>
     <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません：あなたの設定の問題ではなく、システム側でバインドに失敗しています——起動して長い時間が経ちサービス接続数が満杯のときに多く（多数のアクセシビリティ・オーバーレイサービスが同時に動いている端末で特に顕著）。\n試せる 2 つの手：スマホを 1 回再起動する。またはシステムのアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
-    <string name="settings_screen_service_enable_notice">スクリーン認識は、どのアプリがフォアグラウンドかを知るためにアクセシビリティサービスの存在を必要とします。システム設定で「メル スクリーン認識 · フォアグラウンド検知」を有効にしてください。\n項目が見つかりませんか？アプリストア経由でないインストール（adb インストール、ファイルマネージャーから開いてのインストールも含む）は、Android 13 以上では既定で「制限付き設定」にブロックされます：先にアクセシビリティページで本アプリの制限付き設定を許可してください（通常は右上のメニュー、またはアプリ名を長押し）。するとこのスイッチが現れます。</string>
     <string name="settings_screen_open_system_settings">システム設定で有効化</string>
     <string name="settings_import_failed">インポート失敗</string>
     <string name="settings_shizuku_not_installed">Shizuku：未インストール</string>
@@ -379,7 +374,6 @@
     <string name="settings_shizuku_not_installed_desc">Shizuku チャネルを使うには先に Shizuku（moe.shizuku.privileged.api）をインストール。なくても問題ありません：スクリーン認識は従来どおりアクセシビリティを使います。</string>
     <string name="settings_shizuku_not_running_desc">Shizuku アプリで「ワイヤレスデバッグ」か root でサーバを起動。起動までの間、スクリーン認識は従来どおりアクセシビリティを使います。</string>
     <string name="settings_shizuku_blocked_desc">許可リクエストが以前に拒否されています——ここをもう一度タップしてもダイアログは出ません。Shizuku アプリで本アプリを手動で許可してください。</string>
-    <string name="settings_shizuku_no_permission_desc">許可後、本アプリは Shizuku 経由で shell レベルの操作を行えます：起動時にシステムから落ちたアクセシビリティ バインドの復帰、オーバーレイメニュー「アクセシビリティを有効化」からの手動実行。</string>
     <string name="settings_shizuku_request">許可をリクエスト</string>
     <string name="settings_blacklist_intro">以下は読み取り可能なアプリです：スイッチをオフにする＝ブラックリストへ除外（ペットは絶対に読み取りません）。除外済みアプリは上の「除外済み」セクションに列んでおり、いつでも解除できます。</string>
     <string name="settings_blacklist_loading">読み込み中…</string>
@@ -554,7 +548,7 @@
     <string name="onboarding_body_screen_blacklist_setup">入って、銀行やチャットなど読まれたくないアプリをオフにしてください。チェック＝読み取り可、解除＝絶対に読みません。</string>
     <string name="onboarding_body_chat_prompt">この段落には「それが誰で、どう話すべきか」が書かれています。ここを直せば人格も口調も変えられ、ペットの吹き出しにも一緒に反映されます。</string>
     <string name="onboarding_body_chat_memory">メモリは、今までの会話を覚えているかを決めます。オンだと文脈を少し消費し、オフなら直近の数往復しか見えません。</string>
-    <string name="onboarding_body_appearance_main">テーマ（ライト/ダーク/システムに従う）・配色プリセット・背景壁紙、さらに吹き出しの透明度。ペット本体とUIの配色は、このセクションにあります。</string>
+    <string name="onboarding_body_appearance_main">壁紙と背景：壁紙を選び、ぼかしを調整します。吹き出しとスラッシュプレビューの透明度もこのカードです。この後はペット・オーバーレイウィンドウ・ペットの外観・テーマがそれぞれ別のカードになります。</string>
     <string name="onboarding_body_appearance_petform">アバターは自分のものにできます。PNG の立ち絵をインポートするか、Live2D モデルの zip をインポートします。パックに何セット入っていても、その分だけインポートできます。画質段階はインポートした瞬間に確定し、段階を変えるにはもう一度インポートして初めて効きます。「オリジナル画質」は縮小しません。VRAM が持たないと読み込みに失敗します。そのときは内蔵レンダリングへ退き、ここに誰が代理したかを一行で示します。選んだ項目は変更されません。位置とサイズはこのページにはありません。チャット画面右上の三点メニュー「位置とサイズ」にあります。片指ドラッグ・二指ピンチで調整します。</string>
     <string name="onboarding_body_menu_placement">右上のこのメニューを開くと「位置とサイズ」という項目があります。ペット本体を調整するものです。入ると入力ボックスと右上のメニューは一時的に退き、片指ドラッグで位置、二指ピンチでサイズを変え、右下の×か戻るキーで終了します。位置とサイズはグローバルに1部、全アバター共用です。画面の外へ押し出してしまったら、設定ページ「外観 → アバター」で「位置とサイズをリセット」をタップしてください。</string>
     <string name="onboarding_body_menu_compact">メニューの compact の行と、入力ボックスに /compact と打つのは同じことです。古いほうの会話をモデルに渡して「これまでのあらすじ」1本に圧縮し、直近の数往復はそのまま残します。置き換えられた元の文は、戻せるコピーとして別に保存され、そのファイル名は通知に書かれます。節約になるのは、その後の各リクエストが運ぶ文脈の長さです。コマンドとして成立するのは入力全体がちょうど /compact のときだけです。文の中に compact という語があっても、普通に送信され、コマンドとして飲み込まれることはありません。</string>
@@ -955,8 +949,6 @@
     <string name="settings_page_dlc">DLC</string>
     <string name="settings_screen_ocr_not_loaded">端末内文字認識は未ロード</string>
     <string name="settings_dlc_local_enable">ローカル画面認識パックをロード</string>
-    <string name="settings_dlc_local_on">ロード済み：「スクリーン認識」ページに「画像チャネルを有効化」と「ローカル画像認識を有効化」が現れ、端末内での読み取りが許可されます</string>
-    <string name="settings_dlc_local_off">未ロード：OCR も端末内画像認識も走りません。既存のスイッチ値は保持され、再ロードで戻ります</string>
     <string name="settings_dlc_pack_loaded">ロード済み</string>
     <string name="settings_dlc_pack_off">未ロード</string>
     <string name="settings_dlc_pack_res_present">資源インポート済み（1 系統以上）</string>

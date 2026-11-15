@@ -68,12 +68,8 @@ internal fun DlcScreen(
         SettingsCard {
             SettingsSwitchRow(
                 label = stringResource(R.string.settings_dlc_local_enable),
-                // 关闭态不给说明（人 2026-11-15 裁：去掉"未装载：那两格不出现在…"——
-                // 不在 = 不渲染，无需一整句来解释一句看不见的话）
-                description = if (state.dlcLocalScreenEnabled)
-                    stringResource(R.string.settings_dlc_local_on)
-                else
-                    "",
+                // 说明一概不给（人 2026-11-15 裁：开态那句「已装载：识屏页出现…」也去——
+                // 装没装载行标签本身已说清，原理性长句不进设置页）
                 checked = state.dlcLocalScreenEnabled,
                 darkTheme = darkTheme,
                 onCheckedChange = { viewModel.updateDlcLocalScreenEnabled(it) },

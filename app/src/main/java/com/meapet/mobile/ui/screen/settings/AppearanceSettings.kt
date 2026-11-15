@@ -77,24 +77,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 // ═══════════════════════════════════════════════════
-//  外观：形象（桌宠名 / 悬浮窗形状）、背景壁纸、主题
+//  外观：壁纸与背景、形象、悬浮窗窗口、桌宠外观、主题
+//  （五卡卡序人 2026-11-15 裁；各卡标题由 SettingsCard 出）
 // ═══════════════════════════════════════════════════
 
-/**
- * 形象：桌宠名 + 悬浮窗矩形（自动开关 + 长宽比）。
- *
- * 切分（人 2026-11-15 裁）：外观原来一整卡混装——壁纸、模糊、窗口长宽比、主题、语言
- * 挤在一个层次里；实际层次是形象（桌宠本体）与纹理（背景）两轴。长宽比塑造的是
- * 立绘外接框（桌宠的窗口形状），归形象不归壁纸。
- * 标题由所在卡的 SettingsCard 出。
- */
+/** 桌宠名：从对话页的人设区挪进外观（人 2026-11-15 裁）——名字属于桌宠，不属于 prompt。 */
 @Composable
-internal fun PetIdentitySection(
+internal fun PetNameSection(
     state: SettingsUiState,
-    viewModel: SettingsViewModel,
-    darkTheme: Boolean
+    viewModel: SettingsViewModel
 ) {
-    // 桌宠名（人 2026-11-15 裁：从对话页的人设区挪进形象——名字属于形象，不属于 prompt）
     var petName by remember(state.petName) { mutableStateOf(state.petName) }
     OutlinedTextField(
         value = petName,
@@ -106,20 +98,20 @@ internal fun PetIdentitySection(
         supportingText = { Text(stringResource(R.string.settings_pet_name_desc)) },
         singleLine = true
     )
+}
 
-    Spacer(Modifier.height(12.dp))
-
-    // ── 悬浮窗矩形 ──
-    // 这一节只管**形状**。大小是连续量，数字框给不出手感，交回悬浮窗里的手势：
-    // 两指捏立绘、三指捏窗口。比例预填的是量测到的立绘外接框，所以一进来就有数、不是空框。
-    SettingsSwitchRow(
-        label = stringResource(R.string.settings_overlay_auto),
-        description = stringResource(R.string.settings_overlay_auto_desc),
-        checked = state.overlayWinAuto,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateOverlayWinAuto(it) }
-    )
-
+/**
+ * 悬浮窗窗口：窗口长宽比在前、启用自动在后（卡序人 2026-11-15 裁）。
+ *
+ * 这一节只管**形状**。大小是连续量，数字框给不出手感，交回悬浮窗里的手势：
+ * 两指捏立绘、三指捏窗口。比例预填的是量测到的立绘外接框，所以一进来就有数、不是空框。
+ */
+@Composable
+internal fun OverlayWindowSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    darkTheme: Boolean
+) {
     val ratioW = state.overlayRatioW.toInt().coerceAtLeast(0).toString()
     val ratioH = state.overlayRatioH.toInt().coerceAtLeast(0).toString()
     var localRatioW by remember { mutableStateOf(ratioW) }
@@ -157,14 +149,24 @@ internal fun PetIdentitySection(
             singleLine = true
         )
     }
-    Text(
-        text = stringResource(R.string.settings_overlay_ratio_desc),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Spacer(Modifier.height(12.dp))
+
+    // 自动开关不给说明（人 2026-11-15 裁：介绍不进设置页）——
+    // 自动量测时下面两框变灰，本身就是状态提示
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_overlay_auto),
+        checked = state.overlayWinAuto,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateOverlayWinAuto(it) }
     )
 }
 
-/** 背景壁纸：当前预览 + 从相册选图 + 恢复默认 + 模糊强度。标题由所在卡的 SettingsCard 出。 */
+/**
+ * 壁纸与背景：预览 + 选图/恢复默认 + 模糊强度，附聊天气泡与命令预览两条透明度滑杆
+ * （人 2026-11-15 裁的四格一卡：壁纸选择、背景模糊、气泡透明度、斜杠预览透明度）。
+ * 标题由所在卡的 SettingsCard 出。
+ */
 @Composable
 internal fun BackgroundWallpaperSection(
     state: SettingsUiState,
@@ -294,6 +296,62 @@ internal fun BackgroundWallpaperSection(
         modifier = Modifier.fillMaxWidth(),
         colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
     )
+
+    Spacer(Modifier.height(12.dp))
+
+    // ── 聊天气泡透明度（0.2~1.0；人 2026-11-15 裁归壁纸与背景卡）──
+    // 用本地 remember 拖动顺滑，松手才落盘（与语速一致）。
+    val alpha = state.chatBubbleAlpha.toFloat().coerceIn(0.2f, 1.0f)
+    var localAlpha by remember { mutableStateOf(alpha) }
+    LaunchedEffect(state.chatBubbleAlpha) {
+        if (localAlpha != state.chatBubbleAlpha.toFloat()) {
+            localAlpha = state.chatBubbleAlpha.toFloat()
+        }
+    }
+
+    Text(
+        text = stringResource(R.string.settings_bubble_alpha_fmt, (localAlpha * 100).toInt()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Slider(
+        value = localAlpha,
+        onValueChange = { localAlpha = it },
+        onValueChangeFinished = {
+            viewModel.updateChatBubbleAlpha(localAlpha.toDouble())
+        },
+        valueRange = CHAT_BUBBLE_ALPHA_RANGE,
+        steps = CHAT_BUBBLE_ALPHA_STEPS,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+    )
+
+    Spacer(Modifier.height(8.dp))
+
+    // ── 斜杠命令预览弹层 ──
+    // 装机实测：0.96 的底色会让底下那屏聊天文字透成残影压在读表上，所以给一条独立滑杆，
+    // 默认 1.0（干净）；想透一点由自己往下滑，下限 0.6 再低就读不清命令了。
+    val slashAlpha = state.slashPreviewAlpha.toFloat().coerceIn(0.6f, 1.0f)
+    var localSlashAlpha by remember { mutableStateOf(slashAlpha) }
+    LaunchedEffect(state.slashPreviewAlpha) {
+        if (localSlashAlpha != state.slashPreviewAlpha.toFloat()) {
+            localSlashAlpha = state.slashPreviewAlpha.toFloat()
+        }
+    }
+    Text(
+        text = stringResource(R.string.settings_slash_alpha_fmt, (localSlashAlpha * 100).toInt()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Slider(
+        value = localSlashAlpha,
+        onValueChange = { localSlashAlpha = it },
+        onValueChangeFinished = { viewModel.updateSlashPreviewAlpha(localSlashAlpha.toDouble()) },
+        valueRange = SLASH_PREVIEW_ALPHA_RANGE,
+        steps = SLASH_PREVIEW_ALPHA_STEPS,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
+    )
 }
 
 /** 按 maxDim 限制采样解码缩略图。 */
@@ -383,67 +441,13 @@ private fun gaussianBlurBitmap(src: Bitmap, sigma: Float): Bitmap {
     return Bitmap.createBitmap(outPx, w, h, Bitmap.Config.ARGB_8888)
 }
 
-/** 主题：气泡 / 斜杠预览透明度 + 主题模式 + 语言 + 动态颜色 / 配色预设。标题由所在卡的 SettingsCard 出。 */
+/** 主题：主题模式 + 语言 + 动态颜色 / 配色预设。标题由所在卡的 SettingsCard 出。 */
 @Composable
 internal fun ThemeSection(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     darkTheme: Boolean
 ) {
-    // ── 聊天气泡 ──
-    // 透明度滑杆（0.2~1.0）。用本地 remember 拖动顺滑，松手才落盘（与语速一致）。
-    val alpha = state.chatBubbleAlpha.toFloat().coerceIn(0.2f, 1.0f)
-    var localAlpha by remember { mutableStateOf(alpha) }
-    LaunchedEffect(state.chatBubbleAlpha) {
-        if (localAlpha != state.chatBubbleAlpha.toFloat()) {
-            localAlpha = state.chatBubbleAlpha.toFloat()
-        }
-    }
-
-    Text(
-        text = stringResource(R.string.settings_bubble_alpha_fmt, (localAlpha * 100).toInt()),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Slider(
-        value = localAlpha,
-        onValueChange = { localAlpha = it },
-        onValueChangeFinished = {
-            viewModel.updateChatBubbleAlpha(localAlpha.toDouble())
-        },
-        valueRange = CHAT_BUBBLE_ALPHA_RANGE,
-        steps = CHAT_BUBBLE_ALPHA_STEPS,
-        modifier = Modifier.fillMaxWidth(),
-        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
-    )
-
-    Spacer(Modifier.height(8.dp))
-
-    // ── 斜杠命令预览弹层 ──
-    // 装机实测：0.96 的底色会让底下那屏聊天文字透成残影压在读表上，所以给一条独立滑杆，
-    // 默认 1.0（干净）；想透一点由自己往下滑，下限 0.6 再低就读不清命令了。
-    val slashAlpha = state.slashPreviewAlpha.toFloat().coerceIn(0.6f, 1.0f)
-    var localSlashAlpha by remember { mutableStateOf(slashAlpha) }
-    LaunchedEffect(state.slashPreviewAlpha) {
-        if (localSlashAlpha != state.slashPreviewAlpha.toFloat()) {
-            localSlashAlpha = state.slashPreviewAlpha.toFloat()
-        }
-    }
-    Text(
-        text = stringResource(R.string.settings_slash_alpha_fmt, (localSlashAlpha * 100).toInt()),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Slider(
-        value = localSlashAlpha,
-        onValueChange = { localSlashAlpha = it },
-        onValueChangeFinished = { viewModel.updateSlashPreviewAlpha(localSlashAlpha.toDouble()) },
-        valueRange = SLASH_PREVIEW_ALPHA_RANGE,
-        steps = SLASH_PREVIEW_ALPHA_STEPS,
-        modifier = Modifier.fillMaxWidth(),
-        colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
-    )
-
     // ── 主题模式 ──
     ThemeModeSelector(
         current = state.themeMode,

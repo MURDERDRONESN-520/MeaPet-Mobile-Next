@@ -102,7 +102,7 @@
 
     <!-- AppearanceSettings.kt（含 ui/theme 预设名） -->
     <string name="settings_section_form">形象</string>
-    <string name="settings_section_wallpaper">背景壁纸</string>
+    <string name="settings_section_wallpaper">壁纸与背景</string>
     <string name="settings_wallpaper_desc">从相册选一张图片作为主界面聊天背景，实时生效；悬浮窗保持透明</string>
     <string name="settings_wallpaper_cd_current">当前壁纸</string>
     <string name="settings_wallpaper_default_bg">当前为默认纯色背景</string>
@@ -112,12 +112,12 @@
     <string name="settings_bubble_alpha_fmt">聊天气泡透明度: %1$d%%</string>
     <string name="settings_slash_alpha_fmt">命令预览不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">启用自动</string>
-    <string name="settings_overlay_auto_desc">比例跟随量测到的立绘外接框；关掉才用下面手填的比例。取消勾选不清除已存的数。</string>
     <string name="settings_overlay_ratio_title">窗口长宽比</string>
     <string name="settings_overlay_ratio_w">宽</string>
     <string name="settings_overlay_ratio_h">高</string>
-    <string name="settings_overlay_ratio_desc">只取宽与高的比值，决定触摸矩形的形状。大小不在这里填：悬浮窗里两指捏立绘、三指捏窗口。矩形比立绘小会裁掉超出部分。</string>
     <string name="settings_section_theme">主题</string>
+    <string name="settings_section_overlay">悬浮窗窗口</string>
+    <string name="settings_section_pet_appearance">桌宠外观</string>
     <string name="settings_theme_mode_label">主题模式</string>
     <string name="settings_dynamic_color">使用系统动态颜色</string>
     <string name="settings_dynamic_color_desc">关闭后可选择预设主题色</string>
@@ -139,7 +139,7 @@
     <!-- ChatSettings.kt -->
     <string name="settings_prompt_reset_confirm">确认恢复？</string>
     <string name="settings_pet_name_label">桌宠名</string>
-    <string name="settings_pet_name_desc">关于页副标题与聊天输入占位里的桌宠名字；留空恢复默认「梅尔」</string>
+    <string name="settings_pet_name_desc">留空恢复默认「梅尔」</string>
     <string name="settings_section_memory">记忆系统</string>
     <string name="settings_memory_enable">启用记忆</string>
     <string name="settings_memory_enable_desc">保留对话中提取的重要信息</string>
@@ -317,10 +317,10 @@
 
     <!-- ScreenRecognitionSettings.kt（识屏四块 + 黑名单页） -->
     <string name="settings_screen_master">识屏总开关</string>
-    <string name="settings_screen_master_off">关闭中：桌宠不读取任何屏幕内容；打开后，除黑名单里的应用外，前台应用默认可读</string>
+    <string name="settings_screen_master_off">关闭中：打开后除黑名单外的前台应用可读</string>
     <string name="settings_screen_master_bound">已开启：除黑名单外默认可读</string>
-    <string name="settings_screen_master_not_bound">已开启，但前台检测服务没绑上——现在一个字也读不到。系统里那一格是开着的，这一步不用再去设置，见下方「前台检测」</string>
-    <string name="settings_screen_master_absent">已开启，但前台检测服务未启用——现在一个字也读不到，见下方「前台检测」</string>
+    <string name="settings_screen_master_not_bound">已开启，但前台检测服务没绑上，现在读不到</string>
+    <string name="settings_screen_master_absent">已开启，但前台检测服务未启用，现在读不到</string>
     <string name="settings_screen_master_off_hint">总开关关着：下面三块（图像通道 / 周期看 / 黑名单）都已变灰，要点它们得先把这一格打开。</string>
     <string name="settings_screen_section_channel">图像通道</string>
     <string name="settings_screen_ocr_on">OCR 已开</string>
@@ -333,17 +333,13 @@
     <string name="settings_screen_channel_on">已开启：文字读空时截取屏幕像素，仅在本地识字、不上传</string>
     <string name="settings_screen_channel_off">关闭中：只读窗口文字，绝不截屏</string>
     <string name="settings_screen_vision_enable">启用识图</string>
-    <string name="settings_screen_vision_on_desc">已开启：可以看画面了。云端与本地二选一——云端把整屏画面发到你配置的 API，本地只在本机看</string>
-    <string name="settings_screen_vision_off_desc">关闭中：只看窗口文字与本地 OCR，画面一律不看</string>
     <string name="settings_screen_cloud_section">云端识图</string>
     <string name="settings_screen_cloud_direct">整屏直发聊天模型</string>
     <string name="settings_screen_cloud_forward_fmt">转发给 %1$s</string>
     <string name="settings_screen_cloud_forward_no_model">已选转发，但还没填识图模型</string>
     <string name="settings_screen_cloud_none">两条支都没选，暂不走云端</string>
     <string name="settings_screen_cloud_chat_model">聊天模型支持识图</string>
-    <string name="settings_screen_cloud_chat_model_desc">由「检测识图能力」自动判定；开启时整屏直发主模型，下面的转发档不可用</string>
     <string name="settings_screen_cloud_two_model">独立识图模型转发</string>
-    <string name="settings_screen_cloud_two_model_desc">由识图模型先描述画面、再交聊天模型；与上一档互斥</string>
     <string name="settings_screen_cloud_model_label">云端识图模型</string>
     <string name="settings_screen_cloud_model_hint">如 qwen-vl-max；留空则不走两模型支</string>
     <string name="settings_screen_cloud_probe">检测识图能力</string>
@@ -370,7 +366,6 @@
     <string name="settings_screen_service_absent">前台检测：未启用</string>
     <string name="settings_screen_service_bound_desc">无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）</string>
     <string name="settings_screen_service_bound_notice">系统里这一格已经打开，但服务没绑上：不是你的设置问题，是系统侧绑不动它——常见于开机久了服务连接数占满（这台机器上同时挂着不少无障碍与悬浮服务时尤其明显）。\n可行的两步：重启一次手机；或在系统无障碍列表里把「梅尔识屏」关掉再打开一次。仍不行就先关掉几个不用的无障碍服务，再回来开本服务。</string>
-    <string name="settings_screen_service_enable_notice">识屏需要无障碍服务在场才能知道当前在哪个应用。去系统设置里启用「梅尔识屏 · 前台检测」。\n找不到这一项？不是从应用商店装的包（adb 装的、文件管理器点开装的都算）在 Android 13 及以上默认被「受限设置」挡住：先在无障碍页里允许本应用的受限设置（一般在右上角菜单里，或长按应用名），这个开关才会出现。</string>
     <string name="settings_screen_open_system_settings">去系统设置启用</string>
     <string name="settings_import_failed">导入失败</string>
     <string name="settings_shizuku_not_installed">Shizuku：未安装</string>
@@ -380,7 +375,6 @@
     <string name="settings_shizuku_not_installed_desc">想走 Shizuku 通道先安装 Shizuku（moe.shizuku.privileged.api）。没装也不影响：识屏照旧走无障碍。</string>
     <string name="settings_shizuku_not_running_desc">在 Shizuku 应用里用「无线调试」或 root 激活服务端。激活前识屏照旧走无障碍。</string>
     <string name="settings_shizuku_blocked_desc">授权请求被拒过——再到这里点一次不会弹窗，须去 Shizuku 应用里手动允许本应用。</string>
-    <string name="settings_shizuku_no_permission_desc">允许后本应用才能经 Shizuku 执行 shell 级操作：启动时救回被系统掉落的无障碍绑定、悬浮窗菜单「启动无障碍」手动代启。</string>
     <string name="settings_shizuku_request">请求授权</string>
     <string name="settings_blacklist_intro">下面是可读取的应用：把开关关掉＝排除进黑名单（桌宠对它绝不读取）。已排除的应用列在上方「已排除」一节，可随时移除。</string>
     <string name="settings_blacklist_loading">加载中…</string>
@@ -555,7 +549,7 @@
     <string name="onboarding_body_screen_blacklist_setup">点进去，把银行、聊天这类你不想被读的应用关掉。勾着＝可读，取消＝绝对不读。</string>
     <string name="onboarding_body_chat_prompt">这一段写的是「它是谁、该怎么说话」。改这里就能换人设、换语气，也会一并影响到桌宠气泡。</string>
     <string name="onboarding_body_chat_memory">记忆决定它记不记得之前聊过什么。开了会占一点上下文，关掉它就只看得见最近几轮。</string>
-    <string name="onboarding_body_appearance_main">主题（浅色/深色/跟随系统）、配色预设、背景壁纸，还有气泡透明度。桌宠本体和界面配色都在这节。</string>
+    <string name="onboarding_body_appearance_main">壁纸与背景：选壁纸、调模糊，还有气泡和斜杠预览的透明度。之后的形象、悬浮窗窗口、桌宠外观、主题各占一卡。</string>
     <string name="onboarding_body_appearance_petform">形象可以换成你自己的：导入一张 PNG 立绘，或导入一个 Live2D 模型 zip——一个包里几套就导几套。画质档在导入那一刻定，换档要重新导入一次才见效。选「原画质」不降采样，显存扛不住时会加载失败：那时退回内置渲染、这里出一行字说清是谁顶了谁，你选的项不会被改。位置和大小不在这一页——在聊天页右上角三点菜单里的「位置大小」，单指拖动、双指捏合。</string>
     <string name="onboarding_body_menu_placement">右上角这个菜单点开有一样叫「位置大小」，是调桌宠本身的：进去以后输入框和右上角菜单会暂时让开，单指拖动换位置、双指捏合改大小，右下角的叉或返回键退出。位置和大小是全局一份、所有形象共用；万一把它拖出屏幕，回设置页「外观 → 形象」点「复位位置与大小」。</string>
     <string name="onboarding_body_menu_compact">菜单里那行 compact 与在输入框里打 /compact 是同一件事：把较早的对话交给模型压成一条「前情摘要」，最近几轮原样留着，被替换掉的原文另存一份可回退副本，副本文件名会写在提示里。省的是后面每次请求带出去的上下文长度；命令要整条输入正好是 /compact 才算，句子里出现 compact 这个词照常发出去，不会被当命令吞掉。</string>
@@ -956,8 +950,6 @@
     <string name="settings_page_dlc">DLC</string>
     <string name="settings_screen_ocr_not_loaded">本地识字未装载</string>
     <string name="settings_dlc_local_enable">装载本地识屏包</string>
-    <string name="settings_dlc_local_on">已装载：识屏页出现「启用图像通道」与「启用本地识图」两格，运行时才允许在本机读字、看图</string>
-    <string name="settings_dlc_local_off">未装载：OCR 与本机看图都不跑。你已有的开关值保留着，重新装载就回到原样</string>
     <string name="settings_dlc_pack_loaded">已装载</string>
     <string name="settings_dlc_pack_off">未装载</string>
     <string name="settings_dlc_pack_res_present">资源已导入（至少一路）</string>
