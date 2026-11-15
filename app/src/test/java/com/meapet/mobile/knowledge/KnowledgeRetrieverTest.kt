@@ -126,13 +126,25 @@ class KnowledgeRetrieverTest {
         assertEquals(RetrievalPolicy.Via.SEMANTIC, out.hits.first().via)
     }
 
-    /** 主路可用时它排在回退前面，回退就不该再白跑一次外发。 */
+    /** 两条语义腿都可用时只跑第一条：回退的存在理由是"没导入 embedding"，不是"多一路投票"。 */
     @Test
-    fun availablePrimarySuppressesNothingByItself() = runTest {
+    fun onlyFirstAvailableSemanticLegRuns() = runTest {
         val repo = repoWith(card("a", "2026-11-02", "去了海边"))
-        val cloud = FakeSemantic(mapOf("a" to 0.9f), on = false)
-        val out = KnowledgeRetriever(repo, listOf(cloud)) { today }.retrieve("海边那次")
-        assertEquals(0, cloud.calls, "开关关掉后云端回退不该被调用")
-        assertEquals(RetrievalPolicy.Via.LEXICAL, out.hits.first().via, "字面腿独立支撑召回")
+        val primary = FakeSemantic(mapOf("a" to 0.95f))
+        val fallback = FakeSemantic(mapOf("a" to 0.4f))
+        val out = KnowledgeRetriever(repo, listOf(primary, fallback)) { today }.retrieve("海边那次")
+        assertEquals(1, primary.calls)
+        assertEquals(0, fallback.calls, "主路在场时回退不该再外发一次")
+        assertEquals(RetrievalPolicy.Via.SEMANTIC, out.hits.first().via)
+    }
+
+    /** 主路不可用时回退必须顶上——回退挂着当装饰等于默认档没有语义。 */
+    @Test
+    fun fallbackRunsWhenPrimaryUnavailable() = runTest {
+        val repo = repoWith(card("a", "2026-11-02", "去了海边"))
+        val fallback = FakeSemantic(mapOf("a" to 0.9f))
+        val out = KnowledgeRetriever(repo, listOf(LocalEmbeddingPath(), fallback)) { today }.retrieve("海边那次")
+        assertEquals(1, fallback.calls)
+        assertEquals(listOf("a"), out.hits.map { it.cardId })
     }
 }

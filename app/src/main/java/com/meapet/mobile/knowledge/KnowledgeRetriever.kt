@@ -47,8 +47,9 @@ class KnowledgeRetriever(
         }
 
         val lexical = LexicalPath.hits(question, scoped)
-        val semantic = semanticPaths.filter { it.available }
-            .flatMap { it.score(question, scoped) }
+        // 语义腿**只跑第一条可用的**：端侧嵌入是主路，装了它就不该再白跑一次云端回退——
+        // 回退的存在理由正是"没导入 embedding"，不是"多一路投票"。
+        val semantic = semanticPaths.firstOrNull { it.available }?.score(question, scoped).orEmpty()
         val fused = RetrievalPolicy.fuse(lexical, semantic)
         return Outcome(fused, RetrievalPolicy.route(fused, hasCandidates = true), window?.label)
     }
