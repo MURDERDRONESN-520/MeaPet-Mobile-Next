@@ -251,6 +251,19 @@ class MainActivity : ComponentActivity() {
 
         // 根布局 + 触摸透传
         val root = object : FrameLayout(this) {
+            /**
+             * 兜底认领没人要的手势。
+             *
+             * 父 ViewGroup 只在「本次 DOWN 有子 View 认领」时才把后续的 MOVE/UP 继续发进子树；
+             * 一个都没认领时，它后续只调自己的 onTouchEvent，整棵子树被跳过。
+             * 而下面这个旁路观察器要的是**完整一次手势**——UP 到不了它，
+             * `onTouchEnd` 就永远不执行，症状是「点桌宠毫无反应」（装机实证：
+             * 点在立绘区、纯净档整屏都没有认领者时必现；点在气泡/输入框上则正常，
+             * 因为 Compose 认领了 DOWN）。
+             * 悬浮窗那条链路没这个毛病，因为它的 GLSurfaceView 自己 `return true`。
+             */
+            override fun onTouchEvent(event: MotionEvent): Boolean = true
+
             override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
                 try {
                     if (event != null && ::glSurfaceView.isInitialized) {

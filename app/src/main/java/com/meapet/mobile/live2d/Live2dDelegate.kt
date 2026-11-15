@@ -113,6 +113,18 @@ class Live2dDelegate private constructor() {
     @Volatile
     var fullScreenLayerOwnsTouch = false
 
+    /**
+     * 立绘此刻在不在台上。档3（全白）把白区铺满全屏，形象被整个盖住，
+     * 而这条旁路观察器照收不误——不闸的话点一片纯白也会放出分区语音与取诗
+     * （人 2026-11-16 裁：档3 的触摸区要抛弃所有接收到的输入）。
+     */
+    @Volatile
+    var petOnStage = true
+
+    /** 上面三道闸的并集：任何一道成立，这次输入就不属于形象。 */
+    private val touchBypassed: Boolean
+        get() = PetPlacement.adjusting || fullScreenLayerOwnsTouch || !petOnStage
+
     /** 背景色 RGBA（0~1），跟随主题变化。默认浅色。
      *  Kotlin 的 @Volatile 只作用于单个属性，四个通道需各自标注。 */
     @Volatile
@@ -295,7 +307,7 @@ class Live2dDelegate private constructor() {
         // 调位期间整条旁路闸掉：这条观察器不分层级地喂每个事件，
         // 不闸的话拖形象的同时会触发视角跟随、松手还会放出取诗或分区语音。
         // 全屏对局页同理——棋盘上的落子不该同时摸到形象。
-        if (PetPlacement.adjusting || fullScreenLayerOwnsTouch) return
+        if (touchBypassed) return
         mouseX = x; mouseY = y
         touchDownX = x; touchDownY = y; touchDownTime = System.currentTimeMillis()
         isCaptured = true
@@ -308,7 +320,7 @@ class Live2dDelegate private constructor() {
     }
 
     fun onTouchMoved(x: Float, y: Float) {
-        if (PetPlacement.adjusting || fullScreenLayerOwnsTouch) return
+        if (touchBypassed) return
         mouseX = x; mouseY = y
         if (isCaptured && windowWidth > 0 && windowHeight > 0) {
             Live2dManager.getInstance().onDrag(
@@ -459,7 +471,7 @@ class Live2dDelegate private constructor() {
     fun onTouchEnd(x: Float, y: Float) {
         // 调位期间不放任何反馈，但要把捕获态收干净——不然摆位是在一次拖拽中途开始的，
         // isCaptured 会一直挂着，退出调位后第一次触摸表现得像还在拖。
-        if (PetPlacement.adjusting || fullScreenLayerOwnsTouch) {
+        if (touchBypassed) {
             isCaptured = false
             return
         }

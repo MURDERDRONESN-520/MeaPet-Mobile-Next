@@ -265,6 +265,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
+     * 更新「立绘在不在台上」。档3 白区铺满全屏，形象被整个盖住，此时触摸区要
+     * 抛弃所有收到的输入（人 2026-11-16 裁），否则点一片纯白会放出看不见的宠物说话。
+     */
+    fun updatePetOnStage(onStage: Boolean) {
+        Live2dDelegate.getInstance().petOnStage = onStage
+    }
+
+    /**
      * 处理 UI 事件。
      */
     fun onEvent(event: ChatEvent) {

@@ -423,6 +423,12 @@ private fun ChatPage(
         else -> tier
     }
 
+    // 档3 白区盖满全屏，立绘其实还在渲染只是看不见——不告诉触摸区，点一片纯白会放出
+    // 一只看不见的宠物说话（分区语音 + 单击取诗都照触发）。闸口在 Live2dDelegate.petOnStage。
+    LaunchedEffect(effectiveTier) {
+        chatViewModel.updatePetOnStage(effectiveTier != DisplayTier.TIER3)
+    }
+
     // 新消息/错误卡片出现，或从纯净档展开时，自动滚到底。
     // 纯净档下列表未挂载，不去 scroll 一个脱管的 LazyListState。
     LaunchedEffect(effectiveTier, state.messages.size, state.error) {
@@ -578,6 +584,31 @@ private fun ChatPage(
                         pickedIds.clear()
                     },
                 )
+            }
+        }
+
+        // ── Layer 1.5: 点击反馈字幕（分区语音 / 单击取诗的那一句）──
+        // 它不是聊天历史。以前寄生在列表里的 system 行，于是「档1 隐藏所有消息气泡」
+        // 顺手把点击反馈也一起藏了——立绘开口说话的字幕要切到档2 才看得见
+        // （人 2026-11-16 报）。现在自成一格：摆位照 1.7.x 列表里的原位（底对齐、
+        // 离底 88dp、水平居中），透明度仍跟用户的气泡透明度设置。
+        // 档3 立绘整层撤去，字幕没有归属体，随立绘一起撤（人已裁）。
+        if (effectiveTier != DisplayTier.TIER3) {
+            val feedbackLines = state.messages.filter { it.role == com.meapet.mobile.chat.ChatRole.system }
+            if (feedbackLines.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(bottom = 88.dp)
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    feedbackLines.forEach { message ->
+                        ChatBubble(message = message, alpha = bubbleAlpha)
+                    }
+                }
             }
         }
 
@@ -860,7 +891,9 @@ private fun MessageList(
     val uniqueMessages = remember(state.messages) { state.messages.distinctBy { it.id } }
     // 两档全量渲染，「最近一组」只是初始锚位：自动滚动停在底，白区 clipToBounds 负责
     // 视觉截断；上滑翻更早消息是白区的固有交互，不是档3 专属。
-    val visibleMessages = uniqueMessages
+    // system（点击反馈字幕）不在这里画：它有自己的浮层（见 Layer 1.5），列表里再留一份
+    // 会在档2 同屏出现两遍。空不空仍按 state.messages 判——只有一条字幕时不该冒出占位语。
+    val visibleMessages = uniqueMessages.filterNot { it.role == com.meapet.mobile.chat.ChatRole.system }
 
     // 编辑弹窗是"这一条"的局部状态，留在本组件；多选态在 ChatScreen 那一层
     //（进入多选要同时隐藏底部输入栏，状态不放高一点就管不到那一层）
