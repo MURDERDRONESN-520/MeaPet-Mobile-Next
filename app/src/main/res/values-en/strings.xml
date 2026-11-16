@@ -187,10 +187,10 @@
     <string name="settings_dialog_tap_to_close">Tap anywhere to close</string>
 
     <!-- Diary generation first-time notice (diary④): material leaves the device, must be seen first; declining is a valid steady state -->
-    <string name="diary_ack_title">Let your pet keep a diary?</string>
-    <string name="diary_ack_body">Each day you first open the app, your pet backfills diary entries for days not yet written. Writing one entry sends that day\'s material to the API you configured, possibly including: your chat history, memories formed that day, and screen text captured by screen recognition. Confirm to start; \"Not now\" skips this round, and you\'ll be asked again next time.</string>
-    <string name="diary_ack_confirm">Agree and generate</string>
-    <string name="diary_ack_dismiss">Not now</string>
+    <string name="knowledge_ack_title">Let your pet keep a diary?</string>
+    <string name="knowledge_ack_body">Each day you first open the app, your pet backfills diary entries for days not yet written. Writing one entry sends that day\'s material to the API you configured, possibly including: your chat history, memories formed that day, and screen text captured by screen recognition. Also, when you ask about the past, it may send your question along with excerpts of diary entries to the API to find relevant memories (the fallback used when no on-device embedding model is installed). Confirm to start; \"Not now\" skips this round, and you\'ll be asked again next time.</string>
+    <string name="knowledge_ack_confirm">Agree and generate</string>
+    <string name="knowledge_ack_dismiss">Not now</string>
 
     <!-- AvatarSettings.kt -->
     <string name="settings_avatar_text">Text</string>

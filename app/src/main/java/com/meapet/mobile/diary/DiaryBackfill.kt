@@ -36,9 +36,11 @@ sealed interface DiaryBackfillOutcome {
  * 「当天首次打开」不需要额外记账——缺日区间为空时 [run] 自然是 [DiaryBackfillOutcome.Idle]，
  * 补过就没有缺日；某天失败也不记账，下次打开那个区间还在，从断点接着补。
  *
- * 空库引导（实现默认，待人裁）：库里一条都没有时「上一次总结」不存在，
- * 区间取最近 [maxBackfillDays] 天——不放任"从第一条聊天记录补起"，那是开应用一次
- * 发上百个请求的口子。7 天补不回的历史就留在聊天记录里。
+ * 空库引导（人裁 2026-11-16「请重新定位，这是只此一次的初始化」）：库里一条都没有时
+ * 「上一次总结」不存在，区间从**最早有素材的那天**补到昨天，不设上限——
+ * 开应用一次发上百个请求的情况存在，但那是一次性成本，补完之后日常打开永远只欠昨天。
+ * 两源全空（全新安装）则起点取昨天本身，预制一条「无事」把日切节奏立起来。
+ * 7 天窗口的旧案被否（「不是死盯昨天」要解决的正是这个，别把死盯昨天换成死盯最近 7 天）。
  *
  * @param today 今天（注入以便测试钉日期）；区间的右端是它的昨天。
  */
@@ -47,7 +49,6 @@ class DiaryBackfill(
     private val generator: DiaryGenerator,
     private val repository: com.meapet.mobile.knowledge.KnowledgeRepository,
     private val today: () -> LocalDate = { LocalDate.now() },
-    private val maxBackfillDays: Int = MAX_BACKFILL_DAYS,
 ) {
 
     suspend fun run(): DiaryBackfillOutcome {
@@ -57,8 +58,10 @@ class DiaryBackfill(
             // 锚点已到昨天（含更晚）：没有缺日，日常打开的常态
             lastRecorded != null && lastRecorded >= yesterday -> return DiaryBackfillOutcome.Idle
             lastRecorded != null -> lastRecorded.plusDays(1)
-            // 空库引导：没有锚点就只补最近 N 天（start..yesterday 共 maxBackfillDays 天）
-            else -> yesterday.minusDays((maxBackfillDays - 1).coerceAtLeast(0).toLong())
+            // 空库 = 只此一次的初始化：从最早有素材的那天补起。
+            // 素材最早是今天（首次安装当天就聊）→ 起点收在昨天，先立「无事」的锚；
+            // 完全没有素材 → 也从昨天起一条，日切节奏从这条开始
+            else -> collector.firstMaterialDay()?.coerceAtMost(yesterday) ?: yesterday
         }
         if (start > yesterday) return DiaryBackfillOutcome.Idle
 
@@ -96,9 +99,6 @@ class DiaryBackfill(
     )
 
     private companion object {
-        /** 空库引导的回补窗口（实现默认，待人裁）。 */
-        private const val MAX_BACKFILL_DAYS = 7
-
         private const val IDLE_PROSE = "今日无事。"
         private const val IDLE_SUMMARY = "今日无事"
         private const val IDLE_EVENT = "无事"

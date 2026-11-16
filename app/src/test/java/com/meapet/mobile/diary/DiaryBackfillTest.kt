@@ -138,15 +138,41 @@ class DiaryBackfillTest {
         assertEquals(4, repo.all().size, "锚点 1 条 + 补 3 天，一天一条不多不少")
     }
 
+    /** 空库 = 只此一次的初始化（人裁 2026-11-16）：从最早有素材的那天补到昨天，不设上限。 */
     @Test
-    fun emptyLibraryBootstrapsOnlyLastSevenDaysWithoutApi() = runTest {
+    fun emptyLibraryInitializesFromEarliestMaterialDayUncapped() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        val (backfill, engine) = backfill(
+            repo, collectorWith(LocalDate.of(2026, 11, 1)),
+            handler(mapOf("2026-11-01" to diaryJson("最早那天去了海边"))),
+        )
+        val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
+        assertEquals(17, done.days.size, "11-01..11-17 一次补齐：上百个请求是一次性成本，不是常态")
+        assertEquals(1, engine.requests.size, "只有最早有素材的一天花 API")
+        assertEquals("最早那天去了海边", repo.byDate("2026-11-01")?.content)
+        assertEquals("今日无事。", repo.byDate("2026-11-17")?.content)
+        assertEquals("今日无事。", repo.byDate("2026-11-08")?.content, "中间的空日也一条不落")
+    }
+
+    /** 全新安装、毫无素材：起点收在昨天本身，预制一条「无事」把日切节奏立起来。 */
+    @Test
+    fun emptyLibraryWithNoMaterialStillAnchorsYesterday() = runTest {
         val repo = KnowledgeRepository(tmp.newFolder())
         val (backfill, engine) = backfill(repo, collectorWith(), handler(mapOf()))
         val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
-        assertEquals(7, done.days.size, "空库引导：只补最近 7 天（实现默认，待人裁）")
+        assertEquals(listOf(yesterday), done.days)
         assertEquals(0, engine.requests.size, "全空素材不花一次 API")
         assertEquals("今日无事。", repo.byDate(yesterday.toString())?.content)
-        assertEquals(today.minusDays(7).toString(), repo.all().minOf { it.date })
+    }
+
+    /** 首次安装当天就聊（素材最早是今天）：今天的事明天补，锚点从昨天的「无事」立起。 */
+    @Test
+    fun emptyLibraryWithOnlyTodayMaterialAnchorsYesterday() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        val (backfill, engine) = backfill(repo, collectorWith(today), handler(mapOf()))
+        val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
+        assertEquals(listOf(yesterday), done.days)
+        assertEquals(0, engine.requests.size, "今天不在区间里：今天不记")
     }
 
     @Test
@@ -159,22 +185,41 @@ class DiaryBackfillTest {
             acked = { acked },
         )
 
+        // 空库初始化的起点就是第一个有素材的日子：第一跑一步都没走成，一条记录都不落
         assertIs<DiaryBackfillOutcome.NeedsAck>(backfill.run())
         assertEquals(0, engine.requests.size, "闸在生成器：整个区间一个请求都没发")
-        // 闸只拦「外发素材的生成请求」：空日预制纯本地、零外发，照常落盘（11-11..11-15 五天）
-        assertEquals(5, repo.all().size)
-        assertEquals("2026-11-15", repo.all().maxOf { it.date })
+        assertEquals(0, repo.all().size)
 
         acked = true
         val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
         assertEquals(listOf("2026-11-16", "2026-11-17"), done.days.map { it.toString() })
         assertEquals(1, engine.requests.size)
         assertEquals("好了", repo.byDate("2026-11-16")?.content)
+        assertEquals(2, repo.all().size, "生成日 + 次日预制")
+    }
+
+    /** 闸只拦「外发素材的生成请求」：闸日之前的空日预制纯本地、零外发，照常落盘。 */
+    @Test
+    fun prefabDaysBeforeGateDayLandEvenWhenNeedsAck() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        repo.save(anchorCard("2026-11-14"))
+        val (backfill, engine) = backfill(
+            repo, collectorWith(LocalDate.of(2026, 11, 16)),
+            handler(mapOf()), acked = { false },
+        )
+        assertIs<DiaryBackfillOutcome.NeedsAck>(backfill.run())
+        assertEquals(0, engine.requests.size)
+        assertEquals(
+            listOf("2026-11-14", "2026-11-15"), repo.all().map { it.date },
+            "锚点在场；11-15 空日预制已落，11-16 闸住",
+        )
+        assertEquals("今日无事。", repo.byDate("2026-11-15")?.content)
     }
 
     @Test
     fun failedDayKeepsProgressAndResumesFromItNextOpen() = runTest {
         val repo = KnowledgeRepository(tmp.newFolder())
+        repo.save(anchorCard("2026-11-14"))
         val collector = collectorWith(
             LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 17),
         )
@@ -188,19 +233,23 @@ class DiaryBackfillTest {
             }
             HttpResponse(200, fakeChatResponse(diaryJson("补上了")).encodeToByteArray(), "application/json")
         }
-        val (backfill, _) = backfill(repo, collector, failingHandler)
+        val (backfill, engine) = backfill(repo, collector, failingHandler)
 
         val failed = assertIs<DiaryBackfillOutcome.Failed>(backfill.run())
         assertEquals("2026-11-16", failed.day.toString())
         assertIs<ConnectException>(failed.error)
         // 失败日之前的空日预制已落盘（Failed 不打断进度），失败日本身不落
-        assertEquals(5, repo.all().size, "空库引导起点 11-11，11-11..11-15 五天空日预制")
-        assertEquals("2026-11-15", repo.all().maxOf { it.date }, "进度锚在断点前最后一天")
+        assertEquals(
+            listOf("2026-11-14", "2026-11-15"), repo.all().map { it.date },
+            "锚点 11-14 + 区间首日 11-15 的空日预制",
+        )
 
         // 下次打开重跑：从断点日续补，已落盘的预制不重写
         val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
         assertEquals(listOf("2026-11-16", "2026-11-17"), done.days.map { it.toString() })
-        assertEquals(7, repo.all().size)
+        assertEquals(3, engine.requests.size, "累计：第一次断 1 次 + 重跑成功 2 次")
+        assertEquals(4, repo.all().size, "锚点 1 + 预制 1 + 生成 2")
+        assertEquals("补上了", repo.byDate("2026-11-16")?.content)
         assertEquals("补上了", repo.byDate("2026-11-17")?.content)
     }
 }

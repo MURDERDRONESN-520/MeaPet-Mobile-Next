@@ -38,7 +38,7 @@ import com.meapet.mobile.live2d.Live2dRenderer
 import com.meapet.mobile.live2d.PetPlacement
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
-import com.meapet.mobile.ui.component.DiaryGenAckDialog
+import com.meapet.mobile.ui.component.KnowledgeAckDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
 import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
@@ -253,13 +253,15 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (showDiaryAckDialog) {
-                        DiaryGenAckDialog(
+                        KnowledgeAckDialog(
                             onConfirm = {
                                 showDiaryAckDialog = false
-                                // 同意 = 落闸后立刻重跑（同一协程串行写再读，避免闸未落就重问）；
+                                // 同意 = 落两格（生成闸 + 检索回退告知记录，人裁 2026-11-16「一起弹」）
+                                // 后立刻重跑（同一协程串行写再读，避免闸未落就重问）；
                                 // 用户不该再等一次「下次打开」才见到第一篇日记
                                 container.applicationScope.launch {
                                     settingsManager.setKnowledgeGenAcked()
+                                    settingsManager.setKnowledgeCloudSweepAcked()
                                     runDiaryBackfillOnce()
                                 }
                             },

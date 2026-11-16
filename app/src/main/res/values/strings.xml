@@ -188,10 +188,10 @@
     <string name="settings_dialog_tap_to_close">点击任意位置关闭</string>
 
     <!-- 日记生成首次告知（diary④）：素材出端必须过目；拒绝是合法稳态，下次打开再问 -->
-    <string name="diary_ack_title">让桌宠写日记？</string>
-    <string name="diary_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
-    <string name="diary_ack_confirm">同意并生成</string>
-    <string name="diary_ack_dismiss">暂不</string>
+    <string name="knowledge_ack_title">让桌宠写日记？</string>
+    <string name="knowledge_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。另外，当你问起过去的事时，它还可能把你的问题连同日记条目的摘录发给 API，用来查找相关记忆（设备上没装嵌入模型时的做法）。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
+    <string name="knowledge_ack_confirm">同意并生成</string>
+    <string name="knowledge_ack_dismiss">暂不</string>
 
     <!-- AvatarSettings.kt -->
     <string name="settings_avatar_text">文本</string>

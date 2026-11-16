@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -110,5 +111,23 @@ class DiaryMaterialCollectorTest {
         assertTrue(mat.isEmpty)
         assertTrue(mat.chat.isEmpty())
         assertTrue(mat.memories.isEmpty())
+    }
+
+    /**
+     * 最早有素材日：两源取最早；system/失败/摘要不把锚点拉早（它们不是那天发生过的事）；
+     * 全空 = null。空库补写的「只此一次的初始化」从它定起点。
+     */
+    @Test
+    fun firstMaterialDayTakesEarliestAcrossSourcesIgnoringNonMaterial() = runTest {
+        val mgr = ConversationManager()
+        mgr.addMessage(ChatMessage(ChatRole.user, "真正的最早", timestamp = at(LocalDate.of(2026, 11, 3), 10)))
+        mgr.addMessage(ChatMessage(ChatRole.system, "系统消息不算素材", timestamp = at(LocalDate.of(2026, 11, 1), 8)))
+        mgr.addMessage(ChatMessage(ChatRole.user, "发送失败不算", timestamp = at(LocalDate.of(2026, 11, 2), 8), failed = true))
+        val repo = MemoryRepository(tmp.newFolder())
+        repo.save(MemoryItem(id = "m1", content = "记忆比聊天更早", createdAt = at(LocalDate.of(2026, 11, 2), 12)))
+
+        assertEquals(LocalDate.of(2026, 11, 2), collector(mgr, repo).firstMaterialDay())
+        assertEquals(LocalDate.of(2026, 11, 3), collector(mgr, null).firstMaterialDay())
+        assertNull(collector(ConversationManager(), MemoryRepository(tmp.newFolder())).firstMaterialDay())
     }
 }

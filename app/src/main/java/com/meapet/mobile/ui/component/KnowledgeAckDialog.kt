@@ -23,16 +23,23 @@ import androidx.compose.ui.window.Dialog
 import com.meapet.mobile.R
 
 /**
- * 日记生成的首次告知弹窗（diary④ 触发线）：素材会出端，必须过目才能发。
+ * 知识库功能首次使用时的告知弹窗，一张讲清两件出端的事（人裁 2026-11-16 ⑫：
+ * 「知情不是闸……要加弹窗的话就在第一次使用时一起弹」）：
+ * - **日记生成**（闸在 [com.meapet.mobile.diary.DiaryGenerator]，未确认不发请求）：
+ *   当天素材出端，必须过目才能发；
+ * - **检索回退**（[com.meapet.mobile.knowledge.CloudSweepPath]，知情不设闸——
+ *   「都已经接受数据发给服务商了，再以此为由是在左右脑互搏」）：
+ *   问话与日记条目摘录会发给 API 找相关记忆，这里一并告知。
+ * 确认时调用侧两格同写：`setKnowledgeGenAcked()` + `setKnowledgeCloudSweepAcked()`。
+ *
+ * 触发时机是日记生成第一次需要外发时（补记 NeedsAck），检索回退的告知随这张弹窗送达。
  *
  * 与 [AutoUpdateOptInDialog] 的差别：那边「必须做出明确选择」（点外部不关），
  * 这边**拒绝是合法稳态**——「暂不」不改变任何设置，只是这一轮不生成，
  * 下次打开补记还会再问。所以点遮罩、返回键都走 [onDismiss]，与「暂不」同义。
- * 确认后由调用侧落 `SettingsManager.setKnowledgeGenAcked()` 并重跑补记；
- * 闸本体在 [com.meapet.mobile.diary.DiaryGenerator]（未确认不发请求），弹窗只是它的 UI 面。
  */
 @Composable
-fun DiaryGenAckDialog(
+fun KnowledgeAckDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -51,7 +58,7 @@ fun DiaryGenAckDialog(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = stringResource(R.string.diary_ack_title),
+                    text = stringResource(R.string.knowledge_ack_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -61,7 +68,7 @@ fun DiaryGenAckDialog(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = stringResource(R.string.diary_ack_body),
+                    text = stringResource(R.string.knowledge_ack_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -73,11 +80,11 @@ fun DiaryGenAckDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.diary_ack_dismiss))
+                        Text(stringResource(R.string.knowledge_ack_dismiss))
                     }
                     Spacer(Modifier.width(8.dp))
                     TextButton(onClick = onConfirm) {
-                        Text(stringResource(R.string.diary_ack_confirm))
+                        Text(stringResource(R.string.knowledge_ack_confirm))
                     }
                 }
             }

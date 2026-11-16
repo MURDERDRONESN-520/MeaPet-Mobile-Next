@@ -30,8 +30,11 @@ object SettingsKeys {
     /**
      * 知识库「云端寻找」回退的一次性知情确认（CloudSweepPath：端侧语义腿缺位时，
      * 拿检索词走用户配的 API 找一轮）。默认未确认；**它是知情，不是闸**——
-     * 回退默认可用（voice 2026-11-16 裁「回退要真能用」），这格只记"人已经看过那句话"，
-     * 弹窗在设置/日记侧落地时才接。**不入 G4 白名单**（封版 26 键不动）。
+     * 回退默认可用（voice 2026-11-16 裁「回退要真能用」），这格只记"人已经看过那句话"。
+     * 人裁 2026-11-16 ⑫：「知情不是闸，因为都已经接受数据发给服务商了，再以此为由
+     * 是在左右脑互搏，要加弹窗的话就在第一次使用时一起弹」——告知并进
+     * KnowledgeAckDialog（知识库首用弹窗），确认时与 `KNOWLEDGE_GEN_ACKED` 两格同写。
+     * **不入 G4 白名单**（封版 26 键不动）。
      */
     const val KNOWLEDGE_CLOUD_SWEEP_ACKED = "knowledge_cloud_sweep_acked"
 
@@ -40,8 +43,8 @@ object SettingsKeys {
      * 识屏读到的屏幕文本会作为素材发给用户所配 API，生成一篇日记正文。默认未确认；
      * **它是闸，不是知情**：未确认不发起生成请求（与 `KNOWLEDGE_CLOUD_SWEEP_ACKED`
      * 相反——那边回退默认可用、告知只记"看过"，这边是主动外发一大段素材花一次调用，
-     * 闸得住也该闸）。弹窗已接（DiaryGenAckDialog；日切补记在 MainActivity 里
-     * NeedsAck 时弹，确认后先落这格再重跑）。
+     * 闸得住也该闸）。弹窗已接（KnowledgeAckDialog，同张弹窗一并告知检索回退、
+     * 确认时两格同写；日切补记在 MainActivity 里 NeedsAck 时弹，确认后先落这格再重跑）。
      * **不入 G4 白名单**（封版 26 键不动）：同意不出端、不随备份包走，换机重新告知。
      */
     const val KNOWLEDGE_GEN_ACKED = "knowledge_gen_acked"

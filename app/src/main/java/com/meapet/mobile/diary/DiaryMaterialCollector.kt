@@ -4,6 +4,7 @@ import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ConversationManager
 import com.meapet.mobile.memory.MemoryRepository
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -49,6 +50,22 @@ class DiaryMaterialCollector(
             .orEmpty()
 
         return DiaryMaterial(day, chat, memories)
+    }
+
+    /**
+     * 最早有素材的那天（两源全空 = null）。空库补写的初始化起点从它定起——
+     * 「只此一次的初始化」要从最早的历史补起，光靠逐日 collect 探不到头在哪。
+     */
+    suspend fun firstMaterialDay(): LocalDate? {
+        val chatEarliest = conversationManager?.let { cm ->
+            (cm.getMessages() + cm.loadArchivedPool())
+                .distinctBy { it.id }
+                .filter(::isMaterial)
+                .minOfOrNull { it.timestamp }
+        }
+        val memoryEarliest = memoryRepository?.getAll()?.minOfOrNull { it.createdAt }
+        val earliest = listOfNotNull(chatEarliest, memoryEarliest).minOrNull() ?: return null
+        return Instant.ofEpochMilli(earliest).atZone(zone).toLocalDate()
     }
 
     private fun isMaterial(m: ChatMessage): Boolean = when {
