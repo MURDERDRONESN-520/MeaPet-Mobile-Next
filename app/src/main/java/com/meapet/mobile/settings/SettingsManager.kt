@@ -78,6 +78,9 @@ class SettingsManager(
     private val KEY_MAX_TOKENS = intPreferencesKey(SettingsKeys.MAX_TOKENS)
     private val KEY_CONTEXT_WINDOW_TOKENS = intPreferencesKey(SettingsKeys.CONTEXT_WINDOW_TOKENS)
     private val KEY_ENABLE_MEMORY = booleanPreferencesKey(SettingsKeys.ENABLE_MEMORY)
+    private val KEY_ENABLE_KNOWLEDGE = booleanPreferencesKey(SettingsKeys.ENABLE_KNOWLEDGE)
+    private val KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED =
+        booleanPreferencesKey(SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED)
     private val KEY_ENABLE_AUTO_SUMMARY = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_SUMMARY)
     private val KEY_SUMMARY_INTERVAL = intPreferencesKey(SettingsKeys.SUMMARY_INTERVAL)
     private val KEY_EXCHANGE_COUNT = intPreferencesKey(SettingsKeys.EXCHANGE_COUNT)
@@ -178,6 +181,16 @@ class SettingsManager(
     /** 记忆开关流。 */
     val enableMemoryFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_ENABLE_MEMORY] ?: SettingsKeys.Defaults.ENABLE_MEMORY
+    }
+
+    /** 知识库检索开关流（默认开）。 */
+    val enableKnowledgeFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_ENABLE_KNOWLEDGE] ?: SettingsKeys.Defaults.ENABLE_KNOWLEDGE
+    }
+
+    /** 知识库「云端寻找」回退的知情确认流（默认未确认；是知情不是闸）。 */
+    val knowledgeCloudSweepAckedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED] ?: SettingsKeys.Defaults.KNOWLEDGE_CLOUD_SWEEP_ACKED
     }
 
     /** 自动摘要开关流。 */
@@ -509,6 +522,14 @@ class SettingsManager(
 
     fun getSystemPrompt(): String = getSystemPrompt(com.meapet.mobile.i18n.AiLanguage.ZH)
     fun isMemoryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_MEMORY] ?: SettingsKeys.Defaults.ENABLE_MEMORY
+
+    /** 知识库检索开关（同步读取；默认开）。 */
+    fun isKnowledgeEnabled(): Boolean =
+        currentPrefs()[KEY_ENABLE_KNOWLEDGE] ?: SettingsKeys.Defaults.ENABLE_KNOWLEDGE
+
+    /** 知识库「云端寻找」回退的知情确认（默认未确认；是知情不是闸，不参与放行判定）。 */
+    fun isKnowledgeCloudSweepAcked(): Boolean =
+        currentPrefs()[KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED] ?: SettingsKeys.Defaults.KNOWLEDGE_CLOUD_SWEEP_ACKED
     fun isAutoSummaryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_AUTO_SUMMARY] ?: SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY
     fun getSummaryInterval(): Int = currentPrefs()[KEY_SUMMARY_INTERVAL] ?: SettingsKeys.Defaults.SUMMARY_INTERVAL
 
@@ -866,6 +887,16 @@ class SettingsManager(
 
     suspend fun setEnableMemory(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ENABLE_MEMORY] = enabled }
+    }
+
+    /** 开关知识库检索（设置页每次拨动都落盘；只关闸不删库）。 */
+    suspend fun setEnableKnowledge(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ENABLE_KNOWLEDGE] = enabled }
+    }
+
+    /** 记录知识库「云端寻找」回退的知情已确认（只写 true，幂等）。 */
+    suspend fun setKnowledgeCloudSweepAcked() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED] = true }
     }
 
     suspend fun setEnableAutoSummary(enabled: Boolean) {

@@ -16,6 +16,7 @@ interface BackupApplier {
     suspend fun applySettings(json: String): BackupUndo?
     suspend fun applyChat(text: String): BackupUndo?
     suspend fun applyMemory(text: String): BackupUndo?
+    suspend fun applyKnowledge(text: String): BackupUndo?
 
     /** 壁纸按包内记录的现名落地；实现侧决定最终路径与生效方式。 */
     suspend fun applyWallpaper(fileName: String, source: File): BackupUndo?
@@ -52,6 +53,7 @@ class BackupImporter(
     private val order = listOf(
         BackupCategory.SETTINGS,
         BackupCategory.MEMORY,
+        BackupCategory.KNOWLEDGE,
         BackupCategory.CHAT,
         BackupCategory.WALLPAPER,
         BackupCategory.PET_FORM,
@@ -78,6 +80,8 @@ class BackupImporter(
                         applier.applyChat(BackupInspector.readText(contents, category, stageFile, password, text)!!)
                     BackupCategory.MEMORY ->
                         applier.applyMemory(BackupInspector.readText(contents, category, stageFile, password, text)!!)
+                    BackupCategory.KNOWLEDGE ->
+                        applier.applyKnowledge(BackupInspector.readText(contents, category, stageFile, password, text)!!)
                     BackupCategory.PET_FORM -> {
                         val out = File(stageFile.parentFile, "pet_forms_in.zip")
                         tempFiles += out

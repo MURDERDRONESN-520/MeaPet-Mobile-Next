@@ -144,7 +144,11 @@ class ChatService(
                 //    tail，绝不进 stable/系统提示——分层判据一行写死（local-knowledge-base.md）：
                 //    常驻的那族（记忆/人设）不许占检索名额，命中那族（知识卡）不许进常驻提示，
                 //    两边都注入就是重复注入。检索失败不拦发送：这一轮当没查到。
-                val knowledge = runCatching { knowledgeRetriever?.retrieve(content) }
+                //    设置闸在里层而不是外层短路：与记忆同形（memoryManager 为 null 才是不装），
+                //    关掉只是"这一轮不查"，库与埋点都不动。
+                val knowledge = runCatching {
+                    if (settingsManager.isKnowledgeEnabled()) knowledgeRetriever?.retrieve(content) else null
+                }
                     .onFailure { Log.w(TAG, "Knowledge retrieval failed, skipping injection", it) }
                     .getOrNull()
                 val knowledgeBlock = knowledge?.let { KnowledgeInjector.block(it, lang) }

@@ -461,6 +461,7 @@ class AppContainer(
         conversationStore = conversationStore,
         conversationManager = conversationManager,
         memory = memoryRepository,
+        knowledge = knowledgeRepository,
         wallpaper = wallpaperStore,
         avatar = avatarStore,
         stashDir = stashDir,

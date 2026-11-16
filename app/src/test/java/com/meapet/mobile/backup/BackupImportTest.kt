@@ -46,6 +46,7 @@ class BackupImportTest {
                 },
                 chatFile = File(dir, "meapet_conversation.json").apply { writeText(chatText) },
                 memoryFile = File(dir, "meapet_memories.json").apply { writeText("[]") },
+                knowledgeFile = File(dir, "meapet_knowledge.json").apply { writeText("[]") },
                 wallpaperFile = wallpaper,
                 avatarFile = avatar,
                 petFormsDir = petRoot,
@@ -71,6 +72,7 @@ class BackupImportTest {
         override suspend fun applySettings(json: String): BackupUndo? = touch(BackupCategory.SETTINGS, json)
         override suspend fun applyChat(text: String): BackupUndo? = touch(BackupCategory.CHAT, text)
         override suspend fun applyMemory(text: String): BackupUndo? = touch(BackupCategory.MEMORY, text)
+        override suspend fun applyKnowledge(text: String): BackupUndo? = touch(BackupCategory.KNOWLEDGE, text)
 
         var petBundleBytes: ByteArray? = null
 
@@ -116,6 +118,7 @@ class BackupImportTest {
         assertEquals("2026-10-20T040000Z", summary.createdAt)
         assertEquals(chatText, applier.received[BackupCategory.CHAT])
         assertEquals("[]", applier.received[BackupCategory.MEMORY])
+        assertEquals("[]", applier.received[BackupCategory.KNOWLEDGE])
         assertTrue(applier.received.getValue(BackupCategory.SETTINGS).contains("导入回来的模型"))
         assertFalse("api_key 不该绕道回来", applier.received.getValue(BackupCategory.SETTINGS).contains("sk-SECRET"))
         assertNotNull("形象 bundle 应落到 applier", applier.petBundleBytes)
@@ -161,9 +164,15 @@ class BackupImportTest {
         } catch (expected: BackupImportException) {
             // 批E：包装文案进资源（backup_import_rolled_back_fmt），断言钉资源 id
             assertTrue(expected.message!!.contains(R.string.backup_import_rolled_back_fmt.toString()))
-            // 回灌顺序 settings→memory→chat；CHAT 抛错前只有前两类落了地，撤销必须逆序各来一次
-            assertEquals(listOf(BackupCategory.SETTINGS, BackupCategory.MEMORY), applier.landed)
-            assertEquals(listOf(BackupCategory.MEMORY, BackupCategory.SETTINGS), applier.rolledBack)
+            // 回灌顺序 settings→memory→knowledge→chat；CHAT 抛错前只有前三类落了地，撤销必须逆序各来一次
+            assertEquals(
+                listOf(BackupCategory.SETTINGS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE),
+                applier.landed
+            )
+            assertEquals(
+                listOf(BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.SETTINGS),
+                applier.rolledBack
+            )
             assertFalse(applier.received.containsKey(BackupCategory.CHAT))
         }
     }

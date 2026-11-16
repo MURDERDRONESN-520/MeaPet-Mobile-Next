@@ -4,6 +4,8 @@ import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ConversationManager
 import com.meapet.mobile.chat.ConversationStore
+import com.meapet.mobile.knowledge.KnowledgeCard
+import com.meapet.mobile.knowledge.KnowledgeRepository
 import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemorySerialization
@@ -142,5 +144,52 @@ class StoreImportApisTest {
 
         // 换一个冷实例读盘：撤销真的落到磁盘，不只是内存
         assertEquals(listOf("m1"), MemoryRepository(dir).getAll().map { it.id })
+    }
+
+    /** 知识库与记忆同一套口径：解不动原地拒绝，替换交还原内容，撤销落到磁盘。 */
+    @Test
+    fun knowledge_replaceWith_returnsPrevious_andRestoreAllPutsItBack() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        repo.save(KnowledgeCard(id = "k1", content = "在用的一条", date = "2026-11-16"))
+
+        val incoming = kotlinx.serialization.json.Json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(KnowledgeCard.serializer()),
+            listOf(KnowledgeCard(id = "k2", content = "包里的一条", date = "2026-11-17"))
+        )
+        val previous = repo.replaceWith(incoming)
+
+        assertNotNull(previous)
+        assertEquals(listOf("k1"), previous!!.map { it.id })
+        assertEquals(listOf("k2"), repo.all().map { it.id })
+
+        repo.restoreAll(previous)
+        assertEquals(listOf("k1"), repo.all().map { it.id })
+    }
+
+    @Test
+    fun knowledge_unparsablePayload_leavesStoreUntouched() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        repo.save(KnowledgeCard(id = "k1", content = "在用的一条"))
+
+        assertNull(repo.replaceWith("""{"nope":1}"""))
+        assertNull(repo.replaceWith("""["不是知识条目"]"""))
+        assertEquals(listOf("k1"), repo.all().map { it.id })
+    }
+
+    @Test
+    fun knowledge_diskContentSurvivesReplaceThenRestore() = runTest {
+        val dir = tmp.newFolder()
+        val repo = KnowledgeRepository(dir)
+        repo.save(KnowledgeCard(id = "k1", content = "原始", date = "2026-11-16"))
+
+        val incoming = kotlinx.serialization.json.Json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(KnowledgeCard.serializer()),
+            listOf(KnowledgeCard(id = "k2", content = "外来", date = "2026-11-17"))
+        )
+        val previous = repo.replaceWith(incoming)!!
+        repo.restoreAll(previous)
+
+        // 换一个冷实例读盘：撤销真的落到磁盘，不只是内存
+        assertEquals(listOf("k1"), KnowledgeRepository(dir).all().map { it.id })
     }
 }

@@ -337,6 +337,7 @@ private fun importSummary(state: BackupUiState): String = state.stagedName
 private fun BackupCategory.labelRes(): Int = when (this) {
     BackupCategory.SETTINGS -> R.string.backup_cat_settings
     BackupCategory.MEMORY -> R.string.backup_cat_memory
+    BackupCategory.KNOWLEDGE -> R.string.backup_cat_knowledge
     BackupCategory.CHAT -> R.string.backup_cat_chat
     BackupCategory.WALLPAPER -> R.string.backup_cat_wallpaper
     BackupCategory.PET_FORM -> R.string.backup_cat_pet_form

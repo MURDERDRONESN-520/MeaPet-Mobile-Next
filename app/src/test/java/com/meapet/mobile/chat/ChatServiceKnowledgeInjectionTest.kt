@@ -39,6 +39,7 @@ class ChatServiceKnowledgeInjectionTest {
         whenever(it.getModel()).thenReturn("gpt-4o-mini")
         whenever(it.getTemperature()).thenReturn(0.8)
         whenever(it.getMaxTokens()).thenReturn(1024)
+        whenever(it.isKnowledgeEnabled()).thenReturn(true)
     }
 
     private fun retriever(dir: java.io.File) = KnowledgeRetriever(

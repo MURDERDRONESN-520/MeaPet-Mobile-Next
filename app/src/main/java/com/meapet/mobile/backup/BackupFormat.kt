@@ -36,6 +36,7 @@ object BackupFormat {
     val SUPPORTED_SCHEMA: Map<String, Int> = mapOf(
         "settings" to 1,
         "memory" to 1,
+        "knowledge" to 1,
         // 会话升到 2：裸数组变成带 `dataVersion` 的信封（见 ConversationFormat）。
         // 写侧只写 2；读侧 1 仍然收——但收的方式不是"兼容读分支"，而是把条目交给
         // ConversationFormat 的**单向升级链**，链自己会把它升到 2。
@@ -89,6 +90,15 @@ object BackupFormat {
 enum class BackupCategory(val entryName: String) {
     SETTINGS("settings"),
     MEMORY("memory"),
+
+    /**
+     * 知识库（RAG 条目）。出处 D29 的 `private` 语义（导出默认排除、列明、可显式勾选包含）
+     * 是**条目级**的：类别级一把抓分不出 private，而那里需要包外清单 + 逐条勾选 UI，
+     * 两样都还没落。当前导出走**原文透传**（与聊天/记忆同口径），`private` 字段暂不参与导出过滤——
+     * 本库现行唯一入库通道（日记，人裁 B）落库条目 `private` 恒为出厂默认 false，
+     * 所以透传不会把被标记的条目带出去；待 `private` 有写入路径时这一刀必须补，详见 working 文档待裁项。
+     */
+    KNOWLEDGE("knowledge"),
     CHAT("chat"),
     WALLPAPER("wallpaper"),
 

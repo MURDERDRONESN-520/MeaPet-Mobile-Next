@@ -251,6 +251,7 @@
     <string name="settings_data_export_desc">The checked items are written into one AES-256-encrypted zip and handed to a location you choose in the system panel; it never touches the network.</string>
     <string name="backup_cat_settings">Settings</string>
     <string name="backup_cat_memory">Memory</string>
+    <string name="backup_cat_knowledge">Knowledge</string>
     <string name="backup_cat_chat">Chats</string>
     <string name="backup_cat_wallpaper">Wallpaper</string>
     <string name="backup_cat_pet_form">Form</string>

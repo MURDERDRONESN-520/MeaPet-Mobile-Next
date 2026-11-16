@@ -17,6 +17,8 @@ data class BackupSources(
     val settingsPrefs: Preferences? = null,
     val chatFile: File? = null,
     val memoryFile: File? = null,
+    /** 知识库条目文件（`meapet_knowledge.json`）；库还是空的（没落过盘）时为 null。 */
+    val knowledgeFile: File? = null,
     val wallpaperFile: File? = null,
     /** 助手头像成品（图片档才有）；与壁纸同为"当前生效的那一份"。 */
     val avatarFile: File? = null,
@@ -65,6 +67,11 @@ object BackupCollector {
         if (BackupCategory.MEMORY in selected) {
             sources.memoryFile?.backupOrNull()?.let {
                 items += BackupItem.Text(BackupExporter.pathFor(BackupCategory.MEMORY), readForExport(it, sources))
+            }
+        }
+        if (BackupCategory.KNOWLEDGE in selected) {
+            sources.knowledgeFile?.backupOrNull()?.let {
+                items += BackupItem.Text(BackupExporter.pathFor(BackupCategory.KNOWLEDGE), readForExport(it, sources))
             }
         }
         if (BackupCategory.PET_FORM in selected) {
@@ -123,6 +130,7 @@ object BackupCollector {
         if (sources.settingsPrefs != null) available += BackupCategory.SETTINGS
         if (sources.chatFile?.backupOrNull() != null) available += BackupCategory.CHAT
         if (sources.memoryFile?.backupOrNull() != null) available += BackupCategory.MEMORY
+        if (sources.knowledgeFile?.backupOrNull() != null) available += BackupCategory.KNOWLEDGE
         if (sources.wallpaperFile?.backupOrNull() != null) available += BackupCategory.WALLPAPER
         if (sources.avatarFile?.backupOrNull() != null) available += BackupCategory.AVATAR
         if (sources.petFormsDir?.listFiles { f -> f.isDirectory && File(f, "meta.json").isFile }?.isNotEmpty() == true) {
