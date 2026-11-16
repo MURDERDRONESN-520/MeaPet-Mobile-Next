@@ -20,7 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * 设置类导出的**字段级白名单**（G4 封版，人工裁决 2026-10-20 02:45「开发者选项不计入导出」）。
  *
- * 现列 25 键（22 键封版 → 2026-11-04 摆位三件套 → 2026-11-06 头像）；
+ * 现列 26 键（22 键封版 → 2026-11-04 摆位三件套 → 2026-11-06 头像）；
  * 以下归属**永不入包**（清单=敏感边界的实际载体，改动须人再点名）：
  * - 敏感：`api_key`、两条取诗隐私确认态
  * - 设备绑定/运行态：`developer_mode_enabled`、`first_launch`、`exchange_count`（计数器）、`wallpaper_path`（壁纸类自行重定位）
@@ -83,7 +83,7 @@ object SettingsWhitelist {
 
     private val ALL: List<Preferences.Key<*>> = TYPED.map { it.first }
 
-    /** 防漂移哨兵：封版清单=25 键。键集变动必须同步改这个数（即再过一次 G4）。 */
+    /** 防漂移哨兵：封版清单=26 键。键集变动必须同步改这个数（即再过一次 G4）。 */
     const val KEY_COUNT = 26
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */

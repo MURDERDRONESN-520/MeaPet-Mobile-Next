@@ -50,6 +50,9 @@ class SettingsWhitelistTest {
         this[stringPreferencesKey("wallpaper_path")] = "/data/user/0/x/files/wallpaper/wallpaper_1.jpg"
         this[booleanPreferencesKey("developer_mode_enabled")] = true
         this[booleanPreferencesKey("click_poetry_privacy_acked")] = true
+        this[booleanPreferencesKey("click_poetry_search_privacy_acked")] = true
+        this[booleanPreferencesKey("knowledge_cloud_sweep_acked")] = true
+        this[booleanPreferencesKey("knowledge_gen_acked")] = true
         this[booleanPreferencesKey("first_launch")] = false
         this[intPreferencesKey("exchange_count")] = 7
         this[intPreferencesKey("click_poetry_probability")] = 55
@@ -70,7 +73,9 @@ class SettingsWhitelistTest {
         val text = SettingsWhitelist.encodeFrom(snapshot())
         for (forbidden in listOf(
             "api_key", "wallpaper_path", "developer_mode_enabled",
-            "click_poetry_privacy_acked", "first_launch", "exchange_count",
+            "click_poetry_privacy_acked", "click_poetry_search_privacy_acked",
+            "knowledge_cloud_sweep_acked", "knowledge_gen_acked",
+            "first_launch", "exchange_count",
             "click_poetry_probability", "click_poetry_search_probability",
         )) {
             assertFalse("排除键泄漏进包: $forbidden", text.contains(forbidden))

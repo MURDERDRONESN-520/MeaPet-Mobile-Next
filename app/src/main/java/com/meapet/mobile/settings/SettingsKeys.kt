@@ -40,7 +40,8 @@ object SettingsKeys {
      * 识屏读到的屏幕文本会作为素材发给用户所配 API，生成一篇日记正文。默认未确认；
      * **它是闸，不是知情**：未确认不发起生成请求（与 `KNOWLEDGE_CLOUD_SWEEP_ACKED`
      * 相反——那边回退默认可用、告知只记"看过"，这边是主动外发一大段素材花一次调用，
-     * 闸得住也该闸）。弹窗由触发侧（日切补记）在首次生成前接。
+     * 闸得住也该闸）。弹窗已接（DiaryGenAckDialog；日切补记在 MainActivity 里
+     * NeedsAck 时弹，确认后先落这格再重跑）。
      * **不入 G4 白名单**（封版 26 键不动）：同意不出端、不随备份包走，换机重新告知。
      */
     const val KNOWLEDGE_GEN_ACKED = "knowledge_gen_acked"

@@ -20,13 +20,18 @@ class BackupCollectorTest {
     private fun textFile(name: String, text: String): File =
         File(dir, name).apply { writeText(text) }
 
-    private fun sources(chat: String? = chatText, memory: String? = memoryText) = BackupSources(
+    private fun sources(
+        chat: String? = chatText,
+        memory: String? = memoryText,
+        knowledge: String? = null,
+    ) = BackupSources(
         settingsPrefs = mutablePreferencesOf().apply {
             this[stringPreferencesKey("model")] = "某模型"
             this[stringPreferencesKey("api_key")] = "sk-SECRET"
         },
         chatFile = chat?.let { textFile("meapet_conversation.json", it) },
         memoryFile = memory?.let { textFile("meapet_memories.json", it) },
+        knowledgeFile = knowledge?.let { textFile("meapet_knowledge.json", it) },
         wallpaperFile = File(dir, "wallpaper_1700000000.jpg").apply {
             writeBytes(ByteArray(7) { 3 })
         },
@@ -58,6 +63,24 @@ class BackupCollectorTest {
                 BackupCategory.values().toSet(),
                 BackupSources(settingsPrefs = null, wallpaperFile = null)
             ).isEmpty()
+        )
+    }
+
+    @Test
+    fun knowledgeEntry_isPassthroughWhenPresent_absentWhenLibraryEmpty() {
+        // 日记天记录与手写卡同文件透传——包里就是磁盘上那份 JSON，不做任何重编码
+        val knowledgeText =
+            """[{"id":"k1","date":"2026-11-17","content":"今天去了海边","events":[{"id":"e1","text":"看海"}]}]"""
+        val byPath = BackupCollector
+            .collect(setOf(BackupCategory.KNOWLEDGE), sources(knowledge = knowledgeText))
+            .associateBy { it.zipPath }
+        assertEquals(knowledgeText, (byPath["files/knowledge"] as BackupItem.Text).content)
+
+        // 库空（从没落过盘）：类别不进包，也不进"本机可导"清单；有文件才报告可用
+        assertTrue(BackupCollector.collect(setOf(BackupCategory.KNOWLEDGE), sources()).isEmpty())
+        assertFalse(BackupCategory.KNOWLEDGE in BackupCollector.availableCategories(sources()))
+        assertTrue(
+            BackupCategory.KNOWLEDGE in BackupCollector.availableCategories(sources(knowledge = knowledgeText))
         )
     }
 
