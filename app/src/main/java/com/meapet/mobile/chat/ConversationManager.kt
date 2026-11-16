@@ -458,6 +458,18 @@ class ConversationManager(
      */
     fun snapshotEnvelope(): ConversationEnvelope = synchronized(lock) { envelopeLocked() }
 
+    /**
+     * 同步落盘当前会话快照，直到写完才返回。
+     *
+     * [persistAsync] 是 conflate 合并写队列，进程被系统回收时排队中的最新快照
+     * 可能来不及落盘。在 `onStop` 等「即将进后台或被杀」的时机调用本方法补一次
+     * 确定性落盘。纯内存无 store 时为 no-op。
+     */
+    suspend fun flush() {
+        val envelope = synchronized(lock) { envelopeLocked() }
+        store?.persist(envelope)
+    }
+
     private fun envelopeLocked() = ConversationEnvelope(
         contextStart = contextStart,
         compactSummaryId = compactSummaryId,

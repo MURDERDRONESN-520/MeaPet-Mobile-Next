@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -50,7 +51,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Slider
@@ -106,12 +106,14 @@ import com.meapet.mobile.chat.MemoryDialogUi
 import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.settings.SettingsKeys
+import com.meapet.mobile.ui.component.AppSnackbarHost
 import com.meapet.mobile.ui.component.ChatBubble
 import com.meapet.mobile.ui.component.ChatInputBar
 import com.meapet.mobile.ui.component.ErrorBubble
 import com.meapet.mobile.ui.component.OverlayMenu
 import com.meapet.mobile.ui.component.PetAdjustLayer
 import com.meapet.mobile.ui.component.SlashPreviewPopup
+import com.meapet.mobile.ui.component.UndoSnackbarEffect
 import com.meapet.mobile.ui.screen.settings.SettingsScreen
 import com.meapet.mobile.viewmodel.ChatViewModel
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -361,6 +363,15 @@ private fun ChatPage(
     }
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // 破坏性操作是「立即执行 + 可撤销」：执行结果与撤销快照都在
+    // state.pendingUndo 里，本页只负责把撤销条显示出来。
+    UndoSnackbarEffect(
+        pending = state.pendingUndo,
+        hostState = snackbarHostState,
+        onUndo = { chatViewModel.undoPending() }
+    )
+
+    // 主页聊天气泡透明度：订阅设置流（默认 1.0 不透明），实时反映设置页的滑杆
     // /export：exportRequest 计数器自增时拉起 SAF「创建文档」，用户选完落点把 uri 送回 VM 写文件
     val context = LocalContext.current
 
@@ -479,9 +490,12 @@ private fun ChatPage(
     // 主窗口在屏幕上的原点：Popup 里的目标只拿得到屏幕坐标，减去它才能和遮罩同一坐标系
     var rootOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
 
+    // 整页躲开软键盘：输入栏、撤销条、消息列表都随键盘收窄（窗口不再替我们
+    // resize/pan，见 MainActivity 的 edge-to-edge 说明）
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .onGloballyPositioned { rootOrigin = it.localToScreen(androidx.compose.ui.geometry.Offset.Zero) }
     ) {
         val screenHeight = maxHeight
@@ -617,6 +631,7 @@ private fun ChatPage(
         if (!petAdjusting && effectiveTier != DisplayTier.TIER3) OverlayMenu(
             onToggleOverlay = onToggleOverlay,
             onClearConversation = {
+                // 立即清空，随后由撤销条给一次反悔机会（见 UndoSnackbarEffect）
                 chatViewModel.onEvent(ChatEvent.ClearConversation)
             },
             onShowMemories = {
@@ -760,21 +775,14 @@ private fun ChatPage(
             }
         }
 
-        // ── Layer 4: Snackbar ──
-        // 动作文案（如「查看」）跟随主题 primary，避免默认 inversePrimary 固定偏蓝
-        val snackbarActionColor = MaterialTheme.colorScheme.primary
-        SnackbarHost(
+        // ── Layer 4: Snackbar（提示 + 破坏性操作的二次确认） ──
+        // 动作文案跟随主题 primary，见 AppSnackbarHost
+        AppSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 100.dp)
-        ) { data ->
-            Snackbar(
-                snackbarData = data,
-                actionColor = snackbarActionColor,
-                actionContentColor = snackbarActionColor
-            )
-        }
+        )
 
         // ── Layer 5: 记忆查看对话框 ──
         state.memoryDialog?.let { dialog ->
@@ -782,7 +790,12 @@ private fun ChatPage(
                 dialog = dialog,
                 onDismiss = { chatViewModel.onEvent(ChatEvent.DismissMemories) },
                 onDeleteMemory = { id -> chatViewModel.onEvent(ChatEvent.DeleteMemory(id)) },
-                onClearAll = { chatViewModel.onEvent(ChatEvent.ClearMemory) },
+                onClearAll = {
+                    // 先关对话框再清空：撤销条在主窗口，Dialog 是独立窗口且带遮罩，
+                    // 不关掉它提示条会被压在后面看不见也点不到
+                    chatViewModel.onEvent(ChatEvent.DismissMemories)
+                    chatViewModel.onEvent(ChatEvent.ClearMemory)
+                },
                 onAddMemory = { content, type, importance ->
                     chatViewModel.onEvent(ChatEvent.AddMemory(content, type, importance))
                 },
@@ -1052,7 +1065,11 @@ private fun MessageList(
 }
 
 /**
- * 记忆查看对话框：统计 + 条目列表 + 单条删除 + 清除全部（带确认）。
+ * 记忆查看对话框：统计 + 条目列表 + 单条删除 + 清除全部。
+ *
+ * 「清除全部」只上报点击（[onClearAll]）：清空与撤销条都由页面负责，
+ * 本对话框不自己维护任何确认态——对话框是独立窗口，在这里做确认反而
+ * 会被自己的遮罩挡住提示条。
  */
 @Composable
 private fun MemoryDialog(
@@ -1063,7 +1080,6 @@ private fun MemoryDialog(
     onAddMemory: (String, MemoryType, Float) -> Unit,
     onUpdateMemory: (String, String, MemoryType, Float) -> Unit
 ) {
-    var confirmClearAll by remember { mutableStateOf(false) }
     // 编辑器目标（人裁 2026-11-08 第一步）：左上「新增」=adding；行内「修改」=editing 该条
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<MemoryItem?>(null) }
@@ -1212,17 +1228,11 @@ private fun MemoryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (confirmClearAll) {
-                        TextButton(onClick = { confirmClearAll = false; onClearAll() }) {
-                            Text(stringResource(R.string.memory_confirm_clear), color = MaterialTheme.colorScheme.error)
-                        }
-                    } else {
-                        TextButton(
-                            onClick = { confirmClearAll = true },
-                            enabled = dialog.memories.isNotEmpty()
-                        ) {
-                            Text(stringResource(R.string.memory_clear_all))
-                        }
+                    TextButton(
+                        onClick = onClearAll,
+                        enabled = dialog.memories.isNotEmpty()
+                    ) {
+                        Text(stringResource(R.string.memory_clear_all))
                     }
                     TextButton(onClick = onDismiss) {
                         Text(stringResource(R.string.memory_close))

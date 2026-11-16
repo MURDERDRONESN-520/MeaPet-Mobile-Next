@@ -189,13 +189,28 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             stopSelf()
             return
         }
-        createFloatingWindow()
-        initOverlayWindows()
+        createFloatingWindowWithPalette()
         // 注册截屏自窗排除钩子：OCR 图像通道现无条件取整屏帧，须由本服务（浮层的所有者）
         // 在 takeScreenshot 前摘掉/透明化自家浮层，见 [SelfCaptureShield]。
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
         observeAutoScreenTrigger()
         observeOverlayWinSize()
+    }
+
+    /**
+     * 先等设置快照预热完成再建窗。
+     *
+     * 悬浮窗配色（[OverlayPalette.resolve]）读的是设置内存快照：进程为悬浮窗而冷启动时
+     * 快照可能还没就绪，直接建窗会拿到默认主题的配色，而这些窗口长期存活、不会自愈。
+     * 预热是毫秒级的 IO，这里只挂起协程等待，不阻塞主线程。
+     */
+    private fun createFloatingWindowWithPalette() {
+        val settings = (application as? MeaPetApplication)?.container?.settingsManager
+        serviceScope.launch {
+            settings?.awaitLoaded()
+            createFloatingWindow()
+            initOverlayWindows()
+        }
     }
 
     // ── 周期自动档（片 7）──────────────────────────────

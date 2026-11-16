@@ -5,6 +5,8 @@ import com.meapet.mobile.R
 import com.meapet.mobile.client.HttpClientEngine
 import com.meapet.mobile.core.runCatchingLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.meapet.mobile.client.HttpMethod
 import com.meapet.mobile.client.HttpRequest
 import com.meapet.mobile.client.KtorHttpClientEngine
@@ -52,8 +54,11 @@ class UpdateChecker(
             if (response.statusCode !in 200..299) {
                 return UpdateCheckResult.Failed(text(R.string.update_check_http_failed_fmt, arrayOf(response.statusCode)))
             }
-            val parsed = runCatchingLog(TAG) { readReleases(response.bodyAsText(), releasesUrl) }
-                ?: return UpdateCheckResult.Failed(text(R.string.update_parse_failed, emptyArray()))
+            // JSON 解析（首次还含 JsonElement 等类初始化）挪到后台：check() 的调用方
+            // 常在 Dispatchers.Main 上（启动时静默检测），别让解析占用主线程。
+            val parsed = withContext(Dispatchers.Default) {
+                runCatchingLog(TAG) { readReleases(response.bodyAsText(), releasesUrl) }
+            } ?: return UpdateCheckResult.Failed(text(R.string.update_parse_failed, emptyArray()))
             if (parsed.isEmpty()) {
                 // 空清单与解不出来是两回事：Gitee 上仓库建好但还没发版时返回 200 + []（实测）。
                 // 报「解析失败」会让人以为地址填错了，而实际只是还没发版。

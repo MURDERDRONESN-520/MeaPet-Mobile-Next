@@ -6,7 +6,9 @@ import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.KeyUnavailableException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlin.jvm.Volatile
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -44,6 +46,8 @@ class ConversationStore(
     private val crypto: AtRestCrypto? = null,
     /** 周期线取哪个月。生产用当月；测试要能造出"跨月"的场景而不等一个月。 */
     private val nowMonth: () -> java.time.YearMonth = { java.time.YearMonth.now() },
+    /** 落盘 collector 的调度器。生产走 IO；测试注入 TestDispatcher 才能驱动「排队写 vs 同步写」的时序。 */
+    private val writeDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     companion object {
         private const val TAG = "ConversationStore"
@@ -137,22 +141,31 @@ class ConversationStore(
         null
     }
 
-    /** 待落盘快照流。replay=1 + DROP_OLDEST = 天然 conflate，只写最新。 */
-    private val pending = MutableSharedFlow<ConversationEnvelope>(
+    /** 待落盘信号流。replay=1 + DROP_OLDEST = 天然 conflate；写的内容永远取最新信封。 */
+    private val pending = MutableSharedFlow<Unit>(
         replay = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
+
+    /**
+     * 最近一次记录的信封（消息 + 游标 + 边界同帧）。
+     *
+     * writer 只写它——后一次 [persistAsync] 永远覆盖前一次，排队中的旧信号
+     * 撞上更新的同步落盘时，旧内容不会再倒灌回磁盘。
+     */
+    @Volatile
+    private var latestEnvelope: ConversationEnvelope? = null
 
     /**
      * 落盘 collector 协程。保留引用以便 [persistAsync] 检测其存活：
      * 传入 scope 一旦被取消，collector 结束，之后所有 emit 都无人消费——
      * 不检测的话数据静默丢失。
      */
-    private val persistJob = scope.launch(Dispatchers.IO) {
-        pending.collect { snapshot ->
-            // 走带锁的 persist，而不是直接调 persistLocked：
-            // collector 与同步 persist / load 是并发方，绕过锁就成了"读到写一半"
-            persist(snapshot)
+    private val persistJob = scope.launch(writeDispatcher) {
+        pending.collect {
+            // 信号只当「该写盘了」用，写的是 latestEnvelope 而不是信号携带的内容：
+            // collector 与同步 persist / load 是并发方，写路必须只有带锁的一条
+            writeLatest()
         }
     }
 
@@ -289,17 +302,32 @@ class ConversationStore(
      * 漏边界等于把已经压缩掉的原文重新发给模型。让写路只有一条，就没什么可漏的。
      */
     fun persistAsync(snapshot: ConversationEnvelope) {
+        record(snapshot)
         // scope 已取消时 collector 不在，emit 会静默丢弃——至少告警暴露问题
         if (!persistJob.isActive) {
             Log.w(TAG, "Persist collector inactive (scope cancelled?); dropping snapshot of ${snapshot.messages.size} messages")
             return
         }
-        pending.tryEmit(snapshot)
+        pending.tryEmit(Unit)
     }
 
-    /** 同步落盘一份快照（persistAsync 的底层实现；测试可直接调用）。 */
+    /** 只记录「最新信封」，不请求落盘。写路只有 [writeLatest] 一条。 */
+    fun record(snapshot: ConversationEnvelope) {
+        latestEnvelope = snapshot
+    }
+
+    /** 记录信封并同步落盘（测试可直接调用；业务侧确定性落盘见 [ConversationManager.flush]）。 */
     suspend fun persist(snapshot: ConversationEnvelope) {
-        mutex.withLock { persistLocked(snapshot) }
+        record(snapshot)
+        writeLatest()
+    }
+
+    /** 落盘最近一次记录的信封（在 [mutex] 内取，保证写的是最新状态）。 */
+    private suspend fun writeLatest() {
+        mutex.withLock {
+            val snapshot = latestEnvelope ?: return@withLock
+            persistLocked(snapshot)
+        }
     }
 
     // ── 内部 ──────────────────────────────────────────

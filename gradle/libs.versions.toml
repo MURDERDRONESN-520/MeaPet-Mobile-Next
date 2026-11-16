@@ -15,6 +15,7 @@ kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
 mockitoKotlin = "5.4.0"
 onnxruntime = "1.24.3"
+sherpaOnnx = "v2.0.1"
 markwon = "4.6.2"
 zip4j = "2.11.5"
 shizuku = "13.1.2"
@@ -54,8 +55,11 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 # Test-only mocking (JVM unit tests)
 mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
 
-# ONNX Runtime（本地 VITS TTS 推理）
+# ONNX Runtime（识屏 OCR / 视觉 VLM 的 Java 推理 API）
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
+
+# sherpa-onnx（本地 TTS 推理，AAR 内嵌 JNI + libonnxruntime.so）
+sherpa-onnx = { module = "com.github.k2-fsa.sherpa-onnx:sherpa-onnx", version.ref = "sherpaOnnx" }
 
 # zip4j（数据导出 AES-256 整包加解密，探针已证 AGP 构建+机内往返）
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }

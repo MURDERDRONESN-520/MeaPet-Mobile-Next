@@ -97,7 +97,7 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
     Spacer(Modifier.height(10.dp))
 
     Text(
-        "Say my name when a tree susurrates\nOnce and again telling a story lost in time",
+        "又是逢初度，霜轻叶落时。\n11·1 | 十月初六",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

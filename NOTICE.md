@@ -200,18 +200,13 @@ nothing to fix, so formula rendering stays as it is.
   **Source:** [modood/Administrative-divisions-of-China](https://github.com/modood/Administrative-divisions-of-China),
   file `dist/pcas-code.json` fetched 2026-11-08 (master), minified verbatim
   (no data changes). **License:** WTFPL, as stated in the upstream README.
-- **Pinyin dictionaries** — `app/src/main/assets/pinyin/zh_pinyin.txt`
-  (41,923 单字) and `zh_phrases.txt` (47,111 词组), used by the local TTS
-  front-end (`tts/g2p/PinyinDict.kt`).
-  Their stated sources, per that file's own documentation: the single-character
-  table follows the **kMandarin** reading (part of the Unicode **Unihan**
-  database, distributed under the Unicode License), and the phrase table is the
-  **pypinyin** dictionary (MIT).
-  *Unverified:* no upstream file or copy of the license was kept next to these
-  assets; before redistributing, pin the exact upstream revision and drop the
-  Unicode License / pypinyin MIT text into this directory.
-- **Character voice lines** — `app/src/main/assets/voice/{upper,lower_left,lower_right}/*.wav`
-  (26 files, 2.5 MB), played by `live2d/audio/VoicePlayer.kt` as the touch-zone
+- **Pinyin dictionaries** — retired with the old TTS front-end
+  (`tts/g2p/PinyinDict.kt` and `app/src/main/assets/pinyin/*` were removed when
+  the sherpa-onnx pipeline replaced it). The G2P data obligations now live in
+  the "TTS Model Assets & G2P Data" section below.
+- **Character voice lines** — `app/src/main/assets/voice/{upper,lower_left,lower_right}/*.ogg`
+  (Opus in Ogg container, converted from the original 26 .wav files, 2.5 MB → ~
+  a fraction thereof), played by `live2d/audio/VoicePlayer.kt` as the touch-zone
   voice lines. They arrived with commit `ba3e615` and **their provenance is not
   recorded anywhere in this repository**. Copyright almost certainly belongs to
   whoever produced the 梅尔/梅娅 character work (see the model section above).
@@ -223,23 +218,56 @@ nothing to fix, so formula rendering stays as it is.
 
 ---
 
-## Supertonic English TTS model (downloaded, NOT bundled in the APK)
+## sherpa-onnx / ONNX Runtime in the TTS pipeline
 
-- **Used by:** `app/src/main/java/com/meapet/mobile/tts/SupertonicEngine.kt` and
-  `SupertonicFrontend.kt`. Model files: `duration_predictor.onnx`, `text_encoder.onnx`,
-  `vector_estimator.onnx`, `vocoder.onnx`, `tts.json`, `unicode_indexer.json`,
-  `voice_styles/M1.json` (~263 MB total). They are fetched at runtime from the configured
-  model-download base URL or imported from a local zip; they never ship inside the APK.
-- **Source:** [Supertone/supertonic](https://huggingface.co/Supertone/supertonic)
-  (files pinned from the OSS archive `supertone-oss-archive/supertonic`).
-- **Copyright:** Copyright (c) 2025 Supertone Inc.
-- **License:** BigScience Open RAIL-M. **License text:** `LICENSES/OpenRAIL-M.txt` in this
-  repository.
-- **Downstream obligations (License Section 4 and Attachment A):** whoever copies, re-hosts
-  or re-packages these model files — including whoever fills `ttsModelBaseUrl` or builds the
-  zip import pack — must ship the license text together with the files and pass the
-  Attachment A use-based restrictions downstream, at the same scope at minimum. The license
-  is non-copyleft: it does not change the MIT terms of this repository's sources.
-- The earlier English speech path (Piper-style VITS weights with an espeak-ng GPL-3.0 text
-  frontend) was retired when Supertonic was adopted; that path never shipped the espeak-ng
-  library in the distributed APK, and no GPL component is distributed with this product.
+The on-device text-to-speech pipeline uses the **sherpa-onnx** Android AAR
+(`com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.1`, see
+`gradle/libs.versions.toml`). It is fetched from JitPack at build time and is
+**not distributed** in this repository.
+
+- **Project:** https://github.com/k2-fsa/sherpa-onnx
+- **License:** Apache License 2.0
+- **Notes:** the AAR bundles prebuilt native libraries, including **ONNX Runtime**
+  (MIT License, https://github.com/microsoft/onnxruntime). Unlike llz's line —
+  which has no screen-recognition stack and therefore dropped its own
+  `onnxruntime-android` dependency — this repository **still declares**
+  `onnxruntime-android` (1.24.3) because the OCR (PpOcr) and vision (SmolVlm)
+  engines need its Java inference API; the duplicate embedded
+  `libonnxruntime.so` copies are collapsed at packaging time
+  (`packaging.jniLibs.pickFirsts`).
+
+---
+
+## TTS Model Assets & G2P Data (NOT included)
+
+- **Mea VITS2 model weights** — `model.onnx` (~75 MB), together with
+  `lexicon.txt` / `tokens.txt` / `fsts/{phone,date,number}.fst`, is packaged as
+  `tts-model-v1.zip` (6 files, ~84 MB) and distributed as a separate GitHub
+  Release asset. It is **not** in this repository; copyright and licensing of the
+  model and voice data remain with the original author(s) — see the release notes.
+- **Build-time G2P data** (downloaded by `tools/tts/`, datasets themselves not
+  committed):
+  - **JMdict** (jmdict-simplified) — © EDRDG, CC BY-SA 4.0
+  - **open_jtalk 1.11 dictionary** — © 名古屋工業大学 / NAIST (see `COPYING` in the dictionary package)
+  - **CMUdict** (via the `cmudict` package) — BSD-2-Clause
+  - **pypinyin** word tables — MIT
+  - **`fsts/*.fst`** (rule FSTs for phone/date/number normalization) — Apache-2.0 (sherpa-onnx / icefall model directory)
+- **Vendored VITS front-end code** — `tools/tts/vendor/vits_text/` is a copy of MIT-licensed
+  VITS / vits-zh implementations; sources and sha256 are recorded in
+  `tools/tts/vendor/vits_text/SOURCE.md`.
+- **Derived assets shipped inside the APK** — `app/src/main/assets/tts/ja_reading_map.json`
+  (derived from JMdict + the open_jtalk dictionary) and
+  `app/src/main/assets/tts/en_words.bloom` (derived from the English entries of
+  `lexicon.txt`). Redistributing these derived files should respect the data
+  licenses listed above.
+- Full license breakdown: `tools/tts/README.md` §12.
+
+---
+
+## Retired: Supertonic English TTS model
+
+The Supertone/supertonic English pipeline (BigScience Open RAIL-M, ~263 MB,
+`SupertonicEngine.kt` / `SupertonicFrontend.kt`) was adopted on 2026-11 and
+**removed on 2026-11-17** when the sherpa-onnx pipeline (en/zh/ja) replaced it
+wholesale. Its `LICENSES/OpenRAIL-M.txt` snapshot is likewise no longer
+carried. No Supertonic component ships in any build produced after that date.

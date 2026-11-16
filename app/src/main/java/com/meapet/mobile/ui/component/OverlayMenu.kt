@@ -48,6 +48,9 @@ import com.meapet.mobile.tts.TtsManager
  * 主界面语音开关开启时，菜单按钮左侧显示喇叭快捷钮：
  * - TTS 播放中图标变为蓝色；
  * - 点击切换「本次会话」的语音（内存标志，重启恢复），静音时立即停止当前朗读。
+ *
+ * 「清除对话」的二次确认由上层的 Snackbar 负责（见 [com.meapet.mobile.ui.component.ConfirmSnackbarEffect]），
+ * 本组件只把点击意图透传出去，不自己弹窗。
  */
 @Composable
 fun OverlayMenu(
@@ -69,8 +72,8 @@ fun OverlayMenu(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showPopup by remember { mutableStateOf(false) }
-    var anchorHeight by remember { mutableStateOf(0) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var anchorHeight by remember { mutableStateOf(0) }
     val animProgress = remember { Animatable(0f) }
 
     LaunchedEffect(menuExpanded) {

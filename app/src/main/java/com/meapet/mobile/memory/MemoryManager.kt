@@ -129,6 +129,10 @@ class MemoryManager(
         val lang = language()
         val facts = repository.getPersonaFacts(maxCount = config.maxPersonaFacts)
         val recollections = repository.getRelevant(currentInput, maxCount = config.maxContextMemories)
+        // 查询与访问记账分离（读写分离）：命中后单独记一次 LRU 权重，整批只落盘一次
+        if (recollections.isNotEmpty()) {
+            repository.markAccessed(recollections.map { it.id })
+        }
 
         val stable = buildString {
             append(MemoryOpsProtocol.instructions(lang))
@@ -248,6 +252,20 @@ class MemoryManager(
         AiLanguage.ZH -> "【用户人设】（永久，可引用 id 更新/删除）"
         AiLanguage.EN -> "[User persona] (permanent; cite the id to update/delete)"
         AiLanguage.JA -> "【ユーザー人物像】（恒久。id を引用して更新/削除）"
+    }
+
+    /**
+     * 用快照恢复记忆（撤销「清除全部」用）。
+     *
+     * 只负责记忆条目；[clearAll] 顺带重置的对话轮数计数由调用方（ChatViewModel）
+     * 一并还原——那是设置项的职责，不在记忆模块里越界处理。
+     *
+     * @param snapshot [clearAll] 之前 [getAllMemories] 的结果
+     */
+    suspend fun restoreAll(snapshot: List<MemoryItem>) {
+        if (snapshot.isEmpty()) return
+        repository.saveAll(snapshot)
+        Log.i(TAG, "Restored ${snapshot.size} memories from undo snapshot")
     }
 
     /** 【相关回忆】段头（i18n L4-D，#176），同 [personaHeader] 的同源要求。 */

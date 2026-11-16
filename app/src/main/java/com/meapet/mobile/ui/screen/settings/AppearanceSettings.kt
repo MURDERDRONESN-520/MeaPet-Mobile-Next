@@ -265,6 +265,7 @@ internal fun BackgroundWallpaperSection(
             Text(stringResource(R.string.settings_wallpaper_pick))
         }
         OutlinedButton(
+            // 立即切纯色，撤销条由设置页统一显示
             onClick = { viewModel.clearWallpaper() },
             enabled = state.wallpaperPath.isNotBlank(),
             modifier = Modifier.weight(1f)

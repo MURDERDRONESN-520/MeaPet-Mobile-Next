@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +31,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -58,12 +60,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.R
+import com.meapet.mobile.ui.component.AppSnackbarHost
 import com.meapet.mobile.ui.component.LegalDocumentContent
+import com.meapet.mobile.ui.component.UndoSnackbarEffect
 import com.meapet.mobile.ui.component.PrivacyPolicyContent
 import com.meapet.mobile.ui.theme.findPreset
 import com.meapet.mobile.ui.theme.isDarkTheme
 import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.SettingsUiState
+import com.meapet.mobile.viewmodel.SettingsUndo
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
 /**
@@ -188,9 +193,26 @@ internal fun SettingsScreen(
             if (state.screenRecServiceEnabled) OnboardingTour.advanceIfAt(TourStep.SCREEN_SERVICE)
         }
     }
+    // 设置页的 Snackbar 宿主：供「可撤销操作」的撤销条使用。
+    // 提到 Scaffold 层，子页切换（AnimatedContent 重建）时撤销条不会丢。
+    val snackbarHostState = remember { SnackbarHostState() }
+
     // 本地编辑状态（进入设置时取一次已存值，失焦/离开设置时才写回）。
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。
     val local = rememberSettingsLocalState(state)
+
+    // ── 可撤销操作的撤销条 ──
+    // 快照与到期定时器都在 SettingsViewModel 里：转屏、切子页都不影响窗口，
+    // 本页只负责把 pendingUndo 画成带倒计时的 Snackbar。
+    UndoSnackbarEffect(
+        pending = state.pendingUndo,
+        hostState = snackbarHostState,
+        onUndo = { undo ->
+            settingsViewModel.undoPending()
+            // 文本框是本地编辑态、不跟随 DataStore 流，撤销后要手动同步回原值
+            if (undo is SettingsUndo.ResetPrompt) local.systemPrompt = undo.previousPrompt
+        }
+    )
 
     // 离开整个设置页时兜底保存（焦点还留在输入框内的场景）
     DisposableEffect(Unit) {
@@ -215,6 +237,10 @@ internal fun SettingsScreen(
     }
 
     Scaffold(
+        // 让整页躲开软键盘：内容区与 snackbar 槽位都会随之收窄，
+        // 撤销条因此落在键盘上方（见 AppSnackbarHost 的说明）
+        modifier = Modifier.imePadding(),
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(page.titleRes)) },
