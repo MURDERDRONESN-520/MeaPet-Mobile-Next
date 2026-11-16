@@ -1,0 +1,126 @@
+package com.meapet.mobile.chat
+
+import com.meapet.mobile.client.OpenAiCompatibleClient
+import com.meapet.mobile.client.RequestBody
+import com.meapet.mobile.client.test.FakeHttpClientEngine
+import com.meapet.mobile.knowledge.KnowledgeCard
+import com.meapet.mobile.knowledge.KnowledgeRepository
+import com.meapet.mobile.knowledge.KnowledgeRetriever
+import com.meapet.mobile.knowledge.LocalEmbeddingPath
+import com.meapet.mobile.settings.SettingsManager
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+
+/**
+ * 注入的端到端钉子：sendMessage 的 tail 里该出现知识块（命中时）、不该出现（空库时）。
+ *
+ * 库是临时的真仓库（非 mock），语义腿用不可用的桩——JVM 测试没有嵌入也没有 Key，
+ * 这正对着默认档最要紧的那条断言：字面/时间路在没有语义腿时仍然给得出召回与注入。
+ * `today` 钉死，让"上周三"的解析在测试里是确定的。
+ */
+class ChatServiceKnowledgeInjectionTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val today = LocalDate.of(2026, 11, 18)
+
+    private fun settings(): SettingsManager = mock<SettingsManager>().also {
+        whenever(it.getSystemPrompt(com.meapet.mobile.i18n.AiLanguage.ZH)).thenReturn("你是梅尔")
+        whenever(it.getModel()).thenReturn("gpt-4o-mini")
+        whenever(it.getTemperature()).thenReturn(0.8)
+        whenever(it.getMaxTokens()).thenReturn(1024)
+    }
+
+    private fun retriever(dir: java.io.File) = KnowledgeRetriever(
+        repository = KnowledgeRepository(dir),
+        semanticPaths = listOf(LocalEmbeddingPath()),
+        today = { today },
+    )
+
+    private fun service(cm: ConversationManager, engine: FakeHttpClientEngine, r: KnowledgeRetriever?) =
+        ChatService(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test",
+                    baseUrl = "https://api.example.com/v1",
+                    text = { res, _ -> "«R$res»" },
+                    engine = engine
+                )
+            },
+            conversationManager = cm,
+            memoryManager = null,
+            settingsManager = settings(),
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = { res, _ -> "«R$res»" },
+            knowledgeRetriever = r
+        )
+
+    private fun okResponse() = com.meapet.mobile.client.HttpResponse(
+        statusCode = 200,
+        body = """{"choices":[{"message":{"role":"assistant","content":"收到"}}]}""".encodeToByteArray(),
+        contentType = "application/json"
+    )
+
+    /** 窗口内唯一一条命中（2026-11-11 是被钉死的 today=11-18 的"上周三"）。 */
+    @Test
+    fun `命中时请求体里应注入知识块`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val r = retriever(tmp.newFolder())
+        r.repository.save(
+            KnowledgeCard(content = "主人带我去看了海", date = "2026-11-11", summary = "看海")
+        )
+
+        service(ConversationManager(), engine, r).sendMessage("上周三我们做了什么")
+
+        val body = (engine.requests.single().body as RequestBody.Json).content
+        assertTrue("请求体应含知识块表头: $body", body.contains("【知识库检索】"))
+        assertTrue("应点名时间短语: $body", body.contains("上周三"))
+        assertTrue("应注入正文: $body", body.contains("主人带我去看了海"))
+    }
+
+    /** 空库在 EMPTY_LIBRARY 短路：什么都不注，请求照常发出去。 */
+    @Test
+    fun `空库时不注入也不拦发送`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val r = retriever(tmp.newFolder())
+
+        val result = service(ConversationManager(), engine, r).sendMessage("随便聊聊")
+
+        assertTrue(result.isSuccess)
+        val body = (engine.requests.single().body as RequestBody.Json).content
+        assertFalse("空库不该注入知识块: $body", body.contains("【知识库检索】"))
+    }
+
+    /** 检索器缺席（接线前/关闭）时行为必须与"查无命中"一致，而不是发不出消息。 */
+    @Test
+    fun `检索器缺席时照常发送`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val result = service(ConversationManager(), engine, null).sendMessage("随便聊聊")
+        assertTrue(result.isSuccess)
+    }
+
+    /** 命中埋点：回复成功后 hitCount 应 +1（postProcessScope=Unconfined，落盘同步可见）。 */
+    @Test
+    fun `回复成功后应记命中埋点`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val r = retriever(tmp.newFolder())
+        r.repository.save(
+            KnowledgeCard(content = "主人带我去看了海", date = "2026-11-11", summary = "看海")
+        )
+
+        service(ConversationManager(), engine, r).sendMessage("上周三我们做了什么")
+
+        val saved = r.repository.retrievable().single { it.content == "主人带我去看了海" }
+        assertTrue("命中应 +1: hitCount=${saved.hitCount}", saved.hitCount >= 1)
+    }
+}

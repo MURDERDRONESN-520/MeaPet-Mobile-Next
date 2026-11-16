@@ -7,6 +7,7 @@ import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.config.AppConfig
 import com.meapet.mobile.i18n.AiLanguage
+import com.meapet.mobile.knowledge.KnowledgeRetriever
 import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryOpsProtocol
 import com.meapet.mobile.settings.SettingsManager
@@ -51,6 +52,7 @@ class ChatService(
     private val errorText: (res: Int, arg: Any?) -> String,
     /** 当前 AI 语种（i18n L4，#161）：人设变体与回复语言指令都按它取。每次发送现取，语言切了立即生效。 */
     private val language: () -> com.meapet.mobile.i18n.AiLanguage = { com.meapet.mobile.i18n.AiLanguage.ZH },
+    private val knowledgeRetriever: KnowledgeRetriever? = null,
     private val config: AppConfig = AppConfig.DEFAULT
 ) {
     companion object {
@@ -138,6 +140,15 @@ class ChatService(
                 // 2) 获取记忆上下文（拆成稳定段与每轮都变的尾部段，见 MemoryContext）
                 val memoryContext = memoryManager?.buildContext(content)
 
+                // 2b) 知识库检索（voice 2026-11-16 裁「每条用户消息都跑检索」）。命中的只进
+                //    tail，绝不进 stable/系统提示——分层判据一行写死（local-knowledge-base.md）：
+                //    常驻的那族（记忆/人设）不许占检索名额，命中那族（知识卡）不许进常驻提示，
+                //    两边都注入就是重复注入。检索失败不拦发送：这一轮当没查到。
+                val knowledge = runCatching { knowledgeRetriever?.retrieve(content) }
+                    .onFailure { Log.w(TAG, "Knowledge retrieval failed, skipping injection", it) }
+                    .getOrNull()
+                val knowledgeBlock = knowledge?.let { KnowledgeInjector.block(it, lang) }
+
                 // 3) 获取设置（人设键缺席 = 出厂跟随语言，i18n L4-B）
                 val systemPrompt = settingsManager.getSystemPrompt(language())
                 val model = settingsManager.getModel()
@@ -151,6 +162,7 @@ class ChatService(
                 val tailContext = listOfNotNull(
                     TimeContext.describe(lang = lang),
                     memoryContext?.tail?.takeIf { it.isNotBlank() },
+                    knowledgeBlock?.takeIf { it.isNotBlank() },
                     replyLanguageInstruction(lang)
                 ).joinToString("\n\n")
 
@@ -233,6 +245,20 @@ class ChatService(
                             throw e
                         } catch (e: Exception) {
                             Log.w(TAG, "Memory post-processing failed", e)
+                        }
+                    }
+                }
+
+                // 7b) 命中埋点也转后台：埋点写盘不该让回复在 UI 上多等一拍。
+                val hitIds = knowledge?.hits?.map { it.cardId }.orEmpty()
+                if (hitIds.isNotEmpty()) {
+                    postProcessScope.launch {
+                        try {
+                            knowledgeRetriever?.recordHits(hitIds)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Knowledge hit tracking failed", e)
                         }
                     }
                 }

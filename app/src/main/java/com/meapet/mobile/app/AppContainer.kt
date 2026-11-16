@@ -309,6 +309,7 @@ class AppContainer(
                 context.getString(res, *(arg?.let { arrayOf<Any?>(it) } ?: emptyArray()))
             },
             language = { aiLanguage },
+            knowledgeRetriever = knowledgeRetriever,
             config = config
         )
     }
