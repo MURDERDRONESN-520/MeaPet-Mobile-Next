@@ -265,6 +265,38 @@ class AppContainer(
         )
     }
 
+    /**
+     * 知识库条目存储器。形状照 [memoryRepository]：手写 JSON + 原子替换 + 同一档常驻加密，
+     * 同一开关同一密钥，导出导入面也接同一套。
+     */
+    val knowledgeRepository: com.meapet.mobile.knowledge.KnowledgeRepository by lazy {
+        com.meapet.mobile.knowledge.KnowledgeRepository(
+            dir = File(context.filesDir, "knowledge"),
+            crypto = atRestCrypto,
+        )
+    }
+
+    /**
+     * 知识库检索编排（时间路 + 字面路 + 语义路）。
+     *
+     * 语义路是"一个接口两个实现"：端侧嵌入是主路（未装 DLC 时 [com.meapet.mobile.knowledge.LocalEmbeddingPath]
+     * 整条缺席），云端逐条翻是回退。回退默认开（人裁「回退要真能用，挂着当装饰等于默认档没有语义」）；
+     * 首次告知的设置键在设置步骤接入——接入前库是空的（日记生产者还没落地），
+     * 检索器在 EMPTY_LIBRARY 就短路返回，一条都不外发。
+     */
+    val knowledgeRetriever: com.meapet.mobile.knowledge.KnowledgeRetriever by lazy {
+        com.meapet.mobile.knowledge.KnowledgeRetriever(
+            repository = knowledgeRepository,
+            semanticPaths = listOf(
+                com.meapet.mobile.knowledge.CloudSweepPath(
+                    clientProvider = { apiClient },
+                    modelProvider = { settingsManager.getModel() },
+                ),
+                com.meapet.mobile.knowledge.LocalEmbeddingPath(),
+            ),
+        )
+    }
+
     /** 聊天服务（核心业务逻辑）。 */
     val chatService: ChatService by lazy {
         ChatService(
