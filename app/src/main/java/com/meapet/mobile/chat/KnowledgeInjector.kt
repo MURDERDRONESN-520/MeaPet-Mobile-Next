@@ -9,7 +9,7 @@ import com.meapet.mobile.knowledge.RetrievalPolicy
  *
  * 五条出路全部**交回模型用角色口吻回答**，而不是客户端直出文案——人设是模型在演的，
  * 客户端抢答等于替角色说了句不像它的话。每条出路给模型的是"事实 + 怎么办"：
- * - INJECT：把命中的日记正文交回去，并点名"你问的是上周三"（时间短语随块一起给）；
+ * - INJECT：把命中的事件文本交回去，并点名"你问的是上周三"（时间短语随块一起给）；
  * - INJECT_WITH_REFERENCE_TAG：同上，但明说把握一般，让模型措辞带"大概"；
  * - CLARIFY_THEN_BACKFILL：分数不够。**不许让模型现编**（继承清单 #8「无依据就说不知道」），
  *   但也不该把整个回复变成一句"你具体指哪天"——它仍然是宠物在聊天；
@@ -20,8 +20,11 @@ import com.meapet.mobile.knowledge.RetrievalPolicy
  */
 object KnowledgeInjector {
 
-    /** 命中正文的注入截断（出处 §6.3 第 3 条「小模型对截断更敏感」：截尾不截头，开头是主语）。 */
-    private const val MAX_CARD_CHARS = 400
+    /**
+     * 注入截断。v3 起注入单位是事件、长度基准（⑨）也落在事件上，
+     * 这条不再承担排版职责，只是"包里/库里混进来超长内容"的保险丝。
+     */
+    private const val MAX_EVENT_CHARS = 400
 
     fun block(outcome: KnowledgeRetriever.Outcome, lang: AiLanguage): String? {
         if (outcome.hits.isNotEmpty()) {
@@ -40,8 +43,8 @@ object KnowledgeInjector {
             appendLine(header(lang))
             outcome.timePhrase?.let { appendLine(phraseLine(it, lang)) }
             outcome.hits.forEach { hit ->
-                val body = outcome.cards[hit.cardId]?.content?.let { truncate(it) } ?: ""
-                appendLine("- ${body.ifBlank { hit.cardId }}")
+                val body = outcome.units[hit.eventId]?.content?.let { truncate(it) } ?: ""
+                appendLine("- ${body.ifBlank { hit.eventId }}")
             }
             when {
                 reference -> appendLine(referenceNote(lang))
@@ -51,7 +54,7 @@ object KnowledgeInjector {
     }
 
     private fun truncate(text: String): String =
-        if (text.length <= MAX_CARD_CHARS) text else text.take(MAX_CARD_CHARS) + "…"
+        if (text.length <= MAX_EVENT_CHARS) text else text.take(MAX_EVENT_CHARS) + "…"
 
     private fun clarifyBlock(lang: AiLanguage): String = when (lang) {
         AiLanguage.ZH ->

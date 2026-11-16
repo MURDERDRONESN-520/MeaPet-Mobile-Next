@@ -6,11 +6,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * 检索编排的装机前验证：拿临时目录 + 假语义路把三层次序钉住。
+ * v3 起检索单位是**事件**：天记录在入口被薄投影成事件单元，下游只见单元。
  *
  * 这里刻意**不测云端**（`CloudSweepPath` 自己那层的网络行为要等配了 Key 的装机实测），
  * 但假路能证明一件更重要的事：语义腿不可用时，字面腿仍然给得出召回——
@@ -29,13 +32,13 @@ class KnowledgeRetrieverTest {
     ) : SemanticPath {
         var calls = 0
         override val available: Boolean get() = on
-        override suspend fun score(question: String, candidates: List<KnowledgeCard>) =
-            candidates.mapNotNull { card -> scores[card.id]?.let { s -> calls++; RetrievalPolicy.Hit(card.id, s, RetrievalPolicy.Via.SEMANTIC) } }
+        override suspend fun score(question: String, candidates: List<EventUnit>) =
+            candidates.mapNotNull { unit -> scores[unit.id]?.let { s -> calls++; RetrievalPolicy.Hit(unit.id, s, RetrievalPolicy.Via.SEMANTIC) } }
     }
 
     private class ExplodingSemantic : SemanticPath {
         override val available = false
-        override suspend fun score(question: String, candidates: List<KnowledgeCard>) =
+        override suspend fun score(question: String, candidates: List<EventUnit>) =
             throw AssertionError("available=false 的实现不该被调用")
     }
 
@@ -45,8 +48,22 @@ class KnowledgeRetrieverTest {
         return repo
     }
 
-    private fun card(id: String, date: String, content: String, tags: List<String> = emptyList()) =
-        KnowledgeCard(id = id, content = content, date = date, summary = content, tags = tags)
+    /**
+     * 一天一记录、事件扛检索面：事件 id 就用这里的 `id`（命中断言都对着它），
+     * 散文正文写什么都行——检索不读它。
+     */
+    private fun card(
+        id: String,
+        date: String,
+        text: String,
+        tags: List<String> = emptyList(),
+        events: List<KnowledgeEvent>? = null,
+    ) = KnowledgeCard(
+        id = "rec-$id",
+        date = date,
+        content = "（$id 的散文，检索不读）",
+        events = events ?: listOf(KnowledgeEvent(id = id, text = text, tags = tags)),
+    )
 
     @Test
     fun emptyLibraryShortCircuitsEverything() = runTest {
@@ -67,7 +84,7 @@ class KnowledgeRetrieverTest {
         val fake = FakeSemantic(mapOf("wed" to 0.9f))
         val out = KnowledgeRetriever(repo, listOf(fake)) { today }.retrieve("上周三我们做了什么")
         assertEquals(RetrievalPolicy.Route.INJECT, out.route)
-        assertEquals(listOf("wed"), out.hits.map { it.cardId })
+        assertEquals(listOf("wed"), out.hits.map { it.eventId })
         assertEquals("上周三", out.timePhrase)
         assertEquals(0, fake.calls)
     }
@@ -90,7 +107,7 @@ class KnowledgeRetrieverTest {
         )
         val out = KnowledgeRetriever(repo, listOf(ExplodingSemantic())) { today }
             .retrieve("海边那次是谁带我去的")
-        assertEquals(listOf("sea"), out.hits.map { it.cardId })
+        assertEquals(listOf("sea"), out.hits.map { it.eventId })
         assertEquals(RetrievalPolicy.Via.LEXICAL, out.hits.first().via)
     }
 
@@ -101,8 +118,8 @@ class KnowledgeRetrieverTest {
         val fake = FakeSemantic(mapOf("d12" to 0.95f, "d14" to 0.7f, "d9" to 0.6f, "d11" to 0.5f))
         val out = KnowledgeRetriever(repo, listOf(fake)) { today }.retrieve("上周哪天去了海边")
         assertNotNull(out.hits.firstOrNull())
-        assertEquals("d12", out.hits.first().cardId, "窗口内多于 top-k 条时要按融合分排")
-        assertEquals(3, out.hits.size, "top-k=3 在日记里等于最多注三天")
+        assertEquals("d12", out.hits.first().eventId, "窗口内多于 top-k 条时要按融合分排")
+        assertEquals(3, out.hits.size, "top-k=3＝最多注三个事件（v3 调取以事件为单位）")
     }
 
     /** 低把握不注入也不许升级——问话里不能带时间词，否则先被时间路判成"那几天没记"。 */
@@ -121,7 +138,7 @@ class KnowledgeRetrieverTest {
         val cloud = FakeSemantic(mapOf("a" to 0.88f))
         val out = KnowledgeRetriever(repo, listOf(LocalEmbeddingPath(), cloud)) { today }
             .retrieve("海边那次")
-        assertEquals(listOf("a"), out.hits.map { it.cardId })
+        assertEquals(listOf("a"), out.hits.map { it.eventId })
         assertEquals(1, cloud.calls)
         assertEquals(RetrievalPolicy.Via.SEMANTIC, out.hits.first().via)
     }
@@ -145,6 +162,33 @@ class KnowledgeRetrieverTest {
         val fallback = FakeSemantic(mapOf("a" to 0.9f))
         val out = KnowledgeRetriever(repo, listOf(LocalEmbeddingPath(), fallback)) { today }.retrieve("海边那次")
         assertEquals(1, fallback.calls)
-        assertEquals(listOf("a"), out.hits.map { it.cardId })
+        assertEquals(listOf("a"), out.hits.map { it.eventId })
+    }
+
+    /** v3 薄投影：一天两条事件是两个检索单元（date 跟天走）；记了天没事件的天投影不出单元。 */
+    @Test
+    fun dayRecordProjectsToPerEventUnitsWithDayDate() = runTest {
+        val repo = repoWith(
+            card(
+                "busy", "2026-11-11", "不管散文写什么",
+                events = listOf(
+                    KnowledgeEvent(id = "e-sea", text = "主人带我去看了海"),
+                    KnowledgeEvent(id = "e-park", text = "傍晚去了公园"),
+                ),
+            ),
+            card("bare", "2026-11-12", "只有散文没写事件"),
+        )
+        val out = KnowledgeRetriever(repo, listOf(ExplodingSemantic())) { today }
+            .retrieve("上周三我们做了什么")
+
+        assertEquals(RetrievalPolicy.Route.INJECT, out.route)
+        assertEquals(setOf("e-sea", "e-park"), out.units.keys)
+        assertEquals("2026-11-11", out.units["e-sea"]?.date, "事件单元的 date 是它所属的天")
+        assertEquals("主人带我去看了海", out.units["e-sea"]?.content)
+        assertFalse(
+            out.units.values.any { it.date == "2026-11-12" },
+            "没事件的天不能拿散文冒充事件",
+        )
+        assertTrue(out.timePhrase == "上周三")
     }
 }

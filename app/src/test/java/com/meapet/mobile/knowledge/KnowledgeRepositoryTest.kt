@@ -19,23 +19,38 @@ class KnowledgeRepositoryTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
+    /** v3 天记录：`date` 必填是主键；默认给一条与正文同文的事件，检索面不为空。 */
     private fun card(
         id: String,
-        date: String? = null,
+        date: String = "2026-11-17",
         content: String = "正文",
         status: CardStatus = CardStatus.ACTIVE,
-        tags: List<String> = emptyList(),
-    ) = KnowledgeCard(id = id, content = content, date = date, status = status, tags = tags)
+        events: List<KnowledgeEvent>? = null,
+    ) = KnowledgeCard(
+        id = id,
+        date = date,
+        content = content,
+        status = status,
+        events = events ?: listOf(KnowledgeEvent(id = "e-$id", text = content)),
+    )
 
     @Test
     fun persistThenReloadRoundTrip() = runTest {
         val dir = tmp.newFolder()
-        KnowledgeRepository(dir).save(card("a", "2026-11-17", content = "去了海边", tags = listOf("海边")))
+        KnowledgeRepository(dir).save(
+            card(
+                "a", "2026-11-17", content = "去了海边",
+                events = listOf(KnowledgeEvent(id = "e-a", text = "看了海", tags = listOf("海边"))),
+            )
+        )
 
         val reloaded = KnowledgeRepository(dir).retrievable()
         assertEquals(1, reloaded.size)
         assertEquals("去了海边", reloaded.first().content)
-        assertEquals(listOf("海边"), reloaded.first().tags)
+        // 事件列表是检索面真值，必须原样往返（id/文本/tags 一并验）
+        assertEquals(listOf("e-a"), reloaded.first().events.map { it.id })
+        assertEquals("看了海", reloaded.first().events.single().text)
+        assertEquals(listOf("海边"), reloaded.first().events.single().tags)
     }
 
     /** 补记必须幂等：同一天重跑是替换，不是攒第二篇。 */
@@ -74,16 +89,26 @@ class KnowledgeRepositoryTest {
         assertEquals(listOf("2026-11-11", "2026-11-15"), week.map { it.date })
     }
 
+    /** 命中埋点落**事件**上（v3 检索单位），且不许惊动天记录的 `updatedAt`。 */
     @Test
-    fun hitCountingPersists() = runTest {
+    fun hitCountingPersistsOnEvent() = runTest {
         val dir = tmp.newFolder()
         val repo = KnowledgeRepository(dir)
-        repo.save(card("a", "2026-11-17"))
-        repo.touchHit("a", nowMs = 1_000L)
-        repo.touchHit("a", nowMs = 2_000L)
+        repo.save(card("a", events = listOf(KnowledgeEvent(id = "e1", text = "正文"))))
+        repo.touchEventHit("e1", nowMs = 1_000L)
+        repo.touchEventHit("e1", nowMs = 2_000L)
+
         val reloaded = KnowledgeRepository(dir).findById("a")!!
-        assertEquals(2, reloaded.hitCount)
-        assertEquals(2_000L, reloaded.lastHitAt)
+        val event = reloaded.events.single { it.id == "e1" }
+        assertEquals(2, event.hitCount)
+        assertEquals(2_000L, event.lastHitAt)
+
+        val before = repo.findById("a")!!
+        repo.touchEventHit("e1", nowMs = 3_000L)
+        assertEquals(
+            before.updatedAt, repo.findById("a")!!.updatedAt,
+            "埋点是元数据，不该 bump 天记录 updatedAt",
+        )
     }
 
     /** 坏包必须原地拒绝：校验在换内存之前，否则一个坏导入就把在用的表打成空。 */

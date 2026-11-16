@@ -17,7 +17,7 @@ object RetrievalPolicy {
     const val DEFAULT_HIGH = 0.8f
     const val DEFAULT_MID = 0.6f
 
-    /** 出处 top-k=3（#9：上下文越长小模型越容易跑偏，对策不是无限扩 k）。日记场景下这等于"最多注三天"。 */
+    /** 出处 top-k=3（#9：上下文越长小模型越容易跑偏，对策不是无限扩 k）。v3 调取以事件为单位 ⇒ 等于"最多注三个事件"；「一天一篇」只是总结请求的颗粒度，不约束调取。 */
     const val TOP_K = 3
 
     enum class Band { HIGH, REFERENCE, NONE }
@@ -26,7 +26,8 @@ object RetrievalPolicy {
     enum class Via { TIME, LEXICAL, SEMANTIC }
 
     data class Hit(
-        val cardId: String,
+        /** 命中的**事件** id（检索单位是事件，v3）。 */
+        val eventId: String,
         val score: Float,
         val via: Via,
         /** 时间路命中时带上命中的短语，注入块里要写「因为你问的是上周三」。 */
@@ -48,8 +49,8 @@ object RetrievalPolicy {
     fun merge(timeHits: List<Hit>, semanticHits: List<Hit>, topK: Int = TOP_K): List<Hit> {
         val byId = LinkedHashMap<String, Hit>()
         (timeHits + semanticHits).forEach { hit ->
-            val existing = byId[hit.cardId]
-            if (existing == null || hit.score > existing.score) byId[hit.cardId] = hit
+            val existing = byId[hit.eventId]
+            if (existing == null || hit.score > existing.score) byId[hit.eventId] = hit
         }
         return byId.values.sortedWith(
             compareByDescending<Hit> { it.via == Via.TIME }.thenByDescending { it.score }
@@ -107,8 +108,8 @@ object RetrievalPolicy {
         semanticWeight: Float = 0.6f,
         topK: Int = TOP_K,
     ): List<Hit> {
-        val lexById = lexical.associateBy { it.cardId }
-        val semById = semantic.associateBy { it.cardId }
+        val lexById = lexical.associateBy { it.eventId }
+        val semById = semantic.associateBy { it.eventId }
         return (lexById.keys + semById.keys).mapNotNull { id ->
             val lex = lexById[id]?.score ?: 0f
             val sem = semById[id]?.score ?: 0f
@@ -123,14 +124,14 @@ object RetrievalPolicy {
     /**
      * 时间路命中。
      *
-     * @param scopedInWindow 窗口内已有的条目；条数 ≤ [TOP_K] 时**全取且记满分**——
-     *   人问"上周三做了什么"而那天只有一条，那条就是答案，不该让措辞重合度把它判低分。
-     *   窗口内条目多（"上周"7 条）时才需要字面/语义在窗口里再排一次，
-     *   所以这里返回 null 让调用方去融合。
+     * @param scopedInWindow 窗口内已有的**事件单元**；条数 ≤ [TOP_K] 时**全取且记满分**——
+     *   人问"上周三做了什么"而那天只记了一个事件，那个事件就是答案，
+     *   不该让措辞重合度把它判低分。窗口内事件多（"上周"7 天 n 事件）时才需要
+     *   字面/语义在窗口里再排一次，所以这里返回 null 让调用方去融合。
      */
     fun timeShortCircuit(
         window: TimePhraseResolver.Window?,
-        scopedInWindow: List<KnowledgeCard>,
+        scopedInWindow: List<EventUnit>,
         topK: Int = TOP_K,
     ): List<Hit>? {
         if (window == null || scopedInWindow.isEmpty() || scopedInWindow.size > topK) return null

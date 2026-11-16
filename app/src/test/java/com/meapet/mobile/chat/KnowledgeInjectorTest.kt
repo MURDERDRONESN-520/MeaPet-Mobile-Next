@@ -1,7 +1,7 @@
 package com.meapet.mobile.chat
 
 import com.meapet.mobile.i18n.AiLanguage
-import com.meapet.mobile.knowledge.KnowledgeCard
+import com.meapet.mobile.knowledge.EventUnit
 import com.meapet.mobile.knowledge.KnowledgeRetriever
 import com.meapet.mobile.knowledge.RetrievalPolicy
 import org.junit.Assert.assertEquals
@@ -19,16 +19,17 @@ import org.junit.Test
  */
 class KnowledgeInjectorTest {
 
-    private fun card(id: String, content: String) = KnowledgeCard(
-        id = id, content = content, date = "2026-11-11", summary = content,
+    /** 注入块读的是**事件单元**（v3）：正文从单元上拿，date 是事件所属的天。 */
+    private fun unit(id: String, content: String) = EventUnit(
+        id = id, date = "2026-11-11", content = content,
     )
 
     private fun outcome(
         route: RetrievalPolicy.Route,
         hits: List<RetrievalPolicy.Hit> = emptyList(),
         timePhrase: String? = null,
-        cards: Map<String, KnowledgeCard> = emptyMap(),
-    ) = KnowledgeRetriever.Outcome(hits, route, timePhrase, cards)
+        units: Map<String, EventUnit> = emptyMap(),
+    ) = KnowledgeRetriever.Outcome(hits, route, timePhrase, units)
 
     @Test
     fun `命中注入正文与时间短语`() {
@@ -36,7 +37,7 @@ class KnowledgeInjectorTest {
             hits = listOf(RetrievalPolicy.Hit("w1", 1f, RetrievalPolicy.Via.TIME)),
             route = RetrievalPolicy.Route.INJECT,
             timePhrase = "上周三",
-            cards = mapOf("w1" to card("w1", "主人带我去看了海")),
+            units = mapOf("w1" to unit("w1", "主人带我去看了海")),
         )
         val block = KnowledgeInjector.block(out, AiLanguage.ZH)!!
         assertTrue("应带表头: $block", block.contains("【知识库检索】"))
@@ -50,7 +51,7 @@ class KnowledgeInjectorTest {
         val out = outcome(
             hits = listOf(RetrievalPolicy.Hit("w1", 0.65f, RetrievalPolicy.Via.SEMANTIC)),
             route = RetrievalPolicy.Route.INJECT_WITH_REFERENCE_TAG,
-            cards = mapOf("w1" to card("w1", "看过海")),
+            units = mapOf("w1" to unit("w1", "看过海")),
         )
         val block = KnowledgeInjector.block(out, AiLanguage.ZH)!!
         assertTrue("参考档应带分寸指示: $block", block.contains("大概"))
@@ -82,7 +83,7 @@ class KnowledgeInjectorTest {
         val out = outcome(
             hits = listOf(RetrievalPolicy.Hit("w1", 1f, RetrievalPolicy.Via.TIME)),
             route = RetrievalPolicy.Route.INJECT,
-            cards = mapOf("w1" to card("w1", long)),
+            units = mapOf("w1" to unit("w1", long)),
         )
         val block = KnowledgeInjector.block(out, AiLanguage.ZH)!!
         assertTrue("开头必须保留: $block", block.contains("主人带我去看了海"))
@@ -97,7 +98,7 @@ class KnowledgeInjectorTest {
             val withHits = outcome(
                 hits = listOf(RetrievalPolicy.Hit("w1", 1f, RetrievalPolicy.Via.TIME)),
                 route = RetrievalPolicy.Route.INJECT,
-                cards = mapOf("w1" to card("w1", "海")),
+                units = mapOf("w1" to unit("w1", "海")),
             )
             assertTrue(KnowledgeInjector.block(withHits, lang)!!.isNotBlank())
             assertTrue(KnowledgeInjector.block(outcome(RetrievalPolicy.Route.CLARIFY_THEN_BACKFILL), lang)!!.isNotBlank())

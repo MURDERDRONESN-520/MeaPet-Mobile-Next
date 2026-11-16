@@ -169,7 +169,7 @@ class StoreImportApisTest {
     @Test
     fun knowledge_unparsablePayload_leavesStoreUntouched() = runTest {
         val repo = KnowledgeRepository(tmp.newFolder())
-        repo.save(KnowledgeCard(id = "k1", content = "在用的一条"))
+        repo.save(KnowledgeCard(id = "k1", date = "2026-11-16", content = "在用的一条"))
 
         assertNull(repo.replaceWith("""{"nope":1}"""))
         assertNull(repo.replaceWith("""["不是知识条目"]"""))

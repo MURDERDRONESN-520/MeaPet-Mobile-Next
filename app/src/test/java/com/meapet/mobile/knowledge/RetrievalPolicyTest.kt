@@ -30,7 +30,7 @@ class RetrievalPolicyTest {
             timeHits = listOf(hit("t1", 1f, RetrievalPolicy.Via.TIME)),
             semanticHits = listOf(hit("s1", 0.95f, RetrievalPolicy.Via.SEMANTIC), hit("t1", 0.4f, RetrievalPolicy.Via.SEMANTIC)),
         )
-        assertEquals(listOf("t1", "s1"), merged.map { it.cardId })
+        assertEquals(listOf("t1", "s1"), merged.map { it.eventId })
         assertEquals(RetrievalPolicy.Via.TIME, merged.first().via)
         assertEquals(1f, merged.first().score, "同 id 两路都命中时应保留高分那条")
     }
@@ -66,21 +66,21 @@ class RetrievalPolicyTest {
 
     /**
      * 时间窗内只有一条时**全取并记满分**：人问"上周三做了什么"，那天那条就是答案，
-     * 措辞重合度没资格把它判低分。窗口内多于一组时才让字面/语义去排。
+     * 措辞重合度没资格把它判低分。窗口内多于 top-k 条时才让字面/语义去排。
      */
     @Test
     fun narrowWindowShortCircuitsScoring() {
         val window = TimePhraseResolver.Window(
             from = LocalDate.of(2026, 11, 11), to = LocalDate.of(2026, 11, 11), label = "上周三"
         )
-        val one = listOf(KnowledgeCard(id = "in", content = "去了海边", date = "2026-11-11"))
+        val one = listOf(EventUnit(id = "in", date = "2026-11-11", content = "去了海边"))
         val hits = RetrievalPolicy.timeShortCircuit(window, one)
         assertNotNull(hits)
-        assertEquals(listOf("in"), hits.map { it.cardId })
+        assertEquals(listOf("in"), hits.map { it.eventId })
         assertEquals(1f, hits.first().score)
         assertEquals("上周三", hits.first().phrase)
 
-        val many = (1..5).map { KnowledgeCard(id = "d$it", content = "x", date = "2026-11-1$it") }
+        val many = (1..5).map { EventUnit(id = "d$it", date = "2026-11-1$it", content = "x") }
         assertNull(RetrievalPolicy.timeShortCircuit(window, many), "窗口内多于 top-k 条时要交回融合排序")
         assertNull(RetrievalPolicy.timeShortCircuit(null, one), "没有时间窗就没有短路")
         assertNull(RetrievalPolicy.timeShortCircuit(window, emptyList()))
@@ -96,13 +96,13 @@ class RetrievalPolicyTest {
         val lexical = listOf(hit("a", 0.5f, RetrievalPolicy.Via.LEXICAL))
         val semantic = listOf(hit("a", 0.9f, RetrievalPolicy.Via.SEMANTIC), hit("b", 0.3f, RetrievalPolicy.Via.SEMANTIC))
         val fused = RetrievalPolicy.fuse(lexical, semantic, lexicalWeight = 0.4f, semanticWeight = 0.6f)
-        assertEquals(listOf("a", "b"), fused.map { it.cardId })
+        assertEquals(listOf("a", "b"), fused.map { it.eventId })
         assertEquals(0.74f, fused[0].score, 1e-4f, "两腿都在场时按权重加权")
         assertEquals(RetrievalPolicy.Via.SEMANTIC, fused[0].via)
         assertEquals(0.3f, fused[1].score, 1e-4f, "只有语义腿给分时用它自己的分")
 
         val onlyLex = RetrievalPolicy.fuse(listOf(hit("c", 0.8f, RetrievalPolicy.Via.LEXICAL)), emptyList())
-        assertEquals(listOf("c"), onlyLex.map { it.cardId })
+        assertEquals(listOf("c"), onlyLex.map { it.eventId })
         assertEquals(0.8f, onlyLex.first().score, 1e-4f)
         assertEquals(RetrievalPolicy.Via.LEXICAL, onlyLex.first().via)
         assertEquals(RetrievalPolicy.Band.HIGH, RetrievalPolicy.band(onlyLex.first().score), "单腿满分要能进高分档")

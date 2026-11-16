@@ -4,6 +4,7 @@ import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.RequestBody
 import com.meapet.mobile.client.test.FakeHttpClientEngine
 import com.meapet.mobile.knowledge.KnowledgeCard
+import com.meapet.mobile.knowledge.KnowledgeEvent
 import com.meapet.mobile.knowledge.KnowledgeRepository
 import com.meapet.mobile.knowledge.KnowledgeRetriever
 import com.meapet.mobile.knowledge.LocalEmbeddingPath
@@ -78,7 +79,12 @@ class ChatServiceKnowledgeInjectionTest {
         val engine = FakeHttpClientEngine { okResponse() }
         val r = retriever(tmp.newFolder())
         r.repository.save(
-            KnowledgeCard(content = "主人带我去看了海", date = "2026-11-11", summary = "看海")
+            KnowledgeCard(
+                id = "rec-1", date = "2026-11-11",
+                content = "散文：那天去了海边，风很大。",
+                summary = "看海",
+                events = listOf(KnowledgeEvent(id = "e-sea", text = "主人带我去看了海")),
+            )
         )
 
         service(ConversationManager(), engine, r).sendMessage("上周三我们做了什么")
@@ -87,6 +93,7 @@ class ChatServiceKnowledgeInjectionTest {
         assertTrue("请求体应含知识块表头: $body", body.contains("【知识库检索】"))
         assertTrue("应点名时间短语: $body", body.contains("上周三"))
         assertTrue("应注入正文: $body", body.contains("主人带我去看了海"))
+        assertFalse("散文不该被注入，注入的是事件: $body", body.contains("散文："))
     }
 
     /** 空库在 EMPTY_LIBRARY 短路：什么都不注，请求照常发出去。 */
@@ -116,12 +123,19 @@ class ChatServiceKnowledgeInjectionTest {
         val engine = FakeHttpClientEngine { okResponse() }
         val r = retriever(tmp.newFolder())
         r.repository.save(
-            KnowledgeCard(content = "主人带我去看了海", date = "2026-11-11", summary = "看海")
+            KnowledgeCard(
+                id = "rec-1", date = "2026-11-11",
+                content = "散文：那天去了海边，风很大。",
+                summary = "看海",
+                events = listOf(KnowledgeEvent(id = "e-sea", text = "主人带我去看了海")),
+            )
         )
 
         service(ConversationManager(), engine, r).sendMessage("上周三我们做了什么")
 
-        val saved = r.repository.retrievable().single { it.content == "主人带我去看了海" }
+        // v3：埋点落事件上，注入的也是事件文本（散文不出现在请求体里）
+        val saved = r.repository.retrievable().single { it.id == "rec-1" }
+            .events.single { it.id == "e-sea" }
         assertTrue("命中应 +1: hitCount=${saved.hitCount}", saved.hitCount >= 1)
     }
 }

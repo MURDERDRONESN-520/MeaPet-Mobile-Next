@@ -254,11 +254,12 @@ class ChatService(
                 }
 
                 // 7b) 命中埋点也转后台：埋点写盘不该让回复在 UI 上多等一拍。
-                val hitIds = knowledge?.hits?.map { it.cardId }.orEmpty()
-                if (hitIds.isNotEmpty()) {
+                //     埋点落事件上（检索单位是事件，v3），记的是事件 id。
+                val eventIds = knowledge?.hits?.map { it.eventId }.orEmpty()
+                if (eventIds.isNotEmpty()) {
                     postProcessScope.launch {
                         try {
-                            knowledgeRetriever?.recordHits(hitIds)
+                            knowledgeRetriever?.recordEventHits(eventIds)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {

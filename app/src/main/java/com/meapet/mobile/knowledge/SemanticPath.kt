@@ -22,8 +22,9 @@ interface SemanticPath {
      * 给候选打分。**分数必须归一化到 0..1**，否则 [RetrievalPolicy] 那对阈值没有意义。
      *
      * @param question 用户原话（多轮改写 #3 之后的那句，不在本层做改写）
+     * @param candidates 候选事件单元（天记录的检索面投影，见 [EventUnit]）
      */
-    suspend fun score(question: String, candidates: List<KnowledgeCard>): List<RetrievalPolicy.Hit>
+    suspend fun score(question: String, candidates: List<EventUnit>): List<RetrievalPolicy.Hit>
 }
 
 /**
@@ -37,8 +38,8 @@ interface SemanticPath {
  * （照 `CLICK_POETRY_SEARCH_PRIVACY_ACKED` 先例）——代价确实存在：每次检索一次外发、一份延迟。
  * 告知是知情，不是闸，别把两者混成一个开关。
  *
- * 发的是**一行摘要**（没摘要就取正文前 40 字），不是整篇：365 条正文全塞进去
- * 这次检索就变成一次长文阅读。结构化输出契约（#1）：锁 schema、校验失败重试 2 次；
+ * 发的是**事件文本前 40 字**，不是整篇：候选一多全塞进去这次检索就变成一次长文阅读。
+ * 结构化输出契约（#1）：锁 schema、校验失败重试 2 次；
  * 对契约有一处**写明理由的偏离**——出处那条是"失败转人工"，而检索失败不该弹窗找人，
  * 翻不出来就退化成无命中，由 [RetrievalPolicy.route] 走澄清。
  */
@@ -53,14 +54,14 @@ class CloudSweepPath(
 
     override suspend fun score(
         question: String,
-        candidates: List<KnowledgeCard>,
+        candidates: List<EventUnit>,
     ): List<RetrievalPolicy.Hit> {
         if (!available || candidates.isEmpty()) return emptyList()
         val client = clientProvider() ?: return emptyList()
         val batch = candidates.take(maxCandidates)
-        val listing = batch.joinToString("\n") { card ->
-            "${card.id.take(ID_PREFIX_LEN)} | ${card.date ?: "-"} | " +
-                card.summary.ifBlank { card.content.take(SNIPPET_LEN) }
+        val listing = batch.joinToString("\n") { unit ->
+            "${unit.id.take(ID_PREFIX_LEN)} | ${unit.date} | " +
+                unit.content.take(SNIPPET_LEN)
         }
 
         for (attempt in 1..MAX_ATTEMPTS) {
@@ -87,9 +88,9 @@ class CloudSweepPath(
             if (picks != null) return picks.mapNotNull { pick ->
                 // 模型会拿前缀省事，所以按前缀回查；**回查不到就丢掉**——
                 // 拿一个不存在的 id 注进上下文，比少注一条严重得多
-                val card = batch.firstOrNull { it.id.startsWith(pick.id) } ?: return@mapNotNull null
+                val unit = batch.firstOrNull { it.id.startsWith(pick.id) } ?: return@mapNotNull null
                 if (pick.score !in 0f..1f) return@mapNotNull null
-                RetrievalPolicy.Hit(card.id, pick.score, RetrievalPolicy.Via.SEMANTIC)
+                RetrievalPolicy.Hit(unit.id, pick.score, RetrievalPolicy.Via.SEMANTIC)
             }
             Log.w(TAG, "Cloud sweep output unusable (attempt $attempt/$MAX_ATTEMPTS)")
         }
@@ -141,8 +142,8 @@ class CloudSweepPath(
  * 落地时的形状已经定了，所以这里留的是接口而不是 TODO：
  * - 模型走 DLC 可选升级包（照 `DlcPackManager` 那套 manifest + 校验 + `.part` 原子改名），
  *   默认不装、不下载、不占常驻内存（裁定 1）；
- * - 向量存旁挂索引，**不进 `KnowledgeCard`**——默认档那张表里留一个永远为空的向量字段
- *   就是给没装的人扛死重；
+ * - 向量存旁挂索引，**不进天记录**——默认档那张表里留一个永远为空的向量字段
+ *   就是给没装的人扛死重；索引按**事件 id** 键存（检索单位是事件，不是天）；
  * - 写入与人工编辑后要重算向量（出处 §9.5 D5），这条由「日记需要人可改」直接带出来，是硬要求；
  * - sparse 腿（别名、专名、字符 n-gram）与 [LexicalPath] 是同一条，不重复实现。
  */
@@ -151,7 +152,7 @@ class LocalEmbeddingPath : SemanticPath {
 
     override suspend fun score(
         question: String,
-        candidates: List<KnowledgeCard>,
+        candidates: List<EventUnit>,
     ): List<RetrievalPolicy.Hit> = emptyList()
 }
 
@@ -166,27 +167,27 @@ class LocalEmbeddingPath : SemanticPath {
  */
 object LexicalPath {
 
-    /** 标签精确命中的分量；正文重合度只作弱信号。 */
+    /** 标签精确命中的分量；事件文本重合度只作弱信号。 */
     const val TAG_WEIGHT = 0.6f
     const val TEXT_WEIGHT = 0.4f
 
     /** 归一化后的字面分。两个都是 0 时返回 0，不给"谁都没命中"发一个安慰分。 */
-    fun score(question: String, card: KnowledgeCard): Float {
+    fun score(question: String, unit: EventUnit): Float {
         val q = normalize(question)
         if (q.isEmpty()) return 0f
 
-        val tagHit = card.tags.map { normalize(it) }
+        val tagHit = unit.tags.map { normalize(it) }
             .filter { it.isNotEmpty() }
             .maxOfOrNull { tag -> if (q.contains(tag)) 1f else overlap(q, tag) } ?: 0f
 
-        val text = normalize(card.summary.ifBlank { card.content })
+        val text = normalize(unit.content)
         val textHit = if (text.isEmpty()) 0f else overlap(q, text)
 
         return (tagHit * TAG_WEIGHT + textHit * TEXT_WEIGHT).coerceIn(0f, 1f)
     }
 
-    fun hits(question: String, candidates: List<KnowledgeCard>): List<RetrievalPolicy.Hit> =
-        candidates.map { card -> card to score(question, card) }
+    fun hits(question: String, candidates: List<EventUnit>): List<RetrievalPolicy.Hit> =
+        candidates.map { unit -> unit to score(question, unit) }
             .filter { it.second > 0f }
             .sortedByDescending { it.second }
             .map { RetrievalPolicy.Hit(it.first.id, it.second, RetrievalPolicy.Via.LEXICAL) }
