@@ -51,7 +51,8 @@ object AppLocales {
             return normalizeTag(locales[0].toLanguageTag())
         }
         // <33：经 MeaPetApplication 取 SettingsManager 快照（同 getThemeMode 口径；
-        // 快照未就绪时它自己会退化为一次读盘）。拿不到容器（异常环境）按跟随系统。
+        // 快照未就绪时落到「跟随系统」，属展示型读取，由后续重读自愈——同步 getter
+        // 已不再阻塞读盘，见 SettingsManager.currentPrefs）。拿不到容器（异常环境）按跟随系统。
         return try {
             val app = context.applicationContext as android.app.Application
             normalizeTag(MeaPetApplication.from(app).settingsManager.getAppLanguage())
