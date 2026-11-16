@@ -81,6 +81,7 @@ class SettingsManager(
     private val KEY_ENABLE_KNOWLEDGE = booleanPreferencesKey(SettingsKeys.ENABLE_KNOWLEDGE)
     private val KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED =
         booleanPreferencesKey(SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED)
+    private val KEY_KNOWLEDGE_GEN_ACKED = booleanPreferencesKey(SettingsKeys.KNOWLEDGE_GEN_ACKED)
     private val KEY_ENABLE_AUTO_SUMMARY = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_SUMMARY)
     private val KEY_SUMMARY_INTERVAL = intPreferencesKey(SettingsKeys.SUMMARY_INTERVAL)
     private val KEY_EXCHANGE_COUNT = intPreferencesKey(SettingsKeys.EXCHANGE_COUNT)
@@ -191,6 +192,11 @@ class SettingsManager(
     /** 知识库「云端寻找」回退的知情确认流（默认未确认；是知情不是闸）。 */
     val knowledgeCloudSweepAckedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED] ?: SettingsKeys.Defaults.KNOWLEDGE_CLOUD_SWEEP_ACKED
+    }
+
+    /** 日记生成的知情确认流（默认未确认；是闸——未确认不发起生成请求）。 */
+    val knowledgeGenAckedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_KNOWLEDGE_GEN_ACKED] ?: SettingsKeys.Defaults.KNOWLEDGE_GEN_ACKED
     }
 
     /** 自动摘要开关流。 */
@@ -530,6 +536,10 @@ class SettingsManager(
     /** 知识库「云端寻找」回退的知情确认（默认未确认；是知情不是闸，不参与放行判定）。 */
     fun isKnowledgeCloudSweepAcked(): Boolean =
         currentPrefs()[KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED] ?: SettingsKeys.Defaults.KNOWLEDGE_CLOUD_SWEEP_ACKED
+
+    /** 日记生成的知情确认（默认未确认；**是闸**——未确认时 DiaryGenerator 拒发请求）。 */
+    fun isKnowledgeGenAcked(): Boolean =
+        currentPrefs()[KEY_KNOWLEDGE_GEN_ACKED] ?: SettingsKeys.Defaults.KNOWLEDGE_GEN_ACKED
     fun isAutoSummaryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_AUTO_SUMMARY] ?: SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY
     fun getSummaryInterval(): Int = currentPrefs()[KEY_SUMMARY_INTERVAL] ?: SettingsKeys.Defaults.SUMMARY_INTERVAL
 
@@ -897,6 +907,11 @@ class SettingsManager(
     /** 记录知识库「云端寻找」回退的知情已确认（只写 true，幂等）。 */
     suspend fun setKnowledgeCloudSweepAcked() {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED] = true }
+    }
+
+    /** 记录日记生成的知情已确认（只写 true，幂等；确认后生成闸常开）。 */
+    suspend fun setKnowledgeGenAcked() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_KNOWLEDGE_GEN_ACKED] = true }
     }
 
     suspend fun setEnableAutoSummary(enabled: Boolean) {
