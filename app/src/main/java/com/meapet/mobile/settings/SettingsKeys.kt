@@ -146,6 +146,11 @@ object SettingsKeys {
      * 导出键数也就仍按人点名的 25 走。
      */
     const val AVATAR = "avatar"
+    /**
+     * 是否显示助手头像。只切显示，不碰 [AVATAR] 里存的那一档——关掉再开，配置原样回来。
+     * 设备本地显示偏好，不进备份包（`show_tap_zones` 先例）。
+     */
+    const val SHOW_AVATAR = "show_avatar"
     /** 导入时纹理单边上限；0 = 原画质（不降），见 PetFormStore.clampMaxEdge。默认 2048 是保守档。 */
     const val PET_TEXTURE_MAX_EDGE = "pet_texture_max_edge"
     /**
@@ -414,6 +419,7 @@ object SettingsKeys {
         const val OVERLAY_ART_H_DP = 0f
         const val OVERLAY_WIN_AUTO = true
         const val AVATAR = ""
+        const val SHOW_AVATAR = true
         const val PET_TEXTURE_MAX_EDGE = 2048
         const val UPDATE_CHECK_URL = ""
         const val PET_OFFSET_X = 0f

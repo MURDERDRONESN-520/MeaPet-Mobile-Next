@@ -71,7 +71,7 @@ import kotlin.math.roundToInt
  * 预览画 56dp 的圆（实际显示 28dp）——圆就是聊天列表那颗容器的形状，这里不另画遮罩。
  */
 @Composable
-internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel, darkTheme: Boolean) {
     val pickImage = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -83,6 +83,13 @@ internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel)
     val isImage = spec is AvatarSpec.Image
 
     SectionTitle(stringResource(R.string.settings_nav_avatar))
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_avatar_show),
+        checked = state.showAvatar,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateShowAvatar(it) }
+    )
+    Spacer(modifier = Modifier.height(8.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         AvatarPreview(spec = spec, size = 56.dp)
         Spacer(modifier = Modifier.size(16.dp))

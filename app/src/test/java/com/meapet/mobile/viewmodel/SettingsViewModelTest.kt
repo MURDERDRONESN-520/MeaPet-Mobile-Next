@@ -170,6 +170,7 @@ class SettingsViewModelTest {
         whenever(settingsManager.isTtsOverlayEnabled()).thenReturn(false)
         whenever(settingsManager.getTtsLengthScale()).thenReturn(1.0)
         whenever(settingsManager.getChatBubbleAlpha()).thenReturn(1.0)
+        whenever(settingsManager.isShowAvatar()).thenReturn(true)
         whenever(settingsManager.isAutoUpdateCheckEnabled()).thenReturn(true)
         whenever(settingsManager.isClickPoetryEnabled()).thenReturn(false)
         whenever(settingsManager.isClickPoetryPrivacyAcked()).thenReturn(false)

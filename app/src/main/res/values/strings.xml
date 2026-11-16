@@ -202,6 +202,7 @@
     <string name="settings_avatar_cd_preview">头像预览</string>
     <string name="settings_avatar_crop_title">裁成正方形</string>
     <string name="settings_avatar_crop_use">使用这张</string>
+    <string name="settings_avatar_show">显示头像</string>
     <string name="common_cancel">取消</string>
 
     <!-- PetFormSettings.kt -->

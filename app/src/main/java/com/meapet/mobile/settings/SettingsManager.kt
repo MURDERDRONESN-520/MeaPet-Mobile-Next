@@ -126,6 +126,7 @@ class SettingsManager(
     private val KEY_OVERLAY_ART_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_ART_H_DP)
     private val KEY_OVERLAY_WIN_AUTO = booleanPreferencesKey(SettingsKeys.OVERLAY_WIN_AUTO)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
+    private val KEY_SHOW_AVATAR = booleanPreferencesKey(SettingsKeys.SHOW_AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
     private val KEY_PET_OFFSET_X = floatPreferencesKey(SettingsKeys.PET_OFFSET_X)
     private val KEY_PET_OFFSET_Y = floatPreferencesKey(SettingsKeys.PET_OFFSET_Y)
@@ -272,6 +273,11 @@ class SettingsManager(
     /** 助手头像流（文本档是那 1 个字素或空串；图片档是 `image:<路径>`）。 */
     val avatarFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_AVATAR] ?: SettingsKeys.Defaults.AVATAR
+    }
+
+    /** 是否显示助手头像（只切显示，不碰 [avatarFlow] 里存的配置）。 */
+    val showAvatarFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_SHOW_AVATAR] ?: SettingsKeys.Defaults.SHOW_AVATAR
     }
 
     /** 主页聊天气泡透明度流（0.2~1.0，1.0 不透明）。 */
@@ -1072,6 +1078,13 @@ class SettingsManager(
 
     suspend fun setAvatar(value: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_AVATAR] = value }
+    }
+
+    /** 是否显示助手头像。设备本地显示偏好，不进备份包（`show_tap_zones` 先例）。 */
+    fun isShowAvatar(): Boolean = currentPrefs()[KEY_SHOW_AVATAR] ?: SettingsKeys.Defaults.SHOW_AVATAR
+
+    suspend fun setShowAvatar(value: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SHOW_AVATAR] = value }
     }
 
     suspend fun setPetForm(form: String) {

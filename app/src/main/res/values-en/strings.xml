@@ -201,6 +201,7 @@
     <string name="settings_avatar_cd_preview">Avatar preview</string>
     <string name="settings_avatar_crop_title">Crop to square</string>
     <string name="settings_avatar_crop_use">Use this one</string>
+    <string name="settings_avatar_show">Show avatar</string>
     <string name="common_cancel">Cancel</string>
 
     <!-- PetFormSettings.kt -->

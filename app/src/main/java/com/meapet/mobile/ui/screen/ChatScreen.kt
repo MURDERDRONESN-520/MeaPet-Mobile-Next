@@ -423,7 +423,11 @@ private fun ChatPage(
         (context.applicationContext as MeaPetApplication).container.settingsManager.avatarFlow
     }
     val avatarRaw by avatarFlow.collectAsState(initial = SettingsKeys.Defaults.AVATAR)
-    val avatar = com.meapet.mobile.avatar.AvatarSpec.decode(avatarRaw)
+    val showAvatarFlow = remember(context) {
+        (context.applicationContext as MeaPetApplication).container.settingsManager.showAvatarFlow
+    }
+    val showAvatar by showAvatarFlow.collectAsState(initial = SettingsKeys.Defaults.SHOW_AVATAR)
+    val avatar = if (showAvatar) com.meapet.mobile.avatar.AvatarSpec.decode(avatarRaw) else null
 
     // ── 三档状态（默认纯净档；跨配置变更/进程保存）──
     var tier by rememberSaveable { mutableStateOf(DisplayTier.TIER1) }
@@ -886,7 +890,7 @@ private fun MessageList(
     state: ChatUiState,
     listState: LazyListState,
     bubbleAlpha: Float,
-    avatar: com.meapet.mobile.avatar.AvatarSpec,
+    avatar: com.meapet.mobile.avatar.AvatarSpec?,
     onDismissError: () -> Unit,
     onRetry: () -> Unit,
     onRetryById: (String) -> Unit,

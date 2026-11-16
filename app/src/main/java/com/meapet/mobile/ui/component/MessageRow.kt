@@ -65,7 +65,7 @@ fun MessageRow(
     onRecall: () -> Unit,
     onEdit: (ChatMessage) -> Unit,
     onEnterSelecting: () -> Unit,
-    avatar: AvatarSpec = AvatarSpec.Default,
+    avatar: AvatarSpec? = AvatarSpec.Default,
     /**
      * 这条来自归档片。人已裁归档段**只支持修改与多选删除**，所以这里关掉其余入口：
      * 重生成/重试会把陈年句子重新发给模型，撤回会连带撤掉一条并不存在的"下一句"。

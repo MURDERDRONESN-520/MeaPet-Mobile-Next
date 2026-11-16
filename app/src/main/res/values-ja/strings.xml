@@ -201,6 +201,7 @@
     <string name="settings_avatar_cd_preview">アバタープレビュー</string>
     <string name="settings_avatar_crop_title">正方形に切り抜く</string>
     <string name="settings_avatar_crop_use">これを使う</string>
+    <string name="settings_avatar_show">アバターを表示</string>
     <string name="common_cancel">キャンセル</string>
 
     <!-- PetFormSettings.kt -->

@@ -340,7 +340,7 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.AVATAR -> {
-                        SettingsCard { AvatarSection(state, settingsViewModel) }
+                        SettingsCard { AvatarSection(state, settingsViewModel, darkTheme) }
                     }
 
                     SettingsPage.VOICE -> {

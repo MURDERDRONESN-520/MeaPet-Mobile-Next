@@ -76,7 +76,8 @@ private fun bubbleMaxWidth(): Dp =
  * @param onRetry 重试发送失败的那条提问
  * @param onLongPress 长按正文时上报**窗口坐标**（助手正文是 View，会把触摸吃掉，够不到消息行
  *   的长按检测，所以要一路递到这里；用户 2026-11-05 第 2 格）
- * @param avatar 助手头像（文本档 = 一个字素，图片档 = 裁好的方图）；两档由「外观 → 头像」定
+ * @param avatar 助手头像（文本档 = 一个字素，图片档 = 裁好的方图）；两档由「外观 → 头像」定。
+ *   null = 关闭头像开关，不画那颗圆也不占位（设置里的头像配置原样保留）
  */
 @Composable
 fun ChatBubble(
@@ -87,7 +88,7 @@ fun ChatBubble(
     /** 归档段只读式呈现：失败那句的"重试"会把一个月前的话重新发出去，那不该是个按钮。 */
     archived: Boolean = false,
     onLongPress: (Offset) -> Unit = { },
-    avatar: AvatarSpec = AvatarSpec.Default,
+    avatar: AvatarSpec? = AvatarSpec.Default,
 ) {
     when (message.role) {
         // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
@@ -265,7 +266,7 @@ private fun AssistantBubble(
     modifier: Modifier,
     alpha: Float,
     onLongPress: (Offset) -> Unit,
-    avatar: AvatarSpec,
+    avatar: AvatarSpec?,
 ) {
     Row(
         modifier = modifier
@@ -276,9 +277,10 @@ private fun AssistantBubble(
         // 于是尖角指向空白、头像飘在下面（用户 2026-11-05 第 9 格）
         verticalAlignment = Alignment.Top
     ) {
-        AssistantAvatar(avatar = avatar, alpha = alpha)
-
-        Spacer(modifier = Modifier.width(8.dp))
+        if (avatar != null) {
+            AssistantAvatar(avatar = avatar, alpha = alpha)
+            Spacer(modifier = Modifier.width(8.dp))
+        }
 
         Column {
             Box(

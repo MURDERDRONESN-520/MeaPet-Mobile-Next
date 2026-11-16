@@ -187,6 +187,8 @@ data class SettingsUiState(
     val screenRecServiceEnabled: Boolean = false,
     /** 助手头像整值（空=出厂 M / 一个字素 / `image:<路径>`），口径见 `SettingsKeys.AVATAR`。 */
     val avatar: String = SettingsKeys.Defaults.AVATAR,
+    /** 是否显示助手头像。只切显示，[avatar] 的配置关掉也原样保留。 */
+    val showAvatar: Boolean = SettingsKeys.Defaults.SHOW_AVATAR,
     /**
      * 正在裁剪的原图（一次性态，不进设置）。图片档导入流程：选图 → 这里挂原图 →
      * 裁剪界面出正方形取块 → 落地成成品后清空。放 UI 态而不是磁盘路径，
@@ -387,6 +389,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenRecBlacklist = settingsManager.getScreenRecognitionBlacklist(),
             screenRecBlacklistLabels = settingsManager.getScreenRecognitionBlacklistLabels(),
             avatar = settingsManager.getAvatar(),
+            showAvatar = settingsManager.isShowAvatar(),
             screenRecServiceEnabled = isScreenRecognitionServiceEnabled(),
             screenRecServiceBound = isScreenRecognitionServiceBound(),
             ppOcrModelState = ppOcrModelManager.state.value,
@@ -436,6 +439,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
         // 界面外观
         subscribe(settingsManager.avatarFlow) { s, v -> s.copy(avatar = v) }
+        subscribe(settingsManager.showAvatarFlow) { s, v -> s.copy(showAvatar = v) }
         subscribe(settingsManager.chatBubbleAlphaFlow) { s, v -> s.copy(chatBubbleAlpha = v) }
         subscribe(settingsManager.slashPreviewAlphaFlow) { s, v -> s.copy(slashPreviewAlpha = v) }
         subscribe(settingsManager.overlayWinSpecFlow) { s, v ->
@@ -862,6 +866,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun updateAvatarLetter(raw: String) {
         val kept = com.meapet.mobile.avatar.firstGrapheme(raw.trim())
         viewModelScope.launch { settingsManager.setAvatar(kept) }
+    }
+
+    /** 关闭头像开关：只切显示，不删任何头像数据——重开即回原配置。 */
+    fun updateShowAvatar(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setShowAvatar(enabled) }
     }
 
     /** 切到图片档前的取图：解码 + EXIF 转正，挂到 [SettingsUiState.avatarCropSource] 等裁剪。 */
