@@ -139,3 +139,12 @@ enum class CardOrigin { DAILY_AUTO, COLLECTED, REFINED, PASTED, SEED }
  */
 @Serializable
 enum class CardStatus { DRAFT, ACTIVE, DISCARDED }
+
+/**
+ * 归一化正文的判重指纹（[KnowledgeCard.contentHash] 的唯一算法）：trim + 压平空白后 SHA-256。
+ * 生成器与预制「今日无事」共用这一个定义——判重要撞得在一起，算法就不许有两份。
+ */
+internal fun knowledgeContentHash(content: String): String =
+    java.security.MessageDigest.getInstance("SHA-256")
+        .digest(content.trim().replace(Regex("\\s+"), " ").toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }

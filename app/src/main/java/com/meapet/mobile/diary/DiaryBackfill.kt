@@ -1,0 +1,106 @@
+package com.meapet.mobile.diary
+
+import com.meapet.mobile.knowledge.KnowledgeCard
+import com.meapet.mobile.knowledge.KnowledgeEvent
+import com.meapet.mobile.knowledge.knowledgeContentHash
+import java.time.LocalDate
+
+/** 补记一轮的结局。[NeedsAck] 与 [Failed] 都不打断已落盘的进度——下次打开从断点继续。 */
+sealed interface DiaryBackfillOutcome {
+    /** 没有缺日（含"今天已经补过"）——日常打开的常态，调用侧无事可做。 */
+    data object Idle : DiaryBackfillOutcome
+
+    /** 补完了：含生成日与预制「今日无事」日。 */
+    data class Done(val days: List<LocalDate>) : DiaryBackfillOutcome
+
+    /** 生成侧知情未确认：整个区间一个都没发（闸在生成器），UI 接弹窗，确认后重跑。 */
+    data object NeedsAck : DiaryBackfillOutcome
+
+    /** 某天生成失败（网络/契约）：断在那一天，已成功的天不回滚。 */
+    data class Failed(val day: LocalDate, val error: Throwable) : DiaryBackfillOutcome
+}
+
+/**
+ * 日切补记触发器（diary④）：当天首次打开应用时，把「上一次总结到现在」的日记补齐。
+ *
+ * 三条人裁（voice 2026-11-16）在这里兑现：
+ * - **补「从上一次总结到现在」，不是死盯昨天**（03:33:39）——锚点是库里最后一条天记录
+ *   的次日；天天打开时它恰好就是昨天（昨天＝N-1 可能没有交互，同样要有一条「无事」）。
+ * - **区间跨多天 ⇒ 拆成按日的多条：一篇有内容 + 其余预制的「今日无事」**（03:38:56）
+ *   ——空日不是跳过不写，是有一条写着「无事」的记录，且事件面也预制一条
+ *   （天记录没事件检索面就整个消失，见 [KnowledgeCard.toEventUnits]）。
+ * - **今天不记**：「逻辑上讲不可能早上记今天的日记，但是可以今天早上记昨天的日记」
+ *   ——区间的右端永远是昨天，今天的事等明天补。
+ *
+ * 不引 WorkManager（全仓零定时依赖，`START_NOT_STICKY` 悬浮窗服务）：
+ * 「当天首次打开」不需要额外记账——缺日区间为空时 [run] 自然是 [DiaryBackfillOutcome.Idle]，
+ * 补过就没有缺日；某天失败也不记账，下次打开那个区间还在，从断点接着补。
+ *
+ * 空库引导（实现默认，待人裁）：库里一条都没有时「上一次总结」不存在，
+ * 区间取最近 [maxBackfillDays] 天——不放任"从第一条聊天记录补起"，那是开应用一次
+ * 发上百个请求的口子。7 天补不回的历史就留在聊天记录里。
+ *
+ * @param today 今天（注入以便测试钉日期）；区间的右端是它的昨天。
+ */
+class DiaryBackfill(
+    private val collector: DiaryMaterialCollector,
+    private val generator: DiaryGenerator,
+    private val repository: com.meapet.mobile.knowledge.KnowledgeRepository,
+    private val today: () -> LocalDate = { LocalDate.now() },
+    private val maxBackfillDays: Int = MAX_BACKFILL_DAYS,
+) {
+
+    suspend fun run(): DiaryBackfillOutcome {
+        val yesterday = today().minusDays(1)
+        val lastRecorded = repository.all().maxOfOrNull { it.date }?.let { LocalDate.parse(it) }
+        val start = when {
+            // 锚点已到昨天（含更晚）：没有缺日，日常打开的常态
+            lastRecorded != null && lastRecorded >= yesterday -> return DiaryBackfillOutcome.Idle
+            lastRecorded != null -> lastRecorded.plusDays(1)
+            // 空库引导：没有锚点就只补最近 N 天（start..yesterday 共 maxBackfillDays 天）
+            else -> yesterday.minusDays((maxBackfillDays - 1).coerceAtLeast(0).toLong())
+        }
+        if (start > yesterday) return DiaryBackfillOutcome.Idle
+
+        val filled = mutableListOf<LocalDate>()
+        var day = start
+        while (day <= yesterday) {
+            val material = collector.collect(day)
+            val card = if (material.isEmpty) {
+                idleDayRecord(day)
+            } else {
+                when (val outcome = generator.generate(material)) {
+                    is DiaryGeneration.Generated -> outcome.card
+                    DiaryGeneration.NeedsAck -> return DiaryBackfillOutcome.NeedsAck
+                    is DiaryGeneration.Failed -> return DiaryBackfillOutcome.Failed(day, outcome.error)
+                }
+            }
+            repository.saveForDate(card)
+            filled.add(day)
+            day = day.plusDays(1)
+        }
+        return DiaryBackfillOutcome.Done(filled)
+    }
+
+    /**
+     * 预制「今日无事」：不花 API，三个字面（正文/摘要/事件）都来自同一条裁定
+     * （voice 03:38:56「有一条写着『无事』的记录」）。落库即 ACTIVE、来源桌宠自写，
+     * 与生成日同一档——它就是一条日记，只是内容是"无事"。
+     */
+    private fun idleDayRecord(day: LocalDate) = KnowledgeCard(
+        date = day.toString(),
+        content = IDLE_PROSE,
+        summary = IDLE_SUMMARY,
+        events = listOf(KnowledgeEvent(text = IDLE_EVENT)),
+        contentHash = knowledgeContentHash(IDLE_PROSE),
+    )
+
+    private companion object {
+        /** 空库引导的回补窗口（实现默认，待人裁）。 */
+        private const val MAX_BACKFILL_DAYS = 7
+
+        private const val IDLE_PROSE = "今日无事。"
+        private const val IDLE_SUMMARY = "今日无事"
+        private const val IDLE_EVENT = "无事"
+    }
+}

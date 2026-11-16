@@ -187,6 +187,12 @@
     <string name="settings_poetry_search_dialog_body">这一路会做两件事：\n· 每次点击从「检索关键词」表里随机抽一个词，作为检索请求发到第三方网页检索服务（不含你的其他文字与屏幕内容），请求地址：%1$s；\n· 检索回来的第三方网页正文片段（已繁→简归一、单条截断）会发给你配置的 API 地址，让对话模型总结成不超过 60 字的一句再进气泡与语音——这些文字是第三方内容，只影响气泡与语音里说什么；\n· 失败回退：连不上/超时/检索没有可用文本/模型总结失败时，这一发交还分区语音并给出报错提示，不会静默念检索原文或别的。</string>
     <string name="settings_dialog_tap_to_close">点击任意位置关闭</string>
 
+    <!-- 日记生成首次告知（diary④）：素材出端必须过目；拒绝是合法稳态，下次打开再问 -->
+    <string name="diary_ack_title">让桌宠写日记？</string>
+    <string name="diary_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
+    <string name="diary_ack_confirm">同意并生成</string>
+    <string name="diary_ack_dismiss">暂不</string>
+
     <!-- AvatarSettings.kt -->
     <string name="settings_avatar_text">文本</string>
     <string name="settings_avatar_image">图片</string>

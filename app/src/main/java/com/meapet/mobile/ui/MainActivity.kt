@@ -31,12 +31,14 @@ import androidx.lifecycle.lifecycleScope
 import com.meapet.mobile.core.isDarkTheme
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
+import com.meapet.mobile.diary.DiaryBackfillOutcome
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dRenderer
 import com.meapet.mobile.live2d.PetPlacement
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
+import com.meapet.mobile.ui.component.DiaryGenAckDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
 import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
@@ -222,6 +224,21 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // ── 日切补记（diary④）：当天首次打开，把「上一次总结到现在」的日记补齐 ──
+                // 与引导同款门控：等启动判定与更新弹窗收场再起，避免遮罩叠着遮罩。
+                // 跑批放 applicationScope：不随重组取消；Idle/Done/Failed 都静默——
+                // 失败不记账，下次打开缺日区间还在，从断点接着补。
+                var showDiaryAckDialog by remember { mutableStateOf(false) }
+                suspend fun runDiaryBackfillOnce() {
+                    if (container.diaryBackfill.run() is DiaryBackfillOutcome.NeedsAck) {
+                        showDiaryAckDialog = true
+                    }
+                }
+                LaunchedEffect(startupChecked, showUpdateOptInDialog) {
+                    if (!startupChecked || showUpdateOptInDialog) return@LaunchedEffect
+                    container.applicationScope.launch { runDiaryBackfillOnce() }
+                }
+
                 MeaPetTheme(themeMode = themeMode, dynamicColor = enableDynamicColor, colorPreset = colorPreset) {
                     if (showUpdateOptInDialog) {
                         AutoUpdateOptInDialog(
@@ -233,6 +250,20 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { settingsManager.setEnableAutoUpdateCheck(false) }
                                 showUpdateOptInDialog = false
                             }
+                        )
+                    }
+                    if (showDiaryAckDialog) {
+                        DiaryGenAckDialog(
+                            onConfirm = {
+                                showDiaryAckDialog = false
+                                // 同意 = 落闸后立刻重跑（同一协程串行写再读，避免闸未落就重问）；
+                                // 用户不该再等一次「下次打开」才见到第一篇日记
+                                container.applicationScope.launch {
+                                    settingsManager.setKnowledgeGenAcked()
+                                    runDiaryBackfillOnce()
+                                }
+                            },
+                            onDismiss = { showDiaryAckDialog = false }
                         )
                     }
                     ChatScreenContent(

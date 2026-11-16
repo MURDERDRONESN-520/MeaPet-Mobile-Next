@@ -7,10 +7,10 @@ import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.i18n.AiLanguage
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeEvent
+import com.meapet.mobile.knowledge.knowledgeContentHash
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.security.MessageDigest
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -188,7 +188,7 @@ class DiaryGenerator(
             content = prose,
             summary = summary.trim(),
             events = events,
-            contentHash = contentHash(prose),
+            contentHash = knowledgeContentHash(prose),
         )
     }
 
@@ -199,12 +199,6 @@ class DiaryGenerator(
         val t = runCatching { LocalTime.of(h.toInt(), min.toInt()) }.getOrNull() ?: return 0L
         return date.atTime(t).atZone(zone).toInstant().toEpochMilli()
     }
-
-    /** 归一化正文的 SHA-256（KnowledgeCard.contentHash：同一天重复生成同素材要撞在这里）。 */
-    private fun contentHash(content: String): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(content.trim().replace(Regex("\\s+"), " ").toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
 
     @Serializable
     private data class DraftDiary(

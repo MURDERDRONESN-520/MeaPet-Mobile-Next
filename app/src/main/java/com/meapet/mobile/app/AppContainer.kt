@@ -297,6 +297,43 @@ class AppContainer(
         )
     }
 
+    /**
+     * 日记素材采集器（diary④ 第一版两路：聊天历史 + 当天形成的记忆）。
+     * 识屏文本与交互流水的独立专路留给素材路⑤，接上后这里不用动。
+     */
+    val diaryMaterialCollector: com.meapet.mobile.diary.DiaryMaterialCollector by lazy {
+        com.meapet.mobile.diary.DiaryMaterialCollector(
+            conversationManager = conversationManager,
+            memoryRepository = memoryRepository,
+        )
+    }
+
+    /**
+     * 日记生成器：知情闸直读 [SettingsManager]（未确认不发请求，闸在生成器不在调用侧，
+     * 谁绕过装配都要撞上它）；模型暂复用聊天模型（⑮ 残角待人裁，换模型不动生成器）。
+     */
+    val diaryGenerator: com.meapet.mobile.diary.DiaryGenerator by lazy {
+        com.meapet.mobile.diary.DiaryGenerator(
+            clientProvider = { apiClient },
+            modelProvider = { settingsManager.getModel() },
+            acked = { settingsManager.isKnowledgeGenAcked() },
+            language = { aiLanguage },
+        )
+    }
+
+    /**
+     * 日切补记触发器：当天首次打开把「上一次总结到现在」补齐。
+     * [com.meapet.mobile.diary.DiaryBackfillOutcome.NeedsAck] 由调用侧（MainActivity）接弹窗，
+     * 确认落 [SettingsManager.setKnowledgeGenAcked] 后重跑。
+     */
+    val diaryBackfill: com.meapet.mobile.diary.DiaryBackfill by lazy {
+        com.meapet.mobile.diary.DiaryBackfill(
+            collector = diaryMaterialCollector,
+            generator = diaryGenerator,
+            repository = knowledgeRepository,
+        )
+    }
+
     /** 聊天服务（核心业务逻辑）。 */
     val chatService: ChatService by lazy {
         ChatService(

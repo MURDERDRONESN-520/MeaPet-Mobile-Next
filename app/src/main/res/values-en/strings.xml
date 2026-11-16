@@ -186,6 +186,12 @@
     <string name="settings_poetry_search_dialog_body">This line does two things:\n· On each tap it draws one word at random from the \"Search keywords\" list and sends it as a search request to a third-party web search service (without your other words or screen content); request URL: %1$s;\n· The returned third-party web text snippets (normalized traditional→simplified, each truncated) are sent to your configured API URL so the chat model condenses them into one line of at most 60 characters, which then goes into the bubble and the voice — this is third-party content and only affects what the bubble and voice say;\n· Failure fallback: when the connection fails / times out / yields no usable text / the model summary fails, that tap falls back to the zone voice with an error notice; it won\'t silently read the raw search text or anything else.</string>
     <string name="settings_dialog_tap_to_close">Tap anywhere to close</string>
 
+    <!-- Diary generation first-time notice (diary④): material leaves the device, must be seen first; declining is a valid steady state -->
+    <string name="diary_ack_title">Let your pet keep a diary?</string>
+    <string name="diary_ack_body">Each day you first open the app, your pet backfills diary entries for days not yet written. Writing one entry sends that day\'s material to the API you configured, possibly including: your chat history, memories formed that day, and screen text captured by screen recognition. Confirm to start; \"Not now\" skips this round, and you\'ll be asked again next time.</string>
+    <string name="diary_ack_confirm">Agree and generate</string>
+    <string name="diary_ack_dismiss">Not now</string>
+
     <!-- AvatarSettings.kt -->
     <string name="settings_avatar_text">Text</string>
     <string name="settings_avatar_image">Image</string>

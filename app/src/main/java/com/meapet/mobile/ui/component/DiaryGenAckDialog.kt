@@ -1,0 +1,86 @@
+package com.meapet.mobile.ui.component
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.meapet.mobile.R
+
+/**
+ * 日记生成的首次告知弹窗（diary④ 触发线）：素材会出端，必须过目才能发。
+ *
+ * 与 [AutoUpdateOptInDialog] 的差别：那边「必须做出明确选择」（点外部不关），
+ * 这边**拒绝是合法稳态**——「暂不」不改变任何设置，只是这一轮不生成，
+ * 下次打开补记还会再问。所以点遮罩、返回键都走 [onDismiss]，与「暂不」同义。
+ * 确认后由调用侧落 `SettingsManager.setKnowledgeGenAcked()` 并重跑补记；
+ * 闸本体在 [com.meapet.mobile.diary.DiaryGenerator]（未确认不发请求），弹窗只是它的 UI 面。
+ */
+@Composable
+fun DiaryGenAckDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+    ) {
+        Card(
+            modifier = Modifier
+                .padding(horizontal = 24.dp, vertical = 48.dp)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    text = stringResource(R.string.diary_ack_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+
+                Text(
+                    text = stringResource(R.string.diary_ack_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.diary_ack_dismiss))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = onConfirm) {
+                        Text(stringResource(R.string.diary_ack_confirm))
+                    }
+                }
+            }
+        }
+    }
+}
