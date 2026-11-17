@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 // 从 local.properties 读取独特性标识信息，与代码隔离。
@@ -232,6 +233,14 @@ dependencies {
 
     // zip4j：数据导出/导入整包 AES-256（父案 app-data-export 00:35 封形 A）
     implementation(libs.zip4j)
+
+    // Room + SQLCipher：存储迁移探针（sqlite-storage-migration 待测 1）。
+    // 探针期实现依赖只被 androidTest 的探针类用到；主源码存储仍是 JSON，
+    // 迁移落地后这两行 implementation 才会有生产调用方。
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.sqlcipher.android)
+    kspAndroidTest(libs.androidx.room.compiler)
 
     // 识屏 OCR/VLM：ONNX Runtime Java 推理 API（libonnxruntime.so 与 sherpa AAR 内嵌副本
     // 重复，packaging.jniLibs.pickFirsts 收编为一份——llz 侧无识屏栈所以能整根删，我们删不得）
