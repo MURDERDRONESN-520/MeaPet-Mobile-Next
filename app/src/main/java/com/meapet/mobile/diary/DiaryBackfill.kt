@@ -1,5 +1,6 @@
 package com.meapet.mobile.diary
 
+import android.util.Log
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeEvent
 import com.meapet.mobile.knowledge.knowledgeContentHash
@@ -56,14 +57,21 @@ class DiaryBackfill(
         val lastRecorded = repository.all().maxOfOrNull { it.date }?.let { LocalDate.parse(it) }
         val start = when {
             // 锚点已到昨天（含更晚）：没有缺日，日常打开的常态
-            lastRecorded != null && lastRecorded >= yesterday -> return DiaryBackfillOutcome.Idle
+            lastRecorded != null && lastRecorded >= yesterday -> {
+                Log.i(TAG, "idle: lastRecorded=$lastRecorded >= yesterday=$yesterday")
+                return DiaryBackfillOutcome.Idle
+            }
             lastRecorded != null -> lastRecorded.plusDays(1)
             // 空库 = 只此一次的初始化：从最早有素材的那天补起。
             // 素材最早是今天（首次安装当天就聊）→ 起点收在昨天，先立「无事」的锚；
             // 完全没有素材 → 也从昨天起一条，日切节奏从这条开始
             else -> collector.firstMaterialDay()?.coerceAtMost(yesterday) ?: yesterday
         }
-        if (start > yesterday) return DiaryBackfillOutcome.Idle
+        if (start > yesterday) {
+            Log.i(TAG, "idle: start=$start > yesterday=$yesterday")
+            return DiaryBackfillOutcome.Idle
+        }
+        Log.i(TAG, "window: lastRecorded=$lastRecorded, start=$start, yesterday=$yesterday")
 
         val filled = mutableListOf<LocalDate>()
         var day = start
@@ -74,14 +82,21 @@ class DiaryBackfill(
             } else {
                 when (val outcome = generator.generate(material)) {
                     is DiaryGeneration.Generated -> outcome.card
-                    DiaryGeneration.NeedsAck -> return DiaryBackfillOutcome.NeedsAck
-                    is DiaryGeneration.Failed -> return DiaryBackfillOutcome.Failed(day, outcome.error)
+                    DiaryGeneration.NeedsAck -> {
+                        Log.i(TAG, "needs ack at $day (filled so far: $filled)")
+                        return DiaryBackfillOutcome.NeedsAck
+                    }
+                    is DiaryGeneration.Failed -> {
+                        Log.w(TAG, "failed at $day", outcome.error)
+                        return DiaryBackfillOutcome.Failed(day, outcome.error)
+                    }
                 }
             }
             repository.saveForDate(card)
             filled.add(day)
             day = day.plusDays(1)
         }
+        Log.i(TAG, "done: $filled")
         return DiaryBackfillOutcome.Done(filled)
     }
 
@@ -99,6 +114,7 @@ class DiaryBackfill(
     )
 
     private companion object {
+        private const val TAG = "DiaryBackfill"
         private const val IDLE_PROSE = "今日无事。"
         private const val IDLE_SUMMARY = "今日无事"
         private const val IDLE_EVENT = "无事"
