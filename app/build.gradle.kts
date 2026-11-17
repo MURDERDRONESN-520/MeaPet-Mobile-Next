@@ -242,6 +242,11 @@ dependencies {
     implementation(libs.sqlcipher.android)
     kspAndroidTest(libs.androidx.room.compiler)
 
+    // 待测 3：Robolectric 下 Room DAO 单测可行性（JVM 测试路径选型）
+    testImplementation(libs.androidx.room.runtime)
+    kspTest(libs.androidx.room.compiler)
+    testImplementation(libs.robolectric)
+
     // 识屏 OCR/VLM：ONNX Runtime Java 推理 API（libonnxruntime.so 与 sherpa AAR 内嵌副本
     // 重复，packaging.jniLibs.pickFirsts 收编为一份——llz 侧无识屏栈所以能整根删，我们删不得）
     implementation(libs.onnxruntime.android)
