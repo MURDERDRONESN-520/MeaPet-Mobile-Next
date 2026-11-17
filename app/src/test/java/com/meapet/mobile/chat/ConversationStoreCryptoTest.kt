@@ -2,12 +2,14 @@ package com.meapet.mobile.chat
 
 import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.FakeDataKeyProvider
+import com.meapet.mobile.security.KeyUnavailableException
 import com.meapet.mobile.security.fakeCrypto
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,12 +53,12 @@ class ConversationStoreCryptoTest {
         val dir = tmp.newFolder()
         val provider = FakeDataKeyProvider()
         var on = true
-        ConversationStore(dir, backgroundScope, fakeCrypto(provider) { on })
+        JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { on })
             .persist(ConversationEnvelope(messages = listOf(msg("密文往返"))))
         assertTrue("开关开着必须落密文", CipherFileFormat.isEncryptedFile(convFile(dir)))
 
         on = false
-        val reloaded = ConversationStore(dir, backgroundScope, fakeCrypto(provider) { on }).load()
+        val reloaded = JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { on }).load()
         assertContents(listOf(msg("密文往返")), reloaded)
     }
 
@@ -64,11 +66,11 @@ class ConversationStoreCryptoTest {
     fun keyLostKeepsFileUntouched_noCorruptRename() = runTest {
         val dir = tmp.newFolder()
         val provider = FakeDataKeyProvider()
-        ConversationStore(dir, backgroundScope, fakeCrypto(provider) { true })
+        JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { true })
             .persist(ConversationEnvelope(messages = listOf(msg("唯一的数据"))))
         provider.exists = false
 
-        val loaded = ConversationStore(dir, backgroundScope, fakeCrypto(provider) { true }).load()
+        val loaded = JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { true }).load()
         assertTrue("密钥丢失只能返回空", loaded.isEmpty())
         assertTrue("密文必须在盘上原样留着", convFile(dir).exists())
         assertFalse("密钥档绝不可落 .corrupt 判死路", File(dir, "meapet_conversation.json.corrupt").exists())
@@ -78,10 +80,10 @@ class ConversationStoreCryptoTest {
     fun ciphertextWithoutWiring_isNotJudgedCorrupt() = runTest {
         val dir = tmp.newFolder()
         val provider = FakeDataKeyProvider()
-        ConversationStore(dir, backgroundScope, fakeCrypto(provider) { true })
+        JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { true })
             .persist(ConversationEnvelope(messages = listOf(msg("无接线也要留着"))))
 
-        val loaded = ConversationStore(dir, backgroundScope, null).load()
+        val loaded = JsonConversationStore(dir, backgroundScope, null).load()
         assertTrue(loaded.isEmpty())
         assertTrue("未接常驻解密的读侧不许毁密文", convFile(dir).exists())
         assertFalse(File(dir, "meapet_conversation.json.corrupt").exists())
@@ -94,7 +96,7 @@ class ConversationStoreCryptoTest {
         // 用文件格直接造一个"能解开、内容坏"的密文
         CipherFileFormat.encodeToFile("]]] 不是 JSON".encodeToByteArray(), provider, convFile(dir))
 
-        val loaded = ConversationStore(dir, backgroundScope, fakeCrypto(provider) { false }).load()
+        val loaded = JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { false }).load()
         assertTrue(loaded.isEmpty())
         assertTrue("解出明文但 JSON 坏=真损坏，照旧走 .corrupt", File(dir, "meapet_conversation.json.corrupt").exists())
         assertFalse(convFile(dir).exists())
@@ -103,8 +105,45 @@ class ConversationStoreCryptoTest {
     @Test
     fun plaintextEraBehavior_unchangedWhenCryptoNull() = runTest {
         val dir = tmp.newFolder()
-        ConversationStore(dir, backgroundScope, null).persist(ConversationEnvelope(messages = listOf(msg("明文如旧"))))
+        JsonConversationStore(dir, backgroundScope, null).persist(ConversationEnvelope(messages = listOf(msg("明文如旧"))))
         assertFalse(CipherFileFormat.isEncryptedFile(convFile(dir)))
-        assertContents(listOf(msg("明文如旧")), ConversationStore(dir, backgroundScope, null).load())
+        assertContents(listOf(msg("明文如旧")), JsonConversationStore(dir, backgroundScope, null).load())
+    }
+
+    /** 导出线对账（原 BackupCryptoReconcileTest 聊天侧的归属地）：包里必须拿明文，盘上仍是密文。 */
+    @Test
+    fun exportTextDecryptsCipherFile_packageStaysPlaintext() = runTest {
+        val dir = tmp.newFolder()
+        val provider = FakeDataKeyProvider()
+        val store = JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { true })
+        store.persist(ConversationEnvelope(messages = listOf(msg("密文导出"))))
+        assertTrue(CipherFileFormat.isEncryptedFile(convFile(dir)))
+
+        val text = requireNotNull(store.exportText()) { "有落盘就得出导出文本" }
+        assertFalse("包内不得带密文头", CipherFileFormat.isEncrypted(text.encodeToByteArray()))
+        assertContents(listOf(msg("密文导出")), requireNotNull(store.parseSnapshot(text)))
+    }
+
+    /** 解不开就不出包（人工裁决 2026-10-20）：密钥丢失与无接线都拒绝，文件原样留着。 */
+    @Test
+    fun exportText_withoutSeamOrLostKey_refusesAndKeepsFile() = runTest {
+        val dir = tmp.newFolder()
+        val provider = FakeDataKeyProvider()
+        JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { true })
+            .persist(ConversationEnvelope(messages = listOf(msg("解不开就不出包"))))
+        provider.exists = false
+
+        try {
+            JsonConversationStore(dir, backgroundScope, fakeCrypto(provider) { true }).exportText()
+            fail("密钥丢失竟然出了导出文本")
+        } catch (expected: KeyUnavailableException) {
+            assertTrue("导出拒绝不许动盘上密文", convFile(dir).exists())
+        }
+        try {
+            JsonConversationStore(dir, backgroundScope, null).exportText()
+            fail("无接线竟然出了导出文本")
+        } catch (expected: KeyUnavailableException) {
+            assertTrue(convFile(dir).exists())
+        }
     }
 }

@@ -80,6 +80,7 @@ shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref
 
 # Room + SQLCipher（存储迁移底座，sqlite-storage-migration；探针期仅供 androidTest 使用）
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipherAndroid" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }

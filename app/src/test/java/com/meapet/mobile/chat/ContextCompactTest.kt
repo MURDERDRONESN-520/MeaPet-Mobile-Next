@@ -121,7 +121,7 @@ class ContextCompactTest {
     @Test
     fun `压缩不删原文也不留副本文件`() = runTest {
         val dir = Files.createTempDirectory("compact").toFile()
-        val store = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        val store = JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
         val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = store)
         cm.addMessages(history(12))
 
@@ -136,7 +136,7 @@ class ContextCompactTest {
         val files = dir.list()!!
         assertTrue("不该再有 compact 副本文件: ${files.joinToString()}", files.none { it.contains("compact") })
 
-        val restored = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined)).load()
+        val restored = JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined)).load()
         assertEquals("重启后历史仍是 13 条", 13, restored.size)
     }
 

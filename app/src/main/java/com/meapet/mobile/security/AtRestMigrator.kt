@@ -38,6 +38,10 @@ class AtRestMigrator(
     private val crypto: AtRestCrypto,
     /** 拒绝理由的文案解析（i18n 批 E）：MigrationRejectedException 的 message 直显给用户。 */
     private val text: (res: Int, args: Array<out Any?>) -> String,
+    /** 会话库体（SQLite 底座后接上）；null = 本机没有库，作废通道跳过它。 */
+    private val chatDbFile: File? = null,
+    /** 会话库口令 blob：在 = 库是密态（形态跟盘走），作废时连带删。 */
+    private val chatDbKeyFile: File? = null,
 ) {
 
     companion object {
@@ -68,6 +72,29 @@ class AtRestMigrator(
             if (file.isFile && CipherFileFormat.isEncryptedFile(file)) {
                 if (file.delete()) discarded++ else throw MigrationRejectedException(text(R.string.migrator_delete_failed_fmt, arrayOf(file.name)))
             }
+        }
+        // 密态会话库随「旧数据作废」一起走：口令 blob 在 = 库是密的，库体与 wal/shm
+        // 侧车连带口令档整组删掉，计一条。已知边界（如实留档）：进程内 Room 连接若还
+        // 开着，删掉的是目录项、后续写入落到失联 inode——重置后本进程内新写的聊天可能
+        // 在重启后不见。这是作废授权语义自带的（重置本来就不承诺旧连接下的续写）。
+        val dbFile = chatDbFile
+        if (dbFile != null && chatDbKeyFile?.isFile == true) {
+            val sidecars = listOfNotNull(
+                dbFile,
+                File(dbFile.path + "-wal"),
+                File(dbFile.path + "-shm"),
+                chatDbKeyFile,
+            )
+            var removedAny = false
+            sidecars.forEach { target ->
+                if (target.isFile) {
+                    removedAny = true
+                    if (!target.delete()) {
+                        throw MigrationRejectedException(text(R.string.migrator_delete_failed_fmt, arrayOf(target.name)))
+                    }
+                }
+            }
+            if (removedAny) discarded++
         }
         if (ValueCipher.isEncoded(apiKeySettings.peekRawStored())) {
             apiKeySettings.rewriteStored { "" }

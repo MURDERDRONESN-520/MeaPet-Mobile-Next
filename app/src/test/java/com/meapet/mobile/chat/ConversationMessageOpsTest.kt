@@ -142,7 +142,7 @@ class ConversationMessageOpsTest {
     @Test
     fun `失败与注入标记能落盘再读回`() = runBlocking {
         val dir = Files.createTempDirectory("msgops").toFile()
-        val store = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        val store = JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
         val cm = manager(store)
 
         val failedMsg = ChatMessage(role = ChatRole.user, content = "没送达")
@@ -170,7 +170,7 @@ class ConversationMessageOpsTest {
             """[{"role":"user","content":"旧版留下的一句话","id":"x1","timestamp":$now}]"""
         )
 
-        val loaded = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined)).load()
+        val loaded = JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined)).load()
 
         assertEquals(1, loaded.size)
         assertFalse("缺字段应按未失败处理", loaded.single().failed)

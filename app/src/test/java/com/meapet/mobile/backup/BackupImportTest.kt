@@ -44,7 +44,7 @@ class BackupImportTest {
                     this[stringPreferencesKey("model")] = "导入回来的模型"
                     this[stringPreferencesKey("api_key")] = "sk-SECRET"
                 },
-                chatFile = File(dir, "meapet_conversation.json").apply { writeText(chatText) },
+                chatText = chatText,
                 memoryFile = File(dir, "meapet_memories.json").apply { writeText("[]") },
                 knowledgeFile = File(dir, "meapet_knowledge.json").apply { writeText("[]") },
                 wallpaperFile = wallpaper,

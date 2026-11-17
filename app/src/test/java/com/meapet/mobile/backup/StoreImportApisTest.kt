@@ -3,7 +3,7 @@ package com.meapet.mobile.backup
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ConversationManager
-import com.meapet.mobile.chat.ConversationStore
+import com.meapet.mobile.chat.JsonConversationStore
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeRepository
 import com.meapet.mobile.memory.MemoryItem
@@ -33,7 +33,7 @@ class StoreImportApisTest {
 
     @Test
     fun conversation_replacesInsteadOfPrepending() = runTest {
-        val store = ConversationStore(tmp.newFolder(), backgroundScope)
+        val store = JsonConversationStore(tmp.newFolder(), backgroundScope)
         val mgr = ConversationManager(store = store)
         mgr.addMessage(ChatMessage(ChatRole.assistant, "现存的一条"))
 
@@ -62,7 +62,7 @@ class StoreImportApisTest {
     @Test
     fun conversation_undoPathRestoresExactlyWhatWasThere() = runTest {
         val dir = tmp.newFolder()
-        val store = ConversationStore(dir, backgroundScope)
+        val store = JsonConversationStore(dir, backgroundScope)
         val mgr = ConversationManager(store = store)
         val original = listOf(
             ChatMessage(ChatRole.user, "原名一字"),
@@ -81,7 +81,7 @@ class StoreImportApisTest {
 
     @Test
     fun parseSnapshot_rejectsUnparsableWithoutTouchingAnything() = runTest {
-        val store = ConversationStore(tmp.newFolder(), backgroundScope)
+        val store = JsonConversationStore(tmp.newFolder(), backgroundScope)
         val mgr = ConversationManager(store = store)
         mgr.addMessage(ChatMessage(ChatRole.user, "别动我"))
 

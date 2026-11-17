@@ -121,6 +121,7 @@ class AppContainer(
 
     /** 总开关的迁移编排（设置页触发；标记文件放 cacheDir——丢了只少一条续传提示，文件自描述足以收敛）。 */
     val atRestMigrator: com.meapet.mobile.security.AtRestMigrator by lazy {
+        val chatDbFile = context.getDatabasePath(com.meapet.mobile.db.ChatDatabase.NAME)
         com.meapet.mobile.security.AtRestMigrator(
             dir = File(context.cacheDir, "security"),
             chatFile = File(context.filesDir, "meapet_conversation.json"),
@@ -128,6 +129,8 @@ class AppContainer(
             apiKeySettings = settingsManager,
             crypto = atRestCrypto,
             text = { res, args -> context.getString(res, *args) },
+            chatDbFile = chatDbFile,
+            chatDbKeyFile = File(requireNotNull(chatDbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KEY_BLOB_NAME),
         )
     }
 
@@ -214,9 +217,41 @@ class AppContainer(
             _apiClient ?: createClient().also { _apiClient = it }
         }
 
-    /** 会话历史持久化存储。 */
+    /**
+     * 会话历史持久化存储（SQLite/Room 形态；旧 JSON 由库侧首访自动迁移）。
+     *
+     * 开库形态跟盘走：口令 blob 在 = 库是密的，读侧不问开关（与文件形态的
+     * 「看文件自己」同一哲学）；开关只决定本轮首次开库要不要落密态。
+     * 密钥不在场 → [com.meapet.mobile.db.RefusingOpenHelperFactory]：开库即明确异常，
+     * 加载按空信封处置、写如实失败，盘上数据原样保留。
+     */
     val conversationStore: ConversationStore by lazy {
-        ConversationStore(context.filesDir, applicationScope, atRestCrypto)
+        val dbFile = context.getDatabasePath(com.meapet.mobile.db.ChatDatabase.NAME)
+        val keyBlobFile = File(requireNotNull(dbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KEY_BLOB_NAME)
+        val legacy = com.meapet.mobile.chat.JsonConversationStore(context.filesDir, applicationScope, atRestCrypto)
+        val wantCipher = keyBlobFile.isFile || atRestCrypto.enabled
+        val factory: androidx.sqlite.db.SupportSQLiteOpenHelper.Factory? = if (!wantCipher) {
+            null
+        } else {
+            runCatching {
+                System.loadLibrary("sqlcipher")
+                val passphrase = com.meapet.mobile.db.DbKeyManager(keyBlobFile, atRestDataKeyProvider)
+                    .getOrCreatePassphrase()
+                net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
+            }.getOrElse { e ->
+                Log.w(TAG, "Chat DB cipher open unavailable; using refusing factory", e)
+                com.meapet.mobile.db.RefusingOpenHelperFactory(
+                    "会话库密态开库不可用：${e.message ?: e.javaClass.simpleName}"
+                )
+            }
+        }
+        com.meapet.mobile.db.RoomConversationStore(
+            context = context,
+            scope = applicationScope,
+            openHelperFactory = factory,
+            legacy = legacy,
+            keyBlobFile = keyBlobFile,
+        )
     }
 
     /** 会话历史管理器。 */

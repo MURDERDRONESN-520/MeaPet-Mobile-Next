@@ -33,7 +33,7 @@ class ConversationUpgradeTest {
         val dir = tmp.newFolder()
         conversationFile(dir).writeText(legacyV1)
 
-        val loaded = ConversationStore(dir, backgroundScope).load()
+        val loaded = JsonConversationStore(dir, backgroundScope).load()
         assertEquals(2, loaded.size, "旧格式要读得出内容，不是升完就空")
         assertEquals("旧时代的第一句", loaded.first().content)
 
@@ -43,7 +43,7 @@ class ConversationUpgradeTest {
 
         // 第二次启动走正常读，不再重复留档
         val before = backup.lastModified()
-        ConversationStore(dir, backgroundScope).load()
+        JsonConversationStore(dir, backgroundScope).load()
         assertEquals(before, backup.lastModified(), "已是当前版本就不该再跑升级")
     }
 
@@ -53,7 +53,7 @@ class ConversationUpgradeTest {
         val future = """{"dataVersion":99,"messages":[{"role":"user","content":"来自未来"}]}"""
         conversationFile(dir).writeText(future)
 
-        val loaded = ConversationStore(dir, backgroundScope).load()
+        val loaded = JsonConversationStore(dir, backgroundScope).load()
 
         assertEquals(emptyList(), loaded, "读不懂新版本只能返回空，绝不能猜")
         assertEquals(future, conversationFile(dir).readText(), "拒载不许动文件——它不是坏文件")
@@ -64,7 +64,7 @@ class ConversationUpgradeTest {
     @Test
     fun envelopeRoundTripKeepsEveryField() = runTest {
         val dir = tmp.newFolder()
-        val store = ConversationStore(dir, backgroundScope)
+        val store = JsonConversationStore(dir, backgroundScope)
         val messages = listOf(
             ChatMessage(role = ChatRole.user, content = "带标记的注入", injected = true),
             ChatMessage(role = ChatRole.assistant, content = "前情摘要", summary = true),
@@ -73,7 +73,7 @@ class ConversationUpgradeTest {
         )
         store.persist(ConversationEnvelope(messages = messages))
 
-        assertEquals(messages, ConversationStore(dir, backgroundScope).load())
+        assertEquals(messages, JsonConversationStore(dir, backgroundScope).load())
     }
 
     @Test
@@ -81,7 +81,7 @@ class ConversationUpgradeTest {
         val dir = tmp.newFolder()
         conversationFile(dir).writeText("{这不是会话文件")
 
-        assertEquals(emptyList(), ConversationStore(dir, backgroundScope).load())
+        assertEquals(emptyList(), JsonConversationStore(dir, backgroundScope).load())
 
         assertTrue(File(dir, "meapet_conversation.json.corrupt").exists(), "真坏了才走 .corrupt")
         assertFalse(File(dir, "meapet_conversation.json.v1.bak").exists())
@@ -89,7 +89,7 @@ class ConversationUpgradeTest {
 
     @Test
     fun importAcceptsV1AndV2AndRejectsNewer() = runTest {
-        val store = ConversationStore(tmp.newFolder(), backgroundScope)
+        val store = JsonConversationStore(tmp.newFolder(), backgroundScope)
 
         assertEquals(2, store.parseSnapshot(legacyV1)?.size, "v1 包走同一条升级链导入")
         val v2 = ConversationFormat.write(ConversationEnvelope(messages = listOf(ChatMessage(role = ChatRole.user, content = "x"))))
@@ -117,9 +117,9 @@ class ConversationUpgradeTest {
 
         val envelope = writer.snapshotEnvelope()
         assertEquals(start, envelope.contextStart, "manager 交出的信封必须带游标")
-        ConversationStore(dir, backgroundScope).persist(envelope)
+        JsonConversationStore(dir, backgroundScope).persist(envelope)
 
-        val reader = ConversationStore(dir, backgroundScope).loadEnvelope()
+        val reader = JsonConversationStore(dir, backgroundScope).loadEnvelope()
         assertEquals(start, reader.contextStart, "游标必须原样回来")
         assertEquals(20, reader.messages.size)
 

@@ -158,10 +158,10 @@ class ConversationManager(
     val displayAnchorId: String? get() = synchronized(lock) { displayAfterId }
 
     /**
-     * 归档片月份，从新到旧。**片名即索引**——列目录加一个正则就是全部，
-     * 所以这里不需要任何"已翻过哪些片"的记账，翻页进度由调用方自己握着。
+     * 归档段的时间段（月份），从新到旧。翻页进度由调用方自己握着，
+     * 这里不记账——存储形态自会答「有哪些段」（片目录或库里的 period 列）。
      */
-    fun archivedMonths(): List<java.time.YearMonth> = store?.let { ConversationShards.archivedMonths(it.shardDir) } ?: emptyList()
+    fun archivedMonths(): List<java.time.YearMonth> = store?.archivedMonths() ?: emptyList()
 
     /** 这条消息在**当前历史列表**里吗。归档段不在——改写要走 store 的片内路径。 */
     fun ownsMessage(id: String): Boolean = synchronized(lock) { messages.any { it.id == id } }
@@ -178,10 +178,7 @@ class ConversationManager(
      * 还顺手把"翻完最后一片"和"这个月只有一条"这两件事分开处理掉了。
      */
     suspend fun loadArchivedPool(): List<ChatMessage> = withContext(Dispatchers.IO) {
-        val store = this@ConversationManager.store ?: return@withContext emptyList()
-        ConversationShards.archivedMonths(store.shardDir)
-            .sorted()
-            .flatMap { store.loadArchived(it)?.messages ?: emptyList() }
+        store?.loadArchivedPool() ?: emptyList()
     }
 
     /** 归档段的删除与改写（人已裁：归档行支持修改 + 多选删除）。 */

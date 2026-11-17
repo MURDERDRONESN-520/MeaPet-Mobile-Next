@@ -95,15 +95,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (existingMessages.isNotEmpty()) {
             _state.update { it.copy(messages = existingMessages) }
         }
-        val shardsAtStart = chatService.archivedMonths()
-        if (shardsAtStart.isNotEmpty()) {
-            _state.update { it.copy(hasMoreHistory = true) }
-        }
-
         // 等启动预热（磁盘加载会话历史/记忆）完成后刷新消息列表：
-        // ViewModel 往往先于异步加载完成而创建，此时 getHistory() 还是空的
+        // ViewModel 往往先于异步加载完成而创建，此时 getHistory() 还是空的。
+        // 归档段有无的判断也在 join 之后：库形态下迁移发生首次加载里，
+        // 提前问 archivedMonths() 会拿到假空，把"往回翻"入口永远藏掉。
         viewModelScope.launch {
             container.warmUpJob.join()
+            if (chatService.archivedMonths().isNotEmpty()) {
+                _state.update { it.copy(hasMoreHistory = true) }
+            }
             val restored = chatService.getDisplayHistory()
             if (restored.isNotEmpty()) {
                 _state.update { current ->
@@ -441,22 +441,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(exportRequest = it.exportRequest + 1) }
     }
 
-    /** SAF 落点已选定：把会话原文（密文解回明文）写入用户选的位置。 */
+    /** SAF 落点已选定：把会话导出文本（存储现解的当前版本信封）写入用户选的位置。 */
     private fun exportConversation(uri: android.net.Uri) {
         viewModelScope.launch {
-            val file = container.conversationStore.backupFile()
-            if (file == null) {
-                _state.update { it.copy(notice = text(R.string.chat_export_nothing)) }
-                return@launch
-            }
             val text = try {
-                if (com.meapet.mobile.security.CipherFileFormat.isEncryptedFile(file)) {
-                    container.atRestCrypto.readPlain(file).decodeToString()
-                } else {
-                    file.readText()
-                }
+                container.conversationStore.exportText()
             } catch (e: com.meapet.mobile.security.KeyUnavailableException) {
                 _state.update { it.copy(notice = text(R.string.chat_export_key_unavailable_fmt, e.message)) }
+                return@launch
+            }
+            if (text == null) {
+                _state.update { it.copy(notice = text(R.string.chat_export_nothing)) }
                 return@launch
             }
             try {
@@ -465,7 +460,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         out.write(text.encodeToByteArray())
                     } ?: error("打开导出目标失败")
                 }
-                _state.update { it.copy(notice = text(R.string.chat_export_done_fmt, file.name)) }
+                _state.update {
+                    it.copy(notice = text(R.string.chat_export_done_fmt, com.meapet.mobile.chat.ConversationShards.ACTIVE_NAME))
+                }
             } catch (e: Exception) {
                 _state.update { it.copy(notice = text(R.string.chat_export_failed_fmt, e.message ?: e.javaClass.simpleName)) }
             }

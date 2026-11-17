@@ -1,0 +1,430 @@
+package com.meapet.mobile.db
+
+import android.content.Context
+import android.util.Log
+import androidx.room.Room
+import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import com.meapet.mobile.chat.ChatMessage
+import com.meapet.mobile.chat.ConversationEnvelope
+import com.meapet.mobile.chat.ConversationFormat
+import com.meapet.mobile.chat.ConversationShards
+import com.meapet.mobile.chat.ConversationStore
+import com.meapet.mobile.chat.ConversationTooNewException
+import com.meapet.mobile.chat.JsonConversationStore
+import com.meapet.mobile.chat.LegacyConversationRead
+import com.meapet.mobile.security.KeyUnavailableException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.YearMonth
+import kotlin.jvm.Volatile
+
+/**
+ * 会话历史持久化存储（SQLite/Room 形态：`meapet_chat.db` 三表 + 水位归档）。
+ *
+ * ## 归档即水位
+ * JSON 形态的「归档 = 搬进月片文件」在库形态里退化为一条线：`archivedThroughSeq`
+ * 之前的行就是归档段，之后是活跃段——行**不挪窝**，`loadEnvelope` 只发水位之后的，
+ * 翻阅/删除/改写只认水位之前的。「启动切割」就是推进一次水位。
+ *
+ * ## 写路是差分不是全量
+ * [applyDiffLocked] 每次从事务里**现读现算**（不养内存基线）：与库中活跃段比公共
+ * 前缀/后缀，中段删旧插新、尾部平移 seq。库本身即真值，内存怎么漂都写不错。
+ *
+ * ## 旧 JSON 的迁移
+ * 库空且盘上有旧文件时，首访触发一次整体迁移（单事务，见 [ensureMigratedLocked]）。
+ * 比应用新或密钥解不开 → 整趟放弃、原文件不动，下次启动再试。
+ *
+ * @param openHelperFactory null = 明文库；密态库传口令工厂或 [RefusingOpenHelperFactory]
+ * @param legacy 迁移读源（旧 JSON 形态的读取与解析都在它那里）
+ * @param keyBlobFile 口令 blob 档，仅用于「盘上是否密态」的判断；null = 明文库
+ */
+class RoomConversationStore(
+    context: Context,
+    scope: CoroutineScope,
+    private val openHelperFactory: SupportSQLiteOpenHelper.Factory?,
+    private val legacy: JsonConversationStore,
+    private val keyBlobFile: File?,
+    /** 周期线取哪个月。生产用当月；测试要能造出"跨月"的场景而不等一个月。 */
+    private val nowMonth: () -> YearMonth = { YearMonth.now() },
+    /** 落盘 collector 的调度器。生产走 IO；测试注入 TestDispatcher 才能驱动写时序。 */
+    private val writeDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : ConversationStore {
+
+    companion object {
+        private const val TAG = "RoomConvStore"
+        private const val META_MIGRATED = "migrated"
+    }
+
+    private val db = Room.databaseBuilder(context, ChatDatabase::class.java, ChatDatabase.NAME)
+        .apply { openHelperFactory?.let { openHelperFactory(it) } }
+        .build()
+    private val dao = db.chatDao()
+
+    private val mutex = Mutex()
+
+    /** 只做缓存加速，正确性不依赖它：写路每次从事务里现读。 */
+    @Volatile
+    private var cachedWatermark = 0
+
+    @Volatile
+    private var cachedPeriods: List<YearMonth>? = null
+
+    /** 迁移只在进程内做一次盘查；Refused 不置位，下次启动再试。 */
+    private var migratedDone = false
+
+    /** 待落盘信号流。replay=1 + DROP_OLDEST = 天然 conflate；写的内容永远取最新信封。 */
+    private val pending = MutableSharedFlow<Unit>(
+        replay = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+
+    /** 最近一次记录的信封；writer 只写它（与 JSON 形态同一套防倒灌设计）。 */
+    @Volatile
+    private var latestEnvelope: ConversationEnvelope? = null
+
+    private val persistJob = scope.launch(writeDispatcher) {
+        pending.collect {
+            writeLatest()
+        }
+    }
+
+    // ── 读路 ──────────────────────────────────────────
+
+    override suspend fun loadEnvelope(): ConversationEnvelope {
+        return try {
+            mutex.withLock {
+                ensureMigratedLocked()
+                rollArchiveLocked()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 打不开就按空信封处置，库原样留着：毁库不可逆，空信封下次还能再来
+            Log.e(TAG, "Chat DB unreadable; returning empty envelope (data preserved)", e)
+            ConversationEnvelope(messages = emptyList())
+        }
+    }
+
+    /**
+     * 启动时把「比本月更早、且在压缩边界/游标之前」的活跃行推进水位。
+     * 判据与 JSON 形态共用 [ConversationShards.archiveCut]——切多少条的规矩只有一份。
+     */
+    private suspend fun rollArchiveLocked(): ConversationEnvelope {
+        val state = dao.state()
+        val watermark = state?.archivedThroughSeq ?: 0
+        val messages = dao.activeRows(watermark).map { it.toMessage() }
+        val envelope = ConversationEnvelope(
+            messages = messages,
+            contextStart = state?.contextStart ?: 0,
+            compactSummaryId = state?.compactSummaryId,
+            displayAfterId = state?.displayAfterId,
+        )
+        cachedWatermark = watermark
+        if (messages.isEmpty()) return envelope
+        val boundaryIndex = envelope.compactSummaryId?.let { id ->
+            messages.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+        } ?: messages.size
+        val cut = ConversationShards.archiveCut(messages, nowMonth(), boundaryIndex, envelope.contextStart)
+        if (cut <= 0) return envelope
+
+        val newWatermark = watermark + cut
+        dao.upsertState(
+            (state ?: ChatStateRow(
+                contextStart = 0,
+                compactSummaryId = null,
+                displayAfterId = null,
+                archivedThroughSeq = 0,
+            )).copy(
+                archivedThroughSeq = newWatermark,
+                contextStart = (envelope.contextStart - cut).coerceAtLeast(0),
+            )
+        )
+        cachedWatermark = newWatermark
+        cachedPeriods = null
+        Log.i(TAG, "Archived $cut older messages (watermark=$newWatermark); active now ${messages.size - cut}")
+        return envelope.copy(
+            messages = messages.drop(cut),
+            contextStart = (envelope.contextStart - cut).coerceAtLeast(0),
+        )
+    }
+
+    override suspend fun loadArchived(month: YearMonth): ConversationEnvelope? {
+        return try {
+            val rows = dao.archivedRowsInPeriod(currentWatermark(), month.toString())
+            // 没有行的月份就是 null（与 JSON 形态「片不在」同义），空信封会把"不存在"和"存在但空"搅混
+            if (rows.isEmpty()) null else ConversationEnvelope(messages = rows.map { it.toMessage() })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Archived month $month is not readable", e)
+            null
+        }
+    }
+
+    override suspend fun loadArchivedPool(): List<ChatMessage> {
+        return try {
+            dao.archivedRows(currentWatermark()).map { it.toMessage() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Archived pool is not readable", e)
+            emptyList()
+        }
+    }
+
+    /**
+     * 归档段的时间段（月份），从新到旧。**非挂起**（调用链在主线程起步）：
+     * 先吃缓存；没缓存且库里有归档行时才短暂阻塞查一次（包在 IO 调度器上）。
+     * 库打不开按空处理——与 JSON 形态「列不出片就当没有」同一口径。
+     */
+    override fun archivedMonths(): List<YearMonth> {
+        cachedPeriods?.let { return it }
+        if (cachedWatermark == 0) return emptyList()
+        val periods = runCatching {
+            runBlocking {
+                withContext(Dispatchers.IO) { dao.archivedPeriods(cachedWatermark) }
+            }.mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
+        }.getOrNull() ?: return emptyList()
+        cachedPeriods = periods
+        return periods
+    }
+
+    // ── 写路 ──────────────────────────────────────────
+
+    override fun persistAsync(snapshot: ConversationEnvelope) {
+        record(snapshot)
+        // scope 已取消时 collector 不在，emit 会静默丢弃——至少告警暴露问题
+        if (!persistJob.isActive) {
+            Log.w(TAG, "Persist collector inactive (scope cancelled?); dropping snapshot of ${snapshot.messages.size} messages")
+            return
+        }
+        pending.tryEmit(Unit)
+    }
+
+    /** 只记录「最新信封」，不请求落盘。写路只有 [writeLatest] 一条。 */
+    fun record(snapshot: ConversationEnvelope) {
+        latestEnvelope = snapshot
+    }
+
+    override suspend fun persist(snapshot: ConversationEnvelope) {
+        record(snapshot)
+        writeLatest()
+    }
+
+    private suspend fun writeLatest() {
+        mutex.withLock {
+            val snapshot = latestEnvelope ?: return@withLock
+            try {
+                ensureMigratedLocked()
+                applyDiffLocked(snapshot)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to persist conversation to DB", e)
+            }
+        }
+    }
+
+    /**
+     * 差分写：库中活跃段与目标信封比公共前缀/后缀，中段删旧插新、尾部平移。
+     * 全程一个事务；水位原样保留（归档行不动）。游标/边界/锚点每次全量写状态行——
+     * 它们是三个标量，不值得再做差分。
+     *
+     * 比较键是 `(id, content, failed)` 而不是裸 id：管理器有**同 id 改写**两条路
+     * （[com.meapet.mobile.chat.ConversationManager.replaceContent] 修改重发、
+     * [com.meapet.mobile.chat.ConversationManager.markFailed] 失败标记），
+     * 只看 id 会把这类改写静默吞掉。其余字段（时间戳/角色/区块）创建后不再变。
+     */
+    private suspend fun applyDiffLocked(target: ConversationEnvelope) {
+        db.withTransaction {
+            val state = dao.state()
+            val watermark = state?.archivedThroughSeq ?: 0
+            val currentRows = dao.activeRows(watermark)
+            val currentKeys = currentRows.map { StoreKey(it.id, it.content, it.failed) }
+            val targetKeys = target.messages.map { StoreKey(it.id, it.content, it.failed) }
+
+            var p = 0
+            val prefixLimit = minOf(currentKeys.size, targetKeys.size)
+            while (p < prefixLimit && currentKeys[p] == targetKeys[p]) p++
+            var s = 0
+            val suffixLimit = prefixLimit - p
+            while (s < suffixLimit && currentKeys[currentKeys.size - 1 - s] == targetKeys[targetKeys.size - 1 - s]) s++
+
+            val removedMid = currentRows.subList(p, currentRows.size - s).map { it.id }
+            val addedMid = target.messages.subList(p, target.messages.size - s)
+            val delta = addedMid.size - removedMid.size
+
+            if (removedMid.isNotEmpty()) dao.deleteActiveByIds(removedMid, watermark)
+            if (delta != 0) {
+                dao.shiftSeqFrom(watermark + 1 + p + removedMid.size, delta, watermark)
+            }
+            if (addedMid.isNotEmpty()) {
+                dao.insertRows(addedMid.mapIndexed { i, m -> m.toRow(watermark + 1 + p + i) })
+            }
+            dao.upsertState(
+                ChatStateRow(
+                    contextStart = target.contextStart.coerceIn(0, target.messages.size),
+                    compactSummaryId = target.compactSummaryId,
+                    displayAfterId = target.displayAfterId,
+                    archivedThroughSeq = watermark,
+                )
+            )
+        }
+    }
+
+    // ── 归档段的删改 ──────────────────────────────────
+
+    override suspend fun removeFromShards(ids: Set<String>): Int {
+        if (ids.isEmpty()) return 0
+        return try {
+            val removed = db.withTransaction {
+                dao.deleteByIds(ids, currentWatermark())
+            }
+            if (removed > 0) cachedPeriods = null
+            removed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to delete archived messages", e)
+            0
+        }
+    }
+
+    override suspend fun editInShard(id: String, content: String): Boolean {
+        return try {
+            db.withTransaction {
+                dao.editArchived(id, content, currentWatermark())
+            } > 0
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to edit archived message", e)
+            false
+        }
+    }
+
+    // ── 导入导出与密态判断 ────────────────────────────
+
+    override fun parseSnapshot(text: String): List<ChatMessage>? = try {
+        ConversationFormat.read(text).envelope.messages
+    } catch (e: ConversationTooNewException) {
+        Log.w(TAG, "Imported conversation package is newer than this build; rejected", e)
+        null
+    } catch (e: Exception) {
+        Log.w(TAG, "Import payload not parseable as conversation: ${e.javaClass.simpleName}")
+        null
+    }
+
+    /**
+     * 生成式导出：活跃段信封按当前版本序列化（归档段与 JSON 形态一样不进导出包）。
+     * 库里一条都没有返回 null；库打不开（密钥档/损坏）如实抛错。
+     */
+    override suspend fun exportText(): String? {
+        return try {
+            if (dao.countAll() == 0) return null
+            val state = dao.state()
+            val watermark = state?.archivedThroughSeq ?: 0
+            ConversationFormat.write(
+                ConversationEnvelope(
+                    messages = dao.activeRows(watermark).map { it.toMessage() },
+                    contextStart = state?.contextStart ?: 0,
+                    compactSummaryId = state?.compactSummaryId,
+                    displayAfterId = state?.displayAfterId,
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw KeyUnavailableException("会话库打不开，无法导出：${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /** 盘上是否密态：口令 blob 在，库就是密的（形态看盘，不看钥此刻在不在）。 */
+    override fun hasCipherStoredData(): Boolean = keyBlobFile?.isFile == true
+
+    // ── 迁移 ──────────────────────────────────────────
+
+    /**
+     * 库空且盘上有旧 JSON 时做一次整体迁移。必须持有 [mutex]。
+     *
+     * seq 布局：归档行 1..A、活跃行 A+1..A+M，水位=A——归档/活跃的相对次序原样保留。
+     * 单事务：四张表（消息、状态、标记）要么全进要么全不进；事务提交后才把旧文件
+     * 改名 `.migrated.bak`（尽力而为，失败只留文件在原地，库里的 countAll 守着不会重复迁）。
+     */
+    private suspend fun ensureMigratedLocked() {
+        if (migratedDone) return
+        if (dao.migrationMarked() > 0 || dao.countAll() > 0) {
+            migratedDone = true
+            return
+        }
+        when (val read = legacy.readForMigration()) {
+            is LegacyConversationRead.Refused -> {
+                Log.w(TAG, "Legacy conversation not safe to migrate (newer than build or key unavailable); files kept untouched")
+            }
+            is LegacyConversationRead.Ready -> {
+                val archived = read.shards.flatMap { it.second }
+                val active = read.active.messages
+                if (archived.isEmpty() && active.isEmpty()) return
+                db.withTransaction {
+                    dao.insertRows((archived + active).mapIndexed { i, m -> m.toRow(i + 1) })
+                    dao.upsertState(
+                        ChatStateRow(
+                            contextStart = read.active.contextStart.coerceIn(0, active.size),
+                            compactSummaryId = read.active.compactSummaryId,
+                            displayAfterId = read.active.displayAfterId,
+                            archivedThroughSeq = archived.size,
+                        )
+                    )
+                    dao.putMeta(ChatMetaRow(META_MIGRATED, java.time.Instant.now().toString()))
+                }
+                migratedDone = true
+                cachedWatermark = archived.size
+                cachedPeriods = null
+                renameLegacyFilesAfterMigration(read)
+                Log.i(TAG, "Migrated legacy JSON into DB: ${archived.size} archived + ${active.size} active messages")
+            }
+        }
+    }
+
+    /** 旧 JSON 已完整入库后的留档改名（尽力而为；失败不回滚库）。 */
+    private fun renameLegacyFilesAfterMigration(read: LegacyConversationRead.Ready) {
+        try {
+            val dir = legacy.shardDir
+            val activeFile = File(dir, ConversationShards.ACTIVE_NAME)
+            if (activeFile.isFile) renameToBackup(activeFile)
+            read.shards.forEach { (month, _) ->
+                val shard = File(dir, ConversationShards.shardName(month))
+                if (shard.isFile) renameToBackup(shard)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Legacy rename after migration failed; files kept in place", e)
+        }
+    }
+
+    private fun renameToBackup(file: File) {
+        val bak = File(requireNotNull(file.parentFile), file.name + ".migrated.bak")
+        if (bak.exists() && !bak.delete()) {
+            Log.w(TAG, "Stale backup ${bak.name} could not be removed; original kept in place")
+            return
+        }
+        if (!file.renameTo(bak)) {
+            Log.w(TAG, "Legacy file kept in place (rename to ${bak.name} failed): ${file.name}")
+        }
+    }
+
+    private suspend fun currentWatermark(): Int = dao.state()?.archivedThroughSeq ?: 0
+
+    /** 差分比较键：id + 会后被同 id 改写的两个字段（正文、失败标记）。 */
+    private data class StoreKey(val id: String, val content: String, val failed: Boolean)
+}

@@ -234,16 +234,16 @@ dependencies {
     // zip4j：数据导出/导入整包 AES-256（父案 app-data-export 00:35 封形 A）
     implementation(libs.zip4j)
 
-    // Room + SQLCipher：存储迁移探针（sqlite-storage-migration 待测 1）。
-    // 探针期实现依赖只被 androidTest 的探针类用到；主源码存储仍是 JSON，
-    // 迁移落地后这两行 implementation 才会有生产调用方。
+    // Room + SQLCipher：存储迁移底座（sqlite-storage-migration 第一刀，会话库）。
     implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.sqlcipher.android)
     kspAndroidTest(libs.androidx.room.compiler)
 
     // 待测 3：Robolectric 下 Room DAO 单测可行性（JVM 测试路径选型）
     testImplementation(libs.androidx.room.runtime)
+    testImplementation(libs.androidx.room.ktx)
     kspTest(libs.androidx.room.compiler)
     testImplementation(libs.robolectric)
 

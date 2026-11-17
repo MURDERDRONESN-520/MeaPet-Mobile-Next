@@ -6,7 +6,7 @@ import com.meapet.mobile.R
 import com.meapet.mobile.chat.ConversationEnvelope
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
-import com.meapet.mobile.chat.ConversationStore
+import com.meapet.mobile.chat.JsonConversationStore
 import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.security.AtRestCrypto
@@ -58,20 +58,20 @@ class BackupCryptoReconcileTest {
     private fun plainFile(name: String, text: String): File =
         File(tmp.newFolder(), name).apply { writeText(text) }
 
-    private fun sources(chat: File?, memory: File?, crypto: AtRestCrypto?) =
-        BackupSources(chatFile = chat, memoryFile = memory, atRestCrypto = crypto)
+    /** 聊天线是生成式（存储现解的明文文本，加密对账在 store 侧测试里）；记忆线仍走盘上文件。 */
+    private fun sources(chat: String?, memory: File?, crypto: AtRestCrypto?) =
+        BackupSources(chatText = chat, memoryFile = memory, atRestCrypto = crypto)
 
     @Test
     fun encryptedDisk_exportCarriesPlaintextIntoPackage() {
         val provider = FakeDataKeyProvider()
-        val chat = cipherFile("meapet_conversation.json", chatText, provider)
         val memory = cipherFile("meapet_memories.json", memoryText, provider)
-        assertTrue("先确认盘上确实是密文", CipherFileFormat.isEncryptedFile(chat))
+        assertTrue("先确认盘上确实是密文", CipherFileFormat.isEncryptedFile(memory))
 
         val byPath = BackupCollector
             .collect(
                 setOf(BackupCategory.CHAT, BackupCategory.MEMORY),
-                sources(chat, memory, fakeCrypto(provider) { true })
+                sources(chatText, memory, fakeCrypto(provider) { true })
             )
             .associateBy { it.zipPath }
 
@@ -81,20 +81,20 @@ class BackupCryptoReconcileTest {
 
     @Test
     fun plaintextDisk_isUnchangedByTheSeam() {
-        val chat = plainFile("chat.json", chatText)
+        val memory = plainFile("memory.json", memoryText)
         val items = BackupCollector.collect(
-            setOf(BackupCategory.CHAT),
-            sources(chat, null, fakeCrypto(FakeDataKeyProvider()) { false })
+            setOf(BackupCategory.MEMORY),
+            sources(null, memory, fakeCrypto(FakeDataKeyProvider()) { false })
         )
-        assertEquals(chatText, (items.single() as BackupItem.Text).content)
+        assertEquals(memoryText, (items.single() as BackupItem.Text).content)
     }
 
     @Test
     fun cipherFile_withoutCryptoSeam_isRejected_notPackedAsGarbage() {
-        val chat = cipherFile("meapet_conversation.json", chatText, FakeDataKeyProvider())
+        val memory = cipherFile("meapet_memories.json", memoryText, FakeDataKeyProvider())
 
         try {
-            BackupCollector.collect(setOf(BackupCategory.CHAT), sources(chat, null, null))
+            BackupCollector.collect(setOf(BackupCategory.MEMORY), sources(null, memory, null))
             fail("密文无接线竟然出了条目")
         } catch (expected: KeyUnavailableException) {
             assertTrue(expected.message!!.contains("密文"))
@@ -104,11 +104,11 @@ class BackupCryptoReconcileTest {
     @Test
     fun cipherFile_withLostKey_isRejected() {
         val provider = FakeDataKeyProvider()
-        val chat = cipherFile("meapet_conversation.json", chatText, provider)
+        val memory = cipherFile("meapet_memories.json", memoryText, provider)
         provider.exists = false
 
         try {
-            BackupCollector.collect(setOf(BackupCategory.CHAT), sources(chat, null, fakeCrypto(provider) { true }))
+            BackupCollector.collect(setOf(BackupCategory.MEMORY), sources(null, memory, fakeCrypto(provider) { true }))
             fail("密钥丢失竟然出了条目")
         } catch (expected: KeyUnavailableException) {
             // 批E：密钥丢失文案已资源化（「«R<id>»:<文件长>」）；上一测的无接线卫兵仍是 BackupCollector 原文，不动
@@ -119,12 +119,12 @@ class BackupCryptoReconcileTest {
         }
     }
 
-    /** 完整往返：加密机导出 → 加密机导入落盘仍是密文，且内容等值。 */
+    /** 完整往返：加密机生成式导出 → 加密机导入落盘仍是密文，且内容等值。 */
     @Test
     fun encryptedExport_thenImportIntoEncryptedDevice_roundTrips() = runTest {
         val srcProvider = FakeDataKeyProvider()
         val srcCrypto = fakeCrypto(srcProvider) { true }
-        val srcStore = ConversationStore(tmp.newFolder(), backgroundScope, srcCrypto)
+        val srcStore = JsonConversationStore(tmp.newFolder(), backgroundScope, srcCrypto)
         val messages = listOf(
             ChatMessage(ChatRole.user, "来回一趟 🐱\n多行\"照旧\""),
             ChatMessage(ChatRole.assistant, "收到")
@@ -134,20 +134,20 @@ class BackupCryptoReconcileTest {
         assertTrue("源机磁盘是密文", CipherFileFormat.isEncryptedFile(srcChat))
 
         val exported = BackupCollector
-            .collect(setOf(BackupCategory.CHAT), sources(srcChat, null, srcCrypto))
+            .collect(setOf(BackupCategory.CHAT), sources(requireNotNull(srcStore.exportText()), null, srcCrypto))
             .associateBy { it.zipPath }
         val payload = (exported["files/chat"] as BackupItem.Text).content
         assertFalse("包内不得带密文头", CipherFileFormat.isEncrypted(payload.encodeToByteArray()))
 
         val dstCrypto = fakeCrypto(FakeDataKeyProvider()) { true }
         val dstDir = tmp.newFolder()
-        val dstStore = ConversationStore(dstDir, backgroundScope, dstCrypto)
+        val dstStore = JsonConversationStore(dstDir, backgroundScope, dstCrypto)
         val parsed = requireNotNull(dstStore.parseSnapshot(payload)) { "导出内容在目标机解析不动" }
         dstStore.persist(ConversationEnvelope(messages = parsed))
 
         val dstFile = requireNotNull(dstStore.backupFile()) { "目标机未落盘" }
         assertTrue("目标机按本机开关落密文", CipherFileFormat.isEncryptedFile(dstFile))
-        val reloaded = ConversationStore(dstDir, backgroundScope, dstCrypto).load()
+        val reloaded = JsonConversationStore(dstDir, backgroundScope, dstCrypto).load()
         assertEquals(messages.map { it.content }, reloaded.map { it.content })
 
         // 记忆一路同构：明文进、密文落盘、冷实例读回

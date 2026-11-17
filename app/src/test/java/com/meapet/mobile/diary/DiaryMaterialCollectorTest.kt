@@ -4,7 +4,7 @@ import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ConversationEnvelope
 import com.meapet.mobile.chat.ConversationManager
-import com.meapet.mobile.chat.ConversationStore
+import com.meapet.mobile.chat.JsonConversationStore
 import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryRepository
 import java.time.LocalDate
@@ -67,7 +67,7 @@ class DiaryMaterialCollectorTest {
         val nov = YearMonth.of(2026, 11)
         val oct = YearMonth.of(2026, 10)
         val dir = tmp.newFolder()
-        val store = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined), nowMonth = { nov })
+        val store = JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined), nowMonth = { nov })
         store.persist(
             ConversationEnvelope(
                 contextStart = 1,

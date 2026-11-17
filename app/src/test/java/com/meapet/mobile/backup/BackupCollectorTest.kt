@@ -29,7 +29,7 @@ class BackupCollectorTest {
             this[stringPreferencesKey("model")] = "某模型"
             this[stringPreferencesKey("api_key")] = "sk-SECRET"
         },
-        chatFile = chat?.let { textFile("meapet_conversation.json", it) },
+        chatText = chat,
         memoryFile = memory?.let { textFile("meapet_memories.json", it) },
         knowledgeFile = knowledge?.let { textFile("meapet_knowledge.json", it) },
         wallpaperFile = File(dir, "wallpaper_1700000000.jpg").apply {

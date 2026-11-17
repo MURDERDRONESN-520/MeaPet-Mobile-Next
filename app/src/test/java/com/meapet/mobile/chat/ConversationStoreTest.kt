@@ -26,7 +26,7 @@ class ConversationStoreTest {
     @Test
     fun persistThenLoadRoundTrip() = runTest {
         val dir = tmp.newFolder()
-        val store = ConversationStore(dir, backgroundScope)
+        val store = JsonConversationStore(dir, backgroundScope)
 
         val messages = listOf(
             msg(ChatRole.user, "你好，我叫小明 🐱"),
@@ -35,13 +35,13 @@ class ConversationStoreTest {
         )
         store.persist(ConversationEnvelope(messages = messages))
 
-        val loaded = ConversationStore(dir, backgroundScope).load()
+        val loaded = JsonConversationStore(dir, backgroundScope).load()
         assertEquals(messages, loaded)
     }
 
     @Test
     fun loadReturnsEmptyWhenNoFile() = runTest {
-        val store = ConversationStore(tmp.newFolder(), backgroundScope)
+        val store = JsonConversationStore(tmp.newFolder(), backgroundScope)
         assertTrue(store.load().isEmpty())
     }
 
@@ -50,7 +50,7 @@ class ConversationStoreTest {
         val dir = tmp.newFolder()
         File(dir, "meapet_conversation.json").writeText("]]] 不是 JSON")
 
-        val store = ConversationStore(dir, backgroundScope)
+        val store = JsonConversationStore(dir, backgroundScope)
         assertTrue(store.load().isEmpty())
         assertTrue(File(dir, "meapet_conversation.json.corrupt").exists())
     }
@@ -58,10 +58,10 @@ class ConversationStoreTest {
     @Test
     fun isStreamingIsNotPersisted() = runTest {
         val dir = tmp.newFolder()
-        val store = ConversationStore(dir, backgroundScope)
+        val store = JsonConversationStore(dir, backgroundScope)
         store.persist(ConversationEnvelope(messages = listOf(msg(ChatRole.assistant, "回复中").copy(isStreaming = true))))
 
-        val loaded = ConversationStore(dir, backgroundScope).load()
+        val loaded = JsonConversationStore(dir, backgroundScope).load()
         assertEquals(false, loaded.single().isStreaming)
     }
 
@@ -76,7 +76,7 @@ class ConversationStoreTest {
     @Test
     fun queuedStaleSnapshotDoesNotOverwriteNewerWrite() = runTest {
         val dir = tmp.newFolder()
-        val store = ConversationStore(
+        val store = JsonConversationStore(
             dir, backgroundScope,
             writeDispatcher = StandardTestDispatcher(testScheduler),
         )
@@ -117,7 +117,7 @@ class ConversationStoreTest {
     @Test
     fun managerPersistsOnChange() = runTest {
         val dir = tmp.newFolder()
-        val store = ConversationStore(dir, backgroundScope)
+        val store = JsonConversationStore(dir, backgroundScope)
         val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = store)
 
         manager.addMessage(msg(ChatRole.user, "第一条"))

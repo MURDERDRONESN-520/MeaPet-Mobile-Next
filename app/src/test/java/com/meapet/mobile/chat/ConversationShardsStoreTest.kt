@@ -34,13 +34,13 @@ class ConversationShardsStoreTest {
         role = ChatRole.user, content = "内容 $id", id = id, timestamp = at(month, day)
     )
 
-    private fun storeIn(dir: File) = ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined), nowMonth = { nov })
+    private fun storeIn(dir: File) = JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined), nowMonth = { nov })
 
     @Test
     fun olderMonthsRollIntoShardsOnLoad() = runTest {
         val dir = tmp.newFolder()
         val seed = listOf(msg("a", oct, 3), msg("b", oct, 9), msg("c", nov, 2), msg("d", nov, 5))
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 2, messages = seed))
 
         val active = storeIn(dir).loadEnvelope()
@@ -60,7 +60,7 @@ class ConversationShardsStoreTest {
         val dir = tmp.newFolder()
         val seed = (1..6).map { msg("m$it", oct, it + 1) } + listOf(msg("n1", nov, 5), msg("n2", nov, 9))
         // 摘要就是 m2（下标 1）：它和它之后的原文都不许被切走
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 2, compactSummaryId = "m2", messages = seed))
 
         val active = storeIn(dir).loadEnvelope()
@@ -75,7 +75,7 @@ class ConversationShardsStoreTest {
     fun cursorKeepsInContextMessagesActive() = runTest {
         val dir = tmp.newFolder()
         val seed = (1..6).map { msg("m$it", oct, it + 1) } + listOf(msg("n1", nov, 5))
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 4, messages = seed))
 
         val active = storeIn(dir).loadEnvelope()
@@ -93,11 +93,11 @@ class ConversationShardsStoreTest {
     @Test
     fun secondRollAppendsToTheSameShard() = runTest {
         val dir = tmp.newFolder()
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 1, messages = listOf(msg("a", oct, 3), msg("c", nov, 12))))
         storeIn(dir).loadEnvelope()
 
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 1, messages = listOf(msg("a2", oct, 21), msg("z", nov, 26))))
         val active = storeIn(dir).loadEnvelope()
 
@@ -110,7 +110,7 @@ class ConversationShardsStoreTest {
     @Test
     fun repeatedRollDoesNotDuplicateShardEntries() = runTest {
         val dir = tmp.newFolder()
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 1, messages = listOf(msg("a", oct, 3), msg("c", nov, 12))))
         repeat(3) { storeIn(dir).loadEnvelope() }
 
@@ -127,7 +127,7 @@ class ConversationShardsStoreTest {
     fun deleteReachesBothActiveAndShard() = runTest {
         val dir = tmp.newFolder()
         val seed = listOf(msg("o1", oct, 4), msg("o2", oct, 9), msg("n1", nov, 5), msg("n2", nov, 11))
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 2, messages = seed))
         val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = storeIn(dir))
         manager.restore(storeIn(dir).loadEnvelope())
@@ -147,7 +147,7 @@ class ConversationShardsStoreTest {
     @Test
     fun emptiedShardLeavesTheIndex() = runTest {
         val dir = tmp.newFolder()
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 1, messages = listOf(msg("o1", oct, 4), msg("n1", nov, 5))))
         val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = storeIn(dir))
         manager.restore(storeIn(dir).loadEnvelope())
@@ -162,7 +162,7 @@ class ConversationShardsStoreTest {
         val dir = tmp.newFolder()
         val failedOld = ChatMessage(role = ChatRole.user, content = "十月没说出去的那句", id = "o1",
             timestamp = at(oct, 4), failed = true)
-        ConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
+        JsonConversationStore(dir, CoroutineScope(Dispatchers.Unconfined))
             .persist(ConversationEnvelope(contextStart = 1, messages = listOf(failedOld, msg("n1", nov, 5))))
         val manager = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = storeIn(dir))
         manager.restore(storeIn(dir).loadEnvelope())

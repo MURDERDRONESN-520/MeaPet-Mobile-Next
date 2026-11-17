@@ -84,19 +84,21 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun refreshAvailability() {
         viewModelScope.launch {
+            // 可用性只是提示：会话库打不开（密钥档等）在这里按"没有"处理，
+            // 真正的导出失败由 runExport 的回执交代
             val available = withContext(Dispatchers.IO) {
-                BackupCollector.availableCategories(currentSources())
+                runCatching { BackupCollector.availableCategories(currentSources()) }.getOrDefault(emptySet())
             }
             _state.update { it.copy(available = available) }
         }
     }
 
     /** 采集四路源（导出口径与可用性提示共用这一份，避免两处真值漂移）。 */
-    private fun currentSources(): BackupSources {
+    private suspend fun currentSources(): BackupSources {
         val settings = container.settingsManager
         return BackupSources(
             settingsPrefs = settings.exportSnapshot(),
-            chatFile = container.conversationStore.backupFile(),
+            chatText = container.conversationStore.exportText(),
             memoryFile = container.memoryRepository.backupFile(),
             knowledgeFile = container.knowledgeRepository.backupFile(),
             wallpaperFile = container.wallpaperStore.backupFileFor(settings.getWallpaperPath()),

@@ -1,0 +1,165 @@
+package com.meapet.mobile.db
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import com.meapet.mobile.chat.ChatMessage
+import com.meapet.mobile.chat.ChatRole
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+
+/**
+ * 会话历史一行。与 [ChatMessage] 一一对应，外加两列存储形态自己的东西：
+ * - [seq]：**列表序**，不是 rowid——compact 的中段插入要把尾部整体平移，rowid 做不到；
+ * - [period]：写入时算好的 `yyyy-MM`，归档翻阅按它查（「片名即索引」的列形态继任）。
+ *
+ * seq 允许出现空洞（删除不重排，保序即可），也允许与归档行交错——归档是水位
+ * `archivedThroughSeq` 之前的行，活动段永远整体在水位之后。
+ */
+@Entity(
+    tableName = "chat_messages",
+    indices = [Index("seq"), Index("period")],
+)
+data class ChatMessageRow(
+    @PrimaryKey val id: String,
+    val seq: Int,
+    val role: String,
+    val content: String,
+    val ts: Long,
+    val period: String,
+    val failed: Boolean,
+    val injected: Boolean,
+    val summary: Boolean,
+    val memoryOpsBlock: String?,
+) {
+    companion object {
+        fun periodOf(ts: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+            YearMonth.from(Instant.ofEpochMilli(ts).atZone(zone)).toString()
+    }
+}
+
+fun ChatMessage.toRow(seq: Int): ChatMessageRow = ChatMessageRow(
+    id = id,
+    seq = seq,
+    role = role.name,
+    content = content,
+    ts = timestamp,
+    period = ChatMessageRow.periodOf(timestamp),
+    failed = failed,
+    injected = injected,
+    summary = summary,
+    memoryOpsBlock = memoryOpsBlock,
+)
+
+fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
+    role = ChatRole.valueOf(role),
+    content = content,
+    memoryOpsBlock = memoryOpsBlock,
+    id = id,
+    timestamp = ts,
+    failed = failed,
+    injected = injected,
+    summary = summary,
+)
+
+/**
+ * 单行状态（id 恒 0）。信封四件套里除消息外的全部：
+ * 游标/边界/锚点是信封语义的原样存储，水位是 SQLite 形态才有的归档边界。
+ *
+ * [contextStart] 存**活跃段内的下标**（与信封同义），不存绝对 seq——
+ * 归档推进水位时它跟着减 cut，与 JSON 形态的游标平移同一套算术。
+ */
+@Entity(tableName = "chat_state")
+data class ChatStateRow(
+    @PrimaryKey val id: Int = 0,
+    val contextStart: Int,
+    val compactSummaryId: String?,
+    val displayAfterId: String?,
+    val archivedThroughSeq: Int,
+)
+
+/** 迁移标记（key-value，当前只有一条 `migrated`）。 */
+@Entity(tableName = "chat_meta")
+data class ChatMetaRow(
+    @PrimaryKey val key: String,
+    val value: String,
+)
+
+@Dao
+interface ChatDao {
+
+    @Query("SELECT * FROM chat_messages WHERE seq > :watermark ORDER BY seq ASC")
+    suspend fun activeRows(watermark: Int): List<ChatMessageRow>
+
+    @Query("SELECT * FROM chat_messages WHERE seq <= :watermark ORDER BY seq ASC")
+    suspend fun archivedRows(watermark: Int): List<ChatMessageRow>
+
+    @Query("SELECT * FROM chat_messages WHERE seq <= :watermark AND period = :period ORDER BY seq ASC")
+    suspend fun archivedRowsInPeriod(watermark: Int, period: String): List<ChatMessageRow>
+
+    @Query("SELECT DISTINCT period FROM chat_messages WHERE seq <= :watermark ORDER BY period DESC")
+    suspend fun archivedPeriods(watermark: Int): List<String>
+
+    /** 归档段的删除。只够得着水位之前的行——活跃段的删除走管理器，不该从存储侧绕过。 */
+    @Query("DELETE FROM chat_messages WHERE id IN (:ids) AND seq <= :watermark")
+    suspend fun deleteByIds(ids: Collection<String>, watermark: Int): Int
+
+    /**
+     * 差分写路的中段删除：只够得着水位**之后**的活跃行（归档行不动）。
+     * 与 [deleteByIds] 是同一守卫的两个方向，共用一个方法会把两侧语义搅在一起。
+     */
+    @Query("DELETE FROM chat_messages WHERE id IN (:ids) AND seq > :watermark")
+    suspend fun deleteActiveByIds(ids: Collection<String>, watermark: Int): Int
+
+    /** 归档段的改写。只够得着水位之前的行——活跃段的改写走管理器，不该从存储侧绕过。 */
+    @Query("UPDATE chat_messages SET content = :content, failed = 0 WHERE id = :id AND seq <= :watermark")
+    suspend fun editArchived(id: String, content: String, watermark: Int): Int
+
+    @Query("SELECT MAX(seq) FROM chat_messages")
+    suspend fun maxSeq(): Int?
+
+    @Query("SELECT COUNT(*) FROM chat_messages")
+    suspend fun countAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRows(rows: List<ChatMessageRow>)
+
+    @Query("SELECT * FROM chat_state WHERE id = 0")
+    suspend fun state(): ChatStateRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertState(row: ChatStateRow)
+
+    @Query("SELECT COUNT(*) FROM chat_meta WHERE `key` = 'migrated'")
+    suspend fun migrationMarked(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putMeta(row: ChatMetaRow)
+
+    /**
+     * 中段插入/删除后的尾部平移：把 `fromSeq` 起的活跃行整体挪 [delta] 格。
+     * seq 索引非唯一，先挪后插不需要回避撞号。
+     */
+    @Query("UPDATE chat_messages SET seq = seq + :delta WHERE seq >= :fromSeq AND seq > :watermark")
+    suspend fun shiftSeqFrom(fromSeq: Int, delta: Int, watermark: Int): Int
+}
+
+@Database(
+    entities = [ChatMessageRow::class, ChatStateRow::class, ChatMetaRow::class],
+    version = 1,
+    exportSchema = false,
+)
+abstract class ChatDatabase : RoomDatabase() {
+    abstract fun chatDao(): ChatDao
+
+    companion object {
+        const val NAME = "meapet_chat.db"
+    }
+}

@@ -169,14 +169,11 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    /** 磁盘上有密文（文件或 `k1:` 值）而 Keystore 那把钥不在场。 */
+    /** 磁盘上有密文（文件、`k1:` 值或会话库）而 Keystore 那把钥不在场。 */
     private fun cipherishButKeyGone(): Boolean {
         if (container.atRestDataKeyProvider.keyExists()) return false
-        val files = listOfNotNull(
-            container.conversationStore.backupFile(),
-            container.memoryRepository.backupFile(),
-        )
-        return files.any { CipherFileFormat.isEncryptedFile(it) } ||
+        return container.conversationStore.hasCipherStoredData() ||
+            container.memoryRepository.backupFile()?.let { CipherFileFormat.isEncryptedFile(it) } == true ||
             ValueCipher.isEncoded(container.settingsManager.peekApiKeyRawStored())
     }
 
