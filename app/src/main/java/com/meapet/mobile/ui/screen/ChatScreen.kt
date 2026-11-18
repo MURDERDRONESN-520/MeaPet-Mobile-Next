@@ -714,9 +714,11 @@ private fun ChatPage(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(
-                        // 贴在白渐变上沿线上；用常数推导，白区高度再调自动跟随
+                        // 贴在白渐变上沿线上：白区底锚定，上沿到盒顶的距离是「盒高−白区高」，
+                        // 从盒顶推 top 就得按这个差——键盘弹出时白区保持原大上移，按钮跟着走
+                        // （按整屏减会把按钮留在无键盘时的屏位，装机报「两按钮没随白区移动」）
                         end = 16.dp,
-                        top = screenHeight * (1f - TIER2_HEIGHT_FRACTION) - TRANSITION_BAND_HEIGHT / 2 - 14.dp
+                        top = maxHeight - screenHeight * TIER2_HEIGHT_FRACTION - TRANSITION_BAND_HEIGHT / 2 - 14.dp
                     )
             }
             Row(
