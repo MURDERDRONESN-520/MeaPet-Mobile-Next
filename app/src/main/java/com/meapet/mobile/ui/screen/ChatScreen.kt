@@ -922,7 +922,12 @@ private fun MessageList(
     var editing by remember { mutableStateOf<ChatMessage?>(null) }
     val picked = pickedIds
 
-    // 上滑翻更早：滚到顶且**确实还能往上滚**时才要，否则一屏装得下的短会话会一进来就连环触发。
+    // 上滑翻更早：靠近顶部三行内就触发。原先还要求「确实还能往上滚」（可见 < 总数），
+    // 可活跃段一屏装得下时列表根本滚不动，钩子永远等不到上滑——归档池里的旧消息就只剩
+    // 误触发一条路：发新消息的自动滚底动画恰好穿过顶部三行（2026-11-19 装机报
+    // 「旧消息在发一个新消息后才出现」，logcat 02:02:15 发送 → 02:02:15 Paged in 3）。
+    // 防连环触发不靠这条守卫，靠回锚闸：翻一页后视口按回原顶条、落在三行之外，
+    // 不会贴着顶连发；池子翻完 hasMoreHistory 落 false，钩子整个摘掉。
     // 加载前记下当前顶条的 id，prepend 之后按回它——不然翻完一跳，眼睛找的位置没了。
     var olderAnchorId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(listState, state.hasMoreHistory) {
@@ -933,11 +938,10 @@ private fun MessageList(
                 listState.firstVisibleItemScrollOffset,
                 listState.layoutInfo.let { it.visibleItemsInfo.size to it.totalItemsCount },
             )
-        }.collect { (index, offset, counts) ->
-            val canScrollUp = counts.first < counts.second
+        }.collect { (index, _, _) ->
             // 靠近顶部三行内就够，不必滚到像素级的顶：要求 offset==0 时人必须正好停在
             // 第一条的上边缘，实测那样根本触发不了（第一条被遮半截时 offset 已经不为 0）
-            if (index <= 2 && canScrollUp && olderAnchorId == null) {
+            if (index <= 2 && olderAnchorId == null) {
                 olderAnchorId = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
                 onLoadOlder()
             }
