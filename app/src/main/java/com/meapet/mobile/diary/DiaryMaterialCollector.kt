@@ -11,7 +11,8 @@ import java.time.ZoneId
 /**
  * 日记素材采集器（第一版两路：聊天历史 + 记忆）。
  *
- * - **聊天路**：活动历史 + 归档片全量扫，按日过滤。「清除对话＝清屏不清历史」的裁定
+ * - **聊天路**：时间窗查询（[ConversationManager.messagesBetween]，活跃段含未落盘写 +
+ *   归档段，Room 侧走 period 收窄 + ts 谓词）。「清除对话＝清屏不清历史」的裁定
  *   在这里兑现成素材语义：被清屏的、被归档的段落照样是那天发生过的事。
  *   识屏注入消息（injected）按裁定**需要含**——「日记的作用就是把动辄几百行的信息
  *   总结为大概的事件」（voice 03:33:40）；识屏文本与交互流水的独立两路留给素材路⑤。
@@ -34,10 +35,10 @@ class DiaryMaterialCollector(
         val to = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
 
         val chat = conversationManager?.let { cm ->
-            (cm.getMessages() + cm.loadArchivedPool())
-                .distinctBy { it.id }
-                .filter { it.timestamp >= from && it.timestamp < to && isMaterial(it) }
-                .sortedBy { it.timestamp }
+            // 时间窗下沉到 messagesBetween（索引窗查，不再全量扫两遍）；三类排除与
+            // fromUser 拆分是素材语义，仍留在这边
+            cm.messagesBetween(from, to)
+                .filter(::isMaterial)
                 // fromUser＝主人亲口：injected 消息在会话里也是 user 角色，
                 // 但那是应用替用户塞的屏上内容，不是主人说的话，得在这里拆开
                 .map { DiaryChatEntry(it.timestamp, it.isUser && !it.injected, it.injected, it.content) }

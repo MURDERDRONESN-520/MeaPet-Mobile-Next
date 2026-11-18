@@ -356,6 +356,14 @@ class JsonConversationStore(
             .sorted()
             .flatMap { month -> loadArchived(month)?.messages ?: emptyList() }
 
+    /**
+     * JSON 形态没有索引可下推，过滤就地做——本类是迁移读源与测试基座，
+     * 逐日热循环跑在 Room 形态上。借道 [loadEnvelope]（含机会主义归档）与 [loadArchivedPool]。
+     */
+    override suspend fun messagesBetween(fromInclusive: Long, toExclusive: Long): List<ChatMessage> =
+        (loadEnvelope().messages + loadArchivedPool())
+            .filter { it.timestamp >= fromInclusive && it.timestamp < toExclusive }
+
     override fun archivedMonths(): List<java.time.YearMonth> = ConversationShards.archivedMonths(dir)
 
     override fun hasCipherStoredData(): Boolean = backupFile()?.let { CipherFileFormat.isEncryptedFile(it) } ?: false

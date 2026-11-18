@@ -181,6 +181,20 @@ class ConversationManager(
         store?.loadArchivedPool() ?: emptyList()
     }
 
+    /**
+     * 时间窗取历史（素材采集逐日用）：内存活跃段（含未落盘的最新写）∪ 盘上段（归档+已落盘活跃），
+     * 按 id 去重、按时间排。内存与盘的交集是已落盘的活跃段，去重合并才两头都不丢不重。
+     */
+    suspend fun messagesBetween(fromInclusive: Long, toExclusive: Long): List<ChatMessage> =
+        withContext(Dispatchers.IO) {
+            val memory = synchronized(lock) {
+                messages.filter { it.timestamp >= fromInclusive && it.timestamp < toExclusive }
+            }
+            (memory + (store?.messagesBetween(fromInclusive, toExclusive) ?: emptyList()))
+                .distinctBy { it.id }
+                .sortedBy { it.timestamp }
+        }
+
     /** 归档段的删除与改写（人已裁：归档行支持修改 + 多选删除）。 */
     suspend fun removeFromShards(ids: Set<String>): Int = store?.removeFromShards(ids) ?: 0
 

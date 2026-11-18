@@ -104,6 +104,22 @@ interface ChatDao {
     @Query("SELECT * FROM chat_messages WHERE seq <= :watermark AND period = :period ORDER BY seq ASC")
     suspend fun archivedRowsInPeriod(watermark: Int, period: String): List<ChatMessageRow>
 
+    /**
+     * 时间窗取行，**不分水位**（素材采集按日取，窗口跨归档边界是常态）。
+     * period 收窄是超集谓词——period 由 [ChatMessageRow.periodOf]（systemDefault）从 ts 算出，
+     * 对 ts 单调、写读同源，BETWEEN 两端张到月界也不会漏行；真正卡窗的是 ts 谓词。
+     */
+    @Query(
+        "SELECT * FROM chat_messages WHERE ts >= :fromInclusive AND ts < :toExclusive " +
+            "AND period BETWEEN :periodFrom AND :periodTo ORDER BY seq ASC"
+    )
+    suspend fun rowsBetween(
+        fromInclusive: Long,
+        toExclusive: Long,
+        periodFrom: String,
+        periodTo: String,
+    ): List<ChatMessageRow>
+
     @Query("SELECT DISTINCT period FROM chat_messages WHERE seq <= :watermark ORDER BY period DESC")
     suspend fun archivedPeriods(watermark: Int): List<String>
 

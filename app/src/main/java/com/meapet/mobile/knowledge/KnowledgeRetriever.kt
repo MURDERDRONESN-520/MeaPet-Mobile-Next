@@ -34,37 +34,41 @@ class KnowledgeRetriever(
     )
 
     suspend fun retrieve(question: String): Outcome {
-        val records = repository.retrievable()
-        if (records.isEmpty()) return Outcome(emptyList(), RetrievalPolicy.Route.EMPTY_LIBRARY)
-
-        // 薄投影：检索面以事件为单位。天记录全 ACTIVE 但事件列表全空时 units 也为空——
-        // 这属于"记了天却没事件"的边角，往下走自然落进澄清/空窗，不另设出口。
-        val units = records.flatMap { it.toEventUnits() }
-
         val window = TimePhraseResolver.findWindow(question, today())
-        val scoped = if (window == null) units else units.filter { unit ->
-            // ISO 日期是定长 `yyyy-MM-dd`，字典序即时间序，所以直接比字符串
-            unit.date >= window.isoFrom && unit.date <= window.isoTo
-        }
+        // 时间窗解析出来 → 日期谓词下推进库（Room 走 date 索引）；无窗才全量取回。
+        val records = if (window == null) repository.retrievable()
+        else repository.inDateRange(window.isoFrom, window.isoTo)
 
-        // 窗口解析出来却空：说"我再想想"是撒谎，那几天就是没记
-        if (window != null && scoped.isEmpty()) {
+        if (records.isEmpty()) {
+            // 空窗≠空库：窗里解析出了日子但那几天没记，与库里压根没内容是两句话，
+            // 出口也不同。区分靠一次全量读——只发生在本来就要空手而归的路上，
+            // 命中路径永远不多读这一趟。
+            if (window == null || repository.retrievable().isEmpty()) {
+                return Outcome(emptyList(), RetrievalPolicy.Route.EMPTY_LIBRARY)
+            }
             return Outcome(emptyList(), RetrievalPolicy.Route.NO_ENTRY_IN_WINDOW, window.label)
         }
 
-        RetrievalPolicy.timeShortCircuit(window, scoped)?.let { shortcut ->
-            val byId = scoped.associateBy { it.id }
+        // 薄投影：检索面以事件为单位。有窗时记录已在窗内（下推过滤）；记了天却没事件的
+        // 天投影不出单元——那也属于"那几天没记"，见上同款出口。
+        val units = records.flatMap { it.toEventUnits() }
+        if (window != null && units.isEmpty()) {
+            return Outcome(emptyList(), RetrievalPolicy.Route.NO_ENTRY_IN_WINDOW, window.label)
+        }
+
+        RetrievalPolicy.timeShortCircuit(window, units)?.let { shortcut ->
+            val byId = units.associateBy { it.id }
             return Outcome(shortcut, RetrievalPolicy.Route.INJECT, window?.label, byId.filterKeys { id ->
                 shortcut.any { it.eventId == id }
             })
         }
 
-        val lexical = LexicalPath.hits(question, scoped)
+        val lexical = LexicalPath.hits(question, units)
         // 语义腿**只跑第一条可用的**：端侧嵌入是主路，装了它就不该再白跑一次云端回退——
         // 回退的存在理由正是"没导入 embedding"，不是"多一路投票"。
-        val semantic = semanticPaths.firstOrNull { it.available }?.score(question, scoped).orEmpty()
+        val semantic = semanticPaths.firstOrNull { it.available }?.score(question, units).orEmpty()
         val fused = RetrievalPolicy.fuse(lexical, semantic)
-        val byId = scoped.associateBy { it.id }
+        val byId = units.associateBy { it.id }
         return Outcome(
             fused,
             RetrievalPolicy.route(fused, hasCandidates = true),

@@ -14,7 +14,7 @@ import java.time.YearMonth
  * - [persistAsync] 合并写（conflate）：连续提交只落最新快照，且**旧快照不得倒灌**
  *   （排队中的旧写撞上更新的同步写时作废）；
  * - 「归档」是一条内部边界：归档段不进 [loadEnvelope] 的信封，但 [loadArchived] /
- *   [loadArchivedPool] / [removeFromShards] / [editInShard] 都要够得着它；
+ *   [loadArchivedPool] / [messagesBetween] / [removeFromShards] / [editInShard] 都要够得着它；
  * - 导入（[parseSnapshot]）按版本链判包，比应用新的包拒绝、不静默丢字段。
  */
 interface ConversationStore {
@@ -36,6 +36,14 @@ interface ConversationStore {
 
     /** 翻阅用的一池归档历史：所有归档段按时间由旧到新拼起来。 */
     suspend fun loadArchivedPool(): List<ChatMessage>
+
+    /**
+     * 时间窗取历史：`[fromInclusive, toExclusive)`，**归档段与活跃段一并覆盖**——
+     * 素材采集按日取历史，窗口跨水位是常态，只扫一段就漏另一半。
+     * 各形态按自己的索引过滤（Room 走 period 收窄 + ts 谓词；JSON 无索引就地过滤）。
+     * 不承诺跨来源全序，要序由调用方排。
+     */
+    suspend fun messagesBetween(fromInclusive: Long, toExclusive: Long): List<ChatMessage>
 
     /** 归档段的删除（多选）。@return 实际删掉的条数。 */
     suspend fun removeFromShards(ids: Set<String>): Int

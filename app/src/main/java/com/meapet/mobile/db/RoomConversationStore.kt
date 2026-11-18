@@ -183,6 +183,23 @@ class RoomConversationStore(
         }
     }
 
+    /** 索引窗查：period 两端用写侧同一个 [ChatMessageRow.periodOf] 算，收窄不漏行（见 DAO 注）。 */
+    override suspend fun messagesBetween(fromInclusive: Long, toExclusive: Long): List<ChatMessage> {
+        return try {
+            dao.rowsBetween(
+                fromInclusive = fromInclusive,
+                toExclusive = toExclusive,
+                periodFrom = ChatMessageRow.periodOf(fromInclusive),
+                periodTo = ChatMessageRow.periodOf(toExclusive - 1),
+            ).map { it.toMessage() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Messages between $fromInclusive..$toExclusive are not readable", e)
+            emptyList()
+        }
+    }
+
     /**
      * 归档段的时间段（月份），从新到旧。**非挂起**（调用链在主线程起步）：
      * 先吃缓存；没缓存且库里有归档行时才短暂阻塞查一次（包在 IO 调度器上）。

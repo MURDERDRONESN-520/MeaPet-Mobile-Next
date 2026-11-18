@@ -5,11 +5,14 @@ import com.meapet.mobile.knowledge.CardStatus
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeEvent
 import com.meapet.mobile.knowledge.KnowledgeRepository
+import com.meapet.mobile.knowledge.KnowledgeRetriever
 import com.meapet.mobile.knowledge.KnowledgeSerialization
+import com.meapet.mobile.knowledge.RetrievalPolicy
 import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.FakeDataKeyProvider
 import com.meapet.mobile.security.KeyUnavailableException
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -309,5 +312,39 @@ class RoomKnowledgeStoreTest {
             assertTrue(expected.message!!.contains("知识库"))
         }
         assertTrue("打不开的库导入必须抛而不是装作成功", runCatching { store.replaceWith("[]") }.isFailure)
+    }
+
+    // ── 检索器下推（时间窗走库内谓词）─────────────────
+
+    private val today = LocalDate.of(2026, 11, 18)
+
+    /** 有窗的提问把日期谓词下推进库（Room 的 inDateRange）：窗外日子不参战，窗内短路段直通注入。 */
+    @Test
+    fun retrieverWindowPushdownOverRoom() = runTest {
+        val store = buildStore()
+        store.save(card("in", date = "2026-11-17", events = listOf(KnowledgeEvent(id = "e-in", text = "看了海"))))
+        store.save(card("out", date = "2026-11-10", events = listOf(KnowledgeEvent(id = "e-out", text = "去了公园"))))
+
+        val outcome = KnowledgeRetriever(store, emptyList()) { today }.retrieve("昨天干了啥")
+
+        assertEquals(RetrievalPolicy.Route.INJECT, outcome.route)
+        assertEquals(listOf("e-in"), outcome.hits.map { it.eventId })
+        assertEquals("昨天", outcome.timePhrase)
+    }
+
+    /** 窗里没记 ≠ 库空：两个出口不同——库空 EMPTY_LIBRARY，有库但窗内无记录 NO_ENTRY_IN_WINDOW。 */
+    @Test
+    fun retrieverDistinguishesEmptyLibraryFromEmptyWindow() = runTest {
+        assertEquals(
+            RetrievalPolicy.Route.EMPTY_LIBRARY,
+            KnowledgeRetriever(buildStore(), emptyList()) { today }.retrieve("昨天干了啥").route,
+        )
+
+        val store = buildStore()
+        store.save(card("other", date = "2026-11-10"))
+        assertEquals(
+            RetrievalPolicy.Route.NO_ENTRY_IN_WINDOW,
+            KnowledgeRetriever(store, emptyList()) { today }.retrieve("昨天干了啥").route,
+        )
     }
 }

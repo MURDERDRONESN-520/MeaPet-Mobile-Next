@@ -304,4 +304,37 @@ class RoomConversationStoreTest {
             assertTrue(expected.message!!.contains("会话库"))
         }
     }
+
+    // ── 时间窗取历史（messagesBetween）────────────────
+
+    /**
+     * 窗口跨水位是常态：素材采集按日取历史，归档段与活跃段都得回来。
+     * 前提：先 loadEnvelope 推一次水位（o1 落进归档段），再验证窗照取。
+     */
+    @Test
+    fun messagesBetweenCoversArchivedAndActiveAcrossWatermark() = runTest {
+        val store = buildStore(backgroundScope)
+        // contextStart=1：o1 在游标之前，loadEnvelope 的机会主义归档才切得动它
+        store.persist(envelope(listOf(msg("o1", 10, 3), msg("n1", 11, 5)), contextStart = 1))
+        store.loadEnvelope() // 机会主义归档：十月行滚进水位之下
+
+        assertEquals(0, store.loadEnvelope().messages.count { it.id == "o1" }) // 确已归档
+        val hit = store.messagesBetween(ts(10, 3), ts(11, 6))
+        assertEquals(listOf("o1", "n1"), hit.map { it.id })
+        // 只问归档段里的那天，也照取——水位不是这条查询的边界
+        assertEquals(listOf("o1"), store.messagesBetween(ts(10, 3), ts(10, 4)).map { it.id })
+    }
+
+    /** 半开区间：`from` 含、`to` 不含（逐日窗 `day..day+1` 的契约），月界窗口不漏边。 */
+    @Test
+    fun messagesBetweenIsHalfOpenAndCrossesMonthBoundary() = runTest {
+        val store = buildStore(backgroundScope)
+        store.persist(envelope(listOf(msg("a", 10, 31), msg("b", 11, 1))))
+        assertEquals(listOf("a", "b"), store.messagesBetween(ts(10, 31), ts(11, 2)).map { it.id })
+        // to 排他：11-2 那天的消息不进 [11-1, 11-2)
+        store.persist(envelope(listOf(msg("a", 10, 31), msg("b", 11, 1), msg("c", 11, 2))))
+        assertEquals(listOf("a", "b"), store.messagesBetween(ts(10, 31), ts(11, 2)).map { it.id })
+        // 空窗（from == to）什么都不给
+        assertTrue(store.messagesBetween(ts(11, 1), ts(11, 1)).isEmpty())
+    }
 }
