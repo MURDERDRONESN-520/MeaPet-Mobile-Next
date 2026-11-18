@@ -9,7 +9,6 @@ import com.meapet.mobile.chat.JsonConversationStore
 import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemorySerialization
-import com.meapet.mobile.security.AtRestCrypto
 import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.FakeDataKeyProvider
 import com.meapet.mobile.security.KeyUnavailableException
@@ -51,11 +50,11 @@ class BackupCryptoReconcileTest {
     private val memoryContent = "加密机里的一条记忆"
 
     /**
-     * 聊天与记忆都是生成式（存储现算明文文本，加密对账在 store 侧测试里）；
+     * 聊天、记忆与知识都是生成式（存储现算明文文本，加密对账在各自 store 侧测试里）；
      * 记忆的密文盘档/丢钥分支由 [MemoryRepository] 直接验。
      */
-    private fun sources(chat: String?, memory: String?, crypto: AtRestCrypto?) =
-        BackupSources(chatText = chat, memoryText = memory, atRestCrypto = crypto)
+    private fun sources(chat: String?, memory: String?) =
+        BackupSources(chatText = chat, memoryText = memory)
 
     /** 盘上密文、导出明文：包内不得带密文头（SQLite 刀后记忆改走 store.exportText 生成式）。 */
     @Test
@@ -68,7 +67,7 @@ class BackupCryptoReconcileTest {
 
         val exported = requireNotNull(MemoryRepository(dir, crypto = crypto).exportText())
         val byPath = BackupCollector
-            .collect(setOf(BackupCategory.MEMORY), sources(null, exported, crypto))
+            .collect(setOf(BackupCategory.MEMORY), sources(null, exported))
             .associateBy { it.zipPath }
         val packed = (byPath["files/memory"] as BackupItem.Text).content
         assertFalse("包内不得带密文头", CipherFileFormat.isEncrypted(packed.encodeToByteArray()))
@@ -135,7 +134,7 @@ class BackupCryptoReconcileTest {
         assertTrue("源机磁盘是密文", CipherFileFormat.isEncryptedFile(srcChat))
 
         val exported = BackupCollector
-            .collect(setOf(BackupCategory.CHAT), sources(requireNotNull(srcStore.exportText()), null, srcCrypto))
+            .collect(setOf(BackupCategory.CHAT), sources(requireNotNull(srcStore.exportText()), null))
             .associateBy { it.zipPath }
         val payload = (exported["files/chat"] as BackupItem.Text).content
         assertFalse("包内不得带密文头", CipherFileFormat.isEncrypted(payload.encodeToByteArray()))

@@ -61,6 +61,9 @@ class DbKeyManager(private val keyFile: File, private val provider: DataKeyProvi
 
         /** 记忆库的口令 blob 档名——与 [KEY_BLOB_NAME] 分档，两库不共钥。 */
         const val MEMORY_KEY_BLOB_NAME = "meapet_memory_db.key"
+
+        /** 知识库的口令 blob 档名——三库各持各钥，丢一把不牵连另两把。 */
+        const val KNOWLEDGE_KEY_BLOB_NAME = "meapet_knowledge_db.key"
     }
 }
 

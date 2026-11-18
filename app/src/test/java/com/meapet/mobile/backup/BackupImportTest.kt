@@ -46,7 +46,7 @@ class BackupImportTest {
                 },
                 chatText = chatText,
                 memoryText = "[]",
-                knowledgeFile = File(dir, "meapet_knowledge.json").apply { writeText("[]") },
+                knowledgeText = "[]",
                 wallpaperFile = wallpaper,
                 avatarFile = avatar,
                 petFormsDir = petRoot,

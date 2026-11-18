@@ -17,9 +17,6 @@ class BackupCollectorTest {
 
     private val dir: File = Files.createTempDirectory("collector_probe").toFile()
 
-    private fun textFile(name: String, text: String): File =
-        File(dir, name).apply { writeText(text) }
-
     private fun sources(
         chat: String? = chatText,
         memory: String? = memoryText,
@@ -31,7 +28,7 @@ class BackupCollectorTest {
         },
         chatText = chat,
         memoryText = memory,
-        knowledgeFile = knowledge?.let { textFile("meapet_knowledge.json", it) },
+        knowledgeText = knowledge,
         wallpaperFile = File(dir, "wallpaper_1700000000.jpg").apply {
             writeBytes(ByteArray(7) { 3 })
         },
@@ -68,7 +65,7 @@ class BackupCollectorTest {
 
     @Test
     fun knowledgeEntry_isPassthroughWhenPresent_absentWhenLibraryEmpty() {
-        // 日记天记录与手写卡同文件透传——包里就是磁盘上那份 JSON，不做任何重编码
+        // 生成式导出：包里就是存储现解的当前版本 JSON，本层不做任何重编码
         val knowledgeText =
             """[{"id":"k1","date":"2026-11-17","content":"今天去了海边","events":[{"id":"e1","text":"看海"}]}]"""
         val byPath = BackupCollector
@@ -76,7 +73,7 @@ class BackupCollectorTest {
             .associateBy { it.zipPath }
         assertEquals(knowledgeText, (byPath["files/knowledge"] as BackupItem.Text).content)
 
-        // 库空（从没落过盘）：类别不进包，也不进"本机可导"清单；有文件才报告可用
+        // 库空（没东西可导）：类别不进包，也不进"本机可导"清单；有导出文本才报告可用
         assertTrue(BackupCollector.collect(setOf(BackupCategory.KNOWLEDGE), sources()).isEmpty())
         assertFalse(BackupCategory.KNOWLEDGE in BackupCollector.availableCategories(sources()))
         assertTrue(

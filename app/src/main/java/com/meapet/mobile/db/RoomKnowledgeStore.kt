@@ -1,0 +1,248 @@
+package com.meapet.mobile.db
+
+import android.content.Context
+import android.util.Log
+import androidx.room.Room
+import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import com.meapet.mobile.knowledge.CardStatus
+import com.meapet.mobile.knowledge.KnowledgeCard
+import com.meapet.mobile.knowledge.KnowledgeRepository
+import com.meapet.mobile.knowledge.KnowledgeSerialization
+import com.meapet.mobile.knowledge.KnowledgeStore
+import com.meapet.mobile.knowledge.LegacyKnowledgeRead
+import com.meapet.mobile.security.KeyUnavailableException
+import java.io.File
+import java.time.Instant
+import kotlinx.coroutines.CancellationException
+
+/**
+ * 知识库持久化存储（SQLite/Room 形态：`meapet_knowledge.db` 两表）。
+ *
+ * ## 写路是语句级不是全量
+ * JSON 形态每存一条就全量重写整份知识文件；这里每笔变更是单条 INSERT/UPDATE/DELETE，
+ * 批量变更包在一个事务里一次落盘。读路整表取回——一年 365 条天记录的量级，不亏。
+ *
+ * ## 不做淘汰
+ * 知识库的既定裁定：自动删用户的历史事件不是容量问题该背的债，没有 maxItems，
+ * 软删除是打 `DISCARDED` 标不是删行。
+ *
+ * ## 旧 JSON 的迁移
+ * 库空且盘上有旧文件时，首访触发一次整体迁移（单事务，见 [ensureMigrated]）。
+ * 密钥解不开 → 整趟放弃、原文件不动，下次启动再试。
+ *
+ * ## 加密
+ * 开库形态跟盘走（与会话/记忆库同一哲学）：口令 blob 在 = 库是密的，读侧不问开关。
+ * 建库时是否落密态由装配层按 `crypto.enabled` 决定；**事后切换加密不做库级迁移**（待清算）。
+ *
+ * @param openHelperFactory null = 明文库；密态库传口令工厂或 [RefusingOpenHelperFactory]
+ * @param legacy 迁移读源（旧 JSON 形态的读取、损坏处置与留档改名都在它那里）
+ * @param keyBlobFile 口令 blob 档，仅用于「盘上是否密态」的判断；null = 明文库
+ */
+class RoomKnowledgeStore(
+    context: Context,
+    private val openHelperFactory: SupportSQLiteOpenHelper.Factory?,
+    private val legacy: KnowledgeRepository,
+    private val keyBlobFile: File?,
+) : KnowledgeStore {
+
+    companion object {
+        private const val TAG = "RoomKnlStore"
+        private const val META_MIGRATED = "migrated"
+    }
+
+    private val db = Room.databaseBuilder(context, KnowledgeDatabase::class.java, KnowledgeDatabase.NAME)
+        .apply { openHelperFactory?.let { openHelperFactory(it) } }
+        .build()
+    private val dao = db.knowledgeDao()
+
+    /** 迁移只在进程内做一次盘查；Refused 不置位，下次启动再试。 */
+    private var migratedDone = false
+
+    // ── 读路 ──────────────────────────────────────────
+
+    override suspend fun retrievable(): List<KnowledgeCard> = read("retrievable", emptyList()) {
+        dao.allRows().map { it.toCard() }.filter { it.status == CardStatus.ACTIVE }
+    }
+
+    override suspend fun all(): List<KnowledgeCard> = read("all", emptyList()) {
+        dao.allRows().map { it.toCard() }
+    }
+
+    override suspend fun findById(id: String): KnowledgeCard? = read("findById", null) {
+        dao.rowById(id)?.toCard()
+    }
+
+    override suspend fun byDate(isoDate: String): KnowledgeCard? = read("byDate", null) {
+        dao.rowByDate(isoDate)?.toCard()
+    }
+
+    override suspend fun inDateRange(fromInclusive: String, toInclusive: String): List<KnowledgeCard> =
+        read("inDateRange", emptyList()) {
+            dao.activeRowsInRange(fromInclusive, toInclusive).map { it.toCard() }
+        }
+
+    // ── 写路 ──────────────────────────────────────────
+
+    override suspend fun save(card: KnowledgeCard) {
+        write("save") { dao.upsertRows(listOf(KnowledgeCardRow.of(card))) }
+    }
+
+    /** 按日整条替换：先取不论状态的旧行（JSON 形态只换头一条，按 id 删保持同一语义）。 */
+    override suspend fun saveForDate(card: KnowledgeCard): KnowledgeCard? {
+        var previous: KnowledgeCard? = null
+        write("saveForDate") {
+            val prevRow = dao.rowByDateAny(card.date)
+            previous = prevRow?.toCard()
+            if (prevRow != null) dao.deleteById(prevRow.id)
+            dao.upsertRows(listOf(KnowledgeCardRow.of(card)))
+        }
+        return previous
+    }
+
+    override suspend fun discard(id: String) {
+        write("discard") { dao.updateStatus(id, CardStatus.DISCARDED.name) }
+    }
+
+    /**
+     * 命中埋点落事件上：全表扫出含该事件的行，重编事件列整列回写。
+     * 找不到的 id 静默跳过；不动天记录的 `updatedAt`。
+     */
+    override suspend fun touchEventHit(eventId: String, nowMs: Long) {
+        write("touchEventHit") {
+            val hitRow = dao.allRows().firstOrNull { row ->
+                KnowledgeSerialization.decodeEvents(row.events).any { it.id == eventId }
+            } ?: return@write
+            val updated = KnowledgeSerialization.decodeEvents(hitRow.events).map { e ->
+                if (e.id == eventId) e.copy(lastHitAt = nowMs, hitCount = e.hitCount + 1) else e
+            }
+            dao.updateEvents(hitRow.id, KnowledgeSerialization.encodeEvents(updated))
+        }
+    }
+
+    /**
+     * 导入用（决策③）：先校验后替换——解码在碰库之前，解不动返回 null 且什么都没动；
+     * 校验通过后单事务整替换，替换前内容整份交出供回滚。
+     * 库打不开（密钥档等）如实抛，现状未动。
+     */
+    override suspend fun replaceWith(text: String): List<KnowledgeCard>? {
+        val incoming = try {
+            KnowledgeSerialization.decode(text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Import payload not parseable as knowledge: ${e.javaClass.simpleName}")
+            return null
+        }
+        ensureMigrated()
+        return try {
+            db.withTransaction {
+                val previous = dao.allRows().map { it.toCard() }
+                dao.deleteAllRows()
+                dao.upsertRows(incoming.map { KnowledgeCardRow.of(it) })
+                previous
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw KeyUnavailableException("知识库打不开，无法导入：${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * 回滚用：把 [replaceWith] 交还原样装回（单事务整替换）。失败如实抛——
+     * 回滚静默失败会让人以为已还原，比导入失败更糟。
+     */
+    override suspend fun restoreAll(items: List<KnowledgeCard>) {
+        db.withTransaction {
+            dao.deleteAllRows()
+            dao.upsertRows(items.map { KnowledgeCardRow.of(it) })
+        }
+    }
+
+    /** 启动预热：提前触发同一套「首访迁移」。库打不开只报错，不毁库。 */
+    override suspend fun loadFromDisk() {
+        try {
+            ensureMigrated()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Knowledge DB warm-up failed (data preserved)", e)
+        }
+    }
+
+    // ── 导入导出与密态判断 ────────────────────────────
+
+    /**
+     * 生成式导出（决策②）：从库里现算当前版本明文 JSON，不回读盘上文件字节。
+     * 库里一条都没有返回 null；库打不开（密钥档/损坏）如实抛错。
+     */
+    override suspend fun exportText(): String? {
+        return try {
+            ensureMigrated()
+            val rows = dao.allRows()
+            if (rows.isEmpty()) null else KnowledgeSerialization.encode(rows.map { it.toCard() })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw KeyUnavailableException("知识库打不开，无法导出：${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /** 盘上是否密态：口令 blob 在，库就是密的（形态看盘，不看钥此刻在不在）。 */
+    override fun hasCipherStoredData(): Boolean = keyBlobFile?.isFile == true
+
+    // ── 迁移与统一错误口径 ────────────────────────────
+
+    /**
+     * 库空且盘上有旧 JSON 时做一次整体迁移。与记忆库同一套守卫：
+     * 标记在 / 库里有行 → 不再迁；读源 Refused（密钥档）→ 原文件不动、下次再试；
+     * 旧档没内容 → 不标也不改名（下次启动的盘查很便宜）。必须先于一切读写调用。
+     */
+    private suspend fun ensureMigrated() {
+        if (migratedDone) return
+        if (dao.migrationMarked() > 0 || dao.countAll() > 0) {
+            migratedDone = true
+            return
+        }
+        when (val read = legacy.readForMigration()) {
+            is LegacyKnowledgeRead.Refused -> {
+                Log.w(TAG, "Legacy knowledge not safe to migrate (key unavailable); file kept untouched")
+            }
+            is LegacyKnowledgeRead.Ready -> {
+                if (read.items.isEmpty()) return
+                db.withTransaction {
+                    dao.upsertRows(read.items.map { KnowledgeCardRow.of(it) })
+                    dao.putMeta(KnowledgeMetaRow(META_MIGRATED, Instant.now().toString()))
+                }
+                migratedDone = true
+                legacy.retireLegacyFile()
+                Log.i(TAG, "Migrated legacy JSON into DB: ${read.items.size} knowledge day records")
+            }
+        }
+    }
+
+    /** 读路统一口径：库打不开按空处置、库原样留着——毁库不可逆，空答下次还能再来。 */
+    private suspend fun <T> read(label: String, fallback: T, block: suspend () -> T): T =
+        try {
+            ensureMigrated()
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Knowledge DB unreadable for $label; answering empty (data preserved)", e)
+            fallback
+        }
+
+    /** 写路统一口径：整块一个事务；失败只记日志不外抛（库原样留着），与 JSON 形态的落盘口径一致。 */
+    private suspend fun write(label: String, block: suspend () -> Unit) {
+        try {
+            ensureMigrated()
+            db.withTransaction { block() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to $label in knowledge DB (write skipped, data preserved)", e)
+        }
+    }
+}

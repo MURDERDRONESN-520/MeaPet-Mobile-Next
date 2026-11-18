@@ -100,14 +100,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             settingsPrefs = settings.exportSnapshot(),
             chatText = container.conversationStore.exportText(),
             memoryText = container.memoryStore.exportText(),
-            knowledgeFile = container.knowledgeRepository.backupFile(),
+            knowledgeText = container.knowledgeStore.exportText(),
             wallpaperFile = container.wallpaperStore.backupFileFor(settings.getWallpaperPath()),
             // 头像只在图片档时有成品可导；文本档那格是设置值，已随 SETTINGS 走
             avatarFile = container.avatarStore.backupFileFor(
                 (com.meapet.mobile.avatar.AvatarSpec.decode(settings.getAvatar())
                     as? com.meapet.mobile.avatar.AvatarSpec.Image)?.path
             ),
-            atRestCrypto = container.atRestCrypto,
             petFormsDir = java.io.File(container.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR)
                 .takeIf { it.isDirectory },
             selectedPetForm = settings.getPetForm().ifBlank { null },

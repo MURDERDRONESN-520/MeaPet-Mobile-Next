@@ -123,6 +123,7 @@ class AppContainer(
     val atRestMigrator: com.meapet.mobile.security.AtRestMigrator by lazy {
         val chatDbFile = context.getDatabasePath(com.meapet.mobile.db.ChatDatabase.NAME)
         val memoryDbFile = context.getDatabasePath(com.meapet.mobile.db.MemoryDatabase.NAME)
+        val knowledgeDbFile = context.getDatabasePath(com.meapet.mobile.db.KnowledgeDatabase.NAME)
         com.meapet.mobile.security.AtRestMigrator(
             dir = File(context.cacheDir, "security"),
             chatFile = File(context.filesDir, "meapet_conversation.json"),
@@ -134,6 +135,8 @@ class AppContainer(
             chatDbKeyFile = File(requireNotNull(chatDbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KEY_BLOB_NAME),
             memoryDbFile = memoryDbFile,
             memoryDbKeyFile = File(requireNotNull(memoryDbFile.parentFile), com.meapet.mobile.db.DbKeyManager.MEMORY_KEY_BLOB_NAME),
+            knowledgeDbFile = knowledgeDbFile,
+            knowledgeDbKeyFile = File(requireNotNull(knowledgeDbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KNOWLEDGE_KEY_BLOB_NAME),
         )
     }
 
@@ -339,13 +342,46 @@ class AppContainer(
     }
 
     /**
-     * 知识库条目存储器。形状照 [memoryStore]：手写 JSON + 原子替换 + 同一档常驻加密，
-     * 同一开关同一密钥，导出导入面也接同一套。
+     * 知识库条目存储器——**JSON 文件形态**，2026-11-18 起降为迁移读源与测试基座，
+     * 不再直接接消费方（消费方持 [knowledgeStore]）。
      */
     val knowledgeRepository: com.meapet.mobile.knowledge.KnowledgeRepository by lazy {
         com.meapet.mobile.knowledge.KnowledgeRepository(
             dir = File(context.filesDir, "knowledge"),
             crypto = atRestCrypto,
+        )
+    }
+
+    /**
+     * 知识持久化存储（SQLite/Room 形态；旧 JSON 由库侧首访自动迁移）。
+     * 开库形态跟盘走，形状照 [memoryStore] 同一套：口令 blob 在 = 库是密的；
+     * 密钥不在场 → [com.meapet.mobile.db.RefusingOpenHelperFactory]，读按空处置、
+     * 写如实失败，盘上数据原样保留。知识库**不做淘汰**（人裁：历史事件不删）。
+     */
+    val knowledgeStore: com.meapet.mobile.knowledge.KnowledgeStore by lazy {
+        val dbFile = context.getDatabasePath(com.meapet.mobile.db.KnowledgeDatabase.NAME)
+        val keyBlobFile = File(requireNotNull(dbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KNOWLEDGE_KEY_BLOB_NAME)
+        val wantCipher = keyBlobFile.isFile || atRestCrypto.enabled
+        val factory: androidx.sqlite.db.SupportSQLiteOpenHelper.Factory? = if (!wantCipher) {
+            null
+        } else {
+            runCatching {
+                System.loadLibrary("sqlcipher")
+                val passphrase = com.meapet.mobile.db.DbKeyManager(keyBlobFile, atRestDataKeyProvider)
+                    .getOrCreatePassphrase()
+                net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
+            }.getOrElse { e ->
+                Log.w(TAG, "Knowledge DB cipher open unavailable; using refusing factory", e)
+                com.meapet.mobile.db.RefusingOpenHelperFactory(
+                    "知识库密态开库不可用：${e.message ?: e.javaClass.simpleName}"
+                )
+            }
+        }
+        com.meapet.mobile.db.RoomKnowledgeStore(
+            context = context,
+            openHelperFactory = factory,
+            legacy = knowledgeRepository,
+            keyBlobFile = keyBlobFile,
         )
     }
 
@@ -359,7 +395,7 @@ class AppContainer(
      */
     val knowledgeRetriever: com.meapet.mobile.knowledge.KnowledgeRetriever by lazy {
         com.meapet.mobile.knowledge.KnowledgeRetriever(
-            repository = knowledgeRepository,
+            repository = knowledgeStore,
             semanticPaths = listOf(
                 com.meapet.mobile.knowledge.CloudSweepPath(
                     clientProvider = { apiClient },
@@ -403,7 +439,7 @@ class AppContainer(
         com.meapet.mobile.diary.DiaryBackfill(
             collector = diaryMaterialCollector,
             generator = diaryGenerator,
-            repository = knowledgeRepository,
+            repository = knowledgeStore,
         )
     }
 
@@ -571,7 +607,7 @@ class AppContainer(
         conversationStore = conversationStore,
         conversationManager = conversationManager,
         memory = memoryStore,
-        knowledge = knowledgeRepository,
+        knowledge = knowledgeStore,
         wallpaper = wallpaperStore,
         avatar = avatarStore,
         stashDir = stashDir,
@@ -749,7 +785,7 @@ class AppContainer(
     // ── 启动预热 ──────────────────────────────────────
 
     /**
-     * 启动预热任务。[warmUp] 调用后完成记忆 + 会话历史的磁盘加载；
+     * 启动预热任务。[warmUp] 调用后完成记忆 + 知识 + 会话历史的磁盘加载；
      * ViewModel 可 `join()` 等待加载完成后刷新 UI。
      * 未调用 warmUp 时为已完成的空 Job（各仓库有惰性加载兜底，不会丢数据）。
      */
@@ -762,6 +798,7 @@ class AppContainer(
         warmUpJob = applicationScope.launch(Dispatchers.IO) {
             listOf(
                 launch { memoryStore.loadFromDisk() },
+                launch { knowledgeStore.loadFromDisk() },
                 launch { conversationManager.restore(conversationStore.loadEnvelope()) },
                 // 版本迁移：启动时异步执行（框架长期保留；当前 TTS step 预计 1.9.0 移除，见 docs/legacy-compat.md）
                 launch { LegacyMigration.run(context, settingsManager, ttsModelManager) },

@@ -3,6 +3,7 @@ package com.meapet.mobile.diary
 import android.util.Log
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeEvent
+import com.meapet.mobile.knowledge.KnowledgeStore
 import com.meapet.mobile.knowledge.knowledgeContentHash
 import java.time.LocalDate
 
@@ -48,7 +49,7 @@ sealed interface DiaryBackfillOutcome {
 class DiaryBackfill(
     private val collector: DiaryMaterialCollector,
     private val generator: DiaryGenerator,
-    private val repository: com.meapet.mobile.knowledge.KnowledgeRepository,
+    private val repository: KnowledgeStore,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {
 

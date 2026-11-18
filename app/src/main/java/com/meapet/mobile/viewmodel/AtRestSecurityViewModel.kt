@@ -173,6 +173,7 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
         if (container.atRestDataKeyProvider.keyExists()) return false
         return container.conversationStore.hasCipherStoredData() ||
             container.memoryStore.hasCipherStoredData() ||
+            container.knowledgeStore.hasCipherStoredData() ||
             ValueCipher.isEncoded(container.settingsManager.peekApiKeyRawStored())
     }
 

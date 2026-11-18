@@ -19,7 +19,7 @@ import java.time.LocalDate
  * 本类不碰网络、不碰 Android 组件，注入的 [semanticPaths] 在单测里换成假实现就能整条跑通。
  */
 class KnowledgeRetriever(
-    val repository: KnowledgeRepository,
+    val repository: KnowledgeStore,
     private val semanticPaths: List<SemanticPath>,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {

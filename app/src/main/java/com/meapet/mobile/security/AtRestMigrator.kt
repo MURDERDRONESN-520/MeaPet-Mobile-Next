@@ -46,6 +46,10 @@ class AtRestMigrator(
     private val memoryDbFile: File? = null,
     /** 记忆库口令 blob：在 = 库是密态，作废时连带删。 */
     private val memoryDbKeyFile: File? = null,
+    /** 知识库体；null = 本机没有库，作废通道跳过它。 */
+    private val knowledgeDbFile: File? = null,
+    /** 知识库口令 blob：在 = 库是密态，作废时连带删。 */
+    private val knowledgeDbKeyFile: File? = null,
 ) {
 
     companion object {
@@ -66,7 +70,7 @@ class AtRestMigrator(
 
     /**
      * 密钥不可解时的明示通道：**旧数据作废**（封形 A 的"故障格"处置，不做第二套密码栈、不假装能救）。
-     * 删掉两路密文文件、清掉解不开的 API Key、关掉总开关、清进度标记。返回作废的条目数。
+     * 删掉密文文件与各密态库三件套、清掉解不开的 API Key、关掉总开关、清进度标记。返回作废的条目数。
      *
      * 只有调用方拿到用户点名确认后才该走到这里——它不可逆。
      */
@@ -83,6 +87,7 @@ class AtRestMigrator(
         // 在重启后不见。这是作废授权语义自带的（重置本来就不承诺旧连接下的续写）。
         if (discardDbTriple(chatDbFile, chatDbKeyFile)) discarded++
         if (discardDbTriple(memoryDbFile, memoryDbKeyFile)) discarded++
+        if (discardDbTriple(knowledgeDbFile, knowledgeDbKeyFile)) discarded++
         if (ValueCipher.isEncoded(apiKeySettings.peekRawStored())) {
             apiKeySettings.rewriteStored { "" }
             discarded++
