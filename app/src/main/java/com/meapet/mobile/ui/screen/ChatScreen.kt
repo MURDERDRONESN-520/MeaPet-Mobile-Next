@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -75,6 +77,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
@@ -502,7 +505,12 @@ private fun ChatPage(
             .imePadding()
             .onGloballyPositioned { rootOrigin = it.localToScreen(androidx.compose.ui.geometry.Offset.Zero) }
     ) {
-        val screenHeight = maxHeight
+        // 白区/过渡带/贴线的基准高：键盘未弹时的整屏。imePadding 已把盒子削矮，
+        // 把 ime 高度加回去——键盘弹出时白区保持原大、整块上移，而不是跟着缩
+        // （2026-11-19 装机报「唤起输入法后档2的白区被缩小而非保持」）。
+        // ime 高度是窗口级读数，不受本节点 imePadding 的 inset 消费影响。
+        val density = LocalDensity.current
+        val screenHeight = maxHeight + with(density) { WindowInsets.ime.getBottom(density).toDp() }
 
         // 白区高度比例：档3=全屏，其余=TIER2_HEIGHT_FRACTION。档1 也保持该值（只是 alpha=0），
         // 这样档1↔档2 是纯淡入淡出；档2↔档3 才是高度伸缩。
