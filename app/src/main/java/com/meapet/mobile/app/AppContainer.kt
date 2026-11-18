@@ -24,8 +24,8 @@ import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.legacy.LegacyMigration
 import com.meapet.mobile.memory.MemoryManager
-import com.meapet.mobile.memory.MemoryRepository
 import com.meapet.mobile.memory.MemoryService
+import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.screen.ScreenAskFlow
 import com.meapet.mobile.screen.vision.SmolVlmEngine
 import com.meapet.mobile.screen.dlc.DlcPackManager
@@ -122,6 +122,7 @@ class AppContainer(
     /** 总开关的迁移编排（设置页触发；标记文件放 cacheDir——丢了只少一条续传提示，文件自描述足以收敛）。 */
     val atRestMigrator: com.meapet.mobile.security.AtRestMigrator by lazy {
         val chatDbFile = context.getDatabasePath(com.meapet.mobile.db.ChatDatabase.NAME)
+        val memoryDbFile = context.getDatabasePath(com.meapet.mobile.db.MemoryDatabase.NAME)
         com.meapet.mobile.security.AtRestMigrator(
             dir = File(context.cacheDir, "security"),
             chatFile = File(context.filesDir, "meapet_conversation.json"),
@@ -131,6 +132,8 @@ class AppContainer(
             text = { res, args -> context.getString(res, *args) },
             chatDbFile = chatDbFile,
             chatDbKeyFile = File(requireNotNull(chatDbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KEY_BLOB_NAME),
+            memoryDbFile = memoryDbFile,
+            memoryDbKeyFile = File(requireNotNull(memoryDbFile.parentFile), com.meapet.mobile.db.DbKeyManager.MEMORY_KEY_BLOB_NAME),
         )
     }
 
@@ -273,15 +276,50 @@ class AppContainer(
         )
     }
 
-    /** 记忆存储器。 */
-    val memoryRepository: MemoryRepository by lazy {
-        MemoryRepository(context.filesDir, maxItems = config.maxMemoryItems, crypto = atRestCrypto)
+    /**
+     * 记忆持久化存储（SQLite/Room 形态；旧 JSON 由库侧首访自动迁移）。
+     *
+     * 开库形态跟盘走，与 [conversationStore] 同一套：口令 blob 在 = 库是密的，读侧不问开关；
+     * 开关只决定本轮首次开库要不要落密态。记忆库有自己的 blob 档（两库不共钥）。
+     * 密钥不在场 → [com.meapet.mobile.db.RefusingOpenHelperFactory]：开库即明确异常，
+     * 读按空处置、写如实失败，盘上数据原样保留。
+     */
+    val memoryStore: MemoryStore by lazy {
+        val dbFile = context.getDatabasePath(com.meapet.mobile.db.MemoryDatabase.NAME)
+        val keyBlobFile = File(requireNotNull(dbFile.parentFile), com.meapet.mobile.db.DbKeyManager.MEMORY_KEY_BLOB_NAME)
+        val wantCipher = keyBlobFile.isFile || atRestCrypto.enabled
+        val factory: androidx.sqlite.db.SupportSQLiteOpenHelper.Factory? = if (!wantCipher) {
+            null
+        } else {
+            runCatching {
+                System.loadLibrary("sqlcipher")
+                val passphrase = com.meapet.mobile.db.DbKeyManager(keyBlobFile, atRestDataKeyProvider)
+                    .getOrCreatePassphrase()
+                net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
+            }.getOrElse { e ->
+                Log.w(TAG, "Memory DB cipher open unavailable; using refusing factory", e)
+                com.meapet.mobile.db.RefusingOpenHelperFactory(
+                    "记忆库密态开库不可用：${e.message ?: e.javaClass.simpleName}"
+                )
+            }
+        }
+        com.meapet.mobile.db.RoomMemoryStore(
+            context = context,
+            openHelperFactory = factory,
+            legacy = com.meapet.mobile.memory.MemoryRepository(
+                context.filesDir,
+                maxItems = config.maxMemoryItems,
+                crypto = atRestCrypto,
+            ),
+            keyBlobFile = keyBlobFile,
+            maxItems = config.maxMemoryItems,
+        )
     }
 
     /** 记忆业务服务。 */
     val memoryService: MemoryService by lazy {
         MemoryService(
-            repository = memoryRepository,
+            repository = memoryStore,
             summarizationClient = { apiClient },
             settingsManager = settingsManager,
             language = { aiLanguage },
@@ -293,7 +331,7 @@ class AppContainer(
     val memoryManager: MemoryManager by lazy {
         MemoryManager(
             service = memoryService,
-            repository = memoryRepository,
+            repository = memoryStore,
             settingsManager = settingsManager,
             language = { aiLanguage },
             config = config
@@ -301,7 +339,7 @@ class AppContainer(
     }
 
     /**
-     * 知识库条目存储器。形状照 [memoryRepository]：手写 JSON + 原子替换 + 同一档常驻加密，
+     * 知识库条目存储器。形状照 [memoryStore]：手写 JSON + 原子替换 + 同一档常驻加密，
      * 同一开关同一密钥，导出导入面也接同一套。
      */
     val knowledgeRepository: com.meapet.mobile.knowledge.KnowledgeRepository by lazy {
@@ -339,7 +377,7 @@ class AppContainer(
     val diaryMaterialCollector: com.meapet.mobile.diary.DiaryMaterialCollector by lazy {
         com.meapet.mobile.diary.DiaryMaterialCollector(
             conversationManager = conversationManager,
-            memoryRepository = memoryRepository,
+            memoryStore = memoryStore,
         )
     }
 
@@ -532,7 +570,7 @@ class AppContainer(
         settings = settingsManager,
         conversationStore = conversationStore,
         conversationManager = conversationManager,
-        memory = memoryRepository,
+        memory = memoryStore,
         knowledge = knowledgeRepository,
         wallpaper = wallpaperStore,
         avatar = avatarStore,
@@ -723,7 +761,7 @@ class AppContainer(
     fun warmUp() {
         warmUpJob = applicationScope.launch(Dispatchers.IO) {
             listOf(
-                launch { memoryRepository.loadFromDisk() },
+                launch { memoryStore.loadFromDisk() },
                 launch { conversationManager.restore(conversationStore.loadEnvelope()) },
                 // 版本迁移：启动时异步执行（框架长期保留；当前 TTS step 预计 1.9.0 移除，见 docs/legacy-compat.md）
                 launch { LegacyMigration.run(context, settingsManager, ttsModelManager) },
@@ -799,7 +837,7 @@ class AppContainer(
      * 清除所有记忆数据。
      */
     suspend fun clearAllMemories() {
-        memoryRepository.clear()
+        memoryStore.clear()
     }
 
     /**
@@ -807,7 +845,7 @@ class AppContainer(
      */
     suspend fun resetAll() {
         conversationManager.clear()
-        memoryRepository.clear()
+        memoryStore.clear()
     }
 
     // ── 内部可变缓存（用于 reload） ──

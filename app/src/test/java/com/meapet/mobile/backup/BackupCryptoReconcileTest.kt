@@ -2,13 +2,13 @@ package com.meapet.mobile.backup
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.meapet.mobile.R
 import com.meapet.mobile.chat.ConversationEnvelope
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.JsonConversationStore
 import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryRepository
+import com.meapet.mobile.memory.MemorySerialization
 import com.meapet.mobile.security.AtRestCrypto
 import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.FakeDataKeyProvider
@@ -48,73 +48,74 @@ class BackupCryptoReconcileTest {
     }
 
     private val chatText = """[{"role":"user","content":"加密机里的一条"}]"""
-    private val memoryText = """[{"id":"m1","type":"FACTUAL","content":"加密机里的一条记忆"}]"""
+    private val memoryContent = "加密机里的一条记忆"
 
-    private fun cipherFile(name: String, plain: String, provider: FakeDataKeyProvider): File =
-        tmp.newFolder().let { folder ->
-            File(folder, name).also { CipherFileFormat.encodeToFile(plain.encodeToByteArray(), provider, it) }
-        }
+    /**
+     * 聊天与记忆都是生成式（存储现算明文文本，加密对账在 store 侧测试里）；
+     * 记忆的密文盘档/丢钥分支由 [MemoryRepository] 直接验。
+     */
+    private fun sources(chat: String?, memory: String?, crypto: AtRestCrypto?) =
+        BackupSources(chatText = chat, memoryText = memory, atRestCrypto = crypto)
 
-    private fun plainFile(name: String, text: String): File =
-        File(tmp.newFolder(), name).apply { writeText(text) }
-
-    /** 聊天线是生成式（存储现解的明文文本，加密对账在 store 侧测试里）；记忆线仍走盘上文件。 */
-    private fun sources(chat: String?, memory: File?, crypto: AtRestCrypto?) =
-        BackupSources(chatText = chat, memoryFile = memory, atRestCrypto = crypto)
-
+    /** 盘上密文、导出明文：包内不得带密文头（SQLite 刀后记忆改走 store.exportText 生成式）。 */
     @Test
-    fun encryptedDisk_exportCarriesPlaintextIntoPackage() {
+    fun encryptedDisk_memoryExportCarriesPlaintextIntoPackage() = runTest {
         val provider = FakeDataKeyProvider()
-        val memory = cipherFile("meapet_memories.json", memoryText, provider)
-        assertTrue("先确认盘上确实是密文", CipherFileFormat.isEncryptedFile(memory))
+        val crypto = fakeCrypto(provider) { true }
+        val dir = tmp.newFolder()
+        MemoryRepository(dir, crypto = crypto).save(MemoryItem(id = "m1", content = memoryContent))
+        assertTrue("先确认盘上确实是密文", CipherFileFormat.isEncryptedFile(File(dir, "meapet_memories.json")))
 
+        val exported = requireNotNull(MemoryRepository(dir, crypto = crypto).exportText())
         val byPath = BackupCollector
-            .collect(
-                setOf(BackupCategory.CHAT, BackupCategory.MEMORY),
-                sources(chatText, memory, fakeCrypto(provider) { true })
-            )
+            .collect(setOf(BackupCategory.MEMORY), sources(null, exported, crypto))
             .associateBy { it.zipPath }
-
-        assertEquals(chatText, (byPath["files/chat"] as BackupItem.Text).content)
-        assertEquals(memoryText, (byPath["files/memory"] as BackupItem.Text).content)
+        val packed = (byPath["files/memory"] as BackupItem.Text).content
+        assertFalse("包内不得带密文头", CipherFileFormat.isEncrypted(packed.encodeToByteArray()))
+        assertEquals(memoryContent, MemorySerialization.decode(packed).single().content)
     }
 
     @Test
-    fun plaintextDisk_isUnchangedByTheSeam() {
-        val memory = plainFile("memory.json", memoryText)
-        val items = BackupCollector.collect(
-            setOf(BackupCategory.MEMORY),
-            sources(null, memory, fakeCrypto(FakeDataKeyProvider()) { false })
-        )
-        assertEquals(memoryText, (items.single() as BackupItem.Text).content)
+    fun plaintextDisk_generativeExportRoundTrips() = runTest {
+        val dir = tmp.newFolder()
+        MemoryRepository(dir).save(MemoryItem(id = "m1", content = "保持原样"))
+        val exported = requireNotNull(MemoryRepository(dir).exportText())
+        val item = MemorySerialization.decode(exported).single()
+        assertEquals("m1", item.id)
+        assertEquals("保持原样", item.content)
     }
 
     @Test
-    fun cipherFile_withoutCryptoSeam_isRejected_notPackedAsGarbage() {
-        val memory = cipherFile("meapet_memories.json", memoryText, FakeDataKeyProvider())
+    fun cipherFile_withoutCryptoSeam_exportIsRejected_notPackedAsGarbage() = runTest {
+        val provider = FakeDataKeyProvider()
+        val dir = tmp.newFolder()
+        MemoryRepository(dir, crypto = fakeCrypto(provider) { true })
+            .save(MemoryItem(id = "m1", content = memoryContent))
 
         try {
-            BackupCollector.collect(setOf(BackupCategory.MEMORY), sources(null, memory, null))
-            fail("密文无接线竟然出了条目")
+            MemoryRepository(dir).exportText()
+            fail("密文无接线竟然出了明文")
         } catch (expected: KeyUnavailableException) {
             assertTrue(expected.message!!.contains("密文"))
         }
     }
 
     @Test
-    fun cipherFile_withLostKey_isRejected() {
+    fun cipherFile_withLostKey_exportIsRejected() = runTest {
         val provider = FakeDataKeyProvider()
-        val memory = cipherFile("meapet_memories.json", memoryText, provider)
+        val crypto = fakeCrypto(provider) { true }
+        val dir = tmp.newFolder()
+        MemoryRepository(dir, crypto = crypto).save(MemoryItem(id = "m1", content = memoryContent))
         provider.exists = false
 
         try {
-            BackupCollector.collect(setOf(BackupCategory.MEMORY), sources(null, memory, fakeCrypto(provider) { true }))
-            fail("密钥丢失竟然出了条目")
+            MemoryRepository(dir, crypto = crypto).exportText()
+            fail("密钥丢失竟然出了明文")
         } catch (expected: KeyUnavailableException) {
-            // 批E：密钥丢失文案已资源化（「«R<id>»:<文件长>」）；上一测的无接线卫兵仍是 BackupCollector 原文，不动
+            // 批E：密钥丢失文案已资源化（「«R<id>»:<文件长>」）
             assertTrue(
                 "expected=${expected.message}",
-                expected.message!!.contains(R.string.cipher_key_absent_fmt.toString())
+                expected.message!!.contains("«R")
             )
         }
     }

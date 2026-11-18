@@ -10,17 +10,19 @@ import java.io.File
  * 导出采集的四路源。由装配层（AppContainer/设置页）填，采集层不认识任何 Manager 类型——
  * 这样这一层能在 JVM 单测里跑（不依赖 Android）。缺位的源传 null，对应类别不进包。
  *
- * [chatText] 是**生成式**导出：装配层从存储（SQLite）现解出当前版本信封的明文 JSON，
- * 存储形态（库/文件）与本层无关；解不开当场抛，包不落盘。
+ * [chatText] / [memoryText] 都是**生成式**导出：装配层从存储（SQLite）现解出当前版本的
+ * 明文 JSON，存储形态（库/文件）与本层无关；解不开当场抛，包不落盘。
  *
- * [atRestCrypto] 是记忆/知识两路的解密读接缝（人工裁决 2026-10-20 09:48「解密导出，包维持现状」）：
+ * [atRestCrypto] 是知识一路的解密读接缝（人工裁决 2026-10-20 09:48「解密导出，包维持现状」）：
  * 磁盘是密文就先解回明文再入包，包内仍是明文 JSON、外层 zip4j 信封不变。
+ * （记忆/会话迁入库形态后，解密在各自存储的导出里发生，本层不再经手。）
  */
 data class BackupSources(
     val settingsPrefs: Preferences? = null,
     /** 会话导出文本（当前版本信封明文 JSON）；没有可导内容为 null。 */
     val chatText: String? = null,
-    val memoryFile: File? = null,
+    /** 记忆导出文本（当前版本记忆清单明文 JSON）；没有可导内容为 null。 */
+    val memoryText: String? = null,
     /** 知识库条目文件（`meapet_knowledge.json`）；库还是空的（没落过盘）时为 null。 */
     val knowledgeFile: File? = null,
     val wallpaperFile: File? = null,
@@ -38,9 +40,9 @@ data class BackupSources(
 /**
  * 选中的类别 → 待写出的条目列表。
  *
- * 口径：聊天是**生成式**（存储现解的当前版本信封，见 [BackupSources.chatText]）；
- * 记忆/知识**原文透传**（不重新序列化——重新编码会把当时字节换成当前模型
- * 能表达的形态，等于偷偷做迁移；常驻加密开启时"原文"= 解密回的那份原始字节，
+ * 口径：聊天与记忆都是**生成式**（存储现解的当前版本 JSON，见 [BackupSources.chatText] /
+ * [BackupSources.memoryText]）；知识**原文透传**（不重新序列化——重新编码会把当时字节
+ * 换成当前模型能表达的形态，等于偷偷做迁移；常驻加密开启时"原文"= 解密回的那份原始字节，
  * 解不开当场抛，**绝不把密文当明文塞进包**）；壁纸按**磁盘现名**入包（人工裁决 2026-10-20），
  * 现名先安全化再进 zipPath，写出层还会再兜一道越界检查。
  */
@@ -70,8 +72,8 @@ object BackupCollector {
             }
         }
         if (BackupCategory.MEMORY in selected) {
-            sources.memoryFile?.backupOrNull()?.let {
-                items += BackupItem.Text(BackupExporter.pathFor(BackupCategory.MEMORY), readForExport(it, sources))
+            sources.memoryText?.takeIf { it.isNotBlank() }?.let {
+                items += BackupItem.Text(BackupExporter.pathFor(BackupCategory.MEMORY), it)
             }
         }
         if (BackupCategory.KNOWLEDGE in selected) {
@@ -111,11 +113,11 @@ object BackupCollector {
     private fun File.backupOrNull(): File? = takeIf { it.isFile && it.length() > 0L }
 
     /**
-     * 聊天/记忆的取文：明文直读；密文走常驻解密接缝。
+     * 知识的取文：明文直读；密文走常驻解密接缝。
      *
      * 两条"不静默"：密文而无接线（crypto=null）抛 [KeyUnavailableException]（按明文硬读会把
      * 密文当明文写进包）；密钥丢失时 readPlain 自己也抛同一档——调用方（导出协程的 runCatching）
-     * 报错，包不落盘。与 ConversationStore.decodeTextLocked 同一判据，两处不各写一套。
+     * 报错，包不落盘。与存储层的 decodeTextLocked 同一判据，两处不各写一套。
      */
     private fun readForExport(file: File, sources: BackupSources): String {
         val encrypted = CipherFileFormat.isEncryptedFile(file)
@@ -134,7 +136,7 @@ object BackupCollector {
         val available = mutableSetOf<BackupCategory>()
         if (sources.settingsPrefs != null) available += BackupCategory.SETTINGS
         if (sources.chatText?.isNotBlank() == true) available += BackupCategory.CHAT
-        if (sources.memoryFile?.backupOrNull() != null) available += BackupCategory.MEMORY
+        if (sources.memoryText?.isNotBlank() == true) available += BackupCategory.MEMORY
         if (sources.knowledgeFile?.backupOrNull() != null) available += BackupCategory.KNOWLEDGE
         if (sources.wallpaperFile?.backupOrNull() != null) available += BackupCategory.WALLPAPER
         if (sources.avatarFile?.backupOrNull() != null) available += BackupCategory.AVATAR

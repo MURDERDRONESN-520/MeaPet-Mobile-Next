@@ -45,7 +45,7 @@ class BackupImportTest {
                     this[stringPreferencesKey("api_key")] = "sk-SECRET"
                 },
                 chatText = chatText,
-                memoryFile = File(dir, "meapet_memories.json").apply { writeText("[]") },
+                memoryText = "[]",
                 knowledgeFile = File(dir, "meapet_knowledge.json").apply { writeText("[]") },
                 wallpaperFile = wallpaper,
                 avatarFile = avatar,

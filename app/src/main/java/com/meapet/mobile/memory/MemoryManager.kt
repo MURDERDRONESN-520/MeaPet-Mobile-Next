@@ -12,16 +12,16 @@ import kotlinx.coroutines.sync.withLock
  *
  * ## 职责
  * - 对外暴露记忆系统功能（ChatService、ViewModel 等调用方仅需与此类交互）；
- * - 编排 [MemoryService] 与 [MemoryRepository] 的调用顺序；
+ * - 编排 [MemoryService] 与 [MemoryStore] 的调用顺序；
  * - 构建注入 system prompt 的记忆上下文（含 [MemoryOpsProtocol] 协议说明）。
  *
  * 记忆该不该记、记什么，主要由大模型在回复中通过 [MemoryOpsProtocol] 自己声明；
  * 本类负责把声明的操作转交给 [MemoryService] 落库，以及按设置的轮次触发摘要。
- * 人工新增/修改（[addMemory]、[updateMemory]）不经模型，直接走 [MemoryRepository.save]。
+ * 人工新增/修改（[addMemory]、[updateMemory]）不经模型，直接走 [MemoryStore.save]。
  *
  * ## 用法示例
  * ```kotlin
- * val memoryManager = MemoryManager(memoryService, memoryRepository, settingsManager, config)
+ * val memoryManager = MemoryManager(memoryService, memoryStore, settingsManager, config)
  *
  * // 对话后调用（ops 来自 MemoryOpsProtocol.extract）
  * memoryManager.onExchangeComplete(ops)
@@ -39,7 +39,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class MemoryManager(
     private val service: MemoryService,
-    private val repository: MemoryRepository,
+    private val repository: MemoryStore,
     private val settingsManager: SettingsManager,
     /** 当前 AI 语种（i18n L4-D，#176）：每轮现取，人设/协议/记忆同语种。 */
     private val language: () -> AiLanguage = { AiLanguage.ZH },
@@ -175,8 +175,8 @@ class MemoryManager(
     /**
      * 人工新增一条记忆（「查看记忆」悬浮窗的「新增」入口）。
      *
-     * 默认落 FACTUAL 而非短期/长期：[MemoryRepository.getRelevant] 只认模型创建时给的 keywords，
-     * 手写记忆没有这份列表，只有 persona 通道（[MemoryRepository.getPersonaFacts]）每轮全量注入、
+     * 默认落 FACTUAL 而非短期/长期：[MemoryStore.getRelevant] 只认模型创建时给的 keywords，
+     * 手写记忆没有这份列表，只有 persona 通道（[MemoryStore.getPersonaFacts]）每轮全量注入、
      * 不依赖关键词——否则"新增了但模型永远看不见"。重要性 0.9：人亲手写的就是明示意图，
      * 条数封顶按重要性排序时不能挤掉它。
      * 二者都是编辑器初值而非定死口径（第二步，人令 2026-11-14：type/importance 可编）。

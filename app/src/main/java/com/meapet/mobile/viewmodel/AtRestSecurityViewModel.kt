@@ -8,7 +8,6 @@ import com.meapet.mobile.R
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.security.AtRestMigrator
 import com.meapet.mobile.security.BootloaderTrust
-import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.MigrationDirection
 import com.meapet.mobile.security.MigrationProgress
 import com.meapet.mobile.security.MigrationRejectedException
@@ -169,11 +168,11 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    /** 磁盘上有密文（文件、`k1:` 值或会话库）而 Keystore 那把钥不在场。 */
+    /** 磁盘上有密文（文件、`k1:` 值或任一密态库）而 Keystore 那把钥不在场。 */
     private fun cipherishButKeyGone(): Boolean {
         if (container.atRestDataKeyProvider.keyExists()) return false
         return container.conversationStore.hasCipherStoredData() ||
-            container.memoryRepository.backupFile()?.let { CipherFileFormat.isEncryptedFile(it) } == true ||
+            container.memoryStore.hasCipherStoredData() ||
             ValueCipher.isEncoded(container.settingsManager.peekApiKeyRawStored())
     }
 

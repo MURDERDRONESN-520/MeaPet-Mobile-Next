@@ -25,7 +25,7 @@ import kotlinx.serialization.json.Json
  * 基于长度/关键词的启发式提取，只负责校验、落库与摘要编排。
  *
  * ## 依赖关系
- * - [MemoryRepository] — 数据存储（必需）；
+ * - [MemoryStore] — 数据存储（必需）；
  * - [OpenAiCompatibleClient] — 用于摘要短期记忆（可选，无此 client 时静默跳过摘要）；
  * - [SettingsManager] — 读取记忆开关配置。
  *
@@ -41,7 +41,7 @@ import kotlinx.serialization.json.Json
  * @param config 应用配置
  */
 class MemoryService(
-    private val repository: MemoryRepository,
+    private val repository: MemoryStore,
     private val summarizationClient: () -> OpenAiCompatibleClient?,
     private val settingsManager: SettingsManager,
     /** 当前 AI 语种（i18n L4-D，#176）：摘要请求现取，语言切了立即生效。 */
@@ -65,7 +65,7 @@ class MemoryService(
      * 应用模型本轮声明的记忆操作（创建/更新/删除）。
      *
      * 单条操作解析失败（如校验不通过）只记日志跳过，不影响其余操作；
-     * 所有变更收集完后交给 [MemoryRepository.applyChanges] **整批只落盘一次**，
+     * 所有变更收集完后交给 [MemoryStore.applyChanges] **整批只落盘一次**，
      * 避免逐条 save/delete 把整库全量重写 N 次（写放大）。
      */
     suspend fun applyOps(ops: List<MemoryOp>) {
@@ -177,7 +177,7 @@ class MemoryService(
                 val result = parseSummaryResult(raw) ?: return@withContext null
                 if (result.content.isBlank()) return@withContext null
 
-                // keywords 为空的长期记忆永远匹配不上（MemoryRepository.getRelevant 直接跳过），
+                // keywords 为空的长期记忆永远匹配不上（MemoryStore.getRelevant 直接跳过），
                 // 落库就等于删掉 N 条短期记忆换来一条检索不到的死记录——宁可放弃本次摘要
                 val keywords = result.keywords.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(8)
                 if (keywords.isEmpty()) {

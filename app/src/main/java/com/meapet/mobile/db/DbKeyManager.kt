@@ -10,13 +10,14 @@ import java.io.File
 import java.security.SecureRandom
 
 /**
- * 会话库的口令管理：Keystore 密钥**不可导出**，不能直接当 SQLCipher 口令，
+ * 库口令管理：Keystore 密钥**不可导出**，不能直接当 SQLCipher 口令，
  * 所以走「随机口令 + Keystore 包裹成 blob 文件」的两层：
- * 首次建库生成 32 字节随机口令，用 [DataKeyProvider] 加密后落 `meapet_chat_db.key`；
- * 开库时解包。Keystore 密钥不在场或 blob 解不开 → 抛 [KeyUnavailableException]，
- * 与文件形态的「密钥档」同一语义（数据留在盘上，调用方按空信封处置，**不毁库**）。
+ * 首次建库生成 32 字节随机口令，用 [DataKeyProvider] 加密后落 blob 档；开库时解包。
+ * Keystore 密钥不在场或 blob 解不开 → 抛 [KeyUnavailableException]，
+ * 与文件形态的「密钥档」同一语义（数据留在盘上，调用方按空数据处置，**不毁库**）。
  *
  * blob 的形态就是 [CipherFileFormat]（自描述、带 IV 与认证标签）——不另造第二套封装。
+ * 每个库各有一份口令档（会话库与记忆库不共钥），实例按 [keyFile] 区分。
  */
 class DbKeyManager(private val keyFile: File, private val provider: DataKeyProvider) {
 
@@ -57,6 +58,9 @@ class DbKeyManager(private val keyFile: File, private val provider: DataKeyProvi
 
         /** 口令 blob 档名（落在数据库同目录 `databases/` 下，与库体一起备份/作废）。 */
         const val KEY_BLOB_NAME = "meapet_chat_db.key"
+
+        /** 记忆库的口令 blob 档名——与 [KEY_BLOB_NAME] 分档，两库不共钥。 */
+        const val MEMORY_KEY_BLOB_NAME = "meapet_memory_db.key"
     }
 }
 

@@ -42,6 +42,10 @@ class AtRestMigrator(
     private val chatDbFile: File? = null,
     /** 会话库口令 blob：在 = 库是密态（形态跟盘走），作废时连带删。 */
     private val chatDbKeyFile: File? = null,
+    /** 记忆库体；null = 本机没有库，作废通道跳过它。 */
+    private val memoryDbFile: File? = null,
+    /** 记忆库口令 blob：在 = 库是密态，作废时连带删。 */
+    private val memoryDbKeyFile: File? = null,
 ) {
 
     companion object {
@@ -74,28 +78,11 @@ class AtRestMigrator(
             }
         }
         // 密态会话库随「旧数据作废」一起走：口令 blob 在 = 库是密的，库体与 wal/shm
-        // 侧车连带口令档整组删掉，计一条。已知边界（如实留档）：进程内 Room 连接若还
-        // 开着，删掉的是目录项、后续写入落到失联 inode——重置后本进程内新写的聊天可能
+        // 侧车连带口令档整组删掉，各计一条。已知边界（如实留档）：进程内 Room 连接若还
+        // 开着，删掉的是目录项、后续写入落到失联 inode——重置后本进程内新写的数据可能
         // 在重启后不见。这是作废授权语义自带的（重置本来就不承诺旧连接下的续写）。
-        val dbFile = chatDbFile
-        if (dbFile != null && chatDbKeyFile?.isFile == true) {
-            val sidecars = listOfNotNull(
-                dbFile,
-                File(dbFile.path + "-wal"),
-                File(dbFile.path + "-shm"),
-                chatDbKeyFile,
-            )
-            var removedAny = false
-            sidecars.forEach { target ->
-                if (target.isFile) {
-                    removedAny = true
-                    if (!target.delete()) {
-                        throw MigrationRejectedException(text(R.string.migrator_delete_failed_fmt, arrayOf(target.name)))
-                    }
-                }
-            }
-            if (removedAny) discarded++
-        }
+        if (discardDbTriple(chatDbFile, chatDbKeyFile)) discarded++
+        if (discardDbTriple(memoryDbFile, memoryDbKeyFile)) discarded++
         if (ValueCipher.isEncoded(apiKeySettings.peekRawStored())) {
             apiKeySettings.rewriteStored { "" }
             discarded++
@@ -112,6 +99,30 @@ class AtRestMigrator(
         return matchesFile(chatFile, enabled) &&
             matchesFile(memoryFile, enabled) &&
             matchesValue(apiKeySettings.peekRawStored(), enabled)
+    }
+
+    /**
+     * 作废一路密态库的「库体三件套 + 口令档」。@return 是否真的删了东西（计一条用）。
+     * 口令 blob 不在场 = 这路库不是密态，不动它。
+     */
+    private fun discardDbTriple(dbFile: File?, keyFile: File?): Boolean {
+        if (dbFile == null || keyFile?.isFile != true) return false
+        val sidecars = listOf(
+            dbFile,
+            File(dbFile.path + "-wal"),
+            File(dbFile.path + "-shm"),
+            keyFile,
+        )
+        var removedAny = false
+        sidecars.forEach { target ->
+            if (target.isFile) {
+                if (!target.delete()) {
+                    throw MigrationRejectedException(text(R.string.migrator_delete_failed_fmt, arrayOf(target.name)))
+                }
+                removedAny = true
+            }
+        }
+        return removedAny
     }
 
     /** 不存在的文件不参与判据（没数据就没不一致可言）。 */

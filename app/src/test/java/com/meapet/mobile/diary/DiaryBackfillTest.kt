@@ -55,7 +55,7 @@ class DiaryBackfillTest {
                 ChatMessage(role = ChatRole.assistant, content = "开心！", timestamp = ts(day, 11)),
             )
         }
-        return DiaryMaterialCollector(manager, memoryRepository = null, zone = zone)
+        return DiaryMaterialCollector(manager, memoryStore = null, zone = zone)
     }
 
     private fun fakeChatResponse(assistantContent: String): String {

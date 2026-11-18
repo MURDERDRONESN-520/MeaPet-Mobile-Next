@@ -3,7 +3,7 @@ package com.meapet.mobile.diary
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ConversationManager
-import com.meapet.mobile.memory.MemoryRepository
+import com.meapet.mobile.memory.MemoryStore
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -25,7 +25,7 @@ import java.time.ZoneId
  */
 class DiaryMaterialCollector(
     private val conversationManager: ConversationManager?,
-    private val memoryRepository: MemoryRepository?,
+    private val memoryStore: MemoryStore?,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) {
     /** 取集一天的素材。两个来源都可以缺（没接的路线照空算，不抛）。 */
@@ -43,7 +43,7 @@ class DiaryMaterialCollector(
                 .map { DiaryChatEntry(it.timestamp, it.isUser && !it.injected, it.injected, it.content) }
         }.orEmpty()
 
-        val memories = memoryRepository?.getAll()
+        val memories = memoryStore?.getAll()
             ?.filter { it.createdAt >= from && it.createdAt < to }
             ?.sortedBy { it.createdAt }
             ?.map { it.content }
@@ -63,7 +63,7 @@ class DiaryMaterialCollector(
                 .filter(::isMaterial)
                 .minOfOrNull { it.timestamp }
         }
-        val memoryEarliest = memoryRepository?.getAll()?.minOfOrNull { it.createdAt }
+        val memoryEarliest = memoryStore?.getAll()?.minOfOrNull { it.createdAt }
         val earliest = listOfNotNull(chatEarliest, memoryEarliest).minOrNull() ?: return null
         return Instant.ofEpochMilli(earliest).atZone(zone).toLocalDate()
     }

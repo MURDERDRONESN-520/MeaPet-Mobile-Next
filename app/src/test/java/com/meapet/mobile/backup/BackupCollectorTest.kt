@@ -30,7 +30,7 @@ class BackupCollectorTest {
             this[stringPreferencesKey("api_key")] = "sk-SECRET"
         },
         chatText = chat,
-        memoryFile = memory?.let { textFile("meapet_memories.json", it) },
+        memoryText = memory,
         knowledgeFile = knowledge?.let { textFile("meapet_knowledge.json", it) },
         wallpaperFile = File(dir, "wallpaper_1700000000.jpg").apply {
             writeBytes(ByteArray(7) { 3 })

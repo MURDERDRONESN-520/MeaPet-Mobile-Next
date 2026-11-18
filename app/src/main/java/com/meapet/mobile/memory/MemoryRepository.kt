@@ -4,10 +4,23 @@ import android.util.Log
 import com.meapet.mobile.security.AtRestCrypto
 import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.KeyUnavailableException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import kotlin.math.max
+
+/** 迁移读源的一次读取结果。 */
+sealed interface LegacyMemoryRead {
+    /** 能读的都读到了（可能为空列表——旧档本来就没有记忆）。 */
+    data class Ready(val items: List<MemoryItem>) : LegacyMemoryRead
+
+    /**
+     * 密钥解不开——迁移不得动手：把读不出的密文并进库再改名原文件，
+     * 等于毁掉「钥匙回来那天还能打开」的可能。盘上原样保留，下次启动再试。
+     */
+    data object Refused : LegacyMemoryRead
+}
 
 /**
  * 记忆存储器。
@@ -35,7 +48,7 @@ class MemoryRepository(
     private val dir: File,
     private val maxItems: Int = 500,
     private val crypto: AtRestCrypto? = null,
-) {
+) : MemoryStore {
     private val mutex = Mutex()
     private val memories = mutableListOf<MemoryItem>()
 
@@ -52,11 +65,82 @@ class MemoryRepository(
 
     private val file: File get() = File(dir, FILE_NAME)
 
-    /**
-     * 导出用：回源文件（不存在则 null）。原文透传口径同 ConversationStore.backupFile；
-     * 落盘同样走 tmp+rename，故不加锁读到的也是完整快照。
-     */
+    /** JSON 形态本身就是盘上一份文件：导出回源（不存在则 null）。落盘走 tmp+rename，读到的也是完整快照。 */
     fun backupFile(): File? = file.takeIf { it.isFile }
+
+    /**
+     * 迁移读源：把盘上旧 JSON 一次读齐，**不动盘上任何文件**（损坏处置除外，见下）。
+     *
+     * 「读不出来」的分流比普通读路更严：
+     * - 密钥解不开 → [LegacyMemoryRead.Refused]，调用方必须整趟放弃；
+     * - 文件真坏 → 照 [ensureLoadedLocked] 的口径挪进 `.corrupt`，按空内容继续。
+     */
+    fun readForMigration(): LegacyMemoryRead {
+        if (!file.isFile) return LegacyMemoryRead.Ready(emptyList())
+        val text = try {
+            decodeTextLocked(file)
+        } catch (e: KeyUnavailableException) {
+            return LegacyMemoryRead.Refused
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Migration read: failed to load memories, backing up corrupted file", e)
+            backupCorruptedFileLocked()
+            return LegacyMemoryRead.Ready(emptyList())
+        }
+        return try {
+            LegacyMemoryRead.Ready(MemorySerialization.decode(text))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Migration read: failed to parse memories, backing up corrupted file", e)
+            backupCorruptedFileLocked()
+            LegacyMemoryRead.Ready(emptyList())
+        }
+    }
+
+    /**
+     * 迁移收尾：旧档改名留档（`.migrated.bak`），幂等守卫同会话线。
+     * 尽力而为：失败只留文件在原地，库里的迁移标记守着不会重复迁。
+     */
+    fun retireLegacyFile() {
+        try {
+            if (!file.isFile) return
+            val bak = File(requireNotNull(file.parentFile), "$FILE_NAME.migrated.bak")
+            if (bak.exists() && !bak.delete()) {
+                Log.w(TAG, "Stale backup ${bak.name} could not be removed; original kept in place")
+                return
+            }
+            if (!file.renameTo(bak)) {
+                Log.w(TAG, "Legacy file kept in place (rename to ${bak.name} failed): ${file.name}")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Legacy rename after migration failed; file kept in place", e)
+        }
+    }
+
+    /** [MemoryStore.exportText]：生成式导出走本类自己的编码口径（[MemorySerialization]），
+     * 与库形态产出的字节形状一致。读不出（密钥档 / 解不动）如实抛，不谎报"没数据"。
+     */
+    override suspend fun exportText(): String? {
+        val source = backupFile() ?: return null
+        val text = try {
+            decodeTextLocked(source)
+        } catch (e: KeyUnavailableException) {
+            throw e
+        } catch (e: Exception) {
+            throw KeyUnavailableException("记忆文件读不出来，无法导出：${e.message ?: e.javaClass.simpleName}")
+        }
+        return try {
+            MemorySerialization.encode(MemorySerialization.decode(text))
+        } catch (e: Exception) {
+            throw KeyUnavailableException("记忆文件解不动，无法导出：${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /** [MemoryStore.hasCipherStoredData]：盘上那份是不是密文，不看钥匙在不在。 */
+    override fun hasCipherStoredData(): Boolean =
+        backupFile()?.let { CipherFileFormat.isEncryptedFile(it) } ?: false
 
     /**
      * 导入用：整体替换内存与磁盘，成功返回**被替换掉的原内容**（调用方拿它回滚）。
@@ -66,7 +150,7 @@ class MemoryRepository(
      * 否则"内存里还没加载"会被当成原内容交出去，回滚反而造成丢失。
      * 落盘仍走既有 persistLocked（tmp+rename），失败只记日志——与本类其余写入口径一致。
      */
-    suspend fun replaceWith(text: String): List<MemoryItem>? = mutex.withLock {
+    override suspend fun replaceWith(text: String): List<MemoryItem>? = mutex.withLock {
         val items = try {
             MemorySerialization.decode(text)
         } catch (e: Exception) {
@@ -83,7 +167,7 @@ class MemoryRepository(
     }
 
     /** 回滚用：把 [replaceWith] 交还原样装回（内存与磁盘一起）。 */
-    suspend fun restoreAll(items: List<MemoryItem>) {
+    override suspend fun restoreAll(items: List<MemoryItem>) {
         mutex.withLock {
             memories.clear()
             memories.addAll(items)
@@ -94,7 +178,7 @@ class MemoryRepository(
     // ── CRUD ──────────────────────────────────────────
 
     /** 保存一条记忆（若 id 已存在则覆盖，不存在则新增）。 */
-    suspend fun save(item: MemoryItem): MemoryItem {
+    override suspend fun save(item: MemoryItem): MemoryItem {
         mutex.withLock {
             ensureLoadedLocked()
             val idx = memories.indexOfFirst { it.id == item.id }
@@ -110,7 +194,7 @@ class MemoryRepository(
     }
 
     /** 批量保存。 */
-    suspend fun saveAll(items: List<MemoryItem>) {
+    override suspend fun saveAll(items: List<MemoryItem>) {
         mutex.withLock {
             ensureLoadedLocked()
             items.forEach { item ->
@@ -133,7 +217,7 @@ class MemoryRepository(
      * @param upserts 要新增或按 id 覆盖的条目（按入参顺序应用）
      * @param deleteIds 要删除的条目 id
      */
-    suspend fun applyChanges(upserts: List<MemoryItem>, deleteIds: Collection<String> = emptyList()) {
+    override suspend fun applyChanges(upserts: List<MemoryItem>, deleteIds: Collection<String>) {
         if (upserts.isEmpty() && deleteIds.isEmpty()) return
         mutex.withLock {
             ensureLoadedLocked()
@@ -152,19 +236,19 @@ class MemoryRepository(
     }
 
     /** 根据 ID 查询。 */
-    suspend fun findById(id: String): MemoryItem? = mutex.withLock {
+    override suspend fun findById(id: String): MemoryItem? = mutex.withLock {
         ensureLoadedLocked()
         memories.find { it.id == id }
     }
 
     /** 获取所有记忆（按重要性降序）。 */
-    suspend fun getAll(): List<MemoryItem> = mutex.withLock {
+    override suspend fun getAll(): List<MemoryItem> = mutex.withLock {
         ensureLoadedLocked()
         memories.sortedByDescending { it.importance }.toList()
     }
 
     /** 按类型过滤。 */
-    suspend fun getByType(type: MemoryType): List<MemoryItem> = mutex.withLock {
+    override suspend fun getByType(type: MemoryType): List<MemoryItem> = mutex.withLock {
         ensureLoadedLocked()
         memories.filter { it.type == type }
             .sortedByDescending { it.importance }
@@ -180,7 +264,7 @@ class MemoryRepository(
      * 返回顺序固定按 [MemoryItem.createdAt] 升序——注入内容越稳定，
      * 服务端 prefix cache 越容易命中。
      */
-    suspend fun getPersonaFacts(maxCount: Int = Int.MAX_VALUE): List<MemoryItem> = mutex.withLock {
+    override suspend fun getPersonaFacts(maxCount: Int): List<MemoryItem> = mutex.withLock {
         ensureLoadedLocked()
         val all = memories.filter { isPermanent(it) }
         val kept = if (all.size <= maxCount) all else {
@@ -191,7 +275,7 @@ class MemoryRepository(
     }
 
     /** 删除指定记忆。 */
-    suspend fun delete(id: String) {
+    override suspend fun delete(id: String) {
         mutex.withLock {
             ensureLoadedLocked()
             memories.removeAll { it.id == id }
@@ -203,7 +287,7 @@ class MemoryRepository(
      * 批量删除。整批只落盘一次——摘要一次要吃掉几十条短期记忆，
      * 逐条 [delete] 会把整个记忆库重写同样多次。
      */
-    suspend fun deleteAll(ids: Collection<String>) {
+    override suspend fun deleteAll(ids: Collection<String>) {
         if (ids.isEmpty()) return
         mutex.withLock {
             ensureLoadedLocked()
@@ -214,7 +298,7 @@ class MemoryRepository(
     }
 
     /** 清除所有记忆（包括事实/特质——这是用户手动操作，不受自动淘汰豁免规则限制）。 */
-    suspend fun clear() {
+    override suspend fun clear() {
         mutex.withLock {
             // 即使还没加载也要清：标记已加载，防止之后惰性加载又把旧数据捞回来
             loaded = true
@@ -229,7 +313,7 @@ class MemoryRepository(
     /**
      * 全文关键词搜索（简单包含匹配，未来可替换为向量搜索）。
      */
-    suspend fun search(query: String): List<MemoryItem> = mutex.withLock {
+    override suspend fun search(query: String): List<MemoryItem> = mutex.withLock {
         ensureLoadedLocked()
         val q = query.lowercase()
         memories.filter {
@@ -251,7 +335,7 @@ class MemoryRepository(
      * @param userInput 当前对话上下文/用户输入
      * @param maxCount 最大返回条数
      */
-    suspend fun getRelevant(userInput: String, maxCount: Int = 5): List<MemoryItem> = mutex.withLock {
+    override suspend fun getRelevant(userInput: String, maxCount: Int): List<MemoryItem> = mutex.withLock {
         ensureLoadedLocked()
         val input = userInput.lowercase()
         val candidates = memories.filter {
@@ -276,7 +360,7 @@ class MemoryRepository(
      * 与 [getRelevant] 配对：查询是纯读，访问记账作为独立命令由调用方
      * （[MemoryManager.buildContext]）在注入后显式触发。找不到的 id 静默跳过。
      */
-    suspend fun markAccessed(ids: Collection<String>) {
+    override suspend fun markAccessed(ids: Collection<String>) {
         if (ids.isEmpty()) return
         mutex.withLock {
             ensureLoadedLocked()
@@ -293,7 +377,7 @@ class MemoryRepository(
     }
 
     /** 获取统计数据。 */
-    suspend fun getStats(): MemoryStats = mutex.withLock {
+    override suspend fun getStats(): MemoryStats = mutex.withLock {
         ensureLoadedLocked()
         if (memories.isEmpty()) return MemoryStats()
         MemoryStats(
@@ -309,7 +393,7 @@ class MemoryRepository(
     }
 
     /** 清除低价值缓存（内存压力时调用）。事实/特质不受影响。 */
-    suspend fun trimCache() {
+    override suspend fun trimCache() {
         mutex.withLock {
             ensureLoadedLocked()
             val permanent = memories.filter { isPermanent(it) }
@@ -331,7 +415,7 @@ class MemoryRepository(
     /**
      * 从磁盘加载（启动预热用，可选——任何公共方法都会先惰性加载）。
      */
-    suspend fun loadFromDisk() {
+    override suspend fun loadFromDisk() {
         mutex.withLock {
             ensureLoadedLocked()
         }

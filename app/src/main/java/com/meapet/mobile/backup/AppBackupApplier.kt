@@ -6,7 +6,7 @@ import com.meapet.mobile.chat.ConversationManager
 import com.meapet.mobile.chat.ConversationStore
 import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.knowledge.KnowledgeRepository
-import com.meapet.mobile.memory.MemoryRepository
+import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.settings.SettingsManager
 import java.io.File
 
@@ -26,7 +26,7 @@ class AppBackupApplier(
     private val settings: SettingsManager,
     private val conversationStore: ConversationStore,
     private val conversationManager: ConversationManager,
-    private val memory: MemoryRepository,
+    private val memory: MemoryStore,
     private val knowledge: KnowledgeRepository,
     private val wallpaper: WallpaperStore,
     /** 头像成品目录（`filesDir/avatar`）。与壁纸同形，但生效要回写 `avatar` 那一格。 */

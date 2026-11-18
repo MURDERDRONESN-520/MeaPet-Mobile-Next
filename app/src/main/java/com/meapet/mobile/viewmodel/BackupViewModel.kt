@@ -99,7 +99,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         return BackupSources(
             settingsPrefs = settings.exportSnapshot(),
             chatText = container.conversationStore.exportText(),
-            memoryFile = container.memoryRepository.backupFile(),
+            memoryText = container.memoryStore.exportText(),
             knowledgeFile = container.knowledgeRepository.backupFile(),
             wallpaperFile = container.wallpaperStore.backupFileFor(settings.getWallpaperPath()),
             // 头像只在图片档时有成品可导；文本档那格是设置值，已随 SETTINGS 走
