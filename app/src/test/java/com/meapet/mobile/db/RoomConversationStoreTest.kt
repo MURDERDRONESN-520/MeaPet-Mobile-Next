@@ -245,6 +245,88 @@ class RoomConversationStoreTest {
         assertNull(store.exportText())
     }
 
+    // ── 10 万行级迁移（sqlite-storage-migration 待测2）──
+
+    /** 大批量构造消息：时间戳落在当月内逐秒铺开，id 全异。 */
+    private fun bulkMsg(id: String, month: YearMonth, i: Int) = ChatMessage(
+        role = if (i % 2 == 0) ChatRole.assistant else ChatRole.user,
+        content = "内容-$id",
+        id = id,
+        timestamp = month.atDay(1 + (i % 28)).atTime(12, 0).atZone(ZoneId.systemDefault())
+            .toInstant().toEpochMilli(),
+    )
+
+    /**
+     * 10 万行级聊天史（11 个归档月 × 9000 ＋ 活跃 1000）整体迁移：量级跑得完、
+     * 归档/活跃各归各位。耗时只做冒烟上限断言，精确读数看 MIGRATION_BENCH 输出
+     * （机器相关，不当契约）。
+     */
+    @Test
+    fun hundredThousandRowLegacyMigrationCompletes() = runTest {
+        val dir = tmp.newFolder()
+        val months = listOf(YearMonth.of(2025, 12)) + (1..10).map { YearMonth.of(2026, it) }
+        months.forEach { m ->
+            val msgs = (1..9000).map { i -> bulkMsg("m-${m.monthValue}-${m.year}-${i}", m, i) }
+            File(dir, ConversationShards.shardName(m)).writeText(ConversationFormat.write(envelope(msgs)))
+        }
+        val active = (1..1000).map { i -> bulkMsg("a-$i", YearMonth.of(2026, 11), i) }
+        File(dir, ConversationShards.ACTIVE_NAME).writeText(ConversationFormat.write(envelope(active)))
+
+        val store = buildStore(backgroundScope, legacyDir = dir)
+        val t0 = System.nanoTime()
+        val loaded = store.loadEnvelope()
+        val elapsedMs = (System.nanoTime() - t0) / 1_000_000
+        println("MIGRATION_BENCH: 100k-row legacy JSON migration took $elapsedMs ms")
+
+        assertTrue("10 万行迁移冒烟上限 30s（实测 $elapsedMs ms）", elapsedMs < 30_000)
+        assertEquals(1000, loaded.messages.size)
+        assertEquals(99_000, store.loadArchivedPool().size)
+        assertEquals(11, store.archivedMonths().size)
+
+        // 迁移完成后再读一遍：正常读路（不再迁移）不能慢得离谱
+        val t1 = System.nanoTime()
+        buildStore(backgroundScope, legacyDir = dir).loadEnvelope()
+        val readMs = (System.nanoTime() - t1) / 1_000_000
+        println("MIGRATION_BENCH: post-migration read path took $readMs ms")
+        assertTrue("迁移后读路冒烟上限 10s（实测 $readMs ms）", readMs < 10_000)
+    }
+
+    /**
+     * 中断恢复（JVM 能钉住的那一半）：迁移事务**已提交**、但改名前进程死掉——
+     * 旧 JSON 留在原地，下次启动不得重复入库、也不得把留存的旧文件再动一遍。
+     * （事务中途死掉由 SQLite 原子回滚保证，JVM 造不出真进程击杀，不在此钉。）
+     */
+    @Test
+    fun migrationCommittedButRenameLost_doesNotDoubleMigrate() = runTest {
+        val dir = tmp.newFolder()
+        File(dir, ConversationShards.ACTIVE_NAME).writeText(
+            ConversationFormat.write(envelope(listOf(msg("n1", 11, 1))))
+        )
+        File(dir, ConversationShards.shardName(YearMonth.of(2026, 9))).writeText(
+            ConversationFormat.write(envelope(listOf(msg("s1", 9, 1))))
+        )
+        val store = buildStore(backgroundScope, legacyDir = dir)
+        store.loadEnvelope() // 迁移提交，旧文件改名 .migrated.bak
+
+        // 模拟「提交后、改名前死掉」：把备份原样放回原名
+        listOf(
+            ConversationShards.ACTIVE_NAME,
+            ConversationShards.shardName(YearMonth.of(2026, 9)),
+        ).forEach { name ->
+            File(dir, "$name.migrated.bak").copyTo(File(dir, name), overwrite = true)
+        }
+
+        val second = buildStore(backgroundScope, legacyDir = dir)
+        second.loadEnvelope()
+        assertEquals("不重复入库", listOf("s1"), second.loadArchivedPool().map { it.id })
+        assertEquals("不重复入库", listOf("n1"), second.loadEnvelope().messages.map { it.id })
+        assertTrue("留存的旧文件不被二次改名", File(dir, ConversationShards.ACTIVE_NAME).isFile)
+        assertTrue(
+            "留存的旧文件不被二次改名",
+            File(dir, ConversationShards.shardName(YearMonth.of(2026, 9))).isFile,
+        )
+    }
+
     // ── 导出 ──────────────────────────────────────────
 
     @Test
