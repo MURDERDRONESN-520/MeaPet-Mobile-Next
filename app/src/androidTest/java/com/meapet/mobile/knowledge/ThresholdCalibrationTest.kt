@@ -89,7 +89,7 @@ class ThresholdCalibrationTest {
         )
         val detDots = detVecs.map { v -> dot(queryVecs[detQuery.id]!!, v) }
 
-        // ── 全矩阵：720 对全收全标 ────────────────────────────────
+        // ── 全矩阵：660 对全收全标 ────────────────────────────────
         val matrix = JSONArray()
         queries.forEach { q ->
             events.forEach { e ->
@@ -104,6 +104,24 @@ class ThresholdCalibrationTest {
                         .put("e", e.id)
                         .put("label", label)
                         .put("cos", dot(queryVecs[q.id]!!, eventVecs[e.id]!!).toDouble())
+                )
+            }
+        }
+
+        // ── 字面分全矩阵：权重反事实的原材料（零模型成本，与语义矩阵同形）──
+        // 融合拖拽实测在案（printer_f2/noodle_f1 语义 ≥0.6 被字面低分拖过中阈下缘），
+        // 只记融合后 top3 反推不出权重，得有逐对原始字面分才能离线扫 权重×阈值 全网格。
+        val units = events.map { e ->
+            EventUnit(id = "e-${e.id}-0", date = "2026-11-01", content = e.text, tags = e.tags)
+        }
+        val lexMatrix = JSONArray()
+        queries.forEach { q ->
+            units.forEach { u ->
+                lexMatrix.put(
+                    JSONObject()
+                        .put("q", q.id)
+                        .put("e", u.id)
+                        .put("lex", LexicalPath.score(q.text, u).toDouble())
                 )
             }
         }
@@ -123,7 +141,9 @@ class ThresholdCalibrationTest {
             )
         }
         val vecIndex = MapVecIndex(EmbeddingEngine.EMBED_DIM)
-        vecIndex.upsert(eventVecs.map { (k, v) -> k to v })
+        // 键必须是 KnowledgeEvent 的 id（e-<事件>-0）——检索候选单元按它查 snapshot；
+        // 直配矩阵用 CalEvent 短 id 无妨，两套键在此对齐。
+        vecIndex.upsert(eventVecs.map { (k, v) -> "e-$k-0" to v })
         val retriever = KnowledgeRetriever(
             repository = store,
             semanticPaths = listOf(LocalEmbeddingPath(engine, vecIndex)),
@@ -193,6 +213,7 @@ class ThresholdCalibrationTest {
                 ),
             )
             .put("matrix", matrix)
+            .put("lexical_matrix", lexMatrix)
             .put("retrieval", probes)
 
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
