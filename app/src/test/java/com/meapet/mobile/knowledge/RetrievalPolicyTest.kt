@@ -7,8 +7,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * 融合与降级的真值表。高阈未标定、中阈是单样本实测锚点（见 DEFAULT_MID 注），
- * 所以这里钉的是"落在哪一档、走哪条路"，不是"这个分数对不对"。
+ * 融合与降级的真值表。双阈 2026-11-20 两轮标定收口（HIGH 全域零污染维持 0.80、
+ * MID 空带 (0.5695, 0.5812] 内维持带顶，见 DEFAULT 注），这里钉的是
+ * "落在哪一档、走哪条路"，不是"这个分数对不对"。
  */
 class RetrievalPolicyTest {
 
@@ -91,19 +92,27 @@ class RetrievalPolicyTest {
     }
 
     /**
-     * 按**在场的腿**归一：缺席的腿不占分母。
-     * 照出处原式（权重和恒为 1）字面命中 0.8 会被折成 0.32，
-     * 默认档语义腿缺席时高分档永久不可达——那条偏离的理由写在 fuse 的注释里。
+     * 语义主判分（两轮 792 对真机矩阵实测裁定，见 fuse 注）：语义在场它的分就是分，
+     * 字面不抬不压；语义缺席字面兜底。旧加权和（0.4/0.6）把 21/33 真命中拖过中阈
+     * （端到端 12/33 vs 语义单独 33/33），max(字面,语义) 放标签独中的诱饵过阈，均废。
      */
     @Test
-    fun fuseNormalizesOverLegsActuallyPresent() {
+    fun fuseIsSemanticPrimaryWithLexicalFallback() {
         val lexical = listOf(hit("a", 0.5f, RetrievalPolicy.Via.LEXICAL))
         val semantic = listOf(hit("a", 0.9f, RetrievalPolicy.Via.SEMANTIC), hit("b", 0.3f, RetrievalPolicy.Via.SEMANTIC))
-        val fused = RetrievalPolicy.fuse(lexical, semantic, lexicalWeight = 0.4f, semanticWeight = 0.6f)
+        val fused = RetrievalPolicy.fuse(lexical, semantic)
         assertEquals(listOf("a", "b"), fused.map { it.eventId })
-        assertEquals(0.74f, fused[0].score, 1e-4f, "两腿都在场时按权重加权")
+        assertEquals(0.9f, fused[0].score, 1e-4f, "双腿在场：语义分说了算，字面不抬")
         assertEquals(RetrievalPolicy.Via.SEMANTIC, fused[0].via)
         assertEquals(0.3f, fused[1].score, 1e-4f, "只有语义腿给分时用它自己的分")
+
+        // 语义在但很低，也不许字面把分抬回中阈之上——那是 max() 实测放进来 58 对污染的路
+        val drag = RetrievalPolicy.fuse(
+            listOf(hit("d", 0.9f, RetrievalPolicy.Via.LEXICAL)),
+            listOf(hit("d", 0.2f, RetrievalPolicy.Via.SEMANTIC)),
+        )
+        assertEquals(0.2f, drag.single().score, 1e-4f, "字面不压也不抬语义分")
+        assertEquals(RetrievalPolicy.Via.SEMANTIC, drag.single().via)
 
         val onlyLex = RetrievalPolicy.fuse(listOf(hit("c", 0.8f, RetrievalPolicy.Via.LEXICAL)), emptyList())
         assertEquals(listOf("c"), onlyLex.map { it.eventId })

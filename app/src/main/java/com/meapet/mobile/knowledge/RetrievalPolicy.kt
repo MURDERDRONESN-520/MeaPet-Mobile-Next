@@ -8,14 +8,21 @@ package com.meapet.mobile.knowledge
  * - **不因低分自动升模型**（#4 的理由：单跳低分大多是库里没有或措辞不匹配，换更强模型也变不出知识）；
  * - **不因低分静默走云端**（D23 的理由：云端越顺滑，知识库越不增长）。
  *
- * 高阈 0.8 是**桌面命令语料的起步值**（未标定）；中阈 0.5812 是端侧 dense 腿首个真命中的
- * 实测锚点（改述问句 e2e 读数，evidence/rag-embedding-dlc-path/03，人裁 2026-11-20
- * 采纳、否掉 0.6 占位）。仍是待清算项：0.8 与 0.5812 下方的无人区都未在宠物语料上扫过，
- * 标定前不许对外说"检索质量达标"。
+ * 双阈与降级路由照出处 §6.5（继承清单 #4）：
+ * - 高分直接注入；中间档注入但标注「参考」；低分**转澄清**；
+ * - **不因低分自动升模型**（#4 的理由：单跳低分大多是库里没有或措辞不匹配，换更强模型也变不出知识）；
+ * - **不因低分静默走云端**（D23 的理由：云端越顺滑，知识库越不增长）。
+ *
+ * 双阈已标定收口（rag-threshold-calibration 两轮真机矩阵，evidence 01/03，2026-11-20）：
+ * 中阈 0.5812 站在空带上缘——可采纳带 (0.5695, 0.5812]，噪声上缘与真命中下缘只差 0.0117，
+ * 偏向带顶是代价不对称的选择（漏召回判澄清是硬伤，污染只多一个「参考」标注）；
+ * 高阈 0.80 维持——0.60–0.85 全域零污染（N max 0.5695），没有实测 grounds 移它，
+ * 而两轮间噪声上缘实测漂移 +0.014 说明参考带的职能就是吸收这类漂移，带宽是本钱。
+ * 标定语料是装置作者人造措辞，真人措辞漂移后须再标定。
  */
 object RetrievalPolicy {
 
-    /** 中阈＝实测锚点（单样本）；高阈＝未标定起步值。下界与高阈归 rag-threshold-calibration。 */
+    /** 双阈均为实测确认值（见类注）：MID 站可采纳带顶、HIGH 维持现状值。 */
     const val DEFAULT_HIGH = 0.8f
     const val DEFAULT_MID = 0.5812f
 
@@ -92,34 +99,29 @@ object RetrievalPolicy {
     }
 
     /**
-     * 两路分数加权融合。出处 §6.3 的原式是"归一化后加权求和"，这里有一处**刻意的偏离**，
-     * 而且不偏离就跑不通：桌面方案里 dense 与 sparse **两条腿恒在**，权重和恒为 1，
-     * 单腿满分也只落到 0.6，够不着 0.8 的高分档——那在桌面无所谓，两条腿迟早都会给分。
-     * 而 MeaPet 默认档**语义腿可能整条缺席**（没装端侧嵌入、云端回退也没开），
-     * 照原式字面命中 0.9 会被折成 0.36，高分档永久不可达，结果是"库里明明有，一律走澄清"。
-     * ⇒ 按**实际在场的腿**归一：缺席的腿不占分母。两腿都给分时按权重加权，一致性好；
-     *   单腿给分时用它自己的分，刻度不被另一条腿的缺席拖走。
+     * 两路合并——**语义主判分**（人裁 2026-11-20 另立提案优先解决，同日落地）：
+     * 语义腿在场时它的分就是分，字面腿不抬不压；语义腿对该事件缺席时字面分兜底。
      *
-     * 权重 0.4 字面 / 0.6 语义是**未标定起步值**：它偏语义，是因为语义腿在默认档更容易整条缺席，
-     * 在场时话语权要够。真标定要拿宠物语料跑召回集。
+     * 依据（rag-threshold-calibration 两轮 792 对真机矩阵，evidence 01/03）：两腿量纲
+     * 不可通约——语义真命中 med ~0.70，字面真命中 med 0.178（2-gram 对改述问句稀疏），
+     * 加权和把 21/33 个真命中拖过中阈下缘（端到端 12/33 vs 语义单独 33/33），权重网格
+     * 单调全劣（0.3/0.7→17、0.4/0.6→12、0.5/0.5→11），per-leg max 归一毁掉绝对置信度，
+     * 同分场的 max(字面,语义) 反事实也被实测否掉：标签独中就让字面拿 0.6≥MID，
+     * 58 对非目标过阈——**字面分没有资格修改语义分**。
+     *
+     * 字面腿的活儿因此只剩兜底：没装/没加载嵌入时整条语义路缺席（KnowledgeRetriever
+     * 只跑第一条可用语义路）、云端回退没 pick 到的候选（CloudSweepPath 只返回挑中的
+     * 条目）——专名、别名与标签命中靠它够到。时间路不走这里（merge/timeShortCircuit）。
      */
     fun fuse(
         lexical: List<Hit>,
         semantic: List<Hit>,
-        lexicalWeight: Float = 0.4f,
-        semanticWeight: Float = 0.6f,
         topK: Int = TOP_K,
     ): List<Hit> {
         val lexById = lexical.associateBy { it.eventId }
         val semById = semantic.associateBy { it.eventId }
         return (lexById.keys + semById.keys).mapNotNull { id ->
-            val lex = lexById[id]?.score ?: 0f
-            val sem = semById[id]?.score ?: 0f
-            val denom = (if (lex > 0f) lexicalWeight else 0f) + (if (sem > 0f) semanticWeight else 0f)
-            if (denom <= 0f) return@mapNotNull null
-            val score = ((lex * lexicalWeight + sem * semanticWeight) / denom).coerceIn(0f, 1f)
-            val via = if (sem > lex) Via.SEMANTIC else Via.LEXICAL
-            Hit(id, score, via)
+            semById[id] ?: lexById[id]
         }.sortedByDescending { it.score }.take(topK)
     }
 
