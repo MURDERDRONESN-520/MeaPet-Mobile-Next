@@ -45,14 +45,26 @@ import kotlin.jvm.Volatile
  * 库空且盘上有旧文件时，首访触发一次整体迁移（单事务，见 [ensureMigratedLocked]）。
  * 比应用新或密钥解不开 → 整趟放弃、原文件不动，下次启动再试。
  *
- * @param openHelperFactory null = 明文库；密态库传口令工厂或 [RefusingOpenHelperFactory]
+ * ## 加密
+ * 开库形态跟盘走（库头优先，与记忆库同一套）：库体在 = 头 16 字节定形态，
+ * 口令 blob 只当钥源不当形态信号，读侧不问开关。每次重开连接时现估
+ * （[factoryProvider]，加密开关库级转换后按新形态重建）；库不在时按
+ * `blob 在 || crypto.enabled` 定建库形态。密钥不在场 →
+ * [RefusingOpenHelperFactory]：开库即明确异常，读按空处置、写如实失败。
+ *
+ * ## 互斥
+ * 全部公开读写路都持 [mutex]（方法入口），转换独占窗口 [quiescedForRekey]
+ * 用同一把锁——连接关闭不得与在途操作并发。[archivedMonths] 是唯一例外：
+ * 非挂起没法等锁，拿不到就吃缓存/按空（转换期间的月列表宁可空一下）。
+ *
+ * @param factoryProvider 每次开/重开库时现估的开库工厂；null = 明文库
  * @param legacy 迁移读源（旧 JSON 形态的读取与解析都在它那里）
- * @param keyBlobFile 口令 blob 档，仅用于「盘上是否密态」的判断；null = 明文库
+ * @param keyBlobFile 口令 blob 档（钥源；仅用于「库不在时建什么形态」与密态判断）；null = 明文库
  */
 class RoomConversationStore(
-    context: Context,
+    private val context: Context,
     scope: CoroutineScope,
-    private val openHelperFactory: SupportSQLiteOpenHelper.Factory?,
+    private val factoryProvider: () -> SupportSQLiteOpenHelper.Factory?,
     private val legacy: JsonConversationStore,
     private val keyBlobFile: File?,
     /** 周期线取哪个月。生产用当月；测试要能造出"跨月"的场景而不等一个月。 */
@@ -66,12 +78,34 @@ class RoomConversationStore(
         private const val META_MIGRATED = "migrated"
     }
 
-    private val db = Room.databaseBuilder(context, ChatDatabase::class.java, ChatDatabase.NAME)
-        .apply { openHelperFactory?.let { openHelperFactory(it) } }
-        .build()
-    private val dao = db.chatDao()
-
     private val mutex = Mutex()
+
+    /**
+     * 连接可拆可重建（加密开关库级转换时关掉重开）。取用点全部在 [mutex] 内；
+     * close 后由 [openDatabase] 按盘上形态（库头）重建。
+     */
+    @Volatile
+    private var db: ChatDatabase? = null
+
+    private val dao: ChatDao
+        get() = openDatabase().chatDao()
+
+    private fun openDatabase(): ChatDatabase =
+        db ?: Room.databaseBuilder(context, ChatDatabase::class.java, ChatDatabase.NAME)
+            .apply { factoryProvider()?.let { openHelperFactory(it) } }
+            .build()
+            .also { db = it }
+
+    /**
+     * 库级转换独占窗口（[com.meapet.mobile.security.DbRekeyGate] 的实现侧）：
+     * 拿互斥 → 关连接 → block 独占跑文件手术 → 返回；期间一切读写被挡在锁外，
+     * 之后的首次访问按新形态重建连接。
+     */
+    suspend fun quiescedForRekey(block: suspend () -> Unit) = mutex.withLock {
+        db?.close()
+        db = null
+        block()
+    }
 
     /** 只做缓存加速，正确性不依赖它：写路每次从事务里现读。 */
     @Volatile
@@ -161,9 +195,11 @@ class RoomConversationStore(
 
     override suspend fun loadArchived(month: YearMonth): ConversationEnvelope? {
         return try {
-            val rows = dao.archivedRowsInPeriod(currentWatermark(), month.toString())
-            // 没有行的月份就是 null（与 JSON 形态「片不在」同义），空信封会把"不存在"和"存在但空"搅混
-            if (rows.isEmpty()) null else ConversationEnvelope(messages = rows.map { it.toMessage() })
+            mutex.withLock {
+                val rows = dao.archivedRowsInPeriod(currentWatermark(), month.toString())
+                // 没有行的月份就是 null（与 JSON 形态「片不在」同义），空信封会把"不存在"和"存在但空"搅混
+                if (rows.isEmpty()) null else ConversationEnvelope(messages = rows.map { it.toMessage() })
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -174,7 +210,9 @@ class RoomConversationStore(
 
     override suspend fun loadArchivedPool(): List<ChatMessage> {
         return try {
-            dao.archivedRows(currentWatermark()).map { it.toMessage() }
+            mutex.withLock {
+                dao.archivedRows(currentWatermark()).map { it.toMessage() }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -186,12 +224,14 @@ class RoomConversationStore(
     /** 索引窗查：period 两端用写侧同一个 [ChatMessageRow.periodOf] 算，收窄不漏行（见 DAO 注）。 */
     override suspend fun messagesBetween(fromInclusive: Long, toExclusive: Long): List<ChatMessage> {
         return try {
-            dao.rowsBetween(
-                fromInclusive = fromInclusive,
-                toExclusive = toExclusive,
-                periodFrom = ChatMessageRow.periodOf(fromInclusive),
-                periodTo = ChatMessageRow.periodOf(toExclusive - 1),
-            ).map { it.toMessage() }
+            mutex.withLock {
+                dao.rowsBetween(
+                    fromInclusive = fromInclusive,
+                    toExclusive = toExclusive,
+                    periodFrom = ChatMessageRow.periodOf(fromInclusive),
+                    periodTo = ChatMessageRow.periodOf(toExclusive - 1),
+                ).map { it.toMessage() }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -202,19 +242,26 @@ class RoomConversationStore(
 
     /**
      * 归档段的时间段（月份），从新到旧。**非挂起**（调用链在主线程起步）：
-     * 先吃缓存；没缓存且库里有归档行时才短暂阻塞查一次（包在 IO 调度器上）。
-     * 库打不开按空处理——与 JSON 形态「列不出片就当没有」同一口径。
+     * 先吃缓存；没缓存且库里有归档行时才短暂阻塞查一次（包在 IO 调度器上），
+     * 锁被占（转换独占进行中）就吃缓存/按空。库打不开按空处理——与 JSON
+     * 形态「列不出片就当没有」同一口径。
      */
     override fun archivedMonths(): List<YearMonth> {
         cachedPeriods?.let { return it }
         if (cachedWatermark == 0) return emptyList()
-        val periods = runCatching {
-            runBlocking {
-                withContext(Dispatchers.IO) { dao.archivedPeriods(cachedWatermark) }
-            }.mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
-        }.getOrNull() ?: return emptyList()
-        cachedPeriods = periods
-        return periods
+        // 非挂起没法等锁：宁可这轮空一下，也不阻塞主线程干等转换
+        if (!mutex.tryLock()) return cachedPeriods ?: emptyList()
+        try {
+            val periods = runCatching {
+                runBlocking {
+                    withContext(Dispatchers.IO) { dao.archivedPeriods(cachedWatermark) }
+                }.mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
+            }.getOrNull() ?: return emptyList()
+            cachedPeriods = periods
+            return periods
+        } finally {
+            mutex.unlock()
+        }
     }
 
     // ── 写路 ──────────────────────────────────────────
@@ -264,7 +311,7 @@ class RoomConversationStore(
      * 只看 id 会把这类改写静默吞掉。其余字段（时间戳/角色/区块）创建后不再变。
      */
     private suspend fun applyDiffLocked(target: ConversationEnvelope) {
-        db.withTransaction {
+        openDatabase().withTransaction {
             val state = dao.state()
             val watermark = state?.archivedThroughSeq ?: 0
             val currentRows = dao.activeRows(watermark)
@@ -305,8 +352,10 @@ class RoomConversationStore(
     override suspend fun removeFromShards(ids: Set<String>): Int {
         if (ids.isEmpty()) return 0
         return try {
-            val removed = db.withTransaction {
-                dao.deleteByIds(ids, currentWatermark())
+            val removed = mutex.withLock {
+                openDatabase().withTransaction {
+                    dao.deleteByIds(ids, currentWatermark())
+                }
             }
             if (removed > 0) cachedPeriods = null
             removed
@@ -320,8 +369,10 @@ class RoomConversationStore(
 
     override suspend fun editInShard(id: String, content: String): Boolean {
         return try {
-            db.withTransaction {
-                dao.editArchived(id, content, currentWatermark())
+            mutex.withLock {
+                openDatabase().withTransaction {
+                    dao.editArchived(id, content, currentWatermark())
+                }
             } > 0
         } catch (e: CancellationException) {
             throw e
@@ -349,17 +400,19 @@ class RoomConversationStore(
      */
     override suspend fun exportText(): String? {
         return try {
-            if (dao.countAll() == 0) return null
-            val state = dao.state()
-            val watermark = state?.archivedThroughSeq ?: 0
-            ConversationFormat.write(
-                ConversationEnvelope(
-                    messages = dao.activeRows(watermark).map { it.toMessage() },
-                    contextStart = state?.contextStart ?: 0,
-                    compactSummaryId = state?.compactSummaryId,
-                    displayAfterId = state?.displayAfterId,
+            mutex.withLock {
+                if (dao.countAll() == 0) return@withLock null
+                val state = dao.state()
+                val watermark = state?.archivedThroughSeq ?: 0
+                ConversationFormat.write(
+                    ConversationEnvelope(
+                        messages = dao.activeRows(watermark).map { it.toMessage() },
+                        contextStart = state?.contextStart ?: 0,
+                        compactSummaryId = state?.compactSummaryId,
+                        displayAfterId = state?.displayAfterId,
+                    )
                 )
-            )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -367,7 +420,7 @@ class RoomConversationStore(
         }
     }
 
-    /** 盘上是否密态：口令 blob 在，库就是密的（形态看盘，不看钥此刻在不在）。 */
+    /** 盘上是否密态的钥匙可寻判据：口令 blob 在。密态库必有 blob（钥源），明库无——keyMissing 判据用。 */
     override fun hasCipherStoredData(): Boolean = keyBlobFile?.isFile == true
 
     // ── 迁移 ──────────────────────────────────────────
@@ -393,7 +446,7 @@ class RoomConversationStore(
                 val archived = read.shards.flatMap { it.second }
                 val active = read.active.messages
                 if (archived.isEmpty() && active.isEmpty()) return
-                db.withTransaction {
+                openDatabase().withTransaction {
                     dao.insertRows((archived + active).mapIndexed { i, m -> m.toRow(i + 1) })
                     dao.upsertState(
                         ChatStateRow(

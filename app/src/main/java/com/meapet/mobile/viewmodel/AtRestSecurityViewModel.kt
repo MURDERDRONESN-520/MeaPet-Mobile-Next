@@ -40,7 +40,7 @@ data class AtRestUiState(
     val notice: String? = null,
 ) {
     companion object {
-        const val TOTAL_STEPS = 3
+        const val TOTAL_STEPS = 4
     }
 }
 
@@ -191,6 +191,7 @@ class AtRestSecurityViewModel(application: Application) : AndroidViewModel(appli
     private fun stepLabel(step: String): String = when (step) {
         AtRestMigrator.STEP_SETTINGS -> "API Key"
         AtRestMigrator.STEP_MEMORY -> text(R.string.atrest_step_memory)
+        AtRestMigrator.STEP_KNOWLEDGE -> text(R.string.atrest_step_knowledge)
         AtRestMigrator.STEP_CHAT -> text(R.string.atrest_step_chat)
         else -> step
     }

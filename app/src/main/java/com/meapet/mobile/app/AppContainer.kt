@@ -124,6 +124,15 @@ class AppContainer(
         val chatDbFile = context.getDatabasePath(com.meapet.mobile.db.ChatDatabase.NAME)
         val memoryDbFile = context.getDatabasePath(com.meapet.mobile.db.MemoryDatabase.NAME)
         val knowledgeDbFile = context.getDatabasePath(com.meapet.mobile.db.KnowledgeDatabase.NAME)
+        // 库级转换的独占窗口：按路径分派到各库自己的互斥（会话/记忆/知识三库各一把）
+        val dbGate = com.meapet.mobile.security.DbRekeyGate { dbFile, block ->
+            when (dbFile.canonicalPath) {
+                chatDbFile.canonicalPath -> roomConversationStore.quiescedForRekey(block)
+                memoryDbFile.canonicalPath -> roomMemoryStore.quiescedForRekey(block)
+                knowledgeDbFile.canonicalPath -> roomKnowledgeStore.quiescedForRekey(block)
+                else -> error("未登记的库文件，拒绝无闸转换：${dbFile.path}")
+            }
+        }
         com.meapet.mobile.security.AtRestMigrator(
             dir = File(context.cacheDir, "security"),
             chatFile = File(context.filesDir, "meapet_conversation.json"),
@@ -137,7 +146,38 @@ class AppContainer(
             memoryDbKeyFile = File(requireNotNull(memoryDbFile.parentFile), com.meapet.mobile.db.DbKeyManager.MEMORY_KEY_BLOB_NAME),
             knowledgeDbFile = knowledgeDbFile,
             knowledgeDbKeyFile = File(requireNotNull(knowledgeDbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KNOWLEDGE_KEY_BLOB_NAME),
+            dbGate = dbGate,
+            dbConverter = com.meapet.mobile.db.SqlCipherDbRekeyConverter(atRestDataKeyProvider),
         )
+    }
+
+    /**
+     * 三库共用的开库工厂现估（每次开/重开库时调用）：库头优先——库体在就看头 16 字节
+     * （明文魔数 = 明态开，否则密态开，截断/损坏也按密态试）；库不在/空按
+     * `blob 在 || 开关开` 决定建库形态。要密而钥不可得 → [com.meapet.mobile.db.RefusingOpenHelperFactory]。
+     */
+    private fun dbOpenHelperFactory(
+        dbFile: File,
+        keyBlobFile: File,
+        dbLabel: String,
+    ): androidx.sqlite.db.SupportSQLiteOpenHelper.Factory? {
+        val wantCipher = when {
+            com.meapet.mobile.security.DbForms.isCipherish(dbFile) -> true
+            com.meapet.mobile.security.DbForms.isPlaintext(dbFile) -> false
+            else -> keyBlobFile.isFile || atRestCrypto.enabled
+        }
+        if (!wantCipher) return null
+        return runCatching {
+            System.loadLibrary("sqlcipher")
+            val passphrase = com.meapet.mobile.db.DbKeyManager(keyBlobFile, atRestDataKeyProvider)
+                .getOrCreatePassphrase()
+            net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
+        }.getOrElse { e ->
+            Log.w(TAG, "$dbLabel cipher open unavailable; using refusing factory", e)
+            com.meapet.mobile.db.RefusingOpenHelperFactory(
+                "$dbLabel 密态开库不可用：${e.message ?: e.javaClass.simpleName}"
+            )
+        }
     }
 
     /** 设置管理器（值级 API Key 编解码在此接线；开关位仍归 DataStore 自己）。 */
@@ -226,39 +266,24 @@ class AppContainer(
     /**
      * 会话历史持久化存储（SQLite/Room 形态；旧 JSON 由库侧首访自动迁移）。
      *
-     * 开库形态跟盘走：口令 blob 在 = 库是密的，读侧不问开关（与文件形态的
-     * 「看文件自己」同一哲学）；开关只决定本轮首次开库要不要落密态。
+     * 开库形态跟盘走（库头定形态，blob 供钥，读侧不问开关，与文件形态的
+     * 「看文件自己」同一哲学）；工厂每次开/重开时现估，加密开关库级转换后按新形态重建。
      * 密钥不在场 → [com.meapet.mobile.db.RefusingOpenHelperFactory]：开库即明确异常，
      * 加载按空信封处置、写如实失败，盘上数据原样保留。
      */
-    val conversationStore: ConversationStore by lazy {
+    private val roomConversationStore: com.meapet.mobile.db.RoomConversationStore by lazy {
         val dbFile = context.getDatabasePath(com.meapet.mobile.db.ChatDatabase.NAME)
         val keyBlobFile = File(requireNotNull(dbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KEY_BLOB_NAME)
-        val legacy = com.meapet.mobile.chat.JsonConversationStore(context.filesDir, applicationScope, atRestCrypto)
-        val wantCipher = keyBlobFile.isFile || atRestCrypto.enabled
-        val factory: androidx.sqlite.db.SupportSQLiteOpenHelper.Factory? = if (!wantCipher) {
-            null
-        } else {
-            runCatching {
-                System.loadLibrary("sqlcipher")
-                val passphrase = com.meapet.mobile.db.DbKeyManager(keyBlobFile, atRestDataKeyProvider)
-                    .getOrCreatePassphrase()
-                net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
-            }.getOrElse { e ->
-                Log.w(TAG, "Chat DB cipher open unavailable; using refusing factory", e)
-                com.meapet.mobile.db.RefusingOpenHelperFactory(
-                    "会话库密态开库不可用：${e.message ?: e.javaClass.simpleName}"
-                )
-            }
-        }
         com.meapet.mobile.db.RoomConversationStore(
             context = context,
             scope = applicationScope,
-            openHelperFactory = factory,
-            legacy = legacy,
+            factoryProvider = { dbOpenHelperFactory(dbFile, keyBlobFile, "会话库") },
+            legacy = com.meapet.mobile.chat.JsonConversationStore(context.filesDir, applicationScope, atRestCrypto),
             keyBlobFile = keyBlobFile,
         )
     }
+
+    val conversationStore: ConversationStore get() = roomConversationStore
 
     /** 会话历史管理器。 */
     val conversationManager: ConversationManager by lazy {
@@ -282,33 +307,17 @@ class AppContainer(
     /**
      * 记忆持久化存储（SQLite/Room 形态；旧 JSON 由库侧首访自动迁移）。
      *
-     * 开库形态跟盘走，与 [conversationStore] 同一套：口令 blob 在 = 库是密的，读侧不问开关；
-     * 开关只决定本轮首次开库要不要落密态。记忆库有自己的 blob 档（两库不共钥）。
+     * 开库形态跟盘走，与 [roomConversationStore] 同一套（库头定形态，blob 供钥，读侧
+     * 不问开关；工厂每次开/重开时现估）。记忆库有自己的 blob 档（两库不共钥）。
      * 密钥不在场 → [com.meapet.mobile.db.RefusingOpenHelperFactory]：开库即明确异常，
      * 读按空处置、写如实失败，盘上数据原样保留。
      */
-    val memoryStore: MemoryStore by lazy {
+    private val roomMemoryStore: com.meapet.mobile.db.RoomMemoryStore by lazy {
         val dbFile = context.getDatabasePath(com.meapet.mobile.db.MemoryDatabase.NAME)
         val keyBlobFile = File(requireNotNull(dbFile.parentFile), com.meapet.mobile.db.DbKeyManager.MEMORY_KEY_BLOB_NAME)
-        val wantCipher = keyBlobFile.isFile || atRestCrypto.enabled
-        val factory: androidx.sqlite.db.SupportSQLiteOpenHelper.Factory? = if (!wantCipher) {
-            null
-        } else {
-            runCatching {
-                System.loadLibrary("sqlcipher")
-                val passphrase = com.meapet.mobile.db.DbKeyManager(keyBlobFile, atRestDataKeyProvider)
-                    .getOrCreatePassphrase()
-                net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
-            }.getOrElse { e ->
-                Log.w(TAG, "Memory DB cipher open unavailable; using refusing factory", e)
-                com.meapet.mobile.db.RefusingOpenHelperFactory(
-                    "记忆库密态开库不可用：${e.message ?: e.javaClass.simpleName}"
-                )
-            }
-        }
         com.meapet.mobile.db.RoomMemoryStore(
             context = context,
-            openHelperFactory = factory,
+            factoryProvider = { dbOpenHelperFactory(dbFile, keyBlobFile, "记忆库") },
             legacy = com.meapet.mobile.memory.MemoryRepository(
                 context.filesDir,
                 maxItems = config.maxMemoryItems,
@@ -318,6 +327,8 @@ class AppContainer(
             maxItems = config.maxMemoryItems,
         )
     }
+
+    val memoryStore: MemoryStore get() = roomMemoryStore
 
     /** 记忆业务服务。 */
     val memoryService: MemoryService by lazy {
@@ -354,36 +365,22 @@ class AppContainer(
 
     /**
      * 知识持久化存储（SQLite/Room 形态；旧 JSON 由库侧首访自动迁移）。
-     * 开库形态跟盘走，形状照 [memoryStore] 同一套：口令 blob 在 = 库是密的；
-     * 密钥不在场 → [com.meapet.mobile.db.RefusingOpenHelperFactory]，读按空处置、
-     * 写如实失败，盘上数据原样保留。知识库**不做淘汰**（人裁：历史事件不删）。
+     * 开库形态跟盘走，形状照 [roomMemoryStore] 同一套（库头定形态，blob 供钥，
+     * 工厂每次开/重开时现估）；密钥不在场 → [com.meapet.mobile.db.RefusingOpenHelperFactory]，
+     * 读按空处置、写如实失败，盘上数据原样保留。知识库**不做淘汰**（人裁：历史事件不删）。
      */
-    val knowledgeStore: com.meapet.mobile.knowledge.KnowledgeStore by lazy {
+    private val roomKnowledgeStore: com.meapet.mobile.db.RoomKnowledgeStore by lazy {
         val dbFile = context.getDatabasePath(com.meapet.mobile.db.KnowledgeDatabase.NAME)
         val keyBlobFile = File(requireNotNull(dbFile.parentFile), com.meapet.mobile.db.DbKeyManager.KNOWLEDGE_KEY_BLOB_NAME)
-        val wantCipher = keyBlobFile.isFile || atRestCrypto.enabled
-        val factory: androidx.sqlite.db.SupportSQLiteOpenHelper.Factory? = if (!wantCipher) {
-            null
-        } else {
-            runCatching {
-                System.loadLibrary("sqlcipher")
-                val passphrase = com.meapet.mobile.db.DbKeyManager(keyBlobFile, atRestDataKeyProvider)
-                    .getOrCreatePassphrase()
-                net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
-            }.getOrElse { e ->
-                Log.w(TAG, "Knowledge DB cipher open unavailable; using refusing factory", e)
-                com.meapet.mobile.db.RefusingOpenHelperFactory(
-                    "知识库密态开库不可用：${e.message ?: e.javaClass.simpleName}"
-                )
-            }
-        }
         com.meapet.mobile.db.RoomKnowledgeStore(
             context = context,
-            openHelperFactory = factory,
+            factoryProvider = { dbOpenHelperFactory(dbFile, keyBlobFile, "知识库") },
             legacy = knowledgeRepository,
             keyBlobFile = keyBlobFile,
         )
     }
+
+    val knowledgeStore: com.meapet.mobile.knowledge.KnowledgeStore get() = roomKnowledgeStore
 
     /**
      * 知识库检索编排（时间路 + 字面路 + 语义路）。

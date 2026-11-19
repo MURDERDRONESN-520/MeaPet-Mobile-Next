@@ -14,7 +14,8 @@ interface DbRekeyConverter {
 /**
  * 库连接排空接缝：转换独占窗口。实现方拿住该库所属 store 的互斥、关连接、跑 [quiesced]
  * 的 block，期间该库的一切读写被挡在锁外——文件手术没有并发观察者。
+ * 块固定返回 Unit：转换器与作废前置都不产出值（Kotlin 的 fun interface 不收泛型方法）。
  */
 fun interface DbRekeyGate {
-    suspend fun <T> quiesced(dbFile: File, block: () -> T): T
+    suspend fun quiesced(dbFile: File, block: suspend () -> Unit)
 }

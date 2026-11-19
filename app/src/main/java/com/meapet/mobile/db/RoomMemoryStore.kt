@@ -14,6 +14,8 @@ import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.security.KeyUnavailableException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Instant
 import kotlin.math.max
@@ -31,17 +33,24 @@ import kotlin.math.max
  * 密钥解不开 → 整趟放弃、原文件不动，下次启动再试。
  *
  * ## 加密
- * 开库形态跟盘走（与会话库同一哲学）：口令 blob 在 = 库是密的，读侧不问开关。
- * 建库时是否落密态由装配层按 `crypto.enabled` 决定；**事后切换加密不做库级迁移**（待清算）。
+ * 开库形态跟盘走（库头优先）：库体在 = 头 16 字节定形态（明文魔数即明态），
+ * 口令 blob 只当钥源不当形态信号，读侧不问开关。每次重开连接时现估
+ * （[factoryProvider]，加密开关库级转换后按新形态重建）；库不在时按
+ * `blob 在 || crypto.enabled` 定建库形态。密钥不在场 →
+ * [RefusingOpenHelperFactory]：开库即明确异常，读按空处置、写如实失败。
  *
- * @param openHelperFactory null = 明文库；密态库传口令工厂或 [RefusingOpenHelperFactory]
+ * ## 互斥
+ * 全部公开读写路都持 [mutex]（读写 helper 内），转换独占窗口 [quiescedForRekey]
+ * 用同一把锁——连接关闭不得与在途操作并发。
+ *
+ * @param factoryProvider 每次开/重开库时现估的开库工厂；null = 明文库
  * @param legacy 迁移读源（旧 JSON 形态的读取、损坏处置与留档改名都在它那里）
- * @param keyBlobFile 口令 blob 档，仅用于「盘上是否密态」的判断；null = 明文库
+ * @param keyBlobFile 口令 blob 档（钥源；仅用于「库不在时建什么形态」与密态判断）；null = 明文库
  * @param maxItems 可淘汰类型（SHORT_TERM/LONG_TERM）的容量上限，超限自动淘汰
  */
 class RoomMemoryStore(
-    context: Context,
-    private val openHelperFactory: SupportSQLiteOpenHelper.Factory?,
+    private val context: Context,
+    private val factoryProvider: () -> SupportSQLiteOpenHelper.Factory?,
     private val legacy: MemoryRepository,
     private val keyBlobFile: File?,
     private val maxItems: Int = 500,
@@ -55,10 +64,34 @@ class RoomMemoryStore(
             item.type == MemoryType.FACTUAL || item.type == MemoryType.CORE_TRAIT
     }
 
-    private val db = Room.databaseBuilder(context, MemoryDatabase::class.java, MemoryDatabase.NAME)
-        .apply { openHelperFactory?.let { openHelperFactory(it) } }
-        .build()
-    private val dao = db.memoryDao()
+    private val mutex = Mutex()
+
+    /**
+     * 连接可拆可重建（加密开关库级转换时关掉重开）。取用点全部在 [mutex] 内；
+     * close 后由 [openDatabase] 按盘上形态（库头）重建。
+     */
+    @Volatile
+    private var db: MemoryDatabase? = null
+
+    private val dao: MemoryDao
+        get() = openDatabase().memoryDao()
+
+    private fun openDatabase(): MemoryDatabase =
+        db ?: Room.databaseBuilder(context, MemoryDatabase::class.java, MemoryDatabase.NAME)
+            .apply { factoryProvider()?.let { openHelperFactory(it) } }
+            .build()
+            .also { db = it }
+
+    /**
+     * 库级转换独占窗口（[com.meapet.mobile.security.DbRekeyGate] 的实现侧）：
+     * 拿互斥 → 关连接 → block 独占跑文件手术 → 返回；期间一切读写被挡在锁外，
+     * 之后的首次访问按新形态重建连接。
+     */
+    suspend fun quiescedForRekey(block: suspend () -> Unit) = mutex.withLock {
+        db?.close()
+        db = null
+        block()
+    }
 
     /** 迁移只在进程内做一次盘查；Refused 不置位，下次启动再试。 */
     private var migratedDone = false
@@ -117,18 +150,18 @@ class RoomMemoryStore(
      * 校验通过后单事务整替换（读旧 → 清 → 装新 → 容量），替换前内容整份交出供回滚。
      * 库打不开（密钥档等）如实抛，现状未动。
      */
-    override suspend fun replaceWith(text: String): List<MemoryItem>? {
+    override suspend fun replaceWith(text: String): List<MemoryItem>? = mutex.withLock {
         val items = try {
             MemorySerialization.decode(text)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Import payload not parseable as memories: ${e.javaClass.simpleName}")
-            return null
+            return@withLock null
         }
         ensureMigrated()
-        return try {
-            db.withTransaction {
+        return@withLock try {
+            openDatabase().withTransaction {
                 val previous = dao.allRows().map { it.toItem() }
                 dao.deleteAllRows()
                 dao.upsertRows(items.map { MemoryRow.of(it) })
@@ -147,8 +180,8 @@ class RoomMemoryStore(
      * 回滚静默失败会让人以为已还原，比导入失败更糟；调用方（BackupImporter 的
      * runRollback）会接住并把真实原因挂进回执。
      */
-    override suspend fun restoreAll(items: List<MemoryItem>) {
-        db.withTransaction {
+    override suspend fun restoreAll(items: List<MemoryItem>) = mutex.withLock {
+        openDatabase().withTransaction {
             dao.deleteAllRows()
             dao.upsertRows(items.map { MemoryRow.of(it) })
         }
@@ -227,12 +260,14 @@ class RoomMemoryStore(
 
     /** 启动预热：提前触发同一套「首访迁移」。库打不开只报错，不毁库。 */
     override suspend fun loadFromDisk() {
-        try {
-            ensureMigrated()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Memory DB warm-up failed (data preserved)", e)
+        mutex.withLock {
+            try {
+                ensureMigrated()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Memory DB warm-up failed (data preserved)", e)
+            }
         }
     }
 
@@ -242,8 +277,8 @@ class RoomMemoryStore(
      * 生成式导出（决策②）：从库里现算当前版本明文 JSON，不回读盘上文件字节。
      * 库里一条都没有返回 null；库打不开（密钥档/损坏）如实抛错。
      */
-    override suspend fun exportText(): String? {
-        return try {
+    override suspend fun exportText(): String? = mutex.withLock {
+        try {
             ensureMigrated()
             val rows = dao.allRows()
             if (rows.isEmpty()) null else MemorySerialization.encode(rows.map { it.toItem() })
@@ -254,7 +289,7 @@ class RoomMemoryStore(
         }
     }
 
-    /** 盘上是否密态：口令 blob 在，库就是密的（形态看盘，不看钥此刻在不在）。 */
+    /** 盘上是否密态的钥匙可寻判据：口令 blob 在。密态库必有 blob（钥源），明库无——keyMissing 判据用。 */
     override fun hasCipherStoredData(): Boolean = keyBlobFile?.isFile == true
 
     // ── 迁移与统一错误口径 ────────────────────────────
@@ -276,7 +311,7 @@ class RoomMemoryStore(
             }
             is LegacyMemoryRead.Ready -> {
                 if (read.items.isEmpty()) return
-                db.withTransaction {
+                openDatabase().withTransaction {
                     dao.upsertRows(read.items.map { MemoryRow.of(it) })
                     dao.evictBeyond(maxItems)
                     dao.putMeta(MemoryMetaRow(META_MIGRATED, Instant.now().toString()))
@@ -288,27 +323,31 @@ class RoomMemoryStore(
         }
     }
 
-    /** 读路统一口径：库打不开按空处置、库原样留着——毁库不可逆，空答下次还能再来。 */
+    /** 读路统一口径：库打不开按空处置、库原样留着——毁库不可逆，空答下次还能再来。互斥在这里（调用侧不再拿锁）。 */
     private suspend fun <T> read(label: String, fallback: T, block: suspend () -> T): T =
-        try {
-            ensureMigrated()
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Memory DB unreadable for $label; answering empty (data preserved)", e)
-            fallback
+        mutex.withLock {
+            try {
+                ensureMigrated()
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Memory DB unreadable for $label; answering empty (data preserved)", e)
+                fallback
+            }
         }
 
-    /** 写路统一口径：整块一个事务；失败只记日志不外抛（库原样留着），与 JSON 形态的落盘口径一致。 */
+    /** 写路统一口径：整块一个事务；失败只记日志不外抛（库原样留着），与 JSON 形态的落盘口径一致。互斥同 [read]。 */
     private suspend fun write(label: String, block: suspend () -> Unit) {
-        try {
-            ensureMigrated()
-            db.withTransaction { block() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to $label in memory DB (write skipped, data preserved)", e)
+        mutex.withLock {
+            try {
+                ensureMigrated()
+                openDatabase().withTransaction { block() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to $label in memory DB (write skipped, data preserved)", e)
+            }
         }
     }
 }
