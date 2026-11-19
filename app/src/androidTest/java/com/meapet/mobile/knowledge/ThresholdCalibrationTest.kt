@@ -19,8 +19,10 @@ import org.junit.runner.RunWith
 /**
  * 阈值标定采样装置（athena 项 rag-threshold-calibration）——**纯收数，不判阈值**。
  *
- * 广覆盖：20 个确定性日记事件（含 2 条长文本）× 33 个标注问句（改述族 F1 零字面 /
- * F2 半字面 / F3 近原话），**全矩阵** 660 个（问句, 事件）对全部直配收 cosine，
+ * 广覆盖：24 个确定性日记事件（一事件一主题；其中 6 条是 2026-11-20 人裁「按1来」后
+ * 由两条多主题长事件按主题拆出，整事件对照组读数见 evidence/rag-threshold-calibration/02）
+ * × 33 个标注问句（改述族 F1 零字面 / F2 半字面 / F3 近原话），**全矩阵** 792 个（问句, 事件）
+ * 对全部直配收 cosine，
  * 每对贴真值标签：T（该事件即答案）/ N（同场景近邻诱饵，相关但非答案）/ U（无关）。
  * 多轮次的界定：单对 cosine 确定性（同模型同输入必同值），分布来自语料广度；
  * 检索路（字面+语义融合+路由）每探针 5 轮收编排方差。
@@ -58,7 +60,7 @@ class ThresholdCalibrationTest {
         requireModelOnDevice()
         val engine = engine()
 
-        // ── 语料：20 事件（18 短 + 2 长），确定性清单 ──────────────
+        // ── 语料：24 事件（全一事件一主题），确定性清单 ──────────────
         val events = EVENTS
         val queries = QUERIES
 
@@ -344,16 +346,14 @@ class ThresholdCalibrationTest {
             CalEvent("flower", listOf("家"), "阳台的花开了第一朵，浇了水。"),
             CalEvent("run", listOf("运动"), "早上跑了三公里，回来拉伸了半天。"),
             CalEvent("kitchen", listOf("家"), "把过期的调料清了清，厨房清爽多了。"),
-            CalEvent(
-                "longwork", listOf("工作"),
-                "今天项目上线，早上八点就到公司，盯着监控看了俩小时，中午随便扒了两口饭，" +
-                    "晚上九点才走，回家路上腿都是软的。",
-            ),
-            CalEvent(
-                "longpet", listOf("猫"),
-                "家里两只猫今天打架，把花瓶碰倒了，收拾了半天，下午带它们去体检，医生说都健康，" +
-                    "回来喂了罐头，两只都呼噜呼噜的。",
-            ),
+            // 原 longpet 整事件按主题拆出（evidence 02，拆分读数 0.378/0.792/0.410）
+            CalEvent("petfight", listOf("猫"), "家里两只猫打架，把花瓶碰倒了，收拾了半天。"),
+            CalEvent("petcheckup", listOf("猫"), "下午带猫去体检，医生说都健康。"),
+            CalEvent("petcan", listOf("猫"), "晚上喂了罐头，两只都呼噜呼噜的。"),
+            // 原 longwork 整事件按主题拆出（evidence 02，拆分读数 0.653/0.502/0.397）
+            CalEvent("worklaunch", listOf("工作"), "今天项目上线，早上八点就到公司。"),
+            CalEvent("workmonitor", listOf("工作"), "盯着上线监控看了俩小时，中午随便扒了两口饭。"),
+            CalEvent("workleave", listOf("工作"), "晚上九点才走，回家路上腿都是软的。"),
         )
 
         private val QUERIES = listOf(
@@ -373,9 +373,11 @@ class ThresholdCalibrationTest {
             CalQuery("catplay_f1", "catplay", "F1", "瘫在家陪猫追剧是哪天", listOf("catTreats", "scratcher", "rain")),
             CalQuery("catplay_f2", "catplay", "F2", "在家撸猫看剧那天效率咋样", listOf("catTreats", "scratcher")),
             CalQuery("catplay_f3", "catplay", "F3", "撸猫看剧效率不高那天", listOf("catTreats", "scratcher")),
-            CalQuery("scratcher_f1", "scratcher", "F1", "给猫换抓板是哪天", listOf("catTreats", "catplay", "longpet")),
-            CalQuery("catTreats_f1", "catTreats", "F1", "猫条快递到的那天", listOf("catplay", "scratcher", "longpet")),
-            CalQuery("longpet_f1", "longpet", "F1", "带猫去体检那天", listOf("catTreats", "catplay", "scratcher")),
+            CalQuery("scratcher_f1", "scratcher", "F1", "给猫换抓板是哪天", listOf("catTreats", "catplay", "petfight", "petcheckup")),
+            CalQuery("catTreats_f1", "catTreats", "F1", "猫条快递到的那天", listOf("catplay", "scratcher", "petfight", "petcheckup")),
+            // 问句不变、目标改拆分件（evidence 02：整事件 0.5557 → 体检件 0.7919）；
+            // 同场景兄弟件是最强的同主题近邻诱饵，全数标 N
+            CalQuery("petcheckup_f1", "petcheckup", "F1", "带猫去体检那天", listOf("petfight", "petcan", "catTreats", "scratcher")),
             // 吃族
             CalQuery("noodle_f1", "noodle", "F1", "新开那家面馆啥时候去的", listOf("seafood", "dinner")),
             CalQuery("noodle_f2", "noodle", "F2", "楼下面馆味道怎么样来着", listOf("seafood", "dinner")),
@@ -389,10 +391,12 @@ class ThresholdCalibrationTest {
             CalQuery("kitchen_f1", "kitchen", "F1", "清理过期调料那天", listOf("wardrobe")),
             CalQuery("flower_f1", "flower", "F1", "阳台第一朵花开是哪天", emptyList()),
             // 工作族
-            CalQuery("meeting_f1", "meeting", "F1", "连着开好几个会那天是哪天", listOf("dinner", "longwork")),
-            CalQuery("meeting_f2", "meeting", "F2", "工作忙开会那天", listOf("dinner", "longwork")),
+            CalQuery("meeting_f1", "meeting", "F1", "连着开好几个会那天是哪天", listOf("dinner", "worklaunch", "workleave")),
+            CalQuery("meeting_f2", "meeting", "F2", "工作忙开会那天", listOf("dinner", "worklaunch", "workleave")),
             CalQuery("reading_f1", "reading", "F1", "午休读书那次", listOf("meeting")),
-            CalQuery("longwork_f1", "longwork", "F1", "项目上线熬夜加班那天", listOf("meeting")),
+            // 问句不变、目标改拆分件（evidence 02：整事件 0.6428 → 上线件 0.6525）；
+            // 问句字面重心在「上线」，深夜件（0.397）反而是同场景诱饵
+            CalQuery("worklaunch_f1", "worklaunch", "F1", "项目上线熬夜加班那天", listOf("workmonitor", "workleave", "meeting")),
             // 运动族
             CalQuery("run_f1", "run", "F1", "跑了三公里那天是哪次", emptyList()),
             CalQuery("run_f2", "run", "F2", "晨跑三公里加拉伸那天", emptyList()),
