@@ -168,14 +168,16 @@ class AtRestMigrator(
     /** 库体在场判据：文件在且非空（0 字节对 SQLite 等于"还没有库"）。 */
     private fun hasBody(dbFile: File): Boolean = dbFile.isFile && dbFile.length() > 0L
 
-    /** 盘上有没有任何密文形态（文件头、`k1:` 值或任一密态库体）——空操作判据用。 */
+    /** 盘上有没有任何密文形态（文件头、`k1:` 值、密态库体或任一钥档）——空操作判据用。钥档单算：孤儿 blob 也要有跑一次 disable 来清的机会。 */
     private fun anythingCipherish(): Boolean =
         CipherFileFormat.isEncryptedFile(chatFile) ||
             CipherFileFormat.isEncryptedFile(memoryFile) ||
             ValueCipher.isEncoded(apiKeySettings.peekRawStored()) ||
-            listOf(chatDbFile, memoryDbFile, knowledgeDbFile).any { db ->
-                db != null && hasBody(db) && DbForms.isCipherish(db)
-            }
+            listOf(
+                chatDbFile to chatDbKeyFile,
+                memoryDbFile to memoryDbKeyFile,
+                knowledgeDbFile to knowledgeDbKeyFile,
+            ).any { (db, key) -> (db != null && DbForms.isCipherish(db)) || key?.isFile == true }
 
     // ── 内部 ──────────────────────────────────────────
 

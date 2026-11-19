@@ -419,4 +419,38 @@ class RoomConversationStoreTest {
         // 空窗（from == to）什么都不给
         assertTrue(store.messagesBetween(ts(11, 1), ts(11, 1)).isEmpty())
     }
+
+    // ── 重开现估（factoryProvider / quiescedForRekey）──
+
+    /**
+     * factoryProvider 每次开库都重新咨询：quiescedForRekey 关连接后，下一次访问按
+     * 当时的判据重建（同记忆库款；会话库的归档月快读 archivedMonths 持锁故意例外，
+     * 转换窗口里它宁可给旧缓存也不挡手术）。
+     */
+    @Test
+    fun afterQuiesceNextOpenReevaluatesFactoryProvider() = runTest {
+        var refusing = false
+        var consults = 0
+        val store = RoomConversationStore(
+            context = RuntimeEnvironment.getApplication(),
+            scope = backgroundScope,
+            factoryProvider = {
+                consults++
+                if (refusing) RefusingOpenHelperFactory("会话库重开测试桩") else null
+            },
+            legacy = JsonConversationStore(tmp.newFolder(), CoroutineScope(Dispatchers.Unconfined)),
+            keyBlobFile = null,
+        )
+        store.persist(envelope(listOf(msg("a", 11, 1))))
+        val consultsAfterFirst = consults
+        assertTrue(consultsAfterFirst >= 1)
+
+        store.quiescedForRekey { refusing = true }
+        assertTrue("拒绝工厂：读侧空", store.loadEnvelope().messages.isEmpty())
+        assertTrue("重开必须重新咨询工厂", consults > consultsAfterFirst)
+
+        // 拒绝工厂那次重开会留下一个废实例，再排空一次换回明路——同迁移器每步一排空的节奏
+        store.quiescedForRekey { refusing = false }
+        assertEquals(listOf("a"), store.loadEnvelope().messages.map { it.id })
+    }
 }

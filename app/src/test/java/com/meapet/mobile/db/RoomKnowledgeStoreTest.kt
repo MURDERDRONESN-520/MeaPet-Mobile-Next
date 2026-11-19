@@ -347,4 +347,36 @@ class RoomKnowledgeStoreTest {
             KnowledgeRetriever(store, emptyList()) { today }.retrieve("昨天干了啥").route,
         )
     }
+
+    // ── 重开现估（factoryProvider / quiescedForRekey）──
+
+    /**
+     * factoryProvider 每次开库都重新咨询：quiescedForRekey 关连接后，下一次访问按
+     * 当时的判据重建（同记忆库款；知识库无 JSON 步，库级转换就是它的整步）。
+     */
+    @Test
+    fun afterQuiesceNextOpenReevaluatesFactoryProvider() = runTest {
+        var refusing = false
+        var consults = 0
+        val store = RoomKnowledgeStore(
+            context = RuntimeEnvironment.getApplication(),
+            factoryProvider = {
+                consults++
+                if (refusing) RefusingOpenHelperFactory("知识库重开测试桩") else null
+            },
+            legacy = KnowledgeRepository(tmp.newFolder()),
+            keyBlobFile = null,
+        )
+        store.save(card("c1"))
+        val consultsAfterFirst = consults
+        assertTrue(consultsAfterFirst >= 1)
+
+        store.quiescedForRekey { refusing = true }
+        assertTrue("拒绝工厂：读侧空", store.all().isEmpty())
+        assertTrue("重开必须重新咨询工厂", consults > consultsAfterFirst)
+
+        // 拒绝工厂那次重开会留下一个废实例，再排空一次换回明路——同迁移器每步一排空的节奏
+        store.quiescedForRekey { refusing = false }
+        assertEquals(listOf("c1"), store.all().map { it.id })
+    }
 }

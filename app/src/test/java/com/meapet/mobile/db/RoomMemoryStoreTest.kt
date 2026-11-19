@@ -7,6 +7,9 @@ import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.FakeDataKeyProvider
 import com.meapet.mobile.security.KeyUnavailableException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -320,5 +323,58 @@ class RoomMemoryStoreTest {
             assertTrue(expected.message!!.contains("记忆库"))
         }
         assertTrue("打不开的库导入必须抛而不是装作成功", runCatching { store.replaceWith("[]") }.isFailure)
+    }
+
+    // ── 重开现估与排空（factoryProvider / quiescedForRekey）──
+
+    /**
+     * factoryProvider 每次开库都重新咨询：quiescedForRekey 关连接后，下一次访问按
+     * 当时的判据重建。库级转换换形态后工厂判据换路，全靠这一格——判据僵在首开
+     * 时刻的话，转换后重开还是旧工厂，整刀白落。
+     */
+    @Test
+    fun afterQuiesceNextOpenReevaluatesFactoryProvider() = runTest {
+        var refusing = false
+        var consults = 0
+        val store = RoomMemoryStore(
+            context = RuntimeEnvironment.getApplication(),
+            factoryProvider = {
+                consults++
+                if (refusing) RefusingOpenHelperFactory("记忆库重开测试桩") else null
+            },
+            legacy = MemoryRepository(tmp.newFolder()),
+            keyBlobFile = null,
+        )
+        store.save(mem("m1"))
+        val consultsAfterFirst = consults
+        assertTrue(consultsAfterFirst >= 1)
+
+        store.quiescedForRekey { refusing = true }
+        assertEquals("拒绝工厂：读侧空", 0, store.getAll().size)
+        assertTrue("重开必须重新咨询工厂", consults > consultsAfterFirst)
+
+        // 拒绝工厂那次重开会留下一个废实例，再排空一次换回明路——同迁移器每步一排空的节奏
+        store.quiescedForRekey { refusing = false }
+        assertEquals(listOf("m1"), store.getAll().map { it.id })
+    }
+
+    /**
+     * 排空语义：手术持锁期间读路进不来，块结束后才放行——文件手术窗口里没有并发观察者。
+     * 读路挂起在锁上时连查询都没发起，所以 isCompleted 断言是确定性的，不赌线程时序。
+     */
+    @Test
+    fun readersWaitWhileQuiesceHolds() = runTest {
+        val store = buildStore()
+        store.save(mem("m1"))
+        val release = CompletableDeferred<Unit>()
+        val readDone = CompletableDeferred<Unit>()
+        launch { store.quiescedForRekey { release.await() } }
+        launch { store.getAll(); readDone.complete(Unit) }
+        runCurrent() // 手术先拿锁、卡在 release；读路随后挂到锁外
+
+        assertFalse("手术持锁期间读路必须还没跑完", readDone.isCompleted)
+
+        release.complete(Unit)
+        readDone.await()
     }
 }
