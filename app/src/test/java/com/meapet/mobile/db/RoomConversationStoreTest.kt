@@ -64,7 +64,7 @@ class RoomConversationStoreTest {
     ): RoomConversationStore = RoomConversationStore(
         context = RuntimeEnvironment.getApplication(),
         scope = scope,
-        openHelperFactory = null,
+        factoryProvider = { null },
         legacy = JsonConversationStore(legacyDir, CoroutineScope(Dispatchers.Unconfined)),
         keyBlobFile = null,
         nowMonth = nowMonth,
@@ -373,7 +373,7 @@ class RoomConversationStoreTest {
         val store = RoomConversationStore(
             context = RuntimeEnvironment.getApplication(),
             scope = backgroundScope,
-            openHelperFactory = RefusingOpenHelperFactory("会话库密态开库不可用（测试桩）"),
+            factoryProvider = { RefusingOpenHelperFactory("会话库密态开库不可用（测试桩）") },
             legacy = JsonConversationStore(tmp.newFolder(), CoroutineScope(Dispatchers.Unconfined)),
             keyBlobFile = File(tmp.newFolder(), DbKeyManager.KEY_BLOB_NAME).apply { writeBytes(ByteArray(1)) },
         )

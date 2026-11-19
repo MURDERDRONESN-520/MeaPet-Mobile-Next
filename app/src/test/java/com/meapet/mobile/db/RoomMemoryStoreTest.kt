@@ -57,7 +57,7 @@ class RoomMemoryStoreTest {
         factory: SupportSQLiteOpenHelper.Factory? = null,
     ): RoomMemoryStore = RoomMemoryStore(
         context = RuntimeEnvironment.getApplication(),
-        openHelperFactory = factory,
+        factoryProvider = { factory },
         legacy = MemoryRepository(legacyDir),
         keyBlobFile = keyBlobFile,
         maxItems = maxItems,

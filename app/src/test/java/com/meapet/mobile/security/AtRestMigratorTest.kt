@@ -58,7 +58,7 @@ class AtRestMigratorTest {
         val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
         val migrator = AtRestMigrator(File(dir, "cache").apply { mkdirs() }, chat, memory, settings, crypto, ::stubText)
 
-        assertEquals(3, migrator.enable())
+        assertEquals(4, migrator.enable())
         assertTrue("聊天必须落密文", CipherFileFormat.isEncryptedFile(chat))
         assertTrue("记忆必须落密文", CipherFileFormat.isEncryptedFile(memory))
         assertTrue("API Key 必须带前缀", ValueCipher.isEncoded(settings.stored))
@@ -83,7 +83,7 @@ class AtRestMigratorTest {
         val migrator = AtRestMigrator(File(dir, "cache/security"), chat, memory, settings, crypto, ::stubText)
 
         var seenMidRun: MigrationProgress? = null
-        assertEquals(3, migrator.enable { seenMidRun = seenMidRun ?: migrator.pendingProgress() })
+        assertEquals(4, migrator.enable { seenMidRun = seenMidRun ?: migrator.pendingProgress() })
         assertNotNull("转换途中要读得到进度标记", seenMidRun)
         assertEquals(MigrationDirection.ENABLE, seenMidRun?.direction)
         assertTrue(CipherFileFormat.isEncryptedFile(chat))
@@ -104,7 +104,7 @@ class AtRestMigratorTest {
         val migrator = AtRestMigrator(File(dir, "cache/security"), chat, memory, settings, crypto, ::stubText)
 
         assertFalse("前提：初装时没有钥", provider.keyExists())
-        assertEquals(3, migrator.enable())
+        assertEquals(4, migrator.enable())
         assertTrue("启用后钥必须已生成", provider.keyExists())
         assertTrue(CipherFileFormat.isEncryptedFile(chat))
         assertTrue(settings.atRestEnabled)
@@ -149,7 +149,7 @@ class AtRestMigratorTest {
         memory.writeText("[]")
         migrator.enable()
 
-        assertEquals(3, migrator.disable())
+        assertEquals(4, migrator.disable())
         assertFalse(chat.let { CipherFileFormat.isEncryptedFile(it) })
         assertFalse(CipherFileFormat.isEncryptedFile(memory))
         assertFalse(ValueCipher.isEncoded(settings.stored))
@@ -178,7 +178,7 @@ class AtRestMigratorTest {
         }
         settings.stored = ValueCipher.encode("sk-x", provider)
 
-        assertEquals(3, migrator.enable())
+        assertEquals(4, migrator.enable())
         assertTrue("续传必须把缺的聊天补上", CipherFileFormat.isEncryptedFile(chat))
         assertNull(migrator.pendingProgress())
         assertTrue(settings.atRestEnabled)
@@ -255,7 +255,7 @@ class AtRestMigratorTest {
         chat.writeText("[被另一路写回明文的会话]") // 已知边界：转换间隙的旧语义写入
 
         assertFalse(migrator.isConsistent())
-        assertEquals(3, migrator.enable())
+        assertEquals(4, migrator.enable())
         assertTrue("补齐后回到一致", migrator.isConsistent())
         assertEquals("[被另一路写回明文的会话]", String(CipherFileFormat.decodeFile(chat, provider)))
     }
@@ -272,7 +272,7 @@ class AtRestMigratorTest {
         migrator.enable()
         settings.atRestEnabled = false // 开关掉了，密文还在
 
-        assertEquals(3, migrator.disable())
+        assertEquals(4, migrator.disable())
         assertEquals("[1]", chat.readText())
     }
 
@@ -303,4 +303,213 @@ class AtRestMigratorTest {
         assertTrue("作废不碰非密文文件", plaintextBackup.exists())
         assertTrue(migrator.isConsistent())
     }
+
+    // ── 库级转换编排（假 converter/gate 钉判据；真 SQLCipher 手术在仪器侧复验）──
+
+    private class FakeDbGate : DbRekeyGate {
+        val quiesced = mutableListOf<String>()
+        override suspend fun quiesced(dbFile: File, block: suspend () -> Unit) {
+            quiesced += dbFile.name
+            block()
+        }
+    }
+
+    /** 假手术：库体改成对应形态的假头、钥档按方向落/清——rekeyDb 的幂等判读靠它显形。 */
+    private class FakeDbConverter : DbRekeyConverter {
+        val calls = mutableListOf<String>()
+        override fun convert(dbFile: File, keyFile: File, toCipher: Boolean) {
+            calls += "${dbFile.name}->${if (toCipher) "cipher" else "plain"}"
+            if (toCipher) {
+                dbFile.writeBytes(ByteArray(32) { (it + 1).toByte() })
+                keyFile.writeBytes(ByteArray(1))
+            } else {
+                dbFile.writeBytes(PLAIN + ByteArray(8))
+                keyFile.delete()
+            }
+        }
+    }
+
+    /** 三库全接线 + 盘上摆好明文库体的装配（seedPlain=false 留空盘自摆）。 */
+    private fun dbWired(
+        dir: File,
+        settings: FakeApiKeySettings,
+        provider: FakeDataKeyProvider,
+        gate: DbRekeyGate,
+        converter: DbRekeyConverter,
+        seedPlain: Boolean = true,
+    ): AtRestMigrator {
+        val crypto = AtRestCrypto.providerBacked({ settings.atRestEnabled }, provider)
+        fun db(name: String) = File(dir, name).apply {
+            if (seedPlain) writeBytes(PLAIN + ByteArray(8))
+        }
+        return AtRestMigrator(
+            dir = File(dir, "cache").apply { mkdirs() },
+            chatFile = File(dir, "chat.json").apply { if (seedPlain) writeText("[1]") },
+            memoryFile = File(dir, "mem.json").apply { if (seedPlain) writeText("[2]") },
+            apiKeySettings = settings,
+            crypto = crypto,
+            text = ::stubText,
+            chatDbFile = db("chat.db"),
+            chatDbKeyFile = File(dir, "chat.db.key"),
+            memoryDbFile = db("memory.db"),
+            memoryDbKeyFile = File(dir, "memory.db.key"),
+            knowledgeDbFile = db("knowledge.db"),
+            knowledgeDbKeyFile = File(dir, "knowledge.db.key"),
+            dbGate = gate,
+            dbConverter = converter,
+        )
+    }
+
+    @Test
+    fun enable_withDbsWired_convertsAllThreeDbs() = runTest {
+        val gate = FakeDbGate()
+        val converter = FakeDbConverter()
+        val migrator = dbWired(tmp.newFolder(), FakeApiKeySettings(), FakeDataKeyProvider(), gate, converter)
+
+        assertEquals(4, migrator.enable())
+        assertEquals(
+            listOf("memory.db->cipher", "knowledge.db->cipher", "chat.db->cipher"),
+            converter.calls,
+        )
+        assertEquals(setOf("memory.db", "knowledge.db", "chat.db"), gate.quiesced.toSet())
+        assertTrue(migrator.isConsistent())
+    }
+
+    /** 幂等：库已密态且钥档在场 → 第二趟不再进手术（续传/重跑收敛不重复转换）。 */
+    @Test
+    fun enable_againWhenDbsAlreadyCipher_skipsConverter() = runTest {
+        val gate = FakeDbGate()
+        val converter = FakeDbConverter()
+        val migrator = dbWired(tmp.newFolder(), FakeApiKeySettings(), FakeDataKeyProvider(), gate, converter)
+        migrator.enable()
+
+        assertEquals(4, migrator.enable())
+        assertEquals("第二趟不该有任何库再进手术", 3, converter.calls.size)
+        assertTrue(migrator.isConsistent())
+    }
+
+    /** 密态库没钥档（keyMissing 格）：启用向明示拒绝——转换器救不了，归作废通道。 */
+    @Test
+    fun enable_cipherDbWithoutBlob_isRefused() = runTest {
+        val dir = tmp.newFolder()
+        val gate = FakeDbGate()
+        val converter = FakeDbConverter()
+        val migrator = dbWired(dir, FakeApiKeySettings(), FakeDataKeyProvider(), gate, converter, seedPlain = false)
+        File(dir, "chat.db").writeBytes(ByteArray(32)) // 密态形状的假头，钥档不给
+
+        try {
+            migrator.enable()
+            fail("密库无钥竟然开转")
+        } catch (expected: MigrationRejectedException) {
+            assertTrue(expected.message!!.contains(R.string.migrator_key_missing_cipher_present.toString()))
+        }
+        assertTrue("手术没动过任何库", converter.calls.isEmpty())
+    }
+
+    @Test
+    fun disable_withDbsWired_convertsBackAndDropsBlobs() = runTest {
+        val dir = tmp.newFolder()
+        val gate = FakeDbGate()
+        val converter = FakeDbConverter()
+        val migrator = dbWired(dir, FakeApiKeySettings(), FakeDataKeyProvider(), gate, converter)
+        migrator.enable()
+
+        assertEquals(4, migrator.disable())
+        assertEquals(
+            listOf("chat.db->plain", "knowledge.db->plain", "memory.db->plain"),
+            converter.calls.drop(3),
+        )
+        assertTrue("钥档必须清干净", listOf("chat.db.key", "memory.db.key", "knowledge.db.key").none { File(dir, it).isFile })
+        assertTrue(migrator.isConsistent())
+    }
+
+    /** 密态库没钥档（还原向）：解不开，明示拒绝，盘上原样。 */
+    @Test
+    fun disable_cipherDbWithoutBlob_refuses() = runTest {
+        val dir = tmp.newFolder()
+        val gate = FakeDbGate()
+        val converter = FakeDbConverter()
+        val migrator = dbWired(dir, FakeApiKeySettings(), FakeDataKeyProvider(), gate, converter, seedPlain = false)
+        File(dir, "chat.db").writeBytes(ByteArray(32))
+
+        try {
+            migrator.disable()
+            fail("无钥密库竟然能还原")
+        } catch (expected: MigrationRejectedException) {
+            assertTrue(expected.message!!.contains(R.string.migrator_decrypt_aborted_fmt.toString()))
+        }
+        assertTrue(converter.calls.isEmpty())
+        assertTrue("密态库原样留盘", File(dir, "chat.db").isFile)
+    }
+
+    /** 明文库边的孤儿钥档（DISABLE 换库后崩溃的残留）：算"有东西要清"，disable 不能当空操作。 */
+    @Test
+    fun disable_orphanBlobBesideAbsentDb_isCleanedWithoutSurgery() = runTest {
+        val dir = tmp.newFolder()
+        val gate = FakeDbGate()
+        val converter = FakeDbConverter()
+        val migrator = dbWired(dir, FakeApiKeySettings(), FakeDataKeyProvider(), gate, converter, seedPlain = false)
+        File(dir, "memory.db.key").writeBytes(ByteArray(1))
+
+        assertEquals(4, migrator.disable())
+        assertFalse("孤儿钥档被顺手清掉", File(dir, "memory.db.key").isFile)
+        assertTrue(converter.calls.isEmpty())
+        assertTrue(migrator.isConsistent())
+    }
+
+    /** isConsistent 的库判据：库头跟开关矛盾就报不一致；钥档在不在不参与（不是形态）。 */
+    @Test
+    fun isConsistent_checksDbHeaderAgainstToggle() = runTest {
+        val dir = tmp.newFolder()
+        val gate = FakeDbGate()
+        val converter = FakeDbConverter()
+        val migrator = dbWired(dir, FakeApiKeySettings(), FakeDataKeyProvider(), gate, converter)
+        migrator.enable()
+        assertTrue(migrator.isConsistent())
+
+        File(dir, "chat.db.key").writeBytes(ByteArray(1))
+        assertTrue("孤儿钥档不算形态矛盾", migrator.isConsistent())
+
+        File(dir, "memory.db").writeBytes(PLAIN + ByteArray(8)) // 另一路把记忆库写回明文
+        assertFalse("库头与开关矛盾必须报不一致", migrator.isConsistent())
+    }
+
+    /** 手术中途抛错（非 KeyUnavailable）：如实报「库形态转换失败」并点名库，进度留着可续传。 */
+    @Test
+    fun rekey_failure_isReportedWithDbName() = runTest {
+        val gate = FakeDbGate()
+        val failing = object : DbRekeyConverter {
+            override fun convert(dbFile: File, keyFile: File, toCipher: Boolean) {
+                throw IllegalStateException("boom")
+            }
+        }
+        val migrator = dbWired(tmp.newFolder(), FakeApiKeySettings(), FakeDataKeyProvider(), gate, failing)
+
+        try {
+            migrator.enable()
+            fail("手术炸了竟然报成功")
+        } catch (expected: MigrationRejectedException) {
+            assertTrue("文案要点名哪个库", expected.message!!.contains("memory.db"))
+            assertTrue(expected.message!!.contains(R.string.migrator_rekey_failed_fmt.toString()))
+        }
+        assertNotNull("进度标记留着，修好可续传", migrator.pendingProgress())
+    }
+
+    /** 作废通道也过闸：删三件套前先把库连接排空（unlinked-inode 边界的收口）。 */
+    @Test
+    fun discard_quiescesDbsAndWipesTriples() = runTest {
+        val dir = tmp.newFolder()
+        val gate = FakeDbGate()
+        val converter = FakeDbConverter()
+        val migrator = dbWired(dir, FakeApiKeySettings(), FakeDataKeyProvider(), gate, converter)
+        migrator.enable()
+
+        assertEquals(6, migrator.discardEncryptedData())
+        assertEquals(setOf("memory.db", "knowledge.db", "chat.db"), gate.quiesced.toSet())
+        assertFalse(File(dir, "chat.db").exists())
+        assertFalse(File(dir, "chat.db.key").exists())
+        assertTrue(migrator.isConsistent())
+    }
 }
+
+private val PLAIN: ByteArray = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)

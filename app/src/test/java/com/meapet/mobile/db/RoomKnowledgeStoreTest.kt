@@ -62,7 +62,7 @@ class RoomKnowledgeStoreTest {
         factory: SupportSQLiteOpenHelper.Factory? = null,
     ): RoomKnowledgeStore = RoomKnowledgeStore(
         context = RuntimeEnvironment.getApplication(),
-        openHelperFactory = factory,
+        factoryProvider = { factory },
         legacy = KnowledgeRepository(legacyDir),
         keyBlobFile = keyBlobFile,
     )
