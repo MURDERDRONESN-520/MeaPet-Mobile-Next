@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.io.FileInputStream
@@ -23,12 +24,24 @@ import java.io.FileInputStream
  * 2. 还原向回来仍是明文库、钥档清掉；
  * 3. Room 的 user_version 穿过转换存活（sqlcipher_export 不保证，转换器补写）；
  * 4. 空口令 openOrCreateDatabase：明文库能开、密库不能开（形态判断的 API 地基）；
- * 5. `KEY "x'hex'"` 挂接与 [SupportOpenHelperFactory] 吃同一份口令字节互认；
+ * 5. `KEY x'hex'` 挂接与 [SupportOpenHelperFactory] 吃同一份口令字节互认；
  * 6. `cipher_memory_security = OFF` 下明文靶库挂接可写（转换器还原向的操作序列）。
  */
 class SqlCipherDbRekeyTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /**
+     * 独立测试别名，不碰主应用的真钥（同别名会被主应用当成自己的钥接着用）。
+     * 转换器契约假定钥在场（生产里 AtRestMigrator.enable 动步前先 ensureKey）——
+     * 新装应用的 Keystore 命名空间是空的，测试进程必须自己补这一步。
+     */
+    private val provider = KeystoreDataKeyProvider(TEST_ALIAS)
+
+    @Before
+    fun ensureTestKey() {
+        provider.ensureKey()
+    }
 
     private fun freshDbFile(name: String): File {
         val f = context.getDatabasePath(name)
@@ -58,7 +71,7 @@ class SqlCipherDbRekeyTest {
     /** 用 blob 档上的口令把密库经 Room 开回，读行数与内容。 */
     private fun readBackWithBlobKey(file: File, keyFile: File): Pair<Int, String> {
         System.loadLibrary("sqlcipher")
-        val passphrase = DbKeyManager(keyFile, KeystoreDataKeyProvider()).getOrCreatePassphrase()
+        val passphrase = DbKeyManager(keyFile, provider).getOrCreatePassphrase()
         val db = Room.databaseBuilder(context, ProbeDb::class.java, file.name)
             .openHelperFactory(SupportOpenHelperFactory(passphrase))
             .allowMainThreadQueries()
@@ -79,7 +92,7 @@ class SqlCipherDbRekeyTest {
         seedPlain(file)
         assertTrue("前提：种库是明文", DbForms.isPlaintext(file))
 
-        SqlCipherDbRekeyConverter(KeystoreDataKeyProvider()).convert(file, keyFile, toCipher = true)
+        SqlCipherDbRekeyConverter(provider).convert(file, keyFile, toCipher = true)
 
         assertFalse("转换后不得还是明文头", DbForms.isPlaintext(file))
         assertTrue("钥档必须已落盘（转换器先落钥后手术）", keyFile.isFile)
@@ -95,7 +108,7 @@ class SqlCipherDbRekeyTest {
         val file = freshDbFile("rekey_disable.db")
         val keyFile = keyFileFor(file).apply { delete() }
         seedPlain(file)
-        val converter = SqlCipherDbRekeyConverter(KeystoreDataKeyProvider())
+        val converter = SqlCipherDbRekeyConverter(provider)
         converter.convert(file, keyFile, toCipher = true)
 
         converter.convert(file, keyFile, toCipher = false)
@@ -126,9 +139,9 @@ class SqlCipherDbRekeyTest {
             }
         }
 
-        SqlCipherDbRekeyConverter(KeystoreDataKeyProvider()).convert(file, keyFile, toCipher = true)
+        SqlCipherDbRekeyConverter(provider).convert(file, keyFile, toCipher = true)
 
-        val passphrase = DbKeyManager(keyFile, KeystoreDataKeyProvider()).getOrCreatePassphrase()
+        val passphrase = DbKeyManager(keyFile, provider).getOrCreatePassphrase()
         SQLiteDatabase.openOrCreateDatabase(file.path, passphrase, null, null).use { cipher ->
             cipher.rawQuery("PRAGMA user_version").use { c ->
                 c.moveToFirst()
@@ -151,35 +164,39 @@ class SqlCipherDbRekeyTest {
             }
         }
 
-        SqlCipherDbRekeyConverter(KeystoreDataKeyProvider()).convert(file, keyFile, toCipher = true)
+        SqlCipherDbRekeyConverter(provider).convert(file, keyFile, toCipher = true)
 
-        val cipherAsPlain = SQLiteDatabase.openOrCreateDatabase(file.path, null as ByteArray?, null, null)
+        // 实测（2026-11-19 真机）：密库 + 空口令在**开库时**就炸（journal_mode 预编译时
+        // 头检不过），不是设计预想的查询时惰性炸——开与查一并包进期待失败里。
         try {
-            cipherAsPlain.rawQuery("SELECT COUNT(*) FROM probe").use { c ->
-                c.moveToFirst()
-                fail("密库用空口令竟然查出了 ${c.getInt(0)} 行")
+            val cipherAsPlain = SQLiteDatabase.openOrCreateDatabase(file.path, null as ByteArray?, null, null)
+            try {
+                cipherAsPlain.rawQuery("SELECT COUNT(*) FROM probe").use { c ->
+                    c.moveToFirst()
+                    fail("密库用空口令竟然查出了 ${c.getInt(0)} 行")
+                }
+            } finally {
+                cipherAsPlain.close()
             }
         } catch (expected: Exception) {
             assertTrue("必须是开库/查询类失败：${expected.javaClass.simpleName}", expected !is AssertionError)
-        } finally {
-            cipherAsPlain.close()
         }
     }
 
-    /** `KEY "x'hex'"`（转换器挂接用的形状）与 SupportOpenHelperFactory(byte[]) 吃同一份口令必须互认。 */
+    /** `KEY x'hex'`（裸 blob 字面量，转换器挂接用的形状）与 [SupportOpenHelperFactory] 吃同一份口令必须互认。 */
     @Test
     fun hexAttachKeyMatchesSupportOpenHelperFactory() {
         System.loadLibrary("sqlcipher")
         val file = freshDbFile("rekey_hex.db")
         val keyFile = keyFileFor(file).apply { delete() }
         seedPlain(file)
-        SqlCipherDbRekeyConverter(KeystoreDataKeyProvider()).convert(file, keyFile, toCipher = true)
-        val passphrase = DbKeyManager(keyFile, KeystoreDataKeyProvider()).getOrCreatePassphrase()
+        SqlCipherDbRekeyConverter(provider).convert(file, keyFile, toCipher = true)
+        val passphrase = DbKeyManager(keyFile, provider).getOrCreatePassphrase()
 
         val hex = passphrase.joinToString("") { "%02x".format(it) }
         val scratch = freshDbFile("rekey_hex_host.db")
         SQLiteDatabase.openOrCreateDatabase(scratch.path, null as ByteArray?, null, null).use { host ->
-            host.execSQL("ATTACH DATABASE '${file.path}' AS probe2 KEY \"x'$hex'\"")
+            host.execSQL("ATTACH DATABASE '${file.path}' AS probe2 KEY x'$hex'")
             host.rawQuery("SELECT COUNT(*) FROM probe2.probe").use { c ->
                 c.moveToFirst()
                 assertEquals("x'hex' 挂接读数必须等于库内行数", 2, c.getInt(0))
@@ -199,10 +216,10 @@ class SqlCipherDbRekeyTest {
         val file = freshDbFile("rekey_off.db")
         val keyFile = keyFileFor(file).apply { delete() }
         seedPlain(file)
-        SqlCipherDbRekeyConverter(KeystoreDataKeyProvider()).convert(file, keyFile, toCipher = true)
+        SqlCipherDbRekeyConverter(provider).convert(file, keyFile, toCipher = true)
         val target = File(requireNotNull(file.parentFile), "rekey_off_plain_target.db").apply { delete() }
 
-        val passphrase = DbKeyManager(keyFile, KeystoreDataKeyProvider()).getOrCreatePassphrase()
+        val passphrase = DbKeyManager(keyFile, provider).getOrCreatePassphrase()
         SQLiteDatabase.openOrCreateDatabase(file.path, passphrase, null, null).use { conn ->
             conn.execSQL("PRAGMA cipher_memory_security = OFF")
             conn.execSQL("ATTACH DATABASE '${target.path}' AS rekey KEY ''")
@@ -219,5 +236,9 @@ class SqlCipherDbRekeyTest {
         }
         assertTrue("靶库必须是明文形态", DbForms.isPlaintext(target))
         target.delete()
+    }
+
+    private companion object {
+        const val TEST_ALIAS = "meapet_test_rekey_probe"
     }
 }
