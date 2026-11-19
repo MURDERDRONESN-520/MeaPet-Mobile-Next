@@ -10,6 +10,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.meapet.mobile.knowledge.CardOrigin
 import com.meapet.mobile.knowledge.CardSource
 import com.meapet.mobile.knowledge.CardStatus
@@ -83,6 +85,28 @@ data class KnowledgeMetaRow(
     val value: String,
 )
 
+/**
+ * 旁挂向量表一行＝**一个事件的嵌入向量**（同库表落位，三选一裁决见
+ * rag-embedding-sidecar-probe finished 2026-11-19）。纯派生物（D5 可重算）：
+ * 删了不丢内容、随时全量重建，所以不与 knowledge_cards 建外键——天记录被
+ * 替换/软删时旧向量成为孤儿也无害（检索按候选事件 id 取，孤儿只在重嵌时剪除）。
+ *
+ * `dim` 进列（ragflow q_<dim>_vec 同款惯例）：换嵌入模型＝维度换，旧维度的向量
+ * 不会冒充新维度的语义；检索侧按 `dim` 与当前模型维度一致才入索引。
+ */
+@Entity(tableName = "knowledge_vec")
+data class KnowledgeVecRow(
+    @PrimaryKey
+    @ColumnInfo(name = "event_id") val eventId: String,
+    val dim: Int,
+    val vec: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is KnowledgeVecRow && other.eventId == eventId && other.dim == dim && other.vec.contentEquals(vec)
+
+    override fun hashCode(): Int = eventId.hashCode() * 31 + dim
+}
+
 @Dao
 interface KnowledgeDao {
 
@@ -132,11 +156,28 @@ interface KnowledgeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putMeta(row: KnowledgeMetaRow)
+
+    // ── 旁挂向量（dense 腿用；形状见 [KnowledgeVecRow]）────────
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertVecs(rows: List<KnowledgeVecRow>)
+
+    @Query("SELECT * FROM knowledge_vec")
+    suspend fun allVecs(): List<KnowledgeVecRow>
+
+    @Query("SELECT * FROM knowledge_vec WHERE event_id = :eventId")
+    suspend fun vecById(eventId: String): KnowledgeVecRow?
+
+    @Query("DELETE FROM knowledge_vec WHERE event_id IN (:eventIds)")
+    suspend fun deleteVecs(eventIds: List<String>): Int
+
+    @Query("SELECT COUNT(*) FROM knowledge_vec")
+    suspend fun countVecs(): Int
 }
 
 @Database(
-    entities = [KnowledgeCardRow::class, KnowledgeMetaRow::class],
-    version = 1,
+    entities = [KnowledgeCardRow::class, KnowledgeMetaRow::class, KnowledgeVecRow::class],
+    version = 2,
     exportSchema = false,
 )
 abstract class KnowledgeDatabase : RoomDatabase() {
@@ -144,5 +185,20 @@ abstract class KnowledgeDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "meapet_knowledge.db"
+
+        /**
+         * 1→2：旁挂向量表加入同库（sidecar-probe 三选一裁决的落位形状）。
+         * 纯加表：不动旧表旧行，加密形态不受影响（迁移跑在 SupportSQLiteDatabase 上，
+         * SQLCipher 底座透明）。
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `knowledge_vec` " +
+                        "(`event_id` TEXT NOT NULL, `dim` INTEGER NOT NULL, `vec` BLOB NOT NULL, " +
+                        "PRIMARY KEY(`event_id`))",
+                )
+            }
+        }
     }
 }
