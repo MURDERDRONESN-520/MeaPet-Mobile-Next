@@ -7,7 +7,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * 融合与降级的真值表。阈值本身是**未标定的起步值**，
+ * 融合与降级的真值表。高阈未标定、中阈是单样本实测锚点（见 DEFAULT_MID 注），
  * 所以这里钉的是"落在哪一档、走哪条路"，不是"这个分数对不对"。
  */
 class RetrievalPolicyTest {
@@ -19,8 +19,12 @@ class RetrievalPolicyTest {
     fun bandsUseInclusiveUpperEdges() {
         assertEquals(RetrievalPolicy.Band.HIGH, RetrievalPolicy.band(0.8f))
         assertEquals(RetrievalPolicy.Band.REFERENCE, RetrievalPolicy.band(0.79f))
-        assertEquals(RetrievalPolicy.Band.REFERENCE, RetrievalPolicy.band(0.6f))
-        assertEquals(RetrievalPolicy.Band.NONE, RetrievalPolicy.band(0.59f))
+        assertEquals(RetrievalPolicy.Band.REFERENCE, RetrievalPolicy.band(RetrievalPolicy.DEFAULT_MID))
+        assertEquals(
+            RetrievalPolicy.Band.NONE,
+            RetrievalPolicy.band(RetrievalPolicy.DEFAULT_MID - 1e-4f),
+            "锚点下缘就是 NONE：锚点换成谁，边界跟谁走",
+        )
     }
 
     /** 时间路是确定性算出来的，必须排在模型翻出来的前面；同 id 取高分。 */
