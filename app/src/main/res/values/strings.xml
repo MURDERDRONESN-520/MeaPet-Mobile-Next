@@ -835,10 +835,11 @@
     <string name="atrest_untrusted">本机引导状态不可信或报不出，常驻加密不提供（详见上方读数）</string>
     <string name="atrest_discard_none">没有可作废的密文，开关已关</string>
     <string name="atrest_discard_done_fmt">已作废 %1$d 项解不开的旧数据，开关关闭</string>
-    <string name="atrest_enabled_done">已开启：聊天、记忆与 API Key 落密文（壁纸与导出包不在范围内）</string>
+    <string name="atrest_enabled_done">已开启：聊天、记忆、知识与 API Key 落密文（壁纸与导出包不在范围内）</string>
     <string name="atrest_disabled_done">已还原：本机数据回到明文</string>
     <string name="atrest_migration_aborted_fmt">转换中止：%1$s</string>
     <string name="atrest_step_memory">记忆</string>
+    <string name="atrest_step_knowledge">知识</string>
     <string name="atrest_step_chat">聊天</string>
     <string name="settings_update_url_missing">还没填更新检查地址（在下方填 releases API 地址）。空着 = 不检查。</string>
     <string name="settings_update_up_to_date_fmt">当前已是最新版本（v%1$s）</string>
@@ -891,6 +892,7 @@
     <string name="migrator_decrypt_aborted_fmt">%1$s 无法解密（密钥档），还原中止：%2$s</string>
     <string name="migrator_swap_failed_fmt">%1$s 原子替换失败</string>
     <string name="migrator_progress_dir_failed_fmt">进度标记目录建不出来（%1$s），转换不启动</string>
+    <string name="migrator_rekey_failed_fmt">%1$s 库形态转换失败：%2$s</string>
 
     <!-- 批E：文件级密文格式 -->
     <string name="cipher_header_missing_fmt">密文头缺失（非 %1$s 格式）</string>

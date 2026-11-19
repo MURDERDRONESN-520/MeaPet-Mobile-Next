@@ -834,11 +834,12 @@
     <string name="atrest_untrusted">The device\'s boot state is untrusted or unreadable, so at-rest encryption is unavailable (see the readings above)</string>
     <string name="atrest_discard_none">No undecryptable ciphertext to discard; the switch is now off</string>
     <string name="atrest_discard_done_fmt">Discarded %1$d undecryptable legacy item(s); the switch is now off</string>
-    <string name="atrest_enabled_done">Enabled: chat, memories and the API key are stored encrypted (wallpaper and export packages are out of scope)</string>
+    <string name="atrest_enabled_done">Enabled: chats, memories, knowledge and the API key are stored encrypted (wallpaper and export packages are out of scope)</string>
     <string name="atrest_disabled_done">Restored: on-device data is back to plain text</string>
     <string name="atrest_migration_aborted_fmt">Conversion aborted: %1$s</string>
     <string name="atrest_step_memory">Memories</string>
     <string name="atrest_step_chat">Chats</string>
+    <string name="atrest_step_knowledge">Knowledge</string>
     <string name="settings_update_url_missing">No update-check URL yet (fill in the releases API URL below). Left empty = never check.</string>
     <string name="settings_update_up_to_date_fmt">Already on the latest version (v%1$s)</string>
     <string name="settings_avatar_unreadable">Couldn\'t read this image; try another one</string>
@@ -890,6 +891,7 @@
     <string name="migrator_decrypt_aborted_fmt">Cannot decrypt %1$s (key issue); restore aborted: %2$s</string>
     <string name="migrator_swap_failed_fmt">Atomic replacement failed for %1$s</string>
     <string name="migrator_progress_dir_failed_fmt">Cannot create the progress-marker directory (%1$s); conversion will not start</string>
+    <string name="migrator_rekey_failed_fmt">Database conversion failed for %1$s: %2$s</string>
 
     <!-- Batch E: file-level ciphertext format -->
     <string name="cipher_header_missing_fmt">Missing ciphertext header (not a %1$s file)</string>

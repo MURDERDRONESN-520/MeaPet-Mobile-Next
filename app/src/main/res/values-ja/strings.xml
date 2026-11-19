@@ -834,11 +834,12 @@
     <string name="atrest_untrusted">端末のブート状態が信頼できないか取得できないため、保存時暗号化は提供されません（上の読み取り値を参照）</string>
     <string name="atrest_discard_none">復号できない暗号文はなく、スイッチを切りました</string>
     <string name="atrest_discard_done_fmt">復号できない旧データ %1$d 項目を破棄し、スイッチを切りました</string>
-    <string name="atrest_enabled_done">有効化：チャット・記憶・API キーを暗号文で保存します（壁紙と書き出しパッケージは対象外）</string>
+    <string name="atrest_enabled_done">有効化：チャット・記憶・ナレッジ・API キーを暗号文で保存します（壁紙と書き出しパッケージは対象外）</string>
     <string name="atrest_disabled_done">元に戻しました：端末のデータは平文に戻ります</string>
     <string name="atrest_migration_aborted_fmt">変換を中止：%1$s</string>
     <string name="atrest_step_memory">記憶</string>
     <string name="atrest_step_chat">チャット</string>
+    <string name="atrest_step_knowledge">ナレッジ</string>
     <string name="settings_update_url_missing">更新確認のアドレスが未入力です（下に入力してください）。空欄＝確認しない。</string>
     <string name="settings_update_up_to_date_fmt">最新バージョンです（v%1$s）</string>
     <string name="settings_avatar_unreadable">この画像を読み取れません。別の画像をお試しください</string>
@@ -890,6 +891,7 @@
     <string name="migrator_decrypt_aborted_fmt">%1$s を復号できません（鍵の問題）。復元を中止しました：%2$s</string>
     <string name="migrator_swap_failed_fmt">%1$s のアトミック置換に失敗しました</string>
     <string name="migrator_progress_dir_failed_fmt">進捗マーカー用ディレクトリを作成できません（%1$s）。変換を開始しません</string>
+    <string name="migrator_rekey_failed_fmt">%1$s のデータベース変換に失敗しました：%2$s</string>
 
     <!-- バッチE：ファイルレベル暗号文フォーマット -->
     <string name="cipher_header_missing_fmt">暗号文ヘッダーがありません（%1$s 形式ではありません）</string>
