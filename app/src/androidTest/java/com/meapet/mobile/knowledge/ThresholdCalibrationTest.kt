@@ -221,6 +221,76 @@ class ThresholdCalibrationTest {
         println("CALIBRATION_PAIRS ${matrix.length()} QUERIES ${queries.size} EVENTS ${events.size} EMBED_MS $embedAllMs")
     }
 
+    /**
+     * 长事件拆分探针：150 字限内的合法长事件（多主题一锅烩）按主题拆成短事件后，
+     * 同一问句的语义分能不能捞回 MID 之上——回答「长事件能不能拆为短事件」用真数。
+     * 只收数不断言拆法优劣；对照组是第一轮矩阵里的原长事件读数。
+     */
+    @Test
+    fun longEventSplitProbe() = runBlocking {
+        requireModelOnDevice()
+        val engine = engine()
+
+        data class SplitCase(
+            val id: String,
+            val query: String,
+            val whole: String,
+            val parts: List<String>,
+        )
+
+        val cases = listOf(
+            SplitCase(
+                id = "longpet",
+                query = "带猫去体检那天",
+                whole = "家里两只猫今天打架，把花瓶碰倒了，收拾了半天，下午带它们去体检，医生说都健康，回来喂了罐头，两只都呼噜呼噜的。",
+                parts = listOf(
+                    "家里两只猫打架，把花瓶碰倒了，收拾了半天。",
+                    "下午带猫去体检，医生说都健康。",
+                    "晚上喂了罐头，两只都呼噜呼噜的。",
+                ),
+            ),
+            SplitCase(
+                id = "longwork",
+                query = "项目上线熬夜加班那天",
+                whole = "今天项目上线，早上八点就到公司，盯着监控看了俩小时，中午随便扒了两口饭，晚上九点才走，回家路上腿都是软的。",
+                parts = listOf(
+                    "今天项目上线，早上八点就到公司。",
+                    "盯着上线监控看了俩小时，中午随便扒了两口饭。",
+                    "晚上九点才走，回家路上腿都是软的。",
+                ),
+            ),
+        )
+
+        val out = JSONObject()
+        cases.forEach { c ->
+            val qv = engine.embed(LocalEmbeddingPath.QUERY_INSTRUCT + c.query)
+            embedAssert(qv != null, "问句嵌入失败：${c.id}")
+            val wholeV = engine.embed(c.whole)
+            embedAssert(wholeV != null, "整事件嵌入失败：${c.id}")
+            val partsArr = JSONArray()
+            c.parts.forEachIndexed { i, p ->
+                val v = engine.embed(p)
+                embedAssert(v != null, "拆分嵌入失败：${c.id}#$i")
+                partsArr.put(JSONObject().put("text", p).put("chars", p.length).put("cos", dot(qv!!, v!!).toDouble()))
+            }
+            out.put(
+                c.id,
+                JSONObject()
+                    .put("id", c.id)
+                    .put("query", c.query)
+                    .put("whole_chars", c.whole.length)
+                    .put("whole_cos", dot(qv!!, wholeV!!).toDouble())
+                    .put("parts", partsArr)
+            )
+        }
+
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        File(ctx.filesDir, SPLIT_RESULT_FILE).writeText(
+            JSONObject().put("note", "对照组：第一轮矩阵 longpet_f1=0.5557 / longwork_f1=0.6428（整事件）").put("cases", out).toString(2)
+        )
+        println("LONG_SPLIT ${out}")
+    }
+
     private fun dot(a: FloatArray, b: FloatArray): Float {
         var s = 0f
         for (i in a.indices) s += a[i] * b[i]
@@ -249,6 +319,7 @@ class ThresholdCalibrationTest {
 
     private companion object {
         private const val RESULT_FILE = "rag_threshold_calibration.json"
+        private const val SPLIT_RESULT_FILE = "rag_threshold_longsplit.json"
         private const val PROBE_ROUNDS = 5
         private val PROBE_IDS = listOf(
             "sea_f1", "printer_f2", "catplay_f3", "noodle_f1", "rain_f2", "scratcher_f1",
