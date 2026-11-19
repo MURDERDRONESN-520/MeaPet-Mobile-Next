@@ -181,8 +181,9 @@ class LocalEmbeddingPath(
         /**
          * 查询侧 instruct 前缀：与探针/第二刀读数同文——哨兵分数（0.595 vs 0.292）就是
          * 在这个前缀下测出来的，换措辞等于换基准，标定读数全部作废。
+         * internal：标定装置（JVM/androidTest）直配对采样必须用同一份前缀。
          */
-        private const val QUERY_INSTRUCT =
+        internal const val QUERY_INSTRUCT =
             "Instruct: 给定一个用户的问题，从该用户的日记条目中找出能回答该问题的相关日记\nQuery:"
     }
 }
