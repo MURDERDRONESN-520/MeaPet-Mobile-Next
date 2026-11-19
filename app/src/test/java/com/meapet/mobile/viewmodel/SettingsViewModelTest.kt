@@ -120,6 +120,7 @@ class SettingsViewModelTest {
     private lateinit var ttsModelManager: TtsModelManager
     private lateinit var ppOcrModelManager: PpOcrModelManager
     private lateinit var smolVlmModelManager: SmolVlmModelManager
+    private lateinit var embeddingModelManager: com.meapet.mobile.knowledge.embedding.EmbeddingModelManager
     private lateinit var dlcPackManager: DlcPackManager
     private lateinit var screenRecognitionGate: ScreenRecognitionGate
 
@@ -140,6 +141,7 @@ class SettingsViewModelTest {
         ttsModelManager = mock()
         ppOcrModelManager = mock()
         smolVlmModelManager = mock()
+        embeddingModelManager = mock()
         dlcPackManager = mock()
         screenRecognitionGate = mock()
 
@@ -149,6 +151,7 @@ class SettingsViewModelTest {
         Mockito.doReturn(ttsModelManager).`when`(container).ttsModelManager
         Mockito.doReturn(ppOcrModelManager).`when`(container).ppOcrModelManager
         Mockito.doReturn(smolVlmModelManager).`when`(container).smolVlmModelManager
+        Mockito.doReturn(embeddingModelManager).`when`(container).embeddingModelManager
         Mockito.doReturn(dlcPackManager).`when`(container).dlcPackManager
         Mockito.doReturn(screenRecognitionGate).`when`(container).screenRecognitionGate
         Mockito.doReturn(AppConfig.DEFAULT).`when`(container).config
@@ -202,6 +205,11 @@ class SettingsViewModelTest {
         whenever(ppOcrModelManager.state).thenReturn(MutableStateFlow(PpOcrModelState.NotImported))
         whenever(dlcPackManager.busy).thenReturn(MutableStateFlow(false))
         whenever(smolVlmModelManager.state).thenReturn(MutableStateFlow<SmolVlmModelState>(SmolVlmModelState.NotImported))
+        whenever(embeddingModelManager.state).thenReturn(
+            MutableStateFlow<com.meapet.mobile.knowledge.embedding.EmbeddingModelState>(
+                com.meapet.mobile.knowledge.embedding.EmbeddingModelState.NotImported
+            )
+        )
         whenever(screenRecognitionGate.state).thenReturn(
             MutableStateFlow(ForegroundState(packageName = null, decision = GateDecision.NO_PACKAGE))
         )

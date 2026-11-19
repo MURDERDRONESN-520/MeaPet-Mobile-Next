@@ -961,12 +961,13 @@
     <string name="settings_page_dlc">DLC</string>
     <string name="settings_screen_ocr_not_loaded">On-device OCR not loaded</string>
     <string name="settings_dlc_local_enable">Load local screen pack</string>
+    <string name="settings_dlc_embedding_enable">Load semantic embedding pack</string>
     <string name="settings_dlc_pack_loaded">Loaded</string>
     <string name="settings_dlc_pack_off">Not loaded</string>
     <string name="settings_dlc_pack_res_present">Assets imported (at least one)</string>
     <string name="settings_dlc_pack_res_missing">Pending load: models not imported</string>
     <string name="settings_dlc_import_desc">Import DLC pack</string>
-    <string name="settings_dlc_unload_desc">Unload local screen pack</string>
+    <string name="settings_dlc_unload_desc">Unload selected DLC packs</string>
     <string name="settings_dlc_exit_select_desc">Exit selection</string>
     <string name="settings_dlc_import_failed_fmt">Import failed: %1$s</string>
 </resources>

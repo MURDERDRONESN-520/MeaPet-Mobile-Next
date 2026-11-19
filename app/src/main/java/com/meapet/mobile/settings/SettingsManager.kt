@@ -150,6 +150,7 @@ class SettingsManager(
     private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
     /** DLC「本地识屏」包的装载开关（第二道闸，细则见 SettingsKeys 那条注释）。 */
     private val KEY_DLC_LOCAL_SCREEN_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_LOCAL_SCREEN_ENABLED)
+    private val KEY_DLC_EMBEDDING_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_EMBEDDING_ENABLED)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
     private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
@@ -492,6 +493,11 @@ class SettingsManager(
         dlcLocalScreenOf(prefs)
     }
 
+    /** DLC「语义嵌入」包装载态流（检索 dense 腿走不走端侧；显式值优先，无记录默认开）。 */
+    val dlcEmbeddingEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_DLC_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.DLC_EMBEDDING_ENABLED
+    }
+
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
     // 读取内存快照，全程无磁盘 IO；快照未就绪时返回空快照，各 getter 落到 Defaults，
     // 绝不在主线程阻塞读盘（首帧真实值由对应 Flow 就绪后修正）
@@ -832,6 +838,10 @@ class SettingsManager(
 
     /** DLC「本地识屏」包装载态（运行时那一侧读的同一个值，别再各自算一份）。 */
     fun isDlcLocalScreenEnabled(): Boolean = dlcLocalScreenOf(currentPrefs())
+
+    /** DLC「语义嵌入」包装载态：检索语义路走不走端侧 dense 腿。显式值优先，无记录默认开（主路）。 */
+    fun isDlcEmbeddingEnabled(): Boolean =
+        currentPrefs()[KEY_DLC_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.DLC_EMBEDDING_ENABLED
 
     /** 包装载态：显式值优先，没拨过就按本地两格既有状态派生。 */
     private fun dlcLocalScreenOf(prefs: Preferences): Boolean =
@@ -1294,6 +1304,10 @@ class SettingsManager(
 
     suspend fun setDlcLocalScreenEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_LOCAL_SCREEN_ENABLED] = enabled }
+    }
+
+    suspend fun setDlcEmbeddingEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_EMBEDDING_ENABLED] = enabled }
     }
 
     /** 云端识图成功一次：清零累计失败。 */

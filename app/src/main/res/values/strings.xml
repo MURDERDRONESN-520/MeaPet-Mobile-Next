@@ -962,12 +962,13 @@
     <string name="settings_page_dlc">DLC</string>
     <string name="settings_screen_ocr_not_loaded">本地识字未装载</string>
     <string name="settings_dlc_local_enable">装载本地识屏包</string>
+    <string name="settings_dlc_embedding_enable">装载语义嵌入包</string>
     <string name="settings_dlc_pack_loaded">已装载</string>
     <string name="settings_dlc_pack_off">未装载</string>
     <string name="settings_dlc_pack_res_present">资源已导入（至少一路）</string>
     <string name="settings_dlc_pack_res_missing">待装载：模型未导入</string>
     <string name="settings_dlc_import_desc">导入 DLC 包</string>
     <string name="settings_dlc_import_failed_fmt">导入失败：%1$s</string>
-    <string name="settings_dlc_unload_desc">卸载本地识屏包</string>
+    <string name="settings_dlc_unload_desc">卸载选中的 DLC 包</string>
     <string name="settings_dlc_exit_select_desc">退出多选</string>
 </resources>

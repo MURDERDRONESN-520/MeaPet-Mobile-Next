@@ -42,6 +42,12 @@ class KnowledgeRetrieverTest {
             throw AssertionError("available=false 的实现不该被调用")
     }
 
+    /** 未装载的端侧嵌入主路（available=false 档位的形状）：真构造签名 + 不在场的引擎。 */
+    private fun unreadyEmbeddingPath() = LocalEmbeddingPath(
+        com.meapet.mobile.knowledge.embedding.FakeTextEmbedder(ready = false),
+        com.meapet.mobile.knowledge.embedding.FakeEventVectorIndex(),
+    )
+
     private suspend fun repoWith(vararg cards: KnowledgeCard): KnowledgeRepository {
         val repo = KnowledgeRepository(tmp.newFolder())
         cards.forEach { repo.save(it) }
@@ -136,7 +142,7 @@ class KnowledgeRetrieverTest {
     fun unavailablePathIsSkippedAndFallbackStillRuns() = runTest {
         val repo = repoWith(card("a", "2026-11-02", "去了海边"))
         val cloud = FakeSemantic(mapOf("a" to 0.88f))
-        val out = KnowledgeRetriever(repo, listOf(LocalEmbeddingPath(), cloud)) { today }
+        val out = KnowledgeRetriever(repo, listOf(unreadyEmbeddingPath(), cloud)) { today }
             .retrieve("海边那次")
         assertEquals(listOf("a"), out.hits.map { it.eventId })
         assertEquals(1, cloud.calls)
@@ -160,7 +166,7 @@ class KnowledgeRetrieverTest {
     fun fallbackRunsWhenPrimaryUnavailable() = runTest {
         val repo = repoWith(card("a", "2026-11-02", "去了海边"))
         val fallback = FakeSemantic(mapOf("a" to 0.9f))
-        val out = KnowledgeRetriever(repo, listOf(LocalEmbeddingPath(), fallback)) { today }.retrieve("海边那次")
+        val out = KnowledgeRetriever(repo, listOf(unreadyEmbeddingPath(), fallback)) { today }.retrieve("海边那次")
         assertEquals(1, fallback.calls)
         assertEquals(listOf("a"), out.hits.map { it.eventId })
     }

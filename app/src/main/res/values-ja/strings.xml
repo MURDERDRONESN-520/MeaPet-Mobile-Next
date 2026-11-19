@@ -961,12 +961,13 @@
     <string name="settings_page_dlc">DLC</string>
     <string name="settings_screen_ocr_not_loaded">端末内文字認識は未ロード</string>
     <string name="settings_dlc_local_enable">ローカル画面認識パックをロード</string>
+    <string name="settings_dlc_embedding_enable">意味埋め込みパックをロード</string>
     <string name="settings_dlc_pack_loaded">ロード済み</string>
     <string name="settings_dlc_pack_off">未ロード</string>
     <string name="settings_dlc_pack_res_present">資源インポート済み（1 系統以上）</string>
     <string name="settings_dlc_pack_res_missing">ロード待ち：モデル未インポート</string>
     <string name="settings_dlc_import_desc">DLC パックをインポート</string>
-    <string name="settings_dlc_unload_desc">ローカル画面認識パックをアンロード</string>
+    <string name="settings_dlc_unload_desc">選択したDLCパックをアンロード</string>
     <string name="settings_dlc_exit_select_desc">選択を終了</string>
     <string name="settings_dlc_import_failed_fmt">インポート失敗：%1$s</string>
 </resources>

@@ -27,7 +27,7 @@ import java.nio.LongBuffer
  */
 class EmbeddingEngine(
     private val modelManager: EmbeddingModelManager,
-) {
+) : TextEmbedder {
 
     private val env: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
     private val lock = Any()
@@ -38,6 +38,9 @@ class EmbeddingEngine(
     private var kvKeys: List<String> = emptyList()
     private var kvType: OnnxJavaType = OnnxJavaType.FLOAT
     private var kvEmptyShape: LongArray = longArrayOf(1, 8, 0, 128)
+
+    override val ready: Boolean
+        get() = isReady()
 
     fun isReady(): Boolean = modelManager.isModelReady()
 
@@ -67,7 +70,7 @@ class EmbeddingEngine(
      * **查询侧与被存侧共用这一个入口**：instruct 前缀（查询带、被存不带）是调用方的措辞
      * 责任，引擎只管「这段文本的向量」，两种调用才不会各自长出一套隐藏约定。
      */
-    fun embed(text: String): FloatArray? {
+    override fun embed(text: String): FloatArray? {
         if (!isReady()) return null
         return try {
             ensureLoaded()
@@ -138,5 +141,8 @@ class EmbeddingEngine(
 
     companion object {
         private const val TAG = "EmbeddingEngine"
+
+        /** 隐藏维（Qwen3-Embedding-0.6B 的 hidden_size，探针实测 [1,seq,1024]）。向量表 dim 列与索引门用它。 */
+        const val EMBED_DIM = 1024
     }
 }

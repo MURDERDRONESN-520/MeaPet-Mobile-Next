@@ -1,0 +1,95 @@
+package com.meapet.mobile.knowledge
+
+import com.meapet.mobile.knowledge.embedding.FakeEventVectorIndex
+import com.meapet.mobile.knowledge.embedding.FakeTextEmbedder
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * 端侧 dense 腿的契约形状。分数与融合档位的"对不对"归标定（rag-threshold-calibration），
+ * 这里钉的是：instruct 只在查询侧、cosine 只算已存的向量、缺席与错配都是跳过不是崩溃。
+ */
+class LocalEmbeddingPathTest {
+
+    private fun unit(id: String, content: String = "正文") =
+        EventUnit(id = id, date = "2026-11-11", content = content)
+
+    /** 与探针/第二刀读数同文的哨兵前缀：换措辞等于换基准，标定读数全部作废——所以这里逐字钉住。 */
+    private val instructPrefix =
+        "Instruct: 给定一个用户的问题，从该用户的日记条目中找出能回答该问题的相关日记\nQuery:"
+
+    @Test
+    fun querySideCarriesInstructPrefixAndStoredSideIsNeverEmbedded() = runTest {
+        val embedder = FakeTextEmbedder(result = floatArrayOf(1f, 0f))
+        val index = FakeEventVectorIndex(dim = 2).apply {
+            map["sea"] = floatArrayOf(1f, 0f)
+            map["home"] = floatArrayOf(0f, 1f)
+        }
+        val out = LocalEmbeddingPath(embedder, index).score("海边那次", listOf(unit("sea"), unit("home")))
+
+        assertEquals(1, embedder.calls.size, "只嵌查询一次：被存侧的向量已经落库，不现算")
+        assertEquals(instructPrefix + "海边那次", embedder.calls.single())
+        assertEquals(listOf("sea"), out.map { it.eventId }, "正交向量 cosine=0 被滤掉")
+        assertEquals(1f, out.single().score, 1e-4f)
+        assertEquals(RetrievalPolicy.Via.SEMANTIC, out.single().via)
+    }
+
+    @Test
+    fun negativeCosineClampsAndDrops() = runTest {
+        val embedder = FakeTextEmbedder(result = floatArrayOf(1f, 0f))
+        val index = FakeEventVectorIndex(dim = 2).apply {
+            map["opp"] = floatArrayOf(-1f, 0f)
+        }
+        val out = LocalEmbeddingPath(embedder, index).score("问题", listOf(unit("opp")))
+        assertTrue(out.isEmpty(), "负相关＝无关＝0 分，不给'方向相反'发分去污染融合")
+    }
+
+    @Test
+    fun missingVectorAndPerVecDimMismatchAreSkipped() = runTest {
+        val embedder = FakeTextEmbedder(result = floatArrayOf(1f, 0f))
+        val index = FakeEventVectorIndex(dim = 2).apply {
+            map["bad"] = floatArrayOf(1f, 0f, 0f)
+        }
+        val out = LocalEmbeddingPath(embedder, index).score("问题", listOf(unit("bad"), unit("no-vec")))
+        assertTrue(out.isEmpty(), "没向量的候选与维数错配的行都是跳过，不崩不发安慰分")
+    }
+
+    @Test
+    fun queryDimMismatchWithIndexDimReturnsEmpty() = runTest {
+        val embedder = FakeTextEmbedder(result = floatArrayOf(1f, 0f, 0f))
+        val index = FakeEventVectorIndex(dim = 2)
+        val out = LocalEmbeddingPath(embedder, index).score("问题", listOf(unit("a")))
+        assertTrue(out.isEmpty(), "查询维数与索引 dim 不一致说明模型换过，旧向量一概不可信")
+    }
+
+    @Test
+    fun resultsSortDescendingByScore() = runTest {
+        val embedder = FakeTextEmbedder(result = floatArrayOf(1f, 0f))
+        val index = FakeEventVectorIndex(dim = 2).apply {
+            map["mid"] = floatArrayOf(0.8f, 0.6f)
+            map["top"] = floatArrayOf(1f, 0f)
+        }
+        val out = LocalEmbeddingPath(embedder, index).score("问题", listOf(unit("mid"), unit("top")))
+        assertEquals(listOf("top", "mid"), out.map { it.eventId })
+        assertEquals(1f, out[0].score, 1e-4f)
+        assertEquals(0.8f, out[1].score, 1e-4f)
+    }
+
+    @Test
+    fun unavailableGatesDoNotTouchTheEmbedder() = runTest {
+        val notReady = FakeTextEmbedder(ready = false, result = floatArrayOf(1f))
+        val index = FakeEventVectorIndex(dim = 1).apply { map["a"] = floatArrayOf(1f) }
+        assertFalse(LocalEmbeddingPath(notReady, index).available)
+        assertTrue(LocalEmbeddingPath(notReady, index).score("问题", listOf(unit("a"))).isEmpty())
+        assertEquals(0, notReady.calls.size, "引擎不在场的档位连一次前向都不该发起")
+
+        val disabled = FakeTextEmbedder(result = floatArrayOf(1f))
+        val gated = LocalEmbeddingPath(disabled, index, enabled = { false })
+        assertFalse(gated.available)
+        assertTrue(gated.score("问题", listOf(unit("a"))).isEmpty())
+        assertEquals(0, disabled.calls.size)
+    }
+}

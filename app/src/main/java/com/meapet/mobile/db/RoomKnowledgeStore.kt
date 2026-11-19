@@ -228,6 +228,15 @@ class RoomKnowledgeStore(
     /** 盘上是否密态的钥匙可寻判据：口令 blob 在。密态库必有 blob（钥源），明库无——keyMissing 判据用。 */
     override fun hasCipherStoredData(): Boolean = keyBlobFile?.isFile == true
 
+    /**
+     * 旁挂向量表的操作口（[com.meapet.mobile.knowledge.embedding.EventVectorIndex] 的 Room 底座）。
+     * 走同一把 [mutex]——连接重建窗口（[quiescedForRekey]）不得与在途向量操作并发，
+     * 与读写路同一套纪律；向量是纯派生物，打不开按如实失败处置，不按空答。
+     */
+    suspend fun <R> vecAccess(block: suspend (KnowledgeDao) -> R): R = mutex.withLock {
+        block(openDatabase().knowledgeDao())
+    }
+
     // ── 迁移与统一错误口径 ────────────────────────────
 
     /**

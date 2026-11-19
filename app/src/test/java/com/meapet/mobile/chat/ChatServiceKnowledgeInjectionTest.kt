@@ -7,7 +7,6 @@ import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeEvent
 import com.meapet.mobile.knowledge.KnowledgeRepository
 import com.meapet.mobile.knowledge.KnowledgeRetriever
-import com.meapet.mobile.knowledge.LocalEmbeddingPath
 import com.meapet.mobile.settings.SettingsManager
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +44,13 @@ class ChatServiceKnowledgeInjectionTest {
 
     private fun retriever(dir: java.io.File) = KnowledgeRetriever(
         repository = KnowledgeRepository(dir),
-        semanticPaths = listOf(LocalEmbeddingPath()),
+        // 未装载的端侧嵌入主路（available=false 档位）：JVM 测试没有嵌入也没有 Key
+        semanticPaths = listOf(
+            com.meapet.mobile.knowledge.LocalEmbeddingPath(
+                com.meapet.mobile.knowledge.embedding.FakeTextEmbedder(ready = false),
+                com.meapet.mobile.knowledge.embedding.FakeEventVectorIndex(),
+            )
+        ),
         today = { today },
     )
 

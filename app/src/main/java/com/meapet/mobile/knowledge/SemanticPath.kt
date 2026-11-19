@@ -135,27 +135,56 @@ class CloudSweepPath(
 }
 
 /**
- * 主路：端侧嵌入（dense + sparse 融合，出处 §6.3 / D2）。
+ * 主路：端侧嵌入（Qwen3-Embedding-0.6B int8，rag-embedding-dlc-path 落地）。
  *
- * **现在不可用，且不是占位装饰**：本仓至今没有任何文本嵌入模型，
- * 本地三件套是 VITS TTS / PP-OCR / SmolVLM2（识屏用），SmolVLM 里那个
- * `embed_tokens_int8.onnx` 是 token 嵌入表、不是句子向量，别把它当 embedding 用。
+ * 模型走 DLC 可选升级包（默认不装、不下载、不占常驻内存，裁定 1）：模型在 = 主路在，
+ * 不在 = 本条 `available` 为 false，检索器落到云端回退——**缺席不是错误，是档位**。
+ * sparse 腿（别名、专名、字符 n-gram）与 [LexicalPath] 是同一条，不重复实现。
  *
- * 落地时的形状已经定了，所以这里留的是接口而不是 TODO：
- * - 模型走 DLC 可选升级包（照 `DlcPackManager` 那套 manifest + 校验 + `.part` 原子改名），
- *   默认不装、不下载、不占常驻内存（裁定 1）；
- * - 向量存旁挂索引，**不进天记录**——默认档那张表里留一个永远为空的向量字段
- *   就是给没装的人扛死重；索引按**事件 id** 键存（检索单位是事件，不是天）；
- * - 写入与人工编辑后要重算向量（出处 §9.5 D5），这条由「日记需要人可改」直接带出来，是硬要求；
- * - sparse 腿（别名、专名、字符 n-gram）与 [LexicalPath] 是同一条，不重复实现。
+ * 分数契约（[SemanticPath.score] 归一化 0..1）：嵌入向量恒 L2 归一化，点积即 cosine ∈ [-1,1]，
+ * **clamp 到 [0,1]**——负相关＝无关＝0，不给"方向相反"发一个负分去污染融合。
+ * 真实读数（探针 + 第二刀真机）：真命中的 cosine 量级 ~0.5–0.6、无关 ~0.3——
+ * 绝对值偏低是 Qwen3-Embedding 家族的形状（判别力在相对差 0.3 那一档，不在绝对值），
+ * 0.8/0.6 起步双阈值在 dense 读数下偏低哪些档，归 rag-threshold-calibration 重标，这里不动。
+ *
+ * 指令感知（ragflow EmbedRequest{Query bool} 同形）：**查询侧**带 instruct 前缀（模型官方
+ * 用法：告诉它"这是日记检索"）、**被存侧不带**（存的时候不知道将来会被什么问题命中）。
+ * 向量落在旁挂表（D5 派生物），写后重嵌由 [com.meapet.mobile.knowledge.embedding.EmbeddingIndexer] 管。
  */
-class LocalEmbeddingPath : SemanticPath {
-    override val available: Boolean = false
+class LocalEmbeddingPath(
+    private val embedder: com.meapet.mobile.knowledge.embedding.TextEmbedder,
+    private val vecs: com.meapet.mobile.knowledge.embedding.EventVectorIndex,
+    private val enabled: () -> Boolean = { true },
+) : SemanticPath {
+
+    override val available: Boolean get() = enabled() && embedder.ready
 
     override suspend fun score(
         question: String,
         candidates: List<EventUnit>,
-    ): List<RetrievalPolicy.Hit> = emptyList()
+    ): List<RetrievalPolicy.Hit> {
+        if (!available || candidates.isEmpty()) return emptyList()
+        val query = embedder.embed(QUERY_INSTRUCT + question) ?: return emptyList()
+        if (query.size != vecs.dim) return emptyList()
+        val snapshot = vecs.snapshot()
+        return candidates.mapNotNull { unit ->
+            val vec = snapshot[unit.id] ?: return@mapNotNull null
+            if (vec.size != query.size) return@mapNotNull null
+            var dot = 0f
+            for (i in query.indices) dot += query[i] * vec[i]
+            val s = dot.coerceIn(0f, 1f)
+            if (s <= 0f) null else RetrievalPolicy.Hit(unit.id, s, RetrievalPolicy.Via.SEMANTIC)
+        }.sortedByDescending { it.score }
+    }
+
+    companion object {
+        /**
+         * 查询侧 instruct 前缀：与探针/第二刀读数同文——哨兵分数（0.595 vs 0.292）就是
+         * 在这个前缀下测出来的，换措辞等于换基准，标定读数全部作废。
+         */
+        private const val QUERY_INSTRUCT =
+            "Instruct: 给定一个用户的问题，从该用户的日记条目中找出能回答该问题的相关日记\nQuery:"
+    }
 }
 
 /**

@@ -333,6 +333,16 @@ object SettingsKeys {
      */
     const val DLC_LOCAL_SCREEN_ENABLED = "dlc_local_screen_enabled"
 
+    /**
+     * DLC「语义嵌入」包的装载开关：开了，检索语义路才走端侧 dense 腿
+     * （[com.meapet.mobile.knowledge.LocalEmbeddingPath]）。
+     *
+     * 与识屏包那道闸同形但默认相反：嵌入包是**检索主路**（人 2026-11-16 裁「检索靠 embedding
+     * 明显更优」），装了包就是启用态，没有"装了还要第二下打开"的空窗——所以无记录时默认开，
+     * 用户显式关掉才关（显式值优先）。
+     */
+    const val DLC_EMBEDDING_ENABLED = "dlc_embedding_enabled"
+
     /** 合理的默认值。 */
     object Defaults {
         const val API_URL = "https://api.deepseek.com/v1"
@@ -378,6 +388,7 @@ object SettingsKeys {
         const val SCREEN_VISION_FAIL_COUNT = 0
         const val SCREEN_LOCAL_VISION_ENABLED = false
         const val DLC_LOCAL_SCREEN_ENABLED = false
+        const val DLC_EMBEDDING_ENABLED = true
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_STAGE = 0

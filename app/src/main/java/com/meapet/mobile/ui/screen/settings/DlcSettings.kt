@@ -28,33 +28,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
+import com.meapet.mobile.knowledge.embedding.EmbeddingModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
 /**
- * DLC 页内容：**一行装载开关**，别的什么都不放（人 2026-11-15 裁：UI 只留
- * 「装载本地识屏包」一行，不加导向识屏的以及其他附加的）。
+ * DLC 页内容：**每个已导入包一行装载开关**，别的什么都不放（人 2026-11-15 裁：UI 只留
+ * 装载行，不加导向识屏的以及其他附加的；2026-11-19 语义嵌入包同形加入第二行）。
  *
  * 两态（同一裁决）：**未导入** ⇒ 连这一行都没有——没导入的包不存在；
- * **已导入** ⇒ 出现这一行，勾选才启用。判定用包级派生值 [SettingsUiState.dlcLocalScreenImported]，
+ * **已导入** ⇒ 出现这一行，勾选才启用。判定用各自的状态机（本地识屏用包级派生值
+ * [SettingsUiState.dlcLocalScreenImported]，嵌入用 [EmbeddingModelState]），
  * 不用开关值——用开关当条件的话，关掉装载这行会整个消失，用户找不到重新装载的地方。
  *
- * **长按这一行进多选**（小组件页同款逻辑，人 2026-11-15 定）：多选态下垃圾桶出现在
- * ＋ 左侧，点即卸载；＋ 逆时针转 45° 成 ✕（点 ✕ 退出多选，+45° 回 ＋）。
- * 卸载删的是**资源**（两个模型管理器 `deleteModel`），装载开关与子开关的值都不动——
- * 资源没了装载自然落空，但配置保留，重新导入即回到原样。
+ * **长按某行进多选并选中该行**（小组件页同款逻辑，人 2026-11-15 定；两包共一页后
+ * 多选升级为**按行选**：多选态点行=切换选中，选中行淡染色标出）。垃圾桶出现在
+ * ＋ 左侧，点即卸载**被选中的包**；＋ 逆时针转 45° 成 ✕（点 ✕ 退出多选，+45° 回 ＋）。
+ * 卸载删的是**资源**（各模型管理器 `deleteModel`），装载开关与子开关的值都不动——
+ * 资源没了装载自然落空，但配置保留，重新导入即回到原样（嵌入包的向量不随卸载删，
+ * 同模型同维度再导入仍然有效）。
  *
  * 多选态通过 [DlcFabState] 递给设置页的 FAB 槽（＋/垃圾桶/✕ 都不在本文件渲染——
- * 它们固定屏幕右下角、与内容不在一个层面、不随页面滚动）。装载是**第二道闸**，
+ * 它们固定屏幕右下角、与内容不在一个层面、不随页面滚动）。本地识屏的装载是**第二道闸**，
  * 不是替换：没装载时识屏页那两格不渲染、**运行时也不生效**（闸在
  * `ScreenRecognitionController` 的 `localOcrEffective` / `localVisionEffective`），
- * 子开关值保留，重新装载回到原样。
+ * 子开关值保留，重新装载回到原样；嵌入包同理（闸在 `LocalEmbeddingPath.available`，
+ * 经 `dlc_embedding_enabled`）。
  */
 @Composable
 internal fun DlcScreen(
@@ -63,6 +69,9 @@ internal fun DlcScreen(
     darkTheme: Boolean,
 ) {
     var selecting by rememberSaveable { mutableStateOf(false) }
+    var localScreenSelected by rememberSaveable { mutableStateOf(false) }
+    var embeddingSelected by rememberSaveable { mutableStateOf(false) }
+    val selectingTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
 
     if (state.dlcLocalScreenImported) {
         SettingsCard {
@@ -72,11 +81,36 @@ internal fun DlcScreen(
                 // 装没装载行标签本身已说清，原理性长句不进设置页）
                 checked = state.dlcLocalScreenEnabled,
                 darkTheme = darkTheme,
-                onCheckedChange = { viewModel.updateDlcLocalScreenEnabled(it) },
-                modifier = Modifier.combinedClickable(
-                    onClick = { },
-                    onLongClick = { selecting = true },
-                ),
+                onCheckedChange = { if (!selecting) viewModel.updateDlcLocalScreenEnabled(it) },
+                modifier = Modifier
+                    .background(selectingTint.takeIf { selecting && localScreenSelected } ?: Color.Transparent)
+                    .combinedClickable(
+                        onClick = { if (selecting) localScreenSelected = !localScreenSelected },
+                        onLongClick = {
+                            selecting = true
+                            localScreenSelected = true
+                        },
+                    ),
+            )
+        }
+    }
+    if (state.embeddingModelState != EmbeddingModelState.NotImported) {
+        Spacer(Modifier.height(8.dp))
+        SettingsCard {
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_dlc_embedding_enable),
+                checked = state.dlcEmbeddingEnabled,
+                darkTheme = darkTheme,
+                onCheckedChange = { if (!selecting) viewModel.updateDlcEmbeddingEnabled(it) },
+                modifier = Modifier
+                    .background(selectingTint.takeIf { selecting && embeddingSelected } ?: Color.Transparent)
+                    .combinedClickable(
+                        onClick = { if (selecting) embeddingSelected = !embeddingSelected },
+                        onLongClick = {
+                            selecting = true
+                            embeddingSelected = true
+                        },
+                    ),
             )
         }
     }
@@ -92,10 +126,17 @@ internal fun DlcScreen(
 
     // 多选态登记：垃圾桶/✕ 的实际渲染在设置页 FAB 槽（与 ＋ 同层）
     DlcFabState.selecting = selecting
-    DlcFabState.onExitSelecting = { selecting = false }
+    DlcFabState.onExitSelecting = {
+        selecting = false
+        localScreenSelected = false
+        embeddingSelected = false
+    }
     DlcFabState.onUnload = {
         selecting = false
-        viewModel.unloadDlcLocalScreenPack()
+        if (localScreenSelected) viewModel.unloadDlcLocalScreenPack()
+        if (embeddingSelected) viewModel.unloadDlcEmbeddingPack()
+        localScreenSelected = false
+        embeddingSelected = false
     }
 }
 
@@ -129,7 +170,8 @@ internal fun DlcImportFab(
     }
     val busy = state.dlcPackBusy ||
         state.ppOcrModelState == PpOcrModelState.Importing ||
-        state.smolVlmModelState == SmolVlmModelState.Importing
+        state.smolVlmModelState == SmolVlmModelState.Importing ||
+        state.embeddingModelState == EmbeddingModelState.Importing
     val selecting = DlcFabState.selecting
 
     // ＋（0°）↔ ✕（-45°）：进出多选各 ±45°，动画给足 180ms

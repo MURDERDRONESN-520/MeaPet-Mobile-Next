@@ -36,6 +36,11 @@ import com.meapet.mobile.screen.ScreenRecognitionGate
 import com.meapet.mobile.screen.ocr.PpOcrEngine
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.whitelist.EntryHealth
+import com.meapet.mobile.knowledge.embedding.EmbeddingEngine
+import com.meapet.mobile.knowledge.embedding.EmbeddingIndexer
+import com.meapet.mobile.knowledge.embedding.EmbeddingModelManager
+import com.meapet.mobile.knowledge.embedding.EventVectorIndex
+import com.meapet.mobile.knowledge.embedding.ReembeddingKnowledgeStore
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.TtsManager
 import com.meapet.mobile.tts.audio.TtsAudioPlayer
@@ -380,25 +385,37 @@ class AppContainer(
         )
     }
 
-    val knowledgeStore: com.meapet.mobile.knowledge.KnowledgeStore get() = roomKnowledgeStore
+    val knowledgeStore: com.meapet.mobile.knowledge.KnowledgeStore get() = reembeddingKnowledgeStore
+
+    /**
+     * 写路重嵌挂点（D5）：真库外包一层 [ReembeddingKnowledgeStore]，写方法完成后异步重嵌
+     * 受影响事件——调用侧语义与直连真库完全一致。模型未装载时重嵌是空操作直通。
+     */
+    private val reembeddingKnowledgeStore: com.meapet.mobile.knowledge.KnowledgeStore by lazy {
+        ReembeddingKnowledgeStore(roomKnowledgeStore, embeddingIndexer)
+    }
 
     /**
      * 知识库检索编排（时间路 + 字面路 + 语义路）。
      *
-     * 语义路是"一个接口两个实现"：端侧嵌入是主路（未装 DLC 时 [com.meapet.mobile.knowledge.LocalEmbeddingPath]
-     * 整条缺席），云端逐条翻是回退。回退默认开（人裁「回退要真能用，挂着当装饰等于默认档没有语义」）；
-     * 首次告知的设置键在设置步骤接入——接入前库是空的（日记生产者还没落地），
-     * 检索器在 EMPTY_LIBRARY 就短路返回，一条都不外发。
+     * 语义路是"一个接口两个实现"：**端侧嵌入是主路**（检索器只跑第一条 available 的语义路，
+     * 所以嵌入排在前、装了就不该再白跑云端），云端逐条翻是回退。回退默认开
+     * （人裁「回退要真能用，挂着当装饰等于默认档没有语义」）；首次告知的设置键在设置步骤接入
+     * ——接入前库是空的（日记生产者还没落地），检索器在 EMPTY_LIBRARY 就短路返回，一条都不外发。
      */
     val knowledgeRetriever: com.meapet.mobile.knowledge.KnowledgeRetriever by lazy {
         com.meapet.mobile.knowledge.KnowledgeRetriever(
             repository = knowledgeStore,
             semanticPaths = listOf(
+                com.meapet.mobile.knowledge.LocalEmbeddingPath(
+                    embedder = embeddingEngine,
+                    vecs = eventVectorIndex,
+                    enabled = { settingsManager.isDlcEmbeddingEnabled() },
+                ),
                 com.meapet.mobile.knowledge.CloudSweepPath(
                     clientProvider = { apiClient },
                     modelProvider = { settingsManager.getModel() },
                 ),
-                com.meapet.mobile.knowledge.LocalEmbeddingPath(),
             ),
         )
     }
@@ -545,9 +562,37 @@ class AppContainer(
         SmolVlmModelManager(context)
     }
 
-    /** DLC 包级导入（读 `dlc.json` 声明、验包、分发落盘给两个模型管理器）。 */
+    /** DLC 包级导入（读 `dlc.json` 声明、验包、分发落盘给三个模型管理器）。 */
     val dlcPackManager: DlcPackManager by lazy {
         DlcPackManager(context)
+    }
+
+    /** 语义嵌入模型（Qwen3-Embedding int8 + 词表）的本地导入与状态（DLC 包、不打进 APK、不下载）。 */
+    val embeddingModelManager: EmbeddingModelManager by lazy {
+        EmbeddingModelManager(context)
+    }
+
+    /**
+     * 嵌入引擎：模型未装载时 [EmbeddingEngine.isReady] 为 false，构造本身零资源
+     * （session/tokenizer 都在首次 embed 时才懒建），所以不做可空懒建那套。
+     */
+    val embeddingEngine: EmbeddingEngine by lazy {
+        EmbeddingEngine(embeddingModelManager)
+    }
+
+    /** 事件向量索引（knowledge_vec 旁挂表 + 内存快照）。 */
+    val eventVectorIndex: EventVectorIndex by lazy {
+        com.meapet.mobile.db.RoomEventVectorIndex(roomKnowledgeStore, EmbeddingEngine.EMBED_DIM)
+    }
+
+    /** 向量重嵌服务（写路 D5 异步重嵌 + 装载/导入后的全量回填）。 */
+    val embeddingIndexer: EmbeddingIndexer by lazy {
+        EmbeddingIndexer(embeddingEngine, eventVectorIndex, applicationScope)
+    }
+
+    /** 重新导入/删除嵌入模型前释放旧引擎（session/native 内存），下次 embed 按新模型重建。 */
+    fun releaseEmbeddingEngine() {
+        embeddingEngine.close()
     }
 
     private val smolVlmLock = Any()
@@ -797,6 +842,14 @@ class AppContainer(
                 launch { memoryStore.loadFromDisk() },
                 launch { knowledgeStore.loadFromDisk() },
                 launch { conversationManager.restore(conversationStore.loadEnvelope()) },
+                // 嵌入包在位且装载开关开时查漏补缺（装载后没跑完的回填、新写入缺的向量都补上）；
+                // 全是现值时零嵌入开销。开关关 = 包整体惰性（回填算的是派生物，没有读者就不烧 CPU），
+                // 剪枝补缺自愈：拨回开后下次 warmUp 照常补。可取消：块间 yield，随进程退出自然终止
+                launch {
+                    if (!settingsManager.isDlcEmbeddingEnabled()) return@launch
+                    runCatching { embeddingIndexer.backfillAll(knowledgeStore) }
+                        .onFailure { Log.w(TAG, "向量回填失败（数据不受损，下次启动再补）", it) }
+                },
                 // 版本迁移：启动时异步执行（框架长期保留；当前 TTS step 预计 1.9.0 移除，见 docs/legacy-compat.md）
                 launch { LegacyMigration.run(context, settingsManager, ttsModelManager) },
                 // Live2D 模型文件预读到内存缓存：模型加载在 GL 线程同步执行，

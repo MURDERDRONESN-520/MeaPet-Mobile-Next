@@ -13,7 +13,6 @@ import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
-import kotlin.math.sqrt
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -21,7 +20,7 @@ import kotlinx.coroutines.runBlocking
  * 时间路 + CloudSweepPath），给 rag-threshold-calibration 与 MAX_CANDIDATES=180
  * 核对当基线，不是 dlc-path 的验收。
  *
- * 库是**内存假库**（[FakeStore]，插入序=时序），绝不写用户真库；语义路用**真**
+ * 库是**内存假库**（[FakeKnowledgeStore]，插入序=时序），绝不写用户真库；语义路用**真**
  * CloudSweepPath（AppContainer 的真客户端真 key，key 不落任何日志/JSON）。
  * 三年量级：~1095 天 × 七成出勤 × 1–4 事件 ≈ 2400–3000 事件——足以让
  * CloudSweepPath 的 180 条切片饱和，量出「切片覆盖 vs 全库」的真实比例。
@@ -36,65 +35,11 @@ import kotlinx.coroutines.runBlocking
 @RunWith(AndroidJUnit4::class)
 class RetrievalE2eLatencyTest {
 
-    /** 内存假库：插入序即返回序（老→新），与真库 rowid 序同形。 */
-    private class FakeStore : KnowledgeStore {
-        val byId = LinkedHashMap<String, KnowledgeCard>()
-
-        override suspend fun retrievable(): List<KnowledgeCard> =
-            byId.values.filter { it.status == CardStatus.ACTIVE }
-
-        override suspend fun all(): List<KnowledgeCard> = byId.values.toList()
-
-        override suspend fun findById(id: String): KnowledgeCard? = byId[id]
-
-        override suspend fun byDate(isoDate: String): KnowledgeCard? =
-            byId.values.firstOrNull { it.date == isoDate }
-
-        override suspend fun inDateRange(fromInclusive: String, toInclusive: String): List<KnowledgeCard> =
-            byId.values.filter { it.status == CardStatus.ACTIVE && it.date >= fromInclusive && it.date <= toInclusive }
-                .sortedBy { it.date }
-
-        override suspend fun save(card: KnowledgeCard) { byId[card.id] = card }
-
-        override suspend fun saveForDate(card: KnowledgeCard): KnowledgeCard? {
-            val prev = byDate(card.date)
-            byId[card.id] = card
-            return prev
-        }
-
-        override suspend fun discard(id: String) {
-            byId[id]?.let { byId[id] = it.copy(status = CardStatus.DISCARDED) }
-        }
-
-        override suspend fun touchEventHit(eventId: String, nowMs: Long) {
-            for ((k, card) in byId) {
-                if (card.events.any { it.id == eventId }) {
-                    byId[k] = card.copy(
-                        events = card.events.map {
-                            if (it.id == eventId) it.copy(lastHitAt = nowMs, hitCount = it.hitCount + 1) else it
-                        },
-                    )
-                    return
-                }
-            }
-        }
-
-        override suspend fun replaceWith(text: String): List<KnowledgeCard>? = null
-
-        override suspend fun restoreAll(items: List<KnowledgeCard>) { items.forEach { byId[it.id] = it } }
-
-        override suspend fun loadFromDisk() {}
-
-        override suspend fun exportText(): String? = null
-
-        override fun hasCipherStoredData(): Boolean = false
-    }
-
     @Test
     fun e2eLatencyAndVolume() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
             .applicationContext as MeaPetApplication
-        val store = FakeStore()
+        val store = FakeKnowledgeStore()
         val lastWednesday = seedLibrary(store)
 
         // 真 key 真模型：语义路照生产形状拼，库换内存假库——测的是检索编排与云端腿，
@@ -176,7 +121,7 @@ class RetrievalE2eLatencyTest {
      * 三年量级日记（确定性伪随机，同种子同库）。返回「上周三」的日期（海事件所在日，
      * 与 TimePhraseResolver 的「上周三」同公式：上个 ISO 周的周三）。
      */
-    private suspend fun seedLibrary(store: FakeStore): LocalDate {
+    private suspend fun seedLibrary(store: FakeKnowledgeStore): LocalDate {
         val today = LocalDate.now()
         val lastWednesday = today.minusWeeks(1)
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -245,7 +190,7 @@ class RetrievalE2eLatencyTest {
     private fun oldestIso(today: LocalDate): String = today.minusDays(1095).toString()
 
     /** 全库与切片的体量（CloudSweepPath 的 listing 公式照抄，量 prompt 字符量）。 */
-    private suspend fun libraryStats(store: FakeStore): JSONObject {
+    private suspend fun libraryStats(store: FakeKnowledgeStore): JSONObject {
         val units = store.retrievable().flatMap { it.toEventUnits() }
         val batch = units.take(180)
         val listing = batch.joinToString("\n") { unit ->

@@ -21,9 +21,11 @@ import java.util.zip.ZipInputStream
  * 包里没有声明文件就无从知道"这是什么包、该交给谁"。
  *
  * 导入本体不走这里：OCR 三件与 SmolVLM 四件各自由 [PpOcrModelManager.importFromZip] /
- * [SmolVlmModelManager.importFromZip] 落盘——它们本来就只解压自己认得的文件名、多余条目
- * 一律跳过，所以同一个 zip 喂两家各取所需，两家的落盘逻辑零改动。这里只做**包级三件事**：
- * 读 `dlc.json`、验包 id、验声明文件都在，然后按包 id 分发。
+ * [SmolVlmModelManager.importFromZip] 落盘，语义嵌入两件（model_int8.onnx + tokenizer.json）
+ * 走 [com.meapet.mobile.knowledge.embedding.EmbeddingModelManager.importFromZip]——
+ * 它们都只解压自己认得的文件名、多余条目一律跳过，所以同一个 zip 喂几家各取所需，
+ * 各家的落盘逻辑零改动。这里只做**包级三件事**：读 `dlc.json`、验包 id、验声明文件都在，
+ * 然后按包 id 分发。
  */
 class DlcPackManager(private val context: Context) {
 
@@ -35,6 +37,9 @@ class DlcPackManager(private val context: Context) {
 
         /** 声明里的包 id 必须是它：内容对应本地识屏包。 */
         const val ID_LOCAL_SCREEN = "dlc-local-screen"
+
+        /** 语义嵌入包 id（Qwen3-Embedding-0.6B int8 + tokenizer，rag-embedding-dlc-path）。 */
+        const val ID_EMBEDDING = "dlc-embedding"
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -51,18 +56,20 @@ class DlcPackManager(private val context: Context) {
     private val requiredByPack: Map<String, List<String>> = mapOf(
         ID_LOCAL_SCREEN to
             (com.meapet.mobile.screen.ocr.PpOcrModelManager.REQUIRED_MODEL_FILES +
-                com.meapet.mobile.screen.vision.SmolVlmModelManager.REQUIRED_MODEL_FILES)
+                com.meapet.mobile.screen.vision.SmolVlmModelManager.REQUIRED_MODEL_FILES),
+        ID_EMBEDDING to com.meapet.mobile.knowledge.embedding.EmbeddingModelManager.REQUIRED_MODEL_FILES,
     )
 
     /**
      * 包级导入：读声明 → 验 id 与文件齐全 → 按包 id 分发落盘。
-     * [ocrImport] / [vlmImport] 由调用方注入两个模型管理器的 `importFromZip`，
-     * 包级与模型级两层互不 import 对方。
+     * [ocrImport] / [vlmImport] / [embeddingImport] 由调用方注入各模型管理器的
+     * `importFromZip`，包级与模型级两层互不 import 对方。
      */
     suspend fun importPack(
         uri: Uri,
         ocrImport: suspend (Uri) -> Result<String>,
         vlmImport: suspend (Uri) -> Result<String>,
+        embeddingImport: suspend (Uri) -> Result<String>,
     ): Result<String> = withContext(Dispatchers.IO) {
         _busy.value = true
         try {
@@ -82,6 +89,11 @@ class DlcPackManager(private val context: Context) {
                         if (ocr.isFailure) throw ocr.exceptionOrNull() ?: error("OCR 资源导入失败")
                         val vlm = vlmImport(uri)
                         if (vlm.isFailure) throw vlm.exceptionOrNull() ?: error("识图资源导入失败")
+                        manifest.title
+                    }
+                    ID_EMBEDDING -> {
+                        val emb = embeddingImport(uri)
+                        if (emb.isFailure) throw emb.exceptionOrNull() ?: error("嵌入资源导入失败")
                         manifest.title
                     }
                     else -> error("未知 DLC 包：${manifest.id}")

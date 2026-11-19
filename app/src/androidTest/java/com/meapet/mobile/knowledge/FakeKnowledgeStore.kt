@@ -1,0 +1,58 @@
+package com.meapet.mobile.knowledge
+
+/**
+ * 内存假库（androidTest 共用）：插入序即返回序（老→新），与真库 rowid 序同形。
+ * 装机轮测试绝不写用户真库——检索/嵌入的端到端读数都拿它当库。
+ */
+internal class FakeKnowledgeStore : KnowledgeStore {
+    val byId = LinkedHashMap<String, KnowledgeCard>()
+
+    override suspend fun retrievable(): List<KnowledgeCard> =
+        byId.values.filter { it.status == CardStatus.ACTIVE }
+
+    override suspend fun all(): List<KnowledgeCard> = byId.values.toList()
+
+    override suspend fun findById(id: String): KnowledgeCard? = byId[id]
+
+    override suspend fun byDate(isoDate: String): KnowledgeCard? =
+        byId.values.firstOrNull { it.date == isoDate }
+
+    override suspend fun inDateRange(fromInclusive: String, toInclusive: String): List<KnowledgeCard> =
+        byId.values.filter { it.status == CardStatus.ACTIVE && it.date >= fromInclusive && it.date <= toInclusive }
+            .sortedBy { it.date }
+
+    override suspend fun save(card: KnowledgeCard) { byId[card.id] = card }
+
+    override suspend fun saveForDate(card: KnowledgeCard): KnowledgeCard? {
+        val prev = byDate(card.date)
+        byId[card.id] = card
+        return prev
+    }
+
+    override suspend fun discard(id: String) {
+        byId[id]?.let { byId[id] = it.copy(status = CardStatus.DISCARDED) }
+    }
+
+    override suspend fun touchEventHit(eventId: String, nowMs: Long) {
+        for ((k, card) in byId) {
+            if (card.events.any { it.id == eventId }) {
+                byId[k] = card.copy(
+                    events = card.events.map {
+                        if (it.id == eventId) it.copy(lastHitAt = nowMs, hitCount = it.hitCount + 1) else it
+                    },
+                )
+                return
+            }
+        }
+    }
+
+    override suspend fun replaceWith(text: String): List<KnowledgeCard>? = null
+
+    override suspend fun restoreAll(items: List<KnowledgeCard>) { items.forEach { byId[it.id] = it } }
+
+    override suspend fun loadFromDisk() {}
+
+    override suspend fun exportText(): String? = null
+
+    override fun hasCipherStoredData(): Boolean = false
+}
