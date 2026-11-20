@@ -27,7 +27,7 @@ import java.time.Instant
  *
  * ## 不做淘汰
  * 知识库的既定裁定：自动删用户的历史事件不是容量问题该背的债，没有 maxItems；
- * `DISCARDED` 行不清（历史兼容位，契约见 [KnowledgeStore]）。
+ * 删除是覆写不是状态（`DISCARDED` 已摘除，人裁 2026-11-21），行数只随天数走。
  *
  * ## 旧 JSON 的迁移
  * 库空且盘上有旧文件时，首访触发一次整体迁移（单事务，见 [ensureMigrated]）。

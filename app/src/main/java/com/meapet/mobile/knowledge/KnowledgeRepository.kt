@@ -50,7 +50,7 @@ class KnowledgeRepository(
 
     // ── 读 ──────────────────────────────────────────
 
-    /** 参与检索的天记录（`DISCARDED` 与 `DRAFT` 永不出现）。 */
+    /** 参与检索的天记录（`DRAFT` 永不出现）。 */
     override suspend fun retrievable(): List<KnowledgeCard> = mutex.withLock {
         ensureLoadedLocked()
         cards.filter { it.status == CardStatus.ACTIVE }
@@ -69,7 +69,7 @@ class KnowledgeRepository(
     /** 按日取（日记列表与"补记今天有没有写过"都走它；`date` 即天记录主键）。 */
     override suspend fun byDate(isoDate: String): KnowledgeCard? = mutex.withLock {
         ensureLoadedLocked()
-        cards.firstOrNull { it.date == isoDate && it.status != CardStatus.DISCARDED }
+        cards.firstOrNull { it.date == isoDate }
     }
 
     /** 时间主路的过滤窗口：`[fromInclusive, toInclusive]`，两端都是 ISO 日期。 */

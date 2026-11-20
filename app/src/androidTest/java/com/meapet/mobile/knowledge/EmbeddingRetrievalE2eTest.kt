@@ -223,13 +223,13 @@ class EmbeddingRetrievalE2eTest {
             settled.size < units.size + 1,
         )
 
-        // 剪孤儿：先确定性落一条向量（单嵌），废卡后回填，它的事件向量要被摘掉
+        // 剪孤儿：先确定性落一条向量（单嵌），再用生产替换路径（saveForDate 换掉那一天）造孤儿
         val pr = oneEventCard("pr", "2026-11-02", "傍晚出门散步，绕着小区走了两圈。")
         store.save(pr)
         assertEquals(1, indexer.embedUnits(pr.toEventUnits()))
-        store.save(pr.copy(status = CardStatus.DISCARDED))
+        store.saveForDate(oneEventCard("pr2", "2026-11-02", "在家躺了一天，哪儿也没去。"))
         indexer.backfillAll(store)
-        assertFalse("废卡事件的孤儿向量必须被回填剪掉", vecIndex.snapshot().containsKey("e-pr-0"))
+        assertFalse("被替换日事件的孤儿向量必须被回填剪掉", vecIndex.snapshot().containsKey("e-pr-0"))
 
         val bJson = JSONObject()
         bJson.put("save_ms", saveMs)

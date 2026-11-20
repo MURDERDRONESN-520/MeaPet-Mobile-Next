@@ -66,13 +66,12 @@ class KnowledgeRepositoryTest {
     }
 
     @Test
-    fun discardedAndDraftNeverReachRetrieval() = runTest {
+    fun draftNeverReachRetrieval() = runTest {
         val repo = KnowledgeRepository(tmp.newFolder())
         repo.save(card("live"))
-        repo.save(card("gone", status = CardStatus.DISCARDED))
         repo.save(card("wip", status = CardStatus.DRAFT))
         assertEquals(listOf("live"), repo.retrievable().map { it.id })
-        assertEquals(3, repo.all().size, "DISCARDED 是历史兼容位——旧行留盘，读路不销毁")
+        assertEquals(2, repo.all().size)
     }
 
     /** ISO 定长日期的字典序＝时间序，闭区间两端都要含进来。 */

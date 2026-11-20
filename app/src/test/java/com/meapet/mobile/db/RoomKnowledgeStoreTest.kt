@@ -122,34 +122,33 @@ class RoomKnowledgeStoreTest {
         // 空日没有旧记录
         assertNull(store.saveForDate(card("v3", date = "2026-11-12")))
 
-        // 按日匹配不看状态：废掉的旧记录也算"今天已有"，照样整条替换
-        store.save(card("gone", date = "2026-11-13", status = CardStatus.DISCARDED))
-        val prevDiscarded = requireNotNull(store.saveForDate(card("fresh", date = "2026-11-13")))
-        assertEquals("gone", prevDiscarded.id)
-        assertEquals(CardStatus.DISCARDED, prevDiscarded.status)
+        // 按日匹配不看状态：草稿也算"今天已有"，照样整条替换
+        store.save(card("wip", date = "2026-11-13", status = CardStatus.DRAFT))
+        val prevDraft = requireNotNull(store.saveForDate(card("fresh", date = "2026-11-13")))
+        assertEquals("wip", prevDraft.id)
+        assertEquals(CardStatus.DRAFT, prevDraft.status)
         assertEquals(setOf("v2", "v3", "fresh"), store.all().map { it.id }.toSet())
     }
 
-    /** JSON 形态允许同日不同 id 并存（save 按 id 覆盖）：date 列不能设唯一，按日取看的是状态。 */
+    /** JSON 形态允许同日不同 id 并存（save 按 id 覆盖）：date 列不能设唯一，按日取哪条不作承诺。 */
     @Test
-    fun byDateSkipsDiscardedAndToleratesDuplicateDates() = runTest {
+    fun byDateToleratesDuplicateDates() = runTest {
         val store = buildStore()
-        store.save(card("kept", date = "2026-11-11"))
-        store.save(card("dead", date = "2026-11-11", status = CardStatus.DISCARDED))
-        assertEquals("kept", store.byDate("2026-11-11")?.id)
+        store.save(card("first", date = "2026-11-11"))
+        store.save(card("second", date = "2026-11-11"))
+        assertEquals("2026-11-11", store.byDate("2026-11-11")?.date)
         assertNull(store.byDate("2026-11-99"))
     }
 
-    /** 历史兼容位（人裁 2026-11-21）：`DISCARDED` 行留盘照读不误，只是进不了检索面。 */
+    /** 草稿留盘照读不误，只是进不了检索面（状态面只有 DRAFT/ACTIVE，人裁 2026-11-21）。 */
     @Test
-    fun discardedRowsSurviveOnDiskButNeverReachRetrieval() = runTest {
+    fun draftRowsStayOutOfRetrieval() = runTest {
         val store = buildStore()
         store.save(card("a"))
         store.save(card("b", status = CardStatus.DRAFT))
-        store.save(card("c", status = CardStatus.DISCARDED))
         assertEquals(listOf("a"), store.retrievable().map { it.id })
-        assertEquals(3, store.all().size)
-        assertEquals(CardStatus.DISCARDED, store.findById("c")?.status)
+        assertEquals(2, store.all().size)
+        assertEquals(CardStatus.DRAFT, store.findById("b")?.status)
     }
 
     /** 日记删除顶替的承重假设（人裁 2026-11-20）：save 同 id 是整行覆写，行数不变。 */
@@ -163,7 +162,7 @@ class RoomKnowledgeStoreTest {
         assertEquals("覆写后", store.retrievable().single().content)
     }
 
-    /** 时间主路的过滤窗口：两端都含、按日升序、废掉的不出现。 */
+    /** 时间主路的过滤窗口：两端都含、按日升序、草稿不出现。 */
     @Test
     fun dateRangeIsInclusiveAndSorted() = runTest {
         val store = buildStore()
@@ -171,7 +170,7 @@ class RoomKnowledgeStoreTest {
         store.save(card("b", date = "2026-11-10"))
         store.save(card("c", date = "2026-11-15"))
         store.save(card("d", date = "2026-11-16"))
-        store.save(card("e", date = "2026-11-10", status = CardStatus.DISCARDED))
+        store.save(card("e", date = "2026-11-10", status = CardStatus.DRAFT))
         assertEquals(
             listOf("b", "c"),
             store.inDateRange("2026-11-10", "2026-11-15").map { it.id },

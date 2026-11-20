@@ -10,9 +10,8 @@ package com.meapet.mobile.knowledge
  *   `ensureLoadedLocked`，库形态是首访迁移）；
  * - **落盘单位＝天**（v3 人裁 2026-11-16）：一天一条天记录，`date` 是逻辑主键，
  *   事件列表住在天记录里不单独落盘；[saveForDate] 按 `date` 命中整条替换，不看 id；
- * - [CardStatus.DISCARDED] 是历史兼容位，不是活跃机制：旧版软删（2026-11-20 已废）
- *   留下的行与那个窗口的导出包可能携带，读侧处置固定——检索面永不出现、
- *   `byDate` 不算存在，补记锚点仍认（删掉的天不长回来）；当前代码没有写入方；
+ * - 状态面只有 `DRAFT`/`ACTIVE`（人裁 2026-11-21 摘除 `DISCARDED`）：删除不是状态，
+ *   是同 id 覆写（日记页删除＝覆写为「今日无事」预制，撤销＝覆写回快照）；
  * - [replaceWith] 是导入语义：**先校验后替换**，解不动就原样返回 null 且一个字节都不动；
  *   校验通过后整体替换，返回替换前真正在用的那份，供 [restoreAll] 回滚；
  * - [exportText] 是生成式导出：现算当前版本明文 JSON，不是回读盘上文件字节；
@@ -20,19 +19,16 @@ package com.meapet.mobile.knowledge
  */
 interface KnowledgeStore {
 
-    /** 参与检索的天记录（`DISCARDED` 与 `DRAFT` 永不出现）。 */
+    /** 参与检索的天记录（`DRAFT` 永不出现）。 */
     suspend fun retrievable(): List<KnowledgeCard>
 
-    /** 全部天记录（含 `DISCARDED`/`DRAFT`），补记锚点与重嵌回填用。 */
+    /** 全部天记录（含 `DRAFT`），补记锚点与重嵌回填用。 */
     suspend fun all(): List<KnowledgeCard>
 
     /** 按 id 查天记录。 */
     suspend fun findById(id: String): KnowledgeCard?
 
-    /**
-     * 按日取天记录（日记列表与「补记今天有没有写过」都走它）。
-     * `DISCARDED` 的不算存在——历史软删行与当天的在用行并存时，byDate 只认后者。
-     */
+    /** 按日取天记录（日记列表与「补记今天有没有写过」都走它）。 */
     suspend fun byDate(isoDate: String): KnowledgeCard?
 
     /** 时间主路的过滤窗口：`[fromInclusive, toInclusive]`，两端都是 ISO 日期，按日升序。 */

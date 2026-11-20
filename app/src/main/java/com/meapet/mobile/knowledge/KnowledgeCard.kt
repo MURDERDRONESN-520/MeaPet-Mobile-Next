@@ -162,9 +162,14 @@ enum class CardOrigin { DAILY_AUTO, COLLECTED, REFINED, PASTED, SEED }
  * 那五条禁令的射程是「抓来的、云端返回的、替别人编的」，挡不到这一类：
  * **作者是本应用自己、对象是用户本人、素材只在端侧采集与存储；正文生成一次走 API，
  * 且首次出境前弹窗告知**。
+ *
+ * **`DISCARDED` 已摘除**（人裁 2026-11-21 选A删）：首发格式生而干净，不背兼容包袱——
+ * v1.8.0 出厂树里没有这套机制，不存在携带旧状态的存量数据。删除不是状态：日记页删除＝
+ * 同 id 覆写为「今日无事」预制，撤销＝同 id 覆写回快照。`DRAFT` 保留：确认门将来若
+ * 启用（pack 导入等路径）仍需要它。
  */
 @Serializable
-enum class CardStatus { DRAFT, ACTIVE, DISCARDED }
+enum class CardStatus { DRAFT, ACTIVE }
 
 /**
  * 天记录的基调，affection 将来吃（预留面，人裁 2026-11-20）。

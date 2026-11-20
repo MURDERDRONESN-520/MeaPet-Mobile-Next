@@ -25,6 +25,8 @@ internal class FakeKnowledgeStore : KnowledgeStore {
 
     override suspend fun saveForDate(card: KnowledgeCard): KnowledgeCard? {
         val prev = byDate(card.date)
+        // 真契约是按日整条替换：换下的旧记录必须离场，不是并存
+        if (prev != null) byId.remove(prev.id)
         byId[card.id] = card
         return prev
     }
