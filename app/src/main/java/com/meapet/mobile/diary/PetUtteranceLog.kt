@@ -47,10 +47,10 @@ class PetUtteranceLog(
         }
     }
 
-    /** 时间窗取（两端都含），按时间升序——日记素材按当天窗口来拿。 */
-    suspend fun between(from: Long, to: Long): List<PetUtterance> = mutex.withLock {
+    /** 时间窗取（`[fromInclusive, toExclusive)`，与聊天/记忆两路同口径），按时间升序——日记素材按当天窗口来拿。 */
+    suspend fun between(fromInclusive: Long, toExclusive: Long): List<PetUtterance> = mutex.withLock {
         ensureLoadedLocked()
-        utterances.filter { it.ts in from..to }.sortedBy { it.ts }
+        utterances.filter { it.ts >= fromInclusive && it.ts < toExclusive }.sortedBy { it.ts }
     }
 
     /** 最早一条的时刻（空 = null）：空库初始化的起点探针之一。 */

@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * 出口话落痕的钉子：时间窗两端都含、空白不收、7 天滚动保留、
+ * 出口话落痕的钉子：时间窗半开口径与聊天/记忆两路一致、空白不收、7 天滚动保留、
  * 重启（新实例）能从盘上读回来——气泡说完就散，这里不留痕就永远找不回。
  */
 class PetUtteranceLogTest {
@@ -22,15 +22,16 @@ class PetUtteranceLogTest {
     private val now = TimeUnit.DAYS.toMillis(20_000)
 
     @Test
-    fun betweenTakesInclusiveWindowSortedByTime() = runTest {
+    fun betweenTakesHalfOpenWindowSortedByTime() = runTest {
         val log = PetUtteranceLog(tmp.newFolder())
-        log.add("晚的诗", now = now)
         log.add("早的诗", now = now - 3_600_000)
         log.add("午的诗", now = now - 1_800_000)
+        log.add("此刻的诗", now = now)
 
-        val got = log.between(now - 1_800_000, now)
+        // [from, to) 与聊天/记忆两路同口径：to 上的那条归下一天，不串日
+        val got = log.between(now - 3_600_000, now)
 
-        assertEquals(listOf("午的诗", "晚的诗"), got.map { it.text })
+        assertEquals(listOf("早的诗", "午的诗"), got.map { it.text })
     }
 
     @Test
@@ -72,7 +73,7 @@ class PetUtteranceLogTest {
         first.add("也被留下的", now = now + 1)
 
         val second = PetUtteranceLog(File(dir.path))
-        val got = second.between(now, now + 1)
+        val got = second.between(now - 1, now + 2)
 
         assertEquals(listOf("留下痕的诗", "也被留下的"), got.map { it.text })
     }
