@@ -1,5 +1,6 @@
 package com.meapet.mobile.ui.screen.diary
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,6 +104,12 @@ fun DiaryPage(
         hostState = snackbarHostState,
         onUndo = { diaryViewModel.undo() },
     )
+
+    // 内层返回优先于 ChatScreen 的整页返回（Compose 后注册者优先）：编辑态回详情、
+    // 详情态回列表；列表态不拦截，交给外层回聊天页。否则系统返回键会把编辑草稿
+    // 连同人一起甩回聊天页，跳过中间两层。
+    BackHandler(enabled = selected != null && editing == null) { diaryViewModel.close() }
+    BackHandler(enabled = editing != null) { diaryViewModel.cancelEdit() }
 
     Scaffold(
         modifier = Modifier.imePadding(),
