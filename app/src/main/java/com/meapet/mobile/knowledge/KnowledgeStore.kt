@@ -49,6 +49,12 @@ interface KnowledgeStore {
     suspend fun discard(id: String)
 
     /**
+     * 物理删除：行从盘上消失，不留 `DISCARDED` 痕（与 [discard] 相对）。
+     * 给「删的是记忆」的删除侧用——存储层不提供还原能力，上层要撤销就得自带快照。
+     */
+    suspend fun remove(id: String)
+
+    /**
      * 命中埋点：落**事件**上（事件自带 id，按事件定位）。
      * 不 bump 天记录的 `updatedAt`——埋点是检索元数据，不是内容变更。
      */

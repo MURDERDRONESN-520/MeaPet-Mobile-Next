@@ -14,6 +14,7 @@ import com.meapet.mobile.knowledge.KnowledgeStore
  * - `replaceWith` → 导入整库，交全量回填（剪孤儿 + 补缺失）；
  * - `discard` → 软删不动向量：检索面按候选事件 id 查向量，废卡事件永远不再是候选，
  *   孤儿无害（表注释同口径），下次回填时剪除；
+ * - `remove` → 物理删同口径：事件 id 随行消失、永远不再是候选，孤儿等回填剪除；
  * - `touchEventHit` → 只动命中埋点，内容没变，不重嵌。
  *
  * 模型未装载时 submit 是空操作（[TextEmbedder.ready] 门），零开销直通。

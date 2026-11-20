@@ -160,6 +160,25 @@ class RoomKnowledgeStoreTest {
         assertEquals(3, store.all().size)
     }
 
+    /** 物理删除与软删的分界：行从盘上消失，all() 不留 DISCARDED 痕，重开库也回不来。 */
+    @Test
+    fun removeIsPhysicalDeleteNoDiscardedTrace() = runTest {
+        val store = buildStore()
+        store.save(card("a"))
+        store.save(card("b"))
+        store.remove("a")
+        assertEquals(listOf("b"), store.retrievable().map { it.id })
+        assertEquals(listOf("b"), store.all().map { it.id })
+        assertNull(store.findById("a"))
+
+        // 换个实例重开同一库文件：行真没了，不是缓存
+        assertEquals(listOf("b"), buildStore().all().map { it.id })
+
+        // 找不到的 id 静默跳过
+        store.remove("不存在")
+        assertEquals(listOf("b"), store.all().map { it.id })
+    }
+
     /** 时间主路的过滤窗口：两端都含、按日升序、废掉的不出现。 */
     @Test
     fun dateRangeIsInclusiveAndSorted() = runTest {

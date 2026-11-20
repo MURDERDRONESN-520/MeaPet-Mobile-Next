@@ -61,7 +61,7 @@ sealed interface DiaryUndo : UndoableAction {
         override val message: String,
         override val undoLabel: String,
         val snapshot: KnowledgeCard,
-        /** 删除时当场补的「无事」顶替记录；撤销时要一并撤掉，否则同日两条 ACTIVE。 */
+        /** 删除时当场补的「无事」顶替记录；撤销时要一并移除，否则同日两条 ACTIVE。 */
         val replacementId: String,
     ) : DiaryUndo
 }
@@ -191,16 +191,15 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 删除当天日记（软删）＋当场顶替（人裁 2026-11-20）：删除的是记忆，discard 后立即
-     * 补一条预制「今日无事」填上缺日，列表马上回到"天天都有记录"的形状。
-     * 顶替走 [KnowledgeStore.save] 不走 saveForDate——后者按日整条替换，会把刚软删的
-     * 原记录从盘上抹掉；date 不设唯一，同日两条（一废一立）本来就是合法形状。
-     * 窗口外原记录留盘但界面上再也到不了，不设恢复入口。
+     * 删除当天日记＋当场顶替（人裁 2026-11-20）：删的是记忆，原卡走 [KnowledgeStore.remove]
+     * 物理删除不留盘——还原能力只有撤销窗口里的内存快照，窗口过快照弃，数据真没了，
+     * 不设恢复入口；随后补一条预制「今日无事」填上缺日，列表马上回到"天天都有记录"的形状。
+     * 顶替走 [KnowledgeStore.save]：新 id 新行，date 不设唯一，同日多条互不牵连。
      */
     fun delete() {
         val card = _state.value.selected ?: return
         viewModelScope.launch {
-            knowledgeStore.discard(card.id)
+            knowledgeStore.remove(card.id)
             val replacement = container.diaryBackfill.idleDayRecord(LocalDate.parse(card.date))
             knowledgeStore.save(replacement)
             ttsManager.stop()
@@ -220,7 +219,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 撤销删除：先撤掉当场的「无事」顶替，再把整条快照（含人改痕迹）原样装回。
+     * 撤销删除：先物理移除当场的「无事」顶替，再把整条快照（含人改痕迹）原样装回。
      * save 按 id 覆盖、同日可并存——顺序反了，窗口内同日会出现两条 ACTIVE。
      */
     fun undo() {
@@ -228,7 +227,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         undoTimer?.cancel()
         _state.update { it.copy(pendingUndo = null) }
         viewModelScope.launch {
-            knowledgeStore.discard(undo.replacementId)
+            knowledgeStore.remove(undo.replacementId)
             knowledgeStore.save(undo.snapshot.copy(status = CardStatus.ACTIVE))
             refresh()
         }

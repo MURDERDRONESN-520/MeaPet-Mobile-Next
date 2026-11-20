@@ -118,6 +118,14 @@ class KnowledgeRepository(
         }
     }
 
+    /** 物理删除：从清单里拿掉并落盘，不留 `DISCARDED` 痕（语义见接口）。 */
+    override suspend fun remove(id: String) {
+        mutex.withLock {
+            ensureLoadedLocked()
+            if (cards.removeAll { it.id == id }) persistLocked()
+        }
+    }
+
     /**
      * 命中埋点：落**事件**上（事件自带 id，按事件定位），同一次写盘持久化。
      * 不 bump 天记录的 `updatedAt`——埋点是检索元数据，不是内容变更。
