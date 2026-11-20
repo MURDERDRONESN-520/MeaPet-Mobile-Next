@@ -72,10 +72,7 @@ class KnowledgeRepositoryTest {
         repo.save(card("gone", status = CardStatus.DISCARDED))
         repo.save(card("wip", status = CardStatus.DRAFT))
         assertEquals(listOf("live"), repo.retrievable().map { it.id })
-
-        repo.discard("live")
-        assertEquals(emptyList(), repo.retrievable())
-        assertEquals(3, repo.all().size, "discard 是打标不是删除——历史不该被销毁")
+        assertEquals(3, repo.all().size, "DISCARDED 是历史兼容位——旧行留盘，读路不销毁")
     }
 
     /** ISO 定长日期的字典序＝时间序，闭区间两端都要含进来。 */

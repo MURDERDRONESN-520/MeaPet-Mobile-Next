@@ -227,7 +227,7 @@ class EmbeddingRetrievalE2eTest {
         val pr = oneEventCard("pr", "2026-11-02", "傍晚出门散步，绕着小区走了两圈。")
         store.save(pr)
         assertEquals(1, indexer.embedUnits(pr.toEventUnits()))
-        store.discard("card-pr")
+        store.save(pr.copy(status = CardStatus.DISCARDED))
         indexer.backfillAll(store)
         assertFalse("废卡事件的孤儿向量必须被回填剪掉", vecIndex.snapshot().containsKey("e-pr-0"))
 

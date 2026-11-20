@@ -107,7 +107,7 @@ class RoomKnowledgeStoreTest {
         assertEquals(1_700_000_000_000L, reloaded.events.first { it.id == "e-park" }.occurredAt)
     }
 
-    // ── 按日替换与软删除 ──────────────────────────────
+    // ── 按日替换与状态过滤 ──────────────────────────────
 
     @Test
     fun saveForDateReplacesSameDayRegardlessOfIdOrStatus() = runTest {
@@ -140,24 +140,16 @@ class RoomKnowledgeStoreTest {
         assertNull(store.byDate("2026-11-99"))
     }
 
+    /** 历史兼容位（人裁 2026-11-21）：`DISCARDED` 行留盘照读不误，只是进不了检索面。 */
     @Test
-    fun discardIsSoftDeleteAndRetrievalSeesOnlyActive() = runTest {
+    fun discardedRowsSurviveOnDiskButNeverReachRetrieval() = runTest {
         val store = buildStore()
         store.save(card("a"))
         store.save(card("b", status = CardStatus.DRAFT))
         store.save(card("c", status = CardStatus.DISCARDED))
         assertEquals(listOf("a"), store.retrievable().map { it.id })
-        assertEquals(setOf("a", "b", "c"), store.all().map { it.id }.toSet())
-
-        // 软删除：只打标不物理删——历史保留，检索面立即消失
-        store.discard("a")
-        assertEquals(0, store.retrievable().size)
         assertEquals(3, store.all().size)
-        assertEquals(CardStatus.DISCARDED, store.findById("a")?.status)
-
-        // 找不到的 id 静默跳过
-        store.discard("不存在")
-        assertEquals(3, store.all().size)
+        assertEquals(CardStatus.DISCARDED, store.findById("c")?.status)
     }
 
     /** 日记删除顶替的承重假设（人裁 2026-11-20）：save 同 id 是整行覆写，行数不变。 */

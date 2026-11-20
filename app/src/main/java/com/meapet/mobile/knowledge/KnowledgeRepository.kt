@@ -50,7 +50,7 @@ class KnowledgeRepository(
 
     // ── 读 ──────────────────────────────────────────
 
-    /** 参与检索的天记录（`DISCARDED` 永不出现；`DRAFT` 只在显式要的时候出现）。 */
+    /** 参与检索的天记录（`DISCARDED` 与 `DRAFT` 永不出现）。 */
     override suspend fun retrievable(): List<KnowledgeCard> = mutex.withLock {
         ensureLoadedLocked()
         cards.filter { it.status == CardStatus.ACTIVE }
@@ -105,17 +105,6 @@ class KnowledgeRepository(
         cards.add(card)
         persistLocked()
         previous
-    }
-
-    /** 软删除：打 `DISCARDED` 保留原记录，检索面立即消失，用户可从"全部"里看见。 */
-    override suspend fun discard(id: String) {
-        mutex.withLock {
-            ensureLoadedLocked()
-            val idx = cards.indexOfFirst { it.id == id }
-            if (idx < 0) return
-            cards[idx] = cards[idx].copy(status = CardStatus.DISCARDED)
-            persistLocked()
-        }
     }
 
     /**

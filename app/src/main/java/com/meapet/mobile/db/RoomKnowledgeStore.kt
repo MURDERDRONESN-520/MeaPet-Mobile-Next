@@ -26,8 +26,8 @@ import java.time.Instant
  * 批量变更包在一个事务里一次落盘。读路整表取回——一年 365 条天记录的量级，不亏。
  *
  * ## 不做淘汰
- * 知识库的既定裁定：自动删用户的历史事件不是容量问题该背的债，没有 maxItems，
- * 软删除是打 `DISCARDED` 标不是删行。
+ * 知识库的既定裁定：自动删用户的历史事件不是容量问题该背的债，没有 maxItems；
+ * `DISCARDED` 行不清（历史兼容位，契约见 [KnowledgeStore]）。
  *
  * ## 旧 JSON 的迁移
  * 库空且盘上有旧文件时，首访触发一次整体迁移（单事务，见 [ensureMigrated]）。
@@ -136,10 +136,6 @@ class RoomKnowledgeStore(
             dao.upsertRows(listOf(KnowledgeCardRow.of(card)))
         }
         return previous
-    }
-
-    override suspend fun discard(id: String) {
-        write("discard") { dao.updateStatus(id, CardStatus.DISCARDED.name) }
     }
 
     /**

@@ -105,7 +105,7 @@ data class KnowledgeMetaRow(
  * 旁挂向量表一行＝**一个事件的嵌入向量**（同库表落位，三选一裁决见
  * rag-embedding-sidecar-probe finished 2026-11-19）。纯派生物（D5 可重算）：
  * 删了不丢内容、随时全量重建，所以不与 knowledge_cards 建外键——天记录被
- * 替换/软删时旧向量成为孤儿也无害（检索按候选事件 id 取，孤儿只在重嵌时剪除）。
+ * 替换（或历史软删行）时旧向量成为孤儿也无害（检索按候选事件 id 取，孤儿只在重嵌时剪除）。
  *
  * `dim` 进列（ragflow q_<dim>_vec 同款惯例）：换嵌入模型＝维度换，旧维度的向量
  * 不会冒充新维度的语义；检索侧按 `dim` 与当前模型维度一致才入索引。
@@ -158,10 +158,6 @@ interface KnowledgeDao {
 
     @Query("DELETE FROM knowledge_cards")
     suspend fun deleteAllRows()
-
-    /** 软删除：只改状态不删行——历史保留是知识库的既定裁定，没有淘汰。 */
-    @Query("UPDATE knowledge_cards SET status = :status WHERE id = :id")
-    suspend fun updateStatus(id: String, status: String): Int
 
     /** 命中埋点只动事件列：埋点是检索元数据，不 bump 天记录的 `updatedAt`。 */
     @Query("UPDATE knowledge_cards SET events = :events WHERE id = :id")
