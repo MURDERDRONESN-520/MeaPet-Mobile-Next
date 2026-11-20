@@ -118,6 +118,7 @@ import com.meapet.mobile.ui.component.PetAdjustLayer
 import com.meapet.mobile.ui.component.SlashPreviewPopup
 import com.meapet.mobile.ui.component.UndoSnackbarEffect
 import com.meapet.mobile.ui.screen.settings.SettingsScreen
+import com.meapet.mobile.ui.screen.diary.DiaryPage
 import com.meapet.mobile.viewmodel.ChatViewModel
 import com.meapet.mobile.viewmodel.SettingsViewModel
 import androidx.compose.runtime.mutableStateListOf
@@ -128,7 +129,7 @@ import com.meapet.mobile.ui.component.BatchRecallBar
 import com.meapet.mobile.ui.component.EditMessageDialog
 
 /** 内部页面导航。 */
-private enum class Page { CHAT, SETTINGS }
+private enum class Page { CHAT, SETTINGS, DIARY }
 
 /**
  * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在提供商页、段3 起在语音页、段4 起在识屏页。
@@ -182,9 +183,9 @@ fun ChatScreenContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 在设置页时拦截系统返回键 → 回到聊天页。
+    // 在设置页/日记页时拦截系统返回键 → 回到聊天页。
     // 设置页内部的子页返回由 SettingsScreen 自己的 BackHandler 处理（内层优先）。
-    BackHandler(enabled = currentPage == Page.SETTINGS) {
+    BackHandler(enabled = currentPage != Page.CHAT) {
         currentPage = Page.CHAT
     }
 
@@ -195,6 +196,11 @@ fun ChatScreenContent(
 
     // ── 新手引导：段1 第一次打开自动播；段2 起每次打开先问「要不要继续」──
     val chatState = chatViewModel.state.collectAsState().value
+
+    // /diary 命令：计数器自增 → 切到日记页（与菜单「日记」同开一页，不用 boolean：连敲两次也各切一次）
+    LaunchedEffect(chatState.diaryOpenRequest) {
+        if (chatState.diaryOpenRequest > 0) currentPage = Page.DIARY
+    }
     val appContext = LocalContext.current.applicationContext as MeaPetApplication
     val settingsManager = remember(appContext) { appContext.container.settingsManager }
     /** 续播的落地页：只在启动那一次生效，之后由用户自己点，不把页面钉死。 */
@@ -258,6 +264,10 @@ fun ChatScreenContent(
                 onBack = { currentPage = Page.CHAT }
             )
 
+            Page.DIARY -> DiaryPage(
+                onBack = { currentPage = Page.CHAT }
+            )
+
             Page.CHAT -> ChatPage(
                 chatViewModel = chatViewModel,
                 settingsViewModel = settingsViewModel,
@@ -265,7 +275,8 @@ fun ChatScreenContent(
                 onOpenSettings = {
                     OnboardingTour.advanceIfAt(TourStep.MENU_SETTINGS)
                     currentPage = Page.SETTINGS
-                }
+                },
+                onOpenDiary = { currentPage = Page.DIARY }
             )
         }
     }
@@ -346,7 +357,8 @@ private fun ChatPage(
     chatViewModel: ChatViewModel,
     settingsViewModel: SettingsViewModel,
     onToggleOverlay: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenDiary: () -> Unit
 ) {
     val state by chatViewModel.state.collectAsState()
     val petSettings by settingsViewModel.state.collectAsState()
@@ -649,6 +661,7 @@ private fun ChatPage(
             onShowMemories = {
                 chatViewModel.onEvent(ChatEvent.ShowMemories)
             },
+            onShowDiary = onOpenDiary,
             onCompact = {
                 chatViewModel.onEvent(ChatEvent.CompactContext)
             },

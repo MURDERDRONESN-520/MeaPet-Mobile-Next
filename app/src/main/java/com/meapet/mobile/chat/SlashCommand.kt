@@ -42,6 +42,9 @@ object SlashCommand {
     /** 查看记忆（与右上角菜单「查看记忆」同一动作）。 */
     const val MEMORY = "/memory"
 
+    /** 查看与编辑日记（与右上角菜单「日记」同一动作，同开一页）。 */
+    const val DIARY = "/diary"
+
     /** 重发上一条提问（与失败气泡上的重试同路）。 */
     const val RETRY = "/retry"
 
@@ -64,13 +67,14 @@ object SlashCommand {
     const val GO = "/go"
     const val CHESS = "/chess"
 
-    private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS)
+    private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS)
 
     /** 预览列表：全部已知命令，按列出顺序展示。 */
     val ENTRIES = listOf(
         Entry(COMPACT, R.string.slash_desc_compact),
         Entry(CLEAR, R.string.slash_desc_clear),
         Entry(MEMORY, R.string.slash_desc_memory),
+        Entry(DIARY, R.string.slash_desc_diary),
         Entry(RETRY, R.string.slash_desc_retry),
         Entry(REWIND, R.string.slash_desc_rewind, R.string.slash_hint_rewind),
         Entry(EXPORT, R.string.slash_desc_export),

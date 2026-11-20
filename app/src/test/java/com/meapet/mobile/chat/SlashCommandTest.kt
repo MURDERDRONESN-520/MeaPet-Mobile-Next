@@ -1,5 +1,6 @@
 package com.meapet.mobile.chat
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -65,7 +66,7 @@ class SlashCommandTest {
         assertFalse("命令已选定（补出空格）后收起预览", SlashCommand.isPreviewShown("/clear "))
         assertFalse("普通消息里的斜杠不触发", SlashCommand.isPreviewShown("请 /compact"))
         assertTrue("前缀过滤命中 rewind", SlashCommand.previewEntries("/r").any { it.name == SlashCommand.REWIND })
-        assertTrue("命令表 12 条：7 条旧 + 5 款游戏", SlashCommand.ENTRIES.size == 12)
+        assertTrue("命令表 13 条：7 条旧 + 5 款游戏 + /diary", SlashCommand.ENTRIES.size == 13)
     }
 
     /** 人 2026-11-15 裁：命令字面一律英文。中文写法不再当命令（照旧普通话发给模型，不静默吞）。 */
@@ -77,6 +78,18 @@ class SlashCommandTest {
                 SlashCommand.previewEntries(cmd).any { it.name == cmd })
         }
         assertFalse("中文命令名已不再是命令", SlashCommand.isKnownCommand("/五子棋"))
+    }
+
+    /** /diary 与 /memory 同判据：精确匹配；大小写放宽、含空格不当命令；弹层可按前缀列出。 */
+    @Test
+    fun diaryCommandIsBareLiteral() {
+        assertTrue(SlashCommand.isKnownCommand("/diary"))
+        assertTrue("手机键盘会首字母大写", SlashCommand.isKnownCommand("/Diary"))
+        assertTrue("首尾空白是输入框常态", SlashCommand.isBare("  /diary  ", SlashCommand.DIARY))
+        assertFalse("含空格就不是裸命令", SlashCommand.isKnownCommand("/diary 今天的"))
+        assertFalse(SlashCommand.isKnownCommand("/diaries"))
+        assertTrue("弹层该能按前缀列出", SlashCommand.previewEntries("/d").any { it.name == SlashCommand.DIARY })
+        assertEquals("命令表 13 条：12 条旧 + /diary", 13, SlashCommand.ENTRIES.size)
     }
 
 }

@@ -194,6 +194,28 @@
     <string name="knowledge_ack_confirm">同意して生成</string>
     <string name="knowledge_ack_dismiss">今はしない</string>
 
+    <!-- 日記シェル（DiaryPage / OverlayMenu / スラッシュコマンド）：一覧・詳細・編集＋2つの入口 -->
+    <string name="common_diary">日記</string>
+    <string name="slash_desc_diary">日記を見て編集する</string>
+    <string name="diary_empty">日記はまだありません</string>
+    <string name="diary_read_aloud">読み上げ</string>
+    <string name="diary_stop_reading">読み上げを停止</string>
+    <string name="common_delete">削除</string>
+    <string name="common_undo">元に戻す</string>
+    <string name="diary_deleted_fmt">%1$sの日記を削除しました</string>
+    <string name="diary_edit_title">日記を編集</string>
+    <string name="diary_add_event">出来事を追加</string>
+    <string name="diary_remove_event">出来事を削除</string>
+    <string name="diary_tone_positive">明るい</string>
+    <string name="diary_tone_neutral">穏やか</string>
+    <string name="diary_tone_low">落ち込み</string>
+    <string name="diary_tone_mixed">複雑</string>
+    <string name="diary_private">プライベート</string>
+    <string name="diary_private_desc">チェックするとバックアップ書き出しの対象外になります</string>
+    <string name="diary_summary_label">概要</string>
+    <string name="diary_events_label">出来事</string>
+    <string name="diary_tone_label">その日の基調</string>
+
     <!-- AvatarSettings.kt -->
     <string name="settings_avatar_text">テキスト</string>
     <string name="settings_avatar_image">画像</string>

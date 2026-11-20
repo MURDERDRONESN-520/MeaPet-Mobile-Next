@@ -1,0 +1,261 @@
+package com.meapet.mobile.viewmodel
+
+import android.app.Application
+import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.meapet.mobile.R
+import com.meapet.mobile.app.MeaPetApplication
+import com.meapet.mobile.core.UndoableAction
+import com.meapet.mobile.core.undoWindowMs
+import com.meapet.mobile.knowledge.CardStatus
+import com.meapet.mobile.knowledge.DayTone
+import com.meapet.mobile.knowledge.KnowledgeCard
+import com.meapet.mobile.knowledge.KnowledgeEvent
+import com.meapet.mobile.knowledge.applyHumanEdit
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.UUID
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** 编辑页一条事件的草稿：`id` 对回原事件（保留 tags 等不进编辑器的字段），新增的现生成。 */
+data class DiaryEventDraft(
+    val id: String,
+    val text: String,
+)
+
+/** 编辑页唯一的状态源：save 时整体落地，取消即丢弃。 */
+data class DiaryEditDraft(
+    val id: String,
+    val date: String,
+    val content: String,
+    val summary: String,
+    val events: List<DiaryEventDraft>,
+    val tone: DayTone,
+    val isPrivate: Boolean,
+)
+
+data class DiaryUiState(
+    /** 可检索的天记录（ACTIVE），按日倒序；不滤 private——它只挂导出。 */
+    val days: List<KnowledgeCard> = emptyList(),
+    val selectedId: String? = null,
+    val editing: DiaryEditDraft? = null,
+    val pendingUndo: DiaryUndo? = null,
+) {
+    /** 从 days 按 id 现取：save/delete 后自动跟着新值走，不用另发一条"选中变了"。 */
+    val selected: KnowledgeCard? get() = days.firstOrNull { it.id == selectedId }
+}
+
+/** 日记页可撤销的破坏性操作（目前只有删除；软删在 discard 时已生效，快照仅用于回滚）。 */
+sealed interface DiaryUndo : UndoableAction {
+    data class Deleted(
+        override val id: Long,
+        override val deadlineMs: Long,
+        override val message: String,
+        override val undoLabel: String,
+        val snapshot: KnowledgeCard,
+    ) : DiaryUndo
+}
+
+/**
+ * 日记展示壳的 ViewModel：列表 / 详情 / 编辑三态共用一份 [DiaryUiState]。
+ *
+ * 页面由 AnimatedContent 挂在 Activity 作用域，切走即销毁组合——选中与编辑草稿
+ * 存在这里，回来不丢。数据面走 [com.meapet.mobile.knowledge.KnowledgeStore] 的
+ * 重嵌包装形态（container.knowledgeStore）：人改的事件文本经重嵌挂点自动更新向量。
+ */
+class DiaryViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val container = MeaPetApplication.from(application)
+    private val knowledgeStore = container.knowledgeStore
+    private val ttsManager get() = container.ttsManager
+
+    private val _state = MutableStateFlow(DiaryUiState())
+    val state: StateFlow<DiaryUiState> = _state.asStateFlow()
+
+    /** 朗读按钮的播放态（直接透出 TtsManager 的流，页面只管收集）。 */
+    val ttsPlaying: StateFlow<Boolean> get() = ttsManager.isPlaying
+
+    private var undoSeq = 0L
+    private var undoTimer: Job? = null
+    private val undoWindow: Long by lazy { undoWindowMs(getApplication()) }
+
+    init {
+        refresh()
+    }
+
+    /** 从库里拉一遍可检索的天记录并按日倒序。ISO 定长日期字典序即时间序。 */
+    fun refresh() {
+        viewModelScope.launch {
+            val days = knowledgeStore.retrievable().sortedByDescending { it.date }
+            _state.update { it.copy(days = days) }
+        }
+    }
+
+    /** 打开详情；设置里开了「默认朗读」就顺手把整篇读出来。 */
+    fun open(id: String) {
+        val card = _state.value.days.firstOrNull { it.id == id } ?: return
+        _state.update { it.copy(selectedId = id) }
+        viewModelScope.launch {
+            if (container.settingsManager.isTtsDiaryAutoRead()) {
+                ttsManager.speakLongText(card.content)
+            }
+        }
+    }
+
+    /** 回列表：停掉还在播的朗读——读的是详情页那篇，人走了别继续。 */
+    fun close() {
+        ttsManager.stop()
+        _state.update { it.copy(selectedId = null) }
+    }
+
+    fun startEdit() {
+        val card = _state.value.selected ?: return
+        ttsManager.stop()
+        _state.update {
+            it.copy(
+                editing = DiaryEditDraft(
+                    id = card.id,
+                    date = card.date,
+                    content = card.content,
+                    summary = card.summary,
+                    events = card.events.map { e -> DiaryEventDraft(e.id, e.text) },
+                    tone = card.tone,
+                    isPrivate = card.private,
+                ),
+            )
+        }
+    }
+
+    fun cancelEdit() {
+        _state.update { it.copy(editing = null) }
+    }
+
+    fun updateContent(value: String) = updateEditing { it.copy(content = value) }
+
+    fun updateSummary(value: String) = updateEditing { it.copy(summary = value) }
+
+    fun updateTone(value: DayTone) = updateEditing { it.copy(tone = value) }
+
+    fun updatePrivate(value: Boolean) = updateEditing { it.copy(isPrivate = value) }
+
+    fun updateEventText(eventId: String, value: String) = updateEditing { draft ->
+        draft.copy(events = draft.events.map { if (it.id == eventId) it.copy(text = value) else it })
+    }
+
+    fun addEvent() = updateEditing { draft ->
+        draft.copy(events = draft.events + DiaryEventDraft(UUID.randomUUID().toString(), ""))
+    }
+
+    fun removeEvent(eventId: String) = updateEditing { draft ->
+        draft.copy(events = draft.events.filterNot { it.id == eventId })
+    }
+
+    /**
+     * 保存编辑：正文走 [applyHumanEdit]（变了才埋人改痕迹），其余字段直接覆盖；
+     * 空文本的事件行落盘前丢弃——空事件进检索面是噪音。
+     */
+    fun save() {
+        val draft = _state.value.editing ?: return
+        val original = _state.value.days.firstOrNull { it.id == draft.id } ?: return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val card = applyHumanEdit(original, draft.content, now)
+                .copy(
+                    summary = draft.summary.trim(),
+                    events = draft.events
+                        .map { e ->
+                            // 原 id 对回原事件保留 tags/occurredAt/hit 埋点；新增的按缺省起
+                            original.events.firstOrNull { it.id == e.id }
+                                ?.copy(text = e.text.trim())
+                                ?: KnowledgeEvent(id = e.id, text = e.text.trim())
+                        }
+                        .filter { it.text.isNotBlank() },
+                    tone = draft.tone,
+                    private = draft.isPrivate,
+                    updatedAt = now,
+                )
+            knowledgeStore.save(card)
+            _state.update { it.copy(editing = null) }
+            refresh()
+        }
+    }
+
+    /**
+     * 删除当天日记（软删）：立即 discard 退出检索面与列表，快照交给撤销窗口；
+     * 不设恢复入口，窗口外数据留盘但界面上再也到不了。
+     */
+    fun delete() {
+        val card = _state.value.selected ?: return
+        viewModelScope.launch {
+            knowledgeStore.discard(card.id)
+            ttsManager.stop()
+            _state.update { it.copy(selectedId = null) }
+            refresh()
+            beginUndo(
+                DiaryUndo.Deleted(
+                    id = ++undoSeq,
+                    deadlineMs = SystemClock.elapsedRealtime() + undoWindow,
+                    message = text(R.string.diary_deleted_fmt, localizedDate(card.date)),
+                    undoLabel = text(R.string.common_undo),
+                    snapshot = card,
+                ),
+            )
+        }
+    }
+
+    /** 撤销删除：整条快照（含人改痕迹）原样装回，状态翻回 ACTIVE。 */
+    fun undo() {
+        val undo = _state.value.pendingUndo as? DiaryUndo.Deleted ?: return
+        undoTimer?.cancel()
+        _state.update { it.copy(pendingUndo = null) }
+        viewModelScope.launch {
+            knowledgeStore.save(undo.snapshot.copy(status = CardStatus.ACTIVE))
+            refresh()
+        }
+    }
+
+    /** 详情页朗读按钮：整篇读出（长文分段链播）。 */
+    fun speak() {
+        val card = _state.value.selected ?: return
+        ttsManager.speakLongText(card.content)
+    }
+
+    fun stopSpeak() {
+        ttsManager.stop()
+    }
+
+    private inline fun updateEditing(transform: (DiaryEditDraft) -> DiaryEditDraft) {
+        _state.update { s -> s.editing?.let { s.copy(editing = transform(it)) } ?: s }
+    }
+
+    private fun beginUndo(undo: DiaryUndo) {
+        undoTimer?.cancel()
+        _state.update { it.copy(pendingUndo = undo) }
+        undoTimer = viewModelScope.launch {
+            delay((undo.deadlineMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            // 只结算自己这一代：期间可能已被更新的操作顶掉
+            if (_state.value.pendingUndo?.id == undo.id) {
+                _state.update { it.copy(pendingUndo = null) }
+            }
+        }
+    }
+
+    /** 用户可见回执统一走 Application 的资源（per-app locale 在 AppLocales 里已接好）。 */
+    private fun text(res: Int, vararg args: Any?): String =
+        if (args.isEmpty()) getApplication<Application>().getString(res)
+        else getApplication<Application>().getString(res, *args)
+
+    private fun localizedDate(isoDate: String): String = try {
+        LocalDate.parse(isoDate).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
+    } catch (_: Exception) {
+        isoDate
+    }
+}

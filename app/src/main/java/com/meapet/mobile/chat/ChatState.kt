@@ -21,6 +21,7 @@ import com.meapet.mobile.memory.MemoryStats
  * @property memoryContextInfo 当前记忆上下文摘要（如 "已加载 3 条记忆"）
  * @property exportRequest /export 计数器（每次 +1 触发 UI 发起 SAF CreateDocument；
  *   不用 boolean：同一轮里再敲一次 /export 也要再弹一次）
+ * @property diaryOpenRequest /diary 计数器（每次 +1 触发 UI 切到日记页；同 /export 不用 boolean）
  * @property activeGame 全屏对局页在开的游戏（null=不在对局中）；引擎真值在 ChatViewModel 的 GameHost，
  *   这里只放渲染开关
  * @property gameTick 对局内每落一子/每一步 +1——驱动 GameScreen 定向重组（引擎可变，不靠 equals）
@@ -36,6 +37,7 @@ data class ChatUiState(
     val memoryDialog: MemoryDialogUi? = null,
     val memoryContextInfo: String? = null,
     val exportRequest: Int = 0,
+    val diaryOpenRequest: Int = 0,
     val activeGame: GameType? = null,
     val gameTick: Int = 0,
     /**

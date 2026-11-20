@@ -194,6 +194,28 @@
     <string name="knowledge_ack_confirm">Agree and generate</string>
     <string name="knowledge_ack_dismiss">Not now</string>
 
+    <!-- Diary shell (DiaryPage / OverlayMenu / slash command): list/detail/edit + two entries -->
+    <string name="common_diary">Diary</string>
+    <string name="slash_desc_diary">View and edit diary entries</string>
+    <string name="diary_empty">No diary entries yet</string>
+    <string name="diary_read_aloud">Read aloud</string>
+    <string name="diary_stop_reading">Stop reading</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_undo">Undo</string>
+    <string name="diary_deleted_fmt">Deleted the diary entry for %1$s</string>
+    <string name="diary_edit_title">Edit diary entry</string>
+    <string name="diary_add_event">Add event</string>
+    <string name="diary_remove_event">Remove event</string>
+    <string name="diary_tone_positive">Cheerful</string>
+    <string name="diary_tone_neutral">Plain</string>
+    <string name="diary_tone_low">Low</string>
+    <string name="diary_tone_mixed">Mixed</string>
+    <string name="diary_private">Private</string>
+    <string name="diary_private_desc">Marked entries are skipped when exporting a backup</string>
+    <string name="diary_summary_label">Summary</string>
+    <string name="diary_events_label">Events</string>
+    <string name="diary_tone_label">Day tone</string>
+
     <!-- AvatarSettings.kt -->
     <string name="settings_avatar_text">Text</string>
     <string name="settings_avatar_image">Image</string>

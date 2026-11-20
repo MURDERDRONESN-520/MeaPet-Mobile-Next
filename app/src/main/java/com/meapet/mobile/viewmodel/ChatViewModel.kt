@@ -382,6 +382,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             sc.isCompact(content) -> { compactContext(); true }
             sc.isBare(content, sc.CLEAR) -> { clearConversation(); true }
             sc.isBare(content, sc.MEMORY) -> { showMemories(); true }
+            sc.isBare(content, sc.DIARY) -> { openDiary(); true }
             sc.isBare(content, sc.RETRY) -> { retryLastMessage(); true }
             sc.isBare(content, sc.CONTEXT) -> { showContextUsage(); true }
             sc.isBare(content, sc.EXPORT) -> { requestConversationExport(); true }
@@ -439,6 +440,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun requestConversationExport() {
         _state.update { it.copy(exportRequest = it.exportRequest + 1) }
+    }
+
+    /**
+     * /diary：切到日记页（与菜单「日记」同开一页，不另做盖层）。
+     * UI 观测到 [ChatUiState.diaryOpenRequest] 自增后置 currentPage = DIARY。
+     */
+    private fun openDiary() {
+        _state.update { it.copy(diaryOpenRequest = it.diaryOpenRequest + 1) }
     }
 
     /** SAF 落点已选定：把会话导出文本（存储现解的当前版本信封）写入用户选的位置。 */
