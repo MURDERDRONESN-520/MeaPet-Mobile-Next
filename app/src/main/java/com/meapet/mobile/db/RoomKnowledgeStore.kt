@@ -142,11 +142,6 @@ class RoomKnowledgeStore(
         write("discard") { dao.updateStatus(id, CardStatus.DISCARDED.name) }
     }
 
-    /** 物理删除：行从盘上消失，不留 `DISCARDED` 痕（语义见接口）。 */
-    override suspend fun remove(id: String) {
-        write("remove") { dao.deleteById(id) }
-    }
-
     /**
      * 命中埋点落事件上：全表扫出含该事件的行，重编事件列整列回写。
      * 找不到的 id 静默跳过；不动天记录的 `updatedAt`。

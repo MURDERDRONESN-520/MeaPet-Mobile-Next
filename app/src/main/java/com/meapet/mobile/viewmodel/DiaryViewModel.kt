@@ -53,7 +53,7 @@ data class DiaryUiState(
     val selected: KnowledgeCard? get() = days.firstOrNull { it.id == selectedId }
 }
 
-/** 日记页可撤销的破坏性操作（目前只有删除；软删在 discard 时已生效，快照仅用于回滚）。 */
+/** 日记页可撤销的破坏性操作（目前只有删除；删除是覆写不是软删，快照仅用于回滚）。 */
 sealed interface DiaryUndo : UndoableAction {
     data class Deleted(
         override val id: Long,
@@ -61,8 +61,6 @@ sealed interface DiaryUndo : UndoableAction {
         override val message: String,
         override val undoLabel: String,
         val snapshot: KnowledgeCard,
-        /** 删除时当场补的「无事」顶替记录；撤销时要一并移除，否则同日两条 ACTIVE。 */
-        val replacementId: String,
     ) : DiaryUndo
 }
 
@@ -191,16 +189,16 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 删除当天日记＋当场顶替（人裁 2026-11-20）：删的是记忆，原卡走 [KnowledgeStore.remove]
-     * 物理删除不留盘——还原能力只有撤销窗口里的内存快照，窗口过快照弃，数据真没了，
-     * 不设恢复入口；随后补一条预制「今日无事」填上缺日，列表马上回到"天天都有记录"的形状。
-     * 顶替走 [KnowledgeStore.save]：新 id 新行，date 不设唯一，同日多条互不牵连。
+     * 删除当天日记＝原地覆写成「今日无事」（人裁 2026-11-20）：删的是记忆，原内容
+     * 覆写即毁、不留盘，还原能力只有撤销窗口里的内存快照（窗口过快照弃，不设恢复
+     * 入口）；记录身份随天位不随内容——覆写沿用原 id，同一天永远同一身份，列表
+     * 马上回到"天天都有记录"的形状。
      */
     fun delete() {
         val card = _state.value.selected ?: return
         viewModelScope.launch {
-            knowledgeStore.remove(card.id)
             val replacement = container.diaryBackfill.idleDayRecord(LocalDate.parse(card.date))
+                .copy(id = card.id)
             knowledgeStore.save(replacement)
             ttsManager.stop()
             _state.update { it.copy(selectedId = null) }
@@ -212,22 +210,20 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     message = text(R.string.diary_deleted_fmt, localizedDate(card.date)),
                     undoLabel = text(R.string.common_undo),
                     snapshot = card,
-                    replacementId = replacement.id,
                 ),
             )
         }
     }
 
     /**
-     * 撤销删除：先物理移除当场的「无事」顶替，再把整条快照（含人改痕迹）原样装回。
-     * save 按 id 覆盖、同日可并存——顺序反了，窗口内同日会出现两条 ACTIVE。
+     * 撤销删除：快照原样装回（含人改痕迹）。顶替沿用原 id，同 id 覆写即同时完成
+     * 「撤掉顶替」，窗口内同日永远只有一行。
      */
     fun undo() {
         val undo = _state.value.pendingUndo as? DiaryUndo.Deleted ?: return
         undoTimer?.cancel()
         _state.update { it.copy(pendingUndo = null) }
         viewModelScope.launch {
-            knowledgeStore.remove(undo.replacementId)
             knowledgeStore.save(undo.snapshot.copy(status = CardStatus.ACTIVE))
             refresh()
         }

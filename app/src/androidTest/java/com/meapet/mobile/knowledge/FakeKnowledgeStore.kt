@@ -33,10 +33,6 @@ internal class FakeKnowledgeStore : KnowledgeStore {
         byId[id]?.let { byId[id] = it.copy(status = CardStatus.DISCARDED) }
     }
 
-    override suspend fun remove(id: String) {
-        byId.remove(id)
-    }
-
     override suspend fun touchEventHit(eventId: String, nowMs: Long) {
         for ((k, card) in byId) {
             if (card.events.any { it.id == eventId }) {

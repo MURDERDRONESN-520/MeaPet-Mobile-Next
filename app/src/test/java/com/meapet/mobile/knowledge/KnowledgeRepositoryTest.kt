@@ -78,26 +78,6 @@ class KnowledgeRepositoryTest {
         assertEquals(3, repo.all().size, "discard 是打标不是删除——历史不该被销毁")
     }
 
-    /** 物理删除与软删的分界：行从清单与盘上同时消失，all() 不留 DISCARDED 痕。 */
-    @Test
-    fun removeIsPhysicalDelete() = runTest {
-        val dir = tmp.newFolder()
-        val repo = KnowledgeRepository(dir)
-        repo.save(card("live"))
-        repo.save(card("other"))
-        repo.remove("live")
-        assertEquals(listOf("other"), repo.retrievable().map { it.id })
-        assertEquals(1, repo.all().size, "物理删不留 DISCARDED 痕——all() 也不再见")
-        assertNull(repo.findById("live"))
-
-        // 重开同一目录：persistLocked 已落盘，行真没了
-        assertEquals(1, KnowledgeRepository(dir).all().size)
-
-        // 找不到的 id 静默跳过
-        repo.remove("不存在")
-        assertEquals(1, repo.all().size)
-    }
-
     /** ISO 定长日期的字典序＝时间序，闭区间两端都要含进来。 */
     @Test
     fun dateRangeIsInclusiveOnBothEnds() = runTest {
