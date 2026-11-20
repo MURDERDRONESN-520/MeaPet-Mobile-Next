@@ -118,7 +118,8 @@ class KnowledgeToneMigrationTest {
             KnowledgeDatabase::class.java,
             KnowledgeDatabase.NAME,
         )
-            .addMigrations(KnowledgeDatabase.MIGRATION_2_3)
+            // 版本已到 4：链必须补上 3→4（埋点列那步），否则 v3 落地后无路可走
+            .addMigrations(KnowledgeDatabase.MIGRATION_2_3, KnowledgeDatabase.MIGRATION_3_4)
             .build()
         val dao = db.knowledgeDao()
 
@@ -158,9 +159,9 @@ class KnowledgeToneMigrationTest {
         db.close()
     }
 
-    /** 全新安装（空盘）直接建 v3：tone 列在，实体形状自洽。 */
+    /** 全新安装（空盘）直接建最新版：tone 列在，实体形状自洽。 */
     @Test
-    fun freshInstallCreatesV3Schema() = runTest {
+    fun freshInstallCreatesLatestSchema() = runTest {
         val db = Room.databaseBuilder(
             RuntimeEnvironment.getApplication(),
             KnowledgeDatabase::class.java,

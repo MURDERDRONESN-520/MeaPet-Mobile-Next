@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -137,7 +138,40 @@ class TtsManager(
         } else {
             trimmed
         }
+        startSpeakJob(listOf(clipped), tag)
+    }
 
+    /**
+     * 长文朗读（日记详情页朗读按钮/自动朗读用）。显式入口同 [speakPreview] 口径：
+     * 不查来源开关（这个入口本身就是用户主动操作），仍尊重会话静音与模型就绪。
+     * 与 speakPreview 的差别只在长度：按句切段（[splitIntoSpeakChunks]，每段 ≤ [MAX_SYNTH_CHARS]）
+     * 在同一任务里顺序合成播放，整篇念完不截断；段间复查会话静音（听到一半静音，余下不念）。
+     * 打断/stop 语义不变：抢占（新 speak/stop）取消任务即断链。
+     */
+    fun speakLongText(text: String) {
+        Log.d(TAG, "speakLongText 进入，content='${text.trim().take(30)}'")
+        if (_sessionMuted.value) {
+            Log.d(TAG, "speakLongText: 本次会话已静音，跳过朗读")
+            return
+        }
+        if (modelManager.state.value != TtsModelState.Ready) {
+            Log.d(TAG, "speakLongText: 模型未就绪（state=${modelManager.state.value}），跳过朗读")
+            return
+        }
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) {
+            Log.d(TAG, "speakLongText: 文本空白，跳过")
+            return
+        }
+        startSpeakJob(splitIntoSpeakChunks(trimmed, MAX_SYNTH_CHARS), "speakLongText")
+    }
+
+    /**
+     * speak 与 speakLongText 的共用出口：抢占旧发言权后逐段「合成 → 流式播出」，段间复查序号。
+     * 多段（链播）在每段播出后等排空再合下一段——[TtsAudioPlayer.startStreaming] 会先掐掉
+     * 在播的段，不等就把句尾截断；单段保持既有形状（收尾由 player 完成回调自然接管）。
+     */
+    private fun startSpeakJob(chunks: List<String>, tag: String) {
         // lengthScale 越大读得越慢；sherpa 用 speed = 1 / lengthScale
         val lengthScale = settingsManager.getTtsLengthScale().toFloat()
             .coerceIn(LENGTH_SCALE_MIN, LENGTH_SCALE_MAX)
@@ -155,80 +189,93 @@ class TtsManager(
         // ONNX 推理走 native 计算，都不应挤占 Dispatchers.Default（它还承载其他协程）。
         currentJob = scope.launch(Dispatchers.IO) {
             try {
-                val normalized = normalizer.normalize(clipped)
-                if (normalized.isBlank()) {
-                    Log.w(TAG, "$tag: 归一化后为空，静默跳过")
-                    if (mySeq == speakSeq.get()) _isPlaying.value = false
-                    return@launch
-                }
-                Log.d(TAG, "$tag: 开始流式合成 '${normalized.take(20)}' (${normalized.length} 字, speed=$speed)")
-
-                // 串行化在途合成；拿到锁后复查序号与模型状态：
-                // 序号过期 → 不再浪费一次推理；模型已非 Ready → 目录可能正被替换/删除
-                // （SettingsViewModel 会先 markMutating 再 releaseEngine），此时重建 OfflineTts
-                // 会加载到半套/已删文件，直接放弃。
-                val speakStartedAt = System.nanoTime()
-                var streamGen = -1
-                var chunkCount = 0
-                var firstChunkMs = -1L
-                synthMutex.withLock {
-                    if (mySeq != speakSeq.get()) {
-                        Log.d(TAG, "$tag: 合成前已被更新的 speak/stop 取代（seq=$mySeq），放弃")
-                        if (mySeq == speakSeq.get()) _isPlaying.value = false
-                        return@withLock
+                for ((index, chunk) in chunks.withIndex()) {
+                    // 段间复查：被更新的 speak/stop 取代 → 立刻收链（不再浪费推理）
+                    if (mySeq != speakSeq.get()) return@launch
+                    val chunkTag = if (chunks.size == 1) tag else "$tag#${index + 1}/${chunks.size}"
+                    val normalized = normalizer.normalize(chunk)
+                    if (normalized.isBlank()) {
+                        Log.w(TAG, "$chunkTag: 归一化后为空，跳过该段")
+                        continue
                     }
-                    if (modelManager.state.value != TtsModelState.Ready) {
-                        Log.d(TAG, "$tag: 模型已非就绪（state=${modelManager.state.value}），放弃")
-                        return@withLock
-                    }
-                    val completed = engine.synthesizeStreaming(normalized, speed) { audio ->
-                        when {
-                            // 合成期间可能有更新的 speak/stop（cancel 对 native 推理无效）：
-                            // 返回 false 让引擎中止剩余句子
-                            mySeq != speakSeq.get() -> false
-                            audio.samples.isEmpty() -> true
-                            else -> {
-                                if (streamGen < 0) {
-                                    // 首块到达才算"开始播放"（合成 / 排队阶段喇叭保持熄灭）
-                                    streamGen = player.startStreaming(audio.sampleRate)
-                                    firstChunkMs = (System.nanoTime() - speakStartedAt) / 1_000_000
-                                    _isPlaying.value = true
-                                    onPlaybackStart?.invoke()   // 互斥：停掉未完的触摸语音
-                                    Log.d(
-                                        TAG,
-                                        "$tag: 首块到达（${audio.samples.size} 样本 ${audio.sampleRate}Hz，" +
-                                            "${firstChunkMs}ms），开始播放",
-                                    )
-                                }
-                                chunkCount++
-                                player.writeStreaming(streamGen, floatToPcm16(audio.samples))
-                            }
-                        }
-                    }
-                    if (completed && mySeq == speakSeq.get()) {
-                        if (streamGen >= 0) {
-                            player.finishStreaming(streamGen)
-                            Log.d(
-                                TAG,
-                                "$tag: 流式合成完成（首块 ${firstChunkMs}ms，分块=$chunkCount），等待播完",
-                            )
-                        } else {
-                            Log.w(TAG, "$tag: 合成为空（0 分块），静默跳过（无声！）")
-                            _isPlaying.value = false
-                        }
-                    } else {
-                        Log.d(TAG, "$tag: 流式中止（completed=$completed 分块=$chunkCount）")
+                    Log.d(TAG, "$chunkTag: 开始流式合成 '${normalized.take(20)}' (${normalized.length} 字, speed=$speed)")
+                    synthesizeAndStream(normalized, speed, mySeq, chunkTag)
+                    if (chunks.size > 1 && mySeq == speakSeq.get()) {
+                        // 等本段播完（player 排空）再续下一段；被抢占时序号失效即出循环
+                        while (player.isPlaying && mySeq == speakSeq.get()) delay(50)
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 Log.d(TAG, "$tag: 合成被取消（上一段被打断）")
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "合成失败: $clipped", e)
+                Log.e(TAG, "合成失败: ${chunks.firstOrNull()}", e)
                 if (mySeq == speakSeq.get()) {
                     player.stop()
                     _isPlaying.value = false
                 }
+            }
+        }
+    }
+
+    /**
+     * 单段「合成 + 流式播出」核心（[startSpeakJob] 的段内件）。
+     * 串行化在途合成；拿到锁后复查序号与模型状态：序号过期 → 不再浪费一次推理；
+     * 模型已非 Ready → 目录可能正被替换/删除（SettingsViewModel 会先 markMutating 再
+     * releaseEngine），此时重建 OfflineTts 会加载到半套/已删文件，直接放弃。
+     * 返回只代表本段合成与入队完成，**不等待播完**（链播的段间等待在 [startSpeakJob]）。
+     */
+    private suspend fun synthesizeAndStream(normalized: String, speed: Float, mySeq: Int, tag: String) {
+        val speakStartedAt = System.nanoTime()
+        var streamGen = -1
+        var chunkCount = 0
+        var firstChunkMs = -1L
+        synthMutex.withLock {
+            if (mySeq != speakSeq.get()) {
+                Log.d(TAG, "$tag: 合成前已被更新的 speak/stop 取代（seq=$mySeq），放弃")
+                return
+            }
+            if (modelManager.state.value != TtsModelState.Ready) {
+                Log.d(TAG, "$tag: 模型已非就绪（state=${modelManager.state.value}），放弃")
+                return
+            }
+            val completed = engine.synthesizeStreaming(normalized, speed) { audio ->
+                when {
+                    // 合成期间可能有更新的 speak/stop（cancel 对 native 推理无效）：
+                    // 返回 false 让引擎中止剩余句子
+                    mySeq != speakSeq.get() -> false
+                    audio.samples.isEmpty() -> true
+                    else -> {
+                        if (streamGen < 0) {
+                            // 首块到达才算"开始播放"（合成 / 排队阶段喇叭保持熄灭）
+                            streamGen = player.startStreaming(audio.sampleRate)
+                            firstChunkMs = (System.nanoTime() - speakStartedAt) / 1_000_000
+                            _isPlaying.value = true
+                            onPlaybackStart?.invoke()   // 互斥：停掉未完的触摸语音
+                            Log.d(
+                                TAG,
+                                "$tag: 首块到达（${audio.samples.size} 样本 ${audio.sampleRate}Hz，" +
+                                    "${firstChunkMs}ms），开始播放",
+                            )
+                        }
+                        chunkCount++
+                        player.writeStreaming(streamGen, floatToPcm16(audio.samples))
+                    }
+                }
+            }
+            if (completed && mySeq == speakSeq.get()) {
+                if (streamGen >= 0) {
+                    player.finishStreaming(streamGen)
+                    Log.d(
+                        TAG,
+                        "$tag: 流式合成完成（首块 ${firstChunkMs}ms，分块=$chunkCount），等待播完",
+                    )
+                } else {
+                    Log.w(TAG, "$tag: 合成为空（0 分块），静默跳过（无声！）")
+                    _isPlaying.value = false
+                }
+            } else {
+                Log.d(TAG, "$tag: 流式中止（completed=$completed 分块=$chunkCount）")
             }
         }
     }
@@ -268,4 +315,83 @@ class TtsManager(
         Source.MAIN -> settingsManager.isTtsMainEnabled()
         Source.OVERLAY -> settingsManager.isTtsOverlayEnabled()
     }
+}
+
+// ── 长文切段（纯函数，抽顶层便于 JVM 钉，同 floatToPcm16 先例）──────────
+
+/** 强句末标点：念起来该停顿的位置，段尾落点优先选它们（换行也算句界）。 */
+private const val SENTENCE_BREAKS = "。！？；!?;\n\r…"
+
+/** 弱停顿：单句超长（一路没有强标点）时的降级切点。 */
+private const val SOFT_BREAKS = "，、：,:"
+
+/**
+ * 长文按句打包切段（[TtsManager.speakLongText] 用）：
+ * 1. 整篇 ≤ [maxChars] 原样一段返回；
+ * 2. 否则按强句末标点切句（**标点留在句尾**——合成停顿落在标点处才自然），贪心打包：
+ *    装得下就并作同段（段数少，段间合成空隙少），装不下先发走——每段必 ≤ [maxChars]；
+ * 3. 单句超长（一路没有强标点）先按弱停顿降级切，再不行按 [maxChars] 硬切（避开代理对）。
+ */
+internal fun splitIntoSpeakChunks(text: String, maxChars: Int): List<String> {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return emptyList()
+    if (trimmed.length <= maxChars) return listOf(trimmed)
+
+    val pending = StringBuilder()
+    val pieces = mutableListOf<String>()
+    for (ch in trimmed) {
+        pending.append(ch)
+        if (ch in SENTENCE_BREAKS) {
+            pieces.add(pending.toString())
+            pending.clear()
+        }
+    }
+    if (pending.isNotEmpty()) pieces.add(pending.toString())
+
+    val packed = StringBuilder()
+    val result = mutableListOf<String>()
+    for (sentence in pieces) {
+        for (piece in if (sentence.length <= maxChars) listOf(sentence) else splitLongSentence(sentence, maxChars)) {
+            val clean = piece.trim()
+            if (clean.isEmpty()) continue
+            if (packed.isNotEmpty() && packed.length + clean.length > maxChars) {
+                result.add(packed.toString())
+                packed.clear()
+            }
+            packed.append(clean)
+        }
+    }
+    if (packed.isNotEmpty()) result.add(packed.toString())
+    return result
+}
+
+/** 单句超长的兜底切分：先按弱停顿切，切完仍超长的按 [maxChars] 硬切。 */
+private fun splitLongSentence(sentence: String, maxChars: Int): List<String> {
+    val pending = StringBuilder()
+    val pieces = mutableListOf<String>()
+    for (ch in sentence) {
+        pending.append(ch)
+        if (ch in SOFT_BREAKS) {
+            pieces.add(pending.toString())
+            pending.clear()
+        }
+    }
+    if (pending.isNotEmpty()) pieces.add(pending.toString())
+
+    val result = mutableListOf<String>()
+    for (piece in pieces) {
+        if (piece.length <= maxChars) {
+            result.add(piece)
+            continue
+        }
+        var rest = piece
+        while (rest.length > maxChars) {
+            var cut = maxChars
+            if (Character.isLowSurrogate(rest[cut])) cut -= 1
+            result.add(rest.substring(0, cut))
+            rest = rest.substring(cut)
+        }
+        if (rest.isNotEmpty()) result.add(rest)
+    }
+    return result
 }

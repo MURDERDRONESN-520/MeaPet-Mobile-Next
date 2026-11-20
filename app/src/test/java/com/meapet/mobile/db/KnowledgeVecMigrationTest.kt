@@ -25,7 +25,8 @@ import org.robolectric.annotation.Config
  * knowledge_vec 迁移与 CRUD 的 JVM 钉（dlc-path 第一刀）：
  * 1→2 迁移用**手工按 v1 形状建的库**走真迁移路径（不是空库直接建 v3），
  * 旧行完好 + 新表在 + 旁挂向量四件事（upsert/读/删/replace 语义）全走一遍。
- * 迁移链 1→2→3 串行过（tone 列那步在 [KnowledgeToneMigrationTest] 单独钉）。
+ * 迁移链 1→2→3→4 串行过（tone 列那步在 [KnowledgeToneMigrationTest] 单独钉，
+ * 人改埋点两列在 [KnowledgeEditMarksMigrationTest] 单独钉）。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -130,7 +131,11 @@ class KnowledgeVecMigrationTest {
             KnowledgeDatabase::class.java,
             KnowledgeDatabase.NAME,
         )
-            .addMigrations(KnowledgeDatabase.MIGRATION_1_2, KnowledgeDatabase.MIGRATION_2_3)
+            .addMigrations(
+                KnowledgeDatabase.MIGRATION_1_2,
+                KnowledgeDatabase.MIGRATION_2_3,
+                KnowledgeDatabase.MIGRATION_3_4,
+            )
             .build()
         val dao = db.knowledgeDao()
 

@@ -157,6 +157,8 @@
     <string name="settings_tts_need_model">Download the voice model first</string>
     <string name="settings_tts_overlay">Floating-window voice</string>
     <string name="settings_tts_overlay_desc_ready">Floating-window replies are read aloud</string>
+    <string name="settings_tts_diary_auto_read">Auto-read diary</string>
+    <string name="settings_tts_diary_auto_read_desc">Read a diary entry aloud when opened</string>
     <string name="settings_tts_speed_fmt">Speed: %1$.2fx</string>
     <string name="settings_tts_model_ready">Voice model ready</string>
     <string name="settings_tts_model_ready_desc">Model is downloaded; voice is available</string>

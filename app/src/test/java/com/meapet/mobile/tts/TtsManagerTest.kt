@@ -80,6 +80,7 @@ class TtsManagerTest {
         private val afterAllChunks: (() -> Unit)? = null,
     ) : TtsEngine {
         val speeds = mutableListOf<Float>()
+        val texts = mutableListOf<String>()
         val releaseCalls = AtomicBoolean(false)
         var finished = false
         var aborted = false
@@ -91,6 +92,7 @@ class TtsManagerTest {
             onChunk: (GeneratedAudio) -> Boolean,
         ): Boolean {
             called = true
+            texts += text
             speeds += speed
             chunks.forEachIndexed { index, chunk ->
                 beforeEachChunk?.invoke(index)
@@ -313,6 +315,58 @@ class TtsManagerTest {
     }
 
     @Test
+    fun `长文朗读跳过主开关整篇分段链播不截断`() = runBlocking<Unit> {
+        whenever(settings.isTtsMainEnabled()).thenReturn(false)
+        whenever(settings.getTtsLengthScale()).thenReturn(1.0)
+        readyModel()
+        whenever(player.startStreaming(any())).thenReturn(1)
+        whenever(player.writeStreaming(any(), any())).thenReturn(true)
+        val engine = FakeStreamingEngine()
+
+        // 320 字 > 200 上限 → 2 段；主开关关着也照读（显式入口不查来源开关）
+        manager(engine).speakLongText("第一段。".repeat(80))
+
+        verify(player, timeout(3000).times(2)).finishStreaming(1)
+        assertEquals(listOf("第一段。".repeat(50), "第一段。".repeat(30)), engine.texts)
+        assertTrue("两段都应跑到自然结束", engine.finished)
+    }
+
+    @Test
+    fun `链播等本段播完才合下一段且stop断链`() = runBlocking<Unit> {
+        whenever(settings.getTtsLengthScale()).thenReturn(1.0)
+        readyModel()
+        whenever(player.startStreaming(any())).thenReturn(1)
+        whenever(player.writeStreaming(any(), any())).thenReturn(true)
+        // 模拟第一段一直在播（真实排空由 AudioTrack 播放头驱动，桩成 true 即链播停在第 2 段前）
+        whenever(player.isPlaying).thenReturn(true)
+        val engine = FakeStreamingEngine()
+        val mgr = manager(engine)
+
+        mgr.speakLongText("甲。".repeat(60) + "乙。".repeat(60))   // 240 字 → 2 段
+        verify(player, timeout(3000)).finishStreaming(1)
+        delay(300)
+        assertEquals("第一段播完前不合成第二段", 1, engine.texts.size)
+
+        mgr.stop()
+        delay(300)
+        assertEquals("stop 断链：第二段不再合成", 1, engine.texts.size)
+    }
+
+    @Test
+    fun `长文会话静音不合成`() = runBlocking<Unit> {
+        whenever(settings.getTtsLengthScale()).thenReturn(1.0)
+        readyModel()
+        val engine = FakeStreamingEngine()
+        val mgr = manager(engine)
+        mgr.toggleSessionMute()
+
+        mgr.speakLongText("你好。世界。")
+        delay(300)
+        assertFalse(engine.called)
+        verify(player, never()).startStreaming(any())
+    }
+
+    @Test
     fun `releaseEngine 等完在途合成才释放引擎`() = runBlocking<Unit> {
         whenever(settings.isTtsMainEnabled()).thenReturn(true)
         whenever(settings.getTtsLengthScale()).thenReturn(1.0)
@@ -339,5 +393,56 @@ class TtsManagerTest {
         allowSynthFinish.countDown()
         withTimeout(3000) { released.await() }
         assertTrue("合成结束后应释放引擎", engine.releaseCalls.get())
+    }
+}
+
+// ── 切段纯函数钉（无 Android 依赖，直接调顶层函数）──────────
+
+class SplitIntoSpeakChunksTest {
+
+    @Test
+    fun `短文原样一段返回`() {
+        assertEquals(listOf("你好。"), splitIntoSpeakChunks("你好。", 200))
+        assertTrue("空白文本切段为空", splitIntoSpeakChunks("   ", 200).isEmpty())
+    }
+
+    @Test
+    fun `多句打包每段不超上限且内容不丢`() {
+        val text = "第一句。".repeat(60)   // 240 字 → 必然多段
+        val chunks = splitIntoSpeakChunks(text, 200)
+        assertTrue("应切出多段：${chunks.size}", chunks.size > 1)
+        assertTrue("每段 ≤ 上限", chunks.all { it.length <= 200 })
+        assertEquals("切段不丢字", text, chunks.joinToString(""))
+    }
+
+    @Test
+    fun `句末标点留在段尾不拆句`() {
+        // 4 字上限逼出段界：两句合一段、后两句合一段，标点都贴在段尾
+        assertEquals(listOf("甲。乙！", "丙？丁；"), splitIntoSpeakChunks("甲。乙！丙？丁；", 4))
+    }
+
+    @Test
+    fun `无标点超长文本按上限硬切`() {
+        val chunks = splitIntoSpeakChunks("啊".repeat(450), 200)
+        assertEquals(listOf(200, 200, 50), chunks.map { it.length })
+    }
+
+    @Test
+    fun `超长单句按弱停顿降级切分`() {
+        val text = "嗯，".repeat(150)   // 300 字一路没有强标点
+        val chunks = splitIntoSpeakChunks(text, 200)
+        assertEquals(listOf(200, 100), chunks.map { it.length })
+        assertEquals(text, chunks.joinToString(""))
+    }
+
+    @Test
+    fun `硬切不劈开代理对`() {
+        // 😀 占 2 char，第 200 位正落在成对字符中间时回退一位（199 + 52）
+        val text = "平".repeat(199) + "😀" + "平".repeat(50)
+        val chunks = splitIntoSpeakChunks(text, 200)
+        assertEquals(listOf(199, 52), chunks.map { it.length })
+        assertFalse("段尾不落半个代理对", Character.isHighSurrogate(chunks[0].last()))
+        assertFalse("段首不落半个代理对", Character.isLowSurrogate(chunks[1].first()))
+        assertEquals(text, chunks.joinToString(""))
     }
 }

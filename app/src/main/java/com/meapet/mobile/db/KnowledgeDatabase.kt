@@ -50,6 +50,12 @@ data class KnowledgeCardRow(
     /** 天基调（预留面，人裁 2026-11-20）：存枚举名，UNKNOWN＝未标注（迁移旧行的落点）。 */
     @ColumnInfo(defaultValue = "UNKNOWN")
     val tone: String = DayTone.UNKNOWN.name,
+    /** 人改痕迹埋点（展示/编辑外壳刀，2026-11-20）：0＝正文没被人改过。 */
+    @ColumnInfo(defaultValue = "0")
+    val editedAt: Long = 0L,
+    /** 正文的人类改前基准（首次人改时记下，此后不动）；空＝没改过。 */
+    @ColumnInfo(defaultValue = "")
+    val originalContent: String = "",
 ) {
     fun toCard(): KnowledgeCard = KnowledgeCard(
         id = id,
@@ -64,6 +70,8 @@ data class KnowledgeCardRow(
         private = isPrivate,
         updatedAt = updatedAt,
         tone = runCatching { DayTone.valueOf(tone) }.getOrDefault(DayTone.UNKNOWN),
+        editedAt = editedAt,
+        originalContent = originalContent,
     )
 
     companion object {
@@ -80,6 +88,8 @@ data class KnowledgeCardRow(
             isPrivate = card.private,
             updatedAt = card.updatedAt,
             tone = card.tone.name,
+            editedAt = card.editedAt,
+            originalContent = card.originalContent,
         )
     }
 }
@@ -183,7 +193,7 @@ interface KnowledgeDao {
 
 @Database(
     entities = [KnowledgeCardRow::class, KnowledgeMetaRow::class, KnowledgeVecRow::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class KnowledgeDatabase : RoomDatabase() {
@@ -220,6 +230,19 @@ abstract class KnowledgeDatabase : RoomDatabase() {
                     "ALTER TABLE `knowledge_cards` ADD COLUMN `tone` TEXT NOT NULL " +
                         "DEFAULT '${DayTone.UNKNOWN.name}'",
                 )
+            }
+        }
+
+        /**
+         * 3→4：天记录加人改痕迹埋点两列（展示/编辑外壳刀，人裁 2026-11-20）。纯加列：
+         * editedAt 默认 0＝没被人改过、originalContent 默认空＝无基准，旧行语义不动
+         * （老记录由首次人改经 applyHumanEdit 补基准）。`@ColumnInfo(defaultValue)`
+         * 与 ALTER 的 DEFAULT 成对，口径同 [MIGRATION_2_3]。
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `knowledge_cards` ADD COLUMN `editedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `knowledge_cards` ADD COLUMN `originalContent` TEXT NOT NULL DEFAULT ''")
             }
         }
     }

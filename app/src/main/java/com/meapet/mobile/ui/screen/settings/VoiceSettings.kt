@@ -85,6 +85,15 @@ internal fun TtsSection(
                     enabled = modelReady
                 )
             }
+            // 日记详情自动朗读：开了之后每次打开一篇日记就整篇读出来（长文分段链播）
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_tts_diary_auto_read),
+                description = stringResource(R.string.settings_tts_diary_auto_read_desc),
+                checked = state.ttsDiaryAutoRead && modelReady,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateTtsDiaryAutoRead(it) },
+                enabled = modelReady
+            )
         }
     }
 

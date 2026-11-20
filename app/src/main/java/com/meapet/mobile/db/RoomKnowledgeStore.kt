@@ -74,7 +74,11 @@ class RoomKnowledgeStore(
 
     private fun openDatabase(): KnowledgeDatabase =
         db ?: Room.databaseBuilder(context, KnowledgeDatabase::class.java, KnowledgeDatabase.NAME)
-            .addMigrations(KnowledgeDatabase.MIGRATION_1_2, KnowledgeDatabase.MIGRATION_2_3)
+            .addMigrations(
+                KnowledgeDatabase.MIGRATION_1_2,
+                KnowledgeDatabase.MIGRATION_2_3,
+                KnowledgeDatabase.MIGRATION_3_4,
+            )
             .apply { factoryProvider()?.let { openHelperFactory(it) } }
             .build()
             .also { db = it }

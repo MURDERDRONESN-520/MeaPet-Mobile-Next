@@ -79,6 +79,22 @@ data class KnowledgeCard(
      * 现在无人消费，检索面不投影它；预留要赶在数据积累前，晚一天就多一天补不回来的数据。
      */
     val tone: DayTone = DayTone.UNKNOWN,
+
+    /**
+     * 正文的人改痕迹埋点（预留面，随展示/编辑外壳刀埋，人裁 2026-11-20）：正文最后被
+     * 人改动的时刻（epoch 毫秒），**0 = 正文没被人改过**。生成/预制的落库路径不写它；
+     * 人改经 [applyHumanEdit] 才置值——摘要/事件/基调等其余字段的人改不埋这里，
+     * 这里答的问题始终是「正文还是不是生成时的那篇」。
+     */
+    val editedAt: Long = 0L,
+
+    /**
+     * 正文的人类改前基准：第一次人改时记下的改前全文，此后不再动。改幅（本字段与
+     * [content] 的差异）随时可算，不需要存差值。与 [editedAt] 配对：没改过（editedAt=0）
+     * 时保持空；老记录（埋点之前落的）首次人改时以当时的内容补作基准——从那一刻起
+     * 改幅仍然完整。生成路径不写它。
+     */
+    val originalContent: String = "",
 ) {
     /**
      * 天记录 → 事件单元（检索面投影）。**投影不落盘**：[EventUnit] 只活在检索链路里。
@@ -170,3 +186,21 @@ internal fun knowledgeContentHash(content: String): String =
     java.security.MessageDigest.getInstance("SHA-256")
         .digest(content.trim().replace(Regex("\\s+"), " ").toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
+
+/**
+ * 人改正文的唯一写入口（编辑外壳的保存动作走它）：应用正文变更并埋人改痕迹。
+ *
+ * 埋点判据是**正文变没变**：没变原样返回（改摘要/事件/基调不算改正文，不动埋点）；
+ * 变了则 `editedAt=now`，首次人改（基准还空着）把改前全文记进 `originalContent`，
+ * 老记录由此从首次编辑起补齐改幅基准。[contentHash] 是生成版的判重指纹，**永不在
+ * 人改路径更新**——同一批素材重复生成仍要撞在同一个指纹上。`updatedAt` 由调用方
+ * 随 save 一起 copy，这里不代劳（本函数只答「正文与埋点」这一件事）。
+ */
+fun applyHumanEdit(card: KnowledgeCard, newContent: String, now: Long): KnowledgeCard {
+    if (newContent == card.content) return card
+    return card.copy(
+        content = newContent,
+        editedAt = now,
+        originalContent = card.originalContent.ifEmpty { card.content },
+    )
+}

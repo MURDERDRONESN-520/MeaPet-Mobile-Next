@@ -86,6 +86,8 @@ data class SettingsUiState(
     val ttsMainEnabled: Boolean = SettingsKeys.Defaults.TTS_MAIN_ENABLED,
     val ttsOverlayEnabled: Boolean = SettingsKeys.Defaults.TTS_OVERLAY_ENABLED,
     val ttsLengthScale: Double = SettingsKeys.Defaults.TTS_LENGTH_SCALE,
+    /** 打开日记详情自动朗读（默认关）。 */
+    val ttsDiaryAutoRead: Boolean = SettingsKeys.Defaults.TTS_DIARY_AUTO_READ,
     /** 模型下载状态（来自 TtsModelManager.state）。 */
     val ttsModelState: TtsModelState = TtsModelState.NotDownloaded,
     /** 模型下载地址是否已配置（BuildConfig 注入）；未配置时下载入口提示。 */
@@ -357,6 +359,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
             ttsOverlayEnabled = settingsManager.isTtsOverlayEnabled(),
             ttsLengthScale = settingsManager.getTtsLengthScale(),
+            ttsDiaryAutoRead = settingsManager.isTtsDiaryAutoRead(),
             ttsModelState = ttsModelManager.state.value,
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
@@ -444,6 +447,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.ttsMainEnabledFlow) { s, e -> s.copy(ttsMainEnabled = e) }
         subscribe(settingsManager.ttsOverlayEnabledFlow) { s, e -> s.copy(ttsOverlayEnabled = e) }
         subscribe(settingsManager.ttsLengthScaleFlow) { s, v -> s.copy(ttsLengthScale = v) }
+        subscribe(settingsManager.ttsDiaryAutoReadFlow) { s, v -> s.copy(ttsDiaryAutoRead = v) }
         subscribe(ttsModelManager.state) { s, st -> s.copy(ttsModelState = st) }
 
         // 界面外观
@@ -741,6 +745,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 切换默认语音（当前仅中文，保留接口以便后续扩展）。 */
     fun updateTtsLengthScale(scale: Double) {
         viewModelScope.launch { settingsManager.setTtsLengthScale(scale) }
+    }
+
+    /** 切换日记详情自动朗读。 */
+    fun updateTtsDiaryAutoRead(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setTtsDiaryAutoRead(enabled) }
     }
 
     /** 设置页试听：直接把给定文本交给 TTS（跳过来源开关，仅要求模型就绪）。 */

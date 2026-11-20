@@ -104,6 +104,7 @@ class SettingsManager(
     private val KEY_TTS_MAIN_ENABLED = booleanPreferencesKey(SettingsKeys.TTS_MAIN_ENABLED)
     private val KEY_TTS_OVERLAY_ENABLED = booleanPreferencesKey(SettingsKeys.TTS_OVERLAY_ENABLED)
     private val KEY_TTS_LENGTH_SCALE = doublePreferencesKey(SettingsKeys.TTS_LENGTH_SCALE)
+    private val KEY_TTS_DIARY_AUTO_READ = booleanPreferencesKey(SettingsKeys.TTS_DIARY_AUTO_READ)
     private val KEY_CHAT_BUBBLE_ALPHA = doublePreferencesKey(SettingsKeys.CHAT_BUBBLE_ALPHA)
     private val KEY_SLASH_PREVIEW_ALPHA = doublePreferencesKey(SettingsKeys.SLASH_PREVIEW_ALPHA)
     private val KEY_ENABLE_AUTO_UPDATE_CHECK = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_UPDATE_CHECK)
@@ -269,6 +270,11 @@ class SettingsManager(
     /** 语速流（length_scale，1.0 原速）。 */
     val ttsLengthScaleFlow: Flow<Double> = dataStore.data.map { prefs ->
         prefs[KEY_TTS_LENGTH_SCALE] ?: SettingsKeys.Defaults.TTS_LENGTH_SCALE
+    }
+
+    /** 日记详情自动朗读开关流。 */
+    val ttsDiaryAutoReadFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_TTS_DIARY_AUTO_READ] ?: SettingsKeys.Defaults.TTS_DIARY_AUTO_READ
     }
 
     /** 助手头像流（文本档是那 1 个字素或空串；图片档是 `image:<路径>`）。 */
@@ -606,6 +612,10 @@ class SettingsManager(
 
     /** 语速（length_scale，1.0 原速）。 */
     fun getTtsLengthScale(): Double = currentPrefs()[KEY_TTS_LENGTH_SCALE] ?: SettingsKeys.Defaults.TTS_LENGTH_SCALE
+
+    /** 日记详情自动朗读（默认关）。 */
+    fun isTtsDiaryAutoRead(): Boolean =
+        currentPrefs()[KEY_TTS_DIARY_AUTO_READ] ?: SettingsKeys.Defaults.TTS_DIARY_AUTO_READ
 
     /** 主页聊天气泡透明度（0.2~1.0，1.0 不透明）。 */
     fun getChatBubbleAlpha(): Double = currentPrefs()[KEY_CHAT_BUBBLE_ALPHA] ?: SettingsKeys.Defaults.CHAT_BUBBLE_ALPHA
@@ -1011,6 +1021,10 @@ class SettingsManager(
 
     suspend fun setTtsLengthScale(scale: Double) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TTS_LENGTH_SCALE] = scale }
+    }
+
+    suspend fun setTtsDiaryAutoRead(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TTS_DIARY_AUTO_READ] = enabled }
     }
 
     /** 下限 0.6：再低就变成「隔着毛玻璃读命令」，装机已经证明 0.96 都不干净。 */
