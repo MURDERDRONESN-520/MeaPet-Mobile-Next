@@ -5,6 +5,8 @@ import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.i18n.AiLanguage
+import com.meapet.mobile.knowledge.DayTone
+import com.meapet.mobile.knowledge.EventActivity
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeEvent
 import com.meapet.mobile.knowledge.knowledgeContentHash
@@ -115,8 +117,12 @@ class DiaryGenerator(
         appendLine("4. tags 是每件事的人名、地点、活动关键词。")
         appendLine(
             "5. 只输出一个 JSON 对象：" +
-                """{"content":"日记正文","summary":"一行摘要","events":[{"text":"事件概括","time":"HH:mm","tags":["关键词"]}]}""" +
-                "。time 是事件大致发生时刻，不确定就给空字符串。不要输出 JSON 以外的任何内容。",
+                """{"content":"日记正文","summary":"一行摘要","tone":"当天基调","events":[{"text":"事件概括","time":"HH:mm","tags":["关键词"],"kind":"活动大类"}]}""" +
+                "。time 是事件大致发生时刻，不确定就给空字符串。" +
+                "tone 从这些值里选：POSITIVE（开心/顺利）、NEUTRAL（平静/平常）、LOW（低落/不顺）、MIXED（有起有伏）。" +
+                "kind 是这件事的大类，从这些值里选：PLAY（玩耍/互动/娱乐）、MEAL（吃饭/零食）、HEALTH（看病/吃药/身体不适）、" +
+                "OUTING（外出/办事/远门）、DAILY（居家日常/休息）、OTHER。" +
+                "不要输出 JSON 以外的任何内容。",
         )
     }
 
@@ -178,19 +184,33 @@ class DiaryGenerator(
                 text = text,
                 occurredAt = parseTime(e.time, material.date, zone),
                 tags = e.tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+                activity = activityOf(e.kind),
             )
         }
         // 事件列表为空不合契约：检索面会整个消失（「没事件的天不能拿散文冒充事件」，
         // 见 KnowledgeCard.toEventUnits），宁可重试/失败也不能落一条查不到的日记
         if (events.isEmpty()) return null
+        val cardTone = toneOf(tone)
         return KnowledgeCard(
             date = material.date.toString(),
             content = prose,
             summary = summary.trim(),
             events = events,
             contentHash = knowledgeContentHash(prose),
+            tone = cardTone,
         )
     }
+
+    /**
+     * 预留字段走**软契约**（区别于硬契约的散文+事件）：tone/kind 是没人消费的预留面，
+     * 模型漏给、给了空串或认不出的值都落 UNKNOWN，不烧重试——日记天的成败不绑在
+     * 未消费的预留字段上。遵从度随下次装机轮看真实输出再议（与拆题那条同轮验）。
+     */
+    private fun toneOf(raw: String): DayTone =
+        DayTone.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: DayTone.UNKNOWN
+
+    private fun activityOf(raw: String): EventActivity =
+        EventActivity.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: EventActivity.UNKNOWN
 
     /** "HH:mm"（兼容全角冒号）→ 当天该时刻的 epoch 毫秒；缺省或解析不动退 0（未知时刻）。 */
     private fun parseTime(time: String, date: java.time.LocalDate, zone: ZoneId): Long {
@@ -204,6 +224,7 @@ class DiaryGenerator(
     private data class DraftDiary(
         val content: String = "",
         val summary: String = "",
+        val tone: String = "",
         val events: List<DraftEvent> = emptyList(),
     )
 
@@ -212,6 +233,7 @@ class DiaryGenerator(
         val text: String = "",
         val time: String = "",
         val tags: List<String> = emptyList(),
+        val kind: String = "",
     )
 
     companion object {

@@ -72,6 +72,13 @@ data class KnowledgeCard(
     val private: Boolean = false,
 
     val updatedAt: Long = System.currentTimeMillis(),
+
+    /**
+     * 当天基调（affection 预留面，人裁 2026-11-20「一般是尽可能预留」）。与生成同一次
+     * 请求的结构化输出（同 tags 抽取形状——红线：不存在运行时对已存内容的再判定）。
+     * 现在无人消费，检索面不投影它；预留要赶在数据积累前，晚一天就多一天补不回来的数据。
+     */
+    val tone: DayTone = DayTone.UNKNOWN,
 ) {
     /**
      * 天记录 → 事件单元（检索面投影）。**投影不落盘**：[EventUnit] 只活在检索链路里。
@@ -104,6 +111,9 @@ data class KnowledgeEvent(
     /** 命中埋点：别名覆盖率那条加固（§6.3 第 2 条）将来要吃这两个数。 */
     val lastHitAt: Long = 0L,
     val hitCount: Int = 0,
+
+    /** 活动大类（affection 预留面，同 [KnowledgeCard.tone] 的裁定与红线）。缺标落 [EventActivity.UNKNOWN]。 */
+    val activity: EventActivity = EventActivity.UNKNOWN,
 )
 
 /**
@@ -139,6 +149,18 @@ enum class CardOrigin { DAILY_AUTO, COLLECTED, REFINED, PASTED, SEED }
  */
 @Serializable
 enum class CardStatus { DRAFT, ACTIVE, DISCARDED }
+
+/**
+ * 天记录的基调，affection 将来吃（预留面，人裁 2026-11-20）。
+ * [UNKNOWN] 是「没有标注」不是第五种情绪：旧记录迁移、模型漏给、给了不认识的值都落它，
+ * 下游统计要拿它排除，别把「不知道」当「平淡」数进去。
+ */
+@Serializable
+enum class DayTone { POSITIVE, NEUTRAL, LOW, MIXED, UNKNOWN }
+
+/** 事件的活动大类，affection 将来吃（预留面，人裁 2026-11-20）。[UNKNOWN] 同 [DayTone]：没标注≠其他。 */
+@Serializable
+enum class EventActivity { PLAY, MEAL, HEALTH, OUTING, DAILY, OTHER, UNKNOWN }
 
 /**
  * 归一化正文的判重指纹（[KnowledgeCard.contentHash] 的唯一算法）：trim + 压平空白后 SHA-256。

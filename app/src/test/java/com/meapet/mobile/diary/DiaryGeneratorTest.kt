@@ -7,6 +7,8 @@ import com.meapet.mobile.i18n.AiLanguage
 import com.meapet.mobile.knowledge.CardOrigin
 import com.meapet.mobile.knowledge.CardSource
 import com.meapet.mobile.knowledge.CardStatus
+import com.meapet.mobile.knowledge.DayTone
+import com.meapet.mobile.knowledge.EventActivity
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
@@ -78,8 +80,8 @@ class DiaryGeneratorTest {
 
     private fun validDiaryJson(): String = """
         ```json
-        {"content":"今天主人带我去看海，风很大，我很开心。","summary":"和主人看海",
-         "events":[{"text":"主人带我去看了海","time":"14:30","tags":["海边","主人"]}]}
+        {"content":"今天主人带我去看海，风很大，我很开心。","summary":"和主人看海","tone":"POSITIVE",
+         "events":[{"text":"主人带我去看了海","time":"14:30","tags":["海边","主人"],"kind":"PLAY"}]}
         ```
     """.trimIndent()
 
@@ -95,6 +97,9 @@ class DiaryGeneratorTest {
         val event = card.events.single()
         assertEquals("主人带我去看了海", event.text)
         assertEquals(listOf("海边", "主人"), event.tags)
+        // 预留面（⑭）与生成同一次请求产出：tone 落天记录、kind 落事件
+        assertEquals(DayTone.POSITIVE, card.tone)
+        assertEquals(EventActivity.PLAY, event.activity)
         // "14:30" 按 UTC 钉死换算成当天该时刻的 epoch 毫秒
         assertEquals(day.atTime(14, 30).atZone(zone).toInstant().toEpochMilli(), event.occurredAt)
         // B 裁定：落库即 ACTIVE，不进确认门；来源/通道是桌宠自写的日切自动档
@@ -147,6 +152,38 @@ class DiaryGeneratorTest {
     }
 
     @Test
+    fun missingReservationFieldsSucceedWithoutRetry() = kotlinx.coroutines.test.runTest {
+        // 软契约：tone/kind 是没人消费的预留面，模型漏给照收，落 UNKNOWN 不烧重试
+        val legacy = """
+            ```json
+            {"content":"今天主人带我去看海。","summary":"和主人看海",
+             "events":[{"text":"主人带我去看了海","time":"14:30","tags":["海边"]}]}
+            ```
+        """.trimIndent()
+        val (gen, engine) = generator({ HttpResponse(200, fakeChatResponse(legacy).encodeToByteArray(), "application/json") })
+        val card = assertIs<DiaryGeneration.Generated>(gen.generate(material())).card
+        assertEquals(DayTone.UNKNOWN, card.tone)
+        assertEquals(EventActivity.UNKNOWN, card.events.single().activity)
+        assertEquals(1, engine.requests.size)
+    }
+
+    @Test
+    fun unrecognizedReservationValuesFallBackToUnknownWithoutRetry() = kotlinx.coroutines.test.runTest {
+        // 认不出的值同样落 UNKNOWN——「不知道」不许被数成「平淡」，也不许为它重试
+        val garbage = """
+            ```json
+            {"content":"今天主人带我去看海。","summary":"和主人看海","tone":"超级开心",
+             "events":[{"text":"主人带我去看了海","kind":"玩耍","time":"","tags":[]}]}
+            ```
+        """.trimIndent()
+        val (gen, engine) = generator({ HttpResponse(200, fakeChatResponse(garbage).encodeToByteArray(), "application/json") })
+        val card = assertIs<DiaryGeneration.Generated>(gen.generate(material())).card
+        assertEquals(DayTone.UNKNOWN, card.tone)
+        assertEquals(EventActivity.UNKNOWN, card.events.single().activity)
+        assertEquals(1, engine.requests.size)
+    }
+
+    @Test
     fun unackedGateBlocksRequestAndReturnsNeedsAck() = kotlinx.coroutines.test.runTest {
         val (gen, engine) = generator(
             { HttpResponse(200, fakeChatResponse(validDiaryJson()).encodeToByteArray(), "application/json") },
@@ -179,5 +216,8 @@ class DiaryGeneratorTest {
         assertTrue(body.contains("[主人"))
         // 事件长度基准（⑨）写进提示词
         assertTrue(body.contains("150"))
+        // 预留面契约（tone/kind 的枚举字面）写进提示词
+        assertTrue(body.contains("POSITIVE"))
+        assertTrue(body.contains("OUTING"))
     }
 }

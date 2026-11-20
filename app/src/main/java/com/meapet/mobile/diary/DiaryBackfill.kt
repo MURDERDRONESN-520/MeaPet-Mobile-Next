@@ -1,6 +1,8 @@
 package com.meapet.mobile.diary
 
 import android.util.Log
+import com.meapet.mobile.knowledge.DayTone
+import com.meapet.mobile.knowledge.EventActivity
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeEvent
 import com.meapet.mobile.knowledge.KnowledgeStore
@@ -105,13 +107,16 @@ class DiaryBackfill(
      * 预制「今日无事」：不花 API，三个字面（正文/摘要/事件）都来自同一条裁定
      * （voice 03:38:56「有一条写着『无事』的记录」）。落库即 ACTIVE、来源桌宠自写，
      * 与生成日同一档——它就是一条日记，只是内容是"无事"。
+     * 基调/大类显式写不靠默认：UNKNOWN 是「没标注」（给迁移旧行用的），无事日真有值——
+     * 平静的一天、不属任何大类的一件事。
      */
     private fun idleDayRecord(day: LocalDate) = KnowledgeCard(
         date = day.toString(),
         content = IDLE_PROSE,
         summary = IDLE_SUMMARY,
-        events = listOf(KnowledgeEvent(text = IDLE_EVENT)),
+        events = listOf(KnowledgeEvent(text = IDLE_EVENT, activity = EventActivity.OTHER)),
         contentHash = knowledgeContentHash(IDLE_PROSE),
+        tone = DayTone.NEUTRAL,
     )
 
     private companion object {

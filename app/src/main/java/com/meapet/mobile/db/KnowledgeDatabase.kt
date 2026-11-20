@@ -15,6 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.meapet.mobile.knowledge.CardOrigin
 import com.meapet.mobile.knowledge.CardSource
 import com.meapet.mobile.knowledge.CardStatus
+import com.meapet.mobile.knowledge.DayTone
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.knowledge.KnowledgeSerialization
 
@@ -46,6 +47,9 @@ data class KnowledgeCardRow(
     val contentHash: String,
     @ColumnInfo(name = "private") val isPrivate: Boolean,
     val updatedAt: Long,
+    /** 天基调（预留面，人裁 2026-11-20）：存枚举名，UNKNOWN＝未标注（迁移旧行的落点）。 */
+    @ColumnInfo(defaultValue = "UNKNOWN")
+    val tone: String = DayTone.UNKNOWN.name,
 ) {
     fun toCard(): KnowledgeCard = KnowledgeCard(
         id = id,
@@ -59,6 +63,7 @@ data class KnowledgeCardRow(
         contentHash = contentHash,
         private = isPrivate,
         updatedAt = updatedAt,
+        tone = runCatching { DayTone.valueOf(tone) }.getOrDefault(DayTone.UNKNOWN),
     )
 
     companion object {
@@ -74,6 +79,7 @@ data class KnowledgeCardRow(
             contentHash = card.contentHash,
             isPrivate = card.private,
             updatedAt = card.updatedAt,
+            tone = card.tone.name,
         )
     }
 }
@@ -177,7 +183,7 @@ interface KnowledgeDao {
 
 @Database(
     entities = [KnowledgeCardRow::class, KnowledgeMetaRow::class, KnowledgeVecRow::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class KnowledgeDatabase : RoomDatabase() {
@@ -197,6 +203,22 @@ abstract class KnowledgeDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS `knowledge_vec` " +
                         "(`event_id` TEXT NOT NULL, `dim` INTEGER NOT NULL, `vec` BLOB NOT NULL, " +
                         "PRIMARY KEY(`event_id`))",
+                )
+            }
+        }
+
+        /**
+         * 2→3：天记录加 `tone` 列（affection 预留面，人裁 2026-11-20）。纯加列：
+         * NOT NULL 带默认 UNKNOWN＝「未标注」，旧行语义不动；事件侧的 `activity` 不占列，
+         * 它住在 events 的 JSON 里，随序列化默认值自然补齐，无迁移可言。
+         * `@ColumnInfo(defaultValue)` 与 ALTER 的 DEFAULT 必须成对——Room 开库校验按
+         * 声明的 default 比对实际 schema，少一边就是「迁移没正确处理」报错。
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `knowledge_cards` ADD COLUMN `tone` TEXT NOT NULL " +
+                        "DEFAULT '${DayTone.UNKNOWN.name}'",
                 )
             }
         }

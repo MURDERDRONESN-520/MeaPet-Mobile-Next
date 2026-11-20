@@ -23,8 +23,9 @@ import org.robolectric.annotation.Config
 
 /**
  * knowledge_vec 迁移与 CRUD 的 JVM 钉（dlc-path 第一刀）：
- * 1→2 迁移用**手工按 v1 形状建的库**走真迁移路径（不是空库直接建 v2），
+ * 1→2 迁移用**手工按 v1 形状建的库**走真迁移路径（不是空库直接建 v3），
  * 旧行完好 + 新表在 + 旁挂向量四件事（upsert/读/删/replace 语义）全走一遍。
+ * 迁移链 1→2→3 串行过（tone 列那步在 [KnowledgeToneMigrationTest] 单独钉）。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -119,9 +120,9 @@ class KnowledgeVecMigrationTest {
         return cards.associateBy { it.id }
     }
 
-    /** v1 库 → 迁移开库：旧行逐条完好，knowledge_vec 就位且 CRUD 四件事全通。 */
+    /** v1 库 → 逐级迁到头：旧行逐条完好，knowledge_vec 就位且 CRUD 四件事全通。 */
     @Test
-    fun migration1To2PreservesRowsAndVecTableWorks() = runTest {
+    fun migration1ToLatestPreservesRowsAndVecTableWorks() = runTest {
         val seeded = seedV1Database()
 
         val db = Room.databaseBuilder(
@@ -129,7 +130,7 @@ class KnowledgeVecMigrationTest {
             KnowledgeDatabase::class.java,
             KnowledgeDatabase.NAME,
         )
-            .addMigrations(KnowledgeDatabase.MIGRATION_1_2)
+            .addMigrations(KnowledgeDatabase.MIGRATION_1_2, KnowledgeDatabase.MIGRATION_2_3)
             .build()
         val dao = db.knowledgeDao()
 
@@ -163,9 +164,9 @@ class KnowledgeVecMigrationTest {
         db.close()
     }
 
-    /** 全新安装（空盘）直接建 v2：不需要迁移，实体形状自洽，CRUD 同样通。 */
+    /** 全新安装（空盘）直接建最新版：不需要迁移，实体形状自洽，CRUD 同样通。 */
     @Test
-    fun freshInstallCreatesV2Schema() = runTest {
+    fun freshInstallCreatesLatestSchema() = runTest {
         val db = Room.databaseBuilder(
             RuntimeEnvironment.getApplication(),
             KnowledgeDatabase::class.java,
