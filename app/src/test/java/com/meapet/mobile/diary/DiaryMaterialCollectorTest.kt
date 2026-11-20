@@ -23,8 +23,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * 素材采集的两路钉子：聊天路（活动历史 + 归档片）按日过滤与三类排除、
- * 记忆路按「当天形成」取。日窗用 UTC 钉死，跨天的消息不许串日。
+ * 素材采集的三路钉子：聊天路（活动历史 + 归档片）按日过滤与四类排除、
+ * 记忆路按「当天形成」取、出口话路（取诗）按当天窗口取。
+ * 日窗用 UTC 钉死，跨天的消息不许串日。
  */
 class DiaryMaterialCollectorTest {
 
@@ -37,27 +38,46 @@ class DiaryMaterialCollectorTest {
     private fun at(date: LocalDate, hour: Int, minute: Int = 0): Long =
         date.atTime(hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
 
-    private fun collector(cm: ConversationManager?, repo: MemoryRepository?) =
-        DiaryMaterialCollector(cm, repo, zone = zone)
+    private fun collector(
+        cm: ConversationManager?,
+        repo: MemoryRepository?,
+        log: PetUtteranceLog? = null,
+    ) = DiaryMaterialCollector(cm, repo, log, zone = zone)
 
-    /** 系统消息/发送失败/压缩摘要不进素材；注入的识屏消息进；跨日不串。 */
+    /** 系统消息/发送失败/压缩摘要/注入的原始屏文本不进素材；跨日不串。 */
     @Test
-    fun chatRouteFiltersExcludesAndKeepsInjected() = runTest {
+    fun chatRouteFiltersNonMaterial() = runTest {
         val mgr = ConversationManager()
         mgr.addMessage(ChatMessage(ChatRole.user, "早上的话", timestamp = at(day, 9)))
         mgr.addMessage(ChatMessage(ChatRole.system, "系统提示不算素材", timestamp = at(day, 9, 1)))
         mgr.addMessage(ChatMessage(ChatRole.user, "没送达的不算", timestamp = at(day, 10), failed = true))
         mgr.addMessage(ChatMessage(ChatRole.assistant, "压缩摘要不算", timestamp = at(day, 11), summary = true))
         mgr.addMessage(ChatMessage(ChatRole.assistant, "下午的回复", timestamp = at(day, 15)))
-        mgr.addMessage(ChatMessage(ChatRole.user, "屏上内容要含", timestamp = at(day, 16), injected = true))
+        // ④改判（2026-11-20）：原始屏文本不进素材，桌宠对屏的当场回复（assistant 行）才进
+        mgr.addMessage(ChatMessage(ChatRole.user, "屏上原始文本不算", timestamp = at(day, 16), injected = true))
         mgr.addMessage(ChatMessage(ChatRole.user, "昨天的不算", timestamp = at(day.minusDays(1), 20)))
         mgr.addMessage(ChatMessage(ChatRole.user, "明天的不算", timestamp = at(day.plusDays(1), 8)))
 
         val mat = collector(mgr, null).collect(day)
 
-        assertEquals(listOf("早上的话", "下午的回复", "屏上内容要含"), mat.chat.map { it.content })
-        assertTrue("识屏注入消息是素材（裁定：需要含）", mat.chat.last().injected)
-        assertFalse("注入消息是应用替用户塞的，不算主人亲口", mat.chat.last().fromUser)
+        assertEquals(listOf("早上的话", "下午的回复"), mat.chat.map { it.content })
+        assertTrue(mat.chat.first().fromUser)
+        assertFalse("主人亲口与桌宠的话是两类", mat.chat.last().fromUser)
+        assertFalse(mat.isEmpty)
+    }
+
+    /** 出口话路：桌宠在主体交互里说的话（取诗）按当天窗口取，别天的不算。 */
+    @Test
+    fun utteranceRouteTakesLinesFromThatDay() = runTest {
+        val log = PetUtteranceLog(tmp.newFolder())
+        log.add("昨天读的诗", now = at(day.minusDays(1), 20))
+        log.add("今天读的诗", now = at(day, 10))
+        log.add("今天又读的诗", now = at(day, 11, 30))
+
+        val mat = collector(null, null, log).collect(day)
+
+        assertEquals(listOf("今天读的诗", "今天又读的诗"), mat.utterances.map { it.text })
+        assertTrue(mat.chat.isEmpty())
         assertFalse(mat.isEmpty)
     }
 
@@ -104,17 +124,22 @@ class DiaryMaterialCollectorTest {
         assertFalse(mat.isEmpty)
     }
 
-    /** 两路都空 ⇒ 无事日，上层据此走「今日无事」预制，不发起生成。 */
+    /** 三路都空 ⇒ 无事日，上层据此走「今日无事」预制，不发起生成。 */
     @Test
     fun emptyDayIsRecognizedAsEmpty() = runTest {
-        val mat = collector(ConversationManager(), MemoryRepository(tmp.newFolder())).collect(day)
+        val mat = collector(
+            ConversationManager(),
+            MemoryRepository(tmp.newFolder()),
+            PetUtteranceLog(tmp.newFolder()),
+        ).collect(day)
         assertTrue(mat.isEmpty)
         assertTrue(mat.chat.isEmpty())
         assertTrue(mat.memories.isEmpty())
+        assertTrue(mat.utterances.isEmpty())
     }
 
     /**
-     * 最早有素材日：两源取最早；system/失败/摘要不把锚点拉早（它们不是那天发生过的事）；
+     * 最早有素材日：三源取最早；system/失败/摘要/注入不把锚点拉早（它们不是那天发生过的事）；
      * 全空 = null。空库补写的「只此一次的初始化」从它定起点。
      */
     @Test
@@ -125,8 +150,11 @@ class DiaryMaterialCollectorTest {
         mgr.addMessage(ChatMessage(ChatRole.user, "发送失败不算", timestamp = at(LocalDate.of(2026, 11, 2), 8), failed = true))
         val repo = MemoryRepository(tmp.newFolder())
         repo.save(MemoryItem(id = "m1", content = "记忆比聊天更早", createdAt = at(LocalDate.of(2026, 11, 2), 12)))
+        val log = PetUtteranceLog(tmp.newFolder())
+        log.add("出口话最早", now = at(LocalDate.of(2026, 11, 2), 6))
 
         assertEquals(LocalDate.of(2026, 11, 2), collector(mgr, repo).firstMaterialDay())
+        assertEquals(LocalDate.of(2026, 11, 2), collector(mgr, null, log).firstMaterialDay())
         assertEquals(LocalDate.of(2026, 11, 3), collector(mgr, null).firstMaterialDay())
         assertNull(collector(ConversationManager(), MemoryRepository(tmp.newFolder())).firstMaterialDay())
     }

@@ -841,6 +841,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 if (text != null) {
                     bubbleWindow?.addBubble(text)
                     speakOverlay(text)
+                    container.petUtteranceLog.add(text)
                 } else {
                     bubbleWindow?.addBubble(
                         getString(R.string.poetry_search_line_failed, outcome.failureReason.orEmpty().take(60))
@@ -850,6 +851,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 val text = container.clickPoetryFetcher.fetch() ?: return@launch
                 bubbleWindow?.addBubble(text)
                 speakOverlay(text)
+                // RANDOM 档的诗句是取来的不是模型产的，但它是桌宠在主体交互里的应答——
+                // 判据在交互不在产出器（人裁 2026-11-20），照收
+                container.petUtteranceLog.add(text)
             }
         }
     }

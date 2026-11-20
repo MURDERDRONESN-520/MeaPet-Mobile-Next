@@ -1,0 +1,79 @@
+package com.meapet.mobile.diary
+
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * 出口话落痕的钉子：时间窗两端都含、空白不收、7 天滚动保留、
+ * 重启（新实例）能从盘上读回来——气泡说完就散，这里不留痕就永远找不回。
+ */
+class PetUtteranceLogTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val now = TimeUnit.DAYS.toMillis(20_000)
+
+    @Test
+    fun betweenTakesInclusiveWindowSortedByTime() = runTest {
+        val log = PetUtteranceLog(tmp.newFolder())
+        log.add("晚的诗", now = now)
+        log.add("早的诗", now = now - 3_600_000)
+        log.add("午的诗", now = now - 1_800_000)
+
+        val got = log.between(now - 1_800_000, now)
+
+        assertEquals(listOf("午的诗", "晚的诗"), got.map { it.text })
+    }
+
+    @Test
+    fun blankTextIsNotCollected() = runTest {
+        val log = PetUtteranceLog(tmp.newFolder())
+        log.add("   ", now = now)
+
+        assertTrue(log.between(Long.MIN_VALUE, Long.MAX_VALUE).isEmpty())
+        assertNull(log.earliestTs())
+    }
+
+    @Test
+    fun sevenDayRollingRetentionDropsOlderLines() = runTest {
+        val log = PetUtteranceLog(tmp.newFolder())
+        log.add("八天前的", now = now - TimeUnit.DAYS.toMillis(8))
+        log.add("六天前的", now = now - TimeUnit.DAYS.toMillis(6))
+        // 第二次 add 触发 prune：以新 now 为锚，滚出窗口的旧话被裁
+        log.add("今天的", now = now)
+
+        val got = log.between(Long.MIN_VALUE, Long.MAX_VALUE)
+        assertEquals(listOf("六天前的", "今天的"), got.map { it.text })
+        assertEquals(now - TimeUnit.DAYS.toMillis(6), log.earliestTs())
+    }
+
+    @Test
+    fun earliestTsProbesEarliestLine() = runTest {
+        val log = PetUtteranceLog(tmp.newFolder())
+        log.add("后来的", now = now)
+        log.add("更早的", now = now - 5_000)
+
+        assertEquals(now - 5_000, log.earliestTs())
+    }
+
+    @Test
+    fun restartReloadsFromDisk() = runTest {
+        val dir = tmp.newFolder()
+        val first = PetUtteranceLog(dir)
+        first.add("留下痕的诗", now = now)
+        first.add("也被留下的", now = now + 1)
+
+        val second = PetUtteranceLog(File(dir.path))
+        val got = second.between(now, now + 1)
+
+        assertEquals(listOf("留下痕的诗", "也被留下的"), got.map { it.text })
+    }
+}

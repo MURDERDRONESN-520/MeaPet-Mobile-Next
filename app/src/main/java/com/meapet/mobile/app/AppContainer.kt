@@ -421,13 +421,23 @@ class AppContainer(
     }
 
     /**
-     * 日记素材采集器（diary④ 第一版两路：聊天历史 + 当天形成的记忆）。
-     * 识屏文本与交互流水的独立专路留给素材路⑤，接上后这里不用动。
+     * 桌宠出口话落痕（素材路⑤改判后的唯一新增存储，人裁 2026-11-20）：
+     * 取诗等主体交互里桌宠说的话，气泡不落盘，只有这里接得住。
+     */
+    val petUtteranceLog: com.meapet.mobile.diary.PetUtteranceLog by lazy {
+        com.meapet.mobile.diary.PetUtteranceLog(context.filesDir, crypto = atRestCrypto)
+    }
+
+    /**
+     * 日记素材采集器（素材路⑤改判定形，人裁 2026-11-20：收录判据＝交互落在「桌宠主体」
+     * 还是「桌面部件」）。三路：聊天（主人亲口+桌宠回复，injected 原始屏文本退场）、
+     * 当天形成的记忆、出口话（取诗）。
      */
     val diaryMaterialCollector: com.meapet.mobile.diary.DiaryMaterialCollector by lazy {
         com.meapet.mobile.diary.DiaryMaterialCollector(
             conversationManager = conversationManager,
             memoryStore = memoryStore,
+            utteranceLog = petUtteranceLog,
         )
     }
 

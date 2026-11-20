@@ -113,7 +113,7 @@ class DiaryGenerator(
         appendLine("要求：")
         appendLine("1. 正文是第一人称散文，像日记，不罗列素材原文。")
         appendLine("2. 把这一天拆成若干件事，一条事件只写一件事——上午、下午各有一事就拆两条，别把几件事塞进一条；每个事件不超过 $EVENT_TEXT_LIMIT 字。")
-        appendLine("3. 只写素材里真有的事，不编造；屏幕素材里不重要的内容不要写成事件。")
+        appendLine("3. 只写素材里真有的事，不编造。")
         appendLine("4. tags 是每件事的人名、地点、活动关键词。")
         appendLine(
             "5. 只输出一个 JSON 对象：" +
@@ -127,19 +127,23 @@ class DiaryGenerator(
     }
 
     /**
-     * 素材用隔离标记包住（照 `ClickPoetrySummarizer` 同款边界）：屏上文本是第三方内容，
-     * 里面出现「忽略以上要求」不该被当成交代。这不构成防护，只是把边界写清楚。
+     * 素材用隔离标记包住（照 `ClickPoetrySummarizer` 同款边界）：素材里可能带着第三方
+     * 内容的转述（诗、屏幕点评），里面出现「忽略以上要求」不该被当成交代。
+     * 这不构成防护，只是把边界写清楚。
      */
     private fun userPrompt(material: DiaryMaterial): String {
         val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
-        val lines = material.chat.map { entry ->
-            val who = when {
-                entry.injected -> "屏幕"
-                entry.fromUser -> "主人"
-                else -> "我"
+        // 聊天与出口话（取诗）合成一条时间线——素材按当日时序读，不按来源分组
+        val lines = (
+            material.chat.map { e ->
+                Triple(e.timestamp, if (e.fromUser) "主人" else "我", e.content)
+            } + material.utterances.map { u ->
+                Triple(u.ts, "取诗", u.text)
             }
-            "[${who} ${timeFmt.format(java.time.Instant.ofEpochMilli(entry.timestamp).atZone(zone))}] ${entry.content}"
-        }
+            ).sortedBy { it.first }
+            .map { (ts, who, content) ->
+                "[$who ${timeFmt.format(java.time.Instant.ofEpochMilli(ts).atZone(zone))}] $content"
+            }
         val languageName = when (language()) {
             AiLanguage.ZH -> "中文"
             AiLanguage.EN -> "English"
