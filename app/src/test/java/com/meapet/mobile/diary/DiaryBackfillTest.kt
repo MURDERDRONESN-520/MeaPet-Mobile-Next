@@ -138,6 +138,27 @@ class DiaryBackfillTest {
         assertEquals(4, repo.all().size, "锚点 1 条 + 补 3 天，一天一条不多不少")
     }
 
+    /** 首开强等待（人裁 2026-11-21）的进度源：先报总窗，再逐天报完成数。 */
+    @Test
+    fun progressReportsWindowThenPerDayCompletion() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        repo.save(anchorCard("2026-11-14"))
+        val (backfill, engine) = backfill(
+            repo, collectorWith(LocalDate.of(2026, 11, 16)),
+            handler(mapOf("2026-11-16" to diaryJson("那天主人带我去了海边"))),
+        )
+        val progress = mutableListOf<Pair<Int, Int>>()
+        assertIs<DiaryBackfillOutcome.Done>(
+            backfill.run(onProgress = { done, total -> progress.add(done to total) }),
+        )
+        assertEquals(
+            listOf(0 to 3, 1 to 3, 2 to 3, 3 to 3),
+            progress,
+            "总窗 3 天：起点 (0,3) + 逐天完成 (1..3,3)",
+        )
+        assertEquals(1, engine.requests.size, "进度回调不改变生成节奏")
+    }
+
     /** 空库 = 只此一次的初始化（人裁 2026-11-16）：从最早有素材的那天补到昨天，不设上限。 */
     @Test
     fun emptyLibraryInitializesFromEarliestMaterialDayUncapped() = runTest {

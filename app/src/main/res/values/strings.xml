@@ -191,9 +191,11 @@
 
     <!-- 日记生成首次告知（diary④）：素材出端必须过目；拒绝是合法稳态，下次打开再问 -->
     <string name="knowledge_ack_title">让桌宠写日记？</string>
-    <string name="knowledge_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。另外，当你问起过去的事时，它还可能把你的问题连同日记条目的摘录发给 API，用来查找相关记忆（设备上没装嵌入模型时的做法）。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
+    <string name="knowledge_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。另外，当你问起过去的事时，它还可能把你的问题连同日记条目的摘录发给 API，用来查找相关记忆（设备上没装嵌入模型时的做法）。第一次会从最早没记的日子一口气补到现在，日子多时要等上一阵。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
     <string name="knowledge_ack_confirm">同意并生成</string>
     <string name="knowledge_ack_dismiss">暂不</string>
+    <string name="knowledge_backfill_wait_title">正在补写日记</string>
+    <string name="knowledge_backfill_wait_body">正在逐天补写：第 %1$d 天，共 %2$d 天。写完前这个弹窗不能关；中途退出应用也不要紧，下次打开会接着补。</string>
 
     <!-- 日记展示壳（DiaryPage / OverlayMenu / 斜杠）：列表/详情/编辑 + 双入口 -->
     <string name="common_diary">日记</string>

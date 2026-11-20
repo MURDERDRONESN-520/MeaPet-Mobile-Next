@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.meapet.mobile.R
 
 /**
@@ -34,9 +35,10 @@ import com.meapet.mobile.R
  *
  * 触发时机是日记生成第一次需要外发时（补记 NeedsAck），检索回退的告知随这张弹窗送达。
  *
- * 与 [AutoUpdateOptInDialog] 的差别：那边「必须做出明确选择」（点外部不关），
- * 这边**拒绝是合法稳态**——「暂不」不改变任何设置，只是这一轮不生成，
- * 下次打开补记还会再问。所以点遮罩、返回键都走 [onDismiss]，与「暂不」同义。
+ * 强制告知（人裁 2026-11-21「必须强制告知并强制等待」）：点遮罩、返回键**不再放行**，
+ * 过这一关只有两颗按钮——告知本身不可绕过。与 [AutoUpdateOptInDialog] 的差别在
+ * 「暂不」仍是合法稳态：不改变任何设置，只是这一轮不生成，下次打开补记还会再问。
+ * [onDismiss] 因此只由「暂不」按钮触发。
  */
 @Composable
 fun KnowledgeAckDialog(
@@ -44,7 +46,8 @@ fun KnowledgeAckDialog(
     onDismiss: () -> Unit
 ) {
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
     ) {
         Card(
             modifier = Modifier

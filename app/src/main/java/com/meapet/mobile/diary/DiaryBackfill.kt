@@ -8,6 +8,7 @@ import com.meapet.mobile.knowledge.KnowledgeEvent
 import com.meapet.mobile.knowledge.KnowledgeStore
 import com.meapet.mobile.knowledge.knowledgeContentHash
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** 补记一轮的结局。[NeedsAck] 与 [Failed] 都不打断已落盘的进度——下次打开从断点继续。 */
 sealed interface DiaryBackfillOutcome {
@@ -55,7 +56,7 @@ class DiaryBackfill(
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {
 
-    suspend fun run(): DiaryBackfillOutcome {
+    suspend fun run(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): DiaryBackfillOutcome {
         val yesterday = today().minusDays(1)
         val lastRecorded = repository.all().maxOfOrNull { it.date }?.let { LocalDate.parse(it) }
         val start = when {
@@ -76,6 +77,9 @@ class DiaryBackfill(
         }
         Log.i(TAG, "window: lastRecorded=$lastRecorded, start=$start, yesterday=$yesterday")
 
+        // 首开强等待（人裁 2026-11-21）的进度源：先报总窗，再逐天报完成数
+        val total = ChronoUnit.DAYS.between(start, yesterday).toInt() + 1
+        onProgress(0, total)
         val filled = mutableListOf<LocalDate>()
         var day = start
         while (day <= yesterday) {
@@ -97,6 +101,7 @@ class DiaryBackfill(
             }
             repository.saveForDate(card)
             filled.add(day)
+            onProgress(filled.size, total)
             day = day.plusDays(1)
         }
         Log.i(TAG, "done: $filled")

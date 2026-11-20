@@ -17,6 +17,8 @@ import android.view.WindowManager
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -32,6 +35,7 @@ import androidx.lifecycle.lifecycleScope
 import com.meapet.mobile.core.isDarkTheme
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
+import com.meapet.mobile.R
 import com.meapet.mobile.diary.DiaryBackfillOutcome
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
@@ -271,9 +275,16 @@ class MainActivity : ComponentActivity() {
                 // 与引导同款门控：等启动判定与更新弹窗收场再起，避免遮罩叠着遮罩。
                 // 跑批放 applicationScope：不随重组取消；Idle/Done/Failed 都静默——
                 // 失败不记账，下次打开缺日区间还在，从断点接着补。
+                // 首开确认后的爆量是例外（人裁 2026-11-21「必须强制告知并强制等待」）：
+                // forceWait 挂上不可关的进度弹窗，写完才放行；日常单天补记保持静默。
                 var showDiaryAckDialog by remember { mutableStateOf(false) }
-                suspend fun runDiaryBackfillOnce() {
-                    if (container.diaryBackfill.run() is DiaryBackfillOutcome.NeedsAck) {
+                var backfillWait by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                suspend fun runDiaryBackfillOnce(forceWait: Boolean = false) {
+                    val outcome = container.diaryBackfill.run(
+                        onProgress = { done, total -> if (forceWait) backfillWait = done to total },
+                    )
+                    if (forceWait) backfillWait = null
+                    if (outcome is DiaryBackfillOutcome.NeedsAck) {
                         showDiaryAckDialog = true
                     }
                 }
@@ -305,10 +316,20 @@ class MainActivity : ComponentActivity() {
                                 container.applicationScope.launch {
                                     settingsManager.setKnowledgeGenAcked()
                                     settingsManager.setKnowledgeCloudSweepAcked()
-                                    runDiaryBackfillOnce()
+                                    runDiaryBackfillOnce(forceWait = true)
                                 }
                             },
                             onDismiss = { showDiaryAckDialog = false }
+                        )
+                    }
+                    // 强制等待（人裁 2026-11-21）：补写完成前不可关——返回键与点外部都不放行
+                    backfillWait?.let { (done, total) ->
+                        AlertDialog(
+                            onDismissRequest = {},
+                            confirmButton = {},
+                            dismissButton = {},
+                            title = { Text(stringResource(R.string.knowledge_backfill_wait_title)) },
+                            text = { Text(stringResource(R.string.knowledge_backfill_wait_body, done, total)) },
                         )
                     }
                     ChatScreenContent(
