@@ -109,8 +109,11 @@ class DiaryBackfill(
      * 与生成日同一档——它就是一条日记，只是内容是"无事"。
      * 基调/大类显式写不靠默认：UNKNOWN 是「没标注」（给迁移旧行用的），无事日真有值——
      * 平静的一天、不属任何大类的一件事。
+     *
+     * 日记页删除顶替（人裁 2026-11-20「删除当场顶替」）也用它：同一份字面同一个出处，
+     * 别长出第二份。
      */
-    private fun idleDayRecord(day: LocalDate) = KnowledgeCard(
+    fun idleDayRecord(day: LocalDate) = KnowledgeCard(
         date = day.toString(),
         content = IDLE_PROSE,
         summary = IDLE_SUMMARY,

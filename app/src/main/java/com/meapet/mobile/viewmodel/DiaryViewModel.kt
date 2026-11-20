@@ -61,6 +61,8 @@ sealed interface DiaryUndo : UndoableAction {
         override val message: String,
         override val undoLabel: String,
         val snapshot: KnowledgeCard,
+        /** 删除时当场补的「无事」顶替记录；撤销时要一并撤掉，否则同日两条 ACTIVE。 */
+        val replacementId: String,
     ) : DiaryUndo
 }
 
@@ -189,13 +191,18 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 删除当天日记（软删）：立即 discard 退出检索面与列表，快照交给撤销窗口；
-     * 不设恢复入口，窗口外数据留盘但界面上再也到不了。
+     * 删除当天日记（软删）＋当场顶替（人裁 2026-11-20）：删除的是记忆，discard 后立即
+     * 补一条预制「今日无事」填上缺日，列表马上回到"天天都有记录"的形状。
+     * 顶替走 [KnowledgeStore.save] 不走 saveForDate——后者按日整条替换，会把刚软删的
+     * 原记录从盘上抹掉；date 不设唯一，同日两条（一废一立）本来就是合法形状。
+     * 窗口外原记录留盘但界面上再也到不了，不设恢复入口。
      */
     fun delete() {
         val card = _state.value.selected ?: return
         viewModelScope.launch {
             knowledgeStore.discard(card.id)
+            val replacement = container.diaryBackfill.idleDayRecord(LocalDate.parse(card.date))
+            knowledgeStore.save(replacement)
             ttsManager.stop()
             _state.update { it.copy(selectedId = null) }
             refresh()
@@ -206,17 +213,22 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     message = text(R.string.diary_deleted_fmt, localizedDate(card.date)),
                     undoLabel = text(R.string.common_undo),
                     snapshot = card,
+                    replacementId = replacement.id,
                 ),
             )
         }
     }
 
-    /** 撤销删除：整条快照（含人改痕迹）原样装回，状态翻回 ACTIVE。 */
+    /**
+     * 撤销删除：先撤掉当场的「无事」顶替，再把整条快照（含人改痕迹）原样装回。
+     * save 按 id 覆盖、同日可并存——顺序反了，窗口内同日会出现两条 ACTIVE。
+     */
     fun undo() {
         val undo = _state.value.pendingUndo as? DiaryUndo.Deleted ?: return
         undoTimer?.cancel()
         _state.update { it.copy(pendingUndo = null) }
         viewModelScope.launch {
+            knowledgeStore.discard(undo.replacementId)
             knowledgeStore.save(undo.snapshot.copy(status = CardStatus.ACTIVE))
             refresh()
         }
