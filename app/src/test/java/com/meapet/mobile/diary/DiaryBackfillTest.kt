@@ -26,6 +26,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 /**
  * 日切补记触发器的 JVM 单测：collector 与 generator 都走真实现（会话历史在内存、
@@ -194,6 +195,90 @@ class DiaryBackfillTest {
         val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
         assertEquals(listOf(yesterday), done.days)
         assertEquals(0, engine.requests.size, "今天不在区间里：今天不记")
+        // 只断返回值不够：起点误收成今天就满窗，返回值仍可能对。直接查落盘面。
+        assertNull(repo.byDate(today.toString()), "今天不许落任何卡（不变量：今天永不由补记生成）")
+    }
+
+    // ── 专项：DiaryBackfill 任何情况下都不生成今天（不变量，人裁 2026-11-22） ──────────
+    // 不变量＝「落盘日期 max < today」。窗口右端（yesterday）是第一道闸，起点上限（coerceAtMost）
+    // 是第二道；下面的用例分别把两道闸的输入推到今天、推到未来，再把「今天有卡」这个结果钉死。
+    // 单靠 :emptyLibraryWithOnlyTodayMaterialAnchorsYesterday 的原断言测不到起点误收：
+    // 起点若算成今天，素材恰在今天仍会落 [yesterday]，返回值一模一样。
+
+    /** [A] 右端：今天有素材也不进窗、不发请求、不落卡。昨天的照写，今天/未来的 empt。 */
+    @Test
+    fun todayMaterialNeverEntersWindow() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        // 空库初始化，素材 = 昨天 + 今天（今天在窗的严格右外侧）
+        val (backfill, engine) = backfill(
+            repo,
+            collectorWith(yesterday, today),
+            handler(mapOf(yesterday.toString() to diaryJson("昨天的海边"))),
+        )
+        val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
+        assertEquals(listOf(yesterday), done.days)
+        assertEquals(1, engine.requests.size, "只有昨天一天发请求；今天不花 API")
+        assertNull(repo.byDate(today.toString()), "今天不许落卡")
+        assertNull(repo.byDate(today.plusDays(1).toString()), "未来不许落卡")
+        assertEquals("昨天的海边", repo.byDate(yesterday.toString())?.content)
+    }
+
+    /**
+     * [B] 起点上沿：素材只有今天、昨天一无所获时，窗左端只能落在昨天（补一条「无事」锚），
+     * 不许被抬到今天。
+     *
+     * 与 [A] 的区别：[A] 里昨天的素材把窗左端天然定在昨天，夹子挨不着；[B] 刻意让昨天空着，
+     * 断言才真正落在起点值上。
+     *
+     * 变异记录（真做过）：coerceAtMost(yesterday)→coerceAtMost(today()) 时仅此条红；
+     * 整句夹子删掉时此条不红，由 [emptyLibraryWithOnlyTodayMaterialAnchorsYesterday]
+     * 经「start > yesterday 回 Idle」接手。两道叠加才钉死「窗外永远不含今天」。
+     */
+    @Test
+    fun onlyTodayMaterialClampsWindowStartToYesterday() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        val (backfill, engine) = backfill(repo, collectorWith(today), handler(mapOf()))
+        val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
+        assertEquals(yesterday, done.days.first(), "窗左端只能是昨天：昨天的素材为空也得有一条")
+        assertEquals(yesterday, done.days.last(), "窗右端同样是昨天")
+        assertEquals(0, engine.requests.size, "今天有素材也不为此花 API：今天不进窗")
+        assertNull(repo.byDate(today.toString()), "今天不许落卡")
+        assertEquals("今日无事。", repo.byDate(yesterday.toString())?.content, "昨天的空素材走预制「无事」")
+    }
+
+    /**
+     * [B2] 下沿：素材最早若在 9 天前，补记就从那天起逐日铺满到昨天（10 天，3 天有素材、
+     * 7 天预制）。这条钉的是「夹子只压上沿、不设下界」，防有人把它当成「最近 7 天」的窗口
+     * （7 天窗旧案早已被否，见类注释）。
+     *
+     * 今天也给一份素材：今天必须被挡在窗外。若实现把右端推到今天，今天会落一张，
+     * `repo.all().size` 变 11、`done.days` 末尾变今天，本条即红——这是「今天」的负票，
+     * 与 [A] 的正票合起来才叫双向。
+     */
+    @Test
+    fun earliestMaterialNotWeekCapped() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        val start = yesterday.minusDays(9)
+        val otherMaterialDay = start.plusDays(2)
+        val (backfill, engine) = backfill(
+            repo,
+            collectorWith(start, otherMaterialDay, today),
+            handler(
+                mapOf(
+                    start.toString() to diaryJson("九日前的海边"),
+                    otherMaterialDay.toString() to diaryJson("七日前也是海"),
+                    today.toString() to diaryJson("今天不该出现"),
+                ),
+            ),
+        )
+        val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
+        assertEquals(2, engine.requests.size, "两个有素材日各一次请求；今天有素材也不发")
+        assertEquals(start, done.days.first(), "左端＝最早素材日，不截在 7 天前")
+        assertEquals(yesterday, done.days.last(), "右端是昨天，不是今天")
+        assertEquals(10, done.days.size, "9 天前..昨天逐日铺满共 10 天")
+        assertEquals("七日前也是海", repo.byDate(otherMaterialDay.toString())?.content)
+        assertEquals("今日无事。", repo.byDate(start.plusDays(1).toString())?.content, "有素材日之间空的日子预制「无事」")
+        assertNull(repo.byDate(today.toString()), "今天有素材也不许落卡")
     }
 
     @Test
