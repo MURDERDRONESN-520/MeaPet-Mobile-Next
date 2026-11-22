@@ -8,6 +8,7 @@ import com.meapet.mobile.R
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.core.UndoableAction
 import com.meapet.mobile.core.undoWindowMs
+import com.meapet.mobile.diary.DiaryBackfillOutcome
 import com.meapet.mobile.knowledge.CardStatus
 import com.meapet.mobile.knowledge.DayTone
 import com.meapet.mobile.knowledge.KnowledgeCard
@@ -83,6 +84,10 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     /** 朗读按钮的播放态（直接透出 TtsManager 的流，页面只管收集）。 */
     val ttsPlaying: StateFlow<Boolean> get() = ttsManager.isPlaying
 
+    /** 「现在写日记」的一次性回执（字符串已就地解析，条子直接显示）；null = 无话可说。 */
+    private val _writeNowHint = MutableStateFlow<String?>(null)
+    val writeNowHint: StateFlow<String?> = _writeNowHint.asStateFlow()
+
     private var undoSeq = 0L
     private var undoTimer: Job? = null
     private val undoWindow: Long by lazy { undoWindowMs(getApplication()) }
@@ -96,6 +101,25 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val days = knowledgeStore.retrievable().sortedByDescending { it.date }
             _state.update { it.copy(days = days) }
+        }
+    }
+
+    /** 条子显示完（或页面丢弃）后清掉，一次性语义。 */
+    fun consumeWriteNowHint() {
+        _writeNowHint.value = null
+    }
+
+    /**
+     * 「现在写日记」跑完的回执（主界面跑批，收场叫这里）：列表刷新 + Idle/Failed 的
+     * 短提示。Done 由强等待弹窗收场、NeedsAck 由确认弹窗接手，都无话可说。
+     */
+    fun onWriteNowFinished(outcome: DiaryBackfillOutcome) {
+        refresh()
+        _writeNowHint.value = when (outcome) {
+            is DiaryBackfillOutcome.Idle -> text(R.string.diary_write_now_uptodate)
+            is DiaryBackfillOutcome.Failed -> text(R.string.diary_write_now_failed)
+            DiaryBackfillOutcome.NeedsAck -> null
+            is DiaryBackfillOutcome.Done -> null
         }
     }
 

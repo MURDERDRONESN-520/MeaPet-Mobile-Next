@@ -88,6 +88,8 @@ private fun localizedDate(isoDate: String, style: FormatStyle): String = try {
 @Composable
 fun DiaryPage(
     onBack: () -> Unit,
+    /** 「现在写日记」（人裁 2026-11-22）：触发主界面的补记路，本页不自己跑。 */
+    onWriteNow: () -> Unit,
     diaryViewModel: DiaryViewModel = viewModel(),
 ) {
     // 进页刷一遍：当天首次打开时生成器可能刚补记了新篇，VM 是 activity 级的旧实例
@@ -97,6 +99,7 @@ fun DiaryPage(
     val editing = state.editing
     val selected = state.selected
     val ttsPlaying by diaryViewModel.ttsPlaying.collectAsState()
+    val writeNowHint by diaryViewModel.writeNowHint.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     UndoSnackbarEffect(
@@ -104,6 +107,13 @@ fun DiaryPage(
         hostState = snackbarHostState,
         onUndo = { diaryViewModel.undo() },
     )
+
+    // 「现在写日记」的一次性回执：Idle/Failed 才有话可说，条子显示完即清
+    LaunchedEffect(writeNowHint) {
+        val hint = writeNowHint ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(hint)
+        diaryViewModel.consumeWriteNowHint()
+    }
 
     // 内层返回优先于 ChatScreen 的整页返回（Compose 后注册者优先）：编辑态回详情、
     // 详情态回列表；列表态不拦截，交给外层回聊天页。否则系统返回键会把编辑草稿
@@ -131,7 +141,7 @@ fun DiaryPage(
                     onDelete = diaryViewModel::delete,
                 )
 
-                else -> DiaryListTopBar(onBack = onBack)
+                else -> DiaryListTopBar(onBack = onBack, onWriteNow = onWriteNow)
             }
         },
     ) { padding ->
@@ -164,7 +174,10 @@ fun DiaryPage(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DiaryListTopBar(onBack: () -> Unit) {
+private fun DiaryListTopBar(
+    onBack: () -> Unit,
+    onWriteNow: () -> Unit,
+) {
     TopAppBar(
         title = { Text(stringResource(R.string.common_diary)) },
         navigationIcon = {
@@ -173,6 +186,11 @@ private fun DiaryListTopBar(onBack: () -> Unit) {
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.settings_cd_back),
                 )
+            }
+        },
+        actions = {
+            TextButton(onClick = onWriteNow) {
+                Text(stringResource(R.string.diary_write_now))
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -188,7 +206,7 @@ private fun DiaryList(
     onOpen: (String) -> Unit,
 ) {
     if (days.isEmpty()) {
-        // 空态：补记当天首次打开自动跑，不需要按钮把人引去哪
+        // 空态：补记当天首次打开自动跑；手动入口在顶栏「现在写日记」，这里不重复放按钮
         Column(
             modifier = modifier,
             verticalArrangement = Arrangement.Center,

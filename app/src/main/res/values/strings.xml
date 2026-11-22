@@ -195,12 +195,17 @@
     <string name="knowledge_ack_confirm">同意并生成</string>
     <string name="knowledge_ack_dismiss">暂不</string>
     <string name="knowledge_backfill_wait_title">正在补写日记</string>
-    <string name="knowledge_backfill_wait_body">正在逐天补写：第 %1$d 天，共 %2$d 天。写完前这个弹窗不能关；中途退出应用也不要紧，下次打开会接着补。</string>
+    <string name="knowledge_backfill_wait_status">正在逐天补写：第 %1$d 天，共 %2$d 天</string>
+    <string name="knowledge_backfill_wait_status_api">正在补写 %1$s：等模型回复…（已完成 %2$d/%3$d 天）</string>
+    <string name="knowledge_backfill_wait_note">写完前这个弹窗不能关；中途退出应用也不要紧，下次打开会接着补。</string>
 
     <!-- 日记展示壳（DiaryPage / OverlayMenu / 斜杠）：列表/详情/编辑 + 双入口 -->
     <string name="common_diary">日记</string>
     <string name="slash_desc_diary">查看与编辑日记</string>
     <string name="diary_empty">还没有日记</string>
+    <string name="diary_write_now">现在写日记</string>
+    <string name="diary_write_now_uptodate">没有缺的日记</string>
+    <string name="diary_write_now_failed">补写中断了，下次打开接着补</string>
     <string name="diary_read_aloud">朗读</string>
     <string name="diary_stop_reading">停止朗读</string>
     <string name="common_delete">删除</string>

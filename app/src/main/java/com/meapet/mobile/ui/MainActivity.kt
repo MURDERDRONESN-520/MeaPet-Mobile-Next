@@ -17,7 +17,11 @@ import android.view.WindowManager
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,16 +31,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.core.isDarkTheme
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.R
 import com.meapet.mobile.diary.DiaryBackfillOutcome
+import com.meapet.mobile.viewmodel.DiaryViewModel
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dRenderer
@@ -55,6 +63,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** 强等待弹窗的进度态：writingDay ≠ null 表示那天的生成请求在路上（「等API」就算一个状态）。 */
+private data class DiaryBackfillWait(val done: Int, val total: Int, val writingDay: LocalDate?)
 
 /**
  * 主入口 Activity。
@@ -277,16 +291,23 @@ class MainActivity : ComponentActivity() {
                 // 失败不记账，下次打开缺日区间还在，从断点接着补。
                 // 首开确认后的爆量是例外（人裁 2026-11-21「必须强制告知并强制等待」）：
                 // forceWait 挂上不可关的进度弹窗，写完才放行；日常单天补记保持静默。
+                // 与日记页共用 activity 级同一 VM（同一 ViewModelStoreOwner）：
+                // 补记收场后由这里刷列表、递一次性回执
+                val diaryViewModel: DiaryViewModel = viewModel()
                 var showDiaryAckDialog by remember { mutableStateOf(false) }
-                var backfillWait by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-                suspend fun runDiaryBackfillOnce(forceWait: Boolean = false) {
+                var backfillWait by remember { mutableStateOf<DiaryBackfillWait?>(null) }
+                var diaryWriteRunning by remember { mutableStateOf(false) }
+                suspend fun runDiaryBackfillOnce(forceWait: Boolean = false): DiaryBackfillOutcome {
                     val outcome = container.diaryBackfill.run(
-                        onProgress = { done, total -> if (forceWait) backfillWait = done to total },
+                        onProgress = { done, total, writingDay ->
+                            if (forceWait) backfillWait = DiaryBackfillWait(done, total, writingDay)
+                        },
                     )
                     if (forceWait) backfillWait = null
                     if (outcome is DiaryBackfillOutcome.NeedsAck) {
                         showDiaryAckDialog = true
                     }
+                    return outcome
                 }
                 LaunchedEffect(startupChecked, showUpdateOptInDialog) {
                     if (!startupChecked || showUpdateOptInDialog) return@LaunchedEffect
@@ -317,19 +338,44 @@ class MainActivity : ComponentActivity() {
                                     settingsManager.setKnowledgeGenAcked()
                                     settingsManager.setKnowledgeCloudSweepAcked()
                                     runDiaryBackfillOnce(forceWait = true)
+                                    // 确认后的首补可能从日记页按钮进来：写完让列表出新行
+                                    diaryViewModel.refresh()
                                 }
                             },
                             onDismiss = { showDiaryAckDialog = false }
                         )
                     }
-                    // 强制等待（人裁 2026-11-21）：补写完成前不可关——返回键与点外部都不放行
-                    backfillWait?.let { (done, total) ->
+                    // 强制等待（人裁 2026-11-21）：补写完成前不可关——返回键与点外部都不放行。
+                    // 正文两段：状态行随进度变（「在等API」就算一个状态，人裁 2026-11-21），
+                    // 安全说明固定不动、不随状态闪。
+                    backfillWait?.let { w ->
                         AlertDialog(
                             onDismissRequest = {},
                             confirmButton = {},
                             dismissButton = {},
                             title = { Text(stringResource(R.string.knowledge_backfill_wait_title)) },
-                            text = { Text(stringResource(R.string.knowledge_backfill_wait_body, done, total)) },
+                            text = {
+                                Column {
+                                    val writingDay = w.writingDay
+                                    Text(
+                                        if (writingDay != null) {
+                                            stringResource(
+                                                R.string.knowledge_backfill_wait_status_api,
+                                                writingDay.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                                                w.done, w.total,
+                                            )
+                                        } else {
+                                            stringResource(R.string.knowledge_backfill_wait_status, w.done, w.total)
+                                        }
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        stringResource(R.string.knowledge_backfill_wait_note),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
                         )
                     }
                     ChatScreenContent(
@@ -340,7 +386,19 @@ class MainActivity : ComponentActivity() {
                         },
                         onTourFinished = {
                             scope.launch { settingsManager.setOnboardingStage(TOUR_STAGE_ALL_DONE) }
-                        }
+                        },
+                        onDiaryWriteNow = {
+                            // 「现在写日记」（人裁 2026-11-22）：纯复用同一条补记路，
+                            // 确认闸与强等待弹窗全套照走；在飞旗防双击双跑（双跑=同日双花 API）
+                            if (!diaryWriteRunning) {
+                                diaryWriteRunning = true
+                                container.applicationScope.launch {
+                                    val outcome = runDiaryBackfillOnce(forceWait = true)
+                                    diaryWriteRunning = false
+                                    diaryViewModel.onWriteNowFinished(outcome)
+                                }
+                            }
+                        },
                     )
                 }
             }

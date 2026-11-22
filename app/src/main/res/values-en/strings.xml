@@ -194,12 +194,17 @@
     <string name="knowledge_ack_confirm">Agree and generate</string>
     <string name="knowledge_ack_dismiss">Not now</string>
     <string name="knowledge_backfill_wait_title">Writing your diary</string>
-    <string name="knowledge_backfill_wait_body">Backfilling day by day: day %1$d of %2$d. This window stays open until it finishes; quitting the app midway is safe — it resumes next launch.</string>
+    <string name="knowledge_backfill_wait_status">Backfilling day by day: day %1$d of %2$d</string>
+    <string name="knowledge_backfill_wait_status_api">Writing %1$s: waiting for the model… (%2$d of %3$d days done)</string>
+    <string name="knowledge_backfill_wait_note">This window stays open until it finishes; quitting the app midway is safe — it resumes next launch.</string>
 
     <!-- Diary shell (DiaryPage / OverlayMenu / slash command): list/detail/edit + two entries -->
     <string name="common_diary">Diary</string>
     <string name="slash_desc_diary">View and edit diary entries</string>
     <string name="diary_empty">No diary entries yet</string>
+    <string name="diary_write_now">Write diary now</string>
+    <string name="diary_write_now_uptodate">No missing days</string>
+    <string name="diary_write_now_failed">Backfill was interrupted; it resumes next launch</string>
     <string name="diary_read_aloud">Read aloud</string>
     <string name="diary_stop_reading">Stop reading</string>
     <string name="common_delete">Delete</string>

@@ -155,6 +155,8 @@ fun ChatScreenContent(
     /** 走完一段：参数是这一段对应的阶段值（段1→1、段2→2…）。下一段等下次打开再问。 */
     onStageFinished: (Int) -> Unit = {},
     onTourFinished: () -> Unit = {},
+    /** 日记页「现在写日记」（人裁 2026-11-22）：纯复用主界面的补记路（确认闸+强等待照走）。 */
+    onDiaryWriteNow: () -> Unit = {},
     /** 本次是第几次打开 App（1 = 首次）。 */
     openCount: Int = 0,
     chatViewModel: ChatViewModel = viewModel(),
@@ -265,7 +267,8 @@ fun ChatScreenContent(
             )
 
             Page.DIARY -> DiaryPage(
-                onBack = { currentPage = Page.CHAT }
+                onBack = { currentPage = Page.CHAT },
+                onWriteNow = onDiaryWriteNow,
             )
 
             Page.CHAT -> ChatPage(

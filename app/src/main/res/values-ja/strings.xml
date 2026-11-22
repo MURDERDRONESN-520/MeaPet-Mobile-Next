@@ -194,12 +194,17 @@
     <string name="knowledge_ack_confirm">同意して生成</string>
     <string name="knowledge_ack_dismiss">今はしない</string>
     <string name="knowledge_backfill_wait_title">日記を書き戻しています</string>
-    <string name="knowledge_backfill_wait_body">日ごとに書き戻しています：%2$d 日中の %1$d 日目。終わるまでこのダイアログは閉じられません。途中でアプリを終了しても、次回の起動時に続きから再開します。</string>
+    <string name="knowledge_backfill_wait_status">日ごとに書き戻しています：%2$d 日中の %1$d 日目</string>
+    <string name="knowledge_backfill_wait_status_api">%1$s の日記を書き戻しています：モデルの応答を待っています…（%3$d 日中 %2$d 日完了）</string>
+    <string name="knowledge_backfill_wait_note">終わるまでこのダイアログは閉じられません。途中でアプリを終了しても、次回の起動時に続きから再開します。</string>
 
     <!-- 日記シェル（DiaryPage / OverlayMenu / スラッシュコマンド）：一覧・詳細・編集＋2つの入口 -->
     <string name="common_diary">日記</string>
     <string name="slash_desc_diary">日記を見て編集する</string>
     <string name="diary_empty">日記はまだありません</string>
+    <string name="diary_write_now">今すぐ日記を書く</string>
+    <string name="diary_write_now_uptodate">欠けている日記はありません</string>
+    <string name="diary_write_now_failed">書き戻しが中断されました。次回の起動時に再開します</string>
     <string name="diary_read_aloud">読み上げ</string>
     <string name="diary_stop_reading">読み上げを停止</string>
     <string name="common_delete">削除</string>

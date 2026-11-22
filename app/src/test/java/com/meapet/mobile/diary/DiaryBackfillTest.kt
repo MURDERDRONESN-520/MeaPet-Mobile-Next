@@ -139,7 +139,8 @@ class DiaryBackfillTest {
         assertEquals(4, repo.all().size, "锚点 1 条 + 补 3 天，一天一条不多不少")
     }
 
-    /** 首开强等待（人裁 2026-11-21）的进度源：先报总窗，再逐天报完成数。 */
+    /** 首开强等待（人裁 2026-11-21）的进度源：先报总窗，再逐天报完成数；
+     *  有素材日的请求出发前多报一次 writingDay（「等API」就算一个状态，人裁 2026-11-21）。 */
     @Test
     fun progressReportsWindowThenPerDayCompletion() = runTest {
         val repo = KnowledgeRepository(tmp.newFolder())
@@ -148,14 +149,23 @@ class DiaryBackfillTest {
             repo, collectorWith(LocalDate.of(2026, 11, 16)),
             handler(mapOf("2026-11-16" to diaryJson("那天主人带我去了海边"))),
         )
-        val progress = mutableListOf<Pair<Int, Int>>()
+        val materialDay = LocalDate.of(2026, 11, 16)
+        val progress = mutableListOf<Triple<Int, Int, LocalDate?>>()
         assertIs<DiaryBackfillOutcome.Done>(
-            backfill.run(onProgress = { done, total -> progress.add(done to total) }),
+            backfill.run(onProgress = { done, total, writing ->
+                progress.add(Triple(done, total, writing))
+            }),
         )
         assertEquals(
-            listOf(0 to 3, 1 to 3, 2 to 3, 3 to 3),
+            listOf(
+                Triple(0, 3, null), // 总窗起点
+                Triple(1, 3, null), // 11-15 预制完成
+                Triple(1, 3, materialDay), // 11-16 请求出发前：「正在写这天」
+                Triple(2, 3, null), // 11-16 完成
+                Triple(3, 3, null), // 11-17 预制完成
+            ),
             progress,
-            "总窗 3 天：起点 (0,3) + 逐天完成 (1..3,3)",
+            "总窗 3 天：起点 + 预制完成 + API 日出发前报「正在写」+ 逐天完成",
         )
         assertEquals(1, engine.requests.size, "进度回调不改变生成节奏")
     }
