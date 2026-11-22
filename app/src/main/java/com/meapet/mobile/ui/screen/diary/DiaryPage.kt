@@ -13,26 +13,43 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,10 +59,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -62,6 +84,9 @@ import java.time.format.FormatStyle
 
 /** 编辑器里可选的四档基调；[DayTone.UNKNOWN] 是「没标注」，不进选择、也不显示徽标。 */
 private val EDITABLE_TONES = listOf(DayTone.POSITIVE, DayTone.NEUTRAL, DayTone.LOW, DayTone.MIXED)
+
+/** 详情正文最大宽度：宽屏上不让一行拉成整屏（MD3 阅读列 ≈640dp 量级）。 */
+private val DIARY_READ_MAX_WIDTH = 640.dp
 
 private fun toneLabelRes(tone: DayTone): Int? = when (tone) {
     DayTone.POSITIVE -> R.string.diary_tone_positive
@@ -83,6 +108,13 @@ private fun localizedDate(isoDate: String, style: FormatStyle): String = try {
  *
  * 三态全由 [DiaryViewModel] 的状态决定——AnimatedContent 切走本页时组合销毁，
  * 选中与编辑草稿都在 VM 里存活，回来不丢。删除走撤销条（软删立即生效，条子只管反悔）。
+ *
+ * **外观档二（2026-11-22）**：一律 M3 组件形态——列表项 [ListItem]、基调 [AssistChip]、
+ * 输入 [OutlinedTextField]、私密行 [ListItem]+`toggleable`、顶栏动作用 [IconButton]。
+ * 「现在写日记」放顶栏动作位而非 FAB：删除后回列表时撤销条贴底，FAB 会与它叠在一起、
+ * 并把列表压出两套底缝（池项 diary-ui-md3 §1.5 口径调整 A）。
+ * 编辑态的「保存/取消」确认位在底部 [BottomAppBar]（同项 #E14）：顶栏只留标题与返回
+ * 箭头（返回=取消，同义冗余），MD3 表单的终结动作标准位在底栏。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,10 +140,11 @@ fun DiaryPage(
         onUndo = { diaryViewModel.undo() },
     )
 
-    // 「现在写日记」的一次性回执：Idle/Failed 才有话可说，条子显示完即清
+    // 「现在写日记」的一次性回执：Idle/Failed 才有话可说，条子显示完即清。
+    // duration 给 Long：这句要人读完才知道下一步，MD3 对带动作/需阅读的提示推荐 Long。
     LaunchedEffect(writeNowHint) {
         val hint = writeNowHint ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(hint)
+        snackbarHostState.showSnackbar(hint, duration = SnackbarDuration.Long)
         diaryViewModel.consumeWriteNowHint()
     }
 
@@ -124,13 +157,19 @@ fun DiaryPage(
     Scaffold(
         modifier = Modifier.imePadding(),
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
-        topBar = {
-            when {
-                editing != null -> DiaryEditTopBar(
+        bottomBar = {
+            // #E14：编辑态才有底栏；撤销条由 Scaffold 抬到其上方，互不压
+            if (editing != null) {
+                DiaryEditBottomBar(
                     enabled = editing.content.isNotBlank(),
                     onCancel = diaryViewModel::cancelEdit,
                     onSave = diaryViewModel::save,
                 )
+            }
+        },
+        topBar = {
+            when {
+                editing != null -> DiaryEditTopBar(onCancel = diaryViewModel::cancelEdit)
 
                 selected != null -> DiaryDetailTopBar(
                     isPlaying = ttsPlaying,
@@ -161,6 +200,7 @@ fun DiaryPage(
             selected != null -> DiaryDetail(
                 card = selected,
                 modifier = Modifier.fillMaxSize().padding(padding),
+                onToneClick = diaryViewModel::startEdit,
             )
 
             else -> DiaryList(
@@ -189,8 +229,13 @@ private fun DiaryListTopBar(
             }
         },
         actions = {
-            TextButton(onClick = onWriteNow) {
-                Text(stringResource(R.string.diary_write_now))
+            // MD3 动作槽只放 IconButton（池项 #A1）：文字版「现在写日记」降为图标，
+            // contentDescription 仍念原文，读屏不丢这个词
+            IconButton(onClick = onWriteNow) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = stringResource(R.string.diary_write_now),
+                )
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -222,31 +267,34 @@ private fun DiaryList(
     }
     LazyColumn(modifier = modifier) {
         items(days, key = { it.id }) { card ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(card.id) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Text(
-                    text = localizedDate(card.date, FormatStyle.MEDIUM),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                val excerpt = card.summary.ifBlank {
-                    card.content.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
-                }
-                if (excerpt.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = excerpt,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            // MD3 列表项（池项 #B4/#B6）：headline=日期、supporting=摘要，涟漪盖整行；
+            // 日期降 onSurfaceVariant（#B5/#18：primary 在 surface 上约 4.2:1，过不了 4.5 线）
+            val excerpt = card.summary.ifBlank {
+                card.content.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
             }
+            ListItem(
+                headlineContent = {
+                    Text(
+                        text = localizedDate(card.date, FormatStyle.MEDIUM),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                },
+                supportingContent = if (excerpt.isNotBlank()) {
+                    {
+                        Text(
+                            text = excerpt,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    null
+                },
+                modifier = Modifier.clickable { onOpen(card.id) },
+                colors = ListItemDefaults.colors(
+                    headlineColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
             HorizontalDivider()
         }
     }
@@ -262,6 +310,7 @@ private fun DiaryDetailTopBar(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     TopAppBar(
         title = { Text(stringResource(R.string.common_diary)) },
         navigationIcon = {
@@ -281,17 +330,36 @@ private fun DiaryDetailTopBar(
                     ),
                 )
             }
+            // 编辑保留独立图标位：基调 chip 只在有条目标注时出现，而自动生成可能落
+            // UNKNOWN（DiaryGenerator.toneOf 的既定回落），chip 不是处处可达的编辑入口
             IconButton(onClick = onEdit) {
                 Icon(
                     imageVector = Icons.Filled.Edit,
                     contentDescription = stringResource(R.string.common_edit),
                 )
             }
-            IconButton(onClick = onDelete) {
+            // 删除降权进 ⋮（池项 §1.5 口径调整 B）：破坏性动作与朗读/编辑同排太顺手，
+            // ⋮ 多一层点开距离；撤销条行为不变
+            IconButton(onClick = { menuOpen = true }) {
                 Icon(
-                    imageVector = Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.common_delete),
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.common_more_options),
                 )
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_delete)) },
+                        leadingIcon = {
+                            Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        },
+                    )
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -304,45 +372,54 @@ private fun DiaryDetailTopBar(
 private fun DiaryDetail(
     card: KnowledgeCard,
     modifier: Modifier = Modifier,
+    onToneClick: () -> Unit,
 ) {
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()),
     ) {
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = localizedDate(card.date, FormatStyle.LONG),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        toneLabelRes(card.tone)?.let { res ->
-            Spacer(Modifier.height(4.dp))
+        // 阅读列（池项 #C7）：手机 360dp 全宽不受影响，宽屏/平板封顶 640dp 居中
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = DIARY_READ_MAX_WIDTH)
+                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 16.dp),
+        ) {
+            Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(res),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.tertiary,
+                text = localizedDate(card.date, FormatStyle.LONG),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
+            toneLabelRes(card.tone)?.let { res ->
+                Spacer(Modifier.height(4.dp))
+                // 基调升 AssistChip（池项 #C8）：可点直达编辑改基调；UNKNOWN 是
+                // 「没标注」不是第五种情绪，不显示 chip（KnowledgeCard 既有裁定）
+                AssistChip(
+                    onClick = onToneClick,
+                    label = { Text(stringResource(res)) },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = card.content,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = card.content,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(24.dp))
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DiaryEditTopBar(
-    enabled: Boolean,
     onCancel: () -> Unit,
-    onSave: () -> Unit,
 ) {
     TopAppBar(
         title = { Text(stringResource(R.string.diary_edit_title)) },
         navigationIcon = {
-            // 返回箭头即取消：草稿只在编辑态里活着，离开即丢
+            // 返回箭头即取消：草稿只在编辑态里活着，离开即丢；保存/取消的确认位在底栏
             IconButton(onClick = onCancel) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -350,15 +427,28 @@ private fun DiaryEditTopBar(
                 )
             }
         },
-        actions = {
-            TextButton(onClick = onSave, enabled = enabled) {
-                Text(stringResource(R.string.common_save))
-            }
-        },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         ),
     )
+}
+
+/** 编辑态底栏（池项 #E14）：MD3 表单终结动作的标准位，取消靠左、保存靠右。 */
+@Composable
+private fun DiaryEditBottomBar(
+    enabled: Boolean,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+) {
+    BottomAppBar {
+        TextButton(onClick = onCancel) {
+            Text(stringResource(R.string.common_cancel))
+        }
+        Spacer(Modifier.weight(1f))
+        Button(onClick = onSave, enabled = enabled) {
+            Text(stringResource(R.string.common_save))
+        }
+    }
 }
 
 /** 编辑页：正文/摘要/事件条目/基调四选/私密开关（照 MemoryEditorDialog 的最小行形状，不做 dialog）。 */
@@ -384,6 +474,9 @@ private fun DiaryEditor(
             onValueChange = onContent,
             modifier = Modifier.fillMaxWidth(),
             minLines = 6,
+            // 钉 extraSmall=4dp（池项 #D10/待测①）：主题无自定义 Shapes，显式钉死防将来漂移；
+            // 颜色一律不传，吃 OutlinedTextFieldDefaults 的主题默认
+            shape = MaterialTheme.shapes.extraSmall,
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
@@ -392,33 +485,50 @@ private fun DiaryEditor(
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.diary_summary_label)) },
             singleLine = true,
+            shape = MaterialTheme.shapes.extraSmall,
         )
         Spacer(Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.diary_events_label),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        draft.events.forEach { event ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = event.text,
-                    onValueChange = { onEventText(event.id, it) },
-                    modifier = Modifier.weight(1f),
+        // 事件组收进 tonal 容器（池项 #D11）：子框与摘要外框从此不同权
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.diary_events_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                IconButton(onClick = { onRemoveEvent(event.id) }) {
+                draft.events.forEach { event ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = event.text,
+                            onValueChange = { onEventText(event.id, it) },
+                            modifier = Modifier.weight(1f),
+                            shape = MaterialTheme.shapes.extraSmall,
+                        )
+                        IconButton(onClick = { onRemoveEvent(event.id) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.diary_remove_event),
+                            )
+                        }
+                    }
+                }
+                FilledTonalButton(onClick = onAddEvent) {
                     Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = stringResource(R.string.diary_remove_event),
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.diary_add_event))
                 }
             }
-        }
-        TextButton(onClick = onAddEvent) {
-            Text(stringResource(R.string.diary_add_event))
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -434,35 +544,48 @@ private fun DiaryEditor(
                 FilterChip(
                     selected = candidate == draft.tone,
                     onClick = { onTone(candidate) },
+                    // M3 1.4 不会自动画选中对勾（池项 #D12，已核 ChipContent 只收 leadingIcon）
+                    leadingIcon = if (candidate == draft.tone) {
+                        {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     label = {
                         // EDITABLE_TONES 不含 UNKNOWN，标签必在
                         Text(
                             stringResource(toneLabelRes(candidate)!!),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     },
                 )
             }
         }
         Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.diary_private),
-                    style = MaterialTheme.typography.bodyMedium,
+        // 私密行升 ListItem+toggleable（池项 #D13/#E13）：整行可点、命中≥48dp，
+        // 子 Switch 清语义免得读两遍
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.diary_private)) },
+            supportingContent = { Text(stringResource(R.string.diary_private_desc)) },
+            trailingContent = {
+                Switch(
+                    checked = draft.isPrivate,
+                    onCheckedChange = null,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
-                Text(
-                    text = stringResource(R.string.diary_private_desc),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Switch(checked = draft.isPrivate, onCheckedChange = onPrivate)
-        }
+            },
+            modifier = Modifier.toggleable(
+                value = draft.isPrivate,
+                role = Role.Switch,
+                onValueChange = onPrivate,
+            ),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
