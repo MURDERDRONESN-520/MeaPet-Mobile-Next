@@ -1,14 +1,10 @@
 package com.meapet.mobile.chat
 
+import com.meapet.mobile.dataconv.ConversionStep
+import com.meapet.mobile.dataconv.DataConversion
+import com.meapet.mobile.dataconv.DataFormatRegistry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 
 /**
  * 会话文件的信封。v1 是裸的 `List<ChatMessage>` 数组，没有任何自我描述；
@@ -79,24 +75,17 @@ object ConversationFormat {
     /** v1：裸数组，无版本字段。 */
     const val LEGACY_VERSION = 1
 
-    /** 当前写侧版本。 */
-    const val CURRENT_VERSION = 2
+    /** 当前写侧版本（登记表收口，见 [DataFormatRegistry]）。 */
+    const val CURRENT_VERSION = DataFormatRegistry.CHAT
 
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
-    private class Step(val from: Int, val to: Int, val transform: (JsonElement) -> JsonElement)
-
     private val steps = listOf(
-        Step(LEGACY_VERSION, 2) { element ->
-            // v1 的整个文件就是消息数组；包进信封即可，没有别的语义要翻
-            buildJsonObject {
-                put("dataVersion", 2)
-                put("messages", element)
-            }
-        },
+        // v1 的整个文件就是消息数组；包进信封即可，没有别的语义要翻
+        DataConversion.wrapIntoEnvelope("messages", to = 2),
     )
 
     /** 读出来的结果。[fromVersion] 低于当前版本时调用方要把升级结果写回——单向。 */
@@ -105,39 +94,22 @@ object ConversationFormat {
     }
 
     /**
-     * 解析并升级。
+     * 解析并升级（判定与推进收在全 app 唯一入口 [DataConversion]，这里只带会话自己的链与信封）。
      *
      * @throws ConversationTooNewException 文件版本比应用新
      * @throws Exception 文本压根不是 JSON（调用方按损坏文件处置，与"太新"是两件事）
      */
     fun read(text: String): ReadResult {
         val element = json.parseToJsonElement(text)
-        var version = detectVersion(element)
-        if (version > CURRENT_VERSION) throw ConversationTooNewException(version)
-        var current = element
         // 留档与"要不要写回"判断的是**来路**，所以源版本必须在链跑之前扣下来：
         // 跑完再读拿到的永远是当前版本，升级就变成静默的、也不会有备份。
-        val fromVersion = version
-        while (version < CURRENT_VERSION) {
-            val step = steps.firstOrNull { it.from == version }
-                ?: throw IllegalStateException("会话文件没有从版本 $version 前进的升级步骤，拒绝猜测升级结果")
-            if (step.to != version + 1) {
-                throw IllegalStateException("升级链在版本 $version 处跳号到 ${step.to}，链本身坏了")
-            }
-            current = step.transform(current)
-            version = step.to
-        }
-        val envelope = json.decodeFromJsonElement(ConversationEnvelope.serializer(), current)
+        val fromVersion = DataConversion.detectVersion(element, "会话文件", LEGACY_VERSION)
+        if (fromVersion > CURRENT_VERSION) throw ConversationTooNewException(fromVersion)
+        val upgraded = DataConversion.forward("会话文件", steps, CURRENT_VERSION, fromVersion, element)
+        val envelope = json.decodeFromJsonElement(ConversationEnvelope.serializer(), upgraded)
         return ReadResult(envelope, fromVersion)
     }
 
     fun write(envelope: ConversationEnvelope): String =
         json.encodeToString(ConversationEnvelope.serializer(), envelope)
-
-    private fun detectVersion(element: JsonElement): Int = when {
-        element is JsonArray -> LEGACY_VERSION
-        element is JsonObject -> element["dataVersion"]?.jsonPrimitive?.intOrNull
-            ?: throw IllegalStateException("会话信封缺少 dataVersion，无法判断该按哪条链升级")
-        else -> throw IllegalStateException("会话文件既不是数组也不是对象")
-    }
 }

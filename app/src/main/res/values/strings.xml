@@ -194,6 +194,10 @@
     <string name="knowledge_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。另外，当你问起过去的事时，它还可能把你的问题连同日记条目的摘录发给 API，用来查找相关记忆（设备上没装嵌入模型时的做法）。第一次会从最早没记的日子一口气补到现在，日子多时要等上一阵。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
     <string name="knowledge_ack_confirm">同意并生成</string>
     <string name="knowledge_ack_dismiss">暂不</string>
+    <string name="upgrade_backup_title">先导出一份备份</string>
+    <string name="upgrade_backup_body">检测到应用刚完成版本升级。开始转换数据之前，要先导出一份完整备份包——万一转换出问题，它是把数据原样找回来的唯一凭据。口令忘了的备份包打不开，请记牢。\n\n选「暂不」则这一轮不转换，下次打开会再问。</string>
+    <string name="upgrade_backup_confirm">导出备份并继续</string>
+    <string name="upgrade_backup_dismiss">暂不，下次再问</string>
     <string name="knowledge_backfill_wait_title">正在补写日记</string>
     <string name="knowledge_backfill_wait_status">正在逐天补写：第 %1$d 天，共 %2$d 天</string>
     <string name="knowledge_backfill_wait_status_api">正在补写 %1$s：等模型回复…（已完成 %2$d/%3$d 天）</string>

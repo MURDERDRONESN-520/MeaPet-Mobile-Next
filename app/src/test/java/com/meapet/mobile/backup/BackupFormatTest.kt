@@ -54,13 +54,21 @@ class BackupFormatTest {
      * 会话条目已升到 schema 2（裸数组 → 带 `dataVersion` 的信封）。
      * 这条原先断言的是"schema=2 要拒"，钉的其实是**旧格式**——规格变了断言必须跟着变，
      * 否则测试会把已经修好的行为再钉回去一次。
+     *
+     * memory/knowledge 同一批升到 2（data-forward-conversion-module）：旧 schema 1 是
+     * 真实存在过的出端形状（memory 自 1.8.0、knowledge 在 1.8.1 开发周期内），经
+     * LEGACY_ACCEPTED 收下后由各自的单向升级链升上来。
      */
     @Test
     fun entrySchemaTooNew_orUnknownName_rejectsThatEntryOnly() {
         assertTrue("chat schema 2 是当前写侧版本", BackupFormat.entrySupported(ManifestEntry("chat", schema = 2, bytes = 1, path = "files/chat")))
         assertTrue("v1 包要能导进来（导入后走单向升级链）", BackupFormat.entrySupported(ManifestEntry("chat", schema = 1, bytes = 1, path = "files/chat")))
         assertFalse("比应用新的会话条目一律拒", BackupFormat.entrySupported(ManifestEntry("chat", schema = 3, bytes = 1, path = "files/chat")))
-        assertFalse("memory 没声明收旧版，schema 2 就是过新", BackupFormat.entrySupported(ManifestEntry("memory", schema = 2, bytes = 1, path = "files/memory")))
+        assertTrue("memory schema 2 是当前写侧版本", BackupFormat.entrySupported(ManifestEntry("memory", schema = 2, bytes = 1, path = "files/memory")))
+        assertTrue("1.8.0 野外包的 memory schema 1 要能导进来", BackupFormat.entrySupported(ManifestEntry("memory", schema = 1, bytes = 1, path = "files/memory")))
+        assertFalse("比应用新的 memory 条目一律拒", BackupFormat.entrySupported(ManifestEntry("memory", schema = 3, bytes = 1, path = "files/memory")))
+        assertTrue("knowledge schema 2 是当前写侧版本", BackupFormat.entrySupported(ManifestEntry("knowledge", schema = 2, bytes = 1, path = "files/knowledge")))
+        assertTrue("开发周期内的 knowledge schema 1 要能导进来", BackupFormat.entrySupported(ManifestEntry("knowledge", schema = 1, bytes = 1, path = "files/knowledge")))
         assertFalse(BackupFormat.entrySupported(ManifestEntry("secrets", schema = 1, bytes = 1, path = "files/secrets")))
         assertEquals(null, BackupCategory.fromEntryName("secrets"))
         assertEquals(BackupCategory.WALLPAPER, BackupCategory.fromEntryName("wallpaper"))

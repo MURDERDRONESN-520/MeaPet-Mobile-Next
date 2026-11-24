@@ -12,6 +12,7 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.meapet.mobile.dataconv.DataFormatRegistry
 import com.meapet.mobile.knowledge.CardOrigin
 import com.meapet.mobile.knowledge.CardSource
 import com.meapet.mobile.knowledge.CardStatus
@@ -189,7 +190,7 @@ interface KnowledgeDao {
 
 @Database(
     entities = [KnowledgeCardRow::class, KnowledgeMetaRow::class, KnowledgeVecRow::class],
-    version = 4,
+    version = DataFormatRegistry.ROOM_KNOWLEDGE,
     exportSchema = false,
 )
 abstract class KnowledgeDatabase : RoomDatabase() {

@@ -24,8 +24,20 @@ import java.util.zip.ZipInputStream
  * [SmolVlmModelManager.importFromZip] 落盘，语义嵌入两件（model_int8.onnx + tokenizer.json）
  * 走 [com.meapet.mobile.knowledge.embedding.EmbeddingModelManager.importFromZip]——
  * 它们都只解压自己认得的文件名、多余条目一律跳过，所以同一个 zip 喂几家各取所需，
- * 各家的落盘逻辑零改动。这里只做**包级三件事**：读 `dlc.json`、验包 id、验声明文件都在，
+ * 各家的落盘逻辑零改动。这里只做**包级四件事**：读 `dlc.json`、验版本、验包 id、验声明文件都在，
  * 然后按包 id 分发。
+ *
+ * ## 声明文件契约（data-forward-conversion-module · 人裁 2026-11-23「声明文件要包含什么须文档开明」）
+ * `dlc.json` 是 zip 内平铺的一份 JSON 声明，四字段：
+ * | 字段 | 型 | 必填 | 语义 |
+ * |---|---|---|---|
+ * | `version` | Int | **是（无默认值）** | 包格式版本。读侧：不高于 [DLC_MANIFEST_VERSION] 放行，更高版本拒收并明说（与备份 manifest 同口径）；缺字段解析即败、不猜 |
+ * | `id` | String | 是 | 包 id，分发键；未知 id 拒收（现值 `dlc-local-screen` / `dlc-embedding`） |
+ * | `title` | String | 否 | 展示名 |
+ * | `files` | List&lt;String&gt; | 是 | 包内应齐备的文件清单（声明文件自身除外）；缺文件拒收 |
+ *
+ * 包格式演进沿单向链补步（同数据前进承诺）；DLC 包 1.8.1 首次出端，生而干净，无旧包兼容负担。
+ * 模型文件本身不在格式演进范围——那是装载校验，不是数据转换。
  */
 class DlcPackManager(private val context: Context) {
 
@@ -40,6 +52,19 @@ class DlcPackManager(private val context: Context) {
 
         /** 语义嵌入包 id（Qwen3-Embedding-0.6B int8 + tokenizer，rag-embedding-dlc-path）。 */
         const val ID_EMBEDDING = "dlc-embedding"
+
+        /** 当前读侧支持的 `dlc.json` 包格式版本（写侧同值）。 */
+        const val DLC_MANIFEST_VERSION = 1
+
+        /** 版本闸（纯函数便于 JVM 单测）：不高于支持值放行，更高拒收并明说。 */
+        internal fun checkManifestVersion(version: Int) {
+            if (version > DLC_MANIFEST_VERSION) {
+                error(
+                    "DLC 包格式版本 $version 比本应用支持的最高版本 " +
+                        "$DLC_MANIFEST_VERSION 新，请升级应用后再导入"
+                )
+            }
+        }
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -75,6 +100,7 @@ class DlcPackManager(private val context: Context) {
         try {
             runCatching {
                 val manifest = readManifest(uri)
+                checkManifestVersion(manifest.version)
                 val required = requiredByPack[manifest.id]
                     ?: error("不是已知 DLC 包：${manifest.id}")
                 val missing = required.filterNot { manifest.files.contains(it) }
@@ -126,9 +152,14 @@ class DlcPackManager(private val context: Context) {
     }
 }
 
-/** `dlc.json` 的形状。字段就这三个：是什么、叫什么、里面有什么。 */
+/**
+ * `dlc.json` 的形状。四字段：第几版、是什么、叫什么、里面有什么。
+ * [version] 必填无默认——包里没写版本就无从按契约升级，解析当场失败，不猜。
+ */
 @Serializable
 data class DlcManifest(
+    /** 包格式版本。读侧：不高于支持值放行、更高拒收（口径见 [DlcPackManager] 类注）。 */
+    val version: Int,
     /** 包 id。分发按它来；未知 id 拒收。 */
     val id: String,
     /** 展示名。 */

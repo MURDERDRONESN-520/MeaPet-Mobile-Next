@@ -212,6 +212,13 @@ object SettingsKeys {
     const val BACKUP_NOTICE_ACKED = "backup_notice_acked"
 
     /**
+     * 上次打开时所在的应用版本号（versionCode）——**覆盖升级的判定锚**（覆盖升级＝版本
+     * 升级后的首次开启）。启动时与当前值比较：小了就是刚升级，转换动手前先要求导出备份。
+     * 不进导出白名单：它是设备自身的升级进度，不是要搬去别的设备的数据。
+     */
+    const val LAST_SEEN_VERSION_CODE = "last_seen_version_code"
+
+    /**
      * 常驻加密总开关（封形 A：默认关）。磁盘形态看文件自描述，这个键只决定写侧；
      * 不入 G4 白名单（封版清单 20 键不动）。
      */
@@ -445,6 +452,8 @@ object SettingsKeys {
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false
+        /** 0 = 没记录过（首次安装，或 1.8.0 时代装上的老机器——后者配合 first_launch 区分）。 */
+        const val LAST_SEEN_VERSION_CODE = 0
 
         // 常驻加密（封形 A 出厂默认关）
         const val AT_REST_ENCRYPTION_ENABLED = false

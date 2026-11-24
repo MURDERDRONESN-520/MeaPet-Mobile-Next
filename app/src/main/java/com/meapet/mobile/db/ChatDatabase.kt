@@ -11,6 +11,7 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
+import com.meapet.mobile.dataconv.DataFormatRegistry
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -169,7 +170,7 @@ interface ChatDao {
 
 @Database(
     entities = [ChatMessageRow::class, ChatStateRow::class, ChatMetaRow::class],
-    version = 1,
+    version = DataFormatRegistry.ROOM_CHAT,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {

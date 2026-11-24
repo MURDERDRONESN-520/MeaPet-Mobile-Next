@@ -193,6 +193,10 @@
     <string name="knowledge_ack_body">Each day you first open the app, your pet backfills diary entries for days not yet written. Writing one entry sends that day\'s material to the API you configured, possibly including: your chat history, memories formed that day, and screen text captured by screen recognition. Also, when you ask about the past, it may send your question along with excerpts of diary entries to the API to find relevant memories (the fallback used when no on-device embedding model is installed). The first run backfills every unwritten day in one go — with many days it can take a while. Confirm to start; \"Not now\" skips this round, and you\'ll be asked again next time.</string>
     <string name="knowledge_ack_confirm">Agree and generate</string>
     <string name="knowledge_ack_dismiss">Not now</string>
+    <string name="upgrade_backup_title">Export a backup first</string>
+    <string name="upgrade_backup_body">The app was just upgraded. Before converting your data, a full backup package must be exported first — if anything goes wrong during conversion, it is the only way to get your data back exactly as it was. A backup with a forgotten password cannot be opened, so keep it safe.\n\nChoosing "Not now" skips conversion for this session; you will be asked again next time.</string>
+    <string name="upgrade_backup_confirm">Export backup and continue</string>
+    <string name="upgrade_backup_dismiss">Not now, ask next time</string>
     <string name="knowledge_backfill_wait_title">Writing your diary</string>
     <string name="knowledge_backfill_wait_status">Backfilling day by day: day %1$d of %2$d</string>
     <string name="knowledge_backfill_wait_status_api">Writing %1$s: waiting for the model… (%2$d of %3$d days done)</string>

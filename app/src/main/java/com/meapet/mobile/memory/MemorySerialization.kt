@@ -1,5 +1,8 @@
 package com.meapet.mobile.memory
 
+import com.meapet.mobile.dataconv.DataConversion
+import com.meapet.mobile.dataconv.DataFormatRegistry
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
@@ -10,21 +13,47 @@ import kotlinx.serialization.json.Json
  *
  * 2026-11-18 起 Room 形态也用这一份编码做导出/导入对账（[com.meapet.mobile.db.RoomMemoryStore]），
  * 所以由 internal 放开为 public——JSON 在迁移后退位为交换格式，交换格式只有一套才有意义。
+ *
+ * ## 单向版本链（data-forward-conversion-module）
+ * 版本写在数据本身（信封 [MemoryEnvelope] 的 `dataVersion`）：v1 是裸的
+ * `List<MemoryItem>` 数组、无自我描述（1.8.0 出端时的形状，野外包真实存在）；
+ * v2 起文件自己说自己是几版。读侧走全 app 唯一入口 [DataConversion] 的链，
+ * 旧形状升上来，比应用新的形状整包拒收。
  */
+@Serializable
+data class MemoryEnvelope(
+    val dataVersion: Int = DataFormatRegistry.MEMORY,
+    val items: List<MemoryItem> = emptyList(),
+)
+
 object MemorySerialization {
+
+    /** v1：裸数组，无版本字段。 */
+    const val LEGACY_VERSION = 1
 
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
-    /** 序列化为 JSON 文本。 */
-    fun encode(items: List<MemoryItem>): String = json.encodeToString(items)
+    private val steps = listOf(
+        // v1 的整个文件就是条目数组；包进信封即可，没有别的语义要翻
+        DataConversion.wrapIntoEnvelope("items", to = DataFormatRegistry.MEMORY),
+    )
+
+    /** 序列化为 JSON 文本（写侧只写当前版本的信封）。 */
+    fun encode(items: List<MemoryItem>): String =
+        json.encodeToString(MemoryEnvelope.serializer(), MemoryEnvelope(items = items))
 
     /**
-     * 从 JSON 文本反序列化。
+     * 从 JSON 文本反序列化：任意历史形状沿链升到当前再解。
      *
-     * @throws Exception 文本不是合法的记忆列表 JSON 时抛出，由调用方决定如何处置
+     * @throws Exception 文本不是合法的记忆 JSON（含比应用新的版本）时抛出，由调用方决定如何处置
      */
-    fun decode(text: String): List<MemoryItem> = json.decodeFromString(text)
+    fun decode(text: String): List<MemoryItem> {
+        val element = json.parseToJsonElement(text)
+        val fromVersion = DataConversion.detectVersion(element, "记忆数据", LEGACY_VERSION)
+        val upgraded = DataConversion.forward("记忆数据", steps, DataFormatRegistry.MEMORY, fromVersion, element)
+        return json.decodeFromJsonElement(MemoryEnvelope.serializer(), upgraded).items
+    }
 }

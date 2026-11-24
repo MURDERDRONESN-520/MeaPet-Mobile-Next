@@ -158,6 +158,7 @@ class SettingsManager(
     private val KEY_ONBOARDING_OPEN_COUNT = intPreferencesKey(SettingsKeys.ONBOARDING_OPEN_COUNT)
 
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
+    private val KEY_LAST_SEEN_VERSION_CODE = intPreferencesKey(SettingsKeys.LAST_SEEN_VERSION_CODE)
     private val KEY_AT_REST_ENCRYPTION_ENABLED = booleanPreferencesKey(SettingsKeys.AT_REST_ENCRYPTION_ENABLED)
 
     // ── Flows (响应式订阅) ────────────────────────────
@@ -774,6 +775,15 @@ class SettingsManager(
     /** 「导出包里有什么」的告知是否已确认过（默认未确认，首次导出前必弹一次）。 */
     fun isBackupNoticeAcked(): Boolean =
         currentPrefs()[KEY_BACKUP_NOTICE_ACKED] ?: SettingsKeys.Defaults.BACKUP_NOTICE_ACKED
+
+    /** 上次打开时的 versionCode（0 = 没记录过）。覆盖升级＝当前值比它大，见 [SettingsKeys.LAST_SEEN_VERSION_CODE]。 */
+    fun getLastSeenVersionCode(): Int =
+        currentPrefs()[KEY_LAST_SEEN_VERSION_CODE] ?: SettingsKeys.Defaults.LAST_SEEN_VERSION_CODE
+
+    /** 记录「这次打开见到的版本号」（升级备份门放行后写；幂等）。 */
+    suspend fun setLastSeenVersionCode(code: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_LAST_SEEN_VERSION_CODE] = code }
+    }
 
     /** 地区编码（同步读取；空 = 未设置）。 */
     fun getRegion(): String =

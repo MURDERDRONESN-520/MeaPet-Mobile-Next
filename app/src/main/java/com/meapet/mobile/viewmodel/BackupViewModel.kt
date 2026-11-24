@@ -44,6 +44,11 @@ data class BackupUiState(
     val backupNoticeAcked: Boolean = SettingsKeys.Defaults.BACKUP_NOTICE_ACKED,
     /** 本机现在有东西的类别（判据与采集层一致），UI 用它给勾选行加提示。 */
     val available: Set<BackupCategory> = emptySet(),
+    /**
+     * 最近一次导出是否成功（成功置 true、再次导出开始时清回 false）。
+     * 给「升级首开备份门」这类外部观察者一个确定信号，避免对 [notice] 文本做匹配。
+     */
+    val exportSucceeded: Boolean = false,
 )
 
 /**
@@ -259,7 +264,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             _state.update { it.copy(notice = text(R.string.backup_nothing_selected)) }
             return
         }
-        _state.update { it.copy(busy = true, notice = null) }
+        _state.update { it.copy(busy = true, notice = null, exportSucceeded = false) }
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -279,7 +284,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             }
             result.onSuccess { (count, bytes) ->
                 _state.update {
-                    it.copy(busy = false, notice = text(R.string.backup_export_done_fmt, count, bytes))
+                    it.copy(busy = false, notice = text(R.string.backup_export_done_fmt, count, bytes), exportSucceeded = true)
                 }
             }.onFailure { t ->
                 _state.update { it.copy(busy = false, notice = t.readableMessage()) }

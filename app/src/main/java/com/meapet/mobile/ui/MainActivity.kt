@@ -39,11 +39,13 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.meapet.mobile.core.AppInfo
 import com.meapet.mobile.core.isDarkTheme
 import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.R
 import com.meapet.mobile.diary.DiaryBackfillOutcome
+import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.DiaryViewModel
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
@@ -52,6 +54,7 @@ import com.meapet.mobile.live2d.PetPlacement
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
 import com.meapet.mobile.ui.component.KnowledgeAckDialog
+import com.meapet.mobile.ui.component.UpgradeBackupDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
 import com.meapet.mobile.ui.onboarding.OnboardingTour
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
@@ -254,6 +257,8 @@ class MainActivity : ComponentActivity() {
                 var startupChecked by remember { mutableStateOf(false) }
                 // 打开次数先落成 Compose 状态：引导要按"第几次打开"分流（第 1 次自动播，第 2 次起先问）
                 var openCount by remember { mutableStateOf(0) }
+                // 首装判定要给备份门复用（markFirstLaunchDone 消费掉 first_launch 前先拍下来）
+                var wasFirstLaunch by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     // 快照未就绪时 isFirstLaunch() / 计数自增都会落到空快照的默认值：
                     // 误判首启会 markFirstLaunchDone() 并弹隐私/更新窗（写持久化状态、无法自愈），
@@ -261,6 +266,7 @@ class MainActivity : ComponentActivity() {
                     settingsManager.awaitLoaded()
                     openCount = settingsManager.incrementOnboardingOpenCount()
                     val firstLaunch = settingsManager.isFirstLaunch()
+                    wasFirstLaunch = firstLaunch
                     if (firstLaunch) {
                         settingsManager.markFirstLaunchDone()
                         showUpdateOptInDialog = true
@@ -285,8 +291,31 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // ── 覆盖升级备份门（data-forward-conversion-module）──
+                // 覆盖升级＝版本升级后的首次开启：转换动手前复用导出界面要求导出备份，
+                // 与导入路径「包即原件」取得同一个保证（转换前原件在手）。
+                // 首装（first_launch）不问：没有旧数据就没有要保的原件。
+                // 「暂不」不盖章——这一轮不转换，下次打开还会问；门只由导出本身打开。
+                val backupViewModel: BackupViewModel = viewModel()
+                var showUpgradeBackupGate by remember { mutableStateOf(false) }
+                var upgradeGateResolved by remember { mutableStateOf(false) }
+                var currentVersionCode by remember { mutableStateOf(0) }
+                LaunchedEffect(startupChecked, showUpdateOptInDialog) {
+                    if (!startupChecked || showUpdateOptInDialog) return@LaunchedEffect
+                    currentVersionCode = AppInfo.readVersionCode(context)
+                    if (wasFirstLaunch) {
+                        settingsManager.setLastSeenVersionCode(currentVersionCode)
+                        upgradeGateResolved = true
+                    } else if (settingsManager.getLastSeenVersionCode() < currentVersionCode) {
+                        showUpgradeBackupGate = true
+                    } else {
+                        upgradeGateResolved = true
+                    }
+                }
+
                 // ── 日切补记（diary④）：当天首次打开，把「上一次总结到现在」的日记补齐 ──
                 // 与引导同款门控：等启动判定与更新弹窗收场再起，避免遮罩叠着遮罩。
+                // 备份门（上面）未放行前不起——升级首开的转换动手在导出之后。
                 // 跑批放 applicationScope：不随重组取消；Idle/Done/Failed 都静默——
                 // 失败不记账，下次打开缺日区间还在，从断点接着补。
                 // 首开确认后的爆量是例外（人裁 2026-11-21「必须强制告知并强制等待」）：
@@ -309,8 +338,8 @@ class MainActivity : ComponentActivity() {
                     }
                     return outcome
                 }
-                LaunchedEffect(startupChecked, showUpdateOptInDialog) {
-                    if (!startupChecked || showUpdateOptInDialog) return@LaunchedEffect
+                LaunchedEffect(startupChecked, showUpdateOptInDialog, upgradeGateResolved) {
+                    if (!startupChecked || showUpdateOptInDialog || !upgradeGateResolved) return@LaunchedEffect
                     container.applicationScope.launch { runDiaryBackfillOnce() }
                 }
 
@@ -325,6 +354,21 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { settingsManager.setEnableAutoUpdateCheck(false) }
                                 showUpdateOptInDialog = false
                             }
+                        )
+                    }
+                    if (showUpgradeBackupGate) {
+                        UpgradeBackupDialog(
+                            viewModel = backupViewModel,
+                            onExported = {
+                                scope.launch { settingsManager.setLastSeenVersionCode(currentVersionCode) }
+                                showUpgradeBackupGate = false
+                                upgradeGateResolved = true
+                            },
+                            onDeferred = {
+                                // 暂不＝这一轮不转换也不盖章：下次打开还会再问
+                                showUpgradeBackupGate = false
+                                upgradeGateResolved = true
+                            },
                         )
                     }
                     if (showDiaryAckDialog) {

@@ -1,6 +1,7 @@
 package com.meapet.mobile.backup
 
 import com.meapet.mobile.R
+import com.meapet.mobile.dataconv.DataFormatRegistry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -33,14 +34,18 @@ object BackupFormat {
 
     const val SUPPORTED_FORMAT = 1
 
+    /**
+     * 数据类条目的 schema 与数据自身的 `dataVersion` 同源（[com.meapet.mobile.dataconv.DataFormatRegistry]）——
+     * manifest 的逐条目版本戳不再各自记一份。文件类条目（壁纸/形象/头像）没有格式演进，恒 1。
+     */
     val SUPPORTED_SCHEMA: Map<String, Int> = mapOf(
         "settings" to 1,
-        "memory" to 1,
-        "knowledge" to 1,
-        // 会话升到 2：裸数组变成带 `dataVersion` 的信封（见 ConversationFormat）。
+        "memory" to DataFormatRegistry.MEMORY,
+        "knowledge" to DataFormatRegistry.KNOWLEDGE,
+        // 会话 2 = 带 `dataVersion` 的信封（见 ConversationFormat）。
         // 写侧只写 2；读侧 1 仍然收——但收的方式不是"兼容读分支"，而是把条目交给
         // ConversationFormat 的**单向升级链**，链自己会把它升到 2。
-        "chat" to 2,
+        "chat" to DataFormatRegistry.CHAT,
         "wallpaper" to 1,
         "pet_form" to 1,
         "avatar" to 1,
@@ -48,10 +53,13 @@ object BackupFormat {
 
     /**
      * 允许导入的**旧** schema。列在这里而不是散写进各导入器，是为了让"哪些历史版本还收"
-     * 一眼可见、且拒绝过新版本的行为保持默认。
+     * 一眼可见、且拒绝过新版本的行为保持默认。memory=1 是 1.8.0 出端时的裸数组形状（野外包
+     * 真实存在）；knowledge=1 是 1.8.1 开发周期内导出的裸数组（未发布版本之间的包）。
      */
     private val LEGACY_ACCEPTED: Map<String, Set<Int>> = mapOf(
         "chat" to setOf(1),
+        "memory" to setOf(1),
+        "knowledge" to setOf(1),
     )
 
     private val json = Json {

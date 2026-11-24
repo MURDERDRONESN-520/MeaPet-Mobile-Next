@@ -42,4 +42,11 @@ object AppInfo {
     } catch (_: Exception) {
         DEFAULT_VERSION
     }
+
+    /** 从 PackageManager 读取当前 versionCode（覆盖升级判定用；失败回退 0＝当没升过级）。 */
+    fun readVersionCode(context: Context): Int = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
+    } catch (_: Exception) {
+        0
+    }
 }

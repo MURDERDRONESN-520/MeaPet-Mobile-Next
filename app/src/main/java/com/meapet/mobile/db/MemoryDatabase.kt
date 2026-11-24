@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import com.meapet.mobile.dataconv.DataFormatRegistry
 import com.meapet.mobile.memory.MemoryItem
 import com.meapet.mobile.memory.MemoryType
 
@@ -110,7 +111,7 @@ interface MemoryDao {
 
 @Database(
     entities = [MemoryRow::class, MemoryMetaRow::class],
-    version = 1,
+    version = DataFormatRegistry.ROOM_MEMORY,
     exportSchema = false,
 )
 abstract class MemoryDatabase : RoomDatabase() {

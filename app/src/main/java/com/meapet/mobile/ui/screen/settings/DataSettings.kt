@@ -46,7 +46,7 @@ import com.meapet.mobile.viewmodel.BackupUiState
 import com.meapet.mobile.viewmodel.BackupViewModel
 
 /** 短于这个长度只提示、不拦（人工口径：口令由用户定，弱口令的代价由用户承担）。 */
-private const val WEAK_PASSWORD_CHARS = 8
+internal const val WEAK_PASSWORD_CHARS = 8
 
 /**
  * 「数据与备份」页：导出（选类别 + 定口令 + SAF 创建文档）与导入（选包 → 校验 → 勾选 → 强制确认）。
