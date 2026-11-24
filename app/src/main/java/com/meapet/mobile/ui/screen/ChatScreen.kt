@@ -1056,7 +1056,10 @@ private fun MessageList(
                     ) {
                         Text(
                             text = stringResource(R.string.chat_thinking),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            // 跟随气泡透明度（llz 2ef23a8「底部栏跟随气泡透明度」的等价落地）：
+                            // 我方无 llz 那套覆盖式 MeaBusyBar，等待提示是列表内这一行，
+                            // 故把固定 alpha 改为在设置值之上乘底数 0.7。
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f * bubbleAlpha)
                         )
                     }
                 }
