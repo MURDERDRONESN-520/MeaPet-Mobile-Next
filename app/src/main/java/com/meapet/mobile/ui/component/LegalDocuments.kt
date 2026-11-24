@@ -25,11 +25,13 @@ import com.meapet.mobile.R
  * 所以用户在应用里读到的许可条款，与仓库里那份永远是同一个字节序列；
  * 手抄副本会出现「根文件改了、应用里还在读旧条款」这种最难堪的漂移。
  *
- * 不套 Markdown 渲染器：NOTICE 里的表格在等宽纯文本下仍读得通，而渲染要么再引一套排版，
- * 要么把聊天里那套 Markwon 拖进来（它正带着待裁的那件 copyleft 组件），都不值。
+ * 两类法律文本分开渲染：MIT LICENSE 是协议原文，保持等宽纯文本原样；NOTICE 是说明文档，
+ * 走 [MarkdownText]（复用聊天那套 Markwon——它已在 APK 内，无新依赖、未启用 HtmlPlugin，
+ * 来源是随包资产而非外部输入）。[markdown] 控制这一分支。
+ * 旧决策「不套 Markdown（Markwon 带 copyleft）」因 Markwon 已在用而失效，2026-11-24 翻案（人裁）。
  */
 @Composable
-fun LegalDocumentContent(assetPath: String, intro: String) {
+fun LegalDocumentContent(assetPath: String, intro: String, markdown: Boolean = false) {
     val context = LocalContext.current
     val text = remember(assetPath) {
         runCatching {
@@ -51,7 +53,16 @@ fun LegalDocumentContent(assetPath: String, intro: String) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error
             )
+        } else if (markdown) {
+            // NOTICE 是说明文档：标题/列表/表格/强调按 GFM 渲染，仍可长按选中复制。
+            MarkdownText(
+                markdown = text,
+                color = MaterialTheme.colorScheme.onSurface,
+                selectable = true,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
         } else {
+            // MIT LICENSE 是协议原文，保持等宽纯文本原样，不改排版。
             SelectionContainer {
                 Text(
                     text = text,

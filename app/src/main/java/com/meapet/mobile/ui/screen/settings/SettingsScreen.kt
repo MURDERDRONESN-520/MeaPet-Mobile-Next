@@ -425,7 +425,8 @@ internal fun SettingsScreen(
 
                     SettingsPage.NOTICE_DOC -> LegalDocumentContent(
                         assetPath = "legal/NOTICE.md",
-                        intro = stringResource(R.string.settings_notice_intro)
+                        intro = stringResource(R.string.settings_notice_intro),
+                        markdown = true
                     )
 
                     SettingsPage.DEVELOPER -> {

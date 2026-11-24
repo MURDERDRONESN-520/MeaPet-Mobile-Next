@@ -334,12 +334,13 @@ internal fun splitMarkdownTables(src: String): List<MarkdownSegment> {
 /**
  * 创建承载 Markdown 的 TextView（链接/行距等一次性配置）。
  *
- * **不开** `setTextIsSelectable`：原生文字选择在长按时弹出系统菜单 + 气泡浮标，
+ * 默认**不开** `setTextIsSelectable`：原生文字选择在长按时弹出系统菜单 + 气泡浮标，
  * 会把这块像素从消息操作菜单手里抢走（用户 2026-11-05 报的第 2 格）。长按改由
  * [onLongPress] 上报给消息行；要逐字选，用菜单里的「复制」——那才是可以放心选择的地方。
+ * [selectable] = true 时打开原生选择（法律文本要能抄走），聊天消息保持默认。
  *
- * 链接点击不依赖 selectable：它由 `LinkMovementMethod` 与 URL touchable span 驱动，
- * 与文字选择无关，关掉之后照常可点。
+ * 链接点击不依赖 selectable：它由 `LinkMovementMethod` 与 URL touchable span 驱动。
+ * `setTextIsSelectable(true)` 会覆盖 movementMethod，故把它放在 movementMethod 设置**之前**。
  *
  * [onLongPress] 收到的是**窗口坐标**：菜单要锚在手指上，而 `performLongClick` 不带落点，
  * 所以用一个不吃事件的 touch 监听把按下那点记下来，长按时连同 View 自己的窗口位置一起报出去。
@@ -347,12 +348,14 @@ internal fun splitMarkdownTables(src: String): List<MarkdownSegment> {
 private fun createMarkdownTextView(
     ctx: Context,
     onLongPress: ((Offset) -> Unit)?,
+    selectable: Boolean = false,
 ): TextView = TextView(ctx).apply {
-    movementMethod = LinkMovementMethod.getInstance()
     typeface = Typeface.SANS_SERIF
     setLineSpacing(0f, 1.2f)
     // 选中高亮：半透明主题蓝（复制弹窗里仍会选到字，颜色留着）
     setHighlightColor(0x553F51B5)
+    if (selectable) setTextIsSelectable(true)
+    movementMethod = LinkMovementMethod.getInstance()
     if (onLongPress != null) {
         var downX = 0f
         var downY = 0f
@@ -403,6 +406,8 @@ fun MarkdownText(
     availableWidth: Dp = Dp.Unspecified,
     horizontalPadding: Dp = 0.dp,
     onLongPress: ((Offset) -> Unit)? = null,
+    /** true = 允许长按选中文字（法律文本要能抄走）；聊天保持默认 false，长按归操作菜单。 */
+    selectable: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -438,6 +443,7 @@ fun MarkdownText(
             textColor = textColor,
             codeBg = codeBg,
             onLongPress = onLongPress,
+            selectable = selectable,
             modifier = modifier.padding(horizontal = horizontalPadding)
         )
         return
@@ -459,7 +465,8 @@ fun MarkdownText(
                     codeBg = codeBg,
                     contentWidth = tableWidth,
                     horizontalPadding = horizontalPadding,
-                    onLongPress = onLongPress
+                    onLongPress = onLongPress,
+                    selectable = selectable
                 )
             } else {
                 MarkdownBody(
@@ -468,6 +475,7 @@ fun MarkdownText(
                     textColor = textColor,
                     codeBg = codeBg,
                     onLongPress = onLongPress,
+                    selectable = selectable,
                     modifier = Modifier.padding(horizontal = horizontalPadding)
                 )
             }
@@ -488,6 +496,7 @@ private fun MarkdownBody(
     textColor: Color,
     codeBg: Color,
     onLongPress: ((Offset) -> Unit)?,
+    selectable: Boolean,
     modifier: Modifier = Modifier,
 ) {
     // 解析结果按 (markwon, source) 缓存：主题/气泡透明度变化只走 update 改色，
@@ -495,7 +504,7 @@ private fun MarkdownBody(
     val parsed = remember(markwon, source) { markwon.toMarkdown(source) }
     AndroidView(
         modifier = modifier,
-        factory = { ctx -> createMarkdownTextView(ctx, onLongPress) },
+        factory = { ctx -> createMarkdownTextView(ctx, onLongPress, selectable) },
         update = { tv ->
             tv.setTextColor(textColor.toArgb())
             tv.setHintTextColor(codeBg.toArgb())
@@ -529,6 +538,7 @@ private fun ScrollableMarkdownBody(
     contentWidth: Dp,
     horizontalPadding: Dp,
     onLongPress: ((Offset) -> Unit)?,
+    selectable: Boolean,
 ) {
     val density = LocalDensity.current
     val contentWidthPx = with(density) { contentWidth.roundToPx() }
