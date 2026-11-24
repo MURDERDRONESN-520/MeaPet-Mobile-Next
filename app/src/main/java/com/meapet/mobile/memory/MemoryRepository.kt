@@ -92,6 +92,12 @@ class MemoryRepository(
             LegacyMemoryRead.Ready(MemorySerialization.decode(text))
         } catch (e: CancellationException) {
             throw e
+        } catch (e: com.meapet.mobile.dataconv.DataConversionException) {
+            // 转换失败不属于"文件真坏"：不挪 .corrupt、不按空继续——原样留着，
+            // 登记装配层弹窗（DataConversionNotice），库侧照 Refused 处置
+            Log.e(TAG, "Legacy memories failed forward conversion; file kept untouched", e)
+            com.meapet.mobile.dataconv.DataConversionNotice.post("记忆")
+            return LegacyMemoryRead.Refused
         } catch (e: Exception) {
             Log.e(TAG, "Migration read: failed to parse memories, backing up corrupted file", e)
             backupCorruptedFileLocked()

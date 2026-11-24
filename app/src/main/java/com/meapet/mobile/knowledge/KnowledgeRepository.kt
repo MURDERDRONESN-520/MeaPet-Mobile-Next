@@ -155,6 +155,12 @@ class KnowledgeRepository(
             LegacyKnowledgeRead.Ready(KnowledgeSerialization.decode(text))
         } catch (e: CancellationException) {
             throw e
+        } catch (e: com.meapet.mobile.dataconv.DataConversionException) {
+            // 转换失败不属于"文件真坏"：不挪 .corrupt、不按空继续——原样留着，
+            // 登记装配层弹窗（DataConversionNotice），库侧照 Refused 处置
+            Log.e(TAG, "Legacy knowledge failed forward conversion; file kept untouched", e)
+            com.meapet.mobile.dataconv.DataConversionNotice.post("日记")
+            return LegacyKnowledgeRead.Refused
         } catch (e: Exception) {
             Log.e(TAG, "Migration read: failed to parse knowledge, backing up corrupted file", e)
             backupCorruptedFileLocked()

@@ -863,6 +863,11 @@
     <string name="backup_nothing_selected">カテゴリが何も選択されていません</string>
     <string name="backup_import_done_fmt">%1$d 種類の内容をインポートしました（計 %2$d バイト）。パッケージの書き出し時刻は %3$s です。</string>
     <string name="backup_import_failed_prefix">インポート失敗：</string>
+    <string name="backup_convert_failed_title">データ変換に失敗しました</string>
+    <string name="backup_convert_failed_body">このデータは現在のバージョンに変換できませんでした。元のまま手つかずで保存されています。以前エクスポートしたバックアップパッケージから復元してください。</string>
+    <string name="backup_convert_failed_ok">わかりました</string>
+    <string name="migration_convert_blocked_title">旧データは未移行です</string>
+    <string name="migration_convert_blocked_body">ディスク上の旧%1$sは旧バージョンが書いたデータで、現在のバージョンに変換できませんでした。ディスクにそのまま残しており、アプリ内では一時的に表示されません。対応するアプリ バージョンに更新すれば自動的に移行されます。他の機能には影響しません。</string>
     <string name="backup_export_done_fmt">%1$d 項目を書き出しました（%2$d バイト）</string>
     <string name="backup_verify_failed">パッケージ検証に失敗しました</string>
     <string name="backup_export_key_unavailable_fmt">端末常駐暗号が解けません（鍵階層）。書き出しを中止：%1$s</string>

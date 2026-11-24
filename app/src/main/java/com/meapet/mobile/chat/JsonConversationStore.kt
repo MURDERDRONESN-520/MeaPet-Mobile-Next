@@ -28,8 +28,9 @@ sealed interface LegacyConversationRead {
     ) : LegacyConversationRead
 
     /**
-     * 有文件比本应用新或密钥解不开——迁移不得动手：把这样一段并进库再改名原文件，
-     * 等于替旧应用把用户的新数据毁掉。盘上原样保留，下次启动再试。
+     * 有文件比本应用新、密钥解不开或转换没走通——迁移不得动手：把这样一段并进库
+     * 再改名原文件，等于替旧应用把用户的新数据毁掉。盘上原样保留，下次启动再试；
+     * 转换失败已由读源登记 [com.meapet.mobile.dataconv.DataConversionNotice] 供装配层弹窗。
      */
     data object Refused : LegacyConversationRead
 }
@@ -119,7 +120,11 @@ class JsonConversationStore(
             if (text != null) {
                 active = try {
                     ConversationFormat.read(text).envelope
-                } catch (e: ConversationTooNewException) {
+                } catch (e: com.meapet.mobile.dataconv.DataConversionException) {
+                    // 转换没走通（含比应用新）不属于"文件截断"：不挪 .corrupt，原样保留字节，
+                    // 登记装配层弹窗（DataConversionNotice），库侧照 Refused 处置
+                    Log.e(TAG, "Migration read: conversation failed forward conversion, file kept untouched", e)
+                    com.meapet.mobile.dataconv.DataConversionNotice.post("会话记录")
                     return LegacyConversationRead.Refused
                 } catch (e: CancellationException) {
                     throw e
@@ -137,7 +142,10 @@ class JsonConversationStore(
             if (!target.isFile) continue
             val envelope = try {
                 ConversationFormat.read(decodeTextLocked(target)).envelope
-            } catch (e: ConversationTooNewException) {
+            } catch (e: com.meapet.mobile.dataconv.DataConversionException) {
+                // 任何一片转换没走通都整趟放弃：部分迁入会把"同一段历史"劈成两半
+                Log.e(TAG, "Migration read: shard $month failed forward conversion, files kept untouched", e)
+                com.meapet.mobile.dataconv.DataConversionNotice.post("会话记录")
                 return LegacyConversationRead.Refused
             } catch (e: KeyUnavailableException) {
                 return LegacyConversationRead.Refused

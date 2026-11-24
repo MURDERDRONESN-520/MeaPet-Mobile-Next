@@ -863,6 +863,11 @@
     <string name="backup_nothing_selected">No categories selected</string>
     <string name="backup_import_done_fmt">Imported %1$d categories (%2$d bytes in total); the package was exported at %3$s.</string>
     <string name="backup_import_failed_prefix">"Import failed: "</string>
+    <string name="backup_convert_failed_title">Data conversion failed</string>
+    <string name="backup_convert_failed_body">This data could not be converted to the current version. It has been kept exactly as it was — nothing has been changed. Please restore it from a backup package you exported earlier.</string>
+    <string name="backup_convert_failed_ok">Got it</string>
+    <string name="migration_convert_blocked_title">Legacy data not migrated yet</string>
+    <string name="migration_convert_blocked_body">The legacy %1$s on disk was written by an older version and could not be converted to the current one. It has been kept untouched on disk and is simply not visible in the app for now; it will migrate automatically once you update to an app version that understands it. Everything else keeps working.</string>
     <string name="backup_export_done_fmt">Exported %1$d items (%2$d bytes)</string>
     <string name="backup_verify_failed">Package verification failed</string>
     <string name="backup_export_key_unavailable_fmt">The device-resident encryption can\'t be unlocked (key tier); export aborted: %1$s</string>

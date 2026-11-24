@@ -2,6 +2,7 @@ package com.meapet.mobile.chat
 
 import com.meapet.mobile.dataconv.ConversionStep
 import com.meapet.mobile.dataconv.DataConversion
+import com.meapet.mobile.dataconv.DataConversionException
 import com.meapet.mobile.dataconv.DataFormatRegistry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -55,7 +56,7 @@ data class ConversationEnvelope(
  * MC 打开比自已新的世界时选的是拒绝并提示升级，我们照它。
  */
 class ConversationTooNewException(val foundVersion: Int) :
-    IllegalStateException(
+    DataConversionException(
         "会话文件版本 $foundVersion 比本应用支持的最高版本 ${ConversationFormat.CURRENT_VERSION} 新，请升级应用后再打开"
     )
 

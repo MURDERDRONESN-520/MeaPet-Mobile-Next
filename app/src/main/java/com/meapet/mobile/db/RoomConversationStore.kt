@@ -386,9 +386,10 @@ class RoomConversationStore(
 
     override fun parseSnapshot(text: String): List<ChatMessage>? = try {
         ConversationFormat.read(text).envelope.messages
-    } catch (e: ConversationTooNewException) {
-        Log.w(TAG, "Imported conversation package is newer than this build; rejected", e)
-        null
+    } catch (e: com.meapet.mobile.dataconv.DataConversionException) {
+        // 转换失败（含比应用新）不是"包解不动"：不许洗成 null（那会被归为普通导入失败），
+        // 如实外抛交 BackupImporter 挂 cause，UI 按异常形态分类弹窗
+        throw e
     } catch (e: Exception) {
         Log.w(TAG, "Import payload not parseable as conversation: ${e.javaClass.simpleName}")
         null
@@ -427,6 +428,8 @@ class RoomConversationStore(
 
     /**
      * 库空且盘上有旧 JSON 时做一次整体迁移。必须持有 [mutex]。
+     * 与记忆库同一套守卫：标记在 / 库里有行 → 不再迁；读源 Refused（密钥档或
+     * 转换失败，读源自报）→ 原文件不动、下次再试。
      *
      * seq 布局：归档行 1..A、活跃行 A+1..A+M，水位=A——归档/活跃的相对次序原样保留。
      * 单事务：四张表（消息、状态、标记）要么全进要么全不进；事务提交后才把旧文件

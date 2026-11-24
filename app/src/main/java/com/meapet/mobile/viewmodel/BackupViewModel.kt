@@ -16,6 +16,8 @@ import com.meapet.mobile.backup.BackupInspector
 import com.meapet.mobile.backup.BackupService
 import com.meapet.mobile.backup.BackupSources
 import com.meapet.mobile.backup.ManifestRejectException
+import com.meapet.mobile.dataconv.dataConversionCauseMessage
+import com.meapet.mobile.dataconv.isDataConversionFailure
 import com.meapet.mobile.settings.SettingsKeys
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +51,12 @@ data class BackupUiState(
      * 给「升级首开备份门」这类外部观察者一个确定信号，避免对 [notice] 文本做匹配。
      */
     val exportSucceeded: Boolean = false,
+    /**
+     * 转换失败弹窗（人裁「失败用户可见行为应是弹窗」）：非 null 即弹，值是底层原因行。
+     * 与 [notice]（行内回执）分流：口令错、没连网这类重试就能好的走行内；
+     * 数据转不过来的重试无意义，弹窗说清「原件没动、拿备份包导回来」。
+     */
+    val conversionFailed: String? = null,
 )
 
 /**
@@ -135,6 +143,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(importSelection = it.importSelection.with(category, on)) }
 
     fun dismissNotice() = _state.update { it.copy(notice = null) }
+
+    /** 转换失败弹窗关闭（UI 只负责收格；数据与暂存原样保留）。 */
+    fun dismissConversionFailed() = _state.update { it.copy(conversionFailed = null) }
 
     /** 选完文件 + 输入口令 → 暂存并校验。不合格就地报错，不进入"可导入"态。 */
     fun inspectPackage(uri: Uri, password: String) {
@@ -244,13 +255,20 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 // 回灌改的是磁盘，可导类别集照着重算一遍（refreshAvailability 自带异步）
                 refreshAvailability()
             }.onFailure { t ->
-                // 失败时保留暂存与解析结果：回滚已经做完，改对口令可以直接重试
-                _state.update {
-                    it.copy(
-                        busy = false,
-                        notice = (if (t is BackupImportException) "" else text(R.string.backup_import_failed_prefix)) +
-                            t.readableMessage(),
-                    )
+                // 失败时保留暂存与解析结果：回滚已经做完，改对口令可以直接重试。
+                // 转换失败是例外：重试没有意义（数据本身就是转不过来），单独弹窗说清出路
+                if (t.isDataConversionFailure()) {
+                    _state.update {
+                        it.copy(busy = false, conversionFailed = t.dataConversionCauseMessage(), notice = null)
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            busy = false,
+                            notice = (if (t is BackupImportException) "" else text(R.string.backup_import_failed_prefix)) +
+                                t.readableMessage(),
+                        )
+                    }
                 }
             }
         }

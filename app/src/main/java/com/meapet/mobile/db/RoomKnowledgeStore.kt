@@ -164,6 +164,10 @@ class RoomKnowledgeStore(
             KnowledgeSerialization.decode(text)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: com.meapet.mobile.dataconv.DataConversionException) {
+            // 转换失败不是"包解不动"：不许洗成 null（那会被归为普通导入失败），
+            // 如实外抛交 BackupImporter 挂 cause，UI 按异常形态分类弹窗
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Import payload not parseable as knowledge: ${e.javaClass.simpleName}")
             return@withLock null
@@ -243,6 +247,12 @@ class RoomKnowledgeStore(
      * 库空且盘上有旧 JSON 时做一次整体迁移。与记忆库同一套守卫：
      * 标记在 / 库里有行 → 不再迁；读源 Refused（密钥档）→ 原文件不动、下次再试；
      * 旧档没内容 → 不标也不改名（下次启动的盘查很便宜）。必须先于一切读写调用。
+     */
+    /**
+     * 库空且盘上有旧 JSON 时做一次整体迁移。与记忆库同一套守卫：
+     * 标记在 / 库里有行 → 不再迁；读源 Refused（密钥档或转换失败，读源自报）→
+     * 原文件不动、下次再试；旧档没内容 → 不标也不改名（下次启动的盘查很便宜）。
+     * 必须先于一切读写调用。
      */
     private suspend fun ensureMigrated() {
         if (migratedDone) return

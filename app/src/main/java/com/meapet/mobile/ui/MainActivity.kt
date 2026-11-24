@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -313,6 +314,21 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // ── 迁移转换失败弹窗（data-forward-conversion-module）──
+                // 旧数据转不过来时，读源登记在 DataConversionNotice（文件原样留着、库侧照
+                // Refused 处置）；这里收了再弹——等备份门与更新窗收场，避免三窗叠一帧。
+                var showConversionBlocked by remember { mutableStateOf(false) }
+                var conversionBlockedWhat by remember { mutableStateOf("") }
+                LaunchedEffect(startupChecked, showUpdateOptInDialog, upgradeGateResolved) {
+                    if (!startupChecked || showUpdateOptInDialog || !upgradeGateResolved) return@LaunchedEffect
+                    com.meapet.mobile.dataconv.DataConversionNotice.pending.collect { event ->
+                        if (event != null) {
+                            conversionBlockedWhat = event.what
+                            showConversionBlocked = true
+                        }
+                    }
+                }
+
                 // ── 日切补记（diary④）：当天首次打开，把「上一次总结到现在」的日记补齐 ──
                 // 与引导同款门控：等启动判定与更新弹窗收场再起，避免遮罩叠着遮罩。
                 // 备份门（上面）未放行前不起——升级首开的转换动手在导出之后。
@@ -368,6 +384,28 @@ class MainActivity : ComponentActivity() {
                                 // 暂不＝这一轮不转换也不盖章：下次打开还会再问
                                 showUpgradeBackupGate = false
                                 upgradeGateResolved = true
+                            },
+                        )
+                    }
+                    if (showConversionBlocked) {
+                        AlertDialog(
+                            onDismissRequest = {},
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    com.meapet.mobile.dataconv.DataConversionNotice.consume()
+                                    showConversionBlocked = false
+                                }) {
+                                    Text(stringResource(R.string.backup_convert_failed_ok))
+                                }
+                            },
+                            title = { Text(stringResource(R.string.migration_convert_blocked_title)) },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        R.string.migration_convert_blocked_body,
+                                        conversionBlockedWhat
+                                    )
+                                )
                             },
                         )
                     }

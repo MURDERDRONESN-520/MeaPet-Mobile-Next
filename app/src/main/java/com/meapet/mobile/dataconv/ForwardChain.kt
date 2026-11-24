@@ -15,13 +15,50 @@ import kotlinx.serialization.json.put
  */
 class ConversionStep(val from: Int, val to: Int, val transform: (JsonElement) -> JsonElement)
 
+/**
+ * 转换本身没走通的公共父类。**只有它该弹窗**（人裁「失败用户可见行为应是弹窗」）：
+ * 内容是坏的、或本应用认不得，用户除了拿备份包导回来没有别的动作可做。
+ * 与之相对，口令错、没连网这类"再试一次就好"的失败走行内回执——都弹窗就没人看了。
+ * 判据用在异常形态上，不匹配文案（UI 侧见 [com.meapet.mobile.viewmodel.BackupUiState.conversionFailed]）。
+ * `open` 而非 sealed：会话的 [com.meapet.mobile.chat.ConversationTooNewException] 在别的包，
+ * 同一个判据必须认得全——家族不全，弹窗就会漏。
+ */
+open class DataConversionException(message: String) : IllegalStateException(message)
+
 /** 数据比应用新——拒收，不静默按默认读（静默降级的后果比拒载严重：丢字段是静默的）。 */
 class FormatTooNewException(val format: String, val foundVersion: Int, val supported: Int) :
-    IllegalStateException("$format 版本 $foundVersion 比支持的最高版本 $supported 新")
+    DataConversionException("$format 版本 $foundVersion 比支持的最高版本 $supported 新")
 
 /** 链上缺步：有版本号却没有从它前进的转换器——拒绝猜测升级结果。 */
 class MissingStepException(val format: String, val version: Int) :
-    IllegalStateException("$format 没有从版本 $version 前进的升级步骤")
+    DataConversionException("$format 没有从版本 $version 前进的升级步骤")
+
+/** 形状既不是裸数组也无 `dataVersion`——认不得就是认不得，不猜。 */
+class UnrecognizedDataShapeException(message: String) : DataConversionException(message)
+
+/**
+ * 转换失败判据：异常链上任何一层是 [DataConversionException] 即算。
+ * 中间层（导入包装、Room 包装）常把底层异常包一层，判据必须穿包看，
+ * 否则弹窗漏——漏弹窗等于用户看着空数据不知道为什么。
+ */
+fun Throwable.isDataConversionFailure(): Boolean {
+    var t: Throwable? = this
+    while (t != null) {
+        if (t is DataConversionException) return true
+        t = t.cause
+    }
+    return false
+}
+
+/** 弹窗用的底层原因行：穿包装链找出第一个 [DataConversionException] 的 message。 */
+fun Throwable.dataConversionCauseMessage(): String? {
+    var t: Throwable? = this
+    while (t != null) {
+        if (t is DataConversionException) return t.message
+        t = t.cause
+    }
+    return null
+}
 
 /**
  * 全 app 唯一的转换入口：**读版本号 → 取缺失步 → 依次向前**。
@@ -63,10 +100,9 @@ object DataConversion {
     fun detectVersion(element: JsonElement, format: String, legacyVersion: Int): Int = when {
         element is JsonArray -> legacyVersion
         element is JsonObject -> element["dataVersion"]?.jsonPrimitive?.intOrNull
-            ?: throw IllegalStateException("$format 数据缺少 dataVersion，无法判断该按哪条链升级")
-        else -> throw IllegalStateException("$format 数据既不是数组也不是对象")
+            ?: throw UnrecognizedDataShapeException("$format 数据缺少 dataVersion，无法判断该按哪条链升级")
+        else -> throw UnrecognizedDataShapeException("$format 数据既不是数组也不是对象")
     }
-
     /** 信封化一步的现成写法：把裸数组整个装进带 `dataVersion` 的对象（字段名由调用方给）。 */
     fun wrapIntoEnvelope(field: String, to: Int): ConversionStep = ConversionStep(to - 1, to) { element ->
         buildJsonObject {

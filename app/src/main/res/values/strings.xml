@@ -864,6 +864,11 @@
     <string name="backup_nothing_selected">没有勾选任何类别</string>
     <string name="backup_import_done_fmt">已导入 %1$d 类内容（共 %2$d 字节），包内导出时间为 %3$s。</string>
     <string name="backup_import_failed_prefix">导入失败：</string>
+    <string name="backup_convert_failed_title">数据转换失败</string>
+    <string name="backup_convert_failed_body">这份数据没能转换到当前版本，已原样保留、没有改动任何一个字。请用之前导出的备份包把它导回来。</string>
+    <string name="backup_convert_failed_ok">我知道了</string>
+    <string name="migration_convert_blocked_title">旧数据暂未迁移</string>
+    <string name="migration_convert_blocked_body">盘上的旧%1$s是旧版本写的数据，没能转换到当前版本。它已原样留在盘上、一个字没动，应用里暂时看不到这部分内容；等更新到能认它的应用版本后会自动迁移。其余功能不受影响。</string>
     <string name="backup_export_done_fmt">已导出 %1$d 项内容（%2$d 字节）</string>
     <string name="backup_verify_failed">包校验未通过</string>
     <string name="backup_export_key_unavailable_fmt">本机常驻加密解不开（密钥档），导出中止：%1$s</string>

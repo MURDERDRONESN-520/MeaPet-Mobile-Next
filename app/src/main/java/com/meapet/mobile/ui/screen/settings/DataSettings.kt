@@ -318,6 +318,33 @@ internal fun DataSection(viewModel: BackupViewModel) {
             }
         )
     }
+    // ── 转换失败弹窗（人裁「失败用户可见行为应是弹窗」）──
+    // 行内回执留给"再试一次就好"的失败（口令错、没连网）；数据转不过来的重试无意义，
+    // 单独弹窗说清「原件没动、拿备份包导回来」。
+    state.conversionFailed?.let { reason ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissConversionFailed() },
+            title = { Text(stringResource(R.string.backup_convert_failed_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.backup_convert_failed_body))
+                    if (reason.isNotBlank()) {
+                        Text(
+                            reason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissConversionFailed() }) {
+                    Text(stringResource(R.string.backup_convert_failed_ok))
+                }
+            }
+        )
+    }
 }
 
 @Composable
