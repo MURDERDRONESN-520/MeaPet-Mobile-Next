@@ -983,6 +983,7 @@
     <string name="slash_desc_ludo">开一局飞行棋</string>
     <string name="slash_desc_go">开一局围棋（9路）</string>
     <string name="slash_desc_chess">开一局国际象棋</string>
+    <string name="slash_desc_quit">退出应用</string>
     <string name="slash_hint_rewind">(条数)</string>
 
     <!-- 批E：日志导出分享对话框 -->

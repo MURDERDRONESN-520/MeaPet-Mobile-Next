@@ -391,6 +391,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             sc.isBare(content, sc.LUDO) -> { openGame(com.meapet.mobile.game.GameType.LUDO); true }
             sc.isBare(content, sc.GO) -> { openGame(com.meapet.mobile.game.GameType.GO); true }
             sc.isBare(content, sc.CHESS) -> { openGame(com.meapet.mobile.game.GameType.CHESS); true }
+            sc.isBare(content, sc.QUIT) -> { requestExit(); true }
             else -> sc.rewindCount(content)?.let { rewind(it); true } ?: false
         }
     }
@@ -448,6 +449,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun openDiary() {
         _state.update { it.copy(diaryOpenRequest = it.diaryOpenRequest + 1) }
+    }
+
+    /**
+     * /quit：应用内退出，ROM 防误触 BUG 导致系统键不可依赖时的逃生通道（人 2026-11-19 立）。
+     * 这里只发信号：VM 不碰 Activity/进程——停悬浮服务、结束 Activity 由 UI 层执行，
+     * 进程级语义（要不要 exitProcess）留待真机反证实验裁定。
+     */
+    private fun requestExit() {
+        _state.update { it.copy(exitRequest = it.exitRequest + 1) }
     }
 
     /** SAF 落点已选定：把会话导出文本（存储现解的当前版本信封）写入用户选的位置。 */

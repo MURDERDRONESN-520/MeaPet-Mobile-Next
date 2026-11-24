@@ -427,6 +427,16 @@ private fun ChatPage(
         }
     }
 
+    // /quit：退出整个 APP——先停悬浮服务再结束 Activity（不是缩回悬浮宠的 moveTaskToBack）。
+    // 计数器自增触发，连敲两次也各走一次；进程是否还要 exitProcess 由真机反证实验定。
+    LaunchedEffect(state.exitRequest) {
+        if (state.exitRequest > 0) {
+            com.meapet.mobile.live2d.overlay.FloatingLive2dService.stop(context.applicationContext)
+            com.meapet.mobile.live2d.Live2dRenderState.setOverlayActive(false)
+            (context as? android.app.Activity)?.finishAffinity()
+        }
+    }
+
     // 主页聊天气泡透明度：订阅设置流（默认 1.0 不透明），实时反映设置页的滑杆
     val bubbleAlphaFlow = remember(context) {
         (context.applicationContext as MeaPetApplication).container.settingsManager

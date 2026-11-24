@@ -67,7 +67,13 @@ object SlashCommand {
     const val GO = "/go"
     const val CHESS = "/chess"
 
-    private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS)
+    /**
+     * 退出整个 APP（应用内逃生通道，人 2026-11-19 立）：Activity 结束 + 悬浮服务停掉。
+     * 与「缩回悬浮宠」（moveTaskToBack）不是一回事——那只是最小化，进程还活着。
+     */
+    const val QUIT = "/quit"
+
+    private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
 
     /** 预览列表：全部已知命令，按列出顺序展示。 */
     val ENTRIES = listOf(
@@ -84,6 +90,8 @@ object SlashCommand {
         Entry(LUDO, R.string.slash_desc_ludo),
         Entry(GO, R.string.slash_desc_go),
         Entry(CHESS, R.string.slash_desc_chess),
+        // 退出是兜底命令，列在最末：/q 前缀仍能命中，但不抢常用命令的位置
+        Entry(QUIT, R.string.slash_desc_quit),
     )
 
     /**

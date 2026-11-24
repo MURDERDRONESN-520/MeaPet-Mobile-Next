@@ -982,6 +982,7 @@
     <string name="slash_desc_ludo">飛行棋を始めます</string>
     <string name="slash_desc_go">囲碁（9 路）を始めます</string>
     <string name="slash_desc_chess">チェスを始めます</string>
+    <string name="slash_desc_quit">アプリを終了します</string>
     <string name="slash_hint_rewind">(件数)</string>
 
     <!-- バッチE：ログエクスポートの共有ダイアログ -->

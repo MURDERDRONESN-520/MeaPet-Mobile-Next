@@ -982,6 +982,7 @@
     <string name="slash_desc_ludo">Start a Ludo game</string>
     <string name="slash_desc_go">Start a Go game (9×9)</string>
     <string name="slash_desc_chess">Start a Chess game</string>
+    <string name="slash_desc_quit">Quit the app</string>
     <string name="slash_hint_rewind">(count)</string>
 
     <!-- Batch E: log export share dialog -->

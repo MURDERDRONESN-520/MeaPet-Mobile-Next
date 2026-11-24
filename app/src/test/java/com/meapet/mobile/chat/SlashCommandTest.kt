@@ -66,7 +66,7 @@ class SlashCommandTest {
         assertFalse("命令已选定（补出空格）后收起预览", SlashCommand.isPreviewShown("/clear "))
         assertFalse("普通消息里的斜杠不触发", SlashCommand.isPreviewShown("请 /compact"))
         assertTrue("前缀过滤命中 rewind", SlashCommand.previewEntries("/r").any { it.name == SlashCommand.REWIND })
-        assertTrue("命令表 13 条：7 条旧 + 5 款游戏 + /diary", SlashCommand.ENTRIES.size == 13)
+        assertTrue("命令表 14 条：7 条旧 + 5 款游戏 + /diary + /quit", SlashCommand.ENTRIES.size == 14)
     }
 
     /** 人 2026-11-15 裁：命令字面一律英文。中文写法不再当命令（照旧普通话发给模型，不静默吞）。 */
@@ -89,7 +89,19 @@ class SlashCommandTest {
         assertFalse("含空格就不是裸命令", SlashCommand.isKnownCommand("/diary 今天的"))
         assertFalse(SlashCommand.isKnownCommand("/diaries"))
         assertTrue("弹层该能按前缀列出", SlashCommand.previewEntries("/d").any { it.name == SlashCommand.DIARY })
-        assertEquals("命令表 13 条：12 条旧 + /diary", 13, SlashCommand.ENTRIES.size)
+        assertEquals("命令表 14 条：13 条旧 + /quit", 14, SlashCommand.ENTRIES.size)
+    }
+
+    /** /quit：应用内退出（逃生通道），精确匹配 + 大小写放宽 + 弹层可按前缀列出。 */
+    @Test
+    fun quitCommandIsBareLiteral() {
+        assertTrue(SlashCommand.isKnownCommand("/quit"))
+        assertTrue("手机键盘会首字母大写", SlashCommand.isKnownCommand("/Quit"))
+        assertTrue("首尾空白是输入框常态", SlashCommand.isBare("  /quit  ", SlashCommand.QUIT))
+        assertFalse("含空格就不是裸命令", SlashCommand.isKnownCommand("/quit now"))
+        assertFalse("不是精确匹配就不吞", SlashCommand.isKnownCommand("/quitter"))
+        assertTrue("弹层该能按前缀列出", SlashCommand.previewEntries("/q").any { it.name == SlashCommand.QUIT })
+        assertTrue("命令表该含 /quit", SlashCommand.ENTRIES.any { it.name == SlashCommand.QUIT })
     }
 
 }
