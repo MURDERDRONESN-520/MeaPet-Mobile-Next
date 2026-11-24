@@ -3,6 +3,8 @@ package com.meapet.mobile.backup
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.meapet.mobile.R
+import com.meapet.mobile.dataconv.dataConversionCauseMessage
+import com.meapet.mobile.dataconv.isDataConversionFailure
 import kotlinx.coroutines.runBlocking
 import net.lingala.zip4j.io.outputstream.ZipOutputStream
 import net.lingala.zip4j.model.ZipParameters
@@ -69,6 +71,9 @@ class BackupImportTest {
         var wallpaperBytes: ByteArray? = null
         var failOn: BackupCategory? = null
 
+        /** 按类别注入任意异常（转换失败测试用：家族异常要与普通失败分流）。 */
+        var failWith: ((BackupCategory) -> Throwable?)? = null
+
         override suspend fun applySettings(json: String): BackupUndo? = touch(BackupCategory.SETTINGS, json)
         override suspend fun applyChat(text: String): BackupUndo? = touch(BackupCategory.CHAT, text)
         override suspend fun applyMemory(text: String): BackupUndo? = touch(BackupCategory.MEMORY, text)
@@ -101,6 +106,7 @@ class BackupImportTest {
         }
 
         private fun touch(category: BackupCategory, text: String): BackupUndo? {
+            failWith?.invoke(category)?.let { throw it }
             if (failOn == category) throw IllegalStateException("boom-$category")
             received[category] = text
             landed += category
@@ -174,6 +180,64 @@ class BackupImportTest {
                 applier.rolledBack
             )
             assertFalse(applier.received.containsKey(BackupCategory.CHAT))
+        }
+    }
+
+    /**
+     * 转换失败（家族异常）走同一条整体回滚通道，但 cause 链必须原样保留——
+     * 弹窗判据 [com.meapet.mobile.dataconv.isDataConversionFailure] 靠它认出
+     * 「这不是普通解不动」。失败注入→备份包回退→复原的落地测试。
+     */
+    @Test
+    fun conversionFailure_keepsCauseThroughRollbackWrapperAndRestoresPriorCategories() {
+        val zip = makePackage()
+        val applier = FakeApplier().apply {
+            failWith = { category ->
+                if (category == BackupCategory.CHAT) {
+                    com.meapet.mobile.dataconv.FormatTooNewException("会话文件", foundVersion = 9, supported = 2)
+                } else null
+            }
+        }
+        try {
+            runBlocking { BackupImporter(applier, ::stubText).import(zip, "口令1".toCharArray(), BackupCategory.values().toSet()) }
+            fail("转换失败竟然没抛")
+        } catch (expected: BackupImportException) {
+            assertTrue(
+                "弹窗判据必须穿过 BackupImportException 认出家族异常",
+                expected.isDataConversionFailure(),
+            )
+            assertEquals("会话文件 版本 9 比支持的最高版本 2 新", expected.dataConversionCauseMessage())
+            // 回灌顺序 settings→memory→knowledge→chat；CHAT 转换失败前前三类已落地，撤销逆序各来一次
+            assertEquals(
+                listOf(BackupCategory.SETTINGS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE),
+                applier.landed
+            )
+            assertEquals(
+                listOf(BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.SETTINGS),
+                applier.rolledBack
+            )
+            assertFalse(applier.received.containsKey(BackupCategory.CHAT))
+        }
+    }
+
+    /** 首位（settings）就转换失败：没有已落类别，回滚不得误伤。 */
+    @Test
+    fun conversionFailureOnFirstCategory_rollsBackNothing() {
+        val zip = makePackage()
+        val applier = FakeApplier().apply {
+            failWith = { category ->
+                if (category == BackupCategory.SETTINGS) {
+                    com.meapet.mobile.dataconv.MissingStepException("记忆", 2)
+                } else null
+            }
+        }
+        try {
+            runBlocking { BackupImporter(applier, ::stubText).import(zip, "口令1".toCharArray(), BackupCategory.values().toSet()) }
+            fail("转换失败竟然没抛")
+        } catch (expected: BackupImportException) {
+            assertTrue(expected.isDataConversionFailure())
+            assertTrue(applier.landed.isEmpty())
+            assertTrue("没有已落类别就不得有回滚动作", applier.rolledBack.isEmpty())
         }
     }
 

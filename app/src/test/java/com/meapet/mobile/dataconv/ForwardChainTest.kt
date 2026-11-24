@@ -93,4 +93,32 @@ class ForwardChainTest {
         assertEquals(2, wrapped.jsonObject["dataVersion"]!!.jsonPrimitive.content.toInt())
         assertEquals(legacy, wrapped.jsonObject["items"], "原数组整个进信封，不重排不丢项")
     }
+
+    /** 弹窗判据（人裁「失败用户可见行为应是弹窗」）：家族异常认得全，包装层穿得透，普通失败不误报。 */
+    @Test
+    fun failurePredicateWalksTheCauseChain() {
+        val direct: Throwable = FormatTooNewException("测试数据", foundVersion = 9, supported = 3)
+        assertTrue(direct.isDataConversionFailure())
+        val wrapped = IllegalStateException("导入包装", MissingStepException("测试数据", 2))
+        assertTrue(wrapped.isDataConversionFailure(), "判据要穿包装层，否则弹窗漏")
+        val unrelated = IllegalStateException("普通失败", java.io.IOException("disk"))
+        assertTrue(
+            !unrelated.isDataConversionFailure(),
+            "口令错、解不动这类普通失败不得误报成转换失败",
+        )
+    }
+
+    @Test
+    fun causeMessageExtractorReturnsTheFamilyLink() {
+        val wrapped = RuntimeException(
+            "外",
+            RuntimeException("中", UnrecognizedDataShapeException("测试数据缺少 dataVersion，无法判断该按哪条链升级")),
+        )
+        assertEquals(
+            "测试数据缺少 dataVersion，无法判断该按哪条链升级",
+            wrapped.dataConversionCauseMessage(),
+            "弹窗的原因行取的是家族那层的 message",
+        )
+        assertEquals(null, RuntimeException("无家族").dataConversionCauseMessage())
+    }
 }
