@@ -1,6 +1,7 @@
 package com.meapet.mobile.memory
 
 import android.util.Log
+import com.meapet.mobile.core.logErrorSanitized
 import com.meapet.mobile.security.AtRestCrypto
 import com.meapet.mobile.security.CipherFileFormat
 import com.meapet.mobile.security.KeyUnavailableException
@@ -84,7 +85,7 @@ class MemoryRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Migration read: failed to load memories, backing up corrupted file", e)
+            e.logErrorSanitized(TAG, "Migration read: failed to load memories, backing up corrupted file")
             backupCorruptedFileLocked()
             return LegacyMemoryRead.Ready(emptyList())
         }
@@ -99,7 +100,7 @@ class MemoryRepository(
             com.meapet.mobile.dataconv.DataConversionNotice.post("记忆")
             return LegacyMemoryRead.Refused
         } catch (e: Exception) {
-            Log.e(TAG, "Migration read: failed to parse memories, backing up corrupted file", e)
+            e.logErrorSanitized(TAG, "Migration read: failed to parse memories, backing up corrupted file")
             backupCorruptedFileLocked()
             LegacyMemoryRead.Ready(emptyList())
         }
@@ -459,7 +460,7 @@ class MemoryRepository(
             enforceCapacity()
             Log.i(TAG, "Loaded ${restored.size} memories from disk")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to load memories from disk, backing up corrupted file", e)
+            e.logErrorSanitized(TAG, "Failed to load memories from disk, backing up corrupted file")
             backupCorruptedFileLocked()
         }
     }
@@ -499,7 +500,7 @@ class MemoryRepository(
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to persist memories", e)
+            e.logErrorSanitized(TAG, "Failed to persist memories")
         }
     }
 

@@ -354,7 +354,7 @@ object SettingsKeys {
     /** 合理的默认值。 */
     object Defaults {
         const val API_URL = "https://api.deepseek.com/v1"
-        const val MODEL = "deepseek-v4-flash"
+        const val MODEL = "deepseek-flash"
         const val TEMPERATURE = 0.7
         const val MAX_TOKENS = 4096
         /** 保守默认：宁可少带，也不要撞上限报错。接大窗口模型的人自己往上调。 */

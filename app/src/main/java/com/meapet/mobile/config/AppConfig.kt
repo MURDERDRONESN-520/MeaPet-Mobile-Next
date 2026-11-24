@@ -28,7 +28,7 @@ package com.meapet.mobile.config
  */
 data class AppConfig(
     val defaultApiUrl: String = "https://api.deepseek.com",
-    val defaultModel: String = "deepseek-v4-flash",
+    val defaultModel: String = "deepseek-flash",
     val memorySummaryModel: String? = null,
     val maxMemoryItems: Int = 500,
     val maxContextMemories: Int = 5,

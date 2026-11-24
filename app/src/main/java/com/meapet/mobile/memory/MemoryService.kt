@@ -2,6 +2,7 @@ package com.meapet.mobile.memory
 
 import android.util.Log
 import com.meapet.mobile.client.OpenAiCompatibleClient
+import com.meapet.mobile.core.logWarnSanitized
 import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.config.AppConfig
@@ -213,7 +214,7 @@ class MemoryService(
         return try {
             json.decodeFromString<SummaryResult>(raw.substring(start, end + 1))
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to parse summary result", e)
+            e.logWarnSanitized(TAG, "Failed to parse summary result")
             null
         }
     }

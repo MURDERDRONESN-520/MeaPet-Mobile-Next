@@ -114,7 +114,7 @@ class TtsManager(
     }
 
     private fun speakInternal(text: String, checkEnabled: () -> Boolean, tag: String) {
-        Log.d(TAG, "$tag 进入，content='${text.trim().take(30)}'")
+        Log.d(TAG, "$tag 进入，content ${text.trim().length} 字")
         if (!checkEnabled()) {
             Log.d(TAG, "$tag: 开关关闭，跳过朗读")
             return
@@ -149,7 +149,7 @@ class TtsManager(
      * 打断/stop 语义不变：抢占（新 speak/stop）取消任务即断链。
      */
     fun speakLongText(text: String) {
-        Log.d(TAG, "speakLongText 进入，content='${text.trim().take(30)}'")
+        Log.d(TAG, "speakLongText 进入，content ${text.trim().length} 字")
         if (_sessionMuted.value) {
             Log.d(TAG, "speakLongText: 本次会话已静音，跳过朗读")
             return
@@ -198,7 +198,7 @@ class TtsManager(
                         Log.w(TAG, "$chunkTag: 归一化后为空，跳过该段")
                         continue
                     }
-                    Log.d(TAG, "$chunkTag: 开始流式合成 '${normalized.take(20)}' (${normalized.length} 字, speed=$speed)")
+                    Log.d(TAG, "$chunkTag: 开始流式合成（${normalized.length} 字, speed=$speed）")
                     synthesizeAndStream(normalized, speed, mySeq, chunkTag)
                     if (chunks.size > 1 && mySeq == speakSeq.get()) {
                         // 等本段播完（player 排空）再续下一段；被抢占时序号失效即出循环
@@ -209,7 +209,7 @@ class TtsManager(
                 Log.d(TAG, "$tag: 合成被取消（上一段被打断）")
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "合成失败: ${chunks.firstOrNull()}", e)
+                Log.e(TAG, "合成失败（${chunks.firstOrNull()?.length ?: 0} 字）", e)
                 if (mySeq == speakSeq.get()) {
                     player.stop()
                     _isPlaying.value = false

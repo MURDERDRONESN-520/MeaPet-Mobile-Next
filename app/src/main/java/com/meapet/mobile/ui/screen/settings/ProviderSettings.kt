@@ -132,7 +132,7 @@ internal fun ModelParamsSection(
             .tourHole(TourStep.PROVIDER_MODEL)
             .saveOnFocusChange { viewModel.saveModel(local.model) },
         singleLine = true,
-        placeholder = { Text("deepseek-v4-flash") }
+        placeholder = { Text("deepseek-flash") }
     )
 
     Spacer(Modifier.height(8.dp))
