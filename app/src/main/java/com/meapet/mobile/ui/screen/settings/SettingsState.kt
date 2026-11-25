@@ -31,6 +31,12 @@ internal class SettingsLocalState(initial: SettingsUiState) {
     var summaryInterval by mutableStateOf(initial.summaryInterval.toFloat())
     var apiKeyVisible by mutableStateOf(false)
 
+    /** 联网搜索 key（本地编辑态；失焦写回）。 */
+    var webSearchDeepSeekKey by mutableStateOf("")
+    var webSearchAnySearchKey by mutableStateOf("")
+    var webSearchDeepSeekKeyVisible by mutableStateOf(false)
+    var webSearchAnySearchKeyVisible by mutableStateOf(false)
+
     /** 云端识图模型名（片 6′ 同构两模型支；空＝未配置）。 */
     var visionModel by mutableStateOf(initial.screenVisionModel)
 
@@ -42,12 +48,21 @@ internal class SettingsLocalState(initial: SettingsUiState) {
         viewModel.saveSystemPrompt(systemPrompt)
         viewModel.updateScreenVisionModel(visionModel)
         viewModel.saveContextWindowTokens(contextWindow)
+        viewModel.saveWebSearchDeepSeekKey(webSearchDeepSeekKey)
+        viewModel.saveWebSearchAnySearchKey(webSearchAnySearchKey)
     }
 }
 
 @Composable
-internal fun rememberSettingsLocalState(state: SettingsUiState): SettingsLocalState =
-    remember { SettingsLocalState(state) }
+internal fun rememberSettingsLocalState(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel
+): SettingsLocalState = remember {
+    SettingsLocalState(state).apply {
+        webSearchDeepSeekKey = viewModel.currentWebSearchDeepSeekKey()
+        webSearchAnySearchKey = viewModel.currentWebSearchAnySearchKey()
+    }
+}
 
 // ═══════════════════════════════════════════════════
 //  Section 组件

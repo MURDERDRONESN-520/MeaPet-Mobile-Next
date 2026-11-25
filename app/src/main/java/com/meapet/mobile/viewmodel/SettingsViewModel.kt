@@ -73,6 +73,9 @@ data class SettingsUiState(
     val enableMemory: Boolean = SettingsKeys.Defaults.ENABLE_MEMORY,
     /** 联网搜索开关（默认关；只影响联网工具，不碰其他服务）。 */
     val webSearchEnabled: Boolean = false,
+    /** 联网搜索服务商（auto/deepseek/anysearch）。 */
+    val webSearchProvider: com.meapet.mobile.config.WebSearchProviderId =
+        com.meapet.mobile.config.WebSearchProviderId.AUTO,
     val enableAutoSummary: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY,
     val summaryInterval: Int = SettingsKeys.Defaults.SUMMARY_INTERVAL,
     val themeMode: String = SettingsKeys.Defaults.THEME_MODE,
@@ -357,6 +360,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             systemPrompt = settingsManager.getSystemPrompt(container.aiLanguage),
             enableMemory = settingsManager.isMemoryEnabled(),
             webSearchEnabled = settingsManager.isWebSearchEnabled(),
+            webSearchProvider = settingsManager.getWebSearchProvider(),
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
@@ -436,6 +440,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.systemPromptFlow) { s, p -> s.copy(systemPrompt = p) }
         subscribe(settingsManager.enableMemoryFlow) { s, e -> s.copy(enableMemory = e) }
         subscribe(settingsManager.webSearchEnabledFlow) { s, e -> s.copy(webSearchEnabled = e) }
+        subscribe(settingsManager.webSearchProviderFlow) { s, e -> s.copy(webSearchProvider = e) }
         subscribe(settingsManager.enableAutoSummaryFlow) { s, e -> s.copy(enableAutoSummary = e) }
         subscribe(settingsManager.summaryIntervalFlow) { s, i -> s.copy(summaryInterval = i) }
         subscribe(settingsManager.themeModeFlow) { s, m -> s.copy(themeMode = m) }
@@ -682,6 +687,22 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     fun updateWebSearchEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setWebSearchEnabled(enabled) }
+    }
+
+    fun updateWebSearchProvider(id: com.meapet.mobile.config.WebSearchProviderId) {
+        viewModelScope.launch { settingsManager.setWebSearchProvider(id) }
+    }
+
+    /** local state 初值用（同步 getter，不产生磁盘 IO）。 */
+    fun currentWebSearchAnySearchKey(): String = settingsManager.getWebSearchAnySearchKey()
+    fun currentWebSearchDeepSeekKey(): String = settingsManager.getWebSearchDeepSeekKey()
+
+    fun saveWebSearchAnySearchKey(key: String) {
+        viewModelScope.launch { settingsManager.setWebSearchAnySearchKey(key) }
+    }
+
+    fun saveWebSearchDeepSeekKey(key: String) {
+        viewModelScope.launch { settingsManager.setWebSearchDeepSeekKey(key) }
     }
 
     fun updateEnableAutoSummary(enabled: Boolean) {

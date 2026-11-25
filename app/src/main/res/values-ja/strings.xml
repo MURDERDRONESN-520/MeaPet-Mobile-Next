@@ -1013,4 +1013,24 @@
     <string name="settings_dlc_unload_desc">選択したDLCパックをアンロード</string>
     <string name="settings_dlc_exit_select_desc">選択を終了</string>
     <string name="settings_dlc_import_failed_fmt">インポート失敗：%1$s</string>
+    <string name="settings_web_search_title">ウェブ検索</string>
+    <string name="settings_web_search_provider">サービス</string>
+    <string name="settings_web_search_provider_help_title">ウェブ検索とサービス</string>
+    <string name="settings_web_search_provider_help">自動：チャット API のサービスに優先一致し、なければ DeepSeek、匿名 AnySearch の順に試します。自動は失敗時に次へ切り替え、手動は切り替えません。
+
+DeepSeek は専用キーを優先し、空ならメイン LLM のキーを再利用します。AnySearch は空なら匿名利用です。
+
+検索語と URL は選択したサービスへ送信され、料金が発生する場合があります。
+
+ウェブツールはメモリ設定と独立です。変更は次のターンから有効です。</string>
+    <string name="settings_web_search_provider_auto">自動</string>
+    <string name="settings_web_search_provider_deepseek">DeepSeek</string>
+    <string name="settings_web_search_provider_anysearch">AnySearch</string>
+    <string name="settings_web_search_deepseek_key">DeepSeek API キー（任意）</string>
+    <string name="settings_web_search_deepseek_key_hint">空欄でメイン LLM のキーを再利用</string>
+    <string name="settings_web_search_anysearch_key">AnySearch API キー（任意）</string>
+    <string name="settings_web_search_anysearch_key_hint">空欄で匿名利用</string>
+    <string name="settings_web_search_show">表示</string>
+    <string name="settings_web_search_hide">非表示</string>
+    <string name="settings_web_search_footnote">ウェブ検索はメモリと独立です。検索語と URL の送信には料金が発生する場合があります。</string>
 </resources>

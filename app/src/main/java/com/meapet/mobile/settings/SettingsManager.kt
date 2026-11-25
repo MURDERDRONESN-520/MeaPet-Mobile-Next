@@ -568,6 +568,12 @@ class SettingsManager(
     }
 
     fun isWebSearchEnabled(): Boolean = currentPrefs()[KEY_WEB_SEARCH_ENABLED] ?: false
+    /** 联网搜索服务商流（默认自动）。 */
+    val webSearchProviderFlow: Flow<com.meapet.mobile.config.WebSearchProviderId> =
+        dataStore.data.map { prefs ->
+            com.meapet.mobile.config.WebSearchProviderId.parse(prefs[KEY_WEB_SEARCH_PROVIDER])
+        }
+
     fun getWebSearchProvider(): com.meapet.mobile.config.WebSearchProviderId =
         com.meapet.mobile.config.WebSearchProviderId.parse(currentPrefs()[KEY_WEB_SEARCH_PROVIDER])
     fun getWebSearchAnySearchKey(): String = currentPrefs()[KEY_WEB_SEARCH_ANYSEARCH_KEY].orEmpty()

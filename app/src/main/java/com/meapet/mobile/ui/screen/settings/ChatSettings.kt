@@ -25,23 +25,6 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 // ═══════════════════════════════════════════════════
 
 /**
- * 联网搜索开关（llz 83aa64f / 7f96bd2 形状）。
- *
- * 独立一格，默认关；只决定 ChatService 是否挂 web 工具，不碰记忆模式或任何其他服务。
- * provider / key 的具体配置留后续（本批只落开关与服务端搜索底座）。
- */
-@Composable
-internal fun WebSearchSection(state: SettingsUiState, viewModel: SettingsViewModel, darkTheme: Boolean) {
-    SettingsSwitchRow(
-        label = stringResource(R.string.settings_web_search_enable),
-        description = stringResource(R.string.settings_web_search_enable_desc),
-        checked = state.webSearchEnabled,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateWebSearchEnabled(it) }
-    )
-}
-
-/**
  * System Prompt 编辑区。
  *
  * 「恢复默认」立即生效（本地编辑态 + 落盘），随后由设置页的撤销条给一次反悔机会：

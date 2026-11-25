@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -63,18 +64,36 @@ class WebToolsTest {
     }
 
     @Test
-    fun `未配置 provider 返回 not_configured 信封`() = runTest {
-        // selectedId=deepseek 但 deepSeekKey 空、且聊天端点非 DeepSeek ⇒ 不可复用 ⇒ provider 为空
+    fun `主 LLM key 空且无独立 key 时返回 not_configured 信封`() = runTest {
+        // key 随主 LLM：chatApiKey 与 deepSeekKey 都空 ⇒ provider 不可用。
+        // 注意宿主端点故意用 NVIDIA——验证不再用 host 白名单把复用判假（人裁 2026-11-25）。
         val noProvider = factory().create(
             selectedId = "deepseek",
             chatBaseUrl = "https://integrate.api.nvidia.com/v1",
-            chatApiKey = "test-chat-key",
+            chatApiKey = "",
             anySearchKey = "",
             deepSeekKey = ""
         )
         val obj = Json.parseToJsonElement(noProvider.first().execute("""{"query":"hi"}""")).jsonObject
         assertFalse(obj["ok"]!!.toString().toBoolean())
         assertEquals("not_configured", obj["error"]?.toString()?.trim('"'))
+    }
+
+    @Test
+    fun `非 DeepSeek 端点也复用主 LLM key（不把复用判假）`() = runTest {
+        // 主 LLM 端点不是 DeepSeek，但 key 随主 LLM：provider 应可用（不会 not_configured）。
+        // 这里只到"provider 非空"——真联网不可取证，借 llz 上游代码作间接证明。
+        val withReusedKey = factory().create(
+            selectedId = "deepseek",
+            chatBaseUrl = "https://integrate.api.nvidia.com/v1",
+            chatApiKey = "test-chat-key",
+            anySearchKey = "",
+            deepSeekKey = ""
+        )
+        // 非 not_configured 即为可用（失败会落 unavailable：假引擎返回 {} 无法 decode）
+        val result = withReusedKey.first().execute("""{"query":"hi"}""")
+        val obj = Json.parseToJsonElement(result).jsonObject
+        assertNotEquals("not_configured", obj["error"]?.toString()?.trim('"'))
     }
 
     @Test

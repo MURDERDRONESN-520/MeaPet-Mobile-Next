@@ -1014,4 +1014,24 @@
     <string name="settings_dlc_import_failed_fmt">导入失败：%1$s</string>
     <string name="settings_dlc_unload_desc">卸载选中的 DLC 包</string>
     <string name="settings_dlc_exit_select_desc">退出多选</string>
+    <string name="settings_web_search_title">联网搜索</string>
+    <string name="settings_web_search_provider">服务商</string>
+    <string name="settings_web_search_provider_help_title">联网搜索与服务商</string>
+    <string name="settings_web_search_provider_help">自动：优先匹配聊天接口的服务商，否则依次选择有 Key 的 DeepSeek、支持匿名的 AnySearch。自动模式调用失败时会尝试下一家；手动指定时不切换。
+
+DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留空使用匿名档。
+
+查询词和网页地址会发送给实际使用的服务商，可能产生费用。
+
+联网工具与记忆设置相互独立，只需聊天端点支持 function calling；设置修改从下一轮对话生效。</string>
+    <string name="settings_web_search_provider_auto">自动</string>
+    <string name="settings_web_search_provider_deepseek">DeepSeek</string>
+    <string name="settings_web_search_provider_anysearch">AnySearch</string>
+    <string name="settings_web_search_deepseek_key">DeepSeek API Key（可选）</string>
+    <string name="settings_web_search_deepseek_key_hint">留空复用主 LLM 的 Key</string>
+    <string name="settings_web_search_anysearch_key">AnySearch API Key（可选）</string>
+    <string name="settings_web_search_anysearch_key_hint">留空使用匿名档</string>
+    <string name="settings_web_search_show">显示</string>
+    <string name="settings_web_search_hide">隐藏</string>
+    <string name="settings_web_search_footnote">联网与记忆相互独立；联网会发送查询或网址，可能产生费用。</string>
 </resources>

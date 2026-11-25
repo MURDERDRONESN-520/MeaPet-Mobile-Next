@@ -1,7 +1,9 @@
 package com.meapet.mobile.ui.screen.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -295,3 +297,124 @@ internal fun ModelParamsSection(
             .saveOnFocusChange { viewModel.saveContextWindowTokens(local.contextWindow) },
     )
 }
+
+// ═══════════════════════════════════════════════════
+//  联网搜索（llz 83aa64f / 7f96bd2 形状；设置 UI 对齐键）
+// ═══════════════════════════════════════════════════
+
+/**
+ * 联网搜索设置区：开关 + provider 三选 + 两个可选 key + 说明。
+ *
+ * 形状照 llz WebSearchSection：键名与 provider id 一致；key 随主 LLM（留空复用，
+ * 不因宿主非 DeepSeek 而把复用判假）；联网工具与记忆模式/总开关相互独立。
+ */
+@Composable
+internal fun WebSearchSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    local: SettingsLocalState,
+    darkTheme: Boolean
+) {
+    SectionTitle(stringResource(R.string.settings_web_search_title))
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_web_search_enable),
+        description = stringResource(R.string.settings_web_search_enable_desc),
+        checked = state.webSearchEnabled,
+        darkTheme = darkTheme,
+        onCheckedChange = viewModel::updateWebSearchEnabled
+    )
+
+    SettingsExpandableContent(visible = state.webSearchEnabled) {
+        Column {
+            ParamLabelWithHelp(
+                label = stringResource(R.string.settings_web_search_provider),
+                helpTitle = stringResource(R.string.settings_web_search_provider_help_title),
+                helpText = stringResource(R.string.settings_web_search_provider_help)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.meapet.mobile.config.WebSearchProviderId.entries.forEach { provider ->
+                    FilterChipLike(
+                        label = when (provider) {
+                            com.meapet.mobile.config.WebSearchProviderId.AUTO ->
+                                stringResource(R.string.settings_web_search_provider_auto)
+                            com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK ->
+                                stringResource(R.string.settings_web_search_provider_deepseek)
+                            com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH ->
+                                stringResource(R.string.settings_web_search_provider_anysearch)
+                        },
+                        selected = state.webSearchProvider == provider,
+                        enabled = true,
+                        onClick = { viewModel.updateWebSearchProvider(provider) }
+                    )
+                }
+            }
+
+            if (state.webSearchProvider != com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = local.webSearchDeepSeekKey,
+                    onValueChange = { local.webSearchDeepSeekKey = it },
+                    label = { Text(stringResource(R.string.settings_web_search_deepseek_key)) },
+                    placeholder = { Text(stringResource(R.string.settings_web_search_deepseek_key_hint)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .saveOnFocusChange { viewModel.saveWebSearchDeepSeekKey(local.webSearchDeepSeekKey) },
+                    singleLine = true,
+                    visualTransformation = if (local.webSearchDeepSeekKeyVisible)
+                        VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            local.webSearchDeepSeekKeyVisible = !local.webSearchDeepSeekKeyVisible
+                        }) {
+                            Text(
+                                if (local.webSearchDeepSeekKeyVisible)
+                                    stringResource(R.string.settings_web_search_hide)
+                                else stringResource(R.string.settings_web_search_show)
+                            )
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+            }
+
+            if (state.webSearchProvider != com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = local.webSearchAnySearchKey,
+                    onValueChange = { local.webSearchAnySearchKey = it },
+                    label = { Text(stringResource(R.string.settings_web_search_anysearch_key)) },
+                    placeholder = { Text(stringResource(R.string.settings_web_search_anysearch_key_hint)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .saveOnFocusChange { viewModel.saveWebSearchAnySearchKey(local.webSearchAnySearchKey) },
+                    singleLine = true,
+                    visualTransformation = if (local.webSearchAnySearchKeyVisible)
+                        VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            local.webSearchAnySearchKeyVisible = !local.webSearchAnySearchKeyVisible
+                        }) {
+                            Text(
+                                if (local.webSearchAnySearchKeyVisible)
+                                    stringResource(R.string.settings_web_search_hide)
+                                else stringResource(R.string.settings_web_search_show)
+                            )
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.settings_web_search_footnote),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
