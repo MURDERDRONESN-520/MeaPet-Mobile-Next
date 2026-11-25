@@ -29,6 +29,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.game.GameHost
@@ -101,19 +102,6 @@ fun GameScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.width(8.dp))
-                // #5 难度档位：三档循环切换，只改思考延时
-                TextButton(onClick = { onPaceChange((aiPace + 1) % 3) }) {
-                    Text(stringResource(R.string.game_pace_label, paceLabel(aiPace)))
-                }
-                // 围棋路数顶栏一键循环：显示当前路数，点击切到下一档（切换即重开本局）。
-                // 路数真值取引擎自身 host.go().size（含读档场景），不另存一份 UI 状态——两个真值的教训。
-                if (host.type == GameType.GO) {
-                    Spacer(Modifier.width(4.dp))
-                    TextButton(onClick = { onGoBoardSizeChange(GoEngine.nextBoardSize(host.go().size)) }) {
-                        Text(stringResource(R.string.game_go_size_label, host.go().size))
-                    }
-                }
                 Spacer(Modifier.weight(1f))
                 val result = host.resultText()
                 // 被将军而不提示，人只能靠猜哪手解将（第 7 轮：有的子能走有的不能，
@@ -141,6 +129,11 @@ fun GameScreen(
                     // 头部若只看 playerTurn，走子段会错报「Mea 思考中…」——装机实证。
                     text = turnLabel,
                     style = MaterialTheme.typography.bodyMedium,
+                    // 状态文案单行固定：多行会把顶栏撑高，棋盘（weight 区域）被压缩下移，
+                    // 表现成「落子后整个界面往下跳」——落子触发文案从「轮到你」变「Mea 思考中」，
+                    // 后者更长一旦换行就撑高这一行。固定单行 + 末尾省略杜绝高度抖动。
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = when {
                         result != null -> MaterialTheme.colorScheme.primary
                         turnIsCheck -> MaterialTheme.colorScheme.error
@@ -149,6 +142,25 @@ fun GameScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 TextButton(onClick = onClose) { Text(stringResource(R.string.game_action_exit)) }
+            }
+            // 控制行独立成行、内容全是定高按钮：不跟状态文案挤在同一 Row。
+            // 早先把节奏/路数按钮塞在顶栏那行，状态文案一变长就把整行撑高 → 棋盘下移。
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // #5 难度档位：三档循环切换，只改思考延时
+                TextButton(onClick = { onPaceChange((aiPace + 1) % 3) }) {
+                    Text(stringResource(R.string.game_pace_label, paceLabel(aiPace)))
+                }
+                // 围棋路数顶栏一键循环：点击切到下一档（切换即重开本局）。
+                // 路数真值取引擎自身 host.go().size（含读档场景），不另存一份 UI 状态。
+                if (host.type == GameType.GO) {
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = { onGoBoardSizeChange(GoEngine.nextBoardSize(host.go().size)) }) {
+                        Text(stringResource(R.string.game_go_size_label, host.go().size))
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
