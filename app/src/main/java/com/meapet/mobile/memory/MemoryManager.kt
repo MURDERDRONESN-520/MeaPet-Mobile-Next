@@ -51,6 +51,42 @@ class MemoryManager(
 
     private val stateMutex = Mutex()
 
+    /**
+     * 最近一次工具 turn 删除条目的墓碑快照（UI 撤销用）。
+     * 只留本 turn 删除、且删除前已在库里的条目；同 turn 内新建又删除的没有墓碑。
+     */
+    @Volatile
+    private var recentToolDeletions: List<MemoryItem> = emptyList()
+
+    // ── 工具模式接口（底座，供 tool-mode 接；不改现有 getRelevant 路径）──
+
+    /**
+     * 提交一个 turn 内工具产生的记忆变更（暂存后一次性落库）。
+     * 由工具循环在整个 turn 成功后调用；失败/取消直接丢弃，不调用本方法。
+     */
+    suspend fun applyToolChanges(changes: com.meapet.mobile.memory.tools.PendingMemoryChanges) {
+        if (changes.isEmpty) return
+        repository.applyChanges(changes.upserts, changes.deletes)
+        recentToolDeletions = changes.deletedItems
+        Log.i(
+            TAG,
+            "Applied tool memory changes: ${changes.upserts.size} upsert, " +
+                "${changes.deletes.size} delete (${changes.deletedItems.size} tombstone(s))"
+        )
+    }
+
+    /** 取出并清空最近一次工具 turn 删除条目的墓碑快照（UI 撤销用）。 */
+    fun takeRecentToolDeletions(): List<MemoryItem> {
+        val tombstones = recentToolDeletions
+        recentToolDeletions = emptyList()
+        return tombstones
+    }
+
+    /** 新一轮开始前清掉上一轮的墓碑，避免把旧 turn 的删除当成新 turn 的撤销项。 */
+    fun clearRecentToolDeletions() {
+        recentToolDeletions = emptyList()
+    }
+
     // ── 对外 API ──────────────────────────────────────
 
     /**

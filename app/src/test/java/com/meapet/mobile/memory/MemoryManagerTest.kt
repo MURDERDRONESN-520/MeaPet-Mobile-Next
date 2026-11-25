@@ -345,4 +345,35 @@ class MemoryManagerTest {
         // 空快照没有可还原的内容，不该多写一次盘
         verifyBlocking(repository, never()) { saveAll(any()) }
     }
+
+    // ── 工具写入底座：批量落库 + 墓碑 ──────────────────
+
+    @Test
+    fun applyToolChangesStoresTombstoneAndTakeClearsIt() = runTest {
+        val repository = mock<MemoryRepository>()
+        val mgr = managerWithRepository(repository)
+        val deleted = MemoryItem(id = "gone", content = "即将被删的记忆")
+        val added = MemoryItem(id = "new", content = "新建的记忆")
+        val changes = com.meapet.mobile.memory.tools.PendingMemoryChanges(
+            upserts = listOf(added),
+            deletes = listOf(deleted.id),
+            deletedItems = listOf(deleted)
+        )
+
+        mgr.applyToolChanges(changes)
+
+        verifyBlocking(repository) { applyChanges(listOf(added), listOf(deleted.id)) }
+        assertEquals(listOf(deleted), mgr.takeRecentToolDeletions())
+        assertEquals(emptyList(), mgr.takeRecentToolDeletions(), "墓碑取出后应清空")
+    }
+
+    @Test
+    fun applyToolChangesEmptyIsNoOp() = runTest {
+        val repository = mock<MemoryRepository>()
+        val mgr = managerWithRepository(repository)
+
+        mgr.applyToolChanges(com.meapet.mobile.memory.tools.PendingMemoryChanges())
+
+        verifyBlocking(repository, never()) { applyChanges(any(), any()) }
+    }
 }
