@@ -83,6 +83,16 @@ class ChatService(
 
     private val inFlightTurn = AtomicReference<InFlightTurn?>(null)
 
+    /**
+     * 当前端点是否已被判定不支持 tools（会话内缓存，避免每轮都先失败一次）。
+     * 一旦置位，本进程内退回不带 tools 的单次请求（llz 44136d1 同款）。
+     */
+    @Volatile
+    private var toolsUnsupported = false
+
+    /** 被视为「不支持 tools」的 HTTP 状态：端点拒绝 tools 字段/函数。 */
+    private val toolsUnsupportedStatus = setOf(400, 404, 422)
+
     /** 是否有在途 turn（停止按钮等据此判断）。 */
     val isTurnActive: Boolean get() = inFlightTurn.get() != null
 
@@ -235,7 +245,14 @@ class ChatService(
                 val knowledgeBlock = knowledge?.let { KnowledgeInjector.block(it, lang) }
 
                 // 3) 获取设置（人设键缺席 = 出厂跟随语言，i18n L4-B）
-                val systemPrompt = settingsManager.getSystemPrompt(language())
+                // 工具使用说明拼进首条 system（llz 19d2c8b S3）：registry.hint 由各工具
+                // 的固定说明拼成（MemoryToolSchemas.HINT 等），字节稳定，属请求前缀。
+                // toolRegistry=null 时不拼，保持无工具路径逐字节不变。
+                val registry = toolRegistry
+                val systemPrompt = buildString {
+                    append(settingsManager.getSystemPrompt(language()))
+                    registry?.hint?.takeIf { it.isNotBlank() }?.let { append("\n\n").append(it) }
+                }
                 val model = settingsManager.getModel()
                 val temperature = settingsManager.getTemperature()
                 val maxTokens = settingsManager.getMaxTokens()
@@ -283,10 +300,10 @@ class ChatService(
 
                 // 5) 发送请求：有工具注册表走通用工具循环，否则单次请求（行为与引进前一致）。
                 //    ChatToolLoop 统一处理 web + 记忆工具，含轮次上限/拦截/turn 生命周期。
-                val registry = toolRegistry
-                val assistantContent: String?
-                if (registry != null) {
+                var assistantContent: String? = null
+                if (registry != null && !toolsUnsupported) {
                     registry.turnStart()
+                    var needFallback = false
                     try {
                         val loop = com.meapet.mobile.chat.tools.ChatToolLoop(clientProvider, registry)
                         val result = loop.run(
@@ -303,9 +320,36 @@ class ChatService(
                         throw e
                     } catch (e: Exception) {
                         registry.turnAbort()
-                        Log.w(TAG, "Tool loop failed: ${e.message}")
-                        conversationManager.markFailed(userMessage.id)
-                        return@withContext Result.failure(e)
+                        // 端点拒绝 tools（HTTP 4xx）：本进程内标记不支持，退回单次请求重发。
+                        // 会话内缓存避免每轮都先失败一次（llz 44136d1）。
+                        if (e is com.meapet.mobile.client.exception.ApiException &&
+                            e.statusCode in toolsUnsupportedStatus
+                        ) {
+                            toolsUnsupported = true
+                            needFallback = true
+                            Log.w(TAG, "Endpoint rejected tools (HTTP ${e.statusCode}), falling back to single request")
+                        } else {
+                            Log.w(TAG, "Tool loop failed: ${e.message}")
+                            conversationManager.markFailed(userMessage.id)
+                            return@withContext Result.failure(e)
+                        }
+                    }
+                    // 上面的分支置了 needFallback：用不带 tools 的单次请求重发
+                    if (needFallback) {
+                        val fallback = clientProvider().chatCompletion(
+                            ApiRequest.chatCompletion(
+                                model = model, messages = jsonMessages,
+                                temperature = temperature, maxTokens = maxTokens, stream = false
+                            )
+                        )
+                        assistantContent = ApiResponse.chatCompletionContent(fallback)
+                            ?.takeIf { it.isNotBlank() }
+                        if (assistantContent == null) {
+                            conversationManager.markFailed(userMessage.id)
+                            return@withContext Result.failure(
+                                IllegalStateException(errorText(R.string.chat_error_empty_response, null))
+                            )
+                        }
                     }
                 } else {
                     val requestBody = ApiRequest.chatCompletion(
