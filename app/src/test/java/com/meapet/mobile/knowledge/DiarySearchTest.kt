@@ -45,14 +45,24 @@ class DiarySearchTest {
     }
 
     @Test
-    fun `空日仅按日期命中`() {
+    fun `空日仅按完整日期精确命中`() {
         val idle = KnowledgeCard(
             id = "idle:2026-11-20", date = "2026-11-20",
             content = "今日无事。", summary = "今日无事",
         )
-        val res = DiarySearch.search(listOf(idle), "2026-11-20")
-        assertEquals(1, res.size)
-        assertTrue(res[0].isIdle)
-        assertTrue(DiarySearch.search(listOf(idle), "海边").isEmpty()) // 空日无正文，不该命中
+        // 完整日期（横杠/点分）命中
+        assertEquals(1, DiarySearch.search(listOf(idle), "2026-11-20").size)
+        assertEquals(1, DiarySearch.search(listOf(idle), "2026.11.20").size)
+        // 部分日期不命中空日——防止乱输入"穿越"命中一堆空日
+        assertTrue(DiarySearch.search(listOf(idle), "2026").isEmpty())
+        assertTrue(DiarySearch.search(listOf(idle), "11").isEmpty())
+        assertTrue(DiarySearch.search(listOf(idle), "20").isEmpty())
+        assertTrue(DiarySearch.search(listOf(idle), "海边").isEmpty()) // 空日无正文
+        // 路径穿越样式的乱输入：即便含数字也不该命中空日
+        assertTrue(DiarySearch.search(listOf(idle), "../../../../tmp/s4.png").isEmpty())
+        assertTrue(DiarySearch.search(listOf(idle), "查看 /tmp/2026 目录").isEmpty())
+        // 真实日记不受此闸门影响：部分词仍可命中
+        val real = card("2026-11-21", "跨版本测试记录")
+        assertEquals(1, DiarySearch.search(listOf(real), "2026").size)
     }
 }

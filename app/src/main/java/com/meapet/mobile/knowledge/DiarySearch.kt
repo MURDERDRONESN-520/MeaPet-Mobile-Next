@@ -61,9 +61,24 @@ object DiarySearch {
      * @param cards 全部天记录（有内容的；空日由调用方以虚拟卡形式传入，仅 date/content 有值）
      * @param query 用户输入
      */
+    /**
+     * 从 query 提取完整日期（YYYY-MM-DD / YYYY.MM.DD）。
+     * 空日只有日期一个字段，必须要求完整字段精确匹配——否则 `2026`、`11` 甚至
+     * `../../../../tmp/s4.png` 这类乱输入里的数字都会"穿越"命中一堆空日。
+     */
+    internal fun fullDatesIn(query: String): Set<String> {
+        val regex = Regex("\\b(\\d{4})[-.](\\d{2})[-.](\\d{2})\\b")
+        return regex.findAll(query).map { m ->
+            "${m.groupValues[1]}-${m.groupValues[2]}-${m.groupValues[3]}"
+        }.toSet()
+    }
+
     fun search(cards: List<KnowledgeCard>, query: String): List<Result> {
         val terms = tokenize(query)
         if (terms.isEmpty()) return emptyList()
+
+        // 空日的闸门：只有 query 含完整日期，空日才可能命中（且必须精确等于该日）
+        val exactDates = fullDatesIn(query)
 
         // IDF：docFreq = 含该词的卡数；稀有词权重高（Fuse.js/BM25 同款公式）
         val texts = cards.map { searchableText(it) }
@@ -74,15 +89,18 @@ object DiarySearch {
         }
 
         return cards.mapIndexedNotNull { index, card ->
+            val isIdle = card.content.isBlank() || card.content == "今日无事。"
             val text = texts[index]
             val hits = terms.filter { it in text }
             if (hits.isEmpty()) return@mapIndexedNotNull null
+            // 空日：必须完整日期精确命中；真实日记：保持宽松 OR
+            if (isIdle && card.date !in exactDates) return@mapIndexedNotNull null
             val score = hits.sumOf { idf[it] ?: 0.0 } + hits.size * 0.1
             Result(
                 card = card,
                 score = score,
                 matchedTerms = hits,
-                isIdle = card.content.isBlank() || card.content == "今日无事。",
+                isIdle = isIdle,
             )
         }.sortedByDescending { it.score }
     }
