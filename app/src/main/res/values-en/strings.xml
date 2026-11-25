@@ -143,7 +143,7 @@
     <string name="settings_prompt_reset_confirm">Restore default?</string>
     <string name="settings_pet_name_label">Pet name</string>
     <string name="settings_pet_name_desc">Leave empty to restore the default \"Mel\"</string>
-    <string name="settings_section_memory">Memory system</string>
+    <string name="settings_section_memory">Notebook</string>
     <string name="settings_memory_enable">Enable memory</string>
     <string name="settings_web_search_enable">Web search</string>
     <string name="settings_web_search_enable_desc">Let the pet look things up online (server-side search, billed on the model). Off affects only web access, not chat or memory.</string>
@@ -454,7 +454,7 @@
     <string name="common_regenerate">Regenerate</string>
     <string name="common_selected_count_fmt">%1$d selected</string>
     <string name="common_save">Save</string>
-    <string name="common_view_memories">View memories</string>
+    <string name="common_view_memories">View notebook</string>
     <string name="common_adjust_placement">Position &amp; size</string>
     <string name="common_overlay">Floating window</string>
 
@@ -601,7 +601,7 @@
     <string name="onboarding_body_appearance_petform">The avatar can become your own: import a PNG illustration, or import a Live2D model zip — however many sets a pack contains, import that many. The quality tier is fixed the moment you import; changing tiers takes effect only after importing again. \"Original quality\" does no downsampling; when VRAM can\'t cope, loading fails: it then falls back to the built-in renderer and a line here explains who replaced whom — your selected option isn\'t changed. Position and size aren\'t on this page — they\'re under \"Position &amp; size\" in the chat page\'s top-right three-dot menu: one-finger drag, two-finger pinch.</string>
     <string name="onboarding_body_menu_placement">Inside this top-right menu there\'s an item called \"Position &amp; size\", for adjusting the pet itself: once you\'re in, the input box and the menu step aside for a while — one-finger drag moves it, two-finger pinch resizes it, and the × at the bottom right or the back key exits. Position and size are one global copy shared by all avatars; if you ever drag it off the screen, go back to Settings \"Appearance → Avatar\" and tap \"Reset position &amp; size\".</string>
     <string name="onboarding_body_menu_compact">The compact row in this menu and typing /compact in the input box are the same thing: older turns are handed to the model and compressed into one \"Recap so far\"; the latest few turns stay verbatim, the replaced original is saved as a separate restorable copy, and the copy\'s filename is written in the notice. What it saves is the context length carried out on every later request; the command counts only when the whole input is exactly /compact — a sentence that merely contains the word compact goes out as usual and won\'t be swallowed as a command.</string>
-    <string name="onboarding_body_menu_others">A few more in the same menu: \"View memories\" shows what it has remembered; \"Clear chat\" clears the current conversation (memories aren\'t cleared); \"Floating window\" turns the pet into the one floating over other apps — that one can be dragged directly and pinch-zoomed, which is why the \"Position &amp; size\" tile only governs the main screen.</string>
+    <string name="onboarding_body_menu_others">A few more in the same menu: \"View notebook\" shows what it has remembered; \"Clear chat\" clears the current conversation (memories aren\'t cleared); \"Floating window\" turns the pet into the one floating over other apps — that one can be dragged directly and pinch-zoomed, which is why the \"Position &amp; size\" tile only governs the main screen.</string>
     <string name="onboarding_body_voice_poetry">These two tiles are \"tap the pet for a new line\". The random line draws one sentence from Hitokoto\'s poetry category and shows it as a bubble; whether it\'s spoken is up to the floating-window voice switch above. The search line searches the web with the keywords you filled in and hands the material to the chat model to condense into one sentence — that line sends your keywords and the search results to the API address you configured, i.e. it goes online; don\'t turn it on if you\'d rather not go online. If any step fails it raises an error and hands back to zone voice — it never silently switches back to the other line.</string>
     <string name="onboarding_body_data_security">Always-on encryption: chats, memories, and the API key are stored as ciphertext under a hardware-bound key (the key never leaves the chip, and no extra passphrase is recorded). Wallpapers, the remaining settings, and export bundles are outside this scope — exports are still plaintext JSON plus a zip passphrase. On is safer, at the cost of slightly slower reads and writes; whether to turn it on is up to you.</string>
     <string name="onboarding_body_data_backup">Export packs everything (settings, chats, memories, wallpaper) into one encrypted bundle; on a new phone or after a reinstall, import it back and you continue right where you were. Without an export, uninstalling the app means it\'s gone.</string>
@@ -633,7 +633,7 @@
     <string name="onboarding_body_stage_end_provider">The tour isn\'t over: go get the API key first — next time you open the app, it will pick up teaching you how to fill it in. Stuck? Ask in the group; everyone is there.</string>
     <string name="onboarding_body_stage_end_voice">The tour isn\'t over: install the voice model above first — next time you open the app, it will continue with how to turn it on. Stuck? Ask in the group; everyone is there.</string>
     <string name="onboarding_body_stage_end_screen">The tour isn\'t over: next time you open the app, it will finish setting up Screen recognition (turn the service on in system settings, go through the blacklist once), and at the end still introduce Chat, Appearance, and Data &amp; backup. Stuck? Ask in the group.</string>
-    <string name="onboarding_body_stage_end_data">The tour isn\'t over: next time you open the app, it will walk the chat page\'s top-right three-dot menu — Position &amp; size, View memories, Clear chat, and Floating window are all in there. This stretch never leaves the app.</string>
+    <string name="onboarding_body_stage_end_data">The tour isn\'t over: next time you open the app, it will walk the chat page\'s top-right three-dot menu — Position &amp; size, View notebook, Clear chat, and Floating window are all in there. This stretch never leaves the app.</string>
     <string name="onboarding_body_stage_end_all">All five sections done: it can talk, it can read the screen, you know where your data lives, and the pet sits where it should. To change anything, go back to Settings and find that section; stuck? Ask in the group — everyone is there.</string>
 
     <!-- ═══ i18n L3 批 B3a：widget/ 与 chat/ChatService（en/ja 为 AI 译待人审） ═══ -->
@@ -1035,4 +1035,8 @@ Web tools are independent of memory settings; the chat endpoint only needs funct
     <string name="settings_web_search_footnote">Web search is independent of memory; queries and URLs may incur charges.</string>
     <string name="chat_compacting_busy">Mea is still organizing earlier messages...</string>
     <string name="settings_context_redetect">Re-detect</string>
+    <string name="settings_memory_mode_auto">Auto</string>
+    <string name="settings_memory_mode_readonly">Read-only</string>
+    <string name="settings_memory_mode_off">Off</string>
+    <string name="settings_memory_mode_desc">Auto: model may search and write; Read-only: reference existing notes only; Off: no injection or writes (saved notes kept)</string>
 </resources>

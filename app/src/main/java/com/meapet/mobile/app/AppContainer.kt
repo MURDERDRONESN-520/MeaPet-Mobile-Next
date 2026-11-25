@@ -516,7 +516,8 @@ class AppContainer(
             )
         }
 
-        if (settingsManager.isMemoryEnabled()) {
+        // 记忆工具只在四档的 AUTO/TOOLS 下装配（TEXT=只读笔记、OFF=不提供工具）
+        if (settingsManager.getMemoryMode().usesTools) {
             val executor = com.meapet.mobile.memory.tools.MemoryToolExecutor(
                 search = com.meapet.mobile.memory.search.BigramMemorySearcher(memoryStore),
                 store = memoryStore,

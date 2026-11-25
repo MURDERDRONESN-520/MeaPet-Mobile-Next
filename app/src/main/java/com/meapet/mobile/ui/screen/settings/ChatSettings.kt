@@ -1,6 +1,8 @@
 package com.meapet.mobile.ui.screen.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,7 +76,7 @@ internal fun SystemPromptSection(
 }
 
 
-/** 记忆系统：开关 + 摘要轮次滑杆。 */
+/** 记事本（原记忆系统）：三档模式 + 摘要轮次滑杆。 */
 @Composable
 internal fun MemorySection(
     state: SettingsUiState,
@@ -83,14 +85,30 @@ internal fun MemorySection(
     darkTheme: Boolean
 ) {
     SectionTitle(stringResource(R.string.settings_section_memory))
-
-    SettingsSwitchRow(
-        label = stringResource(R.string.settings_memory_enable),
-        description = stringResource(R.string.settings_memory_enable_desc),
-        checked = state.enableMemory,
-        darkTheme = darkTheme,
-        onCheckedChange = { viewModel.updateEnableMemory(it) }
+    Text(
+        text = stringResource(R.string.settings_memory_mode_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+    Spacer(Modifier.height(6.dp))
+    // 三档单选（llz 四档收敛：AUTO/TOOLS 行为相同删 TOOLS，OFF 与旧布尔开关重复）
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.meapet.mobile.config.MemoryMode.entries.forEach { mode ->
+            FilterChipLike(
+                label = stringResource(
+                    when (mode) {
+                        com.meapet.mobile.config.MemoryMode.AUTO -> R.string.settings_memory_mode_auto
+                        com.meapet.mobile.config.MemoryMode.READONLY -> R.string.settings_memory_mode_readonly
+                        com.meapet.mobile.config.MemoryMode.OFF -> R.string.settings_memory_mode_off
+                    }
+                ),
+                selected = state.memoryMode == mode,
+                enabled = true,
+                onClick = { viewModel.updateMemoryMode(mode) }
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
     SettingsSwitchRow(
         label = stringResource(R.string.settings_memory_auto_summary),
         description = stringResource(R.string.settings_memory_auto_summary_desc),

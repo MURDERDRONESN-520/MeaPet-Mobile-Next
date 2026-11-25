@@ -240,7 +240,16 @@ class ChatService(
                 val toolsOn = toolRegistry != null && !toolsUnsupported
 
                 // 2) 获取记忆上下文（拆成稳定段与每轮都变的尾部段，见 MemoryContext）
-                val memoryContext = memoryManager?.buildContext(content, includeProtocol = !toolsOn)
+                // OFF 档完全不注入；TEXT（只读笔记）注入关键词命中但不写不摘要；
+                // AUTO/TOOLS 走工具（includeProtocol=false）——llz ec61c8b/a2114a9 我方口径。
+                // 容错读取：单测 mock 未 stub 时底层返回 null（Kotlin 非空契约被 mock 破坏），回退 AUTO
+                @Suppress("USELESS_ELVIS")
+                val memoryMode = (settingsManager.getMemoryMode()
+                    as com.meapet.mobile.config.MemoryMode?)
+                    ?: com.meapet.mobile.config.MemoryMode.DEFAULT
+                val memoryContext = if (memoryMode.injectsReadonly) {
+                    memoryManager?.buildContext(content, includeProtocol = !toolsOn)
+                } else null
 
                 // 2b) 知识库检索（voice 2026-11-16 裁「每条用户消息都跑检索」）。命中的只进
                 //    tail，绝不进 stable/系统提示——分层判据一行写死（local-knowledge-base.md）：
@@ -414,7 +423,8 @@ class ChatService(
 
                 // 7) 事后处理：应用记忆操作/触发摘要转后台，不阻塞本次回复返回
                 //   （摘要是一次额外 LLM 请求，同步等它会让 UI 在拿到回复后仍长时间显示加载中）
-                memoryManager?.let { mm ->
+                // TEXT（只读笔记）/OFF 档不写记忆、不触发摘要（人裁 2026-11-25）
+                if (memoryMode.usesTools) memoryManager?.let { mm ->
                     postProcessScope.launch {
                         try {
                             mm.onExchangeComplete(memoryOps)

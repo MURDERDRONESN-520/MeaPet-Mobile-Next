@@ -71,6 +71,8 @@ data class SettingsUiState(
         com.meapet.mobile.i18n.AiLanguage.ZH
     ),
     val enableMemory: Boolean = SettingsKeys.Defaults.ENABLE_MEMORY,
+    /** 记事本模式（AUTO/READONLY/OFF），三档各自独立行为。 */
+    val memoryMode: com.meapet.mobile.config.MemoryMode = com.meapet.mobile.config.MemoryMode.DEFAULT,
     /** 联网搜索开关（默认关；只影响联网工具，不碰其他服务）。 */
     val webSearchEnabled: Boolean = false,
     /** 联网搜索服务商（auto/deepseek/anysearch）。 */
@@ -359,6 +361,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             contextWindowTokens = settingsManager.getContextWindowTokens(),
             systemPrompt = settingsManager.getSystemPrompt(container.aiLanguage),
             enableMemory = settingsManager.isMemoryEnabled(),
+            memoryMode = settingsManager.getMemoryMode()
+                ?: com.meapet.mobile.config.MemoryMode.DEFAULT,
             webSearchEnabled = settingsManager.isWebSearchEnabled(),
             webSearchProvider = settingsManager.getWebSearchProvider()
                 ?: com.meapet.mobile.config.WebSearchProviderId.AUTO,
@@ -440,6 +444,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.contextWindowTokensFlow) { s, t -> s.copy(contextWindowTokens = t) }
         subscribe(settingsManager.systemPromptFlow) { s, p -> s.copy(systemPrompt = p) }
         subscribe(settingsManager.enableMemoryFlow) { s, e -> s.copy(enableMemory = e) }
+        subscribe(settingsManager.memoryModeFlow) { s, e -> s.copy(memoryMode = e) }
         subscribe(settingsManager.webSearchEnabledFlow) { s, e -> s.copy(webSearchEnabled = e) }
         subscribe(settingsManager.webSearchProviderFlow) { s, e -> s.copy(webSearchProvider = e) }
         subscribe(settingsManager.enableAutoSummaryFlow) { s, e -> s.copy(enableAutoSummary = e) }
@@ -688,6 +693,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     fun updateMaxTokens(tokens: Int) {
         viewModelScope.launch { settingsManager.setMaxTokens(tokens) }
+    }
+
+    /** 设置记事本模式（三档），同步老布尔开关供其它读取方一致。 */
+    fun updateMemoryMode(mode: com.meapet.mobile.config.MemoryMode) {
+        viewModelScope.launch { settingsManager.setMemoryMode(mode) }
     }
 
     fun updateEnableMemory(enabled: Boolean) {

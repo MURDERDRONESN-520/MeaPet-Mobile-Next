@@ -24,6 +24,7 @@ object SettingsKeys {
      */
     const val CONTEXT_WINDOW_TOKENS = "context_window_tokens"
     const val ENABLE_MEMORY = "enable_memory"
+    const val MEMORY_MODE = "memory_mode"
     const val ENABLE_AUTO_SUMMARY = "enable_auto_summary"
     const val SUMMARY_INTERVAL = "summary_interval"
 

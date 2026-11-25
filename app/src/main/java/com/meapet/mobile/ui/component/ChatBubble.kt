@@ -98,6 +98,8 @@ fun ChatBubble(
         ChatRole.assistant -> if (message.summary) SummaryBubble(message, modifier, alpha)
                                else AssistantBubble(message, modifier, alpha, onLongPress, avatar)
         ChatRole.system -> SystemBanner(message, modifier, alpha)
+        // tool 消息不展示给用户（getDisplayHistory 已过滤；这里兜底防穷尽性报错）
+        ChatRole.tool -> {}
     }
 }
 

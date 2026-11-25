@@ -88,6 +88,7 @@ class SettingsManager(
     private val KEY_MAX_TOKENS = intPreferencesKey(SettingsKeys.MAX_TOKENS)
     private val KEY_CONTEXT_WINDOW_TOKENS = intPreferencesKey(SettingsKeys.CONTEXT_WINDOW_TOKENS)
     private val KEY_ENABLE_MEMORY = booleanPreferencesKey(SettingsKeys.ENABLE_MEMORY)
+    private val KEY_MEMORY_MODE = stringPreferencesKey(SettingsKeys.MEMORY_MODE)
 
     // ── 联网搜索（llz 形状）：独立开关/provider/key，默认关，与记忆/其他服务互不影响 ──
     private val KEY_WEB_SEARCH_ENABLED = booleanPreferencesKey(SettingsKeys.WEB_SEARCH_ENABLED)
@@ -202,6 +203,13 @@ class SettingsManager(
     /** 记忆开关流。 */
     val enableMemoryFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_ENABLE_MEMORY] ?: SettingsKeys.Defaults.ENABLE_MEMORY
+    }
+
+    /** 记事本模式流（三档），与 getMemoryMode 同一套迁移口径。 */
+    val memoryModeFlow: Flow<com.meapet.mobile.config.MemoryMode> = dataStore.data.map { prefs ->
+        prefs[KEY_MEMORY_MODE]?.let { com.meapet.mobile.config.MemoryMode.parse(it) }
+            ?: prefs[KEY_ENABLE_MEMORY]?.let { com.meapet.mobile.config.MemoryMode.fromLegacyEnabled(it) }
+            ?: com.meapet.mobile.config.MemoryMode.DEFAULT
     }
 
     /** 知识库检索开关流（默认开）。 */
@@ -617,6 +625,25 @@ class SettingsManager(
 
     fun getSystemPrompt(): String = getSystemPrompt(com.meapet.mobile.i18n.AiLanguage.ZH)
     fun isMemoryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_MEMORY] ?: SettingsKeys.Defaults.ENABLE_MEMORY
+
+    /**
+     * 记事本模式（四档）。键缺席时从老布尔开关迁移：true→AUTO、false→OFF；
+     * 两者都缺席时按 [com.meapet.mobile.config.MemoryMode.DEFAULT]。
+     */
+    fun getMemoryMode(): com.meapet.mobile.config.MemoryMode {
+        val prefs = currentPrefs()
+        return prefs[KEY_MEMORY_MODE]?.let { com.meapet.mobile.config.MemoryMode.parse(it) }
+            ?: prefs[KEY_ENABLE_MEMORY]?.let { com.meapet.mobile.config.MemoryMode.fromLegacyEnabled(it) }
+            ?: com.meapet.mobile.config.MemoryMode.DEFAULT
+    }
+
+    /** 写四档模式，并同步老布尔开关（保持导入导出与其它读取方一致）。 */
+    suspend fun setMemoryMode(mode: com.meapet.mobile.config.MemoryMode) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_MEMORY_MODE] = mode.name
+            prefs[KEY_ENABLE_MEMORY] = mode != com.meapet.mobile.config.MemoryMode.OFF
+        }
+    }
 
     /** 知识库检索开关（同步读取；默认开）。 */
     fun isKnowledgeEnabled(): Boolean =

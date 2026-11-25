@@ -144,7 +144,7 @@
     <string name="settings_prompt_reset_confirm">确认恢复？</string>
     <string name="settings_pet_name_label">桌宠名</string>
     <string name="settings_pet_name_desc">留空恢复默认「梅尔」</string>
-    <string name="settings_section_memory">记忆系统</string>
+    <string name="settings_section_memory">记事本</string>
     <string name="settings_memory_enable">启用记忆</string>
     <string name="settings_web_search_enable">联网搜索</string>
     <string name="settings_web_search_enable_desc">让桌宠按需联网查资料（服务端搜索，账单记在模型上）。关闭只影响联网，不影响聊天与记忆。</string>
@@ -455,7 +455,7 @@
     <string name="common_regenerate">重新生成</string>
     <string name="common_selected_count_fmt">已选 %1$d 条</string>
     <string name="common_save">保存</string>
-    <string name="common_view_memories">查看记忆</string>
+    <string name="common_view_memories">查看记事本</string>
     <string name="common_adjust_placement">位置大小</string>
     <string name="common_overlay">悬浮窗</string>
 
@@ -602,7 +602,7 @@
     <string name="onboarding_body_appearance_petform">形象可以换成你自己的：导入一张 PNG 立绘，或导入一个 Live2D 模型 zip——一个包里几套就导几套。画质档在导入那一刻定，换档要重新导入一次才见效。选「原画质」不降采样，显存扛不住时会加载失败：那时退回内置渲染、这里出一行字说清是谁顶了谁，你选的项不会被改。位置和大小不在这一页——在聊天页右上角三点菜单里的「位置大小」，单指拖动、双指捏合。</string>
     <string name="onboarding_body_menu_placement">右上角这个菜单点开有一样叫「位置大小」，是调桌宠本身的：进去以后输入框和右上角菜单会暂时让开，单指拖动换位置、双指捏合改大小，右下角的叉或返回键退出。位置和大小是全局一份、所有形象共用；万一把它拖出屏幕，回设置页「外观 → 形象」点「复位位置与大小」。</string>
     <string name="onboarding_body_menu_compact">菜单里那行 compact 与在输入框里打 /compact 是同一件事：把较早的对话交给模型压成一条「前情摘要」，最近几轮原样留着，被替换掉的原文另存一份可回退副本，副本文件名会写在提示里。省的是后面每次请求带出去的上下文长度；命令要整条输入正好是 /compact 才算，句子里出现 compact 这个词照常发出去，不会被当命令吞掉。</string>
-    <string name="onboarding_body_menu_others">同一个菜单里另外几样：「查看记忆」看它记住了什么；「清除对话」清掉当前对话（记忆不会被清）；「悬浮窗」把桌宠变成浮在别人应用上的那一颗——那颗直接就能拖、也能双指缩放，所以位置和大小那格只管主界面。</string>
+    <string name="onboarding_body_menu_others">同一个菜单里另外几样：「查看记事本」看它记住了什么；「清除对话」清掉当前对话（记忆不会被清）；「悬浮窗」把桌宠变成浮在别人应用上的那一颗——那颗直接就能拖、也能双指缩放，所以位置和大小那格只管主界面。</string>
     <string name="onboarding_body_voice_poetry">这两格是「轻触桌宠换一句话」。随机线从一言的诗词类目取一句、以气泡展示，念不念由上面的悬浮窗语音开关决定；检索线是按你填的关键词去网页检索、把资料交给对话模型总结成一句——这条会把关键词和检索结果发到你配置的 API 地址，也就是出网，不想出网就别开它。任一环失败它会报错并交还分区语音，不会静默换回另一条线。</string>
     <string name="onboarding_body_data_security">常驻加密：聊天、记忆与 API Key 以硬件绑定的密钥落密文（密钥不出芯片，也不额外记口令）。壁纸、其余设置项和导出包不在这范围里——导出件仍是明文 JSON 加 zip 口令。开着更稳，代价是读写会慢一点，要不要开由你定。</string>
     <string name="onboarding_body_data_backup">导出打成一个加密包（设置、对话、记忆、壁纸），换机或重装时导入回来就能接上。没导出的话，卸应用就没有了。</string>
@@ -634,7 +634,7 @@
     <string name="onboarding_body_stage_end_provider">引导还没结束：先去把 API Key 拿到，下次打开 App 会接着教你怎么填。卡住了就来群里问，大家都在这儿。</string>
     <string name="onboarding_body_stage_end_voice">引导还没结束：先把上面那个语音模型装好，下次打开 App 会接着教你怎么把它打开。卡住了就来群里问，大家都在这儿。</string>
     <string name="onboarding_body_stage_end_screen">引导还没结束：下次打开 App 会接着把识屏配起来（去系统里开那个服务、把黑名单挑一遍），末尾还有对话、外观、数据三节要认个门。卡住了就来群里问。</string>
-    <string name="onboarding_body_stage_end_data">引导还没结束：下次打开 App 会接着讲聊天页右上角那个三点菜单——位置大小、查看记忆、清除对话、悬浮窗都在里面，这一段不用离开应用。</string>
+    <string name="onboarding_body_stage_end_data">引导还没结束：下次打开 App 会接着讲聊天页右上角那个三点菜单——位置大小、查看记事本、清除对话、悬浮窗都在里面，这一段不用离开应用。</string>
     <string name="onboarding_body_stage_end_all">五段全走完了：能说话、能识屏、知道数据在哪儿，桌宠也摆得正。想改哪节就回设置页找它；卡住了就来群里问，大家都在这儿。</string>
 
     <!-- ═══ i18n L3 批 B3a：widget/ 与 chat/ChatService（en/ja 为 AI 译待人审） ═══ -->
@@ -1036,4 +1036,8 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="settings_web_search_footnote">联网与记忆相互独立；联网会发送查询或网址，可能产生费用。</string>
     <string name="chat_compacting_busy">Mea 还在整理前面的内容…</string>
     <string name="settings_context_redetect">重新检测</string>
+    <string name="settings_memory_mode_auto">自动</string>
+    <string name="settings_memory_mode_readonly">只读</string>
+    <string name="settings_memory_mode_off">关闭</string>
+    <string name="settings_memory_mode_desc">自动=模型可检索与写入；只读=只参考已有条目、不写入；关闭=不注入也不写入（已存条目保留）</string>
 </resources>
