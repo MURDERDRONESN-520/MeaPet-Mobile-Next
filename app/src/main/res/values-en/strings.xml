@@ -801,6 +801,7 @@
     <string name="game_action_new_game">Play again</string>
     <string name="game_go_end_score">Game over. Territory: Black %1$.1f — White %2$.1f (includes 5.5 komi)</string>
     <string name="game_go_intro">You play Black and move first. Tap an intersection to place a stone; Mea plays White.</string>
+    <string name="game_go_size_label">Board %1$d</string>
     <string name="game_over">Game over</string>
     <string name="game_ludo_state_roll">Roll the dice (button below)</string>
     <string name="game_ludo_state_move">Rolled %1$d — tap a blue piece</string>
@@ -991,7 +992,7 @@
     <string name="slash_desc_gomoku">Start a Gomoku game</string>
     <string name="slash_desc_xiangqi">Start a Xiangqi game</string>
     <string name="slash_desc_ludo">Start a Ludo game</string>
-    <string name="slash_desc_go">Start a Go game (9×9)</string>
+    <string name="slash_desc_go">Start a Go game (9/13/19 switchable)</string>
     <string name="slash_desc_chess">Start a Chess game</string>
     <string name="slash_desc_quit">Quit the app</string>
     <string name="slash_hint_rewind">(count)</string>
@@ -1069,9 +1070,9 @@ Casual rules — **no forbidden moves** (double-three, double-four and overline 
     <string name="game_rules_xiangqi">Chinese chess. You play red and move first, Mea plays black.
 
 Lose by checkmate or stalemate (no legal move while not in check). Repeated-position draws are not implemented.</string>
-    <string name="game_rules_go">9×9 Go. You play black and move first, Mea plays white.
+    <string name="game_rules_go">Go. You play black and move first, Mea plays white. Switch board size from the game toolbar (9 / 13 / 19); switching restarts the current game.
 
-Capture, liberties and basic ko are implemented. End the game with two consecutive passes; outcome by area scoring. Smaller than standard 19×9 for quick mobile games.</string>
+Capture, liberties and basic ko are implemented. End the game with two consecutive passes; outcome by area scoring. Bigger boards mean longer games; area scoring stays approximate when dead stones are left uncaptured, which casual play accepts.</string>
     <string name="game_rules_chess">Chess. You play white and move first, Mea plays black.
 
 Castling, en passant and promotion included; insufficient-material draws cover K vs K and single knight/bishop + king. Threefold repetition and the 50-move rule are not implemented.</string>

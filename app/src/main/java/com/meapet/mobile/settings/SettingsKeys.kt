@@ -206,6 +206,8 @@ object SettingsKeys {
     const val GAME_AI_PACE = "game_ai_pace"
     /** 五子棋棋风（BALANCED/AGGRESSIVE/DEFENSIVE），与提示词同页可改。 */
     const val GOMOKU_STYLE = "gomoku_style"
+    /** 围棋路数档位（9/13/19），对局页顶栏可切换；非法值回落 9。 */
+    const val GO_BOARD_SIZE = "go_board_size"
 
     /**
      * 更新检查的 releases API 完整地址（用户 2026-11-04 裁「更新检查让用户自己填」）。
@@ -462,6 +464,7 @@ object SettingsKeys {
         const val GAME_STATE = ""
         const val GAME_AI_PACE = 1
         const val GOMOKU_STYLE = "DEFENSIVE"
+        const val GO_BOARD_SIZE = 9
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false

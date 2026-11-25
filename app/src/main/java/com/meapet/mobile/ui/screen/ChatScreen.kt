@@ -819,6 +819,7 @@ private fun ChatPage(
                             onNewGame = { chatViewModel.gameNew() },
                             aiPace = settingsViewModel.state.value.gameAiPace,
                             onPaceChange = { settingsViewModel.setGameAiPace(it) },
+                            onGoBoardSizeChange = { chatViewModel.gameSetGoBoardSize(it) },
                         )
                     }
                 }

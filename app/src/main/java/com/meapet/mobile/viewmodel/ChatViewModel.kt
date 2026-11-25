@@ -967,10 +967,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         else getApplication<Application>().getString(res, *args)
 
     /** GameHost 的胜负文案要用 Context 取资源；宿主在 ViewModel 层构造，此处把 getString 塞进去。 */
-    private fun newGameHost(type: com.meapet.mobile.game.GameType) = com.meapet.mobile.game.GameHost(
+    private fun newGameHost(
+        type: com.meapet.mobile.game.GameType,
+        goBoardSize: Int = settingsManager.getGoBoardSize(),
+    ) = com.meapet.mobile.game.GameHost(
         type = type,
         resolveText = { res, args -> getApplication<Application>().getString(res, *args) },
         gomokuStyle = container.settingsManager.getGomokuStyle(),
+        goBoardSize = goBoardSize,
     )
 
     private suspend fun restoreGame(): com.meapet.mobile.game.GameHost? {
@@ -1082,6 +1086,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         gameHost?.restart()
         _state.update { it.copy(gameTick = it.gameTick + 1) }
         saveGame()
+    }
+
+    /**
+     * 围棋路数切换（顶栏一键循环）：切换即重开本局，并用新路数落盘为后续对局的档位。
+     *
+     * 不复用 gameNew() 的 restart()——那是拿旧宿主构造时的路数重开，换档会落空；
+     * 这里按新路数整个重建宿主。欠手记账与 AI 待应标志照 gameNew() 一并清零，
+     * 否则旧循环会替新局走子。
+     */
+    fun gameSetGoBoardSize(size: Int) {
+        if (gameHost?.type != com.meapet.mobile.game.GameType.GO) return
+        val next = com.meapet.mobile.game.GoEngine.normalizeBoardSize(size)
+        gameAiPending = false
+        gameAiQueued = false
+        gameHost = newGameHost(com.meapet.mobile.game.GameType.GO, goBoardSize = next)
+        _state.update { it.copy(gameTick = it.gameTick + 1) }
+        saveGame()
+        viewModelScope.launch { settingsManager.setGoBoardSize(next) }
     }
 
     private fun dismissError() {

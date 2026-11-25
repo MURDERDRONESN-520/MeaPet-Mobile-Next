@@ -64,6 +64,8 @@ fun GameScreen(
     /** #5 难度档位（0快/1中/2慢）与切换回调。 */
     aiPace: Int = 1,
     onPaceChange: (Int) -> Unit = {},
+    /** 围棋路数切换回调：入参为下一档（9/13/19），切换即重开本局。 */
+    onGoBoardSizeChange: (Int) -> Unit = {},
 ) {
     BackHandler { onClose() }
     // #6 规则页：每款棋一页规则，说清我方取舍（无禁手/9路/双人等）
@@ -103,6 +105,14 @@ fun GameScreen(
                 // #5 难度档位：三档循环切换，只改思考延时
                 TextButton(onClick = { onPaceChange((aiPace + 1) % 3) }) {
                     Text(stringResource(R.string.game_pace_label, paceLabel(aiPace)))
+                }
+                // 围棋路数顶栏一键循环：显示当前路数，点击切到下一档（切换即重开本局）。
+                // 路数真值取引擎自身 host.go().size（含读档场景），不另存一份 UI 状态——两个真值的教训。
+                if (host.type == GameType.GO) {
+                    Spacer(Modifier.width(4.dp))
+                    TextButton(onClick = { onGoBoardSizeChange(GoEngine.nextBoardSize(host.go().size)) }) {
+                        Text(stringResource(R.string.game_go_size_label, host.go().size))
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 val result = host.resultText()

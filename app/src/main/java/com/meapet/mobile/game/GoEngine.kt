@@ -33,6 +33,18 @@ class GoEngine(val size: Int = 9, var style: GomokuStyle = GomokuStyle.DEFENSIVE
 
         private const val SIZE_DEFAULT = 9
 
+        /** UI 顶栏一键循环用的路数档位（标准围棋规格）。引擎本身仍支持 2..19。 */
+        val BOARD_SIZES = intArrayOf(9, 13, 19)
+
+        /** 把任意值收敛到支持的档位；非法值回落到 [SIZE_DEFAULT]。 */
+        fun normalizeBoardSize(size: Int): Int = if (size in BOARD_SIZES) size else SIZE_DEFAULT
+
+        /** 顶栏点击：从 [current] 切到下一档，末档回卷到首档。 */
+        fun nextBoardSize(current: Int): Int {
+            val index = BOARD_SIZES.indexOf(normalizeBoardSize(current))
+            return BOARD_SIZES[(index + 1) % BOARD_SIZES.size]
+        }
+
         private val jsonFormat = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true

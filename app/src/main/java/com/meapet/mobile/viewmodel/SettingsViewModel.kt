@@ -77,6 +77,8 @@ data class SettingsUiState(
     val gameAiPace: Int = SettingsKeys.Defaults.GAME_AI_PACE,
     /** 五子棋棋风（与提示词同页可改）。 */
     val gomokuStyle: com.meapet.mobile.game.GomokuStyle = com.meapet.mobile.game.GomokuStyle.DEFENSIVE,
+    /** 围棋路数档位（9/13/19），对局页顶栏可切换。 */
+    val goBoardSize: Int = SettingsKeys.Defaults.GO_BOARD_SIZE,
     /** 联网搜索开关（默认关；只影响联网工具，不碰其他服务）。 */
     val webSearchEnabled: Boolean = false,
     /** 联网搜索服务商（auto/deepseek/anysearch）。 */
@@ -370,6 +372,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             gameAiPace = settingsManager.getGameAiPace(),
             gomokuStyle = settingsManager.getGomokuStyle()
                 ?: com.meapet.mobile.game.GomokuStyle.DEFENSIVE,
+            goBoardSize = settingsManager.getGoBoardSize(),
             webSearchEnabled = settingsManager.isWebSearchEnabled(),
             webSearchProvider = settingsManager.getWebSearchProvider()
                 ?: com.meapet.mobile.config.WebSearchProviderId.AUTO,
@@ -713,6 +716,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             settingsManager.setGomokuStyle(style)
             _state.update { it.copy(gomokuStyle = style) }
+        }
+    }
+
+    /** 设置围棋路数档位（顶栏循环，落盘与内存同步）。 */
+    fun setGoBoardSize(size: Int) {
+        val normalized = com.meapet.mobile.game.GoEngine.normalizeBoardSize(size)
+        viewModelScope.launch {
+            settingsManager.setGoBoardSize(normalized)
+            _state.update { it.copy(goBoardSize = normalized) }
         }
     }
 

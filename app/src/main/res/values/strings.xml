@@ -802,6 +802,7 @@
     <string name="game_action_new_game">再来一局</string>
     <string name="game_go_end_score">终局。数子：黑 %1$.1f — 白 %2$.1f（含贴目 5.5）</string>
     <string name="game_go_intro">你执黑先行。点击交叉点落子；Mea 执白。</string>
+    <string name="game_go_size_label">棋盘 %1$d 路</string>
     <string name="game_over">对局结束</string>
     <string name="game_ludo_state_roll">打骰子（下方按钮）</string>
     <string name="game_ludo_state_move">骰了 %1$d——点一枚蓝色的棋子</string>
@@ -992,7 +993,7 @@
     <string name="slash_desc_gomoku">开一局五子棋</string>
     <string name="slash_desc_xiangqi">开一局象棋</string>
     <string name="slash_desc_ludo">开一局飞行棋</string>
-    <string name="slash_desc_go">开一局围棋（9路）</string>
+    <string name="slash_desc_go">开一局围棋（9/13/19 路可切换）</string>
     <string name="slash_desc_chess">开一局国际象棋</string>
     <string name="slash_desc_quit">退出应用</string>
     <string name="slash_hint_rewind">(条数)</string>
@@ -1070,9 +1071,9 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="game_rules_xiangqi">中国象棋，你执红先行，Mea 执黑。
 
 将/帅被将死或困毙（无合法着法且未被将军）即负。本作未实现多次重复局面判和。</string>
-    <string name="game_rules_go">9 路围棋，你执黑先行，Mea 执白。
+    <string name="game_rules_go">围棋，你执黑先行，Mea 执白。棋盘路数在对局页顶栏切换（9 / 13 / 19 路），切换即重开本局。
 
-提子、气、劫的基本规则已实现；终局用虚着（Pass）连续两次结束，由数目判定胜负。棋盘比标准 19 路小，适合手机上快速对局。</string>
+提子、气、劫的基本规则已实现；终局用虚着（Pass）连续两次结束，由数子判定胜负。路数越大单局越长；棋子被围死但未提净时数子会有近似误差，休闲对局接受。</string>
     <string name="game_rules_chess">国际象棋，你执白先行，Mea 执黑。
 
 含王车易位、吃过路兵、兵升变；子力不足判和仅覆盖 K vs K 与单马/单象+王。未实现三次重复局面与 50 回合规则。</string>

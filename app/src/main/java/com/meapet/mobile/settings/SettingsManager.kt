@@ -143,6 +143,7 @@ class SettingsManager(
     private val KEY_FIRST_CHAT_DATE = longPreferencesKey(SettingsKeys.FIRST_CHAT_DATE)
     private val KEY_GAME_PACE = intPreferencesKey(SettingsKeys.GAME_AI_PACE)
     private val KEY_GOMOKU_STYLE = stringPreferencesKey(SettingsKeys.GOMOKU_STYLE)
+    private val KEY_GO_BOARD_SIZE = intPreferencesKey(SettingsKeys.GO_BOARD_SIZE)
     private val KEY_GAME_STATE = stringPreferencesKey(SettingsKeys.GAME_STATE)
     private val KEY_REGION = stringPreferencesKey(SettingsKeys.REGION)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
@@ -1281,6 +1282,17 @@ class SettingsManager(
 
     suspend fun setGomokuStyle(style: com.meapet.mobile.game.GomokuStyle) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_GOMOKU_STYLE] = style.name }
+    }
+
+    /** 围棋路数档位（9/13/19）；非法值回落 9。 */
+    fun getGoBoardSize(): Int = com.meapet.mobile.game.GoEngine.normalizeBoardSize(
+        currentPrefs()[KEY_GO_BOARD_SIZE] ?: SettingsKeys.Defaults.GO_BOARD_SIZE
+    )
+
+    /** 设置围棋路数档位，写盘前先收敛到合法档位。 */
+    suspend fun setGoBoardSize(size: Int) {
+        val normalized = com.meapet.mobile.game.GoEngine.normalizeBoardSize(size)
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_GO_BOARD_SIZE] = normalized }
     }
 
     /** 小游戏 AI 节奏档位（0快/1中/2慢）。 */

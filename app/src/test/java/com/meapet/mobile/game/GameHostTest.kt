@@ -289,6 +289,53 @@ class GameHostTest {
         }
     }
 
+    // ---------- 围棋路数可调（顶栏一键循环 9/13/19） ----------
+
+    @Test
+    fun `围棋路数档位循环与归一化`() {
+        assertEquals(13, GoEngine.nextBoardSize(9))
+        assertEquals(19, GoEngine.nextBoardSize(13))
+        assertEquals(9, GoEngine.nextBoardSize(19))
+        assertEquals("非法档位应回落 9 再前进到 13", 13, GoEngine.nextBoardSize(7))
+        assertEquals(9, GoEngine.normalizeBoardSize(7))
+        assertEquals(19, GoEngine.normalizeBoardSize(19))
+    }
+
+    @Test
+    fun `宿主按指定路数造盘_各档都能落子`() {
+        for (size in GoEngine.BOARD_SIZES) {
+            val host = GameHost(
+                type = GameType.GO,
+                resolveText = { res, _ -> "«R$res»" },
+                goBoardSize = size,
+            )
+            assertEquals(size, host.go().size)
+            val edge = size - 1
+            assertTrue("$size 路角上该能落子", host.go().play(edge, edge))
+            assertEquals("路数不该被 restart 改写", size, host.go().size)
+            host.restart()
+            assertEquals("$size 路 restart 后盘面该清空", 0, countStones(host.go()))
+        }
+    }
+
+    @Test
+    fun `路数切换后存档往返保留路数`() {
+        val host = GameHost(
+            type = GameType.GO,
+            resolveText = { res, _ -> "«R$res»" },
+            goBoardSize = 19,
+        )
+        host.go().play(9, 9)
+        val restored = GameHost(
+            type = GameType.GO,
+            resolveText = { res, _ -> "«R$res»" },
+            goBoardSize = 9,
+        )
+        assertTrue(restored.restoreStateJson(host.stateJson()))
+        assertEquals("读档该沿用存档里的路数", 19, restored.go().size)
+        assertEquals(GoEngine.BLACK, restored.go().cell(9, 9))
+    }
+
     // ---------- #4 飞行棋回合分两段 ----------
 
     @Test

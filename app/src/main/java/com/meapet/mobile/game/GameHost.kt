@@ -17,6 +17,8 @@ class GameHost(
     private val resolveText: (res: Int, args: Array<out Any?>) -> String,
     /** 五子棋棋风（与提示词同页可改）。 */
     private val gomokuStyle: GomokuStyle = GomokuStyle.DEFENSIVE,
+    /** 围棋路数档位（9/13/19），对局页顶栏可切换。 */
+    private val goBoardSize: Int = 9,
 ) {
 
     private var gomoku: GomokuEngine? = null
@@ -222,7 +224,10 @@ class GameHost(
         resigned = null
         when (type) {
             GameType.GOMOKU -> gomoku = GomokuEngine(gomokuStyle)
-            GameType.GO -> go = GoEngine(style = gomokuStyle)
+            GameType.GO -> go = GoEngine(
+                size = GoEngine.normalizeBoardSize(goBoardSize),
+                style = gomokuStyle,
+            )
             GameType.LUDO -> ludo = LudoEngine(style = gomokuStyle)
             GameType.XIANGQI -> xiangqi = XiangqiEngine.starting(gomokuStyle)
             GameType.CHESS -> chess = ChessEngine.starting(gomokuStyle)

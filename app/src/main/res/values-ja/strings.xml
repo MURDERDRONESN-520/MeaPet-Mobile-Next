@@ -801,6 +801,7 @@
     <string name="game_action_new_game">もう一局</string>
     <string name="game_go_end_score">終局。地の数：黒 %1$.1f — 白 %2$.1f（コミ 5.5 込み）</string>
     <string name="game_go_intro">あなたが黒で先手。交点をタップして石を置いてください。Mea は白です。</string>
+    <string name="game_go_size_label">碁盤 %1$d 路</string>
     <string name="game_over">対局終了</string>
     <string name="game_ludo_state_roll">サイコロを振る（下のボタン）</string>
     <string name="game_ludo_state_move">%1$d 出ました——青いコマをタップ</string>
@@ -991,7 +992,7 @@
     <string name="slash_desc_gomoku">五目並べを始めます</string>
     <string name="slash_desc_xiangqi">シャンチ（象棋）を始めます</string>
     <string name="slash_desc_ludo">飛行棋を始めます</string>
-    <string name="slash_desc_go">囲碁（9 路）を始めます</string>
+    <string name="slash_desc_go">囲碁（9/13/19 路切替可）を始めます</string>
     <string name="slash_desc_chess">チェスを始めます</string>
     <string name="slash_desc_quit">アプリを終了します</string>
     <string name="slash_hint_rewind">(件数)</string>
@@ -1069,9 +1070,9 @@ DeepSeek は専用キーを優先し、空ならメイン LLM のキーを再利
     <string name="game_rules_xiangqi">中国象棋。あなたが赤で先手、Mea が黒。
 
 詰みまたはステイルメイト（王手でないのに合法手なし）で負け。同一局面の繰り返しによる引き分けは未実装。</string>
-    <string name="game_rules_go">9 路囲碁。あなたが黒で先手、Mea が白。
+    <string name="game_rules_go">囲碁。あなたが黒で先手、Mea が白。碁盤の路数は対局画面のツールバーで切替（9 / 13 / 19 路）。切替すると現在の対局はやり直しになります。
 
-提取・気・基本の劫を実装。パス二回で終局し、面積で勝敗を判定。19 路より小さく、短時間で対局できます。</string>
+提取・気・基本の劫を実装。パス二回で終局し、面積で勝敗を判定。路数が大きいほど一局が長くなります。死に石を取り残した場合の数え方は近似になりますが、カジュアル対局では許容します。</string>
     <string name="game_rules_chess">チェス。あなたが白で先手、Mea が黒。
 
 キャスリング・アンパッサン・プロモーション対応。不足子力による引き分けは K 対 K と単一ナイト/ビショップ＋王のみ。三段目反復と 50 手ルールは未実装。</string>
