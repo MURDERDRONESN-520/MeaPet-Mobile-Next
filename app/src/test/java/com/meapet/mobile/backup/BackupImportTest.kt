@@ -75,6 +75,7 @@ class BackupImportTest {
         var failWith: ((BackupCategory) -> Throwable?)? = null
 
         override suspend fun applySettings(json: String): BackupUndo? = touch(BackupCategory.SETTINGS, json)
+        override suspend fun applyCredentials(json: String): BackupUndo? = touch(BackupCategory.CREDENTIALS, json)
         override suspend fun applyChat(text: String): BackupUndo? = touch(BackupCategory.CHAT, text)
         override suspend fun applyMemory(text: String): BackupUndo? = touch(BackupCategory.MEMORY, text)
         override suspend fun applyKnowledge(text: String): BackupUndo? = touch(BackupCategory.KNOWLEDGE, text)
@@ -172,11 +173,11 @@ class BackupImportTest {
             assertTrue(expected.message!!.contains(R.string.backup_import_rolled_back_fmt.toString()))
             // 回灌顺序 settings→memory→knowledge→chat；CHAT 抛错前只有前三类落了地，撤销必须逆序各来一次
             assertEquals(
-                listOf(BackupCategory.SETTINGS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE),
+                listOf(BackupCategory.SETTINGS, BackupCategory.CREDENTIALS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE),
                 applier.landed
             )
             assertEquals(
-                listOf(BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.SETTINGS),
+                listOf(BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.CREDENTIALS, BackupCategory.SETTINGS),
                 applier.rolledBack
             )
             assertFalse(applier.received.containsKey(BackupCategory.CHAT))
@@ -209,11 +210,11 @@ class BackupImportTest {
             assertEquals("会话文件 版本 9 比支持的最高版本 2 新", expected.dataConversionCauseMessage())
             // 回灌顺序 settings→memory→knowledge→chat；CHAT 转换失败前前三类已落地，撤销逆序各来一次
             assertEquals(
-                listOf(BackupCategory.SETTINGS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE),
+                listOf(BackupCategory.SETTINGS, BackupCategory.CREDENTIALS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE),
                 applier.landed
             )
             assertEquals(
-                listOf(BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.SETTINGS),
+                listOf(BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.CREDENTIALS, BackupCategory.SETTINGS),
                 applier.rolledBack
             )
             assertFalse(applier.received.containsKey(BackupCategory.CHAT))

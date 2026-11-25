@@ -16,6 +16,11 @@ object SettingsKeys {
     const val WEB_SEARCH_ENABLED = "web_search_enabled"
     const val WEB_SEARCH_PROVIDER = "web_search_provider"
     const val WEB_SEARCH_ANYSEARCH_KEY = "web_search_anysearch_key"
+    /**
+     * DeepSeek 联网搜索 Key（可选独立设置）：留空时复用主 LLM 的 [API_KEY]。
+     * 2026-11-25 人裁保持专有名——各家搜索服务 API 形状不同，必须各自专有实现，
+     * 故不能并成通用 `web_search_key`；AnySearch 另有一格 [WEB_SEARCH_ANYSEARCH_KEY]。
+     */
     const val WEB_SEARCH_DEEPSEEK_KEY = "web_search_deepseek_key"
 
     /**
@@ -474,4 +479,65 @@ object SettingsKeys {
         // 常驻加密（封形 A 出厂默认关）
         const val AT_REST_ENCRYPTION_ENABLED = false
     }
+}
+
+/**
+ * 备份导出键登记（与上面的键名常量分开；Key 上可选的「允许导出」标记就在这里）。
+ *
+ * 人裁 2026-11-25 的判据，原文照录：**「对于是否进入导出包，不进入的，都是可以在官方
+ * （我们这里）获取的，比如 DLC，就不进入导出包，而其他的，一律视为用户数据，需要允许导出。」**
+ *
+ * 据此分三类：
+ * 1. 能从官方重新获取的（DLC / 语音模型包）——根本不是 Preference 键，天然不在此表；
+ * 2. 用户数据（偏好）——[STRING]/[INT]/[DOUBLE]/[FLOAT]/[BOOL] 诸表，必须允许导出。
+ *    beta 后八键（联网搜索开关/provider、记事本档位、AI 节奏、棋风、路数）依此入表；
+ * 3. **凭证 Key 单列一格**（人裁 2026-11-25「所有 Key 单列一个集合，与设置、记忆平级」）：
+ *    主 `api_key` 与联网搜索双 key 进 [CREDENTIALS]，导出时成为独立可勾选项
+ *    `BackupCategory.CREDENTIALS`，不再藏在「设置」里当例外。三家 API 形状不同，
+ *    故各有专名、不能并成通用 key。
+ *
+ * 设备绑定 / 运行态 / 开发者选项（first_launch、exchange_count、wallpaper_path、
+ * developer_mode_*、隐私确认态、引导进度等）不是用户数据，不入表。
+ *
+ * 未登记的键一律不导出（白名单语义）。[com.meapet.mobile.backup.SettingsWhitelist] 以本表为
+ * 唯一真值派生编解码，不再自持另一份清单——改动只需动这里。
+ */
+object BackupExportKeys {
+    /** 凭证 Key：主 LLM 与联网搜索双 key。与其余设置分开、独立成类导出。 */
+    val CREDENTIALS = listOf(
+        SettingsKeys.API_KEY,
+        SettingsKeys.WEB_SEARCH_DEEPSEEK_KEY,
+        SettingsKeys.WEB_SEARCH_ANYSEARCH_KEY,
+    )
+
+    val STRING = listOf(
+        "api_url", "model", "system_prompt", "theme_mode", "color_preset",
+        "click_poetry_search_keywords", "update_check_url", "avatar",
+        SettingsKeys.WEB_SEARCH_PROVIDER, SettingsKeys.MEMORY_MODE,
+        SettingsKeys.GOMOKU_STYLE,
+    )
+
+    val INT = listOf(
+        // context_window_tokens 必须跟着备份：换机后 W 丢了，预算退回保守默认，
+        // 症状是"新机器上它突然记不住之前聊过的细节"
+        "max_tokens", "context_window_tokens", "summary_interval",
+        SettingsKeys.GAME_AI_PACE, SettingsKeys.GO_BOARD_SIZE,
+    )
+
+    val DOUBLE = listOf(
+        "temperature", "chat_bubble_alpha", "wallpaper_blur", "tts_length_scale",
+    )
+
+    val FLOAT = listOf(
+        "pet_offset_x", "pet_offset_y", "pet_scale",
+    )
+
+    val BOOL = listOf(
+        "enable_memory", "enable_auto_summary", "enable_dynamic_color",
+        "enable_auto_update_check", "enable_click_poetry", "enable_click_poetry_search",
+        "tts_main_enabled", "tts_overlay_enabled",
+        SettingsKeys.WEB_SEARCH_ENABLED,
+    )
+
+    val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + BOOL
 }

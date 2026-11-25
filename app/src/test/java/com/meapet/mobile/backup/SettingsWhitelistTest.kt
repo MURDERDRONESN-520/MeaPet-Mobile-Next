@@ -45,6 +45,14 @@ class SettingsWhitelistTest {
         this[booleanPreferencesKey("enable_click_poetry_search")] = false
         this[booleanPreferencesKey("tts_main_enabled")] = true
         this[booleanPreferencesKey("tts_overlay_enabled")] = false
+        // beta 后偏好键（2026-11-25 人裁入包）：用户填的偏好，官方拿不到，换机须跟走。
+        // 双搜索 key 与 api_key 已按同日裁决单列为「凭证」类别，不在设置包里。
+        this[stringPreferencesKey("web_search_provider")] = "anysearch"
+        this[stringPreferencesKey("memory_mode")] = "AUTO"
+        this[stringPreferencesKey("gomoku_style")] = "BALANCED"
+        this[intPreferencesKey("game_ai_pace")] = 2
+        this[intPreferencesKey("go_board_size")] = 19
+        this[booleanPreferencesKey("web_search_enabled")] = true
         // 敏感/排除键——快照里存在也必须被挡在包外
         this[stringPreferencesKey("api_key")] = "sk-SECRET-勿入包"
         this[stringPreferencesKey("wallpaper_path")] = "/data/user/0/x/files/wallpaper/wallpaper_1.jpg"
@@ -140,6 +148,51 @@ class SettingsWhitelistTest {
         assertEquals(0.85, back[doublePreferencesKey("chat_bubble_alpha")]!!, 0.0)
         assertEquals(true, back[booleanPreferencesKey("enable_click_poetry")])
         assertTrue("白名单键应全部回得", SettingsWhitelist.keys().all { back.contains(it) })
+    }
+
+    /**
+     * beta 后偏好键（2026-11-25 人裁）：入包判据是「只有能从官方重新获取的才不进」，
+     * 这些用户偏好必须跟人走；三格凭证 key 单列为独立类别，不在设置包里。
+     */
+    @Test
+    fun roundtrip_betaAddedUserSettingsAreIncluded() {
+        val text = SettingsWhitelist.encodeFrom(snapshot())
+        val back = SettingsWhitelist.decodeTo(text)
+        assertEquals("anysearch", back[stringPreferencesKey("web_search_provider")])
+        assertEquals("AUTO", back[stringPreferencesKey("memory_mode")])
+        assertEquals("BALANCED", back[stringPreferencesKey("gomoku_style")])
+        assertEquals(2, back[intPreferencesKey("game_ai_pace")])
+        assertEquals(19, back[intPreferencesKey("go_board_size")])
+        assertEquals(true, back[booleanPreferencesKey("web_search_enabled")])
+        // 三格 key 归「凭证」独立类别，设置包一律不带
+        assertFalse("api_key 不在设置包", text.contains("sk-SECRET-勿入包"))
+        assertFalse("双搜索 key 不在设置包", text.contains("web_search_deepseek_key"))
+    }
+
+    /**
+     * 凭证类别（人裁 2026-11-25「所有 Key 单列一个集合，与设置、记忆平级」）：
+     * 主 api_key 与双搜索 key 进凭证包、逐格回读；非凭证键整包拒绝。
+     */
+    @Test
+    fun credentials_roundtripAndRejectForeignKeys() {
+        val creds = mutablePreferencesOf().apply {
+            this[stringPreferencesKey("api_key")] = "sk-MAIN"
+            this[stringPreferencesKey("web_search_deepseek_key")] = "sk-SEARCH-DS"
+            this[stringPreferencesKey("web_search_anysearch_key")] = "sk-SEARCH-AS"
+            this[stringPreferencesKey("model")] = "不该进凭证包"
+        }
+        val text = SettingsWhitelist.encodeCredentials(creds)
+        val back = SettingsWhitelist.decodeCredentials(text)
+        assertEquals("sk-MAIN", back[stringPreferencesKey("api_key")])
+        assertEquals("sk-SEARCH-DS", back[stringPreferencesKey("web_search_deepseek_key")])
+        assertEquals("sk-SEARCH-AS", back[stringPreferencesKey("web_search_anysearch_key")])
+        assertFalse("非凭证键不进凭证包", text.contains("不该进凭证包"))
+        try {
+            SettingsWhitelist.decodeCredentials("""{"model":"m"}""")
+            fail("凭证包含非凭证键竟然被放行")
+        } catch (expected: ManifestRejectException) {
+            assertTrue(expected.message!!.contains("model"))
+        }
     }
 
     @Test

@@ -294,6 +294,7 @@
     <string name="settings_data_import">インポート</string>
     <string name="settings_data_export_desc">チェックした内容を 1 つの AES-256 暗号化 zip に書き込み、システムパネルで選んだ場所へ渡します。途中でネットワークを経由しません。</string>
     <string name="backup_cat_settings">設定</string>
+    <string name="backup_cat_credentials">API キー</string>
     <string name="backup_cat_memory">メモリ</string>
     <string name="backup_cat_knowledge">ナレッジ</string>
     <string name="backup_cat_chat">会話</string>

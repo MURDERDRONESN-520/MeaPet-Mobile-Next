@@ -14,6 +14,8 @@ typealias BackupUndo = suspend () -> Unit
  */
 interface BackupApplier {
     suspend fun applySettings(json: String): BackupUndo?
+    /** 凭证三格（独立类别）：单独回灌，与设置包彻底隔离。 */
+    suspend fun applyCredentials(json: String): BackupUndo?
     suspend fun applyChat(text: String): BackupUndo?
     suspend fun applyMemory(text: String): BackupUndo?
     suspend fun applyKnowledge(text: String): BackupUndo?
@@ -52,6 +54,8 @@ class BackupImporter(
     /** 固定顺序：设置最先（它决定后续热刷读到什么），壁纸最后（唯一动文件的）。 */
     private val order = listOf(
         BackupCategory.SETTINGS,
+        // 凭证紧跟设置：先让 Base URL 等热刷就位，再写 key（key 回灌后也要热刷一次）
+        BackupCategory.CREDENTIALS,
         BackupCategory.MEMORY,
         BackupCategory.KNOWLEDGE,
         BackupCategory.CHAT,
@@ -76,6 +80,8 @@ class BackupImporter(
                 val undo = when (category) {
                     BackupCategory.SETTINGS ->
                         applier.applySettings(BackupInspector.readText(contents, category, stageFile, password, text)!!)
+                    BackupCategory.CREDENTIALS ->
+                        applier.applyCredentials(BackupInspector.readText(contents, category, stageFile, password, text)!!)
                     BackupCategory.CHAT ->
                         applier.applyChat(BackupInspector.readText(contents, category, stageFile, password, text)!!)
                     BackupCategory.MEMORY ->

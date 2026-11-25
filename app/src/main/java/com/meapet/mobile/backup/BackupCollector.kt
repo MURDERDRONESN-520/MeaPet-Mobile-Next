@@ -1,6 +1,8 @@
 package com.meapet.mobile.backup
 
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.meapet.mobile.settings.BackupExportKeys
 import java.io.File
 
 /**
@@ -48,13 +50,23 @@ object BackupCollector {
 
     fun collect(selected: Set<BackupCategory>, sources: BackupSources): List<BackupItem> {
         val items = mutableListOf<BackupItem>()
-        if (BackupCategory.SETTINGS in selected) {
+        if (BackupCategory.SETTINGS in selected || BackupCategory.CREDENTIALS in selected) {
+            // 设置与凭证同源（同一份 DataStore 快照），但分成两个独立条目、各自勾选：
+            // 凭证三格已从设置白名单撤出，只会进 credentials 条目。
             val prefs = sources.settingsPrefs
             if (prefs != null) {
-                items += BackupItem.Text(
-                    BackupExporter.pathFor(BackupCategory.SETTINGS),
-                    SettingsWhitelist.encodeFrom(prefs)
-                )
+                if (BackupCategory.SETTINGS in selected) {
+                    items += BackupItem.Text(
+                        BackupExporter.pathFor(BackupCategory.SETTINGS),
+                        SettingsWhitelist.encodeFrom(prefs)
+                    )
+                }
+                if (BackupCategory.CREDENTIALS in selected) {
+                    items += BackupItem.Text(
+                        BackupExporter.pathFor(BackupCategory.CREDENTIALS),
+                        SettingsWhitelist.encodeCredentials(prefs)
+                    )
+                }
             }
         }
         if (BackupCategory.CHAT in selected) {
@@ -110,6 +122,12 @@ object BackupCollector {
     fun availableCategories(sources: BackupSources): Set<BackupCategory> {
         val available = mutableSetOf<BackupCategory>()
         if (sources.settingsPrefs != null) available += BackupCategory.SETTINGS
+        // 凭证有内容才提示可导：三格里只要有一格填了就算这一类有东西。
+        if (sources.settingsPrefs != null &&
+            BackupExportKeys.CREDENTIALS.any { !sources.settingsPrefs!![stringPreferencesKey(it)].isNullOrBlank() }
+        ) {
+            available += BackupCategory.CREDENTIALS
+        }
         if (sources.chatText?.isNotBlank() == true) available += BackupCategory.CHAT
         if (sources.memoryText?.isNotBlank() == true) available += BackupCategory.MEMORY
         if (sources.knowledgeText?.isNotBlank() == true) available += BackupCategory.KNOWLEDGE

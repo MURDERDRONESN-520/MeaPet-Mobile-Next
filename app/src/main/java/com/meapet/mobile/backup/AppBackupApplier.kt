@@ -54,6 +54,20 @@ class AppBackupApplier(
         }
     }
 
+    override suspend fun applyCredentials(json: String): BackupUndo? {
+        val patch = SettingsWhitelist.decodeCredentials(json)
+        if (patch.asMap().isEmpty()) return null
+        val before = settings.editForImport { SettingsWhitelist.writeInto(it, patch) }
+        onSettingsChanged()
+        val touched = patch.asMap().keys.toList()
+        return suspend {
+            settings.editForImport { target ->
+                touched.forEach { key -> SettingsWhitelist.writeOne(target, key, before[key]) }
+            }
+            onSettingsChanged()
+        }
+    }
+
     override suspend fun applyChat(text: String): BackupUndo? {
         val parsed = conversationStore.parseSnapshot(text)
             ?: throw BackupImportException("会话内容不可解析，拒绝回灌")

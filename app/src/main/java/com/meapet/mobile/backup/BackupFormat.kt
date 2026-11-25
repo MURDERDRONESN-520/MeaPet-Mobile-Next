@@ -40,6 +40,8 @@ object BackupFormat {
      */
     val SUPPORTED_SCHEMA: Map<String, Int> = mapOf(
         "settings" to 1,
+        // 凭证条目恒 1（纯三格字符串，无格式演进；与 settings 同形但独立成类）
+        "credentials" to 1,
         "memory" to DataFormatRegistry.MEMORY,
         "knowledge" to DataFormatRegistry.KNOWLEDGE,
         // 会话 2 = 带 `dataVersion` 的信封（见 ConversationFormat）。
@@ -97,6 +99,13 @@ object BackupFormat {
 
 enum class BackupCategory(val entryName: String) {
     SETTINGS("settings"),
+
+    /**
+     * 凭证 Key（人裁 2026-11-25：所有 Key 单列一个集合，与设置、记忆平级）。
+     * 存主 LLM `api_key` 与联网搜索双 key——用户填的凭证，官方拿不到，换机必须跟走；
+     * 从「设置」类别里独立出来，让用户在导出时能单独看到、单独勾选。
+     */
+    CREDENTIALS("credentials"),
     MEMORY("memory"),
 
     /**

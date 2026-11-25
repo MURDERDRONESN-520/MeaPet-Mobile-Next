@@ -295,6 +295,7 @@
     <string name="settings_data_import">导入</string>
     <string name="settings_data_export_desc">勾出来的内容写进一个 AES-256 加密的 zip，交给你在系统面板里选的位置；全程不经过网络。</string>
     <string name="backup_cat_settings">设置</string>
+    <string name="backup_cat_credentials">凭证 Key</string>
     <string name="backup_cat_memory">记忆</string>
     <string name="backup_cat_knowledge">知识库</string>
     <string name="backup_cat_chat">对话</string>

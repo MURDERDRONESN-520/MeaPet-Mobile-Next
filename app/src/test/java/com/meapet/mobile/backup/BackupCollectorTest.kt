@@ -109,7 +109,7 @@ class BackupCollectorTest {
     @Test
     fun collectedPaths_areAllAcceptedByWriter() {
         val items = BackupCollector.collect(BackupCategory.values().toSet(), sources())
-        assertEquals(4, items.size)
+        assertEquals(5, items.size)
         val sink = File(dir, "out.zip")
         runBlocking {
             BackupExporter.writeBackup(sink.outputStream(), "pw".toCharArray(), items, "t")

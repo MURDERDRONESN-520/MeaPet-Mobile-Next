@@ -363,6 +363,7 @@ private fun importSummary(state: BackupUiState): String = state.stagedName
 /** 类别显示名走资源：备份 VM 的回执串在发消息侧用 labelName() 解析默认档。 */
 private fun BackupCategory.labelRes(): Int = when (this) {
     BackupCategory.SETTINGS -> R.string.backup_cat_settings
+    BackupCategory.CREDENTIALS -> R.string.backup_cat_credentials
     BackupCategory.MEMORY -> R.string.backup_cat_memory
     BackupCategory.KNOWLEDGE -> R.string.backup_cat_knowledge
     BackupCategory.CHAT -> R.string.backup_cat_chat

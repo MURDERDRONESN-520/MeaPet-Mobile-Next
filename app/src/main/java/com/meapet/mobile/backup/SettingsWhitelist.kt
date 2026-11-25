@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.meapet.mobile.settings.BackupExportKeys
 import com.meapet.mobile.settings.SettingsKeys
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -20,11 +21,18 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * 设置类导出的**字段级白名单**（G4 封版，人工裁决 2026-10-20 02:45「开发者选项不计入导出」）。
  *
- * 现列 26 键（22 键封版 → 2026-11-04 摆位三件套 → 2026-11-06 头像）；
- * 以下归属**永不入包**（清单=敏感边界的实际载体，改动须人再点名）：
+ * **可导出键的唯一真值在 [BackupExportKeys]**（SettingsKeys.kt 文件末尾的独立节），本对象
+ * 只把它映射成带类型的 Preference.Key 并做编解码。要增删导出键，改那里、同步 KEY_COUNT 即可。
+ * 现 32 键（22 键封版 → 2026-11-04 摆位三件套 → 2026-11-06 头像 → 2026-11-25 beta 后偏好键）；三格凭证 key 单列为独立类别；
+ * 以下归属**永不入包**（改动须人再点名）：
  * - 敏感：`api_key`、两条取诗隐私确认态
- * - 设备绑定/运行态：`developer_mode_enabled`、`first_launch`、`exchange_count`（计数器）、`wallpaper_path`（壁纸类自行重定位）
+ * - 设备绑定/运行态：`developer_mode_enabled`、`first_launch`、`exchange_count`（计数器）、`wallpaper_path`（壁纸类自行重定位）、`page_intro_shown`（引导进度，换机本就该重看）
  * - 开发者选项：`click_poetry_probability`、`click_poetry_search_probability`
+ *
+ * 2026-11-25 人裁的入包判据：**不进导出包的，只有「能从官方这里重新获取」的那类（如 DLC、语音模型包）；
+ * 其余一律视为用户数据，必须允许导出。** beta 后偏好键据此入包——联网搜索开关/provider、记事本档位、AI 节奏、棋风、围棋路数；
+ * 三格凭证 key 另立「凭证」类别（见 BackupCategory.CREDENTIALS），都是用户填的偏好或凭证，官方拿不到，换机不跟走等于配置白填。
+ * （主 `api_key` 仍按历史裁决排除，是敏感边界的例外；它与联网搜索双 key 的性质差异见 CHANGELOG 1.8.1 Notes。）
  *
  * 2026-11-04 由 20 键扩到 **24 键**（人工裁「建议进备份」，随后裁「缩放是全局的，没有内置一说」）：
  * 新增 `pet_offset_x`、`pet_offset_y`、`pet_scale`——摆位三件套一起进，缺一个就是"位置对了大小不对"。
@@ -43,31 +51,8 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object SettingsWhitelist {
 
-    private val STRING_KEYS = listOf(
-        "api_url", "model", "system_prompt", "theme_mode", "color_preset",
-        "click_poetry_search_keywords", "update_check_url", "avatar",
-    ).map(::stringPreferencesKey)
-
-    private val INT_KEYS = listOf(
-        // context_window_tokens 必须跟着备份：换机后 W 丢了，预算会退回保守默认，
-        // 症状是"新机器上它突然记不住之前聊过的细节"——没人会往备份白名单上想
-        "max_tokens", "context_window_tokens", "summary_interval",
-    ).map(::intPreferencesKey)
-
-    private val DOUBLE_KEYS = listOf(
-        "temperature", "chat_bubble_alpha", "wallpaper_blur", "tts_length_scale",
-    ).map(::doublePreferencesKey)
-
-    private val FLOAT_KEYS = listOf(
-        "pet_offset_x", "pet_offset_y", "pet_scale",
-    ).map(::floatPreferencesKey)
-
-    private val BOOL_KEYS = listOf(
-        "enable_memory", "enable_auto_summary", "enable_dynamic_color",
-        "enable_auto_update_check", "enable_click_poetry", "enable_click_poetry_search",
-        "tts_main_enabled", "tts_overlay_enabled",
-    ).map(::booleanPreferencesKey)
-
+    // 键清单不在本文件维护——唯一真值是 SettingsKeys 文件末尾的 BackupExportKeys（人裁 2026-11-25
+    // 的入包判据与三类划分都写在那里）。这里只做「名字 → 带类型的 Preference.Key」的机械映射。
     private sealed interface Kind {
         data object Str : Kind
         data object Int : Kind
@@ -77,14 +62,19 @@ object SettingsWhitelist {
     }
 
     private val TYPED: List<Pair<Preferences.Key<*>, Kind>> =
-        STRING_KEYS.map { it to Kind.Str } + INT_KEYS.map { it to Kind.Int } +
-            DOUBLE_KEYS.map { it to Kind.Dbl } + FLOAT_KEYS.map { it to Kind.Flt } +
-            BOOL_KEYS.map { it to Kind.Bool }
+        BackupExportKeys.STRING.map { stringPreferencesKey(it) to Kind.Str } +
+            BackupExportKeys.INT.map { intPreferencesKey(it) to Kind.Int } +
+            BackupExportKeys.DOUBLE.map { doublePreferencesKey(it) to Kind.Dbl } +
+            BackupExportKeys.FLOAT.map { floatPreferencesKey(it) to Kind.Flt } +
+            BackupExportKeys.BOOL.map { booleanPreferencesKey(it) to Kind.Bool }
 
     private val ALL: List<Preferences.Key<*>> = TYPED.map { it.first }
 
-    /** 防漂移哨兵：封版清单=26 键。键集变动必须同步改这个数（即再过一次 G4）。 */
-    const val KEY_COUNT = 26
+    /**
+     * 防漂移哨兵=32 键（26 封版 + beta 后偏好键）。三格凭证 key 已单列为独立类别、不走设置包。
+     * 清单在 BackupExportKeys；此处只锁数量。
+     */
+    const val KEY_COUNT = 32
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"
@@ -170,5 +160,32 @@ object SettingsWhitelist {
     /** 写回用：整份补丁逐键落。 */
     fun writeInto(target: MutablePreferences, source: Preferences) {
         source.asMap().forEach { (key, value) -> writeOne(target, key, value) }
+    }
+
+    // ── 凭证类别（人裁 2026-11-25：所有 Key 单列集合，与设置/记忆平级） ──
+    // 三格都是字符串，且与设置白名单彻底隔离——api_key 曾长期被排除在设置包外，
+    // 现在改由用户显式勾选「凭证」类别决定去留，不再藏在设置里当敏感例外。
+
+    /** 只导出 CREDENTIALS 三格；形与设置包相同（JsonObject），但来源与勾选独立。 */
+    fun encodeCredentials(prefs: Preferences): String {
+        val properties = mutableMapOf<String, JsonPrimitive>()
+        for (name in BackupExportKeys.CREDENTIALS) {
+            val raw = prefs[stringPreferencesKey(name)] ?: continue
+            properties[name] = JsonPrimitive(raw)
+        }
+        return json.encodeToString(JsonObject.serializer(), JsonObject(properties))
+    }
+
+    /** 凭证包 → 三格字符串补丁；非凭证键整包拒绝（与设置包同口径）。 */
+    fun decodeCredentials(text: String): Preferences {
+        val obj = json.decodeFromString(JsonObject.serializer(), text)
+        val out = emptyPreferences().toMutablePreferences()
+        for ((name, element) in obj) {
+            if (name !in BackupExportKeys.CREDENTIALS) {
+                throw ManifestRejectException("凭证包含非凭证键: $name")
+            }
+            out[stringPreferencesKey(name)] = element.jsonPrimitive.content
+        }
+        return out.toPreferences()
     }
 }
