@@ -60,6 +60,8 @@ fun OverlayMenu(
     /** 进日记页（/diary 的菜单入口，两处同开一页）。 */
     onShowDiary: () -> Unit = {},
     onToggleOverlay: () -> Unit = {},
+    /** 是否提供「悬浮窗」入口（32 位 ARM 无 Live2D 原生核心时隐藏）。 */
+    showOverlayEntry: Boolean = true,
     /** 压缩当前对话上下文（/compact 的菜单入口）。 */
     onCompact: () -> Unit = {},
     /** 进主界面调位态（摆位置与大小）。 */
@@ -175,8 +177,11 @@ fun OverlayMenu(
                             MenuEntry("compact", R.drawable.ic_menu_compact) { menuExpanded = false; onCompact() }
                             HorizontalDivider()
                             MenuEntry(stringResource(R.string.common_adjust_placement), R.drawable.ic_drag) { menuExpanded = false; onAdjustPlacement() }
-                            HorizontalDivider()
-                            MenuEntry(stringResource(R.string.common_overlay), R.drawable.ic_menu_overlay) { menuExpanded = false; onToggleOverlay() }
+                            // 悬浮窗只显示 Live2D 模型：缺原生核心时隐藏入口，避免点了没反应
+                            if (showOverlayEntry) {
+                                HorizontalDivider()
+                                MenuEntry(stringResource(R.string.common_overlay), R.drawable.ic_menu_overlay) { menuExpanded = false; onToggleOverlay() }
+                            }
                         }
                     }
                 }

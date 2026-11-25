@@ -667,6 +667,7 @@ private fun ChatPage(
         // ── Layer 2: 顶部菜单（档3 撤去；调位态让位，只留 ❎）──
         if (!petAdjusting && effectiveTier != DisplayTier.TIER3) OverlayMenu(
             onToggleOverlay = onToggleOverlay,
+            showOverlayEntry = com.meapet.mobile.live2d.Live2dSupport.isAvailable,
             onClearConversation = {
                 // 立即清空，随后由撤销条给一次反悔机会（见 UndoSnackbarEffect）
                 chatViewModel.onEvent(ChatEvent.ClearConversation)

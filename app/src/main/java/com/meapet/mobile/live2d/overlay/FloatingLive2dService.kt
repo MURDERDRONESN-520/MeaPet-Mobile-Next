@@ -20,6 +20,7 @@ import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
+import com.meapet.mobile.live2d.Live2dSupport
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.settings.SettingsManager
@@ -185,6 +186,13 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 否则会留下一个加不上视图/吞触摸的空壳服务
         if (!Settings.canDrawOverlays(this)) {
             Log.w(TAG, "Overlay permission missing, stopping service")
+            Live2dRenderState.setOverlayActive(false)
+            stopSelf()
+            return
+        }
+        // 32 位 ARM 无 Live2D 原生核心：悬浮窗唯一内容就是模型，没模型就不留透明僵尸窗
+        if (!Live2dSupport.isAvailable) {
+            Log.w(TAG, "Live2D unavailable on this ABI, overlay not supported; stopping service")
             Live2dRenderState.setOverlayActive(false)
             stopSelf()
             return

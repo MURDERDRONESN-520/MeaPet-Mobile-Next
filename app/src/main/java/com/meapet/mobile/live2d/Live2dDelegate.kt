@@ -138,15 +138,31 @@ class Live2dDelegate private constructor() {
 
     private val cubismOption = CubismFramework.Option()
 
-    init {
-        cubismOption.logFunction = Live2dPal.PrintLogFunction()
-        cubismOption.loggingLevel = Live2dDefine.CUBISM_LOGGING_LEVEL
-        cubismOption.loadFileFunction = Live2dPal.LoadFileFunction()
+    /**
+     * Cubism SDK 是否已成功启动（32 位 ARM 无原生核心时降级为壁纸/静态立绘模式）。
+     * 所有 native 调用入口都先看它，避免任何一处漏判走到 UnsatisfiedLinkError。
+     */
+    private val cubismReady: Boolean
 
-        CubismFramework.cleanUp()
-        CubismFramework.startUp(cubismOption)
-        Log.d(TAG, "CubismFramework started")
+    init {
+        // 探测必须最先：不可用时连 startUp 都不能调（它会加载 .so）。
+        val available = Live2dSupport.isAvailable
+        if (available) {
+            cubismOption.logFunction = Live2dPal.PrintLogFunction()
+            cubismOption.loggingLevel = Live2dDefine.CUBISM_LOGGING_LEVEL
+            cubismOption.loadFileFunction = Live2dPal.LoadFileFunction()
+
+            CubismFramework.cleanUp()
+            CubismFramework.startUp(cubismOption)
+            Log.d(TAG, "CubismFramework started")
+        } else {
+            Log.w(TAG, "Live2D unavailable on this ABI, running in wallpaper-only mode")
+        }
+        cubismReady = available
     }
+
+    /** 本设备是否真的能渲染 Live2D 模型（false = 降级为壁纸/静态立绘背景）。 */
+    val isModelAvailable: Boolean get() = cubismReady
 
     fun onStart(activity: Activity) {
         this._activity = activity
@@ -172,18 +188,20 @@ class Live2dDelegate private constructor() {
     }
 
     fun onDestroy() {
-        // A4：解析已后台化，dispose 前等在途解析跑完——framework 不能对着
-        // 还在解析的线程析构（moc3/动作解析要读 framework 侧的 id 管理与日志钩子）。
-        try {
-            Live2dManager.getInstance().joinLoad()
-        } catch (_: Exception) { /* 单例已释放等边缘：不挡销毁 */ }
-        view.close()
-        CubismShaderAndroid.getInstance().releaseInvalidShaderProgram()
-        CubismShaderAndroid.deleteInstance()
-        Live2dManager.releaseInstance()
-        CubismFramework.dispose()
+        if (cubismReady) {
+            // A4：解析已后台化，dispose 前等在途解析跑完——framework 不能对着
+            // 还在解析的线程析构（moc3/动作解析要读 framework 侧的 id 管理与日志钩子）。
+            try {
+                Live2dManager.getInstance().joinLoad()
+            } catch (_: Exception) { /* 单例已释放等边缘：不挡销毁 */ }
+            view.close()
+            CubismShaderAndroid.getInstance().releaseInvalidShaderProgram()
+            CubismShaderAndroid.deleteInstance()
+            Live2dManager.releaseInstance()
+            CubismFramework.dispose()
+            Log.d(TAG, "CubismFramework disposed")
+        }
         instance = null
-        Log.d(TAG, "CubismFramework disposed")
     }
 
     fun onSurfaceCreated() {
@@ -195,6 +213,15 @@ class Live2dDelegate private constructor() {
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         // 只有这里能问设备"单张纹理最大多大"，导入侧在非 GL 线程问不到，只能缓存这一份
         PetGlLimits.readFromContext()
+
+        // 背景壁纸/立绘不依赖 Cubism：降级模式下也要重建，否则背景变裸清屏色。
+        wallpaper.reset()
+        portrait.reset()
+
+        if (!cubismReady) {
+            Log.i(TAG, "onSurfaceCreated: Live2D degraded, only wallpaper/portrait active")
+            return
+        }
 
         // 旧 GL 上下文已失效，彻底清理并重建（CSDN 文章指出的关键）
         textureManager.releaseInvalidTextures()
@@ -222,10 +249,6 @@ class Live2dDelegate private constructor() {
         Live2dManager.getInstance().resetModel()
         Log.d(STARTUP_TAG, "surfaceCreated: resetModel ${elapsed(tStart)} ms")
 
-        // 背景壁纸/立绘的旧上下文纹理、program 都已失效
-        wallpaper.reset()
-        portrait.reset()
-
         Log.d(STARTUP_TAG, "surfaceCreated: total ${elapsed(tStart)} ms")
     }
 
@@ -235,6 +258,8 @@ class Live2dDelegate private constructor() {
         GLES20.glViewport(0, 0, width, height)
         windowWidth = width
         windowHeight = height
+
+        if (!cubismReady) return
 
         view.initialize()
         view.initializeSprite()
@@ -253,17 +278,19 @@ class Live2dDelegate private constructor() {
 
         if (Live2dRenderState.overlayActive.value) return
 
-        // 用户切换了形象：在本帧（GL 线程）重建模型 / 释放旧立绘纹理
-        if (PetFormReload.consumeMain()) {
-            Live2dManager.getInstance().resetModel()
-            portrait.reset()
+        if (cubismReady) {
+            // 用户切换了形象：在本帧（GL 线程）重建模型 / 释放旧立绘纹理
+            if (PetFormReload.consumeMain()) {
+                Live2dManager.getInstance().resetModel()
+                portrait.reset()
+            }
+
+            // A4：后台解析完成的模型在此认领（GL 线程建 renderer + 纹理上传后发布）。
+            // 未就绪时是零开销 volatile 读；就绪前本帧只画壁纸/立绘（A3 壁纸先于模型）。
+            Live2dManager.getInstance().adoptPending()
+
+            Live2dPal.updateTime()
         }
-
-        // A4：后台解析完成的模型在此认领（GL 线程建 renderer + 纹理上传后发布）。
-        // 未就绪时是零开销 volatile 读；就绪前本帧只画壁纸/立绘（A3 壁纸先于模型）。
-        Live2dManager.getInstance().adoptPending()
-
-        Live2dPal.updateTime()
 
         GLES20.glClearColor(bgR, bgG, bgB, bgA)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
@@ -293,6 +320,9 @@ class Live2dDelegate private constructor() {
             return
         }
 
+        // 降级模式：壁纸/静态立绘已画完，没有 Live2D 模型可渲染。
+        if (!cubismReady) return
+
         try {
             view.render()
         } catch (e: Exception) {
@@ -307,7 +337,7 @@ class Live2dDelegate private constructor() {
         // 调位期间整条旁路闸掉：这条观察器不分层级地喂每个事件，
         // 不闸的话拖形象的同时会触发视角跟随、松手还会放出取诗或分区语音。
         // 全屏对局页同理——棋盘上的落子不该同时摸到形象。
-        if (touchBypassed) return
+        if (touchBypassed || !cubismReady) return
         mouseX = x; mouseY = y
         touchDownX = x; touchDownY = y; touchDownTime = System.currentTimeMillis()
         isCaptured = true
@@ -320,7 +350,7 @@ class Live2dDelegate private constructor() {
     }
 
     fun onTouchMoved(x: Float, y: Float) {
-        if (touchBypassed) return
+        if (touchBypassed || !cubismReady) return
         mouseX = x; mouseY = y
         if (isCaptured && windowWidth > 0 && windowHeight > 0) {
             Live2dManager.getInstance().onDrag(
@@ -477,6 +507,7 @@ class Live2dDelegate private constructor() {
         }
         mouseX = x; mouseY = y
         isCaptured = false
+        if (!cubismReady) return
         Live2dManager.getInstance().onDrag(0.0f, 0.0f)
 
         // 检测轻触 → 分区反馈（仅在聊天页启用，防止设置页穿透）
