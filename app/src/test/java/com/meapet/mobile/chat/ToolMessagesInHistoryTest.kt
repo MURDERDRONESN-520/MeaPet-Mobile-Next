@@ -75,5 +75,10 @@ class ToolMessagesInHistoryTest {
         val display = svc.getDisplayHistory()
         assertFalse("显示层不应含 tool 消息", display.any { it.role == ChatRole.tool })
         assertTrue("显示层仍含用户消息", display.any { it.isUser })
+
+        // 重试按整轮处理：清掉该 turn 的 tool 消息，不留半轮
+        call = 10 // 让后续请求都走最终回复分支
+        svc.retryMessage(userMsg)
+        assertFalse("重试后不应残留旧轮 tool 消息", cm.getMessages().any { it.role == ChatRole.tool })
     }
 }

@@ -527,14 +527,13 @@ class ChatService(
         val history = conversationManager.getMessages()
         val userIdx = history.indexOfLast { it.id == userMessage.id }
         if (userIdx >= 0) {
-            // 把该条 user 之后的 assistant 回复（若有）连同 user 本身一并移除，
-            // 重发时由 sendMessage 统一重新入史，避免消息重复。
-            // drop 只在 userIdx >= 0 时执行：userIdx == -1 时 drop(0) 等于「整个历史」，
-            // 会把历史里所有 assistant 回复一并误删。
-            history.drop(userIdx + 1)
-                .filter { it.role == ChatRole.assistant }
-                .forEach { conversationManager.removeMessage(it.id) }
-            conversationManager.removeMessage(userMessage.id)
+            // 重试按整轮处理（ec61c8b）：清掉该 turn 的 user + assistant 片段 + tool 结果，
+            // 不留无法配对的半轮。turnId 相等即同一轮；老数据无 turnId 时退回按位置清理。
+            val targetTurnId = history[userIdx].turnId ?: userMessage.id
+            val wholeTurn = history.filterIndexed { idx, msg ->
+                idx >= userIdx && (msg.turnId == targetTurnId || msg.id == userMessage.id)
+            }
+            wholeTurn.forEach { conversationManager.removeMessage(it.id) }
         } else {
             // 历史里没有这条（被裁剪/清空过，或调用方给的是乐观副本的 id）。按新消息重发。
             Log.d(TAG, "Retry target not in history, sending as a new message")
