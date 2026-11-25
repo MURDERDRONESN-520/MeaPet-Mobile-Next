@@ -9,7 +9,13 @@ import kotlinx.serialization.json.Json
  * AI 是纯函数式打分（每点算双方棋型分取最大），同步跑在调用方协程里；
  * 15×15 全盘候选只在已有子邻域 2 格内展开，一手 <50ms。
  */
-class GomokuEngine {
+/** 棋风（#7）：Mea 性格冷静理性 → 默认稳健防守型；可由调用方改。 */
+enum class GomokuStyle { BALANCED, AGGRESSIVE, DEFENSIVE }
+
+class GomokuEngine(
+    /** 棋风；默认稳健（与 Mea 冷静毒舌的性格相符）。 */
+    var style: GomokuStyle = GomokuStyle.DEFENSIVE
+) {
 
     companion object {
         const val SIZE = 15
@@ -48,6 +54,9 @@ class GomokuEngine {
     val isOver: Boolean get() = winnerValue != EMPTY
 
     fun cell(row: Int, col: Int): Int = cells[row * SIZE + col]
+
+    /** 已落子数（统计用，#4）。 */
+    val moveCount: Int get() = moves.size
 
     fun play(row: Int, col: Int): Boolean {
         if (isOver || row !in 0 until SIZE || col !in 0 until SIZE) return false
@@ -107,21 +116,45 @@ class GomokuEngine {
         return w
     }
 
-    fun aiMove(): Boolean {
-        if (isOver) return false
+    /** 当前局面下 AI（白）的最佳落点（统计/提示用 #2），不落子。 */
+    internal fun bestMoveForWhite(): Int? {
+        if (isOver) return null
         var best = -1
         var bestScore = Long.MIN_VALUE
         for ((r, c) in candidates()) {
-            // 先赢后堵：自己能成五直接落；否则「自己发展分 + 对手落这点的发展分（威胁权重略低）」
             val mine = shapeScore(r, c, WHITE)
             val theirs = shapeScore(r, c, BLACK)
             val score = if (wouldWin(r, c, WHITE)) Long.MAX_VALUE / 2
             else if (wouldWin(r, c, BLACK)) Long.MAX_VALUE / 3
+            else when (style) {
+                GomokuStyle.AGGRESSIVE -> mine * 3L + theirs      // 重攻轻守
+                GomokuStyle.DEFENSIVE -> mine + theirs * 3L       // 重守轻攻（Mea 性格）
+                GomokuStyle.BALANCED -> mine * 2L + theirs
+            }
+            if (score > bestScore) { bestScore = score; best = r * SIZE + c }
+        }
+        return if (best < 0) null else best
+    }
+
+    fun aiMove(): Boolean {
+        val best = bestMoveForWhite() ?: return false
+        return play(best / SIZE, best % SIZE)
+    }
+
+    /** 提示文案（#2）：给人类玩家（黑）推荐一个落点——借用白的评估对称推演。 */
+    fun hintText(): String? {
+        // 玩家执黑，提示要按黑方视角评分（shapeScore 的第一参数是要落的子色）
+        var best = -1
+        var bestScore = Long.MIN_VALUE
+        for ((r, c) in candidates()) {
+            val mine = shapeScore(r, c, BLACK)
+            val theirs = shapeScore(r, c, WHITE)
+            val score = if (wouldWin(r, c, BLACK)) Long.MAX_VALUE / 2
+            else if (wouldWin(r, c, WHITE)) Long.MAX_VALUE / 3
             else mine * 2L + theirs
             if (score > bestScore) { bestScore = score; best = r * SIZE + c }
         }
-        if (best < 0) return false
-        return play(best / SIZE, best % SIZE)
+        return if (best < 0) null else "第 ${best / SIZE + 1} 行 · 第 ${best % SIZE + 1} 列"
     }
 
     private fun candidates(): List<Pair<Int, Int>> {

@@ -68,6 +68,9 @@ fun GameScreen(
     BackHandler { onClose() }
     // #6 规则页：每款棋一页规则，说清我方取舍（无禁手/9路/双人等）
     var showRules by remember { mutableStateOf(false) }
+    // #2 提示：本局提示次数 + 当前提示文案
+    var hintCount by remember { mutableStateOf(0) }
+    var hintText by remember { mutableStateOf<String?>(null) }
     // 根布局在子 View 分发之前就把每个事件喂给 Live2D 触摸观察器，Compose 侧怎么吞都拦不住
     // ——本页存在期间直接闸掉那条链路，否则棋盘上每一下落子都同时摸到形象分区（人测第 5 轮 #1）。
     // 挂在组合生命周期而非 VM 状态：组合随 Activity 一起销毁时自动复位，不留挂死的闸。
@@ -90,6 +93,14 @@ fun GameScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(host.type.labelRes), style = MaterialTheme.typography.titleMedium)
+                if (host.type == GameType.GOMOKU) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(R.string.game_style_label, styleLabel(host.gomoku().style)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
                 // #5 难度档位：三档循环切换，只改思考延时
                 TextButton(onClick = { onPaceChange((aiPace + 1) % 3) }) {
@@ -141,6 +152,31 @@ fun GameScreen(
                     GameType.CHESS -> ChessBoard(host, tick, onPlayerMoved)
                 }
             }
+            // #2 提示文案：显示本局最后一次提示，附次数
+            if (hintText != null) {
+                Text(
+                    text = stringResource(R.string.game_hint_fmt, hintText!!, hintCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            }
+
+            // #3 终局摘要：步数 + 难度档位 + 节奏评价（不碰引擎评估）
+            if (host.isOver()) {
+                Text(
+                    text = stringResource(
+                        R.string.game_summary_fmt,
+                        host.moveCount(),
+                        paceLabel(aiPace),
+                        rhythmLabel(host.moveCount()),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -160,6 +196,13 @@ fun GameScreen(
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = onNewGame) { Text(stringResource(R.string.game_action_new_game)) }
                 Spacer(Modifier.width(8.dp))
+                if (host.type == GameType.GOMOKU || host.type == GameType.XIANGQI) {
+                    TextButton(onClick = {
+                        hintText = host.hintText()
+                        hintCount++
+                    }) { Text(stringResource(R.string.game_action_hint)) }
+                    Spacer(Modifier.width(8.dp))
+                }
                 TextButton(onClick = { showRules = true }) { Text(stringResource(R.string.game_action_rules)) }
             }
 
@@ -178,6 +221,22 @@ fun GameScreen(
         }
     }
 }
+
+/** 棋风文案（#7）。 */
+@Composable
+private fun styleLabel(style: com.meapet.mobile.game.GomokuStyle): String = stringResource(when (style) {
+    com.meapet.mobile.game.GomokuStyle.AGGRESSIVE -> R.string.game_style_aggressive
+    com.meapet.mobile.game.GomokuStyle.DEFENSIVE -> R.string.game_style_defensive
+    com.meapet.mobile.game.GomokuStyle.BALANCED -> R.string.game_style_balanced
+})
+
+/** 终局节奏评价（#3，仅按步数，不碰引擎评估）。 */
+@Composable
+private fun rhythmLabel(moves: Int): String = stringResource(when {
+    moves <= 16 -> R.string.game_rhythm_fast
+    moves <= 60 -> R.string.game_rhythm_normal
+    else -> R.string.game_rhythm_long
+})
 
 /** 难度档位文案（#5）。 */
 @Composable

@@ -174,7 +174,7 @@ fun OverlayMenu(
                             HorizontalDivider()
                             // 名字就叫 compact：它是输入框里那条 /compact 的菜单入口，
                             // 翻成「压缩上下文」反而对不上用户已经记住的那条命令
-                            MenuEntry("compact", R.drawable.ic_menu_compact) { menuExpanded = false; onCompact() }
+                            MenuEntry(stringResource(R.string.menu_compact_context), R.drawable.ic_menu_compact) { menuExpanded = false; onCompact() }
                             HorizontalDivider()
                             MenuEntry(stringResource(R.string.common_adjust_placement), R.drawable.ic_drag) { menuExpanded = false; onAdjustPlacement() }
                             // 悬浮窗只显示 Live2D 模型：缺原生核心时隐藏入口，避免点了没反应

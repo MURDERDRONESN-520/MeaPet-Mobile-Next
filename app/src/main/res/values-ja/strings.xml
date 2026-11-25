@@ -1082,4 +1082,17 @@ DeepSeek は専用キーを優先し、空ならメイン LLM のキーを再利
     <string name="game_pace_fast">速</string>
     <string name="game_pace_normal">中</string>
     <string name="game_pace_slow">遅</string>
+    <string name="game_summary_fmt">%1$d 手 · テンポ%2$s · %3$s</string>
+    <string name="game_rhythm_fast">速勝</string>
+    <string name="game_rhythm_normal">接戦</string>
+    <string name="game_rhythm_long">長期戦</string>
+    <string name="game_action_hint">ヒント</string>
+    <string name="game_hint_fmt">ヒント：%1$s（この対局 %2$d 回目）</string>
+    <string name="menu_compact_context">コンテキストを圧縮</string>
+    <string name="game_style_label">Mea の棋風：%1$s</string>
+    <string name="game_style_aggressive">攻撃的</string>
+    <string name="game_style_defensive">堅実</string>
+    <string name="game_style_balanced">バランス</string>
+    <string name="settings_gomoku_style_title">五目並べの棋風</string>
+    <string name="settings_gomoku_style_desc">上のプロンプトと同じく、Mea の性格の一つです。堅実に攻めるか攻撃的に動くかを決めます。ルールは変わりません。</string>
 </resources>

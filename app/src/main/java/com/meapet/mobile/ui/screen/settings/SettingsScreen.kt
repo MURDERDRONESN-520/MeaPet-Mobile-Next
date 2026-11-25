@@ -328,6 +328,8 @@ internal fun SettingsScreen(
                         TourHole(TourStep.CHAT_PROMPT) {
                             SettingsCard { SystemPromptSection(settingsViewModel, local) }
                         }
+                        // #7 棋风与提示词同页可改（都属 Mea 性格）
+                        SettingsCard { GomokuStyleSection(state, settingsViewModel) }
                         TourHole(TourStep.CHAT_MEMORY) {
                             SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }
                         }

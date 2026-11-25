@@ -142,6 +142,9 @@ class ChessEngine private constructor() {
 
     val canUndo: Boolean get() = snapshots.isNotEmpty()
 
+    /** 已走步数（统计用，#4）。 */
+    val moveCount: Int get() = history.size
+
     /** 回退一步（撤销玩家或 AI 的任一落子）；无历史时 false。 */
     fun undo(): Boolean {
         if (snapshots.isEmpty()) return false

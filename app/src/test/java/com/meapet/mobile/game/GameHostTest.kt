@@ -21,7 +21,10 @@ class GameHostTest {
      * 宿主胜负文案走注入 resolver（i18n 批B3c）。测试不验文案本体，
      * 桩把资源 id 钉成可读串——断言钉资源 id（文案断言改钉属红线偏离，已申报）。
      */
-    private fun newHost(type: GameType) = GameHost(type) { res, _ -> "«R$res»" }
+    private fun newHost(type: GameType) = GameHost(
+        type = type,
+        resolveText = { res, _ -> "«R$res»" },
+    )
 
     // ---------- #7 悔棋：轮次线性 ----------
 

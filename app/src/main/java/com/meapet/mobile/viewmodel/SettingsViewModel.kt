@@ -75,6 +75,8 @@ data class SettingsUiState(
     val memoryMode: com.meapet.mobile.config.MemoryMode = com.meapet.mobile.config.MemoryMode.DEFAULT,
     /** 小游戏 AI 难度档位（0快/1中/2慢）。 */
     val gameAiPace: Int = SettingsKeys.Defaults.GAME_AI_PACE,
+    /** 五子棋棋风（与提示词同页可改）。 */
+    val gomokuStyle: com.meapet.mobile.game.GomokuStyle = com.meapet.mobile.game.GomokuStyle.DEFENSIVE,
     /** 联网搜索开关（默认关；只影响联网工具，不碰其他服务）。 */
     val webSearchEnabled: Boolean = false,
     /** 联网搜索服务商（auto/deepseek/anysearch）。 */
@@ -366,6 +368,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             memoryMode = settingsManager.getMemoryMode()
                 ?: com.meapet.mobile.config.MemoryMode.DEFAULT,
             gameAiPace = settingsManager.getGameAiPace(),
+            gomokuStyle = settingsManager.getGomokuStyle()
+                ?: com.meapet.mobile.game.GomokuStyle.DEFENSIVE,
             webSearchEnabled = settingsManager.isWebSearchEnabled(),
             webSearchProvider = settingsManager.getWebSearchProvider()
                 ?: com.meapet.mobile.config.WebSearchProviderId.AUTO,
@@ -702,6 +706,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 设置记事本模式（三档），同步老布尔开关供其它读取方一致。 */
     fun updateMemoryMode(mode: com.meapet.mobile.config.MemoryMode) {
         viewModelScope.launch { settingsManager.setMemoryMode(mode) }
+    }
+
+    /** 设置五子棋棋风（与提示词同属性格）。 */
+    fun setGomokuStyle(style: com.meapet.mobile.game.GomokuStyle) {
+        viewModelScope.launch {
+            settingsManager.setGomokuStyle(style)
+            _state.update { it.copy(gomokuStyle = style) }
+        }
     }
 
     /** 设置小游戏 AI 难度档位。 */

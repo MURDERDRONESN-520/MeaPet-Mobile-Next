@@ -142,6 +142,7 @@ class SettingsManager(
     private val KEY_WIDGETS = stringPreferencesKey(SettingsKeys.WIDGETS)
     private val KEY_FIRST_CHAT_DATE = longPreferencesKey(SettingsKeys.FIRST_CHAT_DATE)
     private val KEY_GAME_PACE = intPreferencesKey(SettingsKeys.GAME_AI_PACE)
+    private val KEY_GOMOKU_STYLE = stringPreferencesKey(SettingsKeys.GOMOKU_STYLE)
     private val KEY_GAME_STATE = stringPreferencesKey(SettingsKeys.GAME_STATE)
     private val KEY_REGION = stringPreferencesKey(SettingsKeys.REGION)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
@@ -1270,6 +1271,18 @@ class SettingsManager(
     }
 
     /** 同步读在途对局存档（启动恢复用）。 */
+    /** 五子棋棋风（与提示词同属性格，对话页可改）。 */
+    fun getGomokuStyle(): com.meapet.mobile.game.GomokuStyle =
+        runCatching {
+            com.meapet.mobile.game.GomokuStyle.valueOf(
+                currentPrefs()[KEY_GOMOKU_STYLE] ?: SettingsKeys.Defaults.GOMOKU_STYLE
+            )
+        }.getOrDefault(com.meapet.mobile.game.GomokuStyle.DEFENSIVE)
+
+    suspend fun setGomokuStyle(style: com.meapet.mobile.game.GomokuStyle) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_GOMOKU_STYLE] = style.name }
+    }
+
     /** 小游戏 AI 节奏档位（0快/1中/2慢）。 */
     fun getGameAiPace(): Int = currentPrefs()[KEY_GAME_PACE] ?: SettingsKeys.Defaults.GAME_AI_PACE
 

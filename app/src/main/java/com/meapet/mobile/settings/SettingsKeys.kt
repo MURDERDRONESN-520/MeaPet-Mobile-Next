@@ -204,6 +204,8 @@ object SettingsKeys {
     const val GAME_STATE = "game_state"
     /** 小游戏 AI 难度档位：0=快(无额外延时) 1=中(250ms) 2=慢(600ms)。 */
     const val GAME_AI_PACE = "game_ai_pace"
+    /** 五子棋棋风（BALANCED/AGGRESSIVE/DEFENSIVE），与提示词同页可改。 */
+    const val GOMOKU_STYLE = "gomoku_style"
 
     /**
      * 更新检查的 releases API 完整地址（用户 2026-11-04 裁「更新检查让用户自己填」）。
@@ -459,6 +461,7 @@ object SettingsKeys {
         const val REGION = ""
         const val GAME_STATE = ""
         const val GAME_AI_PACE = 1
+        const val GOMOKU_STYLE = "DEFENSIVE"
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false

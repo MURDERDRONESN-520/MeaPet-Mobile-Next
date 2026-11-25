@@ -130,6 +130,9 @@ class LudoEngine(
      * 合法移动则自动过轮；连续第三个 6 直接移交回合。调用方在返回后应重查
      * [currentPlayer]，因为可能已被自动移交。
      */
+    /** 掷骰次数（飞行棋的回合计数，统计用 #4）。 */
+    val moveCount: Int get() = rollsConsumed
+
     fun roll(): Int {
         check(!isOver) { "对局已结束" }
         dice?.let { return it }

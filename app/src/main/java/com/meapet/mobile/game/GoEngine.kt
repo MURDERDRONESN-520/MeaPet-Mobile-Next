@@ -216,6 +216,9 @@ class GoEngine(val size: Int = 9) {
 
     val canUndo: Boolean get() = history.isNotEmpty()
 
+    /** 已落子数（统计用，#4）。 */
+    val moveCount: Int get() = current.moveCount
+
     /** 回退一手（含虚着），提掉的子一并回来；初盘无可退返回 false。 */
     fun undo(): Boolean {
         if (history.isEmpty()) return false

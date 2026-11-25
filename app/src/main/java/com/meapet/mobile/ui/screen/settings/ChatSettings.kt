@@ -76,6 +76,35 @@ internal fun SystemPromptSection(
 }
 
 
+/**
+ * 五子棋棋风（#7）：与提示词同属"Mea 是什么性格"，故此页可改。
+ * 只影响引擎评估权重，不改棋规；三档对应冷静稳健 / 均衡 / 激进。
+ */
+@Composable
+internal fun GomokuStyleSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+    SectionTitle(stringResource(R.string.settings_gomoku_style_title))
+    Text(
+        text = stringResource(R.string.settings_gomoku_style_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.meapet.mobile.game.GomokuStyle.entries.forEach { style ->
+            FilterChipLike(
+                label = stringResource(when (style) {
+                    com.meapet.mobile.game.GomokuStyle.DEFENSIVE -> R.string.game_style_defensive
+                    com.meapet.mobile.game.GomokuStyle.BALANCED -> R.string.game_style_balanced
+                    com.meapet.mobile.game.GomokuStyle.AGGRESSIVE -> R.string.game_style_aggressive
+                }),
+                selected = state.gomokuStyle == style,
+                enabled = true,
+                onClick = { viewModel.setGomokuStyle(style) },
+            )
+        }
+    }
+}
+
 /** 记事本（原记忆系统）：三档模式 + 摘要轮次滑杆。 */
 @Composable
 internal fun MemorySection(

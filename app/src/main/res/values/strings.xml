@@ -1083,4 +1083,17 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="game_pace_fast">快</string>
     <string name="game_pace_normal">中</string>
     <string name="game_pace_slow">慢</string>
+    <string name="game_summary_fmt">本局 %1$d 步 · 节奏%2$s · %3$s</string>
+    <string name="game_rhythm_fast">速胜</string>
+    <string name="game_rhythm_normal">拉锯</string>
+    <string name="game_rhythm_long">长局</string>
+    <string name="game_action_hint">提示</string>
+    <string name="game_hint_fmt">提示：%1$s（本局第 %2$d 次）</string>
+    <string name="menu_compact_context">上下文压缩</string>
+    <string name="game_style_label">Mea 棋风：%1$s</string>
+    <string name="game_style_aggressive">激进</string>
+    <string name="game_style_defensive">稳健</string>
+    <string name="game_style_balanced">均衡</string>
+    <string name="settings_gomoku_style_title">五子棋棋风</string>
+    <string name="settings_gomoku_style_desc">和上面的提示词一样，这是 Mea 的性格之一——决定它下棋偏稳健还是激进，不影响规则。</string>
 </resources>

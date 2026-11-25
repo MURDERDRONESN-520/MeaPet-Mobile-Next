@@ -15,6 +15,8 @@ import com.meapet.mobile.R
 class GameHost(
     val type: GameType,
     private val resolveText: (res: Int, args: Array<out Any?>) -> String,
+    /** 五子棋棋风（与提示词同页可改）。 */
+    private val gomokuStyle: GomokuStyle = GomokuStyle.DEFENSIVE,
 ) {
 
     private var gomoku: GomokuEngine? = null
@@ -48,6 +50,25 @@ class GameHost(
         GameType.LUDO -> ludo!!.aiMove()
         GameType.XIANGQI -> xiangqi!!.aiMove()
         GameType.CHESS -> chess!!.aiMove()
+    }
+
+    /**
+     * 提示（#2）：仅五子棋/象棋已实现（其余 null）。提示次数由调用方记账。
+     * 走"当前行棋方"视角——玩家回合时给出的是玩家的建议着法。
+     */
+    fun hintText(): String? = when (type) {
+        GameType.GOMOKU -> gomoku!!.hintText()
+        GameType.XIANGQI -> xiangqi!!.hintText()
+        else -> null
+    }
+
+    /** 本局已走步数（统一口径，统计用 #4）。 */
+    fun moveCount(): Int = when (type) {
+        GameType.GOMOKU -> gomoku!!.moveCount
+        GameType.GO -> go!!.moveCount
+        GameType.LUDO -> ludo!!.moveCount
+        GameType.XIANGQI -> xiangqi!!.moveCount
+        GameType.CHESS -> chess!!.moveCount
     }
 
     fun isOver(): Boolean = when (type) {
@@ -197,7 +218,7 @@ class GameHost(
     fun restart() {
         resigned = null
         when (type) {
-            GameType.GOMOKU -> gomoku = GomokuEngine()
+            GameType.GOMOKU -> gomoku = GomokuEngine(gomokuStyle)
             GameType.GO -> go = GoEngine()
             GameType.LUDO -> ludo = LudoEngine()
             GameType.XIANGQI -> xiangqi = XiangqiEngine.STARTING

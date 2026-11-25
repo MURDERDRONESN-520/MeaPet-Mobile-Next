@@ -967,9 +967,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         else getApplication<Application>().getString(res, *args)
 
     /** GameHost 的胜负文案要用 Context 取资源；宿主在 ViewModel 层构造，此处把 getString 塞进去。 */
-    private fun newGameHost(type: com.meapet.mobile.game.GameType) = com.meapet.mobile.game.GameHost(type) { res, args ->
-        getApplication<Application>().getString(res, *args)
-    }
+    private fun newGameHost(type: com.meapet.mobile.game.GameType) = com.meapet.mobile.game.GameHost(
+        type = type,
+        resolveText = { res, args -> getApplication<Application>().getString(res, *args) },
+        gomokuStyle = container.settingsManager.getGomokuStyle(),
+    )
 
     private suspend fun restoreGame(): com.meapet.mobile.game.GameHost? {
         val raw = settingsManager.getGameState()

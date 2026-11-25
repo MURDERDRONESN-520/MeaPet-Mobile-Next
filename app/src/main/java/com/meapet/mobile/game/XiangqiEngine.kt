@@ -85,6 +85,9 @@ class XiangqiEngine private constructor(initial: Array<XiangqiPiece?>) {
 
     val canUndo: Boolean get() = history.isNotEmpty()
 
+    /** 已走步数（统计用，#4）。 */
+    val moveCount: Int get() = history.size
+
     /** 回退最近一个半回合；无历史时 false。 */
     fun undo(): Boolean {
         val rec = history.removeLastOrNull() ?: return false
@@ -94,6 +97,13 @@ class XiangqiEngine private constructor(initial: Array<XiangqiPiece?>) {
         legalCache = null
         refreshOver()
         return true
+    }
+
+    /** 提示文案（#2）：当前行棋方（玩家红方回合时）的最佳着法，不落子。 */
+    fun hintText(): String? {
+        if (isOver) return null
+        val m = bestMove() ?: return null
+        return "第 ${m.from % 9 + 1} 列第 ${m.from / 9 + 1} 行 → 第 ${m.to % 9 + 1} 列第 ${m.to / 9 + 1} 行"
     }
 
     /** AI（黑方）思考并落子；非黑方轮走或已终局返回 false。 */

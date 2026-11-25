@@ -1082,4 +1082,17 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="game_pace_fast">Fast</string>
     <string name="game_pace_normal">Normal</string>
     <string name="game_pace_slow">Slow</string>
+    <string name="game_summary_fmt">%1$d moves · %2$s pace · %3$s</string>
+    <string name="game_rhythm_fast">quick win</string>
+    <string name="game_rhythm_normal">hard-fought</string>
+    <string name="game_rhythm_long">long game</string>
+    <string name="game_action_hint">Hint</string>
+    <string name="game_hint_fmt">Hint: %1$s (#%2$d this game)</string>
+    <string name="menu_compact_context">Compact context</string>
+    <string name="game_style_label">Mea style: %1$s</string>
+    <string name="game_style_aggressive">Aggressive</string>
+    <string name="game_style_defensive">Defensive</string>
+    <string name="game_style_balanced">Balanced</string>
+    <string name="settings_gomoku_style_title">Gomoku style</string>
+    <string name="settings_gomoku_style_desc">Like the prompt above, this is part of Mea’s personality — whether she plays defensively or aggressively. Rules stay the same.</string>
 </resources>
