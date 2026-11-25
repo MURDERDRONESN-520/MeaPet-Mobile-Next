@@ -29,6 +29,7 @@ import com.meapet.mobile.update.UpdateChecker
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,6 +80,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 在途发送任务；清空会话时取消，避免回复回写到已清空的会话。 */
     private var sendJob: Job? = null
+
+    /**
+     * 发送/重试/清除的代次（llz 3adf7df）：每次新操作自增。
+     * 取消是异步的，被顶替的旧协程随后才跑到取消分支；旧协程只在代次未变时把
+     * isLoading 收回 false，被新任务顶替时状态归新操作所有，不能重置。
+     */
+    private var sendGeneration = 0L
 
     /** 撤销窗口的到期定时器（窗口内撤销会取消它）。 */
     private var undoTimer: Job? = null
@@ -511,6 +519,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val isScreenTrigger = ScreenKeywordTrigger.isTrigger(content)
 
         val userMessage = ChatMessage(role = ChatRole.user, content = content)
+        // 新一代发送：旧协程即使迟到也不能再改本轮状态（llz 3adf7df）
+        val generation = ++sendGeneration
 
         // 首日只落一次（人 2026-11-08 裁「持久化首日，/clear 不重置」）：
         // 挂在真实用户消息入历史处——斜杠命令不是对话，不配定第一天。
@@ -547,6 +557,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             result.fold(
                 onSuccess = { (userMsg, assistantMsg) ->
+                    // 被新发送/重试/清除顶替的旧协程：结果迟到，不回写（llz 3adf7df 代次保护）
+                    if (sendGeneration != generation) return@fold
                     _state.update { current ->
                         // 按 ViewModel 的 ID 移除乐观消息，再换上 ChatService 的正式消息
                         val updatedMessages = current.messages
@@ -561,6 +573,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     container.ttsManager.speak(assistantMsg, com.meapet.mobile.tts.TtsManager.Source.MAIN)
                 },
                 onFailure = { error ->
+                    if (sendGeneration != generation) return@fold
                     _state.update { current ->
                         current.copy(
                             // 乐观副本就地标失败，与 ChatService 那边同一口径（它标 failed、不回滚）。
@@ -595,6 +608,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val lastUserMsg = target.copy(failed = false)
         // 重试会产生新的消息对，与「清除前快照」冲突，先作废旧窗口
         discardPendingUndo()
+        // 新一代发送（llz 3adf7df）：旧协程迟到结果不回写
+        val generation = ++sendGeneration
 
         _state.update {
             it.copy(
@@ -607,6 +622,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val result = chatService.retryMessage(lastUserMsg)
             result.fold(
                 onSuccess = { (userMsg, assistantMsg) ->
+                    if (sendGeneration != generation) return@fold
                     _state.update { current ->
                         // 分界一次性定位（原实现 indexOf 套 filterNot 为 O(n²)）：
                         // 去掉该 user 消息本身，及其之后的所有 assistant 回复
@@ -630,6 +646,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 },
                 onFailure = { error ->
+                    if (sendGeneration != generation) return@fold
                     _state.update { current ->
                         current.copy(
                             // 重试又失败：这条继续挂"未送达"，别让它看起来像送出去了
@@ -761,32 +778,38 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun clearConversation() {
-        // 取消在途发送，否则回复到达后会把消息回写进已清空的会话
-        sendJob?.cancel()
+        // 清除也是一代新操作：旧协程的迟到分支不得再把状态改回非 IDLE
+        sendGeneration++
+        // 取消是异步的：必须等本 VM 的在途 turn 与共享 ChatService 的在途 turn
+        // 都真正收尾（已展示片段提交/失败标记），再取快照、清库；否则旧轮收尾会
+        // 晚于快照（撤销上下文缺片段）甚至晚于清库（旧内容又写回历史）。llz 3adf7df
+        val inFlight = sendJob
         sendJob = null
-        // 快照必须在清空之前取：撤销窗口内这是唯一的回滚依据
-        val snapshot = chatService.snapshotForClear()
-        chatService.clearHistory()
-        _state.update {
-            // 只清对话相关字段，保留 updateNotice / memoryDialog 等无关状态
-            it.copy(
-                messages = emptyList(),
-                isLoading = false,
-                error = null,
-                inputText = "",
-                memoryContextInfo = text(R.string.chat_cleared),
-                // 让 UI 丢掉旧列表的滚动/子组合状态（见 ChatUiState.conversationEpoch）
-                conversationEpoch = it.conversationEpoch + 1
-            )
-        }
-        if (snapshot.messages.isNotEmpty()) {
-            beginUndo(
-                ChatUndo.ClearConversation(
-                    id = nextUndoId(),
-                    deadlineMs = nextUndoDeadline(),
-                    snapshot = snapshot
+        viewModelScope.launch {
+            inFlight?.cancelAndJoin()
+            chatService.cancelActiveTurnAndJoin()
+            // 快照必须在清空之前取：撤销窗口内这是唯一的回滚依据
+            val snapshot = chatService.snapshotForClear()
+            chatService.clearHistory()
+            _state.update {
+                it.copy(
+                    messages = emptyList(),
+                    isLoading = false,
+                    error = null,
+                    inputText = "",
+                    memoryContextInfo = text(R.string.chat_cleared),
+                    conversationEpoch = it.conversationEpoch + 1
                 )
-            )
+            }
+            if (snapshot.messages.isNotEmpty()) {
+                beginUndo(
+                    ChatUndo.ClearConversation(
+                        id = nextUndoId(),
+                        deadlineMs = nextUndoDeadline(),
+                        snapshot = snapshot
+                    )
+                )
+            }
         }
     }
 

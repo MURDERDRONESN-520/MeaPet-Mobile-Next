@@ -891,26 +891,35 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         inputWindow?.setSending(true)
         serviceScope.launch {
-            // sendMessage 内部已 withContext(IO)，返回后回到 Main 直接更新 UI
-            val result = container.chatService.sendMessage(text)
-            inputWindow?.setSending(false)
-            result.fold(
-                onSuccess = { (_, assistant) ->
-                    inputWindow?.clearText()
-                    bubbleWindow?.addBubble(assistant.content)
-                    // 悬浮窗语音（模型就绪且开关开启时才真正发声，否则静默跳过）
-                    container.ttsManager.speak(assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
-                },
-                onFailure = { e ->
-                    Log.w(TAG, "Overlay send failed: ${e.message}")
-                    bubbleWindow?.addBubble(
-                        getString(
-                            R.string.overlay_bubble_send_fail,
-                            e.message ?: getString(R.string.overlay_bubble_unknown_error)
+            try {
+                // sendMessage 内部已 withContext(IO)，返回后回到 Main 直接更新 UI
+                val result = container.chatService.sendMessage(text)
+                result.fold(
+                    onSuccess = { (_, assistant) ->
+                        inputWindow?.clearText()
+                        bubbleWindow?.addBubble(assistant.content)
+                        // 悬浮窗语音（模型就绪且开关开启时才真正发声，否则静默跳过）
+                        container.ttsManager.speak(assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
+                    },
+                    onFailure = { e ->
+                        Log.w(TAG, "Overlay send failed: ${e.message}")
+                        bubbleWindow?.addBubble(
+                            getString(
+                                R.string.overlay_bubble_send_fail,
+                                e.message ?: getString(R.string.overlay_bubble_unknown_error)
+                            )
                         )
-                    )
-                }
-            )
+                    }
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // 主界面插队/清除会取消共享 ChatService 的在途 turn：不是发送失败，
+                // 不回"发送失败"气泡，但要退出发送中状态（llz 3adf7df）
+                Log.i(TAG, "Overlay send cancelled: ${e.message}")
+                throw e
+            } finally {
+                // 成功/失败/取消都要恢复输入框，否则一直卡在"发送中"禁用态
+                inputWindow?.setSending(false)
+            }
         }
     }
 

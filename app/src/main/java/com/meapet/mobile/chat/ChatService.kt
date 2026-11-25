@@ -12,10 +12,16 @@ import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryOpsProtocol
 import com.meapet.mobile.settings.SettingsManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -60,6 +66,62 @@ class ChatService(
     /** 统一工具注册表（web + 记忆工具）；null = 不启用工具面，行为与引进前逐字节一致。 */
     private val toolRegistry: com.meapet.mobile.chat.tools.ToolRegistry? = null
 ) {
+    /**
+     * 在途 turn 的唯一句柄（主界面/悬浮窗/识屏共享本实例，进程级可见）。
+     * 一轮 turn 是「读历史 → 请求 → 写历史/记忆」的读-改-写：两个 turn 并行时后结束的
+     * 一轮会写回旧历史，覆盖另一轮刚提交的片段。所以守卫放在唯一写入口 ChatService。
+     * [finished] 在取消分支与 finally 都执行完后完成，供插队/清除等待收尾。
+     */
+    private class InFlightTurn(val job: Job) {
+        val finished = CompletableDeferred<Unit>()
+    }
+
+    /** 标记当前协程属于某个 turn；turn 内部重入 sendMessage 会死锁，直接在入口拒绝。 */
+    private class TurnContext : AbstractCoroutineContextElement(TurnContext) {
+        companion object Key : CoroutineContext.Key<TurnContext>
+    }
+
+    private val inFlightTurn = AtomicReference<InFlightTurn?>(null)
+
+    /** 是否有在途 turn（停止按钮等据此判断）。 */
+    val isTurnActive: Boolean get() = inFlightTurn.get() != null
+
+    /** 只发出取消请求，不等待收尾。需要收尾后继续做事的调用方用 [cancelActiveTurnAndJoin]。 */
+    fun cancelActiveTurn() {
+        inFlightTurn.get()?.job?.cancel()
+    }
+
+    /** 取消在途 turn 并挂起等待它真正收尾（清除对话/插队用它，避免与旧轮落库交错）。 */
+    suspend fun cancelActiveTurnAndJoin() {
+        val self = coroutineContext[Job]
+        while (true) {
+            val turn = inFlightTurn.get() ?: return
+            if (turn.job === self) return // 自己取消自己再等自己会永远等下去
+            Log.i(TAG, "Cancelling in-flight turn and waiting for its cleanup")
+            turn.job.cancel()
+            turn.finished.await()
+        }
+    }
+
+    /** 抢占唯一 turn 槽位：有在途则取消并等它收尾后放行新轮；同协程重入返回 null。 */
+    private suspend fun claimTurnSlot(selfJob: Job): InFlightTurn? {
+        while (true) {
+            val current = inFlightTurn.get()
+            if (current == null) {
+                val claimed = InFlightTurn(selfJob)
+                if (inFlightTurn.compareAndSet(null, claimed)) return claimed
+                continue
+            }
+            if (current.job === selfJob) {
+                Log.w(TAG, "Reentrant sendMessage rejected: a turn is already running in this coroutine")
+                return null
+            }
+            Log.i(TAG, "Interjecting: cancelling in-flight turn before starting a new one")
+            current.job.cancel()
+            current.finished.await()
+        }
+    }
+
     companion object {
         private const val TAG = "ChatService"
 
@@ -135,7 +197,18 @@ class ChatService(
         userMessage: ChatMessage,
         imageDataUrl: String? = null,
     ): Result<Pair<ChatMessage, ChatMessage>> {
-        return withContext(Dispatchers.IO) {
+        // 并发守卫（唯一 turn 槽位）：主界面/悬浮窗/识屏共享本实例，先抢占再发。
+        // 新消息不排队：取消在途 turn 并等它收尾后照常发；同协程重入直接拒绝。
+        val selfJob = coroutineContext[Job]
+            ?: return Result.failure(IllegalStateException("sendMessage 必须在协程中调用"))
+        if (coroutineContext[TurnContext] != null) {
+            return Result.failure(IllegalStateException("当前回复还在生成中，请稍后再发"))
+        }
+        val turn = claimTurnSlot(selfJob) ?: return Result.failure(
+            IllegalStateException("当前 turn 尚未结束，请稍后再发")
+        )
+        return try {
+            withContext(Dispatchers.IO + TurnContext()) {
             val content = userMessage.content
             val lang = language()
             try {
@@ -322,6 +395,11 @@ class ChatService(
                 }
                 Result.failure(e)
             }
+            }
+        } finally {
+            // 先释放槽位再完成 finished：等待方看到 finished 时槽位一定已空
+            inFlightTurn.compareAndSet(turn, null)
+            turn.finished.complete(Unit)
         }
     }
 
