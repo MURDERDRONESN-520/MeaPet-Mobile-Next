@@ -1,7 +1,24 @@
 import java.util.Properties
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.Date
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.OutputDirectory
+
+/** 构建可追溯：取 git 短哈希；无 git/无 .git 时兜底 "nogit"（CI、源码包也能构建）。 */
+fun gitCommitShort(): String = try {
+    // 直接读 .git/HEAD 与 ref 文件，不在配置阶段启动外部进程（Gradle 配置缓存要求）。
+    val head = rootProject.file(".git/HEAD").takeIf { it.exists() }
+        ?.readText()?.trim() ?: return "nogit"
+    val refPath = head.removePrefix("ref:").trim()
+    val hash = if (refPath.isEmpty()) head // detached HEAD：HEAD 本身就是哈希
+    else rootProject.file(".git/$refPath").takeIf { it.exists() }
+        ?.readText()?.trim() ?: return "nogit"
+    hash.take(7).ifBlank { "nogit" }
+} catch (_: Exception) {
+    "nogit"
+}
 
 plugins {
     alias(libs.plugins.android.application)
@@ -118,6 +135,13 @@ android {
         buildConfigField("String", "GIT_REPO_URL", "\"$gitRepoUrl\"")
         buildConfigField("String", "QQ_GROUP_URL", "\"$qqGroupUrl\"")
         buildConfigField("String", "TTS_MODEL_BASE_URL", "\"$ttsModelBaseUrl\"")
+
+        // 构建可追溯（llz 316a604）：版本号对应唯一提交 + release 构建时间。
+        buildConfigField("String", "GIT_COMMIT_SHORT", "\"${gitCommitShort()}\"")
+        // 真实构建时间只在 release 注入；debug/测试版固定 "dev"（llz 15233b0 口径）
+        val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+        val buildTime = if (isReleaseTask) SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date()) else "dev"
+        buildConfigField("String", "BUILD_TIME", "\"$buildTime\"")
     }
 
     buildTypes {

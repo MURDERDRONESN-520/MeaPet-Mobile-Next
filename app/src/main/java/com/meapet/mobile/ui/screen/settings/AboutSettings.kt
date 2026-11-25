@@ -57,7 +57,17 @@ private const val LIVE2D_MODEL_SOURCE_URL = "https://www.bilibili.com/video/BV1A
 internal fun AppInfoSection(viewModel: SettingsViewModel) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
-    val appVersion = remember(context) { AppInfo.readVersion(context) }
+    val appVersion = remember(context) {
+        // 构建可追溯（llz 316a604）：版本号后附提交短哈希；release 另附构建时间
+        val base = AppInfo.readVersion(context)
+        val hash = com.meapet.mobile.BuildConfig.GIT_COMMIT_SHORT
+        val time = com.meapet.mobile.BuildConfig.BUILD_TIME
+        buildString {
+            append(base)
+            if (hash.isNotBlank() && hash != "nogit") append(" ($hash)")
+            if (time.isNotBlank() && time != "dev") append("\n$time")
+        }
+    }
     val linkStyle = MaterialTheme.typography.bodySmall
     val state by viewModel.state.collectAsState()
     // 连点版本号 5 下解锁开发者选项（Android 惯例彩蛋形状）；解锁后计数无副作用
