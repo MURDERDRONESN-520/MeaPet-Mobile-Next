@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.BottomAppBar
@@ -123,7 +124,9 @@ fun DiaryPage(
     onBack: () -> Unit,
     /** 「现在写日记」（人裁 2026-11-22）：触发主界面的补记路，本页不自己跑。 */
     onWriteNow: () -> Unit,
-    diaryViewModel: DiaryViewModel = viewModel(),
+    /** 进入独立搜索页（diary-search 多页面入口）。 */
+    onOpenSearch: () -> Unit = {},
+    diaryViewModel: DiaryViewModel,
 ) {
     // 进页刷一遍：当天首次打开时生成器可能刚补记了新篇，VM 是 activity 级的旧实例
     LaunchedEffect(Unit) { diaryViewModel.refresh() }
@@ -181,7 +184,7 @@ fun DiaryPage(
                     onDelete = diaryViewModel::delete,
                 )
 
-                else -> DiaryListTopBar(onBack = onBack, onWriteNow = onWriteNow)
+                else -> DiaryListTopBar(onBack = onBack, onWriteNow = onWriteNow, onOpenSearch = onOpenSearch)
             }
         },
     ) { padding ->
@@ -218,6 +221,7 @@ fun DiaryPage(
 private fun DiaryListTopBar(
     onBack: () -> Unit,
     onWriteNow: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     TopAppBar(
         title = { Text(stringResource(R.string.common_diary)) },
@@ -230,6 +234,13 @@ private fun DiaryListTopBar(
             }
         },
         actions = {
+            // 搜索入口：整条可点的独立搜索页入口（不是顶栏角落孤零零图标——调研最该避免的形态）
+            IconButton(onClick = onOpenSearch) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = stringResource(R.string.diary_search_entry),
+                )
+            }
             // MD3 动作槽只放 IconButton（池项 #A1）：文字版「现在写日记」降为图标，
             // contentDescription 仍念原文，读屏不丢这个词
             IconButton(onClick = onWriteNow) {

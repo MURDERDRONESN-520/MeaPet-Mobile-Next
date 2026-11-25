@@ -1045,4 +1045,12 @@ DeepSeek は専用キーを優先し、空ならメイン LLM のキーを再利
     <string name="diary_idle_collapse">这些空日を畳む</string>
     <string name="diary_idle_loading">展開中…</string>
     <string name="diary_idle_loading_detail">%1$d 日を展開しています。お待ちください</string>
+    <string name="diary_search_entry">日記を検索</string>
+    <string name="diary_search_title">日記を検索</string>
+    <string name="diary_search_hint">本文・要約・イベント・日付で検索（例：2026-11-20）</string>
+    <string name="diary_search_recent">最近の検索</string>
+    <string name="diary_search_result_count">%1$d 件</string>
+    <string name="diary_search_empty">該当する日記がありません</string>
+    <string name="diary_search_empty_hint">短いキーワードや別の日付をお試しください</string>
+    <string name="diary_search_idle_result">%1$s · 記録なし（タップして追記）</string>
 </resources>

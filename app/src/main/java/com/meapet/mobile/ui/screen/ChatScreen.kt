@@ -129,7 +129,7 @@ import com.meapet.mobile.ui.component.BatchRecallBar
 import com.meapet.mobile.ui.component.EditMessageDialog
 
 /** 内部页面导航。 */
-private enum class Page { CHAT, SETTINGS, DIARY }
+private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH }
 
 /**
  * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在提供商页、段3 起在语音页、段4 起在识屏页。
@@ -170,6 +170,9 @@ fun ChatScreenContent(
 ) {
     // rememberSaveable：语言切换（<33 的 recreate）等配置重建后回到原页，不再被踢回主界面
     var currentPage by rememberSaveable { mutableStateOf(Page.CHAT) }
+
+    // 日记页与搜索页共享同一 activity 级 VM（搜索结果 open(id) 后切回详情能直接命中 selected）
+    val diaryViewModel: com.meapet.mobile.viewmodel.DiaryViewModel = viewModel()
 
     // 后台切前台时固定刷新一次聊天历史：悬浮窗期间对话发生在共享的会话里，
     // 主界面内存状态不会自动同步。ON_RESUME 每次前台都会触发（首次启动时
@@ -269,6 +272,14 @@ fun ChatScreenContent(
             Page.DIARY -> DiaryPage(
                 onBack = { currentPage = Page.CHAT },
                 onWriteNow = onDiaryWriteNow,
+                onOpenSearch = { currentPage = Page.DIARY_SEARCH },
+                diaryViewModel = diaryViewModel,
+            )
+
+            Page.DIARY_SEARCH -> com.meapet.mobile.ui.screen.diary.DiarySearchPage(
+                diaryViewModel = diaryViewModel,
+                onBack = { currentPage = Page.DIARY },
+                onOpened = { currentPage = Page.DIARY },
             )
 
             Page.CHAT -> ChatPage(

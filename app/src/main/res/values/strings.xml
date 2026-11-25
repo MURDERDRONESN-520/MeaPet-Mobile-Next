@@ -1046,4 +1046,12 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="diary_idle_collapse">收起这些空日</string>
     <string name="diary_idle_loading">正在展开…</string>
     <string name="diary_idle_loading_detail">正在展开 %1$d 天，请稍候</string>
+    <string name="diary_search_entry">搜索日记</string>
+    <string name="diary_search_title">搜索日记</string>
+    <string name="diary_search_hint">搜索正文、摘要、事件或日期（如 2026-11-20）</string>
+    <string name="diary_search_recent">最近搜索</string>
+    <string name="diary_search_result_count">找到 %1$d 篇</string>
+    <string name="diary_search_empty">没有找到相关日记</string>
+    <string name="diary_search_empty_hint">试试更短的关键词，或换个日期</string>
+    <string name="diary_search_idle_result">%1$s · 无记录（点此补记）</string>
 </resources>

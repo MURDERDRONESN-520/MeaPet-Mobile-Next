@@ -1045,4 +1045,12 @@ Web tools are independent of memory settings; the chat endpoint only needs funct
     <string name="diary_idle_collapse">Collapse these empty days</string>
     <string name="diary_idle_loading">Expanding…</string>
     <string name="diary_idle_loading_detail">Expanding %1$d days, please wait</string>
+    <string name="diary_search_entry">Search diary</string>
+    <string name="diary_search_title">Search diary</string>
+    <string name="diary_search_hint">Search notes, summaries, events or dates (e.g. 2026-11-20)</string>
+    <string name="diary_search_recent">Recent searches</string>
+    <string name="diary_search_result_count">%1$d found</string>
+    <string name="diary_search_empty">No matching diary entries</string>
+    <string name="diary_search_empty_hint">Try a shorter keyword or a different date</string>
+    <string name="diary_search_idle_result">%1$s · No entry (tap to add)</string>
 </resources>
