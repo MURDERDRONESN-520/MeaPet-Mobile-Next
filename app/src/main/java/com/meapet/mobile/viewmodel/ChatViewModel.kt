@@ -1021,7 +1021,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 var aiPlies = 0
                 while (gameHost === host) {
                     gameAiQueued = false
-                    kotlinx.coroutines.delay(350L)
+                    // #5 难度档位：思考延时（0快/1中250ms/2慢600ms），只影响等待感、不碰棋规
+                    val pace = container.settingsManager.getGameAiPace()
+                    kotlinx.coroutines.delay(350L + when (pace) { 0 -> 0L; 2 -> 600L; else -> 250L })
                     if (aiPlies < 8 && host.playAi()) {
                         aiPlies++
                         _state.update { it.copy(gameTick = it.gameTick + 1) }

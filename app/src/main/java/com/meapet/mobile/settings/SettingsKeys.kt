@@ -202,6 +202,8 @@ object SettingsKeys {
      * 进程被杀/退出 App 后回来续战；不进备份白名单——对局是设备上的当下事。
      */
     const val GAME_STATE = "game_state"
+    /** 小游戏 AI 难度档位：0=快(无额外延时) 1=中(250ms) 2=慢(600ms)。 */
+    const val GAME_AI_PACE = "game_ai_pace"
 
     /**
      * 更新检查的 releases API 完整地址（用户 2026-11-04 裁「更新检查让用户自己填」）。
@@ -456,6 +458,7 @@ object SettingsKeys {
         const val FIRST_CHAT_DATE = 0L
         const val REGION = ""
         const val GAME_STATE = ""
+        const val GAME_AI_PACE = 1
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false

@@ -1061,4 +1061,25 @@ DeepSeek は専用キーを優先し、空ならメイン LLM のキーを再利
     <string name="page_intro_appearance">外観の設定です：テーマ、配色、壁紙、キャラクター（立ち絵やモデルの取り込み可）。</string>
     <string name="page_intro_data">データの設定です：バックアップ、書き出し・読み込み、ストレージ。</string>
     <string name="page_intro_dlc">オプション機能パックです：取り込むと入口が現れます。なくても桌宠は動作します。</string>
+    <string name="game_action_rules">ルール</string>
+    <string name="game_rules_title">ルール · %1$s</string>
+    <string name="game_rules_gomoku">15×15 の盤面で交互に石を置き、先に五つ並べた方の勝ち。
+
+カジュアルルールのため**禁手なし**（三三・四四・長連も勝ち）。あなたが黒、Mea が白。</string>
+    <string name="game_rules_xiangqi">中国象棋。あなたが赤で先手、Mea が黒。
+
+詰みまたはステイルメイト（王手でないのに合法手なし）で負け。同一局面の繰り返しによる引き分けは未実装。</string>
+    <string name="game_rules_go">9 路囲碁。あなたが黒で先手、Mea が白。
+
+提取・気・基本の劫を実装。パス二回で終局し、面積で勝敗を判定。19 路より小さく、短時間で対局できます。</string>
+    <string name="game_rules_chess">チェス。あなたが白で先手、Mea が黒。
+
+キャスリング・アンパッサン・プロモーション対応。不足子力による引き分けは K 対 K と単一ナイト/ビショップ＋王のみ。三段目反復と 50 手ルールは未実装。</string>
+    <string name="game_rules_ludo">二人用フライトチェス。あなたが青、Mea が黄、各 4 枚。
+
+サイコロを振り、特定の目で駒が離陸。相手の駒に着くと相手はスタートに戻る。先に 4 枚すべてをゴールさせた方の勝ち。</string>
+    <string name="game_pace_label">テンポ：%1$s</string>
+    <string name="game_pace_fast">速</string>
+    <string name="game_pace_normal">中</string>
+    <string name="game_pace_slow">遅</string>
 </resources>

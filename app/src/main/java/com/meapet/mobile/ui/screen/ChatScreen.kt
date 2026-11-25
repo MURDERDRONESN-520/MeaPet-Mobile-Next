@@ -817,6 +817,8 @@ private fun ChatPage(
                             onResign = { chatViewModel.gameResign() },
                             onPass = { chatViewModel.gamePass() },
                             onNewGame = { chatViewModel.gameNew() },
+                            aiPace = settingsViewModel.state.value.gameAiPace,
+                            onPaceChange = { settingsViewModel.setGameAiPace(it) },
                         )
                     }
                 }

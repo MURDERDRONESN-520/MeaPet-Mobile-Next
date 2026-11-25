@@ -1061,4 +1061,25 @@ Web tools are independent of memory settings; the chat endpoint only needs funct
     <string name="page_intro_appearance">Appearance lives here: theme, palette, wallpaper, and pet form (import portraits or models).</string>
     <string name="page_intro_data">Data lives here: backup, export/import, and storage.</string>
     <string name="page_intro_dlc">Optional capability packs live here: import one to reveal its entry; the pet works without them.</string>
+    <string name="game_action_rules">Rules</string>
+    <string name="game_rules_title">Rules · %1$s</string>
+    <string name="game_rules_gomoku">15×15 board, alternate placing stones, first to five in a row wins.
+
+Casual rules — **no forbidden moves** (double-three, double-four and overline all count). You play black, Mea plays white.</string>
+    <string name="game_rules_xiangqi">Chinese chess. You play red and move first, Mea plays black.
+
+Lose by checkmate or stalemate (no legal move while not in check). Repeated-position draws are not implemented.</string>
+    <string name="game_rules_go">9×9 Go. You play black and move first, Mea plays white.
+
+Capture, liberties and basic ko are implemented. End the game with two consecutive passes; outcome by area scoring. Smaller than standard 19×9 for quick mobile games.</string>
+    <string name="game_rules_chess">Chess. You play white and move first, Mea plays black.
+
+Castling, en passant and promotion included; insufficient-material draws cover K vs K and single knight/bishop + king. Threefold repetition and the 50-move rule are not implemented.</string>
+    <string name="game_rules_ludo">Two-player Ludo: you are blue, Mea is yellow, four pieces each.
+
+Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it home. First to bring all four pieces home wins.</string>
+    <string name="game_pace_label">Pace: %1$s</string>
+    <string name="game_pace_fast">Fast</string>
+    <string name="game_pace_normal">Normal</string>
+    <string name="game_pace_slow">Slow</string>
 </resources>

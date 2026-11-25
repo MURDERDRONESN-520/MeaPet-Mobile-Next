@@ -11,6 +11,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,8 +61,13 @@ fun GameScreen(
     onResign: () -> Unit,
     onPass: () -> Unit,
     onNewGame: () -> Unit,
+    /** #5 难度档位（0快/1中/2慢）与切换回调。 */
+    aiPace: Int = 1,
+    onPaceChange: (Int) -> Unit = {},
 ) {
     BackHandler { onClose() }
+    // #6 规则页：每款棋一页规则，说清我方取舍（无禁手/9路/双人等）
+    var showRules by remember { mutableStateOf(false) }
     // 根布局在子 View 分发之前就把每个事件喂给 Live2D 触摸观察器，Compose 侧怎么吞都拦不住
     // ——本页存在期间直接闸掉那条链路，否则棋盘上每一下落子都同时摸到形象分区（人测第 5 轮 #1）。
     // 挂在组合生命周期而非 VM 状态：组合随 Activity 一起销毁时自动复位，不留挂死的闸。
@@ -84,6 +90,11 @@ fun GameScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(host.type.labelRes), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(8.dp))
+                // #5 难度档位：三档循环切换，只改思考延时
+                TextButton(onClick = { onPaceChange((aiPace + 1) % 3) }) {
+                    Text(stringResource(R.string.game_pace_label, paceLabel(aiPace)))
+                }
                 Spacer(Modifier.weight(1f))
                 val result = host.resultText()
                 // 被将军而不提示，人只能靠猜哪手解将（第 7 轮：有的子能走有的不能，
@@ -148,9 +159,41 @@ fun GameScreen(
                 }
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = onNewGame) { Text(stringResource(R.string.game_action_new_game)) }
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = { showRules = true }) { Text(stringResource(R.string.game_action_rules)) }
+            }
+
+            if (showRules) {
+                AlertDialog(
+                    onDismissRequest = { showRules = false },
+                    title = { Text(stringResource(R.string.game_rules_title, stringResource(host.type.labelRes))) },
+                    text = {
+                        Text(stringResource(rulesBodyFor(host.type)))
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showRules = false }) { Text(stringResource(R.string.game_action_exit)) }
+                    },
+                )
             }
         }
     }
+}
+
+/** 难度档位文案（#5）。 */
+@Composable
+private fun paceLabel(pace: Int): String = stringResource(when (pace) {
+    0 -> R.string.game_pace_fast
+    2 -> R.string.game_pace_slow
+    else -> R.string.game_pace_normal
+})
+
+/** 规则正文按棋种取——说清规则与我方取舍（#6 规则页）。 */
+private fun rulesBodyFor(type: GameType): Int = when (type) {
+    GameType.GOMOKU -> R.string.game_rules_gomoku
+    GameType.XIANGQI -> R.string.game_rules_xiangqi
+    GameType.GO -> R.string.game_rules_go
+    GameType.CHESS -> R.string.game_rules_chess
+    GameType.LUDO -> R.string.game_rules_ludo
 }
 
 /**

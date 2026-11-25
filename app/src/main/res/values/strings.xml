@@ -1062,4 +1062,25 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="page_intro_appearance">这里管外观：主题、配色、壁纸，还有形象（可导入立绘或模型）。</string>
     <string name="page_intro_data">这里管数据：备份、导入导出与存储。</string>
     <string name="page_intro_dlc">这里管可选能力包：导入后才出现入口，不导入不影响桌宠本体。</string>
+    <string name="game_action_rules">规则</string>
+    <string name="game_rules_title">规则 · %1$s</string>
+    <string name="game_rules_gomoku">15×15 棋盘，黑白轮流落子，先连成五子者胜。
+
+本作为娱乐规则，**不设禁手**——三三、四四、长连都算赢。你和 Mea 对弈，Mea 执白。</string>
+    <string name="game_rules_xiangqi">中国象棋，你执红先行，Mea 执黑。
+
+将/帅被将死或困毙（无合法着法且未被将军）即负。本作未实现多次重复局面判和。</string>
+    <string name="game_rules_go">9 路围棋，你执黑先行，Mea 执白。
+
+提子、气、劫的基本规则已实现；终局用虚着（Pass）连续两次结束，由数目判定胜负。棋盘比标准 19 路小，适合手机上快速对局。</string>
+    <string name="game_rules_chess">国际象棋，你执白先行，Mea 执黑。
+
+含王车易位、吃过路兵、兵升变；子力不足判和仅覆盖 K vs K 与单马/单象+王。未实现三次重复局面与 50 回合规则。</string>
+    <string name="game_rules_ludo">飞行棋双人对竞：你执蓝、Mea 执黄，各 4 子。
+
+掷骰 1–6，掷到特定点数才能起飞；棋子沿轨道前进，撞到对方子可将其送回。先让自己的 4 子全部到达终点者胜。</string>
+    <string name="game_pace_label">节奏：%1$s</string>
+    <string name="game_pace_fast">快</string>
+    <string name="game_pace_normal">中</string>
+    <string name="game_pace_slow">慢</string>
 </resources>

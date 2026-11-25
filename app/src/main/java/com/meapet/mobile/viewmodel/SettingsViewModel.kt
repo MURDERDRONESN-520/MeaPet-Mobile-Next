@@ -73,6 +73,8 @@ data class SettingsUiState(
     val enableMemory: Boolean = SettingsKeys.Defaults.ENABLE_MEMORY,
     /** 记事本模式（AUTO/READONLY/OFF），三档各自独立行为。 */
     val memoryMode: com.meapet.mobile.config.MemoryMode = com.meapet.mobile.config.MemoryMode.DEFAULT,
+    /** 小游戏 AI 难度档位（0快/1中/2慢）。 */
+    val gameAiPace: Int = SettingsKeys.Defaults.GAME_AI_PACE,
     /** 联网搜索开关（默认关；只影响联网工具，不碰其他服务）。 */
     val webSearchEnabled: Boolean = false,
     /** 联网搜索服务商（auto/deepseek/anysearch）。 */
@@ -363,6 +365,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             enableMemory = settingsManager.isMemoryEnabled(),
             memoryMode = settingsManager.getMemoryMode()
                 ?: com.meapet.mobile.config.MemoryMode.DEFAULT,
+            gameAiPace = settingsManager.getGameAiPace(),
             webSearchEnabled = settingsManager.isWebSearchEnabled(),
             webSearchProvider = settingsManager.getWebSearchProvider()
                 ?: com.meapet.mobile.config.WebSearchProviderId.AUTO,
@@ -445,6 +448,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.systemPromptFlow) { s, p -> s.copy(systemPrompt = p) }
         subscribe(settingsManager.enableMemoryFlow) { s, e -> s.copy(enableMemory = e) }
         subscribe(settingsManager.memoryModeFlow) { s, e -> s.copy(memoryMode = e) }
+        // 小游戏难度档位从 settingsManager 读（无独立 Flow，设置时直接更新 state）
         subscribe(settingsManager.webSearchEnabledFlow) { s, e -> s.copy(webSearchEnabled = e) }
         subscribe(settingsManager.webSearchProviderFlow) { s, e -> s.copy(webSearchProvider = e) }
         subscribe(settingsManager.enableAutoSummaryFlow) { s, e -> s.copy(enableAutoSummary = e) }
@@ -698,6 +702,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 设置记事本模式（三档），同步老布尔开关供其它读取方一致。 */
     fun updateMemoryMode(mode: com.meapet.mobile.config.MemoryMode) {
         viewModelScope.launch { settingsManager.setMemoryMode(mode) }
+    }
+
+    /** 设置小游戏 AI 难度档位。 */
+    fun setGameAiPace(pace: Int) {
+        viewModelScope.launch {
+            settingsManager.setGameAiPace(pace)
+            _state.update { it.copy(gameAiPace = pace) }
+        }
     }
 
     /** 按页介绍（app-onboarding-debt）：该页是否已介绍过。 */

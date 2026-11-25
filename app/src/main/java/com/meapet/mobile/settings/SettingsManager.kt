@@ -141,6 +141,7 @@ class SettingsManager(
     private val KEY_PET_SCALE = floatPreferencesKey(SettingsKeys.PET_SCALE)
     private val KEY_WIDGETS = stringPreferencesKey(SettingsKeys.WIDGETS)
     private val KEY_FIRST_CHAT_DATE = longPreferencesKey(SettingsKeys.FIRST_CHAT_DATE)
+    private val KEY_GAME_PACE = intPreferencesKey(SettingsKeys.GAME_AI_PACE)
     private val KEY_GAME_STATE = stringPreferencesKey(SettingsKeys.GAME_STATE)
     private val KEY_REGION = stringPreferencesKey(SettingsKeys.REGION)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
@@ -1269,6 +1270,16 @@ class SettingsManager(
     }
 
     /** 同步读在途对局存档（启动恢复用）。 */
+    /** 小游戏 AI 节奏档位（0快/1中/2慢）。 */
+    fun getGameAiPace(): Int = currentPrefs()[KEY_GAME_PACE] ?: SettingsKeys.Defaults.GAME_AI_PACE
+
+    /** 设置小游戏 AI 节奏档位。 */
+    suspend fun setGameAiPace(pace: Int) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_GAME_PACE] = pace.coerceIn(0, 2)
+        }
+    }
+
     fun getGameState(): String =
         currentPrefs()[KEY_GAME_STATE] ?: SettingsKeys.Defaults.GAME_STATE
 
