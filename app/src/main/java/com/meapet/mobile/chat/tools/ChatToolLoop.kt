@@ -1,0 +1,129 @@
+package com.meapet.mobile.chat.tools
+
+import android.util.Log
+import com.meapet.mobile.client.OpenAiCompatibleClient
+import com.meapet.mobile.client.model.ApiRequest
+import com.meapet.mobile.client.model.ApiResponse
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * 一次工具循环的结果。
+ *
+ * @property finalContent 最终助手回复正文
+ * @property rounds 实际请求轮数
+ * @property toolCalls 实际执行的工具调用总数
+ */
+data class ToolLoopResult(
+    val finalContent: String,
+    val rounds: Int,
+    val toolCalls: Int
+)
+
+/** 工具调用轮次上限（与拦截提示共用同一常量，避免两处漂移）。 */
+internal const val MAX_TOOL_ROUNDS: Int = 12
+/** 单轮最多执行多少工具调用。 */
+internal const val MAX_TOOL_CALLS_PER_ROUND: Int = 8
+/** 轮次用尽后允许的请求余量（模型收到上限提示后通常一轮就收尾）。 */
+internal const val MAX_TOOL_GRACE_ROUNDS: Int = 2
+
+private const val TAG = "ChatToolLoop"
+
+/**
+ * 通用工具循环（OpenAI 兼容 tools / tool_calls），llz 同款流程的我方适配版。
+ *
+ * 我方与 llz 的差异：不解析 `rawAssistantJson` / `usage`（我方 ChatMessage 无这些字段），
+ * 只保留循环契约——原样回灌 assistant 的 tool_calls、全程 tool_choice=auto、轮次用尽在
+ * 执行端拦截、单轮调用上限、工具错误作为 tool 消息返回。
+ *
+ * @param onTranscript 工具的每次调用与结果（供上层写历史/展示）
+ */
+class ChatToolLoop(
+    private val clientProvider: () -> OpenAiCompatibleClient,
+    private val registry: ToolRegistry,
+    private val maxRounds: Int = MAX_TOOL_ROUNDS,
+    private val maxCallsPerRound: Int = MAX_TOOL_CALLS_PER_ROUND
+) {
+    val hint: String? get() = registry.hint
+
+    suspend fun run(
+        model: String,
+        messages: List<JsonObject>,
+        temperature: Double?,
+        maxTokens: Int?,
+        onToolCall: (name: String, result: String) -> Unit = { _, _ -> }
+    ): ToolLoopResult {
+        val conversation = messages.toMutableList()
+        var totalCalls = 0
+        var toolRoundsUsed = 0
+        var round = 0
+
+        while (true) {
+            if (round >= maxRounds + MAX_TOOL_GRACE_ROUNDS) {
+                throw IllegalStateException("工具调用轮次已达上限，模型仍未给出最终回复")
+            }
+            round++
+
+            val requestBody = ApiRequest.chatCompletion(
+                model = model,
+                messages = conversation,
+                temperature = temperature,
+                maxTokens = maxTokens,
+                stream = false,
+                tools = registry.schemas,
+                toolChoice = "auto"
+            )
+            val rawResponse = clientProvider().chatCompletion(requestBody)
+            val calls = ApiResponse.toolCalls(rawResponse)
+            if (calls.isEmpty()) {
+                val content = ApiResponse.chatCompletionContent(rawResponse)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("API 响应中没有有效的回复内容")
+                Log.d(TAG, "Tool loop finished in $round round(s), $totalCalls tool call(s)")
+                return ToolLoopResult(content, round, totalCalls)
+            }
+
+            val intercept = toolRoundsUsed >= maxRounds
+            // 原样回灌 assistant 的 tool_calls（含全部字段），不重拼
+            conversation += ApiRequest.assistantToolCallsMessage(calls)
+
+            var executed = 0
+            val roundNo = if (intercept) maxRounds else toolRoundsUsed + 1
+            for (call in calls) {
+                val result = when {
+                    intercept -> toolRoundLimitEnvelope()
+                    executed >= maxCallsPerRound -> ToolEnvelope.error(
+                        "too_many_calls", "单轮工具调用超过上限，未执行；请减少调用数量后重试"
+                    )
+                    else -> {
+                        executed++
+                        totalCalls++
+                        registry.execute(call.name, call.argumentsJson)
+                    }
+                }
+                conversation += ApiRequest.toolMessage(call.id, withRoundCounter(result, roundNo))
+                onToolCall(call.name, result)
+            }
+            if (intercept) {
+                Log.w(TAG, "Round $round: intercepted ${calls.size} call(s) (round limit)")
+            } else {
+                toolRoundsUsed++
+                Log.d(TAG, "Round $round: executed $executed/${calls.size} tool call(s)")
+            }
+        }
+    }
+
+    private fun withRoundCounter(content: String, roundNo: Int): String {
+        val remaining = (maxRounds - roundNo).coerceAtLeast(0)
+        val hint = when {
+            remaining == 0 -> "（已达上限，请直接回答）"
+            remaining <= 2 -> "（接近上限，请尽快用文字回答）"
+            else -> ""
+        }
+        return "$content\n\n【工具调用轮次】$roundNo/$maxRounds$hint"
+    }
+
+    private fun toolRoundLimitEnvelope(): String = ToolEnvelope.error(
+        "tool_round_limit",
+        "工具调用轮次已达上限，本次调用未执行；请不要再调用任何工具，直接基于上文已有信息用文字回答用户"
+    )
+}

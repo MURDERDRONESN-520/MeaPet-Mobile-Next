@@ -30,7 +30,9 @@ object ApiRequest {
         maxTokens: Int? = null,
         stream: Boolean = false,
         /** 可选工具数组；null = 本次请求不带 tools（沿用原有行为）。 */
-        tools: JsonArray? = null
+        tools: JsonArray? = null,
+        /** 工具选择策略（如 "auto"）；null = 不显式指定。 */
+        toolChoice: String? = null
     ): String = buildJsonObject {
         put("model", model)
         put("messages", buildJsonArray { messages.forEach { add(it) } })
@@ -38,7 +40,27 @@ object ApiRequest {
         maxTokens?.let { put("max_tokens", it) }
         put("stream", stream)
         tools?.let { put("tools", it) }
+        toolChoice?.let { put("tool_choice", it) }
     }.let { json.encodeToString(it) }
+
+    /** assistant 的原始工具调用消息（回灌给模型，保留 tool_calls 字段）。 */
+    fun assistantToolCallsMessage(toolCalls: List<com.meapet.mobile.chat.tools.ToolCall>): JsonObject =
+        buildJsonObject {
+            put("role", "assistant")
+            put("content", "")
+            put("tool_calls", buildJsonArray {
+                toolCalls.forEach { call ->
+                    add(buildJsonObject {
+                        put("id", call.id)
+                        put("type", "function")
+                        put("function", buildJsonObject {
+                            put("name", call.name)
+                            put("arguments", call.argumentsJson)
+                        })
+                    })
+                }
+            })
+        }
 
     /** 工具结果消息：`role=tool` + `tool_call_id` + 结果文本。 */
     fun toolMessage(toolCallId: String, content: String): JsonObject = buildJsonObject {

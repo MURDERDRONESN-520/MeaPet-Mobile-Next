@@ -481,29 +481,53 @@ class AppContainer(
             language = { aiLanguage },
             knowledgeRetriever = knowledgeRetriever,
             config = config,
-            // 联网搜索工具：仅当独立开关打开时挂在 ChatService 上；关闭时 null，
-            // 完全不传 tools，不影响聊天/记忆/知识库等任何其他服务（llz 7f96bd2 口径）。
-            webTools = if (settingsManager.isWebSearchEnabled()) {
-                val (chatBaseUrl, chatApiKey) = settingsManager.getApiConnection()
-                val factory = com.meapet.mobile.search.WebToolFactory(
-                    com.meapet.mobile.client.JsonHttpClient(
-                        KtorHttpClientEngine(
-                            connectTimeoutMillis = 15_000,
-                            requestTimeoutMillis = 15_000,
-                            socketTimeoutMillis = 15_000
-                        )
+            // 统一工具注册表（llz tool-mode）：web 工具（独立开关）+ 记忆工具（记忆开启时）。
+            // 关闭全部工具时传 null，不传 tools，行为与工具模式引进前逐字节一致。
+            toolRegistry = buildToolRegistry()
+        )
+    }
+
+    /**
+     * 构建一次会话的工具注册表。
+     * - web 工具：仅当独立开关打开时挂（llz 7f96bd2，不受记忆模式门控）；
+     * - 记忆工具：仅当记忆开启时挂，turn 成功后由 MemoryManager.applyToolChanges 一次落库。
+     */
+    private fun buildToolRegistry(): com.meapet.mobile.chat.tools.ToolRegistry? {
+        val tools = mutableListOf<com.meapet.mobile.chat.tools.Tool>()
+        val hooks = mutableListOf<com.meapet.mobile.chat.tools.TurnScoped>()
+
+        if (settingsManager.isWebSearchEnabled()) {
+            val (chatBaseUrl, chatApiKey) = settingsManager.getApiConnection()
+            val factory = com.meapet.mobile.search.WebToolFactory(
+                com.meapet.mobile.client.JsonHttpClient(
+                    KtorHttpClientEngine(
+                        connectTimeoutMillis = 15_000,
+                        requestTimeoutMillis = 15_000,
+                        socketTimeoutMillis = 15_000
                     )
                 )
-                val tools = factory.create(
-                    selectedId = settingsManager.getWebSearchProvider().id,
-                    chatBaseUrl = chatBaseUrl,
-                    chatApiKey = chatApiKey,
-                    anySearchKey = settingsManager.getWebSearchAnySearchKey(),
-                    deepSeekKey = settingsManager.getWebSearchDeepSeekKey()
-                )
-                com.meapet.mobile.search.WebToolSet(tools)
-            } else null
-        )
+            )
+            tools += factory.create(
+                selectedId = settingsManager.getWebSearchProvider().id,
+                chatBaseUrl = chatBaseUrl,
+                chatApiKey = chatApiKey,
+                anySearchKey = settingsManager.getWebSearchAnySearchKey(),
+                deepSeekKey = settingsManager.getWebSearchDeepSeekKey()
+            )
+        }
+
+        if (settingsManager.isMemoryEnabled()) {
+            val executor = com.meapet.mobile.memory.tools.MemoryToolExecutor(
+                search = com.meapet.mobile.memory.search.BigramMemorySearcher(memoryStore),
+                store = memoryStore,
+                commit = { changes -> memoryManager.applyToolChanges(changes) }
+            )
+            tools += executor.asTools()
+            hooks += executor
+        }
+
+        if (tools.isEmpty()) return null
+        return com.meapet.mobile.chat.tools.ToolRegistry(tools, hooks)
     }
 
     /** 应用级协程作用域（用于非 UI 的后台任务）。 */

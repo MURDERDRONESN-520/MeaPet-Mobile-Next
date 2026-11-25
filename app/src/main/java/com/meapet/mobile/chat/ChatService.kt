@@ -57,8 +57,8 @@ class ChatService(
     private val language: () -> com.meapet.mobile.i18n.AiLanguage = { com.meapet.mobile.i18n.AiLanguage.ZH },
     private val knowledgeRetriever: KnowledgeRetriever? = null,
     private val config: AppConfig = AppConfig.DEFAULT,
-    /** 联网工具（llz 上游 83aa64f 引进）；null = 不启用工具面，行为与引进前逐字节一致。 */
-    private val webTools: com.meapet.mobile.search.WebToolSet? = null
+    /** 统一工具注册表（web + 记忆工具）；null = 不启用工具面，行为与引进前逐字节一致。 */
+    private val toolRegistry: com.meapet.mobile.chat.tools.ToolRegistry? = null
 ) {
     companion object {
         private const val TAG = "ChatService"
@@ -202,84 +202,69 @@ class ChatService(
                     }
                 }
 
-                val tools = webTools?.registry?.schemas
-                val requestBody = ApiRequest.chatCompletion(
-                    model = model,
-                    messages = jsonMessages,
-                    temperature = temperature,
-                    maxTokens = maxTokens,
-                    stream = false,
-                    tools = tools
-                )
-
                 Log.d(
                     TAG,
                     "Sending request to $model (${apiMessages.size} messages, " +
                         "${apiMessages.sumOf { it.content.length }} chars)"
                 )
 
-                // 5) 发送请求；若模型返回 tool_calls，执行工具并把结果回灌后重发（最多 MAX_TOOL_ROUNDS 轮）
-                var responseJson = clientProvider().chatCompletion(requestBody)
-                if (webTools != null) {
-                    var round = 0
-                    var currentMessages = jsonMessages
-                    while (round < MAX_TOOL_ROUNDS) {
-                        val calls = ApiResponse.toolCalls(responseJson)
-                        if (calls.isEmpty()) break
-                        round++
-                        // assistant 的 tool_calls 消息 + 每条工具结果，按 OpenAI 兼容契约回灌
-                        currentMessages = currentMessages + listOf(
-                            buildJsonObject {
-                                put("role", "assistant")
-                                put("content", "")
-                                put("tool_calls", buildJsonArray {
-                                    calls.forEach { call ->
-                                        add(buildJsonObject {
-                                            put("id", call.id)
-                                            put("type", "function")
-                                            put("function", buildJsonObject {
-                                                put("name", call.name)
-                                                put("arguments", call.argumentsJson)
-                                            })
-                                        })
-                                    }
-                                })
-                            }
-                        ) + calls.map { call ->
-                            ApiRequest.toolMessage(call.id, webTools.registry.execute(call.name, call.argumentsJson))
-                        }
-                        responseJson = clientProvider().chatCompletion(
-                            ApiRequest.chatCompletion(
-                                model = model,
-                                messages = currentMessages,
-                                temperature = temperature,
-                                maxTokens = maxTokens,
-                                stream = false,
-                                tools = tools
+                // 5) 发送请求：有工具注册表走通用工具循环，否则单次请求（行为与引进前一致）。
+                //    ChatToolLoop 统一处理 web + 记忆工具，含轮次上限/拦截/turn 生命周期。
+                val registry = toolRegistry
+                val assistantContent: String?
+                if (registry != null) {
+                    registry.turnStart()
+                    try {
+                        val loop = com.meapet.mobile.chat.tools.ChatToolLoop(clientProvider, registry)
+                        val result = loop.run(
+                            model = model,
+                            messages = jsonMessages,
+                            temperature = temperature,
+                            maxTokens = maxTokens,
+                            onToolCall = { name, _ -> Log.d(TAG, "Tool executed: $name") }
+                        )
+                        assistantContent = result.finalContent.takeIf { it.isNotBlank() }
+                        registry.turnSuccess()
+                    } catch (e: CancellationException) {
+                        registry.turnAbort()
+                        throw e
+                    } catch (e: Exception) {
+                        registry.turnAbort()
+                        Log.w(TAG, "Tool loop failed: ${e.message}")
+                        conversationManager.markFailed(userMessage.id)
+                        return@withContext Result.failure(e)
+                    }
+                } else {
+                    val requestBody = ApiRequest.chatCompletion(
+                        model = model,
+                        messages = jsonMessages,
+                        temperature = temperature,
+                        maxTokens = maxTokens,
+                        stream = false
+                    )
+                    val responseJson = clientProvider().chatCompletion(requestBody)
+                    assistantContent = ApiResponse.chatCompletionContent(responseJson)
+                        ?.takeIf { it.isNotBlank() }
+                    if (assistantContent == null) {
+                        val reasoningOnly = ApiResponse.chatCompletionOnlyHasReasoning(responseJson)
+                        Log.w(TAG, "Unexpected API response: missing content (reasoningOnly=$reasoningOnly)")
+                        conversationManager.markFailed(userMessage.id)
+                        return@withContext Result.failure(
+                            IllegalStateException(
+                                if (reasoningOnly) {
+                                    errorText(R.string.chat_error_reasoning_only, null)
+                                } else {
+                                    errorText(R.string.chat_error_empty_response, null)
+                                }
                             )
                         )
                     }
                 }
 
-                // 6) 解析响应（choices 为空或 content 缺失视为失败，不入史）
-                val assistantContent = ApiResponse.chatCompletionContent(responseJson)
-                    ?.takeIf { it.isNotBlank() }
-                if (assistantContent == null) {
-                    val reasoningOnly = ApiResponse.chatCompletionOnlyHasReasoning(responseJson)
-                    Log.w(TAG, "Unexpected API response: missing content (reasoningOnly=$reasoningOnly)")
-                    conversationManager.markFailed(userMessage.id)
-                    return@withContext Result.failure(
-                        IllegalStateException(
-                            if (reasoningOnly) {
-                                errorText(R.string.chat_error_reasoning_only, null)
-                            } else {
-                                errorText(R.string.chat_error_empty_response, null)
-                            }
-                        )
-                    )
-                }
+                // 6) 两条路径都已保证非空（工具循环正文 / 单次请求失败早退）
+                val finalContent = requireNotNull(assistantContent) { "空回复不应走到落库" }
                 // 6b) 剥离模型附在回复末尾的记忆协议块（对用户不可见，见 MemoryOpsProtocol）
-                val parsed = MemoryOpsProtocol.extract(assistantContent)
+                val parsed = MemoryOpsProtocol.extract(finalContent)
                 val memoryOps = parsed.ops
                 val assistantMessage = ChatMessage(
                     role = ChatRole.assistant,

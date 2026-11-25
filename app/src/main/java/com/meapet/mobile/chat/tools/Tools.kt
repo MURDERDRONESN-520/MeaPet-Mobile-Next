@@ -16,24 +16,55 @@ import kotlinx.serialization.json.put
 interface Tool {
     val name: String
     val schema: JsonObject
+
+    /** 可选：拼进首条 system 的固定使用说明（必须字节稳定，不含动态内容）。 */
+    val hint: String? get() = null
+
     suspend fun execute(argumentsJson: String): String
+}
+
+/**
+ * 带 turn 生命周期的工具（有暂存状态的工具实现它；无状态工具如 web 搜索无需实现）。
+ * - onTurnStart：新 turn 开始前清掉上一轮残留；
+ * - onTurnSuccess：整个 turn 成功后提交暂存；
+ * - onTurnAbort：失败/取消时丢弃暂存。
+ */
+interface TurnScoped {
+    fun onTurnStart()
+    suspend fun onTurnSuccess()
+    fun onTurnAbort()
 }
 
 /** 模型返回的一次工具调用。 */
 data class ToolCall(val id: String, val name: String, val argumentsJson: String)
 
-/** 工具注册表：顺序即下发的 schemas 顺序，必须稳定。 */
-class ToolRegistry(tools: List<Tool>) {
+/** 工具注册表：顺序即下发的 schemas 顺序，必须稳定；同时扇出 turn 生命周期。 */
+class ToolRegistry(
+    tools: List<Tool>,
+    turnHooks: List<TurnScoped> = emptyList()
+) {
     private val byName: Map<String, Tool> = LinkedHashMap<String, Tool>().also { map ->
         tools.forEach { tool ->
             require(map.put(tool.name, tool) == null) { "重复的工具名：${tool.name}" }
         }
     }
 
+    private val scoped: List<TurnScoped> =
+        (tools.filterIsInstance<TurnScoped>() + turnHooks).distinct()
+
     val schemas: JsonArray = buildJsonArray { tools.forEach { add(it.schema) } }
+
+    /** 各工具非空 hint 按注册顺序换行连接；全无则为 null。 */
+    val hint: String? = tools.mapNotNull { it.hint?.takeIf { h -> h.isNotBlank() } }
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString("\n")
 
     suspend fun execute(name: String, argumentsJson: String): String =
         byName[name]?.execute(argumentsJson) ?: ToolEnvelope.error("unknown_tool", "未知工具：$name")
+
+    fun turnStart() = scoped.forEach { it.onTurnStart() }
+    suspend fun turnSuccess() = scoped.forEach { it.onTurnSuccess() }
+    fun turnAbort() = scoped.forEach { it.onTurnAbort() }
 }
 
 /** 工具结果信封：ok / error / message，工具与循环共用。 */

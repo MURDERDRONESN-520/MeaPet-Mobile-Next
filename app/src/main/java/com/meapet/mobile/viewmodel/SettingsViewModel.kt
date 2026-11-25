@@ -360,7 +360,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             systemPrompt = settingsManager.getSystemPrompt(container.aiLanguage),
             enableMemory = settingsManager.isMemoryEnabled(),
             webSearchEnabled = settingsManager.isWebSearchEnabled(),
-            webSearchProvider = settingsManager.getWebSearchProvider(),
+            webSearchProvider = settingsManager.getWebSearchProvider()
+                ?: com.meapet.mobile.config.WebSearchProviderId.AUTO,
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
