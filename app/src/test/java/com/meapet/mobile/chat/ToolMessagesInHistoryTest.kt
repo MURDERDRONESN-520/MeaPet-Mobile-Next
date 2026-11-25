@@ -1,0 +1,79 @@
+package com.meapet.mobile.chat
+
+import com.meapet.mobile.chat.tools.Tool
+import com.meapet.mobile.chat.tools.ToolRegistry
+import com.meapet.mobile.client.HttpResponse
+import com.meapet.mobile.client.OpenAiCompatibleClient
+import com.meapet.mobile.client.RequestBody
+import com.meapet.mobile.client.test.FakeHttpClientEngine
+import com.meapet.mobile.settings.SettingsManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+
+/**
+ * ec61c8b 拆分第 1 项：工具消息整轮入历史，但不展示给用户。
+ */
+class ToolMessagesInHistoryTest {
+
+    private val settings = mock<SettingsManager>().also {
+        whenever(it.getSystemPrompt(com.meapet.mobile.i18n.AiLanguage.ZH)).thenReturn("你是梅尔")
+        whenever(it.getModel()).thenReturn("gpt-4o-mini")
+        whenever(it.getTemperature()).thenReturn(0.8)
+        whenever(it.getMaxTokens()).thenReturn(1024)
+        whenever(it.isKnowledgeEnabled()).thenReturn(false)
+    }
+
+    private fun response(body: String) = HttpResponse(200, body.encodeToByteArray(), "application/json")
+
+    @Test
+    fun `工具轮整轮入历史且显示层过滤 tool 消息`() = runTest {
+        val toolCallResponse = response(
+            """{"choices":[{"message":{"role":"assistant","content":"我先查一下","tool_calls":[{"id":"call_1","type":"function","function":{"name":"probe","arguments":"{}"}}]}}]}"""
+        )
+        val finalResponse = response("""{"choices":[{"message":{"role":"assistant","content":"查完了"}}]}""")
+        var call = 0
+        val engine = FakeHttpClientEngine { if (call++ == 0) toolCallResponse else finalResponse }
+
+        val tool = object : Tool {
+            override val name = "probe"
+            override val schema = buildJsonObject { put("name", "probe") }
+            override suspend fun execute(argumentsJson: String) = "{\"ok\":true}"
+        }
+        val cm = ConversationManager()
+        val svc = ChatService(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
+                    text = { res, _ -> "«R$res»" }, engine = engine
+                )
+            },
+            conversationManager = cm, memoryManager = null, settingsManager = settings,
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = { res, _ -> "«R$res»" },
+            toolRegistry = ToolRegistry(listOf(tool))
+        )
+
+        val result = svc.sendMessage(ChatMessage(role = ChatRole.user, content = "查一下"))
+
+        assertTrue(result.isSuccess)
+        val history = cm.getMessages()
+        assertTrue("历史应含 tool 消息", history.any { it.role == ChatRole.tool })
+        assertTrue("历史应含工具轮的 assistant 片段", history.any { it.content == "我先查一下" })
+        assertTrue("历史应含最终回复", history.any { it.content == "查完了" })
+        val userMsg = history.first { it.isUser && it.content == "查一下" }
+        assertEquals("同一轮 turnId 一致", userMsg.id, history.first { it.role == ChatRole.tool }.turnId)
+
+        val display = svc.getDisplayHistory()
+        assertFalse("显示层不应含 tool 消息", display.any { it.role == ChatRole.tool })
+        assertTrue("显示层仍含用户消息", display.any { it.isUser })
+    }
+}

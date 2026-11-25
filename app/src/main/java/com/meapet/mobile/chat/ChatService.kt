@@ -283,16 +283,17 @@ class ChatService(
 
                 // 本轮消息按 id 认出来换多模态：历史里它只存文本，图只活在这一次请求里。
                 val jsonMessages = apiMessages.map { msg ->
-                    if (imageDataUrl != null && msg.id == userMessage.id) {
-                        ApiRequest.visionMessage(
+                    when {
+                        // 工具结果按 OpenAI 契约回灌：role=tool + tool_call_id，不能当普通文本发
+                        msg.isTool -> ApiRequest.toolMessage(msg.toolCallId ?: "", msg.content)
+                        imageDataUrl != null && msg.id == userMessage.id -> ApiRequest.visionMessage(
                             role = msg.role.name,
                             content = listOf(
                                 ApiRequest.textContent(msg.content),
                                 ApiRequest.imageUrlContent(imageDataUrl),
                             ),
                         )
-                    } else {
-                        ApiRequest.textMessage(msg.role.name, msg.content)
+                        else -> ApiRequest.textMessage(msg.role.name, msg.content)
                     }
                 }
 
@@ -308,6 +309,10 @@ class ChatService(
                 if (registry != null && !toolsUnsupported) {
                     registry.turnStart()
                     var needFallback = false
+                    // 整轮事务记录（assistant 片段 + tool 结果）：只在整轮成功后落库，
+                    // 取消/失败丢弃，避免留下「有 tool_calls 没结果」的半轮（llz ec61c8b）。
+                    val transcript = mutableListOf<ChatMessage>()
+                    val turnId = userMessage.id
                     try {
                         val loop = com.meapet.mobile.chat.tools.ChatToolLoop(clientProvider, registry)
                         val result = loop.run(
@@ -315,9 +320,13 @@ class ChatService(
                             messages = jsonMessages,
                             temperature = temperature,
                             maxTokens = maxTokens,
+                            turnId = turnId,
+                            onTranscript = { transcript += it },
                             onToolCall = { name, _ -> Log.d(TAG, "Tool executed: $name") }
                         )
                         assistantContent = result.finalContent.takeIf { it.isNotBlank() }
+                        // 整轮成功：一次性落库工具记录（user 已在开头入史，最终回复在 6b 后入史）
+                        conversationManager.addMessages(transcript)
                         registry.turnSuccess()
                     } catch (e: CancellationException) {
                         registry.turnAbort()
@@ -722,7 +731,9 @@ class ChatService(
      * 屏幕上该显示的那段（锚点之后）。UI 状态一律走这条，
      * 于是"清除对话＝清屏"只需要推锚点，不必碰历史也不必碰上下文。
      */
-    fun getDisplayHistory(): List<ChatMessage> = conversationManager.displayWindow()
+    /** 屏幕上该显示的消息（tool/system 消息不展示，但仍在历史里供请求与回放）。 */
+    fun getDisplayHistory(): List<ChatMessage> =
+        conversationManager.displayWindow().filter { it.isVisibleInUi }
 
     /**
      * 真正会被发出去的那段。`/context` 的用量估算必须走这条——

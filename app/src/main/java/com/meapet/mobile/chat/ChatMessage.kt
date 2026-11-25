@@ -8,7 +8,11 @@ import kotlinx.serialization.Transient
  * 消息角色枚举。
  */
 @Serializable
-enum class ChatRole { system, user, assistant }
+enum class ChatRole {
+    system, user, assistant,
+    /** 工具执行结果（OpenAI role=tool）：属于某轮 turn 的历史记录，不展示给用户。 */
+    tool
+}
 
 /**
  * 聊天消息领域模型。
@@ -45,7 +49,13 @@ data class ChatMessage(
     @Transient val isStreaming: Boolean = false,
     val failed: Boolean = false,
     val injected: Boolean = false,
-    val summary: Boolean = false
+    val summary: Boolean = false,
+    /** 所属 turn 的 id：同一轮的 user + assistant 片段 + tool 结果共用，供整轮事务回滚/重试。 */
+    val turnId: String? = null,
+    /** 仅 role=tool：对应 assistant 声明里 tool_calls[].id。 */
+    val toolCallId: String? = null,
+    /** 仅 role=tool：被调用的工具名（排查用，不参与请求）。 */
+    val toolName: String? = null
 ) {
     /** 是否为用户消息。 */
     val isUser: Boolean get() = role == ChatRole.user
@@ -55,4 +65,10 @@ data class ChatMessage(
 
     /** 是否为系统消息。 */
     val isSystem: Boolean get() = role == ChatRole.system
+
+    /** 是否为工具结果消息（不展示给用户，也不参与预算裁剪为普通对话）。 */
+    val isTool: Boolean get() = role == ChatRole.tool
+
+    /** 是否在聊天列表里可见（tool 与 system 不展示）。 */
+    val isVisibleInUi: Boolean get() = role != ChatRole.tool && role != ChatRole.system
 }

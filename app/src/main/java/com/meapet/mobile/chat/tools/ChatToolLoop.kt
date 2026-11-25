@@ -50,6 +50,9 @@ class ChatToolLoop(
         messages: List<JsonObject>,
         temperature: Double?,
         maxTokens: Int?,
+        turnId: String = "",
+        /** 工具轮的 assistant 片段与 tool 结果（供调用方整轮落库；失败/取消时不落）。 */
+        onTranscript: (com.meapet.mobile.chat.ChatMessage) -> Unit = {},
         onToolCall: (name: String, result: String) -> Unit = { _, _ -> }
     ): ToolLoopResult {
         val conversation = messages.toMutableList()
@@ -86,6 +89,16 @@ class ChatToolLoop(
             // 原样回灌 assistant 的 tool_calls（含全部字段），不重拼
             conversation += ApiRequest.assistantToolCallsMessage(calls)
 
+            // 整轮事务记录：这一轮的 assistant（可能带正文）入 transcript，供调用方落历史。
+            // 注意这里只交出「记录」，是否落库由调用方在整轮成功后决定（失败/取消丢弃）。
+            onTranscript(
+                com.meapet.mobile.chat.ChatMessage(
+                    role = com.meapet.mobile.chat.ChatRole.assistant,
+                    content = ApiResponse.chatCompletionContent(rawResponse).orEmpty(),
+                    turnId = turnId
+                )
+            )
+
             var executed = 0
             val roundNo = if (intercept) maxRounds else toolRoundsUsed + 1
             for (call in calls) {
@@ -101,6 +114,15 @@ class ChatToolLoop(
                     }
                 }
                 conversation += ApiRequest.toolMessage(call.id, withRoundCounter(result, roundNo))
+                onTranscript(
+                    com.meapet.mobile.chat.ChatMessage(
+                        role = com.meapet.mobile.chat.ChatRole.tool,
+                        content = result,
+                        turnId = turnId,
+                        toolCallId = call.id,
+                        toolName = call.name
+                    )
+                )
                 onToolCall(call.name, result)
             }
             if (intercept) {
