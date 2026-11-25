@@ -304,7 +304,10 @@ fun ChatScreenContent(
         )
     }
 
-    if (OnboardingTour.active && OnboardingTour.step != TourStep.STAGE_END) {
+    if (OnboardingTour.active &&
+        OnboardingTour.surface == com.meapet.mobile.ui.onboarding.TourSurface.CHAT &&
+        OnboardingTour.step != TourStep.STAGE_END
+    ) {
         OnboardingSpotlight(
             step = OnboardingTour.step,
             onNext = {

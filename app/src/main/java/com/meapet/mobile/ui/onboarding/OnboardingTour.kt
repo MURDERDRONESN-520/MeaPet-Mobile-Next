@@ -162,6 +162,9 @@ enum class TourStep {
     DONE,
 }
 
+/** 引导归属的页面上下文：Spotlight 只能由归属方挂载，避免双层遮罩与坐标错位。 */
+enum class TourSurface { CHAT, SETTINGS }
+
 /** 这一步怎么交互。 */
 enum class TourMode {
     /** 要用户亲手做（打字/点跳转）：触摸穿透，**不给**「下一步」。 */
@@ -181,6 +184,10 @@ enum class TourMode {
 object OnboardingTour {
 
     var active by mutableStateOf(false)
+        private set
+
+    /** 当前引导归属的页面上下文（Spotlight 挂载点据此判断，防双层遮罩/错位）。 */
+    var surface by mutableStateOf(TourSurface.CHAT)
         private set
 
     var step by mutableStateOf(TourStep.NONE)
@@ -292,6 +299,7 @@ object OnboardingTour {
 
     /** 第一次打开：从头播段1。 */
     fun start() {
+        surface = TourSurface.CHAT
         begin(TOUR_STAGE_PROVIDER_INTRO_DONE)
     }
 
@@ -300,6 +308,7 @@ object OnboardingTour {
      * 静默退回链首会把整段错位，而这一段本来就该从链首开始。
      */
     fun startAt(endStage: Int) {
+        surface = TourSurface.CHAT
         begin(endStage)
     }
 
@@ -309,6 +318,7 @@ object OnboardingTour {
      */
     fun startPageIntro(steps: List<TourStep>) {
         if (steps.isEmpty()) return
+        surface = TourSurface.SETTINGS
         targets.clear()
         ttsModelReady = false
         screenMasterOn = false

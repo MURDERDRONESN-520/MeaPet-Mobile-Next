@@ -481,6 +481,8 @@ internal fun SettingsScreen(
 
         // 按页逐控件介绍：Spotlight 挂在设置页（ChatScreen 的同名层此时不可见，不会重叠）
         if (com.meapet.mobile.ui.onboarding.OnboardingTour.active &&
+            com.meapet.mobile.ui.onboarding.OnboardingTour.surface ==
+                com.meapet.mobile.ui.onboarding.TourSurface.SETTINGS &&
             com.meapet.mobile.ui.onboarding.OnboardingTour.step != com.meapet.mobile.ui.onboarding.TourStep.STAGE_END
         ) {
             com.meapet.mobile.ui.onboarding.OnboardingSpotlight(
