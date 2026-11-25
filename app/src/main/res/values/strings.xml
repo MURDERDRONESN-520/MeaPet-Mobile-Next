@@ -1041,4 +1041,7 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="settings_memory_mode_off">关闭</string>
     <string name="settings_memory_mode_desc">自动=模型可检索与写入；只读=只参考已有条目、不写入；关闭=不注入也不写入（已存条目保留）</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt、记事本：%1$s</string>
+    <string name="diary_idle_range">%1$s 至 %2$s · 共 %3$d 天无记录</string>
+    <string name="diary_idle_expand">展开，逐日查看或补记</string>
+    <string name="diary_idle_collapse">收起这些空日</string>
 </resources>

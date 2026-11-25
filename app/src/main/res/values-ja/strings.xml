@@ -1040,4 +1040,7 @@ DeepSeek は専用キーを優先し、空ならメイン LLM のキーを再利
     <string name="settings_memory_mode_off">オフ</string>
     <string name="settings_memory_mode_desc">自動：検索と書き込み可。読み取り専用：既存ノートのみ参照。オフ：注入も書き込みもしない（保存済みは保持）</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt・ノート：%1$s</string>
+    <string name="diary_idle_range">%1$s 〜 %2$s · 記録なし %3$d 日</string>
+    <string name="diary_idle_expand">展開して日ごとに表示・追記</string>
+    <string name="diary_idle_collapse">这些空日を畳む</string>
 </resources>

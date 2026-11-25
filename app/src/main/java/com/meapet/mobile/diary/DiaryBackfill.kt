@@ -135,10 +135,20 @@ class DiaryBackfill(
         tone = DayTone.NEUTRAL,
     )
 
-    private companion object {
+    companion object {
         private const val TAG = "DiaryBackfill"
-        private const val IDLE_PROSE = "今日无事。"
-        private const val IDLE_SUMMARY = "今日无事"
-        private const val IDLE_EVENT = "无事"
+        /** 预制空日的字面三件套。UI 折叠判定复用它们——判据只此一份，不许两处各写。 */
+        const val IDLE_PROSE = "今日无事。"
+        const val IDLE_SUMMARY = "今日无事"
+        const val IDLE_EVENT = "无事"
+
+        /**
+         * 是否预制空日（无人改过的"今日无事"卡）。
+         * 人改过（editedAt>0）的即使内容仍是"今日无事"也算有内容——那是用户主动写的，不折叠。
+         */
+        fun isIdle(card: com.meapet.mobile.knowledge.KnowledgeCard): Boolean =
+            card.origin == com.meapet.mobile.knowledge.CardOrigin.DAILY_AUTO &&
+                card.editedAt == 0L &&
+                card.content == IDLE_PROSE
     }
 }

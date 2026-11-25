@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.R
+import com.meapet.mobile.diary.DiaryBackfill
 import com.meapet.mobile.knowledge.DayTone
 import com.meapet.mobile.knowledge.KnowledgeCard
 import com.meapet.mobile.ui.component.AppSnackbarHost
@@ -244,6 +245,68 @@ private fun DiaryListTopBar(
     )
 }
 
+/** 日记列表的一行：有内容的天，或连续的空日区间（共 N 天，展开后逐日列出）。 */
+internal sealed interface DiaryRow {
+    data class Day(val card: KnowledgeCard) : DiaryRow
+    data class IdleRange(
+        val key: String,
+        val days: List<KnowledgeCard>, // 按日期倒序，都是 isIdle
+        val start: String, // 较早那天
+        val end: String,   // 较晚那天
+    ) : DiaryRow
+}
+
+/**
+ * 把按日倒序的 days 折叠成行：连续空日合成一个 [DiaryRow.IdleRange]，其余原样成 [DiaryRow.Day]。
+ * 今天即使空也**不**折叠——"今天空"本身是信息（参照 daylight-calendar show_empty_today）。
+ */
+internal fun foldDiaryRows(days: List<KnowledgeCard>, today: String): List<DiaryRow> {
+    val out = mutableListOf<DiaryRow>()
+    var pending = mutableListOf<KnowledgeCard>()
+    fun flush() {
+        if (pending.isEmpty()) return
+        val range = DiaryRow.IdleRange(
+            key = "idle:${pending.first().date}:${pending.last().date}",
+            days = pending.toList(),
+            start = pending.last().date, // pending 倒序，last 是较早
+            end = pending.first().date,
+        )
+        out += range
+        pending = mutableListOf()
+    }
+    for (card in days) {
+        if (DiaryBackfill.isIdle(card) && card.date != today) {
+            pending += card
+        } else {
+            flush()
+            out += DiaryRow.Day(card)
+        }
+    }
+    flush()
+    return out
+}
+
+/** 单日行（有内容的天，或空日展开后的逐日项）——列表与展开态共用同一形状。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DiaryDayRow(card: KnowledgeCard, onOpen: (String) -> Unit) {
+    val excerpt = card.summary.ifBlank {
+        card.content.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
+    }
+    ListItem(
+        headlineContent = {
+            Text(text = localizedDate(card.date, FormatStyle.MEDIUM), style = MaterialTheme.typography.titleSmall)
+        },
+        supportingContent = if (excerpt.isNotBlank()) {
+            { Text(text = excerpt, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        } else null,
+        modifier = Modifier.clickable { onOpen(card.id) },
+        colors = ListItemDefaults.colors(headlineColor = MaterialTheme.colorScheme.onSurfaceVariant),
+    )
+    HorizontalDivider()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DiaryList(
     days: List<KnowledgeCard>,
@@ -265,37 +328,57 @@ private fun DiaryList(
         }
         return
     }
+    // 空日合并：连续"今日无事"压成一行带计数，今天即使空也单独显示（参照 daylight-calendar）。
+    // 展开态用 key 集合——一次可展开多个区间，展开中的区间不自动收起（用户在补录时不能被折叠走）。
+    val rows = foldDiaryRows(days, LocalDate.now().toString())
+    var expanded by remember { mutableStateOf(setOf<String>()) }
     LazyColumn(modifier = modifier) {
-        items(days, key = { it.id }) { card ->
-            // MD3 列表项（池项 #B4/#B6）：headline=日期、supporting=摘要，涟漪盖整行；
-            // 日期降 onSurfaceVariant（#B5/#18：primary 在 surface 上约 4.2:1，过不了 4.5 线）
-            val excerpt = card.summary.ifBlank {
-                card.content.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
+        items(rows, key = { row ->
+            when (row) {
+                is DiaryRow.Day -> row.card.id
+                is DiaryRow.IdleRange -> row.key
             }
-            ListItem(
-                headlineContent = {
-                    Text(
-                        text = localizedDate(card.date, FormatStyle.MEDIUM),
-                        style = MaterialTheme.typography.titleSmall,
+        }) { row ->
+            when (row) {
+                is DiaryRow.Day -> DiaryDayRow(row.card, onOpen)
+                is DiaryRow.IdleRange -> {
+                    val isOpen = row.key in expanded
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                // 标签按内容命名（NN/g information scent），不是裸箭头
+                                text = stringResource(
+                                    R.string.diary_idle_range,
+                                    localizedDate(row.start, FormatStyle.SHORT),
+                                    localizedDate(row.end, FormatStyle.SHORT),
+                                    row.days.size,
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                text = stringResource(
+                                    if (isOpen) R.string.diary_idle_collapse else R.string.diary_idle_expand
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        modifier = Modifier.clickable {
+                            expanded = if (isOpen) expanded - row.key else expanded + row.key
+                        },
+                        colors = ListItemDefaults.colors(
+                            headlineColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                     )
-                },
-                supportingContent = if (excerpt.isNotBlank()) {
-                    {
-                        Text(
-                            text = excerpt,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    HorizontalDivider()
+                    // 行内展开为逐日列表（保持 2 层：区间行 → 逐日；不再跳页）
+                    if (isOpen) {
+                        row.days.forEach { idle -> DiaryDayRow(idle, onOpen) }
                     }
-                } else {
-                    null
-                },
-                modifier = Modifier.clickable { onOpen(card.id) },
-                colors = ListItemDefaults.colors(
-                    headlineColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            )
-            HorizontalDivider()
+                }
+            }
         }
     }
 }

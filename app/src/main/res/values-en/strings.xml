@@ -1040,4 +1040,7 @@ Web tools are independent of memory settings; the chat endpoint only needs funct
     <string name="settings_memory_mode_off">Off</string>
     <string name="settings_memory_mode_desc">Auto: model may search and write; Read-only: reference existing notes only; Off: no injection or writes (saved notes kept)</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt, notebook: %1$s</string>
+    <string name="diary_idle_range">%1$s – %2$s · %3$d days with no entry</string>
+    <string name="diary_idle_expand">Expand to view or add entries day by day</string>
+    <string name="diary_idle_collapse">Collapse these empty days</string>
 </resources>
