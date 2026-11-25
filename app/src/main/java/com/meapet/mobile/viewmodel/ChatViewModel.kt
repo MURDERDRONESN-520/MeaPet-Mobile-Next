@@ -98,6 +98,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val undoWindow: Long by lazy { undoWindowMs(getApplication()) }
 
     init {
+        // 连发气泡（ec61c8b）：工具轮附带正文时由 ChatService 回调，立即上屏一条助手气泡。
+        // 代次保护——被新发送/重试/清除顶替的旧轮片段不写回（与 sendMessage 的回调同口径）。
+        chatService.onVisibleFragment = { fragment ->
+            val generationAtFragment = sendGeneration
+            if (fragment.turnId == _state.value.messages.lastOrNull { it.isUser }?.id &&
+                generationAtFragment == sendGeneration
+            ) {
+                _state.update { current ->
+                    if (current.messages.any { it.id == fragment.id }) current
+                    else current.copy(messages = current.messages + fragment)
+                }
+            }
+        }
         // 初始化时从 ConversationManager 加载已有消息
         val existingMessages = chatService.getDisplayHistory()
         if (existingMessages.isNotEmpty()) {

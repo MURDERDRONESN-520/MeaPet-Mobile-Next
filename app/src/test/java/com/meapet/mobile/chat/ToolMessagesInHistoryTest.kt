@@ -81,4 +81,38 @@ class ToolMessagesInHistoryTest {
         svc.retryMessage(userMsg)
         assertFalse("重试后不应残留旧轮 tool 消息", cm.getMessages().any { it.role == ChatRole.tool })
     }
+
+    @Test
+    fun `工具轮带正文时触发 onVisibleFragment 回调`() = runTest {
+        val toolResponse = response(
+            """{"choices":[{"message":{"role":"assistant","content":"正在查","tool_calls":[{"id":"c1","type":"function","function":{"name":"probe","arguments":"{}"}}]}}]}"""
+        )
+        val finalResponse = response("""{"choices":[{"message":{"role":"assistant","content":"结果"}}]}""")
+        var call = 0
+        val engine = FakeHttpClientEngine { if (call++ == 0) toolResponse else finalResponse }
+        val tool = object : Tool {
+            override val name = "probe"
+            override val schema = buildJsonObject { put("name", "probe") }
+            override suspend fun execute(argumentsJson: String) = "{}"
+        }
+        val loop = com.meapet.mobile.chat.tools.ChatToolLoop(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
+                    text = { res, _ -> "«R$res»" }, engine = engine
+                )
+            },
+            registry = ToolRegistry(listOf(tool))
+        )
+        val fragments = mutableListOf<String>()
+        val result = loop.run(
+            model = "gpt-4o-mini",
+            messages = listOf(com.meapet.mobile.client.model.ApiRequest.textMessage("user", "查")),
+            temperature = null, maxTokens = null,
+            onVisibleFragment = { fragments += it.content }
+        )
+
+        assertEquals("最终回复正确", "结果", result.finalContent)
+        assertEquals("工具轮正文被上抛一次", listOf("正在查"), fragments)
+    }
 }

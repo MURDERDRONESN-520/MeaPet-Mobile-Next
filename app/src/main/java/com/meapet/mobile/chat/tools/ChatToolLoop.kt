@@ -53,6 +53,8 @@ class ChatToolLoop(
         turnId: String = "",
         /** 工具轮的 assistant 片段与 tool 结果（供调用方整轮落库；失败/取消时不落）。 */
         onTranscript: (com.meapet.mobile.chat.ChatMessage) -> Unit = {},
+        /** 工具轮附带正文时即时上抛给 UI（连发气泡）；与 onTranscript 是同一条记录。 */
+        onVisibleFragment: (com.meapet.mobile.chat.ChatMessage) -> Unit = {},
         onToolCall: (name: String, result: String) -> Unit = { _, _ -> }
     ): ToolLoopResult {
         val conversation = messages.toMutableList()
@@ -91,13 +93,15 @@ class ChatToolLoop(
 
             // 整轮事务记录：这一轮的 assistant（可能带正文）入 transcript，供调用方落历史。
             // 注意这里只交出「记录」，是否落库由调用方在整轮成功后决定（失败/取消丢弃）。
-            onTranscript(
-                com.meapet.mobile.chat.ChatMessage(
-                    role = com.meapet.mobile.chat.ChatRole.assistant,
-                    content = ApiResponse.chatCompletionContent(rawResponse).orEmpty(),
-                    turnId = turnId
-                )
+            val fragment = ApiResponse.chatCompletionContent(rawResponse).orEmpty()
+            val assistantRecord = com.meapet.mobile.chat.ChatMessage(
+                role = com.meapet.mobile.chat.ChatRole.assistant,
+                content = fragment,
+                turnId = turnId
             )
+            onTranscript(assistantRecord)
+            // 连发气泡：工具轮附带正文时立即上屏（同一条记录，最终回复不会重复它）
+            if (fragment.isNotBlank()) onVisibleFragment(assistantRecord)
 
             var executed = 0
             val roundNo = if (intercept) maxRounds else toolRoundsUsed + 1

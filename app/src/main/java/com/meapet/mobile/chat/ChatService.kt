@@ -93,6 +93,13 @@ class ChatService(
     /** 被视为「不支持 tools」的 HTTP 状态：端点拒绝 tools 字段/函数。 */
     private val toolsUnsupportedStatus = setOf(400, 404, 422)
 
+    /**
+     * 工具轮中间正文的即时上屏回调（llz ec61c8b 连发气泡）。
+     * ViewModel 注册后，模型在工具轮附带的正文会立即显示成一条助手气泡，不等整轮结束。
+     */
+    @Volatile
+    var onVisibleFragment: ((ChatMessage) -> Unit)? = null
+
     /** 是否有在途 turn（停止按钮等据此判断）。 */
     val isTurnActive: Boolean get() = inFlightTurn.get() != null
 
@@ -322,6 +329,7 @@ class ChatService(
                             maxTokens = maxTokens,
                             turnId = turnId,
                             onTranscript = { transcript += it },
+                            onVisibleFragment = { fragment -> onVisibleFragment?.invoke(fragment) },
                             onToolCall = { name, _ -> Log.d(TAG, "Tool executed: $name") }
                         )
                         assistantContent = result.finalContent.takeIf { it.isNotBlank() }
