@@ -135,6 +135,7 @@ class KnowledgeVecMigrationTest {
                 KnowledgeDatabase.MIGRATION_1_2,
                 KnowledgeDatabase.MIGRATION_2_3,
                 KnowledgeDatabase.MIGRATION_3_4,
+                KnowledgeDatabase.MIGRATION_4_5,
             )
             .build()
         val dao = db.knowledgeDao()

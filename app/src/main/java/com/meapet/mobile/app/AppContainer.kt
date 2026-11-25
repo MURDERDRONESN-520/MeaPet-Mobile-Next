@@ -387,6 +387,13 @@ class AppContainer(
 
     val knowledgeStore: com.meapet.mobile.knowledge.KnowledgeStore get() = reembeddingKnowledgeStore
 
+    /** 空日区间（存储层轻量表，不落完整卡）。UI 显示与补录物化走这里。 */
+    suspend fun idleDayRanges(): List<Pair<String, String>> = roomKnowledgeStore.idleRanges()
+
+    /** 用户补录空日：从未事区间移除该日并建卡（区间拆段）。 */
+    suspend fun materializeIdleDay(card: com.meapet.mobile.knowledge.KnowledgeCard): Boolean =
+        roomKnowledgeStore.materializeIdleDay(card)
+
     /**
      * 写路重嵌挂点（D5）：真库外包一层 [ReembeddingKnowledgeStore]，写方法完成后异步重嵌
      * 受影响事件——调用侧语义与直连真库完全一致。模型未装载时重嵌是空操作直通。

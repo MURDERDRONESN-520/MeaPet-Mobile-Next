@@ -99,7 +99,23 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     /** 从库里拉一遍可检索的天记录并按日倒序。ISO 定长日期字典序即时间序。 */
     fun refresh() {
         viewModelScope.launch {
-            val days = knowledgeStore.retrievable().sortedByDescending { it.date }
+            // 真实卡 + 空日区间的虚拟卡（区间只存 start/end，不落完整卡——真省存储）。
+            // 虚拟卡 id 用 idle: 前缀，content 复用预制字面，UI 的 foldDiaryRows 照旧识别合并。
+            val real = knowledgeStore.retrievable()
+            val virtual: List<com.meapet.mobile.knowledge.KnowledgeCard> =
+                container.idleDayRanges().flatMap { (start, end) ->
+                    generateSequence(java.time.LocalDate.parse(start)) { it.plusDays(1) }
+                        .takeWhile { !it.isAfter(java.time.LocalDate.parse(end)) }
+                        .map { d ->
+                            com.meapet.mobile.knowledge.KnowledgeCard(
+                                id = "idle:$d",
+                                date = d.toString(),
+                                content = com.meapet.mobile.diary.DiaryBackfill.IDLE_PROSE,
+                                summary = com.meapet.mobile.diary.DiaryBackfill.IDLE_SUMMARY,
+                            )
+                        }.toList()
+                }
+            val days = (real + virtual).sortedByDescending { it.date }
             _state.update { it.copy(days = days) }
         }
     }
@@ -206,7 +222,12 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     private = draft.isPrivate,
                     updatedAt = now,
                 )
-            knowledgeStore.save(card)
+            if (original.id.startsWith("idle:")) {
+                // 虚拟空日首次补录：从未事区间移除该日（拆段）并真正建卡——这一步才落存储
+                container.materializeIdleDay(card.copy(id = java.util.UUID.randomUUID().toString()))
+            } else {
+                knowledgeStore.save(card)
+            }
             _state.update { it.copy(editing = null) }
             refresh()
         }

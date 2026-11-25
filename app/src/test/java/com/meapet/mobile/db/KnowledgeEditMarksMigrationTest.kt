@@ -116,7 +116,7 @@ class KnowledgeEditMarksMigrationTest {
             KnowledgeDatabase::class.java,
             KnowledgeDatabase.NAME,
         )
-            .addMigrations(KnowledgeDatabase.MIGRATION_3_4)
+            .addMigrations(KnowledgeDatabase.MIGRATION_3_4, KnowledgeDatabase.MIGRATION_4_5)
             .build()
         val dao = db.knowledgeDao()
 

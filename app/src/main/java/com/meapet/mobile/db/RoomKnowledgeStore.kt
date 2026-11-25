@@ -58,6 +58,8 @@ class RoomKnowledgeStore(
     companion object {
         private const val TAG = "RoomKnlStore"
         private const val META_MIGRATED = "migrated"
+        /** 空卡→区间的一次性迁移标记（独立于 JSON→DB 迁移：老库已有卡也要跑）。 */
+        private const val META_IDLE_MIGRATED = "idle_ranges_migrated"
     }
 
     private val mutex = Mutex()
@@ -78,6 +80,7 @@ class RoomKnowledgeStore(
                 KnowledgeDatabase.MIGRATION_1_2,
                 KnowledgeDatabase.MIGRATION_2_3,
                 KnowledgeDatabase.MIGRATION_3_4,
+                KnowledgeDatabase.MIGRATION_4_5,
             )
             .apply { factoryProvider()?.let { openHelperFactory(it) } }
             .build()
@@ -99,8 +102,23 @@ class RoomKnowledgeStore(
 
     // ── 读路 ──────────────────────────────────────────
 
+    /**
+     * 空日卡一旦有区间标记，就以区间为唯一真值：即使迁移删除失败残留了空卡，
+     * 也不能让它们再冒出来（否则区间展开的虚拟卡 + 残留空卡会翻倍）。
+     */
+    private suspend fun List<KnowledgeCard>.excludingIdleCoveredByRanges(): List<KnowledgeCard> {
+        val ranges = dao.allIdleRanges()
+        if (ranges.isEmpty()) return this
+        return filter { card ->
+            !(com.meapet.mobile.diary.DiaryBackfill.isIdle(card) &&
+                ranges.any { it.contains(card.date) })
+        }
+    }
+
     override suspend fun retrievable(): List<KnowledgeCard> = read("retrievable", emptyList()) {
-        dao.allRows().map { it.toCard() }.filter { it.status == CardStatus.ACTIVE }
+        dao.allRows().map { it.toCard() }
+            .filter { it.status == CardStatus.ACTIVE }
+            .excludingIdleCoveredByRanges()
     }
 
     override suspend fun all(): List<KnowledgeCard> = read("all", emptyList()) {
@@ -256,6 +274,8 @@ class RoomKnowledgeStore(
      */
     private suspend fun ensureMigrated() {
         if (migratedDone) return
+        // 空卡→区间迁移独立于 JSON→DB 迁移：老库已有卡也要跑一次（一次性标记）
+        compactIdleCardsIntoRanges()
         if (dao.migrationMarked() > 0 || dao.countAll() > 0) {
             migratedDone = true
             return
@@ -276,6 +296,76 @@ class RoomKnowledgeStore(
             }
         }
     }
+
+    /**
+     * 一次性把已有的「今日无事」完整卡折成区间标记并删卡（真省存储）。
+     * 连续日期合并成一段；人改过的（editedAt>0）不算空卡，保留。
+     * 标记独立置位——即使 JSON→DB 迁移早跑过，老库这次也会执行。
+     */
+    /** 进程内只扫一次（每次冷启动重扫——能清掉上次迁移没删净的残留空卡）。 */
+    private var idleCompactDoneThisProcess = false
+
+    private suspend fun compactIdleCardsIntoRanges() {
+        if (idleCompactDoneThisProcess) return
+        val idleDates = dao.allRows()
+            .filter { com.meapet.mobile.diary.DiaryBackfill.isIdle(it.toCard()) }
+            .map { it.date }
+        val ranges = IdleRangeRow.merge(idleDates)
+        if (ranges.isEmpty()) {
+            // 没有空卡：进程内置位即可（冷启动再扫一次，能捡回上次没删净的残留）
+            idleCompactDoneThisProcess = true
+            return
+        }
+        val database = openDatabase()
+        val localDao = database.knowledgeDao()
+        var deleted = 0
+        database.withTransaction {
+            localDao.upsertIdleRanges(ranges)
+            // 逐条删并记录实际删除数——之前 meta 写了但卡没删，这里必须确认返回值
+            idleDates.forEach { deleted += localDao.deleteCardsByDate(it) }
+            localDao.putMeta(KnowledgeMetaRow(META_IDLE_MIGRATED, Instant.now().toString()))
+        }
+        idleCompactDoneThisProcess = true
+        Log.i(TAG, "Compacted ${idleDates.size} idle cards into ${ranges.size} ranges; deleted=$deleted rows")
+    }
+
+    // ── 空日区间（生产侧；JSON 基座无此表，UI 降级到 isIdle 判定）──
+
+    /** 当前所有空日区间（闭区间，ISO 日期）。 */
+    suspend fun idleRanges(): List<Pair<String, String>> = read("idleRanges", emptyList()) {
+        dao.allIdleRanges().map { it.startDate to it.endDate }
+    }
+
+    /** 某日是否落在空日区间（先过这张轻量表，再决定是否读/建卡）。 */
+    suspend fun isIdleRange(isoDate: String): Boolean = read("isIdleRange", false) {
+        dao.idleRangesCovering(isoDate).isNotEmpty()
+    }
+
+    /**
+     * 用户补录某日：从区间表移除该日（必要时拆两段）并建真实卡。
+     * @return true 表示确有区间被拆/删（供 UI 判断是否需要刷新合并行）。
+     */
+    suspend fun materializeIdleDay(card: com.meapet.mobile.knowledge.KnowledgeCard): Boolean =
+        mutex.withLock {
+            var changed = false
+            try {
+                dao.idleRangesCovering(card.date).forEach { range ->
+                    dao.deleteIdleRange(range.startDate)
+                    changed = true
+                    // 拆段：挖掉补录那日，剩余段写回（纯函数 minusDay，与迁移共用判据）
+                    dao.upsertIdleRanges(IdleRangeRow.minusDay(range, card.date))
+                }
+                dao.upsertRows(listOf(com.meapet.mobile.db.KnowledgeCardRow.of(card)))
+                changed
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 已在锁内：不能调 save()（会再拿 mutex 死锁），直接 upsert 兜底
+                Log.e(TAG, "materializeIdleDay range surgery failed; card still saved", e)
+                dao.upsertRows(listOf(com.meapet.mobile.db.KnowledgeCardRow.of(card)))
+                changed
+            }
+        }
 
     /** 读路统一口径：库打不开按空处置、库原样留着——毁库不可逆，空答下次还能再来。互斥在这里（调用侧不再拿锁）。 */
     private suspend fun <T> read(label: String, fallback: T, block: suspend () -> T): T =

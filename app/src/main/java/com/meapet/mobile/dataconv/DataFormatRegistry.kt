@@ -27,5 +27,5 @@ object DataFormatRegistry {
 
     const val ROOM_CHAT = 1
     const val ROOM_MEMORY = 1
-    const val ROOM_KNOWLEDGE = 4
+    const val ROOM_KNOWLEDGE = 5
 }

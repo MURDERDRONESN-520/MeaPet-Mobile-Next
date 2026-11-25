@@ -95,6 +95,55 @@ data class KnowledgeCardRow(
     }
 }
 
+/**
+ * 空日区间：一段连续「今日无事」的日期（闭区间，ISO yyyy-MM-dd）。
+ * 空日不再落完整 KnowledgeCard——只在这里记一段，省掉正文/事件/向量一整行。
+ * 检索/显示先过这张表；用户补录某日时从区间移除（可能拆成两段）并建真实卡。
+ */
+@Entity(tableName = "knowledge_idle_ranges")
+data class IdleRangeRow(
+    @PrimaryKey val startDate: String,
+    val endDate: String,
+) {
+    fun contains(isoDate: String): Boolean = isoDate in startDate..endDate
+
+    companion object {
+        /**
+         * 从区间中挖掉某日后的剩余段（闭区间）。日不在区间内返回原段；
+         * 挖中间返回两段；挖端点返回一段；挖唯一一天返回空。
+         */
+        fun minusDay(range: IdleRangeRow, isoDate: String): List<IdleRangeRow> {
+            if (!range.contains(isoDate)) return listOf(range)
+            val start = java.time.LocalDate.parse(range.startDate)
+            val day = java.time.LocalDate.parse(isoDate)
+            val end = java.time.LocalDate.parse(range.endDate)
+            val out = mutableListOf<IdleRangeRow>()
+            if (start < day) out += IdleRangeRow(range.startDate, day.minusDays(1).toString())
+            if (day < end) out += IdleRangeRow(day.plusDays(1).toString(), range.endDate)
+            return out
+        }
+
+        /** 把一组日期合并成连续闭区间（已排序去重）。 */
+        fun merge(dates: List<String>): List<IdleRangeRow> {
+            if (dates.isEmpty()) return emptyList()
+            val sorted = dates.distinct().sorted()
+            val out = mutableListOf<IdleRangeRow>()
+            var start = sorted[0]
+            var prev = sorted[0]
+            for (d in sorted.drop(1)) {
+                if (d == java.time.LocalDate.parse(prev).plusDays(1).toString()) {
+                    prev = d
+                } else {
+                    out += IdleRangeRow(start, prev)
+                    start = d; prev = d
+                }
+            }
+            out += IdleRangeRow(start, prev)
+            return out
+        }
+    }
+}
+
 /** 迁移标记（key-value，当前只有一条 `migrated`）。 */
 @Entity(tableName = "knowledge_meta")
 data class KnowledgeMetaRow(
@@ -148,6 +197,31 @@ interface KnowledgeDao {
     )
     suspend fun activeRowsInRange(from: String, to: String): List<KnowledgeCardRow>
 
+    // ── 空日区间 ──
+    @Query("SELECT * FROM knowledge_idle_ranges ORDER BY startDate")
+    suspend fun allIdleRanges(): List<IdleRangeRow>
+
+    @Query("SELECT * FROM knowledge_idle_ranges WHERE startDate <= :date AND endDate >= :date")
+    suspend fun idleRangesCovering(date: String): List<IdleRangeRow>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertIdleRanges(rows: List<IdleRangeRow>)
+
+    @Query("DELETE FROM knowledge_idle_ranges WHERE startDate = :startDate")
+    suspend fun deleteIdleRange(startDate: String)
+
+    @Query("DELETE FROM knowledge_idle_ranges")
+    suspend fun deleteAllIdleRanges()
+
+    @Query("SELECT COUNT(*) FROM knowledge_idle_ranges")
+    suspend fun countIdleRanges(): Int
+
+    @Query("SELECT value FROM knowledge_meta WHERE `key` = :key")
+    suspend fun metaValue(key: String): String?
+
+    @Query("DELETE FROM knowledge_cards WHERE date = :date")
+    suspend fun deleteCardsByDate(date: String): Int
+
     @Query("SELECT COUNT(*) FROM knowledge_cards")
     suspend fun countAll(): Int
 
@@ -189,7 +263,7 @@ interface KnowledgeDao {
 }
 
 @Database(
-    entities = [KnowledgeCardRow::class, KnowledgeMetaRow::class, KnowledgeVecRow::class],
+    entities = [KnowledgeCardRow::class, KnowledgeMetaRow::class, KnowledgeVecRow::class, IdleRangeRow::class],
     version = DataFormatRegistry.ROOM_KNOWLEDGE,
     exportSchema = false,
 )
@@ -240,6 +314,16 @@ abstract class KnowledgeDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `knowledge_cards` ADD COLUMN `editedAt` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `knowledge_cards` ADD COLUMN `originalContent` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** 4→5：新增空日区间表（纯加表，不动旧表旧行）。空卡→区间的搬移在代码层首访迁移做。 */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `knowledge_idle_ranges` " +
+                        "(`startDate` TEXT NOT NULL, `endDate` TEXT NOT NULL, PRIMARY KEY(`startDate`))",
+                )
             }
         }
     }
