@@ -1034,4 +1034,5 @@ Web tools are independent of memory settings; the chat endpoint only needs funct
     <string name="settings_web_search_hide">Hide</string>
     <string name="settings_web_search_footnote">Web search is independent of memory; queries and URLs may incur charges.</string>
     <string name="chat_compacting_busy">Mea is still organizing earlier messages...</string>
+    <string name="settings_context_redetect">Re-detect</string>
 </resources>

@@ -601,6 +601,12 @@ class SettingsManager(
     fun getMaxTokens(): Int = currentPrefs()[KEY_MAX_TOKENS] ?: SettingsKeys.Defaults.MAX_TOKENS
     fun getContextWindowTokens(): Int =
         currentPrefs()[KEY_CONTEXT_WINDOW_TOKENS] ?: SettingsKeys.Defaults.CONTEXT_WINDOW_TOKENS
+
+    /**
+     * 用户是否手填过上下文窗口（键缺席 = 未手填，容量探测应生效）。
+     * 与 [getContextWindowTokens] 的默认值口径区分：后者总有值，本方法表达"是否被覆盖"。
+     */
+    fun getContextWindowTokensOrNull(): Int? = currentPrefs()[KEY_CONTEXT_WINDOW_TOKENS]
     /**
      * 生效 System Prompt（i18n L4-B，#174）：键**缺席 = 出厂人设跟随语言**——没有存过
      * 自定义值时，按 [lang] 取 PersonaTexts 的变体（zh 变体即既有出厂值，存量装机不变）；

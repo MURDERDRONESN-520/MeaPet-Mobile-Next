@@ -296,6 +296,13 @@ internal fun ModelParamsSection(
             .fillMaxWidth()
             .saveOnFocusChange { viewModel.saveContextWindowTokens(local.contextWindow) },
     )
+    // 重新检测：后台从端点 /models 探测上下文窗口并刷新缓存（手填值优先，不覆盖）
+    TextButton(
+        onClick = { viewModel.redetectContextWindow() },
+        modifier = Modifier.saveOnFocusChange { }
+    ) {
+        Text(stringResource(R.string.settings_context_redetect))
+    }
 }
 
 // ═══════════════════════════════════════════════════

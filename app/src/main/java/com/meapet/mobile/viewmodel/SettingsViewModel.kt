@@ -678,6 +678,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /**
+     * 重新探测上下文容量（设置页「重新检测」按钮，llz 9b08e9d）。
+     * 手填值优先：若用户已手填，探测结果不覆盖它，仅刷新缓存备用。
+     */
+    fun redetectContextWindow() {
+        container.contextCapacity.refresh()
+    }
+
     fun updateMaxTokens(tokens: Int) {
         viewModelScope.launch { settingsManager.setMaxTokens(tokens) }
     }

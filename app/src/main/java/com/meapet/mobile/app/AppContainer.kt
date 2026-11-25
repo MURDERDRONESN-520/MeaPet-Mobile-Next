@@ -535,6 +535,15 @@ class AppContainer(
         CoroutineScope(Dispatchers.Default + SupervisorJob())
     }
 
+    /** 上下文容量提供者（手动值 > 探测缓存 > 兜底），llz 9b08e9d。 */
+    val contextCapacity: com.meapet.mobile.client.ContextCapacityProvider by lazy {
+        com.meapet.mobile.client.ContextCapacityProvider(
+            settingsManager = settingsManager,
+            clientFactory = { apiClient },
+            scope = applicationScope
+        )
+    }
+
     /** 版本更新检测（独立 HTTP 引擎，不与用户 API Key 绑定）。 */
     val updateChecker: UpdateChecker by lazy {
         UpdateChecker(
@@ -716,7 +725,11 @@ class AppContainer(
             com.meapet.mobile.live2d.PetFormApplier.apply(context, settingsManager.getPetForm())
             com.meapet.mobile.live2d.PetFormsRevision.bump()
         },
-        onSettingsChanged = { reloadClient() }
+        onSettingsChanged = {
+            reloadClient()
+            // 设置（端点/模型/Key）变更后容量缓存失效并后台重探（llz 9b08e9d）
+            contextCapacity.refresh()
+        }
     )
 
     /** 生命周期管理器。 */
@@ -899,6 +912,8 @@ class AppContainer(
             // 且容量探测的 401 会被负缓存。丢弃可能用空 Key 建好的客户端，保证首次请求正确。
             settingsManager.awaitLoaded()
             reloadClient()
+            // 首次启动后台探测上下文容量（失败降级兜底；手填值优先，不覆盖）
+            contextCapacity.refreshIfNeeded()
             listOf(
                 launch { memoryStore.loadFromDisk() },
                 launch { knowledgeStore.loadFromDisk() },
