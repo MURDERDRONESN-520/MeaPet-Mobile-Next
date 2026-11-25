@@ -54,7 +54,13 @@ data class ChatUiState(
     val hasMoreHistory: Boolean = false,
     val pendingUndo: ChatUndo? = null,
     /** 启动首屏历史是否已加载完成（完成前不自动滚动，避免滚到中途又插页；llz c1f8536）。 */
-    val initialLoadDone: Boolean = false
+    val initialLoadDone: Boolean = false,
+    /**
+     * 会话代际：清空/撤销恢复时自增，UI 据此重建消息列表与 LazyListState。
+     * 把「数百条消息的滚动状态」原地切成 0 条会让 LazyLayout 回收 item 时内部 NPE
+     * （llz b392560）；换一代整块重建更安全，清空/撤销是低频操作，成本可忽略。
+     */
+    val conversationEpoch: Long = 0
 )
 
 /** UI 层展示的更新提示。 */

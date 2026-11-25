@@ -367,7 +367,9 @@ private fun ChatPage(
     val petSettings by settingsViewModel.state.collectAsState()
     val petAdjusting = petSettings.petAdjusting
     val petAdjustArmed = petSettings.petAdjustArmed
-    val listState = rememberLazyListState()
+    // 会话代际变化（清空/撤销恢复）时重建滚动状态：LazyListState 里存着旧列表的
+    // 可见下标，原地从数百条切到 0 条会让 LazyLayout 回收 item 时触发内部 NPE（llz b392560）
+    val listState = remember(state.conversationEpoch) { LazyListState() }
 
     // 多选（批量撤回）态。放这一层是因为进入它要同时隐藏底部输入栏——
     // 状态压在 MessageList 里管不到隔壁那一层
@@ -475,7 +477,7 @@ private fun ChatPage(
     // 启动首屏：等历史加载完成后用「无动画」定位到底——否则会先滚到启动时那批消息的
     // 底部，随后首屏更早的消息插到头部，LazyColumn 按 key 锚定原位置 → 停在半途且看到
     // 一段滚下来的动画（llz c1f8536 同类修复）。之后新消息/错误卡片才带动画滚动。
-    var pendingInitialScroll by remember { mutableStateOf(true) }
+    var pendingInitialScroll by remember(state.conversationEpoch) { mutableStateOf(true) }
     // 纯净档下列表未挂载，不去 scroll 一个脱管的 LazyListState。
     LaunchedEffect(effectiveTier, state.initialLoadDone, state.messages.lastOrNull()?.id, state.error) {
         if (effectiveTier == DisplayTier.TIER1) return@LaunchedEffect
@@ -1015,7 +1017,8 @@ private fun MessageList(
             verticalArrangement = Arrangement.Bottom
         ) {
             if (state.messages.isEmpty()) {
-                item {
+                // 显式 key：与消息 key 空间区分，避免固定 item 在 LazyLayout 回收时撞 key
+                item(key = "empty-state") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1057,7 +1060,7 @@ private fun MessageList(
             }
 
             if (state.isLoading) {
-                item {
+                item(key = "thinking") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

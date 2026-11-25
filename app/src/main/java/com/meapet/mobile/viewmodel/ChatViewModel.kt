@@ -772,7 +772,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 isLoading = false,
                 error = null,
                 inputText = "",
-                memoryContextInfo = text(R.string.chat_cleared)
+                memoryContextInfo = text(R.string.chat_cleared),
+                // 让 UI 丢掉旧列表的滚动/子组合状态（见 ChatUiState.conversationEpoch）
+                conversationEpoch = it.conversationEpoch + 1
             )
         }
         if (snapshot.isNotEmpty()) {
@@ -1063,7 +1065,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         when (undo) {
             is ChatUndo.ClearConversation -> {
                 chatService.restoreHistory(undo.snapshot)
-                _state.update { it.copy(messages = undo.snapshot, pendingUndo = null) }
+                _state.update {
+                    it.copy(
+                        messages = undo.snapshot,
+                        pendingUndo = null,
+                        // 整份历史刚被恢复：重建列表状态，避免沿用清空后的空列表状态
+                        conversationEpoch = it.conversationEpoch + 1
+                    )
+                }
             }
             is ChatUndo.ClearMemory -> {
                 viewModelScope.launch {
