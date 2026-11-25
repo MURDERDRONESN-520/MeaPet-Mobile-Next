@@ -217,8 +217,11 @@ class ChatViewModelTest {
 
     @Test
     fun `清空会话调用服务并清空消息`() = runTest(dispatcher.scheduler) {
-        whenever(chatService.getHistory())
-            .thenReturn(listOf(ChatMessage(role = ChatRole.user, content = "旧消息")))
+        whenever(chatService.snapshotForClear()).thenReturn(
+            com.meapet.mobile.chat.ChatService.ClearSnapshot(
+                listOf(ChatMessage(role = ChatRole.user, content = "旧消息")), null
+            )
+        )
         val vm = ChatViewModel(application)
         vm.advance()
 
@@ -605,7 +608,8 @@ class ChatViewModelTest {
             ChatMessage(role = ChatRole.user, content = "你好", timestamp = 1_000L),
             ChatMessage(role = ChatRole.assistant, content = "喵~", timestamp = 2_000L)
         )
-        whenever(chatService.getHistory()).thenReturn(history)
+        val snapshot = com.meapet.mobile.chat.ChatService.ClearSnapshot(history, null)
+        whenever(chatService.snapshotForClear()).thenReturn(snapshot)
         val vm = ChatViewModel(application)
         vm.advance()
 
@@ -621,15 +625,19 @@ class ChatViewModelTest {
         vm.undoPending()
         vm.advance()
 
-        verify(chatService).restoreHistory(history)
+        verify(chatService).restoreHistory(snapshot)
         assertEquals(history, vm.state.value.messages)
         assertNull(vm.state.value.pendingUndo)
     }
 
     @Test
     fun `撤销窗口到期后丢弃快照不再还原`() = runTest(dispatcher.scheduler) {
-        whenever(chatService.getHistory())
-            .thenReturn(listOf(ChatMessage(role = ChatRole.user, content = "你好", timestamp = 1_000L)))
+        whenever(chatService.snapshotForClear()).thenReturn(
+            com.meapet.mobile.chat.ChatService.ClearSnapshot(
+                listOf(ChatMessage(role = ChatRole.user, content = "你好", timestamp = 1_000L)),
+                null
+            )
+        )
         val vm = ChatViewModel(application)
         vm.advance()
 
@@ -674,8 +682,11 @@ class ChatViewModelTest {
 
     @Test
     fun `发送新消息会作废清除对话的撤销窗口`() = runTest(dispatcher.scheduler) {
-        whenever(chatService.getHistory())
-            .thenReturn(listOf(ChatMessage(role = ChatRole.user, content = "旧消息", timestamp = 1_000L)))
+        whenever(chatService.snapshotForClear()).thenReturn(
+            com.meapet.mobile.chat.ChatService.ClearSnapshot(
+                listOf(ChatMessage(role = ChatRole.user, content = "旧消息", timestamp = 1_000L)), null
+            )
+        )
         wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
             .thenReturn(Result.failure(RuntimeException("network")))
         val vm = ChatViewModel(application)

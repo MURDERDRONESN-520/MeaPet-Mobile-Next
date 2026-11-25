@@ -276,4 +276,29 @@ class ContextCompactTest {
         assertEquals("本文", ChatService.stripSummaryPrefix("【前情あらすじ】\n本文"))
         assertEquals("普通文本原样", ChatService.stripSummaryPrefix("普通文本原样"))
     }
+
+    @Test
+    fun `清空再撤销时压缩游标随快照一并还原`() = runTest {
+        // compactSummaryId 不在 getHistory() 里；清空后撤销若只还原消息，游标会丢。
+        val engine = engineIn("recap text")
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        cm.addMessages(history(12))
+        serviceIn(cm, engine, com.meapet.mobile.i18n.AiLanguage.ZH).compactContext().getOrThrow()
+        val summary = cm.getMessages().single { it.summary }
+        val full = cm.getMessages()
+        val boundary = cm.compactBoundaryId
+        assertEquals(summary.id, boundary)
+
+        // 清空快照（消息 + 游标），clear() 会摘掉游标
+        cm.clear()
+        assertEquals(null, cm.compactBoundaryId)
+
+        // 撤销：带游标还原；游标指向的消息必须在快照里
+        cm.replaceAll(full, restoreCompactSummaryId = boundary)
+        assertEquals(boundary, cm.compactBoundaryId)
+
+        // 导入语义不变：不带游标时仍清空边界
+        cm.replaceAll(full)
+        assertEquals(null, cm.compactBoundaryId)
+    }
 }

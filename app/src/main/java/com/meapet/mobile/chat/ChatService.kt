@@ -640,12 +640,42 @@ class ChatService(
     }
 
     /**
-     * 用快照恢复历史（撤销「清除对话」用）。
+     * 清空对话的撤销快照：消息 + 压缩摘要游标。
      *
-     * @param snapshot 清空前的 [getHistory] 结果
+     * 两者必须一起取、一起还：只还原历史而不还原游标，那段被压缩过的内容对模型就
+     * 永久不可见（摘要游标丢失，边界回到窗口起点）。
      */
-    fun restoreHistory(snapshot: List<ChatMessage>) {
-        conversationManager.replaceAll(snapshot)
-        Log.i(TAG, "Chat history restored from undo snapshot (${snapshot.size} messages)")
+    data class ClearSnapshot(
+        val messages: List<ChatMessage>,
+        val compactSummaryId: String?
+    )
+
+    /** 取清空快照，必须在 [clearHistory] 之前调用。 */
+    fun snapshotForClear(): ClearSnapshot = ClearSnapshot(
+        messages = getHistory(),
+        compactSummaryId = conversationManager.compactBoundaryId
+    )
+
+    /**
+     * 用快照恢复历史与压缩游标（撤销「清除对话」用）。
+     *
+     * @param snapshot 清空前的 [snapshotForClear] 结果
+     */
+    fun restoreHistory(snapshot: ClearSnapshot) {
+        conversationManager.replaceAll(
+            snapshot.messages,
+            restoreCompactSummaryId = snapshot.compactSummaryId
+        )
+        Log.i(
+            TAG,
+            "Chat restored from undo snapshot (${snapshot.messages.size} messages, " +
+                "compact=${snapshot.compactSummaryId?.take(8) ?: "none"})"
+        )
+    }
+
+    /** 兼容语义：导入等路径按原样只恢复消息、不还原游标。 */
+    fun restoreHistoryOnly(messages: List<ChatMessage>) {
+        conversationManager.replaceAll(messages)
+        Log.i(TAG, "Chat history restored from undo snapshot (${messages.size} messages)")
     }
 }

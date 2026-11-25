@@ -89,9 +89,10 @@ sealed interface ChatUndo : UndoableAction {
     data class ClearConversation(
         override val id: Long,
         override val deadlineMs: Long,
-        val snapshot: List<ChatMessage>
+        /** 消息 + 压缩游标一起快照，撤销时完整还原（见 ChatService.ClearSnapshot）。 */
+        val snapshot: com.meapet.mobile.chat.ChatService.ClearSnapshot
     ) : ChatUndo {
-        override val message: String get() = "已清除 ${snapshot.size} 条对话"
+        override val message: String get() = "已清除 ${snapshot.messages.size} 条对话"
     }
 
     /**

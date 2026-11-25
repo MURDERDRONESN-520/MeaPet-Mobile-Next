@@ -230,14 +230,21 @@ class ConversationManager(
      * restore 的前插去重会把旧消息留在窗口里，那不是导入。
      * 空列表是合法输入（清空会话）。替换后游标按当前预算重指，与日常追加同一口径。
      */
-    fun replaceAll(newMessages: List<ChatMessage>) {
+    fun replaceAll(
+        newMessages: List<ChatMessage>,
+        /** 清空撤销时还原的压缩摘要游标；null = 导入等场景按原语义清空边界。 */
+        restoreCompactSummaryId: String? = null
+    ) {
         synchronized(lock) {
             messages.clear()
             messages.addAll(newMessages)
             contextStart = 0
             // 导入以包内内容为准，本机原来的边界对新列表没有任何意义：
-            // 那个 id 可能压根不在包里，留着它就是把游标钉死在一个不存在的记录上
-            compactSummaryId = null
+            // 那个 id 可能压根不在包里，留着它就是把游标钉死在一个不存在的记录上。
+            // 清空撤销例外：快照里的游标就是这次清掉的那条摘要，必须一并还原。
+            compactSummaryId = restoreCompactSummaryId?.takeIf { id ->
+                newMessages.any { it.id == id }
+            }
             displayAfterId = null
             advanceContextCursor()
             persistLocked()

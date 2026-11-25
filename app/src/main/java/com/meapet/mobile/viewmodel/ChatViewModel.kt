@@ -763,7 +763,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         sendJob?.cancel()
         sendJob = null
         // 快照必须在清空之前取：撤销窗口内这是唯一的回滚依据
-        val snapshot = chatService.getHistory()
+        val snapshot = chatService.snapshotForClear()
         chatService.clearHistory()
         _state.update {
             // 只清对话相关字段，保留 updateNotice / memoryDialog 等无关状态
@@ -777,7 +777,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 conversationEpoch = it.conversationEpoch + 1
             )
         }
-        if (snapshot.isNotEmpty()) {
+        if (snapshot.messages.isNotEmpty()) {
             beginUndo(
                 ChatUndo.ClearConversation(
                     id = nextUndoId(),
@@ -1067,7 +1067,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 chatService.restoreHistory(undo.snapshot)
                 _state.update {
                     it.copy(
-                        messages = undo.snapshot,
+                        messages = undo.snapshot.messages,
                         pendingUndo = null,
                         // 整份历史刚被恢复：重建列表状态，避免沿用清空后的空列表状态
                         conversationEpoch = it.conversationEpoch + 1
