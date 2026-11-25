@@ -1,49 +1,43 @@
 package com.meapet.mobile.ui.onboarding
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import com.meapet.mobile.R
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.meapet.mobile.ui.screen.settings.SettingsPage
 
 /**
- * 按页介绍（app-onboarding-debt 人裁 2026-11-24：其余能力进入对应页才触发、且**仅介绍**）。
+ * 按页介绍（app-onboarding-debt）：进页时若该页未完成引导，起手 [OnboardingTour.startPageIntro]
+ * 逐控件介绍（教设置内容保留），**引导真正结束（走完/跳过）后**才写"已完成"标记——
+ * 不在起手时写，避免用户没看完就切走导致标记失真。
  *
- * 红线：无任何强制、按页仅一次、点任意处关闭、不承载"开启/同意"、不劝开、不代点。
- * 介绍与页面就近绑定——新功能只需在对应页加一句，不再维护全局段链（那是过时放大器）。
- */
-/**
- * 按页介绍触发（app-onboarding-debt 人裁 2026-11-25 人测修正）：进页时若未介绍过，
- * 起手 [OnboardingTour.startPageIntro] 逐控件聚光介绍——**教设置的实质内容保留**
- * （讲清这栏是什么/该填什么），只是形式上不跨启动、不连播、不手把手续播。
- * 按页各一次、按任意处可关的红线由 OnboardingSpotlight 继续守。
+ * 红线路：无强制、按页一次、点任意处可关、不承载开启同意。标记存 DataStore，
+ * 开发者选项重置会清掉——这两条都要可验证。
  */
 @Composable
 internal fun PageIntro(
     page: SettingsPage,
     shown: Boolean,
-    onStarted: () -> Unit,
+    onComplete: () -> Unit,
 ) {
+    // 本页是否由我这里起手（避免误把默认 API 引导的结束也当成"本页已完成"）
+    var startedHere by remember(page) { mutableStateOf(false) }
+
     LaunchedEffect(page, shown) {
         if (shown) return@LaunchedEffect
         val steps = introStepsFor(page) ?: return@LaunchedEffect
         OnboardingTour.startPageIntro(steps)
-        onStarted()
+        startedHere = true
+    }
+
+    // 引导结束（active 由 true 变 false）时才写标记——走完或跳过都算完成
+    LaunchedEffect(startedHere, OnboardingTour.active) {
+        if (startedHere && !OnboardingTour.active) {
+            onComplete()
+            startedHere = false
+        }
     }
 }
 
@@ -63,16 +57,5 @@ private fun introStepsFor(page: SettingsPage): List<TourStep>? = when (page) {
     SettingsPage.APPEARANCE -> listOf(TourStep.APPEARANCE_MAIN, TourStep.APPEARANCE_PETFORM)
     SettingsPage.DATA -> listOf(TourStep.DATA_SECURITY, TourStep.DATA_BACKUP)
     SettingsPage.DLC -> listOf(TourStep.MENU_OTHERS) // DLC 页无专属控件，复用菜单项介绍
-    else -> null
-}
-
-/** 每页一句"这页有什么"——只介绍，不含操作指引、不含"要不要打开 X"。 */
-private fun introBodyFor(page: SettingsPage): Int? = when (page) {
-    SettingsPage.VOICE -> R.string.page_intro_voice
-    SettingsPage.SCREEN_RECOGNITION -> R.string.page_intro_screen
-    SettingsPage.CHAT -> R.string.page_intro_chat
-    SettingsPage.APPEARANCE -> R.string.page_intro_appearance
-    SettingsPage.DATA -> R.string.page_intro_data
-    SettingsPage.DLC -> R.string.page_intro_dlc
     else -> null
 }

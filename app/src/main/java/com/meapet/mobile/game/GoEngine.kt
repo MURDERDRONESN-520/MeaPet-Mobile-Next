@@ -21,7 +21,7 @@ import kotlinx.serialization.json.Json
  *
  * @param size 边长，默认 9；非正方形/超界棋盘不由本引擎提供。
  */
-class GoEngine(val size: Int = 9) {
+class GoEngine(val size: Int = 9, var style: GomokuStyle = GomokuStyle.DEFENSIVE) {
 
     companion object {
         const val EMPTY = 0
@@ -479,6 +479,20 @@ class GoEngine(val size: Int = 9) {
             }
         }
         if (best >= 0) return best
+
+        // #7 棋风：激进型跳过"救援保己"档，直接贴敌扩张；稳健型保留（贴合 Mea 冷静性格）
+        if (style == GomokuStyle.AGGRESSIVE) {
+            if (current.lastMoveRow in 0 until size && current.lastMoveCol in 0 until size) {
+                val enemyIdx = current.lastMoveRow * size + current.lastMoveCol
+                var ap = -1
+                var al = 1
+                for (idx in vicinity[enemyIdx]) {
+                    val pair = candidates.firstOrNull { it.first == idx } ?: continue
+                    if (pair.second.ownLibertyCount > al) { al = pair.second.ownLibertyCount; ap = idx }
+                }
+                if (ap >= 0) return ap
+            }
+        }
 
         val rescueLiberties = HashMap<Int, Int>()
         for (group in groupsOf(board, WHITE)) {

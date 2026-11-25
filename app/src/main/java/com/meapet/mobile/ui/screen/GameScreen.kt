@@ -93,14 +93,12 @@ fun GameScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(host.type.labelRes), style = MaterialTheme.typography.titleMedium)
-                if (host.type == GameType.GOMOKU) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(R.string.game_style_label, styleLabel(host.gomoku().style)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.game_style_label, styleLabel(host.gomokuStyle())),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.width(8.dp))
                 // #5 难度档位：三档循环切换，只改思考延时
                 TextButton(onClick = { onPaceChange((aiPace + 1) % 3) }) {

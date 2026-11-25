@@ -724,6 +724,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /** 各页引导完成标记流（供 UI collect，避免局部状态竞态）。 */
+    val pageIntroShownFlow get() = settingsManager.pageIntroShownFlow
+
     /** 按页介绍（app-onboarding-debt）：该页是否已介绍过。 */
     fun isPageIntroShown(page: String): Boolean = settingsManager.isPageIntroShown(page)
 

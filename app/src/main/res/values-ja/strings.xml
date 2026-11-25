@@ -1093,6 +1093,6 @@ DeepSeek は専用キーを優先し、空ならメイン LLM のキーを再利
     <string name="game_style_aggressive">攻撃的</string>
     <string name="game_style_defensive">堅実</string>
     <string name="game_style_balanced">バランス</string>
-    <string name="settings_gomoku_style_title">五目並べの棋風</string>
-    <string name="settings_gomoku_style_desc">上のプロンプトと同じく、Mea の性格の一つです。堅実に攻めるか攻撃的に動くかを決めます。ルールは変わりません。</string>
+    <string name="settings_gomoku_style_title">桌宠の棋風</string>
+    <string name="settings_gomoku_style_desc">プロンプトと同じく Mea の性格の一つ。堅実か攻撃的かを決めます。5 種類すべてに適用し、ルールは変わりません。</string>
 </resources>

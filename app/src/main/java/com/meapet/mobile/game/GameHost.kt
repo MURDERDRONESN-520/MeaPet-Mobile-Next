@@ -30,6 +30,9 @@ class GameHost(
 
     init { restart() }
 
+    /** 当前棋风（5 款棋统一风格，供 UI 显示）。 */
+    fun gomokuStyle(): GomokuStyle = gomokuStyle
+
     fun gomoku(): GomokuEngine = gomoku!!
     fun go(): GoEngine = go!!
     fun ludo(): LudoEngine = ludo!!
@@ -219,10 +222,10 @@ class GameHost(
         resigned = null
         when (type) {
             GameType.GOMOKU -> gomoku = GomokuEngine(gomokuStyle)
-            GameType.GO -> go = GoEngine()
-            GameType.LUDO -> ludo = LudoEngine()
-            GameType.XIANGQI -> xiangqi = XiangqiEngine.STARTING
-            GameType.CHESS -> chess = ChessEngine.STARTING
+            GameType.GO -> go = GoEngine(style = gomokuStyle)
+            GameType.LUDO -> ludo = LudoEngine(style = gomokuStyle)
+            GameType.XIANGQI -> xiangqi = XiangqiEngine.starting(gomokuStyle)
+            GameType.CHESS -> chess = ChessEngine.starting(gomokuStyle)
         }
     }
 

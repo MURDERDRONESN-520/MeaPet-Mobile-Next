@@ -29,6 +29,8 @@ import java.util.Random
 class LudoEngine(
     random: Random = Random(),
     private val snapshotSeed: Long? = null,
+    /** 棋风（#7）：激进型同级决胜偏推进幅度，稳健型偏离终点最近。 */
+    var style: GomokuStyle = GomokuStyle.DEFENSIVE,
 ) {
 
     companion object {
@@ -62,7 +64,7 @@ class LudoEngine(
             val player = s.currentPlayer.singleOrNull()
             require(player == PLAYER || player == AI) { "快照轮次非法" }
             val rng = s.seed?.let { Random(it) } ?: Random()
-            val e = LudoEngine(rng, s.seed)
+            val e = LudoEngine(random = rng, snapshotSeed = s.seed)
             e.rollsConsumed = s.rollsConsumed
             if (s.seed != null) {
                 repeat(s.rollsConsumed) { rng.nextInt(DICE_SIDES) }
@@ -241,7 +243,8 @@ class LudoEngine(
                 p < 0 -> 2
                 else -> 3
             }
-            val key = -p
+            // #7 棋风：稳健型同级选"离终点最近"（p大），激进型选"推进幅度大/出营积极"
+            val key = if (style == GomokuStyle.AGGRESSIVE) -p / 2 else -p
             if (rank < bestRank || (rank == bestRank && key < bestKey)) {
                 bestRank = rank
                 bestKey = key

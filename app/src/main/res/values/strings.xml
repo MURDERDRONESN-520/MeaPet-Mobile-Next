@@ -1094,6 +1094,6 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="game_style_aggressive">激进</string>
     <string name="game_style_defensive">稳健</string>
     <string name="game_style_balanced">均衡</string>
-    <string name="settings_gomoku_style_title">五子棋棋风</string>
-    <string name="settings_gomoku_style_desc">和上面的提示词一样，这是 Mea 的性格之一——决定它下棋偏稳健还是激进，不影响规则。</string>
+    <string name="settings_gomoku_style_title">桌宠棋风</string>
+    <string name="settings_gomoku_style_desc">和提示词一样，这是 Mea 的性格之一——决定它下棋偏稳健还是激进。五款棋都遵循，规则不变。</string>
 </resources>

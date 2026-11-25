@@ -27,7 +27,10 @@ import kotlin.math.abs
  * [play] 前压入整份状态快照，[undo] 弹栈复原，着法历史与重复局面计数同步回退；
  * [stateJson] 存起始 FEN + 坐标着法序列，读档靠回放重建派生状态，所以存档恢复后判和与回退能力都在。
  */
-class ChessEngine private constructor() {
+class ChessEngine private constructor(
+    /** 棋风（#7）：激进重位置分、稳健重子力分。 */
+    var style: GomokuStyle = GomokuStyle.DEFENSIVE
+) {
 
     /** 一步着法。`promo` 仅在 `to` 落在对方底线时生效，默认升后。 */
     data class Move(
@@ -218,8 +221,12 @@ class ChessEngine private constructor() {
             if (p == EMPTY) continue
             val white = p.isUpperCase()
             val idx = if (white) sq else sq xor 56
-            var v = pieceValue(p)
-            v += if (p == 'P' || p == 'p') PAWN_PST[idx] else if (p == 'N' || p == 'n') KNIGHT_PST[idx] else 0
+            val pst = if (p == 'P' || p == 'p') PAWN_PST[idx] else if (p == 'N' || p == 'n') KNIGHT_PST[idx] else 0
+            var v = when (style) {
+                GomokuStyle.AGGRESSIVE -> pieceValue(p) * 7 / 10 + pst * 3 / 2
+                GomokuStyle.DEFENSIVE -> pieceValue(p) * 13 / 10 + pst * 3 / 5
+                GomokuStyle.BALANCED -> pieceValue(p) + pst
+            }
             score += if (white) v else -v
         }
         return score
@@ -802,8 +809,10 @@ class ChessEngine private constructor() {
         /** 标准开局；每次取用都是全新实例，互不共享状态。 */
         val STARTING: ChessEngine get() = fromFen(START_FEN)
 
+        fun starting(style: GomokuStyle): ChessEngine = fromFen(START_FEN, style)
+
         /** 从 FEN 建局。 */
-        fun fromFen(fen: String): ChessEngine = ChessEngine().apply { loadFen(fen) }
+        fun fromFen(fen: String, style: GomokuStyle = GomokuStyle.DEFENSIVE): ChessEngine = ChessEngine(style).apply { loadFen(fen) }
 
         /** 从 [stateJson] 建的存档建局；解析失败留在标准开局，不抛异常。 */
         fun fromStateJson(json: String): ChessEngine = ChessEngine().apply { loadStateJson(json) }

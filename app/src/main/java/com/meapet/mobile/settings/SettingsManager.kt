@@ -1396,6 +1396,11 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_STAGE] = stage }
     }
 
+    /** 各页引导完成标记流（写入后自动重组，避免局部状态与落盘竞态）。 */
+    val pageIntroShownFlow: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[KEY_PAGE_INTRO_SHOWN] ?: emptySet()
+    }
+
     /** 该页介绍是否已显示过。 */
     fun isPageIntroShown(page: String): Boolean =
         (currentPrefs()[KEY_PAGE_INTRO_SHOWN] ?: emptySet()).contains(page)

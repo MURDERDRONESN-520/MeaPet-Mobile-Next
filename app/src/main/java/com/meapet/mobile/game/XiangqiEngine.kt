@@ -29,7 +29,11 @@ data class XiangqiPiece(val kind: XiangqiKind, val side: XiangqiSide)
  * 吃子优先排序（MVV），评估 = 子力（车9 马4 炮4.5 兵2 过河+1 仕2 相2 帅0）+ 小量位置分。
  * 典型局面单次 [aiMove] 在桌面 JVM 远低于 500ms。
  */
-class XiangqiEngine private constructor(initial: Array<XiangqiPiece?>) {
+class XiangqiEngine private constructor(
+    initial: Array<XiangqiPiece?>,
+    /** 棋风（#7）：激进重位置分、稳健重子力分，不改着法生成。 */
+    var style: GomokuStyle = GomokuStyle.DEFENSIVE,
+) {
 
     private var board = initial
     private var turnSide = XiangqiSide.RED
@@ -523,7 +527,11 @@ class XiangqiEngine private constructor(initial: Array<XiangqiPiece?>) {
         var score = FIRST_MOVE_BONUS
         for (sq in 0..89) {
             val p = board[sq] ?: continue
-            val v = material(p.kind) + positional(p, sq)
+            val v = when (style) {
+                GomokuStyle.AGGRESSIVE -> material(p.kind) * 0.7f + positional(p, sq) * 1.5f
+                GomokuStyle.DEFENSIVE -> material(p.kind) * 1.3f + positional(p, sq) * 0.6f
+                GomokuStyle.BALANCED -> material(p.kind) + positional(p, sq)
+            }
             score += if (p.side == XiangqiSide.RED) v else -v
         }
         return score
@@ -657,6 +665,9 @@ class XiangqiEngine private constructor(initial: Array<XiangqiPiece?>) {
         /** 标准开局（红先）。每次访问返回全新实例。 */
         val STARTING: XiangqiEngine
             get() = XiangqiEngine(decodeBoard(START_FEN))
+
+        fun starting(style: GomokuStyle): XiangqiEngine =
+            XiangqiEngine(decodeBoard(START_FEN), style)
 
         /** 标准初始局面码表：黑 rank0 底线→rank3 卒，红 rank9 底线→rank6 兵。 */
         private const val START_FEN =

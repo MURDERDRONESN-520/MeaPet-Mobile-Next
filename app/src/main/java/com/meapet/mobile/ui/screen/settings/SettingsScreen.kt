@@ -201,11 +201,9 @@ internal fun SettingsScreen(
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。
     val local = rememberSettingsLocalState(state, settingsViewModel)
 
-    // 按页介绍：进入目标页时查一次标记（仅介绍、每页一次、点任意处关闭）
-    var introShown by remember { mutableStateOf(true) }
-    LaunchedEffect(page) {
-        introShown = settingsViewModel.isPageIntroShown(page.name)
-    }
+    // 按页介绍：从 DataStore Flow 读完成标记——写入后自动重组，杜绝局部状态与落盘竞态
+    val pageIntroDone by settingsViewModel.pageIntroShownFlow.collectAsState(initial = emptySet())
+    val introShown = page.name in pageIntroDone
 
     // ── 可撤销操作的撤销条 ──
     // 快照与到期定时器都在 SettingsViewModel 里：转屏、切子页都不影响窗口，
@@ -477,10 +475,7 @@ internal fun SettingsScreen(
         com.meapet.mobile.ui.onboarding.PageIntro(
             page = page,
             shown = introShown,
-            onStarted = {
-                introShown = true
-                settingsViewModel.markPageIntroShown(page.name)
-            },
+            onComplete = { settingsViewModel.markPageIntroShown(page.name) },
         )
 
         }
