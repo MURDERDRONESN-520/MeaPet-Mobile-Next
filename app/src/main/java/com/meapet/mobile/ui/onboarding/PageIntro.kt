@@ -12,6 +12,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,56 +27,43 @@ import com.meapet.mobile.ui.screen.settings.SettingsPage
  * 红线：无任何强制、按页仅一次、点任意处关闭、不承载"开启/同意"、不劝开、不代点。
  * 介绍与页面就近绑定——新功能只需在对应页加一句，不再维护全局段链（那是过时放大器）。
  */
+/**
+ * 按页介绍触发（app-onboarding-debt 人裁 2026-11-25 人测修正）：进页时若未介绍过，
+ * 起手 [OnboardingTour.startPageIntro] 逐控件聚光介绍——**教设置的实质内容保留**
+ * （讲清这栏是什么/该填什么），只是形式上不跨启动、不连播、不手把手续播。
+ * 按页各一次、按任意处可关的红线由 OnboardingSpotlight 继续守。
+ */
 @Composable
 internal fun PageIntro(
     page: SettingsPage,
     shown: Boolean,
-    onDismiss: () -> Unit,
+    onStarted: () -> Unit,
 ) {
-    if (shown) return
-    val bodyRes = introBodyFor(page) ?: return // 没有介绍文案的页不弹（如根页/关于页）
-
-    // 点任意处关闭：整屏遮罩 clickable，不做强制引导
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-            .clickable { onDismiss() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp)
-                .clickable { onDismiss() },
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.page_intro_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = stringResource(bodyRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-                Text(
-                    text = stringResource(R.string.page_intro_dismiss),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-            }
-        }
+    LaunchedEffect(page, shown) {
+        if (shown) return@LaunchedEffect
+        val steps = introStepsFor(page) ?: return@LaunchedEffect
+        OnboardingTour.startPageIntro(steps)
+        onStarted()
     }
+}
+
+/** 各页逐控件介绍步骤——复用既有 TourStep，控件坐标由各页 tourHole 登记。 */
+private fun introStepsFor(page: SettingsPage): List<TourStep>? = when (page) {
+    SettingsPage.PROVIDER -> listOf(
+        TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
+    )
+    SettingsPage.VOICE -> listOf(
+        TourStep.VOICE_MODEL, TourStep.VOICE_SWITCH, TourStep.VOICE_SPEED, TourStep.VOICE_POETRY,
+    )
+    SettingsPage.SCREEN_RECOGNITION -> listOf(
+        TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_OCR,
+        TourStep.SCREEN_CLOUD, TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST,
+    )
+    SettingsPage.CHAT -> listOf(TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY)
+    SettingsPage.APPEARANCE -> listOf(TourStep.APPEARANCE_MAIN, TourStep.APPEARANCE_PETFORM)
+    SettingsPage.DATA -> listOf(TourStep.DATA_SECURITY, TourStep.DATA_BACKUP)
+    SettingsPage.DLC -> listOf(TourStep.MENU_OTHERS) // DLC 页无专属控件，复用菜单项介绍
+    else -> null
 }
 
 /** 每页一句"这页有什么"——只介绍，不含操作指引、不含"要不要打开 X"。 */

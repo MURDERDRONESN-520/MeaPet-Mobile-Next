@@ -225,10 +225,10 @@ object OnboardingTour {
      * 推进 = 沿链走一格，不再手写 when 映射，避免加一步要改三处。
      */
     private fun chainFor(stage: Int): List<TourStep> = when (stage) {
-        // app-onboarding-debt 人裁 2026-11-24：默认引导只保留配置 API。
-        // 去掉旧的 INPUT→SEND→WAIT_ERROR→ERROR「试着说话看报错」过场（那是旧形态「教设置」的一部分），
-        // 只留「打开菜单→进设置→提供商页→三个 API 字段→结束」——让桌宠能开口的最小必要路径。
+        // 人裁 2026-11-25 人测修正：恢复 INPUT→SEND→WAIT_ERROR→ERROR「输入并触发真实报错」那段
+        // （提案原文就要求「含真实报错那一眼」，此前收窄时误删）。默认引导仍是首启一次、不跨启动续播。
         TOUR_STAGE_PROVIDER_INTRO_DONE -> listOf(
+            TourStep.INPUT, TourStep.SEND, TourStep.WAIT_ERROR, TourStep.ERROR,
             TourStep.MENU_BUTTON, TourStep.MENU_SETTINGS,
             TourStep.SETTINGS_PROVIDER, TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
             TourStep.STAGE_END,
@@ -301,6 +301,25 @@ object OnboardingTour {
      */
     fun startAt(endStage: Int) {
         begin(endStage)
+    }
+
+    /**
+     * 按页介绍起手（app-onboarding-debt 人裁 2026-11-25）：传入该页自己的控件步骤列表，
+     * 逐控件聚光介绍（教设置内容保留），走完即止——不跨启动、不连播、不手把手续播。
+     */
+    fun startPageIntro(steps: List<TourStep>) {
+        if (steps.isEmpty()) return
+        targets.clear()
+        ttsModelReady = false
+        screenMasterOn = false
+        screenServiceOn = false
+        chain = steps
+        endStage = TOUR_STAGE_ALL_DONE // 按页介绍不推进段号
+        cursor = 0
+        stepTotal = chain.size
+        stepIndex = 1
+        step = chain.first()
+        active = true
     }
 
     private fun begin(stage: Int) {
