@@ -1053,4 +1053,12 @@ DeepSeek は専用キーを優先し、空ならメイン LLM のキーを再利
     <string name="diary_search_empty">該当する日記がありません</string>
     <string name="diary_search_empty_hint">短いキーワードや別の日付をお試しください</string>
     <string name="diary_search_idle_result">%1$s · 記録なし（タップして追記）</string>
+    <string name="page_intro_title">このページについて</string>
+    <string name="page_intro_dismiss">どこかをタップして閉じる</string>
+    <string name="page_intro_voice">音声の設定です：メイン画面の読み上げ、フローティングウィンドウ、日記の自動読み上げ。</string>
+    <string name="page_intro_screen">画面認識の設定です：画面上の文字を読ませたり、画像を端末内で見せたりできます。</string>
+    <string name="page_intro_chat">会話の設定です：人設、記憶、コンテキスト予算。</string>
+    <string name="page_intro_appearance">外観の設定です：テーマ、配色、壁紙、キャラクター（立ち絵やモデルの取り込み可）。</string>
+    <string name="page_intro_data">データの設定です：バックアップ、書き出し・読み込み、ストレージ。</string>
+    <string name="page_intro_dlc">オプション機能パックです：取り込むと入口が現れます。なくても桌宠は動作します。</string>
 </resources>

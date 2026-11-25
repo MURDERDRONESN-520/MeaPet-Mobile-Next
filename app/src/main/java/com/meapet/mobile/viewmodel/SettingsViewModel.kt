@@ -700,6 +700,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setMemoryMode(mode) }
     }
 
+    /** 按页介绍（app-onboarding-debt）：该页是否已介绍过。 */
+    fun isPageIntroShown(page: String): Boolean = settingsManager.isPageIntroShown(page)
+
+    /** 标记某页介绍已显示。 */
+    fun markPageIntroShown(page: String) {
+        viewModelScope.launch { settingsManager.markPageIntroShown(page) }
+    }
+
     fun updateEnableMemory(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setEnableMemory(enabled) }
     }

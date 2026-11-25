@@ -1053,4 +1053,12 @@ Web tools are independent of memory settings; the chat endpoint only needs funct
     <string name="diary_search_empty">No matching diary entries</string>
     <string name="diary_search_empty_hint">Try a shorter keyword or a different date</string>
     <string name="diary_search_idle_result">%1$s · No entry (tap to add)</string>
+    <string name="page_intro_title">What this page is for</string>
+    <string name="page_intro_dismiss">Tap anywhere to close</string>
+    <string name="page_intro_voice">Speech lives here: main chat, floating window, and automatic diary reading.</string>
+    <string name="page_intro_screen">Screen recognition lives here: let your pet read on-screen text or view images locally.</string>
+    <string name="page_intro_chat">Conversation lives here: persona, memory, and context budget.</string>
+    <string name="page_intro_appearance">Appearance lives here: theme, palette, wallpaper, and pet form (import portraits or models).</string>
+    <string name="page_intro_data">Data lives here: backup, export/import, and storage.</string>
+    <string name="page_intro_dlc">Optional capability packs live here: import one to reveal its entry; the pet works without them.</string>
 </resources>

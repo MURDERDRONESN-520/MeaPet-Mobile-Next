@@ -462,7 +462,6 @@ class MainActivity : ComponentActivity() {
                     }
                     ChatScreenContent(
                         onToggleOverlay = { toggleOverlay() },
-                        openCount = openCount,
                         onStageFinished = { stage ->
                             scope.launch { settingsManager.setOnboardingStage(stage) }
                         },

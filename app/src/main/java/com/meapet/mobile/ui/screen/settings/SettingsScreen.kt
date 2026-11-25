@@ -201,6 +201,12 @@ internal fun SettingsScreen(
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。
     val local = rememberSettingsLocalState(state, settingsViewModel)
 
+    // 按页介绍：进入目标页时查一次标记（仅介绍、每页一次、点任意处关闭）
+    var introShown by remember { mutableStateOf(true) }
+    LaunchedEffect(page) {
+        introShown = settingsViewModel.isPageIntroShown(page.name)
+    }
+
     // ── 可撤销操作的撤销条 ──
     // 快照与到期定时器都在 SettingsViewModel 里：转屏、切子页都不影响窗口，
     // 本页只负责把 pendingUndo 画成带倒计时的 Snackbar。
@@ -462,6 +468,16 @@ internal fun SettingsScreen(
                     .padding(end = 20.dp, bottom = 24.dp),
             )
         }
+
+        // 按页介绍覆盖层（app-onboarding-debt）：仅介绍，不承载开启/同意
+        com.meapet.mobile.ui.onboarding.PageIntro(
+            page = page,
+            shown = introShown,
+            onDismiss = {
+                introShown = true
+                settingsViewModel.markPageIntroShown(page.name)
+            },
+        )
         }
     }
 }

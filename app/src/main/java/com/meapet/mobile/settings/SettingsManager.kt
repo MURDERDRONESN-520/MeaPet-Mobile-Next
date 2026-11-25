@@ -163,6 +163,8 @@ class SettingsManager(
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
     private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
     private val KEY_ONBOARDING_OPEN_COUNT = intPreferencesKey(SettingsKeys.ONBOARDING_OPEN_COUNT)
+    /** 按页介绍已显示标记（app-onboarding-debt 改革：介绍与页面就近绑定，各页一次）。 */
+    private val KEY_PAGE_INTRO_SHOWN = stringSetPreferencesKey("page_intro_shown")
 
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
     private val KEY_LAST_SEEN_VERSION_CODE = intPreferencesKey(SettingsKeys.LAST_SEEN_VERSION_CODE)
@@ -1370,6 +1372,17 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_STAGE] = stage }
     }
 
+    /** 该页介绍是否已显示过。 */
+    fun isPageIntroShown(page: String): Boolean =
+        (currentPrefs()[KEY_PAGE_INTRO_SHOWN] ?: emptySet()).contains(page)
+
+    /** 标记某页介绍已显示（仅出现一次红线）。 */
+    suspend fun markPageIntroShown(page: String) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_PAGE_INTRO_SHOWN] = (prefs[KEY_PAGE_INTRO_SHOWN] ?: emptySet()) + page
+        }
+    }
+
     /**
      * 打开次数与进度段一起清 0（开发者选项用，用户 2026-11-05 裁「要连 stage 一起清」）。
      *
@@ -1381,6 +1394,7 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs ->
             prefs[KEY_ONBOARDING_OPEN_COUNT] = 0
             prefs[KEY_ONBOARDING_STAGE] = 0
+            prefs.remove(KEY_PAGE_INTRO_SHOWN)
         }
     }
 

@@ -1054,4 +1054,12 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="diary_search_empty">没有找到相关日记</string>
     <string name="diary_search_empty_hint">试试更短的关键词，或换个日期</string>
     <string name="diary_search_idle_result">%1$s · 无记录（点此补记）</string>
+    <string name="page_intro_title">这一页是做什么的</string>
+    <string name="page_intro_dismiss">点任意处关闭</string>
+    <string name="page_intro_voice">这里管发声：主界面朗读、悬浮窗朗读，以及日记自动朗读。</string>
+    <string name="page_intro_screen">这里管识屏：让桌宠读屏幕上的文字，或在本机看图。</string>
+    <string name="page_intro_chat">这里管对话：人设、记忆与上下文预算。</string>
+    <string name="page_intro_appearance">这里管外观：主题、配色、壁纸，还有形象（可导入立绘或模型）。</string>
+    <string name="page_intro_data">这里管数据：备份、导入导出与存储。</string>
+    <string name="page_intro_dlc">这里管可选能力包：导入后才出现入口，不导入不影响桌宠本体。</string>
 </resources>

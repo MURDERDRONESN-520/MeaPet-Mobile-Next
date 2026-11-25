@@ -30,9 +30,9 @@ class OnboardingTourTest {
     fun stageOneChainGoesThroughChatThenProviderPage() {
         OnboardingTour.start()
         val chain = walkToEnd()
+        // app-onboarding-debt 改革：默认链只留配置 API，去掉 INPUT/SEND/WAIT_ERROR/ERROR 过场
         assertEquals(
             listOf(
-                TourStep.INPUT, TourStep.SEND, TourStep.WAIT_ERROR, TourStep.ERROR,
                 TourStep.MENU_BUTTON, TourStep.MENU_SETTINGS,
                 TourStep.SETTINGS_PROVIDER, TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
                 TourStep.STAGE_END,
@@ -121,14 +121,13 @@ class OnboardingTourTest {
     @Test
     fun errorOnlyAdvancesFromWaitError() {
         OnboardingTour.start()
+        // 改革后的默认链不再有「等报错/解释报错」过场——onErrorShown 对新链无副作用
+        val before = OnboardingTour.step
         OnboardingTour.onErrorShown()
-        assertEquals("还没到等报错那一步，不应被推走", TourStep.INPUT, OnboardingTour.step)
-
-        OnboardingTour.advance()
-        OnboardingTour.advance()
-        assertEquals(TourStep.WAIT_ERROR, OnboardingTour.step)
-        OnboardingTour.onErrorShown()
-        assertEquals(TourStep.ERROR, OnboardingTour.step)
+        assertEquals("不该被报错事件推走", before, OnboardingTour.step)
+        val chain = walkToEnd()
+        assertFalse("默认链不再含 WAIT_ERROR", TourStep.WAIT_ERROR in chain)
+        assertFalse("默认链不再含 ERROR", TourStep.ERROR in chain)
     }
 
     @Test

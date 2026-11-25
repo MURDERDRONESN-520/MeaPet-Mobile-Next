@@ -100,7 +100,6 @@ import com.meapet.mobile.ui.onboarding.TOUR_STAGE_DATA_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_PROVIDER_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
 import com.meapet.mobile.ui.onboarding.TOUR_STAGE_VOICE_INTRO_DONE
-import com.meapet.mobile.ui.onboarding.TourResumePrompt
 import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.ui.onboarding.tourHole
 import com.meapet.mobile.ui.screen.settings.SettingsPage
@@ -158,7 +157,6 @@ fun ChatScreenContent(
     /** 日记页「现在写日记」（人裁 2026-11-22）：纯复用主界面的补记路（确认闸+强等待照走）。 */
     onDiaryWriteNow: () -> Unit = {},
     /** 本次是第几次打开 App（1 = 首次）。 */
-    openCount: Int = 0,
     chatViewModel: ChatViewModel = viewModel(),
     /**
      * 与设置页共用 activity-scoped 的同一个实例（同一个 ViewModelStoreOwner）。
@@ -295,39 +293,11 @@ fun ChatScreenContent(
         }
     }
 
-    // 第二次打开且上次没走完 → 全屏问一次要不要继续（用户口径：次数 >= 2 时问）
-    var resumeAsked by remember { mutableStateOf(false) }
-    val tourStage = remember(openCount) { settingsManager.getOnboardingStage() }
-    val askResume = !resumeAsked &&
-        !OnboardingTour.active &&
-        openCount >= 2 &&
-        // 段5 是新加的最后一段：上次走完段4（stage=4）的人也要被问一次，否则那段永远没人看到
-        tourStage in TOUR_STAGE_PROVIDER_INTRO_DONE..TOUR_STAGE_DATA_INTRO_DONE
-
-    if (askResume) {
-        TourResumePrompt(
-            stage = tourStage,
-            onContinue = {
-                resumeAsked = true
-                // 同一次点击里启动引导并切页：设置页第一次组合就落在这一段的入口页，
-                // 提示卡等坐标登记好才画（见 OnboardingSpotlight），不需要再等帧。
-                val landing = resumeLandingPage(tourStage)
-                tourLanding = landing
-                OnboardingTour.startAt(tourStage + 1)
-                // 段5 落在聊天页本身（讲的就是这页的菜单），其余段落切进设置页
-                currentPage = if (landing == null) Page.CHAT else Page.SETTINGS
-            },
-            onDismiss = {
-                resumeAsked = true
-                onTourFinished()
-            },
-        )
-    }
-
     if (OnboardingTour.active && OnboardingTour.step == TourStep.STAGE_END) {
         com.meapet.mobile.ui.onboarding.StageEndCard(
             onDone = {
-                onStageFinished(OnboardingTour.endStage)
+                // 段号退休：默认 API 引导走完即结束，不再递进
+                onStageFinished(com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE)
                 tourLanding = null
                 OnboardingTour.stop()
             }

@@ -225,8 +225,10 @@ object OnboardingTour {
      * 推进 = 沿链走一格，不再手写 when 映射，避免加一步要改三处。
      */
     private fun chainFor(stage: Int): List<TourStep> = when (stage) {
+        // app-onboarding-debt 人裁 2026-11-24：默认引导只保留配置 API。
+        // 去掉旧的 INPUT→SEND→WAIT_ERROR→ERROR「试着说话看报错」过场（那是旧形态「教设置」的一部分），
+        // 只留「打开菜单→进设置→提供商页→三个 API 字段→结束」——让桌宠能开口的最小必要路径。
         TOUR_STAGE_PROVIDER_INTRO_DONE -> listOf(
-            TourStep.INPUT, TourStep.SEND, TourStep.WAIT_ERROR, TourStep.ERROR,
             TourStep.MENU_BUTTON, TourStep.MENU_SETTINGS,
             TourStep.SETTINGS_PROVIDER, TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
             TourStep.STAGE_END,
