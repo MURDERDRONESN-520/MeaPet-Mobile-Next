@@ -394,6 +394,11 @@ class AppContainer(
     suspend fun materializeIdleDay(card: com.meapet.mobile.knowledge.KnowledgeCard): Boolean =
         roomKnowledgeStore.materializeIdleDay(card)
 
+    /** DEBUG 诊断：Room 活连接直读区间/卡真值（外部 pull 库读不到 WAL 最新提交）。 */
+    suspend fun dumpIdleStateDebug(tag: String) {
+        if (com.meapet.mobile.BuildConfig.DEBUG) roomKnowledgeStore.dumpDebugState(tag)
+    }
+
     /**
      * 写路重嵌挂点（D5）：真库外包一层 [ReembeddingKnowledgeStore]，写方法完成后异步重嵌
      * 受影响事件——调用侧语义与直连真库完全一致。模型未装载时重嵌是空操作直通。

@@ -60,6 +60,8 @@ class RoomKnowledgeStore(
         private const val META_MIGRATED = "migrated"
         /** 空卡→区间的一次性迁移标记（独立于 JSON→DB 迁移：老库已有卡也要跑）。 */
         private const val META_IDLE_MIGRATED = "idle_ranges_migrated"
+        /** 残留清理标记：区间已建立后，清掉补记又塞回来的空卡（一次性）。 */
+        private const val META_IDLE_RESIDUE_CLEANED = "idle_residue_cleaned"
     }
 
     private val mutex = Mutex()
@@ -146,14 +148,25 @@ class RoomKnowledgeStore(
 
     /** 按日整条替换：先取不论状态的旧行（JSON 形态只换头一条，按 id 删保持同一语义）。 */
     override suspend fun saveForDate(card: KnowledgeCard): KnowledgeCard? {
+        // 补记写入的空卡若落在已建立区间里，就不落盘——区间才是这天的真值。
+        // 否则补记（后台自动跑，不受 UI 编辑约束）会往已迁移的区间重新塞空卡，
+        // 造成"区间 + 残留空卡"双份（真机踩过：迁移后又冒出 131 张空卡）。
         var previous: KnowledgeCard? = null
+        var skip = false
         write("saveForDate") {
+            if (com.meapet.mobile.diary.DiaryBackfill.isIdle(card) &&
+                dao.idleRangesCovering(card.date).isNotEmpty()
+            ) {
+                skip = true
+                Log.i(TAG, "saveForDate skipped idle ${card.date} (covered by idle range)")
+                return@write
+            }
             val prevRow = dao.rowByDateAny(card.date)
             previous = prevRow?.toCard()
             if (prevRow != null) dao.deleteById(prevRow.id)
             dao.upsertRows(listOf(KnowledgeCardRow.of(card)))
         }
-        return previous
+        return if (skip) null else previous
     }
 
     /**
@@ -302,11 +315,18 @@ class RoomKnowledgeStore(
      * 连续日期合并成一段；人改过的（editedAt>0）不算空卡，保留。
      * 标记独立置位——即使 JSON→DB 迁移早跑过，老库这次也会执行。
      */
-    /** 进程内只扫一次（每次冷启动重扫——能清掉上次迁移没删净的残留空卡）。 */
+    /** 进程内只扫一次。区间表一旦建立就是真值，不再重扫（重扫会把已物化的日子又算回去）。 */
     private var idleCompactDoneThisProcess = false
 
     private suspend fun compactIdleCardsIntoRanges() {
         if (idleCompactDoneThisProcess) return
+        // meta 已置位 = 区间表已建立，不再重折（否则重启会把补录物化的日子又折回区间）；
+        // 但要做一次残留清理：补记可能在迁移后往区间里塞了空卡（真机踩过 131 张）。
+        if (dao.metaValue(META_IDLE_MIGRATED) != null) {
+            purgeIdleResidueOnce()
+            idleCompactDoneThisProcess = true
+            return
+        }
         val idleDates = dao.allRows()
             .filter { com.meapet.mobile.diary.DiaryBackfill.isIdle(it.toCard()) }
             .map { it.date }
@@ -327,6 +347,31 @@ class RoomKnowledgeStore(
         }
         idleCompactDoneThisProcess = true
         Log.i(TAG, "Compacted ${idleDates.size} idle cards into ${ranges.size} ranges; deleted=$deleted rows")
+        // 首次折区间后也清理一次残留（补记可能与迁移并发塞入空卡）
+        purgeIdleResidueOnce()
+    }
+
+    /**
+     * 一次性清理：删掉被区间覆盖的空卡残留（区间已是这些日子的真值）。
+     * 用独立 meta 标记，只跑一次；不重新折区间——已物化的卡（editedAt>0）不受影响。
+     */
+    private suspend fun purgeIdleResidueOnce() {
+        if (dao.metaValue(META_IDLE_RESIDUE_CLEANED) != null) return
+        val ranges = dao.allIdleRanges()
+        if (ranges.isEmpty()) return
+        val residue = dao.allRows().filter { row ->
+            val card = row.toCard()
+            com.meapet.mobile.diary.DiaryBackfill.isIdle(card) &&
+                ranges.any { it.contains(card.date) }
+        }
+        val database = openDatabase()
+        val localDao = database.knowledgeDao()
+        var deleted = 0
+        database.withTransaction {
+            residue.forEach { deleted += localDao.deleteById(it.id) }
+            localDao.putMeta(KnowledgeMetaRow(META_IDLE_RESIDUE_CLEANED, Instant.now().toString()))
+        }
+        if (deleted > 0) Log.i(TAG, "Purged $deleted idle-card residue covered by ranges")
     }
 
     // ── 空日区间（生产侧；JSON 基座无此表，UI 降级到 isIdle 判定）──
@@ -339,6 +384,22 @@ class RoomKnowledgeStore(
     /** 某日是否落在空日区间（先过这张轻量表，再决定是否读/建卡）。 */
     suspend fun isIdleRange(isoDate: String): Boolean = read("isIdleRange", false) {
         dao.idleRangesCovering(isoDate).isNotEmpty()
+    }
+
+    /**
+     * DEBUG 用：用 Room 活连接直读区间/卡真实状态并打日志。
+     * 外部 pull .db 文件读不到 WAL 里的最新提交，历史验证因此产生"UI 两段 vs 库里一段"的矛盾——
+     * 这里走 dao（活连接，WAL 正确应用）才是 app 看到的真值。仅调试期调用，之后可删。
+     */
+    suspend fun dumpDebugState(tag: String) = read("dumpDebugState", Unit) {
+        val ranges = dao.allIdleRanges()
+        val cards = dao.allRows().map { it.toCard() }
+        val idle = cards.filter { com.meapet.mobile.diary.DiaryBackfill.isIdle(it) }
+        Log.i("IdleRangeDump", "[$tag] ranges=${ranges.size}: ${ranges.map { "${it.startDate}..${it.endDate}" }}")
+        Log.i("IdleRangeDump", "[$tag] cards=${cards.size} idle=${idle.size} meta=${dao.metaValue(META_IDLE_MIGRATED)}/${dao.metaValue(META_IDLE_RESIDUE_CLEANED)}")
+        // 关键日期：11-20（最近补录的那天）
+        Log.i("IdleRangeDump", "[$tag] 2026-11-20: coveredByRange=${ranges.any { it.contains("2026-11-20") }} cards=${cards.filter { it.date == "2026-11-20" }.map { "editedAt=${it.editedAt},content=${it.content.take(12)}" }}")
+        Unit
     }
 
     /**

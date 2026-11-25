@@ -117,6 +117,8 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                 }
             val days = (real + virtual).sortedByDescending { it.date }
             _state.update { it.copy(days = days) }
+            // DEBUG 诊断：Room 活连接直读真值（解决"UI 两段 vs pull 库一段"的读库可信度问题）
+            container.dumpIdleStateDebug("refresh@${System.currentTimeMillis()}")
         }
     }
 
@@ -223,8 +225,13 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     updatedAt = now,
                 )
             if (original.id.startsWith("idle:")) {
-                // 虚拟空日首次补录：从未事区间移除该日（拆段）并真正建卡——这一步才落存储
-                container.materializeIdleDay(card.copy(id = java.util.UUID.randomUUID().toString()))
+                // 虚拟空日首次补录：从未事区间移除该日（拆段）并真正建卡——这一步才落存储。
+                // 强制 editedAt=now：即使正文恰好没改（content 仍是"今日无事。"）也要标记为
+                // 已触碰，否则下次冷启动 compactIdleCardsIntoRanges 会把它当空卡回收、
+                // 区间重叠写回（真机踩过：补录后冷启动计数从 364 变 368）。
+                container.materializeIdleDay(
+                    card.copy(id = java.util.UUID.randomUUID().toString(), editedAt = now)
+                )
             } else {
                 knowledgeStore.save(card)
             }
