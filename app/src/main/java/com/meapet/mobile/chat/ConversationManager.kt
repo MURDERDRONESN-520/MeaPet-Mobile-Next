@@ -301,10 +301,26 @@ class ConversationManager(
 
         val body = echoMemoryOps(recentMessages, memoryOpsEchoTurns).toMutableList()
         if (tailContext.isNotBlank()) {
-            // 紧贴本轮提问之前：尾部是"时间/回忆"这类背景，放提问之后会让模型把它当成要回答的话。
-            val reminder = ChatMessage(role = ChatRole.user, content = systemReminder(tailContext))
-            val lastUser = body.indexOfLast { it.role == ChatRole.user }
-            if (lastUser >= 0) body.add(lastUser, reminder) else body.add(reminder)
+            when (DEFAULT_TAIL_MODE) {
+                TailMode.MERGE_USER -> {
+                    // 并入最后一条 user（llz TailMode 默认）：tail 每轮重新生成、不写历史，
+                    // 只改发出去的副本；它之前的前缀保持稳定，服务端缓存能命中。
+                    val lastUser = body.indexOfLast { it.role == ChatRole.user }
+                    if (lastUser >= 0) {
+                        body[lastUser] = body[lastUser].copy(
+                            content = body[lastUser].content + "\n\n" + systemReminder(tailContext)
+                        )
+                    } else {
+                        body.add(ChatMessage(role = ChatRole.user, content = systemReminder(tailContext)))
+                    }
+                }
+                TailMode.SEPARATE_USER -> {
+                    // 备用：独立 user 消息（严格交替模板可能报错），仅确认端点接受时启用
+                    val reminder = ChatMessage(role = ChatRole.user, content = systemReminder(tailContext))
+                    val lastUser = body.indexOfLast { it.role == ChatRole.user }
+                    if (lastUser >= 0) body.add(lastUser, reminder) else body.add(reminder)
+                }
+            }
         }
         return buildList {
             add(ChatMessage(role = ChatRole.system, content = systemContent))
