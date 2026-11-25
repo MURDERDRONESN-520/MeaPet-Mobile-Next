@@ -472,13 +472,22 @@ private fun ChatPage(
         chatViewModel.updatePetOnStage(effectiveTier != DisplayTier.TIER3)
     }
 
-    // 新消息/错误卡片出现，或从纯净档展开时，自动滚到底。
+    // 启动首屏：等历史加载完成后用「无动画」定位到底——否则会先滚到启动时那批消息的
+    // 底部，随后首屏更早的消息插到头部，LazyColumn 按 key 锚定原位置 → 停在半途且看到
+    // 一段滚下来的动画（llz c1f8536 同类修复）。之后新消息/错误卡片才带动画滚动。
+    var pendingInitialScroll by remember { mutableStateOf(true) }
     // 纯净档下列表未挂载，不去 scroll 一个脱管的 LazyListState。
-    LaunchedEffect(effectiveTier, state.messages.size, state.error) {
+    LaunchedEffect(effectiveTier, state.initialLoadDone, state.messages.lastOrNull()?.id, state.error) {
         if (effectiveTier == DisplayTier.TIER1) return@LaunchedEffect
+        if (!state.initialLoadDone) return@LaunchedEffect
         val lastIndex = state.messages.size - 1 + if (state.error != null) 1 else 0
         if (lastIndex >= 0) {
-            listState.animateScrollToItem(lastIndex)
+            if (pendingInitialScroll) {
+                listState.scrollToItem(lastIndex)
+                pendingInitialScroll = false
+            } else {
+                listState.animateScrollToItem(lastIndex)
+            }
         }
     }
 

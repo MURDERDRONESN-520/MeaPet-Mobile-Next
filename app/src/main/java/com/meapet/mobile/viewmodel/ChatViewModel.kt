@@ -117,6 +117,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     container.settingsManager.ensureFirstChatDate(earliest)
                 }
             }
+            // 首屏历史就绪：允许 UI 做无动画初始定位，避免先滚到 35 条窗口底部、
+            // 随后首屏插入更早消息又把视图停在半途（llz c1f8536 同类问题）。
+            _state.update { it.copy(initialLoadDone = true) }
         }
 
         // 导入（以及它的失败回滚）会整体替换 ConversationManager 的内容，

@@ -52,7 +52,9 @@ data class ChatUiState(
     val olderMessages: List<ChatMessage> = emptyList(),
     /** 还有更早的片可翻。为 false 时列表顶部不再挂"上滑加载"的钩子。 */
     val hasMoreHistory: Boolean = false,
-    val pendingUndo: ChatUndo? = null
+    val pendingUndo: ChatUndo? = null,
+    /** 启动首屏历史是否已加载完成（完成前不自动滚动，避免滚到中途又插页；llz c1f8536）。 */
+    val initialLoadDone: Boolean = false
 )
 
 /** UI 层展示的更新提示。 */
