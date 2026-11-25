@@ -1039,4 +1039,5 @@ Web tools are independent of memory settings; the chat endpoint only needs funct
     <string name="settings_memory_mode_readonly">Read-only</string>
     <string name="settings_memory_mode_off">Off</string>
     <string name="settings_memory_mode_desc">Auto: model may search and write; Read-only: reference existing notes only; Off: no injection or writes (saved notes kept)</string>
+    <string name="settings_summary_chat_memory_fmt">System Prompt, notebook: %1$s</string>
 </resources>
