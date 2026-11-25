@@ -254,6 +254,8 @@ internal sealed interface DiaryRow {
         val start: String, // 较早那天
         val end: String,   // 较晚那天
     ) : DiaryRow
+    /** 展开中的加载反馈：给用户明确"正在展开，不是卡死"（等一帧后才真正铺开逐日行）。 */
+    data class Loading(val key: String, val count: Int) : DiaryRow
 }
 
 /**
@@ -332,11 +334,39 @@ private fun DiaryList(
     // 展开态用 key 集合——一次可展开多个区间，展开中的区间不自动收起（用户在补录时不能被折叠走）。
     val rows = foldDiaryRows(days, LocalDate.now().toString())
     var expanded by remember { mutableStateOf(setOf<String>()) }
+    // 交互反馈：点击展开先标 pending → 显示「正在展开 N 天」→ awaitFrame 让反馈画出来 → 再真正展开。
+    // 否则同步展开 364 行会占满主线程，用户看到的是"点了没反应"（误判卡死）。
+    var pendingExpand by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingExpand) {
+        val key = pendingExpand ?: return@LaunchedEffect
+        // 让「正在展开」至少可见约 200ms——一帧（16ms）人眼看不见，等于没告诉用户。
+        // 用动画时间做节流，期间不阻塞主线程（展开本身仍在这一帧后同步完成）。
+        kotlinx.coroutines.delay(200)
+        expanded = expanded + key
+        pendingExpand = null
+    }
+
+    // 把展开的区间平铺成独立 LazyColumn item——只组合可见行，不再一个 item 塞 364 个（根治卡顿）。
+    val displayRows = buildList {
+        rows.forEach { row ->
+            if (row is DiaryRow.IdleRange && row.key in expanded) {
+                add(row)
+                row.days.forEach { add(DiaryRow.Day(it)) } // 逐日独立行，懒加载
+            } else if (row is DiaryRow.IdleRange && row.key == pendingExpand) {
+                add(row)
+                add(DiaryRow.Loading(row.key, row.days.size))
+            } else {
+                add(row)
+            }
+        }
+    }
+
     LazyColumn(modifier = modifier) {
-        items(rows, key = { row ->
+        items(displayRows, key = { row ->
             when (row) {
-                is DiaryRow.Day -> row.card.id
-                is DiaryRow.IdleRange -> row.key
+                is DiaryRow.Day -> "day:" + row.card.id
+                is DiaryRow.IdleRange -> "range:" + row.key
+                is DiaryRow.Loading -> "loading:" + row.key
             }
         }) { row ->
             when (row) {
@@ -359,24 +389,40 @@ private fun DiaryList(
                         supportingContent = {
                             Text(
                                 text = stringResource(
-                                    if (isOpen) R.string.diary_idle_collapse else R.string.diary_idle_expand
+                                    when {
+                                        row.key == pendingExpand -> R.string.diary_idle_loading
+                                        isOpen -> R.string.diary_idle_collapse
+                                        else -> R.string.diary_idle_expand
+                                    }
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         },
                         modifier = Modifier.clickable {
-                            expanded = if (isOpen) expanded - row.key else expanded + row.key
+                            if (isOpen) {
+                                expanded = expanded - row.key
+                            } else if (row.key != pendingExpand) {
+                                pendingExpand = row.key // 收起是同步的（少），展开走异步反馈（多）
+                            }
                         },
                         colors = ListItemDefaults.colors(
                             headlineColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                     )
                     HorizontalDivider()
-                    // 行内展开为逐日列表（保持 2 层：区间行 → 逐日；不再跳页）
-                    if (isOpen) {
-                        row.days.forEach { idle -> DiaryDayRow(idle, onOpen) }
-                    }
+                }
+                is DiaryRow.Loading -> {
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.diary_idle_loading_detail, row.count),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    )
+                    HorizontalDivider()
                 }
             }
         }

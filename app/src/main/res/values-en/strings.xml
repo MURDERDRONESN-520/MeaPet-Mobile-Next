@@ -1043,4 +1043,6 @@ Web tools are independent of memory settings; the chat endpoint only needs funct
     <string name="diary_idle_range">%1$s – %2$s · %3$d days with no entry</string>
     <string name="diary_idle_expand">Expand to view or add entries day by day</string>
     <string name="diary_idle_collapse">Collapse these empty days</string>
+    <string name="diary_idle_loading">Expanding…</string>
+    <string name="diary_idle_loading_detail">Expanding %1$d days, please wait</string>
 </resources>

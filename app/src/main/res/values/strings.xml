@@ -1044,4 +1044,6 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="diary_idle_range">%1$s 至 %2$s · 共 %3$d 天无记录</string>
     <string name="diary_idle_expand">展开，逐日查看或补记</string>
     <string name="diary_idle_collapse">收起这些空日</string>
+    <string name="diary_idle_loading">正在展开…</string>
+    <string name="diary_idle_loading_detail">正在展开 %1$d 天，请稍候</string>
 </resources>
