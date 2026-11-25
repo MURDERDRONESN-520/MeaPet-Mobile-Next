@@ -870,6 +870,11 @@ class AppContainer(
     /** 启动时异步加载持久化的记忆与会话历史（不阻塞主线程）。 */
     fun warmUp() {
         warmUpJob = applicationScope.launch(Dispatchers.IO) {
+            // 等 DataStore 快照就绪再做任何依赖设置的事（llz b097c07 同类修复）：
+            // 否则冷启动早期懒建的 apiClient 拿到空 API Key → 首次请求 401，
+            // 且容量探测的 401 会被负缓存。丢弃可能用空 Key 建好的客户端，保证首次请求正确。
+            settingsManager.awaitLoaded()
+            reloadClient()
             listOf(
                 launch { memoryStore.loadFromDisk() },
                 launch { knowledgeStore.loadFromDisk() },
