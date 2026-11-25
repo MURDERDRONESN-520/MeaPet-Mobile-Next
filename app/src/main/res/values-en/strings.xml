@@ -145,6 +145,8 @@
     <string name="settings_pet_name_desc">Leave empty to restore the default \"Mel\"</string>
     <string name="settings_section_memory">Memory system</string>
     <string name="settings_memory_enable">Enable memory</string>
+    <string name="settings_web_search_enable">Web search</string>
+    <string name="settings_web_search_enable_desc">Let the pet look things up online (server-side search, billed on the model). Off affects only web access, not chat or memory.</string>
     <string name="settings_memory_enable_desc">Keep important information extracted from conversations</string>
     <string name="settings_memory_auto_summary">Auto summarization</string>
     <string name="settings_memory_auto_summary_desc">Periodically summarize conversations into long-term memory</string>

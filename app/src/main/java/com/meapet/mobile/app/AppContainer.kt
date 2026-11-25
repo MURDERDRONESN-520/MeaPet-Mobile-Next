@@ -481,13 +481,28 @@ class AppContainer(
             language = { aiLanguage },
             knowledgeRetriever = knowledgeRetriever,
             config = config,
-            webTools = com.meapet.mobile.search.WebTools(
-                engine = KtorHttpClientEngine(
-                    connectTimeoutMillis = 15_000,
-                    requestTimeoutMillis = 15_000,
-                    socketTimeoutMillis = 15_000
+            // 联网搜索工具：仅当独立开关打开时挂在 ChatService 上；关闭时 null，
+            // 完全不传 tools，不影响聊天/记忆/知识库等任何其他服务（llz 7f96bd2 口径）。
+            webTools = if (settingsManager.isWebSearchEnabled()) {
+                val (chatBaseUrl, chatApiKey) = settingsManager.getApiConnection()
+                val factory = com.meapet.mobile.search.WebToolFactory(
+                    com.meapet.mobile.client.JsonHttpClient(
+                        KtorHttpClientEngine(
+                            connectTimeoutMillis = 15_000,
+                            requestTimeoutMillis = 15_000,
+                            socketTimeoutMillis = 15_000
+                        )
+                    )
                 )
-            )
+                val tools = factory.create(
+                    selectedId = settingsManager.getWebSearchProvider().id,
+                    chatBaseUrl = chatBaseUrl,
+                    chatApiKey = chatApiKey,
+                    anySearchKey = settingsManager.getWebSearchAnySearchKey(),
+                    deepSeekKey = settingsManager.getWebSearchDeepSeekKey()
+                )
+                com.meapet.mobile.search.WebToolSet(tools)
+            } else null
         )
     }
 

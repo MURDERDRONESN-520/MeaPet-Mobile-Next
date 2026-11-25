@@ -310,6 +310,11 @@ internal fun SettingsScreen(
                         TourHole(TourStep.CHAT_MEMORY) {
                             SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }
                         }
+                        SettingsCard {
+                            com.meapet.mobile.ui.screen.settings.WebSearchSection(
+                                state, settingsViewModel, darkTheme
+                            )
+                        }
                     }
 
                     // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →

@@ -12,6 +12,12 @@ object SettingsKeys {
     const val TEMPERATURE = "temperature"
     const val MAX_TOKENS = "max_tokens"
 
+    /** 联网搜索（服务端能力，账单记模型）：独立开关与 provider，默认关。 */
+    const val WEB_SEARCH_ENABLED = "web_search_enabled"
+    const val WEB_SEARCH_PROVIDER = "web_search_provider"
+    const val WEB_SEARCH_ANYSEARCH_KEY = "web_search_anysearch_key"
+    const val WEB_SEARCH_DEEPSEEK_KEY = "web_search_deepseek_key"
+
     /**
      * 模型的上下文窗口大小（token）。上下文预算由它算（见 `ContextBudget`），
      * 所以这一格填错的后果是"它记得多少"，不是"历史被删多少"——分层之后预算没有删历史的权力。

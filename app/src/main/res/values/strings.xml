@@ -146,6 +146,8 @@
     <string name="settings_pet_name_desc">留空恢复默认「梅尔」</string>
     <string name="settings_section_memory">记忆系统</string>
     <string name="settings_memory_enable">启用记忆</string>
+    <string name="settings_web_search_enable">联网搜索</string>
+    <string name="settings_web_search_enable_desc">让桌宠按需联网查资料（服务端搜索，账单记在模型上）。关闭只影响联网，不影响聊天与记忆。</string>
     <string name="settings_memory_enable_desc">保留对话中提取的重要信息</string>
     <string name="settings_memory_auto_summary">自动摘要</string>
     <string name="settings_memory_auto_summary_desc">定期总结对话为长期记忆</string>

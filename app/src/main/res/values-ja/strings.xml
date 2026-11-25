@@ -145,6 +145,8 @@
     <string name="settings_pet_name_desc">空欄で既定の「メル」に戻ります</string>
     <string name="settings_section_memory">メモリシステム</string>
     <string name="settings_memory_enable">メモリを有効化</string>
+    <string name="settings_web_search_enable">ウェブ検索</string>
+    <string name="settings_web_search_enable_desc">ペットが必要に応じてウェブで調べます（サーバー側検索、課金はモデルに計上）。オフにしてもチャットとメモリには影響しません。</string>
     <string name="settings_memory_enable_desc">会話から抽出した重要情報を保持します</string>
     <string name="settings_memory_auto_summary">自動要約</string>
     <string name="settings_memory_auto_summary_desc">会話を定期的に要約して長期メモリへ</string>

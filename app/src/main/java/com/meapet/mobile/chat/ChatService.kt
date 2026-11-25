@@ -58,7 +58,7 @@ class ChatService(
     private val knowledgeRetriever: KnowledgeRetriever? = null,
     private val config: AppConfig = AppConfig.DEFAULT,
     /** 联网工具（llz 上游 83aa64f 引进）；null = 不启用工具面，行为与引进前逐字节一致。 */
-    private val webTools: com.meapet.mobile.search.WebTools? = null
+    private val webTools: com.meapet.mobile.search.WebToolSet? = null
 ) {
     companion object {
         private const val TAG = "ChatService"

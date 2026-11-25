@@ -71,6 +71,8 @@ data class SettingsUiState(
         com.meapet.mobile.i18n.AiLanguage.ZH
     ),
     val enableMemory: Boolean = SettingsKeys.Defaults.ENABLE_MEMORY,
+    /** 联网搜索开关（默认关；只影响联网工具，不碰其他服务）。 */
+    val webSearchEnabled: Boolean = false,
     val enableAutoSummary: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY,
     val summaryInterval: Int = SettingsKeys.Defaults.SUMMARY_INTERVAL,
     val themeMode: String = SettingsKeys.Defaults.THEME_MODE,
@@ -354,6 +356,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             contextWindowTokens = settingsManager.getContextWindowTokens(),
             systemPrompt = settingsManager.getSystemPrompt(container.aiLanguage),
             enableMemory = settingsManager.isMemoryEnabled(),
+            webSearchEnabled = settingsManager.isWebSearchEnabled(),
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
@@ -432,6 +435,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.contextWindowTokensFlow) { s, t -> s.copy(contextWindowTokens = t) }
         subscribe(settingsManager.systemPromptFlow) { s, p -> s.copy(systemPrompt = p) }
         subscribe(settingsManager.enableMemoryFlow) { s, e -> s.copy(enableMemory = e) }
+        subscribe(settingsManager.webSearchEnabledFlow) { s, e -> s.copy(webSearchEnabled = e) }
         subscribe(settingsManager.enableAutoSummaryFlow) { s, e -> s.copy(enableAutoSummary = e) }
         subscribe(settingsManager.summaryIntervalFlow) { s, i -> s.copy(summaryInterval = i) }
         subscribe(settingsManager.themeModeFlow) { s, m -> s.copy(themeMode = m) }
@@ -674,6 +678,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     fun updateEnableMemory(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setEnableMemory(enabled) }
+    }
+
+    fun updateWebSearchEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setWebSearchEnabled(enabled) }
     }
 
     fun updateEnableAutoSummary(enabled: Boolean) {
