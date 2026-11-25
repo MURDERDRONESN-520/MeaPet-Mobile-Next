@@ -480,7 +480,14 @@ class AppContainer(
             },
             language = { aiLanguage },
             knowledgeRetriever = knowledgeRetriever,
-            config = config
+            config = config,
+            webTools = com.meapet.mobile.search.WebTools(
+                engine = KtorHttpClientEngine(
+                    connectTimeoutMillis = 15_000,
+                    requestTimeoutMillis = 15_000,
+                    socketTimeoutMillis = 15_000
+                )
+            )
         )
     }
 

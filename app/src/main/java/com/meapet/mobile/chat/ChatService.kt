@@ -16,6 +16,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * 聊天业务服务。
@@ -53,10 +56,15 @@ class ChatService(
     /** 当前 AI 语种（i18n L4，#161）：人设变体与回复语言指令都按它取。每次发送现取，语言切了立即生效。 */
     private val language: () -> com.meapet.mobile.i18n.AiLanguage = { com.meapet.mobile.i18n.AiLanguage.ZH },
     private val knowledgeRetriever: KnowledgeRetriever? = null,
-    private val config: AppConfig = AppConfig.DEFAULT
+    private val config: AppConfig = AppConfig.DEFAULT,
+    /** 联网工具（llz 上游 83aa64f 引进）；null = 不启用工具面，行为与引进前逐字节一致。 */
+    private val webTools: com.meapet.mobile.search.WebTools? = null
 ) {
     companion object {
         private const val TAG = "ChatService"
+
+        /** 工具循环最多轮数：防止模型反复调工具不收敛。 */
+        private const val MAX_TOOL_ROUNDS = 3
 
         /** 少于这个条数不值得压缩：一次压缩自己就要花一条请求。 */
         private const val COMPACT_MIN_MESSAGES = 6
@@ -194,12 +202,14 @@ class ChatService(
                     }
                 }
 
+                val tools = webTools?.registry?.schemas
                 val requestBody = ApiRequest.chatCompletion(
                     model = model,
                     messages = jsonMessages,
                     temperature = temperature,
                     maxTokens = maxTokens,
-                    stream = false
+                    stream = false,
+                    tools = tools
                 )
 
                 Log.d(
@@ -208,8 +218,48 @@ class ChatService(
                         "${apiMessages.sumOf { it.content.length }} chars)"
                 )
 
-                // 5) 发送请求
-                val responseJson = clientProvider().chatCompletion(requestBody)
+                // 5) 发送请求；若模型返回 tool_calls，执行工具并把结果回灌后重发（最多 MAX_TOOL_ROUNDS 轮）
+                var responseJson = clientProvider().chatCompletion(requestBody)
+                if (webTools != null) {
+                    var round = 0
+                    var currentMessages = jsonMessages
+                    while (round < MAX_TOOL_ROUNDS) {
+                        val calls = ApiResponse.toolCalls(responseJson)
+                        if (calls.isEmpty()) break
+                        round++
+                        // assistant 的 tool_calls 消息 + 每条工具结果，按 OpenAI 兼容契约回灌
+                        currentMessages = currentMessages + listOf(
+                            buildJsonObject {
+                                put("role", "assistant")
+                                put("content", "")
+                                put("tool_calls", buildJsonArray {
+                                    calls.forEach { call ->
+                                        add(buildJsonObject {
+                                            put("id", call.id)
+                                            put("type", "function")
+                                            put("function", buildJsonObject {
+                                                put("name", call.name)
+                                                put("arguments", call.argumentsJson)
+                                            })
+                                        })
+                                    }
+                                })
+                            }
+                        ) + calls.map { call ->
+                            ApiRequest.toolMessage(call.id, webTools.registry.execute(call.name, call.argumentsJson))
+                        }
+                        responseJson = clientProvider().chatCompletion(
+                            ApiRequest.chatCompletion(
+                                model = model,
+                                messages = currentMessages,
+                                temperature = temperature,
+                                maxTokens = maxTokens,
+                                stream = false,
+                                tools = tools
+                            )
+                        )
+                    }
+                }
 
                 // 6) 解析响应（choices 为空或 content 缺失视为失败，不入史）
                 val assistantContent = ApiResponse.chatCompletionContent(responseJson)

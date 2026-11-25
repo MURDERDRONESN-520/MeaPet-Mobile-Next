@@ -2,6 +2,7 @@ package com.meapet.mobile.client.model
 
 import com.meapet.mobile.client.MultipartPart
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -27,14 +28,24 @@ object ApiRequest {
         messages: List<JsonObject>,
         temperature: Double? = null,
         maxTokens: Int? = null,
-        stream: Boolean = false
+        stream: Boolean = false,
+        /** 可选工具数组；null = 本次请求不带 tools（沿用原有行为）。 */
+        tools: JsonArray? = null
     ): String = buildJsonObject {
         put("model", model)
         put("messages", buildJsonArray { messages.forEach { add(it) } })
         temperature?.let { put("temperature", it) }
         maxTokens?.let { put("max_tokens", it) }
         put("stream", stream)
+        tools?.let { put("tools", it) }
     }.let { json.encodeToString(it) }
+
+    /** 工具结果消息：`role=tool` + `tool_call_id` + 结果文本。 */
+    fun toolMessage(toolCallId: String, content: String): JsonObject = buildJsonObject {
+        put("role", "tool")
+        put("tool_call_id", toolCallId)
+        put("content", content)
+    }
 
     /** 纯文本消息。 */
     fun textMessage(role: String, content: String): JsonObject = buildJsonObject {

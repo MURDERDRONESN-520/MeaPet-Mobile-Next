@@ -39,6 +39,26 @@ object ApiResponse {
     }
 
     /**
+     * 从首个 choice 的 `message.tool_calls` 解析工具调用；没有/结构不符返回空列表。
+     * 工具循环据此决定是否执行工具并回灌结果。
+     */
+    fun toolCalls(body: String): List<com.meapet.mobile.chat.tools.ToolCall> = runCatchingLog(TAG) {
+        json.parseToJsonElement(body).jsonObject["choices"]
+            ?.jsonArray?.firstOrNull()
+            ?.jsonObject?.get("message")
+            ?.jsonObject?.get("tool_calls")
+            ?.jsonArray
+            ?.mapNotNull { element ->
+                val call = element.jsonObject
+                val id = call["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val function = call["function"]?.jsonObject ?: return@mapNotNull null
+                val name = function["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val args = function["arguments"]?.jsonPrimitive?.contentOrNull ?: "{}"
+                com.meapet.mobile.chat.tools.ToolCall(id, name, args)
+            }
+    } ?: emptyList()
+
+    /**
      * 首个 choice 是否只给了「思考」（`reasoning_content` / `reasoning`）而没有正文。
      *
      * 思考型模型（Qwen3 等）在上下文或 max_tokens 不足时会**只输出思考就被截断**，`content` 为空；
