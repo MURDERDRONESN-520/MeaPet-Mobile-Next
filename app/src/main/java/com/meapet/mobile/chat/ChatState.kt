@@ -60,7 +60,9 @@ data class ChatUiState(
      * 把「数百条消息的滚动状态」原地切成 0 条会让 LazyLayout 回收 item 时内部 NPE
      * （llz b392560）；换一代整块重建更安全，清空/撤销是低频操作，成本可忽略。
      */
-    val conversationEpoch: Long = 0
+    val conversationEpoch: Long = 0,
+    /** 手动压缩上下文进行中（状态条 MeaBusyBar 用它决定显示，见 ChatScreen）。 */
+    val isCompacting: Boolean = false
 )
 
 /** UI 层展示的更新提示。 */

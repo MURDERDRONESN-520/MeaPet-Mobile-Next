@@ -717,6 +717,18 @@ private fun ChatPage(
                     backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
                 )
             }
+            // 压缩进行中的覆盖式状态条（llz MeaBusyBar）：渐入渐出、随气泡透明度联动；
+            // 不占列表位，紧贴输入栏上方。档1 纯净档不画（chatVisible=false 时整列不挂载）。
+            androidx.compose.animation.AnimatedVisibility(
+                visible = state.isCompacting,
+                enter = fadeIn(),
+                exit = androidx.compose.animation.fadeOut()
+            ) {
+                com.meapet.mobile.ui.component.MeaBusyBar(
+                    text = stringResource(R.string.chat_compacting_busy),
+                    alpha = chatAlpha
+                )
+            }
             ChatInputBar(
                 inputText = state.inputText,
                 onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },

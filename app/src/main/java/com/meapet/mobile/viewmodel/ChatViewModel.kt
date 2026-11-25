@@ -711,13 +711,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * 成功走 notice（一句就够，不弹窗），失败走 error（复用错误气泡的重试位）。
      */
     private fun compactContext() {
-        _state.update { it.copy(isLoading = true, error = null, notice = null) }
+        _state.update { it.copy(isLoading = true, isCompacting = true, error = null, notice = null) }
         viewModelScope.launch {
             chatService.compactContext().fold(
                 onSuccess = { outcome ->
                     _state.update { current ->
                         current.copy(
                             isLoading = false,
+                            isCompacting = false,
                             // 历史是追加的（多了一条摘要，原文一条没少），界面按服务端为准重读一遍
                             messages = chatService.getDisplayHistory(),
                             notice = text(R.string.chat_compact_done_fmt, outcome.foldedCount, outcome.keptCount)
@@ -728,6 +729,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update {
                         it.copy(
                             isLoading = false,
+                            isCompacting = false,
                             error = error.message ?: text(R.string.chat_compact_failed_hint)
                         )
                     }

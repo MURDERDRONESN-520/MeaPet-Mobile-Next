@@ -1034,4 +1034,5 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="settings_web_search_show">显示</string>
     <string name="settings_web_search_hide">隐藏</string>
     <string name="settings_web_search_footnote">联网与记忆相互独立；联网会发送查询或网址，可能产生费用。</string>
+    <string name="chat_compacting_busy">Mea 还在整理前面的内容…</string>
 </resources>
