@@ -228,8 +228,12 @@ class ChatService(
                 //    而"幽灵消息污染上下文"由 buildApiMessages 排除 failed 来挡，两件事不必互为代价。
                 conversationManager.addMessage(userMessage)
 
+                // 工具模式是否真正生效（llz e165004）：注册表非空且端点未被判不支持。
+                // 生效时不注入文本记忆协议，避免「围栏块」与「工具调用」两套写记忆协议竞争。
+                val toolsOn = toolRegistry != null && !toolsUnsupported
+
                 // 2) 获取记忆上下文（拆成稳定段与每轮都变的尾部段，见 MemoryContext）
-                val memoryContext = memoryManager?.buildContext(content)
+                val memoryContext = memoryManager?.buildContext(content, includeProtocol = !toolsOn)
 
                 // 2b) 知识库检索（voice 2026-11-16 裁「每条用户消息都跑检索」）。命中的只进
                 //    tail，绝不进 stable/系统提示——分层判据一行写死（local-knowledge-base.md）：
@@ -268,8 +272,8 @@ class ChatService(
                     replyLanguageInstruction(lang)
                 ).joinToString("\n\n")
 
-                // 记忆关闭时 stable 为空（模型压根没收到协议说明），历史里也不该回贴协议块
-                val memoryOn = !memoryContext?.stable.isNullOrBlank()
+                // 记忆关闭/工具模式生效时不回贴协议块（工具模式走工具读写记忆，不认文本围栏）
+                val memoryOn = !memoryContext?.stable.isNullOrBlank() && !toolsOn
                 val apiMessages = conversationManager.buildApiMessages(
                     systemPrompt = systemPrompt,
                     stableContext = memoryContext?.stable ?: "",

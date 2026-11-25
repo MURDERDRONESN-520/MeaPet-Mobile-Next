@@ -156,7 +156,15 @@ class MemoryManager(
      * @param currentInput 用户当前输入，用于匹配相关的短期/长期记忆
      * @return 两段上下文；记忆关闭时返回 [MemoryContext.EMPTY]
      */
-    suspend fun buildContext(currentInput: String): MemoryContext {
+    suspend fun buildContext(
+        currentInput: String,
+        /**
+         * 是否注入文本形式的 MemoryOpsProtocol 说明/提醒（llz e165004）。
+         * 工具模式下传 false：模型通过记忆工具读写，两套协议并存会让它
+         * 在「输出围栏块」与「调用工具」之间摇摆。人设与相关回忆始终保留。
+         */
+        includeProtocol: Boolean = true
+    ): MemoryContext {
         if (!isMemoryEnabled()) {
             Log.i(TAG, "buildContext skipped: memory disabled, no protocol/persona injected")
             return MemoryContext.EMPTY
@@ -171,10 +179,12 @@ class MemoryManager(
         }
 
         val stable = buildString {
-            append(MemoryOpsProtocol.instructions(lang))
+            if (includeProtocol) append(MemoryOpsProtocol.instructions(lang))
             if (facts.isNotEmpty()) {
-                appendLine()
-                appendLine()
+                if (length > 0) {
+                    appendLine()
+                    appendLine()
+                }
                 appendLine(personaHeader(lang))
                 facts.forEach { appendLine("- [${it.id}] (${typeLabel(lang, it.type)}) ${it.content}") }
             }
@@ -187,7 +197,7 @@ class MemoryManager(
                 appendLine()
             }
             // 提醒必须是最后一段：越靠近生成点，模型越不容易忘了输出协议块
-            append(MemoryOpsProtocol.reminder(lang))
+            if (includeProtocol) append(MemoryOpsProtocol.reminder(lang))
         }
 
         Log.d(
