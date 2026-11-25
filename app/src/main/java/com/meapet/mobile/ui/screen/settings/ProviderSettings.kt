@@ -72,7 +72,7 @@ internal fun ApiConfigSection(
 
     OutlinedTextField(
         value = local.apiKey,
-        onValueChange = { local.apiKey = it },
+        onValueChange = { local.updateApiKey(it) },
         label = { Text("API Key") },
         placeholder = { Text("sk-...") },
         modifier = Modifier
@@ -104,7 +104,7 @@ internal fun ApiConfigSection(
 
     OutlinedTextField(
         value = local.apiUrl,
-        onValueChange = { local.apiUrl = it },
+        onValueChange = { local.updateApiUrl(it) },
         label = { Text(stringResource(R.string.settings_api_url_label)) },
         modifier = Modifier
             .fillMaxWidth()
@@ -127,7 +127,7 @@ internal fun ModelParamsSection(
 
     OutlinedTextField(
         value = local.model,
-        onValueChange = { local.model = it },
+        onValueChange = { local.updateModel(it) },
         label = { Text(stringResource(R.string.settings_model_label)) },
         modifier = Modifier
             .fillMaxWidth()
@@ -197,7 +197,7 @@ internal fun ModelParamsSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                local.model = modelId
+                                local.updateModel(modelId)
                                 viewModel.selectModel(modelId)
                             }
                             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -275,7 +275,7 @@ internal fun ModelParamsSection(
     // 规格改了就要把话说改，不然人不敢碰这一格。
     OutlinedTextField(
         value = local.contextWindow,
-        onValueChange = { local.contextWindow = it.filter { c -> c.isDigit() } },
+        onValueChange = { local.updateContextWindow(it.filter { c -> c.isDigit() }) },
         label = { Text(stringResource(R.string.settings_context_window_label)) },
         supportingText = {
             Text(
@@ -356,7 +356,7 @@ internal fun WebSearchSection(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = local.webSearchDeepSeekKey,
-                    onValueChange = { local.webSearchDeepSeekKey = it },
+                    onValueChange = { local.updateDeepSeekKey(it) },
                     label = { Text(stringResource(R.string.settings_web_search_deepseek_key)) },
                     placeholder = { Text(stringResource(R.string.settings_web_search_deepseek_key_hint)) },
                     modifier = Modifier
@@ -384,7 +384,7 @@ internal fun WebSearchSection(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = local.webSearchAnySearchKey,
-                    onValueChange = { local.webSearchAnySearchKey = it },
+                    onValueChange = { local.updateAnySearchKey(it) },
                     label = { Text(stringResource(R.string.settings_web_search_anysearch_key)) },
                     placeholder = { Text(stringResource(R.string.settings_web_search_anysearch_key_hint)) },
                     modifier = Modifier

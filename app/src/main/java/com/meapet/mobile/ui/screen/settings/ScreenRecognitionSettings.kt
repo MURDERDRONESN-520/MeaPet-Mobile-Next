@@ -246,7 +246,7 @@ internal fun ScreenImageChannelCard(
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = local.visionModel,
-                            onValueChange = { local.visionModel = it },
+                            onValueChange = { local.updateVisionModel(it) },
                             label = { Text(stringResource(R.string.settings_screen_cloud_model_label)) },
                             placeholder = { Text(stringResource(R.string.settings_screen_cloud_model_hint)) },
                             modifier = Modifier

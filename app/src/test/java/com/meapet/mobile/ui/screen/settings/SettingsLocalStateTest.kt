@@ -1,0 +1,59 @@
+package com.meapet.mobile.ui.screen.settings
+
+import com.meapet.mobile.viewmodel.SettingsUiState
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * 设置本地编辑态的「脏字段」语义（llz 2faf81d 同类修复）：
+ * 备份导入在页面背后替换设置时，未编辑字段跟随新值、用户正在编辑的字段保持不动，
+ * 且离开页面只写回 dirty 字段，避免把旧副本盖到刚导入的新值上。
+ */
+class SettingsLocalStateTest {
+
+    private fun state(
+        apiKey: String = "old-key",
+        model: String = "old-model",
+        apiUrl: String = "old-url"
+    ) = SettingsUiState(apiKey = apiKey, model = model, apiUrl = apiUrl)
+
+    @Test
+    fun `未编辑字段跟随导入后的新 state`() {
+        val local = SettingsLocalState(state())
+        local.syncFrom(state(apiKey = "imported-key", model = "imported-model"), "", "")
+
+        assertEquals("imported-key", local.apiKey)
+        assertEquals("imported-model", local.model)
+    }
+
+    @Test
+    fun `用户编辑过的字段不被导入覆盖`() {
+        val local = SettingsLocalState(state())
+        local.updateApiKey("user-typing")
+
+        local.syncFrom(state(apiKey = "imported-key"), "", "")
+
+        assertEquals("user-typing", local.apiKey)
+    }
+
+    @Test
+    fun `initWebSearchKeys 不置脏，仍可被外部同步`() {
+        val local = SettingsLocalState(state())
+        local.initWebSearchKeys(anySearchKey = "", deepSeekKey = "initial")
+
+        local.syncFrom(state(), anySearchKey = "imported-any", deepSeekKey = "imported-deep")
+
+        assertEquals("imported-any", local.webSearchAnySearchKey)
+        assertEquals("imported-deep", local.webSearchDeepSeekKey)
+    }
+
+    @Test
+    fun `编辑过的联网 key 不被外部同步覆盖`() {
+        val local = SettingsLocalState(state())
+        local.updateDeepSeekKey("user-key")
+
+        local.syncFrom(state(), "", deepSeekKey = "imported-deep")
+
+        assertEquals("user-key", local.webSearchDeepSeekKey)
+    }
+}

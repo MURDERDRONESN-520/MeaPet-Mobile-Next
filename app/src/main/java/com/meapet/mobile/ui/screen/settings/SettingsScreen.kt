@@ -210,7 +210,7 @@ internal fun SettingsScreen(
         onUndo = { undo ->
             settingsViewModel.undoPending()
             // 文本框是本地编辑态、不跟随 DataStore 流，撤销后要手动同步回原值
-            if (undo is SettingsUndo.ResetPrompt) local.systemPrompt = undo.previousPrompt
+            if (undo is SettingsUndo.ResetPrompt) local.updateSystemPrompt(undo.previousPrompt)
         }
     )
 
@@ -219,9 +219,17 @@ internal fun SettingsScreen(
         onDispose { local.persist(settingsViewModel) }
     }
 
-    // 从列表点选模型时，同步本地输入框
-    LaunchedEffect(state.model) {
-        if (local.model != state.model) local.model = state.model
+    // 外部变更（备份导入等）把设置整批替换时，同步进未编辑字段；
+    // 用户正在编辑的字段（dirty）保持不动，避免失焦写回把导入结果冲掉（llz 2faf81d）。
+    LaunchedEffect(
+        state.apiKey, state.apiUrl, state.model, state.systemPrompt,
+        state.contextWindowTokens, state.screenVisionModel
+    ) {
+        local.syncFrom(
+            state = state,
+            anySearchKey = settingsViewModel.currentWebSearchAnySearchKey(),
+            deepSeekKey = settingsViewModel.currentWebSearchDeepSeekKey()
+        )
     }
 
     // 离开关于页时清掉手动检测更新的结果文案，避免下次进入还残留着上次的回执
