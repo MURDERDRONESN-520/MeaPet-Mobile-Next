@@ -75,8 +75,13 @@ object SlashCommand {
 
     private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
 
-    /** 预览列表：全部已知命令，按列出顺序展示。 */
-    val ENTRIES = listOf(
+    /**
+     * 预览列表：从统一能力注册表过滤出 SLASH 类且可见的命令，按下方 ALL 的顺序展示。
+     * 收编（plugin-system）：入口真值在 CapabilityRegistry；这里只保留展示所需文案，
+     * 增删入口须先改注册表，避免三处各自硬编码（人裁 2026-11-15「收编三处是必须的」）。
+     * 核心命令 locked=true 恒可见——DLC 开关关不掉核心功能。
+     */
+    private val ALL = listOf(
         Entry(COMPACT, R.string.slash_desc_compact),
         Entry(CLEAR, R.string.slash_desc_clear),
         Entry(MEMORY, R.string.slash_desc_memory),
@@ -93,6 +98,16 @@ object SlashCommand {
         // 退出是兜底命令，列在最末：/q 前缀仍能命中，但不抢常用命令的位置
         Entry(QUIT, R.string.slash_desc_quit),
     )
+
+    val ENTRIES: List<Entry> get() = run {
+        val registry = com.meapet.mobile.screen.dlc.CapabilityRegistry
+        // 核心项：保留各自文案；DLC 项：从注册表取 labelRes，启用才出现。
+        val core = ALL.filter { registry.isVisible(it.name) }
+        val dlc = registry.visibleSlashIds()
+            .filter { (id, _) -> ALL.none { it.name == id } } // 去重核心项
+            .map { (id, labelRes) -> Entry(id, labelRes) }
+        core + dlc
+    }
 
     /**
      * 整条输入（去首尾空白）是不是这条命令的**不带参数**形态。

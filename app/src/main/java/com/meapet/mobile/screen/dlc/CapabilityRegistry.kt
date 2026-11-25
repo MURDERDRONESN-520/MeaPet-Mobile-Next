@@ -1,0 +1,112 @@
+package com.meapet.mobile.screen.dlc
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+
+/**
+ * 统一能力注册表（plugin-system 人裁「丙+乙」：整表形状 + 三处收编）。
+ *
+ * ## 收编了哪三处
+ * 原先三处入口各自硬编码：`SlashCommand.ENTRIES`、`WidgetCatalog.GAMES`、`OverlayMenuWindow`。
+ * 现在它们的「哪些入口存在 / 是否启用」以本表为唯一真值；点击回调仍留在各自 UI
+ * （回调是 UI 行为，不塞进数据表）。
+ *
+ * ## 核心项不可关
+ * 人裁 2026-11-25：现有核心入口（清对话/退出/五棋/设置等）`locked=true`，固定启用，
+ * 不能被 DLC 开关关掉——否则违反「插件不得改变核心链路默认行为」。
+ * 只有 `locked=false` 的 DLC 项才随 `enabled` 显隐。
+ *
+ * ## 执行面六格（人裁「要」，当前无消费者，留坑）
+ * 见 [CapabilityEntry] 的 permissionLevel / reversible / idempotent / dryRunTemplate /
+ * auditFields / policyVersion 字段。若将来改口不给桌宠执行权，这六格应剪掉。
+ */
+enum class CapabilityKind { SLASH, WIDGET, OVERLAY }
+
+/** 写入/删除类能力的确认等级；翻译类 DLC 用 [NONE]。 */
+enum class PermissionLevel { NONE, CONFIRM_WRITE, CONFIRM_DELETE }
+
+data class CapabilityEntry(
+    val id: String,
+    val kind: CapabilityKind,
+    @StringRes val labelRes: Int,
+    @DrawableRes val iconRes: Int? = null,
+    /** 核心项固定启用不可关；DLC 项可关。 */
+    val locked: Boolean = true,
+    /** 当前启用态；locked 项恒为 true。 */
+    val enabled: Boolean = true,
+    /** 是否已导入资源包（DLC 项；核心项恒 true）。 */
+    val imported: Boolean = true,
+    /** 按需导入的资源包名；null = 无外部资源。 */
+    val resourcePack: String? = null,
+    // ── 执行面六格（预留，当前无消费者）──
+    val permissionLevel: PermissionLevel = PermissionLevel.NONE,
+    val reversible: Boolean = false,
+    val idempotent: Boolean = true,
+    val dryRunTemplate: String? = null,
+    val auditFields: Boolean = false,
+    val policyVersion: Int = 0,
+) {
+    /** 是否在 UI 上可见：已启用且已导入。 */
+    val visibleInUi: Boolean get() = enabled && imported
+}
+
+object CapabilityRegistry {
+    /**
+     * 核心项（locked=true）：原有三处硬编码入口收编于此。
+     * 这里只登记「存在与启用」，具体 label/icon 由消费方持有以免重复资源引用；
+     * [labelRes]/[iconRes] 留 null 表示该核心项的展示仍由原 UI 管（它本就有文案）。
+     */
+    val coreEntries: List<CapabilityEntry> = listOf(
+        // Slash（14 条，与 SlashCommand.KNOWN 对齐；id 用命令字面）
+        "/compact", "/clear", "/memory", "/diary", "/retry", "/rewind", "/export", "/context",
+        "/gomoku", "/xiangqi", "/ludo", "/go", "/chess", "/quit",
+    ).map { CapabilityEntry(id = it, kind = CapabilityKind.SLASH, labelRes = 0) } +
+        // Widget GAMES 类目
+        listOf(CapabilityEntry(id = "widget:games", kind = CapabilityKind.WIDGET, labelRes = 0)) +
+        // Overlay 菜单（7 项）
+        listOf(
+            "overlay:settings", "overlay:clear", "overlay:memory", "overlay:diary",
+            "overlay:compact", "overlay:placement", "overlay:window",
+        ).map { CapabilityEntry(id = it, kind = CapabilityKind.OVERLAY, labelRes = 0) }
+
+    /** 某 id 是否已登记且可见。核心项恒 true（locked）。 */
+    fun isVisible(id: String): Boolean =
+        coreEntries.firstOrNull { it.id == id }?.visibleInUi
+            ?: dlcEntries.firstOrNull { it.id == id }?.visibleInUi
+            ?: false
+
+    /** DLC 项（locked=false）：由外部在导入/启用时替换。默认空——当前没有已注册 DLC 能力。 */
+    @Volatile
+    var dlcEntries: List<CapabilityEntry> = emptyList()
+
+    /** 所有当前可见的 SLASH 类能力（核心 + DLC），供 SlashCommand 生成预览列表。 */
+    fun visibleSlashIds(): List<Pair<String, Int>> =
+        (coreEntries + dlcEntries)
+            .filter { it.kind == CapabilityKind.SLASH && it.visibleInUi }
+            .map { it.id to it.labelRes }
+
+    /**
+     * 启用一个 DLC 能力（人裁丙两态：导入与启用分离；未导入不能启用）。
+     * 返回是否成功；locked 核心项拒绝改动。
+     */
+    fun setEnabled(id: String, enabled: Boolean): Boolean {
+        val idx = dlcEntries.indexOfFirst { it.id == id }
+        if (idx < 0) return false // 核心项或未登记项不在此改
+        val cur = dlcEntries[idx]
+        if (cur.locked) return false
+        if (enabled && !cur.imported) return false // 未导入不能启用
+        dlcEntries = dlcEntries.toMutableList().also { it[idx] = cur.copy(enabled = enabled) }
+        return true
+    }
+
+    /** 标记 DLC 能力已导入（启用态不变）。 */
+    fun markImported(id: String, imported: Boolean): Boolean {
+        val idx = dlcEntries.indexOfFirst { it.id == id }
+        if (idx < 0) return false
+        val cur = dlcEntries[idx]
+        dlcEntries = dlcEntries.toMutableList().also {
+            it[idx] = cur.copy(imported = imported, enabled = if (imported) cur.enabled else false)
+        }
+        return true
+    }
+}
