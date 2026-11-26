@@ -440,8 +440,6 @@
     <string name="common_send_failed">送信に失敗しました</string>
     <string name="common_close">閉じる</string>
     <string name="common_more_options">その他のオプション</string>
-    <string name="common_clear_chat">会話を消去</string>
-    <string name="common_clear_chat_confirm_body">現在の会話履歴をすべて消去します。この操作は元に戻せません。続行しますか？</string>
     <string name="common_clear">消去</string>
     <string name="common_cd_session_voice_enable">このセッションの音声をオン</string>
     <string name="common_cd_session_voice_disable">このセッションの音声をオフ</string>

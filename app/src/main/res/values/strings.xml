@@ -441,8 +441,6 @@
     <string name="common_send_failed">发送失败</string>
     <string name="common_close">关闭</string>
     <string name="common_more_options">更多选项</string>
-    <string name="common_clear_chat">清除对话</string>
-    <string name="common_clear_chat_confirm_body">将清空当前全部对话记录，此操作不可恢复。确定继续吗？</string>
     <string name="common_clear">清除</string>
     <string name="common_cd_session_voice_enable">开启本次语音</string>
     <string name="common_cd_session_voice_disable">关闭本次语音</string>

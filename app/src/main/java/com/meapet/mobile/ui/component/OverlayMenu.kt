@@ -49,13 +49,11 @@ import com.meapet.mobile.tts.TtsManager
  * - TTS 播放中图标变为蓝色；
  * - 点击切换「本次会话」的语音（内存标志，重启恢复），静音时立即停止当前朗读。
  *
- * 「清除对话」的二次确认由上层的 Snackbar 负责（见 [com.meapet.mobile.ui.component.ConfirmSnackbarEffect]），
- * 本组件只把点击意图透传出去，不自己弹窗。
+ * 清屏走输入框里的 `/clear` 斜杠命令——本菜单不再提供「清除对话」入口（人裁 2026-11-26）。
  */
 @Composable
 fun OverlayMenu(
     onSettings: () -> Unit = {},
-    onClearConversation: () -> Unit = {},
     onShowMemories: () -> Unit = {},
     /** 进日记页（/diary 的菜单入口，两处同开一页）。 */
     onShowDiary: () -> Unit = {},
@@ -78,7 +76,6 @@ fun OverlayMenu(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showPopup by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
     var anchorHeight by remember { mutableStateOf(0) }
     val animProgress = remember { Animatable(0f) }
 
@@ -168,8 +165,6 @@ fun OverlayMenu(
                                 MenuEntry(stringResource(R.string.settings_page_root), R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }
                             }
                             HorizontalDivider()
-                            MenuEntry(stringResource(R.string.common_clear_chat), R.drawable.ic_menu_clear) { menuExpanded = false; showClearConfirm = true }
-                            HorizontalDivider()
                             MenuEntry(stringResource(R.string.common_view_memories), R.drawable.ic_menu_memory) { menuExpanded = false; onShowMemories() }
                             HorizontalDivider()
                             MenuEntry(stringResource(R.string.common_diary), R.drawable.ic_menu_diary) { menuExpanded = false; onShowDiary() }
@@ -193,23 +188,6 @@ fun OverlayMenu(
         }
     }
 
-    // 清除对话二次确认（防误触清空会话历史）
-    if (showClearConfirm) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text(stringResource(R.string.common_clear_chat)) },
-            text = { Text(stringResource(R.string.common_clear_chat_confirm_body)) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    showClearConfirm = false
-                    onClearConversation()
-                }) { Text(stringResource(R.string.common_clear), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(R.string.common_cancel)) }
-            }
-        )
-    }
 }
 
 /** 菜单项：文本 + 矢量图标（MDI，见 tools/icons.txt）。 */

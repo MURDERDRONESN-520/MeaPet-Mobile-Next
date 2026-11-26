@@ -440,8 +440,6 @@
     <string name="common_send_failed">Send failed</string>
     <string name="common_close">Close</string>
     <string name="common_more_options">More options</string>
-    <string name="common_clear_chat">Clear chat</string>
-    <string name="common_clear_chat_confirm_body">This will clear the entire conversation history on this device. This can\'t be undone. Continue?</string>
     <string name="common_clear">Clear</string>
     <string name="common_cd_session_voice_enable">Enable voice for this session</string>
     <string name="common_cd_session_voice_disable">Disable voice for this session</string>
