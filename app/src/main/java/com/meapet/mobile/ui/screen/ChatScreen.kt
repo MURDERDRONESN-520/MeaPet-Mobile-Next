@@ -773,10 +773,12 @@ private fun ChatPage(
                         }
                     },
                 )
-                // 上下文用量：容量条 → 图例文字+百分比，紧贴输入框下侧；档1 不画。
-                if (chatVisible) {
-                    com.meapet.mobile.ui.component.ContextUsageBar(usage = state.contextUsage)
-                }
+                // 上下文用量：容量条 → 图例文字+百分比，紧贴输入框下侧。
+                // 档1 用 ghost 幽灵占位（同高全透明）——保证档1→档2 发送键不跳。
+                com.meapet.mobile.ui.component.ContextUsageBar(
+                    usage = state.contextUsage,
+                    ghost = !chatVisible,
+                )
             }
         }
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -40,6 +41,12 @@ import com.meapet.mobile.chat.ContextUsage
 fun ContextUsageBar(
     usage: ContextUsage?,
     modifier: Modifier = Modifier,
+    /**
+     * 幽灵占位：档1（纯净档）传 true——只占住和正常态完全相同的高度，但不画任何内容。
+     * 这样档1→档2 切换时底部输入区高度不变，发送键不会上跳（人裁 2026-11-26）。
+     * 高度由同一套布局自然决定，不靠硬编码 dp（字体缩放也一致）。
+     */
+    ghost: Boolean = false,
 ) {
     val colors = SegmentColors()
     val u = usage ?: ContextUsage() // 空占位：四段皆 0、window=0，下面按 window=0 分支画空条
@@ -56,7 +63,9 @@ fun ContextUsageBar(
     )
     val compact = LocalConfiguration.current.screenWidthDp < 400
 
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp)) {
+    // ghost：整层透明但布局照旧——高度与正常态逐像素一致，发送键位置不随档位跳。
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp)
+        .graphicsLayer { alpha = if (ghost) 0f else 1f }) {
         // 顺序（从上到下）：容量条 → 图例文字 + 百分比。条紧贴输入框下沿，读数是它的注脚。
         Canvas(Modifier.fillMaxWidth().height(6.dp)) {
             val w = size.width
