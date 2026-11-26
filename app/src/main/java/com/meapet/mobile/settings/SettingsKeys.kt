@@ -17,11 +17,15 @@ object SettingsKeys {
     const val WEB_SEARCH_PROVIDER = "web_search_provider"
     const val WEB_SEARCH_ANYSEARCH_KEY = "web_search_anysearch_key"
     /**
-     * DeepSeek 联网搜索 Key（可选独立设置）：留空时复用主 LLM 的 [API_KEY]。
-     * 2026-11-25 人裁保持专有名——各家搜索服务 API 形状不同，必须各自专有实现，
-     * 故不能并成通用 `web_search_key`；AnySearch 另有一格 [WEB_SEARCH_ANYSEARCH_KEY]。
+     * 联网搜索是否复用主 LLM 的 [API_KEY] 当 DeepSeek Key（布尔，默认 true）。
+     *
+     * 2026-11-25 人裁：这一格原本存字符串 `web_search_deepseek_key`（留空则复用主 key），
+     * 但它问的其实是「主 key 是不是 DeepSeek 的、能不能拿来联网」——一个真/假判断，
+     * 不是另一把 key。改成布尔开关后：true 复用主 key，false 则 DeepSeek provider 无 key、
+     * 联网只剩 AnySearch。删掉独立 key 字符串格，消除「两格存同一把 key」。
+     * AnySearch 仍是独立一格 [WEB_SEARCH_ANYSEARCH_KEY]（各家 API 形状不同、各有专名）。
      */
-    const val WEB_SEARCH_DEEPSEEK_KEY = "web_search_deepseek_key"
+    const val WEB_SEARCH_REUSE_DEEPSEEK_KEY = "web_search_reuse_deepseek_key"
 
     /**
      * 模型的上下文窗口大小（token）。上下文预算由它算（见 `ContextBudget`），
@@ -378,6 +382,8 @@ object SettingsKeys {
         /** 保守默认：宁可少带，也不要撞上限报错。接大窗口模型的人自己往上调。 */
         const val CONTEXT_WINDOW_TOKENS = 32_768
         const val ENABLE_MEMORY = true
+        /** 联网搜索默认复用主 LLM key 当 DeepSeek key（用户可关；关后仅 AnySearch 可用）。 */
+        const val WEB_SEARCH_REUSE_DEEPSEEK_KEY = true
         const val ENABLE_AUTO_SUMMARY = true
         const val SUMMARY_INTERVAL = 10
 
@@ -503,10 +509,9 @@ object SettingsKeys {
  * 唯一真值派生编解码，不再自持另一份清单——改动只需动这里。
  */
 object BackupExportKeys {
-    /** 凭证 Key：主 LLM 与联网搜索双 key。与其余设置分开、独立成类导出。 */
+    /** 凭证 Key：主 LLM 与 AnySearch 的 key。复用开关不是 key，已移入 BOOL 表。 */
     val CREDENTIALS = listOf(
         SettingsKeys.API_KEY,
-        SettingsKeys.WEB_SEARCH_DEEPSEEK_KEY,
         SettingsKeys.WEB_SEARCH_ANYSEARCH_KEY,
     )
 
@@ -536,7 +541,7 @@ object BackupExportKeys {
         "enable_memory", "enable_auto_summary", "enable_dynamic_color",
         "enable_auto_update_check", "enable_click_poetry", "enable_click_poetry_search",
         "tts_main_enabled", "tts_overlay_enabled",
-        SettingsKeys.WEB_SEARCH_ENABLED,
+        SettingsKeys.WEB_SEARCH_ENABLED, SettingsKeys.WEB_SEARCH_REUSE_DEEPSEEK_KEY,
     )
 
     val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + BOOL

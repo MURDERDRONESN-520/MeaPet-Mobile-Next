@@ -37,7 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **版本演进**：1.8.0 = 15；1.8.1-beta.1 = 17（16 被从未发布的维护机调试包占用而跳过）；**1.8.1 正式版 = 18**。beta.1 → 正式版是覆盖升级，同签名。
 - **数据单向流动**：本版写下的数据（带 `dataVersion` 的交换 JSON、三个 SQLCipher Room 库、知识库 4→5 迁移后的区间表）旧版应用读不了；**17 → 18 是升级方向，18 → 17 没有降级路径**（Android 不允许低版本覆盖安装）。覆盖升级首开会先要求导出一份备份再动迁移，那份备份是唯一退路。beta.1 之后的数据格式改动（Room 4→5、`ChatMessage` 新增 tool 角色及 turn 字段、8 个新设置键）均归属 18，不存在"beta 与正式版数据不一致"需要兼容的问题。
-- **设置入包判据（人裁 2026-11-25）**：只有"能从官方这里重新获取"的那类（DLC、语音模型包）不进导出包；其余一律视为用户数据、必须可导出。据此：① 新增与设置/记忆平级的**「凭证 Key」备份类别**（`BackupCategory.CREDENTIALS`），主 `api_key` 与联网搜索双 key 单列其中、可独立勾选导出——三家 API 形状不同、各用专名，不能并成通用 key；② G4 设置白名单 26→32 键，beta 后偏好键入包（联网搜索开关/provider、记事本档位、AI 节奏、棋风、围棋路数）。运行态（引导进度、设备绑定、开发者选项）继续不入包。
+- **设置入包判据（人裁 2026-11-25）**：只有"能从官方这里重新获取"的那类（DLC、语音模型包）不进导出包；其余一律视为用户数据、必须可导出。据此：① 新增与设置/记忆平级的**「凭证 Key」备份类别**（`BackupCategory.CREDENTIALS`），主 `api_key` 与 AnySearch key 单列其中、可独立勾选导出；② G4 设置白名单 26→32 键，beta 后偏好键入包（联网搜索开关/provider、记事本档位、AI 节奏、棋风、围棋路数）。运行态（引导进度、设备绑定、开发者选项）继续不入包。
+- **DeepSeek 联网 key 改布尔复用开关**（人裁 2026-11-25）：原 `web_search_deepseek_key` 存字符串 key（留空复用主 key），但它问的其实是"主 key 是不是 DeepSeek 的、能否拿来联网"——一个真/假判断。改为布尔 `web_search_reuse_deepseek_key`（默认 true）：true 复用主 LLM key 作 DeepSeek 联网 key，false 则 DeepSeek provider 无 key、只剩 AnySearch。删独立 key 字符串格，消除"两格存同一把 key"；设置页输入框改开关。AnySearch 仍是独立 key 格（各家 API 形状不同、各有专名）。
 
 ## [1.8.1-beta.1] - 2026-11-25
 

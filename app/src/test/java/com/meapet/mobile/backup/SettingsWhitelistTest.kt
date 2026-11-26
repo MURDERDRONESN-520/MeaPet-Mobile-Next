@@ -53,6 +53,7 @@ class SettingsWhitelistTest {
         this[intPreferencesKey("game_ai_pace")] = 2
         this[intPreferencesKey("go_board_size")] = 19
         this[booleanPreferencesKey("web_search_enabled")] = true
+        this[booleanPreferencesKey("web_search_reuse_deepseek_key")] = true
         // 敏感/排除键——快照里存在也必须被挡在包外
         this[stringPreferencesKey("api_key")] = "sk-SECRET-勿入包"
         this[stringPreferencesKey("wallpaper_path")] = "/data/user/0/x/files/wallpaper/wallpaper_1.jpg"
@@ -164,27 +165,26 @@ class SettingsWhitelistTest {
         assertEquals(2, back[intPreferencesKey("game_ai_pace")])
         assertEquals(19, back[intPreferencesKey("go_board_size")])
         assertEquals(true, back[booleanPreferencesKey("web_search_enabled")])
-        // 三格 key 归「凭证」独立类别，设置包一律不带
+        // 凭证 key 归「凭证」独立类别，设置包一律不带；复用开关是布尔、归设置包
         assertFalse("api_key 不在设置包", text.contains("sk-SECRET-勿入包"))
-        assertFalse("双搜索 key 不在设置包", text.contains("web_search_deepseek_key"))
+        assertEquals(true, back[booleanPreferencesKey("web_search_reuse_deepseek_key")])
     }
 
     /**
      * 凭证类别（人裁 2026-11-25「所有 Key 单列一个集合，与设置、记忆平级」）：
-     * 主 api_key 与双搜索 key 进凭证包、逐格回读；非凭证键整包拒绝。
+     * 主 api_key 与 AnySearch key 进凭证包、逐格回读；非凭证键整包拒绝。
+     * DeepSeek 已改为布尔复用开关、不进凭证包。
      */
     @Test
     fun credentials_roundtripAndRejectForeignKeys() {
         val creds = mutablePreferencesOf().apply {
             this[stringPreferencesKey("api_key")] = "sk-MAIN"
-            this[stringPreferencesKey("web_search_deepseek_key")] = "sk-SEARCH-DS"
             this[stringPreferencesKey("web_search_anysearch_key")] = "sk-SEARCH-AS"
             this[stringPreferencesKey("model")] = "不该进凭证包"
         }
         val text = SettingsWhitelist.encodeCredentials(creds)
         val back = SettingsWhitelist.decodeCredentials(text)
         assertEquals("sk-MAIN", back[stringPreferencesKey("api_key")])
-        assertEquals("sk-SEARCH-DS", back[stringPreferencesKey("web_search_deepseek_key")])
         assertEquals("sk-SEARCH-AS", back[stringPreferencesKey("web_search_anysearch_key")])
         assertFalse("非凭证键不进凭证包", text.contains("不该进凭证包"))
         try {

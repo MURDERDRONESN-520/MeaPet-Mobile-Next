@@ -1021,7 +1021,7 @@
     <string name="settings_web_search_provider_help_title">联网搜索与服务商</string>
     <string name="settings_web_search_provider_help">自动：优先匹配聊天接口的服务商，否则依次选择有 Key 的 DeepSeek、支持匿名的 AnySearch。自动模式调用失败时会尝试下一家；手动指定时不切换。
 
-DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留空使用匿名档。
+DeepSeek 复用主 LLM 的 Key（由下方开关控制）；关掉后 DeepSeek 无 Key、联网只剩 AnySearch。AnySearch 留空使用匿名档。
 
 查询词和网页地址会发送给实际使用的服务商，可能产生费用。
 
@@ -1029,8 +1029,8 @@ DeepSeek 优先使用独立 Key；留空时复用主 LLM 的 Key。AnySearch 留
     <string name="settings_web_search_provider_auto">自动</string>
     <string name="settings_web_search_provider_deepseek">DeepSeek</string>
     <string name="settings_web_search_provider_anysearch">AnySearch</string>
-    <string name="settings_web_search_deepseek_key">DeepSeek API Key（可选）</string>
-    <string name="settings_web_search_deepseek_key_hint">留空复用主 LLM 的 Key</string>
+    <string name="settings_web_search_reuse_deepseek_key">复用主 Key 作 DeepSeek Key</string>
+    <string name="settings_web_search_reuse_deepseek_key_desc">开启＝你的主 LLM Key 也是 DeepSeek 的，联网搜索直接复用；关闭＝DeepSeek 联网不可用，只剩 AnySearch</string>
     <string name="settings_web_search_anysearch_key">AnySearch API Key（可选）</string>
     <string name="settings_web_search_anysearch_key_hint">留空使用匿名档</string>
     <string name="settings_web_search_show">显示</string>

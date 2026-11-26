@@ -34,7 +34,7 @@ class WebToolsTest {
         chatBaseUrl = "https://integrate.api.nvidia.com/v1",
         chatApiKey = "test-chat-key",
         anySearchKey = "",
-        deepSeekKey = "test-deepseek-key"
+        reuseDeepSeekKey = true
     )
 
     @Test
@@ -64,15 +64,15 @@ class WebToolsTest {
     }
 
     @Test
-    fun `主 LLM key 空且无独立 key 时返回 not_configured 信封`() = runTest {
-        // key 随主 LLM：chatApiKey 与 deepSeekKey 都空 ⇒ provider 不可用。
+    fun `主 LLM key 空时返回 not_configured 信封`() = runTest {
+        // 复用开关开、但主 key 空 ⇒ DeepSeek provider 无 key、不可用。
         // 注意宿主端点故意用 NVIDIA——验证不再用 host 白名单把复用判假（人裁 2026-11-25）。
         val noProvider = factory().create(
             selectedId = "deepseek",
             chatBaseUrl = "https://integrate.api.nvidia.com/v1",
             chatApiKey = "",
             anySearchKey = "",
-            deepSeekKey = ""
+            reuseDeepSeekKey = true
         )
         val obj = Json.parseToJsonElement(noProvider.first().execute("""{"query":"hi"}""")).jsonObject
         assertFalse(obj["ok"]!!.toString().toBoolean())
@@ -80,15 +80,31 @@ class WebToolsTest {
     }
 
     @Test
-    fun `非 DeepSeek 端点也复用主 LLM key（不把复用判假）`() = runTest {
-        // 主 LLM 端点不是 DeepSeek，但 key 随主 LLM：provider 应可用（不会 not_configured）。
+    fun `复用开关关时主 key 再全也不给 DeepSeek_只剩 AnySearch`() = runTest {
+        // 新语义：开关是「主 key 是不是 DeepSeek 的」声明。关掉后即便主 key 有值，
+        // DeepSeek provider 也拿不到 key ⇒ selectedId=deepseek 时无 provider ⇒ not_configured。
+        val off = factory().create(
+            selectedId = "deepseek",
+            chatBaseUrl = "https://api.deepseek.com/v1",
+            chatApiKey = "test-chat-key",
+            anySearchKey = "",
+            reuseDeepSeekKey = false
+        )
+        val obj = Json.parseToJsonElement(off.first().execute("""{"query":"hi"}""")).jsonObject
+        assertFalse(obj["ok"]!!.toString().toBoolean())
+        assertEquals("not_configured", obj["error"]?.toString()?.trim('"'))
+    }
+
+    @Test
+    fun `复用开关开时非 DeepSeek 端点也复用主 LLM key`() = runTest {
+        // 主 LLM 端点不是 DeepSeek，但复用开关开着：provider 应可用（不会 not_configured）。
         // 这里只到"provider 非空"——真联网不可取证，借 llz 上游代码作间接证明。
         val withReusedKey = factory().create(
             selectedId = "deepseek",
             chatBaseUrl = "https://integrate.api.nvidia.com/v1",
             chatApiKey = "test-chat-key",
             anySearchKey = "",
-            deepSeekKey = ""
+            reuseDeepSeekKey = true
         )
         // 非 not_configured 即为可用（失败会落 unavailable：假引擎返回 {} 无法 decode）
         val result = withReusedKey.first().execute("""{"query":"hi"}""")

@@ -361,29 +361,12 @@ internal fun WebSearchSection(
 
             if (state.webSearchProvider != com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = local.webSearchDeepSeekKey,
-                    onValueChange = { local.updateDeepSeekKey(it) },
-                    label = { Text(stringResource(R.string.settings_web_search_deepseek_key)) },
-                    placeholder = { Text(stringResource(R.string.settings_web_search_deepseek_key_hint)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .saveOnFocusChange { viewModel.saveWebSearchDeepSeekKey(local.webSearchDeepSeekKey) },
-                    singleLine = true,
-                    visualTransformation = if (local.webSearchDeepSeekKeyVisible)
-                        VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = {
-                            local.webSearchDeepSeekKeyVisible = !local.webSearchDeepSeekKeyVisible
-                        }) {
-                            Text(
-                                if (local.webSearchDeepSeekKeyVisible)
-                                    stringResource(R.string.settings_web_search_hide)
-                                else stringResource(R.string.settings_web_search_show)
-                            )
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                SettingsSwitchRow(
+                    label = stringResource(R.string.settings_web_search_reuse_deepseek_key),
+                    description = stringResource(R.string.settings_web_search_reuse_deepseek_key_desc),
+                    checked = state.reuseDeepSeekKey,
+                    darkTheme = darkTheme,
+                    onCheckedChange = viewModel::updateReuseDeepSeekKey
                 )
             }
 

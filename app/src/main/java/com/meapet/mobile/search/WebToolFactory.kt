@@ -10,14 +10,15 @@ class WebToolFactory(private val http: JsonHttpClient) {
         chatBaseUrl: String,
         chatApiKey: String,
         anySearchKey: String,
-        deepSeekKey: String = ""
+        reuseDeepSeekKey: Boolean = true
     ): List<Tool> {
-        // Key 随主 LLM（人裁 2026-11-25）：联网搜索只有 DeepSeek 服务端支持（账单记模型），
-        // 开关打开时必然走那条路，故不做 host 白名单判定——chatBaseUrl 不参与 key 决策，
-        // 只留给 resolver 做 auto 路由。独立 key 仅在显式配置时才覆盖。
-        val resolvedDeepSeekKey = deepSeekKey.trim().ifEmpty { chatApiKey.trim() }
+        // 复用开关（人裁 2026-11-25）：这一格问的是「主 key 是不是 DeepSeek 的、能不能拿来联网」，
+        // 一个真/假判断，不是另一把 key。true 时把主 LLM key 交给 DeepSeek provider；
+        // false 时给它空 key（isAvailable=false，auto 路由自动跳过、只剩 AnySearch）。
+        // 不再做 host 白名单判定——是否可复用由用户显式声明，不靠猜 host。
+        val deepSeekKey = if (reuseDeepSeekKey) chatApiKey.trim() else ""
         val resolver = WebProviderResolver(listOf(
-            DeepSeekWebProvider(http, apiKeyProvider = { resolvedDeepSeekKey }),
+            DeepSeekWebProvider(http, apiKeyProvider = { deepSeekKey }),
             AnySearchWebProvider(http, apiKeyProvider = { anySearchKey })
         ))
         val provider = resolver.resolve(selectedId, chatBaseUrl)

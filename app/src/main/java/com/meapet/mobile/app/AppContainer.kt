@@ -524,7 +524,7 @@ class AppContainer(
                 chatBaseUrl = chatBaseUrl,
                 chatApiKey = chatApiKey,
                 anySearchKey = settingsManager.getWebSearchAnySearchKey(),
-                deepSeekKey = settingsManager.getWebSearchDeepSeekKey()
+                reuseDeepSeekKey = settingsManager.reuseDeepSeekKey()
             )
         }
 

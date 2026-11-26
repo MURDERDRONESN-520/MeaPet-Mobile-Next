@@ -71,10 +71,10 @@ object SettingsWhitelist {
     private val ALL: List<Preferences.Key<*>> = TYPED.map { it.first }
 
     /**
-     * 防漂移哨兵=32 键（26 封版 + beta 后偏好键）。三格凭证 key 已单列为独立类别、不走设置包。
+     * 防漂移哨兵=33 键（26 封版 + beta 后偏好键，含布尔复用开关）。凭证 key 单列为独立类别、不走设置包。
      * 清单在 BackupExportKeys；此处只锁数量。
      */
-    const val KEY_COUNT = 32
+    const val KEY_COUNT = 33
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"

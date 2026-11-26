@@ -231,8 +231,7 @@ internal fun SettingsScreen(
     ) {
         local.syncFrom(
             state = state,
-            anySearchKey = settingsViewModel.currentWebSearchAnySearchKey(),
-            deepSeekKey = settingsViewModel.currentWebSearchDeepSeekKey()
+            anySearchKey = settingsViewModel.currentWebSearchAnySearchKey()
         )
     }
 

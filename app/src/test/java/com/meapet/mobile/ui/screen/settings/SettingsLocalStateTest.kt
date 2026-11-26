@@ -20,7 +20,7 @@ class SettingsLocalStateTest {
     @Test
     fun `未编辑字段跟随导入后的新 state`() {
         val local = SettingsLocalState(state())
-        local.syncFrom(state(apiKey = "imported-key", model = "imported-model"), "", "")
+        local.syncFrom(state(apiKey = "imported-key", model = "imported-model"), "")
 
         assertEquals("imported-key", local.apiKey)
         assertEquals("imported-model", local.model)
@@ -31,7 +31,7 @@ class SettingsLocalStateTest {
         val local = SettingsLocalState(state())
         local.updateApiKey("user-typing")
 
-        local.syncFrom(state(apiKey = "imported-key"), "", "")
+        local.syncFrom(state(apiKey = "imported-key"), "")
 
         assertEquals("user-typing", local.apiKey)
     }
@@ -39,21 +39,20 @@ class SettingsLocalStateTest {
     @Test
     fun `initWebSearchKeys 不置脏，仍可被外部同步`() {
         val local = SettingsLocalState(state())
-        local.initWebSearchKeys(anySearchKey = "", deepSeekKey = "initial")
+        local.initWebSearchKeys(anySearchKey = "")
 
-        local.syncFrom(state(), anySearchKey = "imported-any", deepSeekKey = "imported-deep")
+        local.syncFrom(state(), anySearchKey = "imported-any")
 
         assertEquals("imported-any", local.webSearchAnySearchKey)
-        assertEquals("imported-deep", local.webSearchDeepSeekKey)
     }
 
     @Test
-    fun `编辑过的联网 key 不被外部同步覆盖`() {
+    fun `编辑过的 AnySearch key 不被外部同步覆盖`() {
         val local = SettingsLocalState(state())
-        local.updateDeepSeekKey("user-key")
+        local.updateAnySearchKey("user-key")
 
-        local.syncFrom(state(), "", deepSeekKey = "imported-deep")
+        local.syncFrom(state(), anySearchKey = "imported-any")
 
-        assertEquals("user-key", local.webSearchDeepSeekKey)
+        assertEquals("user-key", local.webSearchAnySearchKey)
     }
 }

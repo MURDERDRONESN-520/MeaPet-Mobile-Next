@@ -94,7 +94,8 @@ class SettingsManager(
     private val KEY_WEB_SEARCH_ENABLED = booleanPreferencesKey(SettingsKeys.WEB_SEARCH_ENABLED)
     private val KEY_WEB_SEARCH_PROVIDER = stringPreferencesKey(SettingsKeys.WEB_SEARCH_PROVIDER)
     private val KEY_WEB_SEARCH_ANYSEARCH_KEY = stringPreferencesKey(SettingsKeys.WEB_SEARCH_ANYSEARCH_KEY)
-    private val KEY_WEB_SEARCH_DEEPSEEK_KEY = stringPreferencesKey(SettingsKeys.WEB_SEARCH_DEEPSEEK_KEY)
+    private val KEY_WEB_SEARCH_REUSE_DEEPSEEK_KEY =
+        booleanPreferencesKey(SettingsKeys.WEB_SEARCH_REUSE_DEEPSEEK_KEY)
     private val KEY_ENABLE_KNOWLEDGE = booleanPreferencesKey(SettingsKeys.ENABLE_KNOWLEDGE)
     private val KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED =
         booleanPreferencesKey(SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED)
@@ -590,7 +591,14 @@ class SettingsManager(
     fun getWebSearchProvider(): com.meapet.mobile.config.WebSearchProviderId =
         com.meapet.mobile.config.WebSearchProviderId.parse(currentPrefs()[KEY_WEB_SEARCH_PROVIDER])
     fun getWebSearchAnySearchKey(): String = currentPrefs()[KEY_WEB_SEARCH_ANYSEARCH_KEY].orEmpty()
-    fun getWebSearchDeepSeekKey(): String = currentPrefs()[KEY_WEB_SEARCH_DEEPSEEK_KEY].orEmpty()
+    /** 是否复用主 LLM key 作 DeepSeek 联网 key（默认 true；false 则 DeepSeek provider 无 key）。 */
+    fun reuseDeepSeekKey(): Boolean =
+        currentPrefs()[KEY_WEB_SEARCH_REUSE_DEEPSEEK_KEY] ?: SettingsKeys.Defaults.WEB_SEARCH_REUSE_DEEPSEEK_KEY
+
+    /** 复用开关流（默认 true），供设置页实时反映导入/外部变更。 */
+    val reuseDeepSeekKeyFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_WEB_SEARCH_REUSE_DEEPSEEK_KEY] ?: SettingsKeys.Defaults.WEB_SEARCH_REUSE_DEEPSEEK_KEY
+    }
 
     /** 一次快照同时取聊天端点与明文 Key，供 DeepSeek 官方端点复用聊天 Key（llz canReuseChatKey）。 */
     fun getApiConnection(): Pair<String, String> = getApiUrl() to getApiKey()
@@ -607,8 +615,8 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { it[KEY_WEB_SEARCH_ANYSEARCH_KEY] = key }
     }
 
-    suspend fun setWebSearchDeepSeekKey(key: String) {
-        cachedPrefs = dataStore.edit { it[KEY_WEB_SEARCH_DEEPSEEK_KEY] = key }
+    suspend fun setReuseDeepSeekKey(reuse: Boolean) {
+        cachedPrefs = dataStore.edit { it[KEY_WEB_SEARCH_REUSE_DEEPSEEK_KEY] = reuse }
     }
     fun getTemperature(): Double = currentPrefs()[KEY_TEMPERATURE] ?: SettingsKeys.Defaults.TEMPERATURE
     fun getMaxTokens(): Int = currentPrefs()[KEY_MAX_TOKENS] ?: SettingsKeys.Defaults.MAX_TOKENS
