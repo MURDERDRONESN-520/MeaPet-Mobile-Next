@@ -150,8 +150,11 @@ class OverlayBubbleWindow(context: Context) {
         if (isAdded) place()
     }
 
-    /** 添加一条 AI 回复气泡。 */
-    fun addBubble(text: String) {
+    /**
+     * 添加一条 AI 回复气泡，返回气泡 View 供调用方提前收起（如"请等待合成"在出声时移除）。
+     * 现有调用方可忽略返回值。
+     */
+    fun addBubble(text: String): TextView? {
         cancelPendingDestroy()
 
         val tail = anchor?.let(::desiredTail) ?: TailBubbleDrawable.Side.LEFT
@@ -164,7 +167,8 @@ class OverlayBubbleWindow(context: Context) {
         if (!isAdded) {
             try { windowManager.addView(container, params) } catch (e: Exception) {
                 Log.w(TAG, "Failed to add bubble window: ${e.message}")
-                return
+                container.removeView(bubble)
+                return null
             }
         }
         // 布局完成后重定位（WRAP_CONTENT 尺寸此刻才可用）
@@ -191,6 +195,16 @@ class OverlayBubbleWindow(context: Context) {
             val oldest = container.getChildAt(0) as? TextView ?: break
             removeOldest(oldest)
         }
+        return bubble
+    }
+
+    /** 主动收起一条气泡（取消其定时淡出任务并移除），用于"请等待合成"被结果替换。 */
+    fun dismissBubble(bubble: TextView) {
+        fadeTasks.firstOrNull { it.first === bubble }?.let { (_, r) -> mainHandler.removeCallbacks(r) }
+        fadeTasks.removeAll { it.first === bubble }
+        bubble.animate().cancel()
+        container.removeView(bubble)
+        maybeScheduleDestroy()
     }
 
     /** 释放窗口（取消全部任务并移除）。 */

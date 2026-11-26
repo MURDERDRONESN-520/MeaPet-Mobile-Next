@@ -30,6 +30,7 @@ import com.meapet.mobile.app.AppContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenRead
@@ -1049,9 +1050,25 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             return
         }
         pickRegionThen { text ->
-            container.ttsManager.speakLongText(text)
-            bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_read_aloud_started))
-            Log.i(TAG, "OCR朗读(框选)开始：${text.length} 字")
+            // 合成阶段先给一条等待气泡（TTS 首次加载模型要数秒），出声/失败时收起换成结果
+            val waitBubble = bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_read_aloud_synthesizing))
+            serviceScope.launch {
+                container.ttsManager.speakLongText(text)
+                // TtsManager 的 isPlaying 在首块合成完、真正出声时才置 true（合成/排队阶段为 false）。
+                // 等它翻 true 再提示，否则用户会看到"开始朗读"却没声音。
+                // speakLongText 内部先把 isPlaying 置 false，故这里 first{it} 只会等本次的首块。
+                val started = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                    container.ttsManager.isPlaying.first { it }
+                }
+                waitBubble?.let { bubbleWindow?.dismissBubble(it) }
+                if (started == true) {
+                    bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_read_aloud_started))
+                    Log.i(TAG, "OCR朗读(框选)开始发声：${text.length} 字")
+                } else {
+                    bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_read_aloud_failed))
+                    Log.w(TAG, "OCR朗读(框选)未能在 15s 内开始发声：${text.length} 字")
+                }
+            }
         }
     }
 

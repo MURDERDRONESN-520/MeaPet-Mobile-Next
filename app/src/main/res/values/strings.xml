@@ -1129,5 +1129,7 @@
     <string name="toolbox_ocr_no_text">未识别到文字</string>
     <string name="toolbox_ocr_read_aloud">OCR朗读</string>
     <string name="toolbox_ocr_read_aloud_started">开始朗读</string>
+    <string name="toolbox_ocr_read_aloud_failed">朗读未能开始，请检查语音包或稍后重试</string>
+    <string name="toolbox_ocr_read_aloud_synthesizing">请等待合成…</string>
     <string name="overlay_region_hint">拖动框选要识别的文字 · 松手复制 · 轻点取消</string>
 </resources>
