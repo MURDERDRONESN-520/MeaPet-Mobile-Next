@@ -1121,6 +1121,11 @@
     <string name="read_aloud_started">読み上げを開始しました</string>
     <string name="read_aloud_unavailable">読み上げを利用できません</string>
 
+    <!-- システムのテキスト選択バブル「MeaPet に話す」入口（ACTION_PROCESS_TEXT） -->
+    <string name="talk_to_mea_label">MeaPet に話す</string>
+    <string name="talk_to_mea_empty">文字が選択されていません</string>
+    <string name="talk_to_mea_draft_kept">未送信の下書きを保持し、選択文字をクリップボードにコピーしました</string>
+
     <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
     <string name="overlay_menu_toolbox">ツールボックス</string>
     <string name="toolbox_ocr_copy">OCRコピー</string>

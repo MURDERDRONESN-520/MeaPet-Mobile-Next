@@ -99,7 +99,9 @@ fun ChatInputBar(
             }
             BasicTextField(
                 value = inputText,
-                onValueChange = { if (!isLoading) onInputChange(it) },
+                // 在途期间也允许输入（人裁 2026-11-26）：只禁发送，发送键在途时被进度圈替换，
+                // ViewModel 侧还有 isLoading 门禁；输入框本身不再拦。
+                onValueChange = onInputChange,
                 modifier = Modifier
                     .weight(1f)
                     .graphicsLayer { alpha = if (barVisible) 1f else 0f }

@@ -64,6 +64,7 @@ import com.meapet.mobile.ui.theme.MeaPetTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -86,6 +87,9 @@ private data class DiaryBackfillWait(val done: Int, val total: Int, val writingD
 class MainActivity : ComponentActivity() {
 
     private lateinit var glSurfaceView: GLSurfaceView
+
+    /** 系统文本气泡入口带来的待注入文字；StateFlow 保证冷启首次组合也能拿到。 */
+    private val pendingTalk = MutableStateFlow<String?>(null)
 
     /** 开发者选项「显示触摸 T 字」的覆盖层，与 glSurfaceView 同坐标空间。 */
     private lateinit var tapZoneOverlay: com.meapet.mobile.live2d.TapZoneOverlayView
@@ -148,6 +152,9 @@ class MainActivity : ComponentActivity() {
         }
 
         container = MeaPetApplication.from(applicationContext as android.app.Application)
+
+        // 系统文本气泡入口：取一次待注入文字（onCreate 冷启路径）。
+        readTalkIntent(intent)
 
         // LaTeX 符号表/字体表解析（实测 1s+）投递到后台：MarkdownText 首次渲染时若在主线程
         // 触发，会把首帧直接卡住（2026-11-15 真机排查结论）。这里在后台提前做完。
@@ -480,6 +487,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         },
+                        pendingTalk = pendingTalk,
+                        onPendingTalkConsumed = { pendingTalk.value = null },
                     )
                 }
             }
@@ -551,6 +560,19 @@ class MainActivity : ComponentActivity() {
             // 长按成功的那一帧 T 就要浮出，不能等下一次 invalidate
             PetPlacement.tick.collect { syncTapZoneOverlay() }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readTalkIntent(intent)
+    }
+
+    /** 系统文本气泡入口：取一次待注入文字（onCreate 冷启与 onNewIntent 两路都走这里）。 */
+    private fun readTalkIntent(intent: Intent?) {
+        if (intent?.action != TalkToMeaActivity.ACTION_TALK_TO_MEA) return
+        val text = intent.getStringExtra(TalkToMeaActivity.EXTRA_TALK_TEXT)
+        if (!text.isNullOrBlank()) pendingTalk.value = text
     }
 
     override fun onStart() {

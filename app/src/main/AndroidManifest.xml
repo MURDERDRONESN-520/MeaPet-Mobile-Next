@@ -73,6 +73,23 @@
             </intent-filter>
         </activity>
 
+        <!-- 系统文本气泡「和 MeaPet 说说」入口：选中文字后系统菜单出现该项。
+             透明无界面，取出 EXTRA_PROCESS_TEXT 转交 MainActivity 后 finish；不自动发送。
+             exported=true 是系统拉起的前提。 -->
+        <activity
+            android:name=".ui.TalkToMeaActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/talk_to_mea_label"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Floating overlay service -->
         <service
             android:name=".live2d.overlay.FloatingLive2dService"

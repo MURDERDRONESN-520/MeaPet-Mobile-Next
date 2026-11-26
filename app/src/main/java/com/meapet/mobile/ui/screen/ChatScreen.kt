@@ -164,7 +164,10 @@ fun ChatScreenContent(
      * 调位态必须由主界面发起、又要把值写进形象那套设置，两边拿同一个 VM 比再造一个
      * 全局状态对象干净：`OnboardingTour` 那种全局件是因为要跨 Activity 生命周期，这里不需要。
      */
-    settingsViewModel: SettingsViewModel = viewModel()
+    settingsViewModel: SettingsViewModel = viewModel(),
+    /** 系统文本气泡入口带来的待注入文字（一次一格，消费后回调清空）。 */
+    pendingTalk: kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.emptyFlow(),
+    onPendingTalkConsumed: () -> Unit = {},
 ) {
     // rememberSaveable：语言切换（<33 的 recreate）等配置重建后回到原页，不再被踢回主界面
     var currentPage by rememberSaveable { mutableStateOf(Page.CHAT) }
@@ -199,6 +202,32 @@ fun ChatScreenContent(
 
     // ── 新手引导：段1 第一次打开自动播；段2 起每次打开先问「要不要继续」──
     val chatState = chatViewModel.state.collectAsState().value
+
+    // 系统文本气泡「和 MeaPet 说说」：文字进输入框但不发送；已有草稿则写剪贴板，两头都保住。
+    val talkContext = LocalContext.current
+    LaunchedEffect(Unit) {
+        pendingTalk.collect { text ->
+            if (text.isNullOrBlank()) return@collect
+            if (chatViewModel.state.value.inputText.isNotBlank()) {
+                val clip = android.content.ClipData.newPlainText("MeaPet talk", text)
+                val cm = talkContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                    as android.content.ClipboardManager
+                cm.setPrimaryClip(clip)
+                android.widget.Toast.makeText(
+                    talkContext, R.string.talk_to_mea_draft_kept, android.widget.Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                chatViewModel.onEvent(ChatEvent.UpdateInput(text))
+            }
+            chatViewModel.onEvent(ChatEvent.OpenChat)
+            onPendingTalkConsumed()
+        }
+    }
+
+    // 系统气泡在非聊天页触发时直接跳回聊天页（chatOpenRequest 计数器，同 /diary 口径）。
+    LaunchedEffect(chatState.chatOpenRequest) {
+        if (chatState.chatOpenRequest > 0) currentPage = Page.CHAT
+    }
 
     // /diary 命令：计数器自增 → 切到日记页（与菜单「日记」同开一页，不用 boolean：连敲两次也各切一次）
     LaunchedEffect(chatState.diaryOpenRequest) {

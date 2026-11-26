@@ -413,6 +413,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.DismissMemoryInfo -> dismissMemoryInfo()
             is ChatEvent.DismissUpdateNotice -> dismissUpdateNotice()
             is ChatEvent.DismissNotice -> _state.update { it.copy(notice = null) }
+            is ChatEvent.OpenChat -> _state.update { it.copy(chatOpenRequest = it.chatOpenRequest + 1) }
         }
     }
 

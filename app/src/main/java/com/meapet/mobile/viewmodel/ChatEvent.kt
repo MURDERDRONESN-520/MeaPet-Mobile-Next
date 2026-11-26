@@ -12,6 +12,9 @@ sealed interface ChatEvent {
     /** 更新输入框文本。 */
     data class UpdateInput(val text: String) : ChatEvent
 
+    /** 请求跳回聊天页（系统文本气泡入口在非聊天页触发时用）。 */
+    data object OpenChat : ChatEvent
+
     /** 清除对话历史。 */
     data object ClearConversation : ChatEvent
 

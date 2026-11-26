@@ -1121,6 +1121,11 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="read_aloud_started">Reading aloud</string>
     <string name="read_aloud_unavailable">Read aloud unavailable</string>
 
+    <!-- System text-selection bubble "Talk to MeaPet" entry (ACTION_PROCESS_TEXT) -->
+    <string name="talk_to_mea_label">Talk to MeaPet</string>
+    <string name="talk_to_mea_empty">No text selected</string>
+    <string name="talk_to_mea_draft_kept">Unsent draft kept; selected text copied to clipboard</string>
+
     <!-- Floating double-tap menu "Toolbox" collapsible group -->
     <string name="overlay_menu_toolbox">Toolbox</string>
     <string name="toolbox_ocr_copy">OCR copy</string>
