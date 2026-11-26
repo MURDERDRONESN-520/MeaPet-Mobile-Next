@@ -414,6 +414,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.DismissUpdateNotice -> dismissUpdateNotice()
             is ChatEvent.DismissNotice -> _state.update { it.copy(notice = null) }
             is ChatEvent.OpenChat -> _state.update { it.copy(chatOpenRequest = it.chatOpenRequest + 1) }
+            is ChatEvent.OpenChatTier2 -> _state.update {
+                it.copy(chatOpenRequest = it.chatOpenRequest + 1, talkTier2Request = it.talkTier2Request + 1)
+            }
         }
     }
 

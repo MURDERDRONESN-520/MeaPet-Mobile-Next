@@ -70,24 +70,47 @@ class BackupImporter(
         selected: Set<BackupCategory>,
     ): BackupImportSummary {
         val contents = BackupInspector.inspect(stageFile, password, text)
-        val plan = order.filter { it in selected && contents.perCategory.containsKey(it) }
+        // 跨来源映射：识别源格式 → 各文本条目转规范化 JSON 后交 applier（回灌侧零改动）
+        val source = BackupContentMapper.detect(contents.manifest)
+        // llz 包把 api_key 塞在 settings 里：若用户勾了 settings 且包里有 key，
+        // 隐式补一个 CREDENTIALS 回灌（包内无此条目，故单独取 settings 原文提取）。
+        val llzCredentialsJson = if (
+            source == BackupContentMapper.Source.LLZ_1_9_0 &&
+            BackupCategory.SETTINGS in selected &&
+            contents.perCategory.containsKey(BackupCategory.SETTINGS)
+        ) {
+            BackupContentMapper.llzCredentials(
+                BackupInspector.readText(contents, BackupCategory.SETTINGS, stageFile, password, text).orEmpty()
+            )
+        } else null
+        val plan = buildList {
+            order.forEach { category ->
+                if (category in selected && contents.perCategory.containsKey(category)) add(category)
+            }
+            if (llzCredentialsJson != null && BackupCategory.CREDENTIALS !in this) add(BackupCategory.CREDENTIALS)
+        }
         val undos = mutableListOf<Pair<BackupCategory, BackupUndo>>()
         val tempFiles = mutableListOf<File>()
         var bytes = 0L
         try {
             plan.forEach { category ->
-                val (path, header) = contents.perCategory.getValue(category)
+                val (path, header) = contents.perCategory[category]
+                    ?: ("" to null) // 隐式 CREDENTIALS（从 llz settings 提取）无包内条目
+                fun mappedText(): String {
+                    val raw = BackupInspector.readText(contents, category, stageFile, password, text).orEmpty()
+                    return BackupContentMapper.map(source, category, raw) ?: raw
+                }
                 val undo = when (category) {
                     BackupCategory.SETTINGS ->
-                        applier.applySettings(BackupInspector.readText(contents, category, stageFile, password, text)!!)
+                        applier.applySettings(mappedText())
                     BackupCategory.CREDENTIALS ->
-                        applier.applyCredentials(BackupInspector.readText(contents, category, stageFile, password, text)!!)
+                        applier.applyCredentials(llzCredentialsJson ?: mappedText())
                     BackupCategory.CHAT ->
-                        applier.applyChat(BackupInspector.readText(contents, category, stageFile, password, text)!!)
+                        applier.applyChat(mappedText())
                     BackupCategory.MEMORY ->
-                        applier.applyMemory(BackupInspector.readText(contents, category, stageFile, password, text)!!)
+                        applier.applyMemory(mappedText())
                     BackupCategory.KNOWLEDGE ->
-                        applier.applyKnowledge(BackupInspector.readText(contents, category, stageFile, password, text)!!)
+                        applier.applyKnowledge(mappedText())
                     BackupCategory.PET_FORM -> {
                         val out = File(stageFile.parentFile, "pet_forms_in.zip")
                         tempFiles += out
@@ -116,7 +139,7 @@ class BackupImporter(
                     }
                 }
                 if (undo != null) undos += category to undo
-                bytes += header.uncompressedSize
+                if (header != null) bytes += header.uncompressedSize
             }
         } catch (t: Throwable) {
             val rollbackError = runRollback(undos)

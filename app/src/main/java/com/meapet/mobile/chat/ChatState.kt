@@ -40,6 +40,8 @@ data class ChatUiState(
     val exportRequest: Int = 0,
     /** 系统文本气泡入口跳回聊天页的计数器（每次 +1 触发 UI 切回 Page.CHAT，同 diaryOpenRequest 口径）。 */
     val chatOpenRequest: Int = 0,
+    /** 系统文本气泡「和 MeaPet 说说」：每次 +1 触发 UI 切回聊天页并强制进档2（浮现档有输入框）。 */
+    val talkTier2Request: Int = 0,
     val diaryOpenRequest: Int = 0,
     /** /affection 计数器：每次 +1 触发 UI 切到关系页（同 diaryOpenRequest 口径）。 */
     val affectionOpenRequest: Int = 0,

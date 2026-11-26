@@ -223,7 +223,7 @@ fun ChatScreenContent(
             } else {
                 chatViewModel.onEvent(ChatEvent.UpdateInput(text))
             }
-            chatViewModel.onEvent(ChatEvent.OpenChat)
+            chatViewModel.onEvent(ChatEvent.OpenChatTier2)
             onPendingTalkConsumed()
         }
     }
@@ -490,6 +490,11 @@ private fun ChatPage(
 
     // ── 三档状态（默认纯净档；跨配置变更/进程保存）──
     var tier by rememberSaveable { mutableStateOf(DisplayTier.TIER1) }
+    // 系统文本气泡「和 MeaPet 说说」：带进来的文字要能看见输入框，强制进档2（浮现档）。
+    // 档1 纯净档没有输入框，用户会以为入口没生效（人裁 2026-11-26）。
+    LaunchedEffect(state.talkTier2Request) {
+        if (state.talkTier2Request > 0) tier = DisplayTier.TIER2
+    }
     // 引导期间强制浮现档（输入框 + 3 点都要在，洞才对得上号）；调位态让位回纯净档。
     val effectiveTier = when {
         petAdjusting -> DisplayTier.TIER1

@@ -15,6 +15,9 @@ sealed interface ChatEvent {
     /** 请求跳回聊天页（系统文本气泡入口在非聊天页触发时用）。 */
     data object OpenChat : ChatEvent
 
+    /** 系统文本气泡「和 MeaPet 说说」：跳回聊天页并强制进档2（浮现档有输入框，档1看不到）。 */
+    data object OpenChatTier2 : ChatEvent
+
     /** 清除对话历史。 */
     data object ClearConversation : ChatEvent
 

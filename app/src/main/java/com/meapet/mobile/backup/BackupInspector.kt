@@ -84,8 +84,12 @@ object BackupInspector {
             headers.forEach { header ->
                 if (header.fileName == BackupExporter.MANIFEST_ENTRY) return@forEach
                 val path = header.fileName
-                val category = BackupCategory.fromPath(path)
-                    ?: throw ManifestRejectException(text(R.string.backup_inspect_unknown_path_fmt, arrayOf(path)))
+                val category = BackupCategory.fromPath(path) ?: run {
+                    // 只忽略显式登记的外部环境类别（llz 的 files/compaction）；
+                    // 其余未知路径（含篡改包）仍整包拒——不放宽安全边界。
+                    if (BackupCategory.isIgnorableExternalPath(path)) return@forEach
+                    throw ManifestRejectException(text(R.string.backup_inspect_unknown_path_fmt, arrayOf(path)))
+                }
                 val entry = manifest.entries.firstOrNull { it.path == path }
                     ?: throw ManifestRejectException(text(R.string.backup_inspect_unregistered_fmt, arrayOf(path)))
                 if (!BackupFormat.entrySupported(entry)) {

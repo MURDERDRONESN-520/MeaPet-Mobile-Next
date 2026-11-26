@@ -26,6 +26,11 @@ data class BackupManifest(
     val format: Int,
     val createdAt: String,
     val entries: List<ManifestEntry>,
+    /**
+     * 导出方版本（llz 1.9.0 的包带此字段，形如 `1.9.0-468caef8c`）。
+     * 我方旧包无此字段——默认空；映射表用它作源签名之一。不参与导出写侧（我方导出不带）。
+     */
+    val appVersion: String = "",
 )
 
 class ManifestRejectException(message: String) : IllegalArgumentException(message)
@@ -133,5 +138,15 @@ enum class BackupCategory(val entryName: String) {
         /** 包内路径 → 类别（壁纸路径带磁盘现名，按前缀归）。 */
         fun fromPath(path: String): BackupCategory? =
             values().firstOrNull { path == "files/${it.entryName}" || path.startsWith("files/${it.entryName}/") }
+
+        /**
+         * 是否"已知的、本版本不登记但可安全忽略"的外部类别路径。
+         *
+         * 只认 llz 1.9.0 的 `files/compaction`（我方无压缩状态存储）——显式登记，
+         * **不做通用"未知即忽略"**：否则篡改包里的 `files/unknown` 也会蒙混过关，
+         * 安全边界下降。其余未知路径一律整包拒（既有口径）。
+         */
+        fun isIgnorableExternalPath(path: String): Boolean =
+            path == "files/compaction"
     }
 }
