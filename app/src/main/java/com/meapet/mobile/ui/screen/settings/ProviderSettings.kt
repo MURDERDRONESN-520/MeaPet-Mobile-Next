@@ -329,7 +329,12 @@ internal fun WebSearchSection(
 
     // 三档滑条（人裁 2026-11-26）：关联网 / DeepSeek / AnySearch，一个控件说清全部。
     Text(
-        text = stringResource(R.string.settings_web_search_mode_fmt, state.webSearchProvider.labelRes()),
+        // labelRes() 是资源 ID，必须先 stringResource 解析成文案再填进格式串——
+        // 直接把 Int 塞给 %1$s 会把 R.string.xxx 的数字 ID 显示出来（真机窜出一串 2131…）。
+        text = stringResource(
+            R.string.settings_web_search_mode_fmt,
+            stringResource(state.webSearchProvider.labelRes())
+        ),
         style = MaterialTheme.typography.bodyMedium,
     )
     Slider(
@@ -385,12 +390,6 @@ internal fun WebSearchSection(
         }
     }
 
-    Spacer(Modifier.height(8.dp))
-    Text(
-        text = stringResource(R.string.settings_web_search_footnote),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
 }
 
 /** 档位短名与说明走资源，三语言同步。 */

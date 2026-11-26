@@ -1031,7 +1031,6 @@ DeepSeek 默认复用主 LLM 的 Key（下方开关可关）；AnySearch 留空�
     <string name="settings_web_search_anysearch_key_hint">留空使用匿名档</string>
     <string name="settings_web_search_show">显示</string>
     <string name="settings_web_search_hide">隐藏</string>
-    <string name="settings_web_search_footnote">联网与记忆相互独立；联网会发送查询或网址，可能产生费用。</string>
     <string name="chat_compacting_busy">Mea 还在整理前面的内容…</string>
     <string name="settings_context_redetect">重新检测</string>
     <string name="settings_memory_mode_auto">自动</string>

@@ -1030,7 +1030,6 @@ Requires function calling on your chat endpoint. Queries and URLs go to the chos
     <string name="settings_web_search_anysearch_key_hint">Blank uses anonymous tier</string>
     <string name="settings_web_search_show">Show</string>
     <string name="settings_web_search_hide">Hide</string>
-    <string name="settings_web_search_footnote">Web search is independent of memory; queries and URLs may incur charges.</string>
     <string name="chat_compacting_busy">Mea is still organizing earlier messages...</string>
     <string name="settings_context_redetect">Re-detect</string>
     <string name="settings_memory_mode_auto">Auto</string>

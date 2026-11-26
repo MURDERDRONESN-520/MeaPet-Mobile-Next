@@ -1030,7 +1030,6 @@ DeepSeek は既定でメイン LLM のキーを再利用（下のスイッチで
     <string name="settings_web_search_anysearch_key_hint">空欄で匿名利用</string>
     <string name="settings_web_search_show">表示</string>
     <string name="settings_web_search_hide">非表示</string>
-    <string name="settings_web_search_footnote">ウェブ検索はメモリと独立です。検索語と URL の送信には料金が発生する場合があります。</string>
     <string name="chat_compacting_busy">Mea は前の内容を整理しています…</string>
     <string name="settings_context_redetect">再検出</string>
     <string name="settings_memory_mode_auto">自動</string>
