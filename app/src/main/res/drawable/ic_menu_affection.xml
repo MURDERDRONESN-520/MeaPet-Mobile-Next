@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- 折线趋势图：L 型坐标轴 + 三段折线 + 末端箭头（用户 2026-11-26 提供 SVG 转制） -->
+    <!-- L 型坐标轴：原点在左下，轴端不带箭头 -->
+    <path
+        android:pathData="M10,8 L10,54 L56,54"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+    <!-- 折线：三段、两个折点，不画节点圆点 -->
+    <path
+        android:pathData="M15,45 L27,28 L39,34 L47.475,23.104"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <!-- 箭头：底边垂直于末段，尖端落在末段延长线上 -->
+    <path
+        android:pathData="M50.790,25.683 L53,16 L44.159,20.526 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

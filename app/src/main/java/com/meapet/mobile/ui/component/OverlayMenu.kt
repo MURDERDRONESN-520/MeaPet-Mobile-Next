@@ -169,7 +169,7 @@ fun OverlayMenu(
                             HorizontalDivider()
                             MenuEntry(stringResource(R.string.common_diary), R.drawable.ic_menu_diary) { menuExpanded = false; onShowDiary() }
                             HorizontalDivider()
-                            MenuEntry(stringResource(R.string.menu_affection), R.drawable.ic_menu_diary) { menuExpanded = false; onShowAffection() }
+                            MenuEntry(stringResource(R.string.menu_affection), R.drawable.ic_menu_affection) { menuExpanded = false; onShowAffection() }
                             HorizontalDivider()
                             // 名字就叫 compact：它是输入框里那条 /compact 的菜单入口，
                             // 翻成「压缩上下文」反而对不上用户已经记住的那条命令

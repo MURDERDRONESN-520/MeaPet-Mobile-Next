@@ -42,6 +42,7 @@ mdi/refresh                     ic_refresh
 mdi/dots-vertical               ic_menu_more
 mdi/cog-outline                 ic_menu_settings
 mdi/trash-can-outline           ic_menu_clear
+hand-drawn                      ic_menu_affection       # L型坐标轴+三段折线+末端箭头（用户提供SVG转制）
 mdi/bookmark-outline            ic_menu_memory
 mdi/picture-in-picture-top-right-outline  ic_menu_overlay
 
