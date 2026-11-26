@@ -686,61 +686,75 @@ private fun ChatPage(
             },
         )
 
-        // ── Layer 3: 底部输入栏药丸（随 chatAlpha 淡；调位态/多选态让位）──
-        // 多选里要的是"挑哪几条撤回"，输入框杵在下面会让人以为还能边选边发
-        // 斜杠预览与输入栏同列（Column 底对齐）：弹层长高向上顶，不会把输入框顶出屏
-        if (!petAdjusting && !recalling && chatVisible) Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .graphicsLayer { alpha = chatAlpha }
-        ) {
-            if (com.meapet.mobile.chat.SlashCommand.isPreviewShown(state.inputText)) {
-                SlashPreviewPopup(
-                    input = state.inputText,
-                    onPick = { name -> chatViewModel.onEvent(ChatEvent.UpdateInput("$name ")) },
-                    backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
+        // ── Layer 3: 底部输入区统一控件（发送键为锚，输入区相对它，人裁 2026-11-26）──
+        // 原 Layer 3 输入栏 + Layer 3.1 独立浮层发送键合并为一个 ChatComposer：
+        // 两者同一 Row、CenterVertically，垂直中线天然对齐，不再有 bottom=42dp 跨层补偿数字。
+        // 档1 只发送键（输入区 lambda 传空）；档2/3 输入区淡入；调位/多选态整控件让位。
+        if (!petAdjusting && !recalling) {
+            // 发送键与文本同一 Row（ChatInputBar 的 sendSlot）——位置由布局绑定，不再靠跨层 padding。
+            // 档1 barVisible=false：药丸/文本透明、只留发送键；档2/3 淡入输入区与用量条。
+            Column(modifier = Modifier.align(Alignment.BottomCenter)) {
+                if (chatVisible && com.meapet.mobile.chat.SlashCommand.isPreviewShown(state.inputText)) {
+                    SlashPreviewPopup(
+                        input = state.inputText,
+                        onPick = { name -> chatViewModel.onEvent(ChatEvent.UpdateInput("$name ")) },
+                        backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
+                    )
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = chatVisible && state.isCompacting,
+                    enter = fadeIn(),
+                    exit = androidx.compose.animation.fadeOut()
+                ) {
+                    com.meapet.mobile.ui.component.MeaBusyBar(
+                        text = stringResource(R.string.chat_compacting_busy),
+                        alpha = chatAlpha
+                    )
+                }
+                ChatInputBar(
+                    inputText = state.inputText,
+                    onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
+                    onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
+                    isLoading = state.isLoading,
+                    onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
+                    petName = petSettings.petName,
+                    barVisible = chatVisible,
+                    sendSlot = {
+                        // 发送键本体：档1 点进档2；档2/3 点发送。与文本同 Row、CenterVertically。
+                        Box(
+                            Modifier.size(48.dp).onGloballyPositioned { OnboardingTour.register(TourStep.SEND, it.boundsInRoot()) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (state.isLoading) {
+                                CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 3.dp, color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                IconButton(
+                                    onClick = if (effectiveTier == DisplayTier.TIER1) {
+                                        { tier = DisplayTier.TIER2 }
+                                    } else {
+                                        { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) }
+                                    },
+                                    enabled = effectiveTier == DisplayTier.TIER1 || state.inputText.isNotBlank(),
+                                    modifier = Modifier.fillMaxSize(),
+                                    colors = IconButtonDefaults.iconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                                        disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f),
+                                    ),
+                                ) {
+                                    Icon(painterResource(R.drawable.ic_send), stringResource(R.string.chat_cd_send), Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    },
                 )
+                // 上下文用量：容量条 → 图例文字+百分比，紧贴输入框下侧；档1 不画。
+                if (chatVisible) {
+                    com.meapet.mobile.ui.component.ContextUsageBar(usage = state.contextUsage)
+                }
             }
-            // 压缩进行中的覆盖式状态条（llz MeaBusyBar）：渐入渐出、随气泡透明度联动；
-            // 不占列表位，紧贴输入栏上方。档1 纯净档不画（chatVisible=false 时整列不挂载）。
-            androidx.compose.animation.AnimatedVisibility(
-                visible = state.isCompacting,
-                enter = fadeIn(),
-                exit = androidx.compose.animation.fadeOut()
-            ) {
-                com.meapet.mobile.ui.component.MeaBusyBar(
-                    text = stringResource(R.string.chat_compacting_busy),
-                    alpha = chatAlpha
-                )
-            }
-            ChatInputBar(
-                inputText = state.inputText,
-                onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
-                onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
-                isLoading = state.isLoading,
-                onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
-                petName = petSettings.petName,
-            )
-            // 上下文用量：紧贴输入框下侧，顺序为 容量条 → 图例文字+百分比。
-            // 常驻占位，未发过请求显示空条，避免数据一来输入栏跳动。
-            com.meapet.mobile.ui.component.ContextUsageBar(usage = state.contextUsage)
         }
-
-        // ── Layer 3.1: 纸飞机（发送按钮）——三档固定 BottomEnd 同坐标，不淡、不重挂载 ──
-        // 档1 点它进档2；档2/档3 它就是 bar 的右端发送钮。调位态/多选态随输入栏一起让位。
-        if (!petAdjusting && !recalling) PaperPlaneSendButton(
-            tier = effectiveTier,
-            isLoading = state.isLoading,
-            canSend = state.inputText.isNotBlank(),
-            onEnterTier2 = { tier = DisplayTier.TIER2 },
-            onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                // 发送键中点对齐输入框药丸中线（真机量：药丸中线 y≈1467，50dp 时纸飞机 y≈1452 偏高 15px，
-                // 故下调到 42dp）。注意是药丸中线，不是错误卡片/文字中线。
-                .padding(end = 20.dp, bottom = 42.dp),
-            onSendBounds = { OnboardingTour.register(TourStep.SEND, it) },
-        )
 
         // ── Layer 3.2: spread / red-fork（档2 过渡带右侧 / 档3 右上角；瞬移不淡）──
         if (!petAdjusting && effectiveTier != DisplayTier.TIER1) {
@@ -859,56 +873,6 @@ private fun ChatPage(
                     chatViewModel.onEvent(ChatEvent.UpdateMemory(id, content, type, importance))
                 }
             )
-        }
-    }
-}
-
-/**
- * 纸飞机（发送按钮）：三档唯一一颗，固定坐标、不淡、不重挂载。
- * 档1 点它进档2；档2/档3 点它发送。loading 时原地换圈（仍是同一颗按钮的状态）。
- */
-@Composable
-private fun PaperPlaneSendButton(
-    tier: DisplayTier,
-    isLoading: Boolean,
-    canSend: Boolean,
-    onEnterTier2: () -> Unit,
-    onSend: () -> Unit,
-    modifier: Modifier = Modifier,
-    onSendBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
-) {
-    val onClick = if (tier == DisplayTier.TIER1) onEnterTier2 else onSend
-    val enabled = if (tier == DisplayTier.TIER1) true else canSend
-    Box(
-        modifier = modifier
-            .size(48.dp)
-            .onGloballyPositioned { onSendBounds(it.boundsInRoot()) },
-        contentAlignment = Alignment.Center
-    ) {
-        if (isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(40.dp),
-                strokeWidth = 3.dp,
-                color = MaterialTheme.colorScheme.primary
-            )
-        } else {
-            IconButton(
-                onClick = onClick,
-                enabled = enabled,
-                modifier = Modifier.fillMaxSize(),
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                    disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f)
-                )
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_send),
-                    contentDescription = stringResource(R.string.chat_cd_send),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
         }
     }
 }

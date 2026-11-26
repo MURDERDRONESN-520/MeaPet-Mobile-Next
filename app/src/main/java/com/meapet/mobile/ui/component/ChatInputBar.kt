@@ -15,8 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -31,9 +33,9 @@ private const val MAX_INPUT_LINES = 3.5f
 /**
  * 底部浮动输入栏组件（药丸 + 文本框）。
  *
- * 三档主界面改革后，发送按钮（纸飞机）被提升到 ChatPage 以固定 BottomEnd 坐标
- * 单独渲染（三档不移动、不淡、不重挂载），本组件只负责药丸与文本框，右侧预留
- * [SEND_SLOT_WIDTH] 宽的空位承接那颗纸飞机，文本不会钻到按钮底下。
+ * 发送按钮通过 [sendSlot] 作为文本 Row 的最后一个 child 注入，与文本 CenterVertically
+ * ——位置真正绑定（人裁 2026-11-26，取代此前"独立浮层 + 跨层 padding"的错位方案）。
+ * 档1 时 [barVisible]=false：药丸与文本透明、只留发送键可见。
  *
  * @param inputText 当前输入文本
  * @param onInputChange 输入变更回调
@@ -56,6 +58,13 @@ fun ChatInputBar(
     onInputBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
     /** 占位文案里的桌宠名；只影响默认占位（placeholder 非空时不用它）。 */
     petName: String = "",
+    /**
+     * 发送键插槽：作为文本 Row 的最后一个 child，与文本 `CenterVertically`——
+     * 两者位置真正绑定（不再靠跨层 padding 对齐）。档1 传实际发送键、药丸背景/文本隐藏。
+     */
+    sendSlot: @Composable () -> Unit = {},
+    /** 药丸背景与输入文本是否可见（档1=false：只留发送键，药丸透明）。 */
+    barVisible: Boolean = true,
 ) {
     // 默认占位文案在组合期解析：默认参数处拿不到 stringResource（非组合期），收窄成 null 再就地解析。
     // 占位里的桌宠名（人 2026-11-14 指认「给 Mea 发个消息」也是桌宠名）与关于页同源。
@@ -70,12 +79,13 @@ fun ChatInputBar(
         tonalElevation = 8.dp,
         // 保持 0：投影会渗过半透明填充，在浅色模式下形成一条亮带
         shadowElevation = 0.dp,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+        color = if (barVisible) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                else Color.Transparent
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = SEND_SLOT_WIDTH, top = 4.dp, bottom = 4.dp),
+                .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 用 BasicTextField 而非 M3 TextField：后者的装饰盒会画自己的容器和指示线，
@@ -92,8 +102,9 @@ fun ChatInputBar(
                 onValueChange = { if (!isLoading) onInputChange(it) },
                 modifier = Modifier
                     .weight(1f)
+                    .graphicsLayer { alpha = if (barVisible) 1f else 0f }
                     .onGloballyPositioned { onInputBounds(it.boundsInRoot()) },
-                enabled = enabled,
+                enabled = enabled && barVisible,
                 // 多行只由**长句自动折行**产生：imeAction 仍是 Send，回车照旧发送，
                 // 不把换行符塞进消息正文。
                 maxLines = MAX_INPUT_LINES.toInt() + 1,
@@ -128,13 +139,8 @@ fun ChatInputBar(
                     }
                 }
             )
+            // 发送键作为 Row 最后一个 child，与文本同 Row、CenterVertically——位置真正绑定。
+            sendSlot()
         }
     }
 }
-
-/**
- * 右侧留给纸飞机的空位宽：48dp 按钮 + 4dp 药丸内缩 + 8dp 间距。
- * 纸飞机本体由 ChatPage 固定在 BottomEnd（end=20dp, bottom=24dp，即改革前
- * 单行药丸内右端垂直居中的发送钮原位），这里只保证文本不钻到它底下。
- */
-private val SEND_SLOT_WIDTH = 60.dp
