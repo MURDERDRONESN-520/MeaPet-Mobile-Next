@@ -1114,7 +1114,7 @@
     <string name="diary_affection_desc">この日の貢献（整数、正負可）；保存すると合計が自動で更新されます</string>
 
     <!-- システムのテキスト選択バブル「読み上げ」入口（ACTION_PROCESS_TEXT） -->
-    <string name="read_aloud_label">読み上げ</string>
+    <string name="read_aloud_label">MeaPet 読み上げ</string>
     <string name="read_aloud_empty">読み上げる文字がありません</string>
     <string name="read_aloud_model_not_ready">読み上げる前に音声パックをインポートしてください</string>
     <string name="read_aloud_started">読み上げを開始しました</string>
