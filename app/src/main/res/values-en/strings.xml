@@ -145,8 +145,6 @@
     <string name="settings_pet_name_desc">Leave empty to restore the default \"Mel\"</string>
     <string name="settings_section_memory">Notebook</string>
     <string name="settings_memory_enable">Enable memory</string>
-    <string name="settings_web_search_enable">Web search</string>
-    <string name="settings_web_search_enable_desc">Let the pet look things up online (server-side search, billed on the model). Off affects only web access, not chat or memory.</string>
     <string name="settings_memory_enable_desc">Keep important information extracted from conversations</string>
     <string name="settings_memory_auto_summary">Auto summarization</string>
     <string name="settings_memory_auto_summary_desc">Periodically summarize conversations into long-term memory</string>
@@ -1017,15 +1015,9 @@
     <string name="settings_dlc_import_failed_fmt">Import failed: %1$s</string>
     <string name="settings_web_search_title">Web search</string>
     <string name="settings_web_search_provider">Provider</string>
-    <string name="settings_web_search_provider_help_title">Web search &amp; provider</string>
-    <string name="settings_web_search_provider_help">Two providers: DeepSeek (needs a key) and AnySearch (works anonymously). Auto prefers the one matching your chat endpoint, then tries the other.
-DeepSeek reuses the main LLM key by default (switch below to turn off); AnySearch runs anonymously when left blank.
-Requires function calling on your chat endpoint. Queries and URLs go to the chosen provider and may incur charges.</string>
     <string name="settings_web_search_provider_auto">Auto</string>
     <string name="settings_web_search_provider_deepseek">DeepSeek</string>
     <string name="settings_web_search_provider_anysearch">AnySearch</string>
-    <string name="settings_web_search_reuse_deepseek_key">Reuse main key for DeepSeek</string>
-    <string name="settings_web_search_reuse_deepseek_key_desc">On: your main LLM key is also a DeepSeek key, reused for web search. Off: DeepSeek search is unavailable, leaving only AnySearch</string>
     <string name="settings_web_search_anysearch_key">AnySearch API Key (optional)</string>
     <string name="settings_web_search_anysearch_key_hint">Blank uses anonymous tier</string>
     <string name="settings_web_search_show">Show</string>

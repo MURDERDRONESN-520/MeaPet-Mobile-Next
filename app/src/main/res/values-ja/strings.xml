@@ -145,8 +145,6 @@
     <string name="settings_pet_name_desc">空欄で既定の「メル」に戻ります</string>
     <string name="settings_section_memory">ノート</string>
     <string name="settings_memory_enable">メモリを有効化</string>
-    <string name="settings_web_search_enable">ウェブ検索</string>
-    <string name="settings_web_search_enable_desc">ペットが必要に応じてウェブで調べます（サーバー側検索、課金はモデルに計上）。オフにしてもチャットとメモリには影響しません。</string>
     <string name="settings_memory_enable_desc">会話から抽出した重要情報を保持します</string>
     <string name="settings_memory_auto_summary">自動要約</string>
     <string name="settings_memory_auto_summary_desc">会話を定期的に要約して長期メモリへ</string>
@@ -1017,15 +1015,9 @@
     <string name="settings_dlc_import_failed_fmt">インポート失敗：%1$s</string>
     <string name="settings_web_search_title">ウェブ検索</string>
     <string name="settings_web_search_provider">サービス</string>
-    <string name="settings_web_search_provider_help_title">ウェブ検索とサービス</string>
-    <string name="settings_web_search_provider_help">対応は2社：DeepSeek（キー必須）と AnySearch（キー不要・匿名可）。「自動」はチャット API と同じサービスを優先し、なければ順に試行。
-DeepSeek は既定でメイン LLM のキーを再利用（下のスイッチでオフ可）。AnySearch は空欄で匿名利用。
-チャット API 側の function calling が必須。検索語と URL は選択したサービスへ送信され、料金が発生する場合があります。</string>
     <string name="settings_web_search_provider_auto">自動</string>
     <string name="settings_web_search_provider_deepseek">DeepSeek</string>
     <string name="settings_web_search_provider_anysearch">AnySearch</string>
-    <string name="settings_web_search_reuse_deepseek_key">メインキーを DeepSeek に再利用</string>
-    <string name="settings_web_search_reuse_deepseek_key_desc">オン：メイン LLM キーが DeepSeek キーでもあり、ウェブ検索に再利用します。オフ：DeepSeek 検索は利用不可となり AnySearch のみ残ります</string>
     <string name="settings_web_search_anysearch_key">AnySearch API キー（任意）</string>
     <string name="settings_web_search_anysearch_key_hint">空欄で匿名利用</string>
     <string name="settings_web_search_show">表示</string>

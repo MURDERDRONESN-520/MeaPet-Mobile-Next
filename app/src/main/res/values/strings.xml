@@ -146,8 +146,6 @@
     <string name="settings_pet_name_desc">留空恢复默认「梅尔」</string>
     <string name="settings_section_memory">记事本</string>
     <string name="settings_memory_enable">启用记忆</string>
-    <string name="settings_web_search_enable">联网搜索</string>
-    <string name="settings_web_search_enable_desc">让桌宠按需联网查资料（服务端搜索，账单记在模型上）。关闭只影响联网，不影响聊天与记忆。</string>
     <string name="settings_memory_enable_desc">保留对话中提取的重要信息</string>
     <string name="settings_memory_auto_summary">自动摘要</string>
     <string name="settings_memory_auto_summary_desc">定期总结对话为长期记忆</string>
@@ -1018,15 +1016,9 @@
     <string name="settings_dlc_exit_select_desc">退出多选</string>
     <string name="settings_web_search_title">联网搜索</string>
     <string name="settings_web_search_provider">服务商</string>
-    <string name="settings_web_search_provider_help_title">联网搜索与服务商</string>
-    <string name="settings_web_search_provider_help">支持两家：DeepSeek（需 Key）与 AnySearch（可匿名免 Key）。「自动」优先用与聊天接口同家的，否则依次尝试。
-DeepSeek 默认复用主 LLM 的 Key（下方开关可关）；AnySearch 留空即匿名。
-要求聊天端点支持 function calling；查询词与网址会发给所选服务商，可能产生费用。</string>
     <string name="settings_web_search_provider_auto">自动</string>
     <string name="settings_web_search_provider_deepseek">DeepSeek</string>
     <string name="settings_web_search_provider_anysearch">AnySearch</string>
-    <string name="settings_web_search_reuse_deepseek_key">复用主 Key 作 DeepSeek Key</string>
-    <string name="settings_web_search_reuse_deepseek_key_desc">开启＝你的主 LLM Key 也是 DeepSeek 的，联网搜索直接复用；关闭＝DeepSeek 联网不可用，只剩 AnySearch</string>
     <string name="settings_web_search_anysearch_key">AnySearch API Key（可选）</string>
     <string name="settings_web_search_anysearch_key_hint">留空使用匿名档</string>
     <string name="settings_web_search_show">显示</string>
