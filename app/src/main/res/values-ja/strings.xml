@@ -1120,4 +1120,10 @@
     <string name="read_aloud_model_not_ready">読み上げる前に音声パックをインポートしてください</string>
     <string name="read_aloud_started">読み上げを開始しました</string>
     <string name="read_aloud_unavailable">読み上げを利用できません</string>
+
+    <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
+    <string name="overlay_menu_toolbox">ツールボックス</string>
+    <string name="toolbox_ocr_copy">認識してコピー</string>
+    <string name="toolbox_ocr_copy_done">クリップボードにコピーしました</string>
+    <string name="toolbox_ocr_copy_no_text">文字が認識されませんでした</string>
 </resources>

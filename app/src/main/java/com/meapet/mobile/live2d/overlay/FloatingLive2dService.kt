@@ -718,7 +718,17 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onToggleLock = { toggleLock() },
             onOpenAlpha = { toggleAlphaWindow() },
             onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
-            onEnableAccessibility = { enableAccessibilityFromOverlay() }
+            onEnableAccessibility = { enableAccessibilityFromOverlay() },
+            // 小工具行显隐：读 DataStore 两轴（导入 + 启用）；真值在持久层，show() 时动态取
+            toolboxVisible = {
+                val sm = (application as? MeaPetApplication)?.container?.settingsManager
+                sm != null && sm.isDlcToolboxImported() && sm.isDlcToolboxEnabled()
+            },
+            // 能力点击分发：OCR 复制等能力随后接；未实现的能力只留日志，不静默
+            onToolboxAction = { id ->
+                android.util.Log.i("FloatingLive2dService", "小工具能力触发: $id")
+                // TODO(fa-ocr-copy): id == ToolboxCapabilities.OCR_COPY 时接识别并复制
+            }
         )
         inputWindow = OverlayInputWindow(
             this,

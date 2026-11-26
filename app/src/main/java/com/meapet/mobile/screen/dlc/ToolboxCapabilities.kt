@@ -17,4 +17,10 @@ object ToolboxCapabilities {
     /** 过滤出已知 id（去重、去空白）。 */
     fun filterKnown(ids: List<String>): List<String> =
         ids.distinct().filter { it in KNOWN }
+
+    /** 能力 id → 菜单展示名 string res（菜单侧解析，不塞进 CapabilityRegistry）。 */
+    fun labelResOf(id: String): Int? = when (id) {
+        OCR_COPY -> com.meapet.mobile.R.string.toolbox_ocr_copy
+        else -> null
+    }
 }

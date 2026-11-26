@@ -45,6 +45,10 @@ class OverlayMenuWindow(
     private val onOpenAlpha: () -> Unit,
     private val onTriggerScreenRecognition: () -> Unit,
     private val onEnableAccessibility: () -> Unit,
+    /** 小工具行是否可见（读 settingsManager 的 imported && enabled；显隐在 show() 时动态判）。 */
+    private val toolboxVisible: () -> Boolean = { false },
+    /** 小工具能力点击分发（id → 动作）。 */
+    private val onToolboxAction: (String) -> Unit = {},
 ) {
     companion object {
         private const val TAG = "OverlayMenuWindow"
@@ -72,6 +76,7 @@ class OverlayMenuWindow(
     private val alphaLabel = ctx.getString(R.string.overlay_menu_alpha)
     private val screenRecognitionLabel = ctx.getString(R.string.settings_page_screen_recognition)
     private val enableA11yLabel = ctx.getString(R.string.overlay_menu_enable_accessibility)
+    private val toolboxLabel = ctx.getString(R.string.overlay_menu_toolbox)
     private val windowManager = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val density = ctx.resources.displayMetrics.density
     private val palette = OverlayPalette.resolve(ctx)
@@ -116,6 +121,11 @@ class OverlayMenuWindow(
     /** 锁定行的图标/文案视图引用（点击切换后就地刷新，不关菜单）。 */
     private var lockIconView: ImageView? = null
     private var lockLabelView: TextView? = null
+
+    /** 小工具折叠行与其子项视图（点击就地展开/收起，不关菜单）。 */
+    private var toolboxRow: LinearLayout? = null
+    private var toolboxExpanded = false
+    private val toolboxChildViews = mutableListOf<View>()
 
     init {
         rootView = LinearLayout(ctx).apply {
@@ -168,6 +178,13 @@ class OverlayMenuWindow(
                 hide()
                 onEnableAccessibility()
             })
+            // 小工具：常态折叠合集（人裁 2026-11-26）。显隐在 show() 时按两态动态判；
+            // 点击就地展开/收起子项、不关菜单（与锁定行的就地刷新同范式）。
+            toolboxRow = menuItemRow(R.drawable.ic_menu_more, toolboxLabel) {
+                toolboxExpanded = !toolboxExpanded
+                refreshToolboxChildren()
+                resetAutoHide()
+            }.also { addView(it) }
         }
         // WRAP_CONTENT 首次布局完才有实测宽高，统一在布局变化时重新定位
         rootView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
@@ -180,6 +197,7 @@ class OverlayMenuWindow(
     fun show(anchorRect: Rect) {
         anchor = anchorRect
         showing = true
+        refreshToolboxVisibility()
         // 先加全屏遮罩，再加菜单面板 → 菜单在上，遮罩兜住面板外的点击
         if (!scrimView.isAttachedToWindow) {
             try { windowManager.addView(scrimView, scrimParams) } catch (_: Exception) {}
@@ -278,6 +296,44 @@ class OverlayMenuWindow(
         val locked = isLocked()
         lockIconView?.setImageResource(if (locked) R.drawable.ic_overlay_unlock else R.drawable.ic_overlay_lock)
         lockLabelView?.text = if (locked) lockedLabel else unlockedLabel
+    }
+
+    /**
+     * show() 时按两态决定小工具行显隐：导入 + 启用 + 有可见能力才出现（能力两态）。
+     * 显隐动态判（真值在 DataStore/能力表，构造时未必就绪），且收起展开态。
+     */
+    private fun refreshToolboxVisibility() {
+        val row = toolboxRow ?: return
+        toolboxExpanded = false
+        toolboxChildViews.forEach { rootView.removeView(it) }
+        toolboxChildViews.clear()
+        val visible = com.meapet.mobile.screen.dlc.CapabilityRegistry.dlcEntries
+            .any { it.visibleInUi && com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(it.id) != null }
+        row.visibility = if (toolboxVisible() && visible) View.VISIBLE else View.GONE
+    }
+
+    /** 点击小工具行：就地展开/收起子项（不关菜单，与锁定行同范式）。 */
+    private fun refreshToolboxChildren() {
+        toolboxChildViews.forEach { rootView.removeView(it) }
+        toolboxChildViews.clear()
+        if (!toolboxExpanded) return
+        // 插在小工具行之后：先找到它的 index
+        val row = toolboxRow ?: return
+        val rowIndex = rootView.indexOfChild(row)
+        com.meapet.mobile.screen.dlc.CapabilityRegistry.dlcEntries
+            .filter { it.visibleInUi && com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(it.id) != null }
+            .forEachIndexed { offset, entry ->
+                val label = ctx.getString(com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(entry.id)!!)
+                val child = menuItemRow(R.drawable.ic_menu_more, label) {
+                    hide()
+                    onToolboxAction(entry.id)
+                }.apply {
+                    // 子项缩进，视觉上归属小工具行
+                    (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(12)
+                }
+                rootView.addView(child, rowIndex + 1 + offset)
+                toolboxChildViews.add(child)
+            }
     }
 
     // ================ 视图构建 ================
