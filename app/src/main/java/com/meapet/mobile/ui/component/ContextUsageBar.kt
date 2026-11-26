@@ -45,11 +45,14 @@ fun ContextUsageBar(
     val u = usage ?: ContextUsage() // 空占位：四段皆 0、window=0，下面按 window=0 分支画空条
     val window = u.window.coerceAtLeast(1) // 仅 Canvas 分母用；真实 window=0 时不画任何段
     val total = if (u.window > 0) u.total.coerceAtMost(u.window) else 0
+    // 分段用 scaled：真实 usage 在场时四段按本地占比缩放到真实总量（和为 total），
+    // 否则原样估算值。图例与彩条同源，不会"段和 ≠ 读数"。
+    val scaled = u.scaled
     val parts = listOf(
-        LegendPart(colors.system, u.system, R.string.context_usage_sys, R.string.context_usage_legend_sys),
-        LegendPart(colors.messages, u.messages, R.string.context_usage_msg, R.string.context_usage_legend_msg),
-        LegendPart(colors.tools, u.tools, R.string.context_usage_tool, R.string.context_usage_legend_tool),
-        LegendPart(colors.injection, u.injection, R.string.context_usage_inj, R.string.context_usage_legend_inj),
+        LegendPart(colors.system, scaled[0], R.string.context_usage_sys, R.string.context_usage_legend_sys),
+        LegendPart(colors.messages, scaled[1], R.string.context_usage_msg, R.string.context_usage_legend_msg),
+        LegendPart(colors.tools, scaled[2], R.string.context_usage_tool, R.string.context_usage_legend_tool),
+        LegendPart(colors.injection, scaled[3], R.string.context_usage_inj, R.string.context_usage_legend_inj),
     )
     val compact = LocalConfiguration.current.screenWidthDp < 400
 
@@ -108,7 +111,11 @@ fun ContextUsageBar(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (usage == null || u.window <= 0) "—"
-                else "${formatK(total)}/${formatK(u.window)} ${(u.ratio * 100).toInt()}%",
+                else {
+                    val mark = stringResource(if (u.isActual) R.string.context_usage_actual_mark
+                                              else R.string.context_usage_estimate_mark)
+                    "${formatK(total)}/${formatK(u.window)} ${(u.ratio * 100).toInt()}% $mark"
+                },
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                 color = if (u.ratio > 0.9f) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -142,6 +142,7 @@ class SettingsManager(
     private val KEY_GAME_PACE = intPreferencesKey(SettingsKeys.GAME_AI_PACE)
     private val KEY_GOMOKU_STYLE = stringPreferencesKey(SettingsKeys.GOMOKU_STYLE)
     private val KEY_GO_BOARD_SIZE = intPreferencesKey(SettingsKeys.GO_BOARD_SIZE)
+    private val KEY_AFFECTION = intPreferencesKey(SettingsKeys.AFFECTION)
     private val KEY_GAME_STATE = stringPreferencesKey(SettingsKeys.GAME_STATE)
     private val KEY_REGION = stringPreferencesKey(SettingsKeys.REGION)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
@@ -1277,6 +1278,27 @@ class SettingsManager(
     suspend fun setGoBoardSize(size: Int) {
         val normalized = com.meapet.mobile.game.GoEngine.normalizeBoardSize(size)
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_GO_BOARD_SIZE] = normalized }
+    }
+
+    // ── 好感度当前值 a（人裁 2026-11-26）──
+    fun getAffection(): Int = currentPrefs()[KEY_AFFECTION] ?: SettingsKeys.Defaults.AFFECTION
+
+    suspend fun setAffection(value: Int) {
+        cachedPrefs = dataStore.edit { it[KEY_AFFECTION] = value }
+    }
+
+    /**
+     * 守恒更新：a += Δb，饱和加法防溢出（不回绕成负数）。
+     * 调用方（好感度服务）在改/删/重生成日记时按 b 的增量调用这个。
+     */
+    suspend fun adjustAffection(delta: Int) {
+        val current = getAffection()
+        val next = when {
+            delta > 0 && current > Int.MAX_VALUE - delta -> Int.MAX_VALUE
+            delta < 0 && current < Int.MIN_VALUE - delta -> Int.MIN_VALUE
+            else -> current + delta
+        }
+        cachedPrefs = dataStore.edit { it[KEY_AFFECTION] = next }
     }
 
     /** 小游戏 AI 节奏档位（0快/1中/2慢）。 */

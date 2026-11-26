@@ -305,18 +305,12 @@ class ChatService(
                     memoryOpsEchoTurns = if (memoryOn) config.memoryOpsEchoTurns else 0
                 )
 
-                // 上下文用量：此刻 apiMessages 就是真要发出去的那份，分段统计最准。
-                // 窗口与阈值走 ContextBudget（与会话压缩同一口径），屏上数字与实际裁剪不脱钩。
+                // 上下文用量：分段此刻算（apiMessages 就是真要发出去的那份），但总量要等响应回来
+                // 才有真实 usage.prompt_tokens（人裁 2026-11-26）。窗口/阈值走 ContextBudget 同口径。
                 val contextWindow = settingsManager.getContextWindowTokens()
                 val budget = ContextBudget.thresholdTokens(contextWindow, maxTokens)
-                onContextUsage?.invoke(
-                    ContextUsage.from(
-                        apiMessages = apiMessages,
-                        tailTokens = TokenEstimate.tokens(tailContext),
-                        window = contextWindow,
-                        threshold = (budget as? ContextBudget.Verdict.Ok)?.thresholdTokens ?: 0,
-                    )
-                )
+                val usageThreshold = (budget as? ContextBudget.Verdict.Ok)?.thresholdTokens ?: 0
+                var promptTokensActual: Int? = null
 
                 // 本轮消息按 id 认出来换多模态：历史里它只存文本，图只活在这一次请求里。
                 val jsonMessages = apiMessages.map { msg ->
@@ -363,6 +357,7 @@ class ChatService(
                             onToolCall = { name, _ -> Log.d(TAG, "Tool executed: $name") }
                         )
                         assistantContent = result.finalContent.takeIf { it.isNotBlank() }
+                        promptTokensActual = result.promptTokens
                         // 整轮成功：一次性落库工具记录（user 已在开头入史，最终回复在 6b 后入史）
                         conversationManager.addMessages(transcript)
                         registry.turnSuccess()
@@ -395,6 +390,7 @@ class ChatService(
                         )
                         assistantContent = ApiResponse.chatCompletionContent(fallback)
                             ?.takeIf { it.isNotBlank() }
+                        promptTokensActual = ApiResponse.promptTokens(fallback)
                         if (assistantContent == null) {
                             conversationManager.markFailed(userMessage.id)
                             return@withContext Result.failure(
@@ -413,6 +409,7 @@ class ChatService(
                     val responseJson = clientProvider().chatCompletion(requestBody)
                     assistantContent = ApiResponse.chatCompletionContent(responseJson)
                         ?.takeIf { it.isNotBlank() }
+                    promptTokensActual = ApiResponse.promptTokens(responseJson)
                     if (assistantContent == null) {
                         val reasoningOnly = ApiResponse.chatCompletionOnlyHasReasoning(responseJson)
                         Log.w(TAG, "Unexpected API response: missing content (reasoningOnly=$reasoningOnly)")
@@ -431,6 +428,18 @@ class ChatService(
 
                 // 6) 两条路径都已保证非空（工具循环正文 / 单次请求失败早退）
                 val finalContent = requireNotNull(assistantContent) { "空回复不应走到落库" }
+
+                // 上下文用量回传：响应已回，真实 usage 在手——总量用 promptTokensActual，
+                // 四段本地估算经 ContextUsage.scaled 缩放到该总量（provider 没给则回落纯估算）。
+                onContextUsage?.invoke(
+                    ContextUsage.from(
+                        apiMessages = apiMessages,
+                        tailTokens = TokenEstimate.tokens(tailContext),
+                        window = contextWindow,
+                        threshold = usageThreshold,
+                        actualTokens = promptTokensActual,
+                    )
+                )
                 // 6b) 剥离模型附在回复末尾的记忆协议块（对用户不可见，见 MemoryOpsProtocol）
                 val parsed = MemoryOpsProtocol.extract(finalContent)
                 val memoryOps = parsed.ops

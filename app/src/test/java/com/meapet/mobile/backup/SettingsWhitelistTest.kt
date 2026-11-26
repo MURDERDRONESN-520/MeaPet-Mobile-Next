@@ -52,6 +52,7 @@ class SettingsWhitelistTest {
         this[stringPreferencesKey("gomoku_style")] = "BALANCED"
         this[intPreferencesKey("game_ai_pace")] = 2
         this[intPreferencesKey("go_board_size")] = 19
+        this[intPreferencesKey("affection")] = 42
         // 敏感/排除键——快照里存在也必须被挡在包外
         this[stringPreferencesKey("api_key")] = "sk-SECRET-勿入包"
         this[stringPreferencesKey("wallpaper_path")] = "/data/user/0/x/files/wallpaper/wallpaper_1.jpg"
@@ -162,6 +163,7 @@ class SettingsWhitelistTest {
         assertEquals("BALANCED", back[stringPreferencesKey("gomoku_style")])
         assertEquals(2, back[intPreferencesKey("game_ai_pace")])
         assertEquals(19, back[intPreferencesKey("go_board_size")])
+        assertEquals(42, back[intPreferencesKey("affection")])
         // 凭证 key 归「凭证」独立类别，设置包一律不带；复用开关是布尔、归设置包
         assertFalse("api_key 不在设置包", text.contains("sk-SECRET-勿入包"))
     }

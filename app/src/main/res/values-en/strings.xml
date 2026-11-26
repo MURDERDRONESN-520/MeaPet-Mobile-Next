@@ -1102,4 +1102,6 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_web_search_desc_anysearch">AnySearch anonymous search</string>
     <string name="settings_web_search_advanced_show">Advanced: AnySearch key (optional)</string>
     <string name="settings_web_search_advanced_hide">Hide advanced</string>
+    <string name="context_usage_actual_mark">actual</string>
+    <string name="context_usage_estimate_mark">est.</string>
 </resources>

@@ -12,11 +12,14 @@ import kotlinx.serialization.json.JsonObject
  * @property finalContent 最终助手回复正文
  * @property rounds 实际请求轮数
  * @property toolCalls 实际执行的工具调用总数
+ * @property promptTokens 最近一次请求响应里的真实 `usage.prompt_tokens`（上下文占用条分子）；
+ *   provider 没给时为 null。多轮工具每轮都带全量历史，只取最后一轮——即"最近一次请求"的窗口占用。
  */
 data class ToolLoopResult(
     val finalContent: String,
     val rounds: Int,
-    val toolCalls: Int
+    val toolCalls: Int,
+    val promptTokens: Int? = null,
 )
 
 /** 工具调用轮次上限（与拦截提示共用同一常量，避免两处漂移）。 */
@@ -61,6 +64,7 @@ class ChatToolLoop(
         var totalCalls = 0
         var toolRoundsUsed = 0
         var round = 0
+        var lastPromptTokens: Int? = null
 
         while (true) {
             if (round >= maxRounds + MAX_TOOL_GRACE_ROUNDS) {
@@ -78,13 +82,15 @@ class ChatToolLoop(
                 toolChoice = "auto"
             )
             val rawResponse = clientProvider().chatCompletion(requestBody)
+            // 每轮覆盖：返回时只带最后一轮（最近一次请求）的真实 usage。
+            ApiResponse.promptTokens(rawResponse)?.let { lastPromptTokens = it }
             val calls = ApiResponse.toolCalls(rawResponse)
             if (calls.isEmpty()) {
                 val content = ApiResponse.chatCompletionContent(rawResponse)
                     ?.takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException("API 响应中没有有效的回复内容")
                 Log.d(TAG, "Tool loop finished in $round round(s), $totalCalls tool call(s)")
-                return ToolLoopResult(content, round, totalCalls)
+                return ToolLoopResult(content, round, totalCalls, lastPromptTokens)
             }
 
             val intercept = toolRoundsUsed >= maxRounds

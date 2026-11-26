@@ -119,7 +119,7 @@ class KnowledgeToneMigrationTest {
             KnowledgeDatabase.NAME,
         )
             // 版本已到 4：链必须补上 3→4（埋点列那步），否则 v3 落地后无路可走
-            .addMigrations(KnowledgeDatabase.MIGRATION_2_3, KnowledgeDatabase.MIGRATION_3_4, KnowledgeDatabase.MIGRATION_4_5)
+            .addMigrations(KnowledgeDatabase.MIGRATION_2_3, KnowledgeDatabase.MIGRATION_3_4, KnowledgeDatabase.MIGRATION_4_5, KnowledgeDatabase.MIGRATION_5_6)
             .build()
         val dao = db.knowledgeDao()
 

@@ -51,6 +51,9 @@ data class KnowledgeCardRow(
     /** 天基调（预留面，人裁 2026-11-20）：存枚举名，UNKNOWN＝未标注（迁移旧行的落点）。 */
     @ColumnInfo(defaultValue = "UNKNOWN")
     val tone: String = DayTone.UNKNOWN.name,
+    /** 当天好感度增减 b（人裁 2026-11-26）：默认 0＝未标注，旧行语义不动。 */
+    @ColumnInfo(defaultValue = "0")
+    val affection: Int = 0,
     /** 人改痕迹埋点（展示/编辑外壳刀，2026-11-20）：0＝正文没被人改过。 */
     @ColumnInfo(defaultValue = "0")
     val editedAt: Long = 0L,
@@ -71,6 +74,7 @@ data class KnowledgeCardRow(
         private = isPrivate,
         updatedAt = updatedAt,
         tone = runCatching { DayTone.valueOf(tone) }.getOrDefault(DayTone.UNKNOWN),
+        affection = affection,
         editedAt = editedAt,
         originalContent = originalContent,
     )
@@ -89,6 +93,7 @@ data class KnowledgeCardRow(
             isPrivate = card.private,
             updatedAt = card.updatedAt,
             tone = card.tone.name,
+            affection = card.affection,
             editedAt = card.editedAt,
             originalContent = card.originalContent,
         )
@@ -324,6 +329,17 @@ abstract class KnowledgeDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS `knowledge_idle_ranges` " +
                         "(`startDate` TEXT NOT NULL, `endDate` TEXT NOT NULL, PRIMARY KEY(`startDate`))",
                 )
+            }
+        }
+
+        /**
+         * 5→6：天记录加 `affection` 列（当天好感度增减 b，人裁 2026-11-26）。纯加列：
+         * NOT NULL DEFAULT 0＝未标注，旧行 b=0 语义不动（守恒式 a=a₀+Σb 对旧数据自动成立）。
+         * `@ColumnInfo(defaultValue)` 与 ALTER 的 DEFAULT 成对，口径同 MIGRATION_2_3。
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `knowledge_cards` ADD COLUMN `affection` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

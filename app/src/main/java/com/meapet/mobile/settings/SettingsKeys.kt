@@ -211,6 +211,11 @@ object SettingsKeys {
     const val GOMOKU_STYLE = "gomoku_style"
     /** 围棋路数档位（9/13/19），对局页顶栏可切换；非法值回落 9。 */
     const val GO_BOARD_SIZE = "go_board_size"
+    /**
+     * 好感度当前值 a（int，无上限、饱和封顶 Int.MAX_VALUE）。与每日增减 b（KnowledgeCard 列）
+     * 靠 `a = a₀ + Σb` 守恒：改某天 b 时 a 同步 Δ。人裁 2026-11-26。
+     */
+    const val AFFECTION = "affection"
 
     /**
      * 更新检查的 releases API 完整地址（用户 2026-11-04 裁「更新检查让用户自己填」）。
@@ -468,6 +473,7 @@ object SettingsKeys {
         const val GAME_AI_PACE = 1
         const val GOMOKU_STYLE = "DEFENSIVE"
         const val GO_BOARD_SIZE = 9
+        const val AFFECTION = 0
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false
@@ -518,7 +524,7 @@ object BackupExportKeys {
         // context_window_tokens 必须跟着备份：换机后 W 丢了，预算退回保守默认，
         // 症状是"新机器上它突然记不住之前聊过的细节"
         "max_tokens", "context_window_tokens", "summary_interval",
-        SettingsKeys.GAME_AI_PACE, SettingsKeys.GO_BOARD_SIZE,
+        SettingsKeys.GAME_AI_PACE, SettingsKeys.GO_BOARD_SIZE, SettingsKeys.AFFECTION,
     )
 
     val DOUBLE = listOf(

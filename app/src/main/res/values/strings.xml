@@ -1103,4 +1103,6 @@
     <string name="settings_web_search_desc_anysearch">AnySearch匿名搜索</string>
     <string name="settings_web_search_advanced_show">高级：AnySearch Key（可选）</string>
     <string name="settings_web_search_advanced_hide">收起高级项</string>
+    <string name="context_usage_actual_mark">实测</string>
+    <string name="context_usage_estimate_mark">估算</string>
 </resources>

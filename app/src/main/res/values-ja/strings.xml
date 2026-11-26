@@ -1102,4 +1102,6 @@
     <string name="settings_web_search_desc_anysearch">AnySearch 匿名検索</string>
     <string name="settings_web_search_advanced_show">詳細：AnySearch キー（任意）</string>
     <string name="settings_web_search_advanced_hide">詳細を閉じる</string>
+    <string name="context_usage_actual_mark">実測</string>
+    <string name="context_usage_estimate_mark">推定</string>
 </resources>

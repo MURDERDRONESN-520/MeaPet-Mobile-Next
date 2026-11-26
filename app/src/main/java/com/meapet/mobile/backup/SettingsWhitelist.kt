@@ -74,7 +74,7 @@ object SettingsWhitelist {
      * 防漂移哨兵=31 键。三档滑条改造删掉 web_search_enabled / reuse 两键；凭证 key 单列独立类别。
      * 清单在 BackupExportKeys；此处只锁数量。
      */
-    const val KEY_COUNT = 31
+    const val KEY_COUNT = 32
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"

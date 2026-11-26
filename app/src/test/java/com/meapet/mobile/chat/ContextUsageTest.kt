@@ -1,6 +1,8 @@
 package com.meapet.mobile.chat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** 上下文分段统计：屏上横条的数字与实际裁剪同源（TokenEstimate），这段一旦分错就会误导用户。 */
@@ -58,5 +60,26 @@ class ContextUsageTest {
         val expected = (TokenEstimate.tokens(messages[1]) - tailTokens).coerceAtLeast(0)
         assertEquals(expected, usage.messages)
         assertEquals(tailTokens, usage.injection)
+    }
+
+    @Test
+    fun `真实usage在场时分段缩放后求和等于真实总量`() {
+        // 人裁 2026-11-26：总量用 API 真实 prompt_tokens，分段本地估算只决定占比。
+        val usage = ContextUsage(
+            system = 100, messages = 300, tools = 50, injection = 50,
+            window = 32768, threshold = 20000, actual = 1000,
+        )
+        assertEquals(1000, usage.total)
+        assertTrue("实测标识", usage.isActual)
+        assertEquals("四段缩放后严格求和=真实总量", 1000, usage.scaled.sum())
+        assertEquals(4, usage.scaled.size)
+    }
+
+    @Test
+    fun `无真实usage时回落本地估算且分段原样`() {
+        val usage = ContextUsage(system = 100, messages = 300, tools = 50, injection = 50, window = 32768)
+        assertEquals(500, usage.total)
+        assertFalse("估算标识", usage.isActual)
+        assertEquals(listOf(100, 300, 50, 50), usage.scaled)
     }
 }

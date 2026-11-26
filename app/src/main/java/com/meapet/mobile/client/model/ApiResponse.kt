@@ -26,6 +26,21 @@ object ApiResponse {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
+     * 从 `/chat/completions` 响应提取 `usage.prompt_tokens`——**本次请求实际装进窗口的输入 token**，
+     * 是上下文占用条的真实分子（成熟实现 Claude Code/OpenCode 同口径）。
+     *
+     * 兼容字段：标准 `prompt_tokens`；部分兼容端点用 `input_tokens` / `promptTokens`。
+     * 缺 usage / 字段缺失 / 非整数一律 null——调用方回落本地估算，不伪造真值。
+     */
+    fun promptTokens(body: String): Int? = runCatchingLog(TAG) {
+        val usage = json.parseToJsonElement(body).jsonObject["usage"]?.jsonObject ?: return@runCatchingLog null
+        val raw = usage["prompt_tokens"] ?: usage["input_tokens"] ?: usage["promptTokens"]
+            ?: return@runCatchingLog null
+        val n = raw.jsonPrimitive.contentOrNull?.toLongOrNull() ?: return@runCatchingLog null
+        if (n < 0 || n > Int.MAX_VALUE) null else n.toInt()
+    }
+
+    /**
      * 从 `/chat/completions` 响应中提取首个 choice 的 `message.content`。
      *
      * @return 消息文本；`choices` 为空、content 缺失或结构不符时返回 null

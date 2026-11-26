@@ -69,4 +69,21 @@ class ApiResponseTest {
         assertNull(ApiResponse.errorMessage("""{"error":"   "}"""))
         assertNull(ApiResponse.errorMessage("""[{"error":"array root"}]"""))
     }
+
+    @Test
+    fun promptTokens_readsStandardAndCompatFields() {
+        // 上下文占用条的真实分子（人裁 2026-11-26）：标准字段 + 两种兼容别名。
+        assertEquals(12345, ApiResponse.promptTokens("""{"usage":{"prompt_tokens":12345}}"""))
+        assertEquals(678, ApiResponse.promptTokens("""{"usage":{"input_tokens":678}}"""))
+        assertEquals(90, ApiResponse.promptTokens("""{"usage":{"promptTokens":90}}"""))
+    }
+
+    @Test
+    fun promptTokens_missingOrMalformedReturnsNull() {
+        assertNull(ApiResponse.promptTokens("not-json"))
+        assertNull(ApiResponse.promptTokens("""{"choices":[]}"""))
+        assertNull(ApiResponse.promptTokens("""{"usage":{"completion_tokens":5}}"""))
+        assertNull(ApiResponse.promptTokens("""{"usage":{"prompt_tokens":"oops"}}"""))
+        assertNull(ApiResponse.promptTokens("""{"usage":{"prompt_tokens":-1}}"""))
+    }
 }
