@@ -158,7 +158,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(selectedId = id) }
         viewModelScope.launch {
             if (container.settingsManager.isTtsDiaryAutoRead()) {
-                ttsManager.speakLongText(card.content)
+                ttsManager.speakLongText(card.content, stripParentheses = true)
             }
         }
     }
@@ -305,7 +305,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     /** 详情页朗读按钮：整篇读出（长文分段链播）。 */
     fun speak() {
         val card = _state.value.selected ?: return
-        ttsManager.speakLongText(card.content)
+        ttsManager.speakLongText(card.content, stripParentheses = true)
     }
 
     fun stopSpeak() {

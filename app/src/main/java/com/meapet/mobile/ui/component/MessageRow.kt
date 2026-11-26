@@ -65,6 +65,7 @@ fun MessageRow(
     onRecall: () -> Unit,
     onEdit: (ChatMessage) -> Unit,
     onEnterSelecting: () -> Unit,
+    onReadAloud: (ChatMessage) -> Unit,
     avatar: AvatarSpec? = AvatarSpec.Default,
     /**
      * 这条来自归档片。人已裁归档段**只支持修改与多选删除**，所以这里关掉其余入口：
@@ -163,6 +164,7 @@ fun MessageRow(
             onEdit = { onEdit(message) },
             onRecall = onRecall,
             showRecall = !archived,
+            onReadAloud = { onReadAloud(message) },
             onMultiSelect = {
                 onEnterSelecting()
                 onToggleCheck()

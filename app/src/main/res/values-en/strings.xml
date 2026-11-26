@@ -450,6 +450,7 @@
     <string name="common_edit">Edit</string>
     <string name="common_recall">Recall</string>
     <string name="common_multi_select">Multi-select</string>
+    <string name="message_read_aloud">Read aloud</string>
     <string name="common_regenerate">Regenerate</string>
     <string name="common_selected_count_fmt">%1$d selected</string>
     <string name="common_save">Save</string>

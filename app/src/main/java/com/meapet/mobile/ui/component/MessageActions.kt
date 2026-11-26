@@ -64,6 +64,8 @@ fun MessageActionMenu(
     onEdit: () -> Unit,
     onRecall: () -> Unit,
     onMultiSelect: () -> Unit,
+    /** 朗读这条消息（属于主界面语音，受剥括号开关控制）。 */
+    onReadAloud: () -> Unit,
     /** 归档段不给"撤回"：撤回的语义是撤掉刚说出去的话并连带它的回复，对已经归档的历史不成立。
      *  人已裁归档段只支持修改与多选删除。 */
     showRecall: Boolean = true,
@@ -76,6 +78,10 @@ fun MessageActionMenu(
         DropdownMenuItem(
             text = { Text(stringResource(R.string.common_copy)) },
             onClick = { onDismiss(); onCopy() }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.message_read_aloud)) },
+            onClick = { onDismiss(); onReadAloud() }
         )
         if (!message.injected) {
             DropdownMenuItem(

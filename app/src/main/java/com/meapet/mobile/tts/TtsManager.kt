@@ -138,7 +138,8 @@ class TtsManager(
         } else {
             trimmed
         }
-        startSpeakJob(listOf(clipped), tag)
+        // 主界面/悬浮窗语音受剥括号开关控制；系统气泡朗读/OCR 朗读不走这条（走 speakLongText 默认 false）
+        startSpeakJob(listOf(clipped), tag, stripParentheses = true)
     }
 
     /**
@@ -148,7 +149,7 @@ class TtsManager(
      * 在同一任务里顺序合成播放，整篇念完不截断；段间复查会话静音（听到一半静音，余下不念）。
      * 打断/stop 语义不变：抢占（新 speak/stop）取消任务即断链。
      */
-    fun speakLongText(text: String) {
+    fun speakLongText(text: String, stripParentheses: Boolean = false) {
         Log.d(TAG, "speakLongText 进入，content ${text.trim().length} 字")
         if (_sessionMuted.value) {
             Log.d(TAG, "speakLongText: 本次会话已静音，跳过朗读")
@@ -163,7 +164,7 @@ class TtsManager(
             Log.d(TAG, "speakLongText: 文本空白，跳过")
             return
         }
-        startSpeakJob(splitIntoSpeakChunks(trimmed, MAX_SYNTH_CHARS), "speakLongText")
+        startSpeakJob(splitIntoSpeakChunks(trimmed, MAX_SYNTH_CHARS), "speakLongText", stripParentheses)
     }
 
     /**
@@ -171,7 +172,7 @@ class TtsManager(
      * 多段（链播）在每段播出后等排空再合下一段——[TtsAudioPlayer.startStreaming] 会先掐掉
      * 在播的段，不等就把句尾截断；单段保持既有形状（收尾由 player 完成回调自然接管）。
      */
-    private fun startSpeakJob(chunks: List<String>, tag: String) {
+    private fun startSpeakJob(chunks: List<String>, tag: String, stripParentheses: Boolean) {
         // lengthScale 越大读得越慢；sherpa 用 speed = 1 / lengthScale
         val lengthScale = settingsManager.getTtsLengthScale().toFloat()
             .coerceIn(LENGTH_SCALE_MIN, LENGTH_SCALE_MAX)
@@ -193,9 +194,10 @@ class TtsManager(
                     // 段间复查：被更新的 speak/stop 取代 → 立刻收链（不再浪费推理）
                     if (mySeq != speakSeq.get()) return@launch
                     val chunkTag = if (chunks.size == 1) tag else "$tag#${index + 1}/${chunks.size}"
-                    // 可开关的剥括号预处理（tts-skip-parentheses）：默认关，开启时只读合成输入，
-                    // 不改原文显示/入库/上下文；按段处理，跨段括号未被闭合则保留原文。
-                    val forSpeech = if (settingsManager.isTtsSkipParentheses()) {
+                    // 剥括号（tts-skip-parentheses）：仅主界面/悬浮窗语音、日记朗读、聊天气泡菜单朗读
+                    // 这些来源受开关控制；系统气泡朗读与 OCR 朗读传 stripParentheses=false 不受影响。
+                    // 只读合成输入，不改原文显示/入库/上下文；按段处理，跨段括号未闭合则保留原文。
+                    val forSpeech = if (stripParentheses && settingsManager.isTtsSkipParentheses()) {
                         com.meapet.mobile.tts.text.TtsParenthesesSkipper.strip(chunk)
                     } else chunk
                     val normalized = normalizer.normalize(forSpeech)

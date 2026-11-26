@@ -682,6 +682,7 @@ private fun ChatPage(
                         pickedIds.clear()
                     },
                     onEditMessage = { id, content -> chatViewModel.onEvent(ChatEvent.EditMessage(id, content)) },
+                    onReadAloud = { text -> appContainer.ttsManager.speakLongText(text, stripParentheses = true) },
                     selecting = recalling,
                     pickedIds = pickedIds.toList(),
                     onTogglePick = { id -> if (id in pickedIds) pickedIds.remove(id) else pickedIds.add(id) },
@@ -973,6 +974,8 @@ private fun MessageList(
     onRegenerate: (String) -> Unit,
     onRecall: (List<String>) -> Unit,
     onEditMessage: (String, String) -> Unit,
+    /** 长按菜单「朗读」这条消息（主界面语音，受剥括号开关控制）。 */
+    onReadAloud: (String) -> Unit,
     selecting: Boolean,
     pickedIds: List<String>,
     onTogglePick: (String) -> Unit,
@@ -1082,6 +1085,8 @@ private fun MessageList(
                     checked = message.id in picked,
                     onToggleCheck = { onTogglePick(message.id) },
                     onEnterSelecting = onEnterSelecting,
+                    // 长按菜单「朗读」：属于主界面语音，受剥括号开关控制（系统气泡/OCR 不受控）
+                    onReadAloud = { msg -> onReadAloud(msg.content) },
                     onRegenerate = { onRegenerate(message.id) },
                     onRetry = { onRetryById(message.id) },
                     onRecall = { onRecall(listOf(message.id)) },

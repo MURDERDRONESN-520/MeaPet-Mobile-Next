@@ -451,6 +451,7 @@
     <string name="common_edit">修改</string>
     <string name="common_recall">撤回</string>
     <string name="common_multi_select">多选</string>
+    <string name="message_read_aloud">朗读</string>
     <string name="common_regenerate">重新生成</string>
     <string name="common_selected_count_fmt">已选 %1$d 条</string>
     <string name="common_save">保存</string>
