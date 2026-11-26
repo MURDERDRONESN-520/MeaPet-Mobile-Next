@@ -1019,13 +1019,9 @@
     <string name="settings_web_search_title">联网搜索</string>
     <string name="settings_web_search_provider">服务商</string>
     <string name="settings_web_search_provider_help_title">联网搜索与服务商</string>
-    <string name="settings_web_search_provider_help">自动：优先匹配聊天接口的服务商，否则依次选择有 Key 的 DeepSeek、支持匿名的 AnySearch。自动模式调用失败时会尝试下一家；手动指定时不切换。
-
-DeepSeek 复用主 LLM 的 Key（由下方开关控制）；关掉后 DeepSeek 无 Key、联网只剩 AnySearch。AnySearch 留空使用匿名档。
-
-查询词和网页地址会发送给实际使用的服务商，可能产生费用。
-
-联网工具与记忆设置相互独立，只需聊天端点支持 function calling；设置修改从下一轮对话生效。</string>
+    <string name="settings_web_search_provider_help">支持两家：DeepSeek（需 Key）与 AnySearch（可匿名免 Key）。「自动」优先用与聊天接口同家的，否则依次尝试。
+DeepSeek 默认复用主 LLM 的 Key（下方开关可关）；AnySearch 留空即匿名。
+要求聊天端点支持 function calling；查询词与网址会发给所选服务商，可能产生费用。</string>
     <string name="settings_web_search_provider_auto">自动</string>
     <string name="settings_web_search_provider_deepseek">DeepSeek</string>
     <string name="settings_web_search_provider_anysearch">AnySearch</string>

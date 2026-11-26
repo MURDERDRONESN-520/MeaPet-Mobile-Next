@@ -1018,13 +1018,9 @@
     <string name="settings_web_search_title">ウェブ検索</string>
     <string name="settings_web_search_provider">サービス</string>
     <string name="settings_web_search_provider_help_title">ウェブ検索とサービス</string>
-    <string name="settings_web_search_provider_help">自動：チャット API のサービスに優先一致し、なければ DeepSeek、匿名 AnySearch の順に試します。自動は失敗時に次へ切り替え、手動は切り替えません。
-
-DeepSeek はメイン LLM のキーを再利用します（下のスイッチで制御）。オフにすると DeepSeek のキーがなくなり、AnySearch のみ利用可能です。AnySearch は空なら匿名利用です。
-
-検索語と URL は選択したサービスへ送信され、料金が発生する場合があります。
-
-ウェブツールはメモリ設定と独立です。変更は次のターンから有効です。</string>
+    <string name="settings_web_search_provider_help">対応は2社：DeepSeek（キー必須）と AnySearch（キー不要・匿名可）。「自動」はチャット API と同じサービスを優先し、なければ順に試行。
+DeepSeek は既定でメイン LLM のキーを再利用（下のスイッチでオフ可）。AnySearch は空欄で匿名利用。
+チャット API 側の function calling が必須。検索語と URL は選択したサービスへ送信され、料金が発生する場合があります。</string>
     <string name="settings_web_search_provider_auto">自動</string>
     <string name="settings_web_search_provider_deepseek">DeepSeek</string>
     <string name="settings_web_search_provider_anysearch">AnySearch</string>

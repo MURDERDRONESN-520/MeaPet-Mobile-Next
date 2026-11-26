@@ -1018,13 +1018,9 @@
     <string name="settings_web_search_title">Web search</string>
     <string name="settings_web_search_provider">Provider</string>
     <string name="settings_web_search_provider_help_title">Web search &amp; provider</string>
-    <string name="settings_web_search_provider_help">Auto: prefer the provider matching the chat endpoint, otherwise try DeepSeek then anonymous AnySearch. Auto falls through on failure; manual selection does not.
-
-DeepSeek reuses the main LLM key (controlled by the switch below); turn it off and DeepSeek has no key, leaving only AnySearch. AnySearch blank means anonymous.
-
-Queries and URLs are sent to the chosen provider and may incur charges.
-
-Web tools are independent of memory settings; the chat endpoint only needs function calling. Changes take effect next turn.</string>
+    <string name="settings_web_search_provider_help">Two providers: DeepSeek (needs a key) and AnySearch (works anonymously). Auto prefers the one matching your chat endpoint, then tries the other.
+DeepSeek reuses the main LLM key by default (switch below to turn off); AnySearch runs anonymously when left blank.
+Requires function calling on your chat endpoint. Queries and URLs go to the chosen provider and may incur charges.</string>
     <string name="settings_web_search_provider_auto">Auto</string>
     <string name="settings_web_search_provider_deepseek">DeepSeek</string>
     <string name="settings_web_search_provider_anysearch">AnySearch</string>
