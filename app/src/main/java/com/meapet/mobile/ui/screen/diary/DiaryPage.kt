@@ -198,6 +198,7 @@ fun DiaryPage(
                 onAddEvent = diaryViewModel::addEvent,
                 onRemoveEvent = diaryViewModel::removeEvent,
                 onTone = diaryViewModel::updateTone,
+                onAffection = diaryViewModel::updateAffection,
                 onPrivate = diaryViewModel::updatePrivate,
             )
 
@@ -603,6 +604,7 @@ private fun DiaryEditor(
     onAddEvent: () -> Unit,
     onRemoveEvent: (String) -> Unit,
     onTone: (DayTone) -> Unit,
+    onAffection: (Int) -> Unit,
     onPrivate: (Boolean) -> Unit,
 ) {
     Column(
@@ -706,6 +708,18 @@ private fun DiaryEditor(
                 )
             }
         }
+        Spacer(Modifier.height(12.dp))
+        // 好感度增减 b（人裁 2026-11-26，可人工追溯修改）：当前值 a 在别处显示，
+        // 这里改的是"这一天的贡献"，保存时 VM 按 Δ 同步 a（不级联重算）。
+        OutlinedTextField(
+            value = draft.affection.toString(),
+            onValueChange = { raw -> onAffection(raw.trim().toIntOrNull() ?: 0) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.diary_affection_label)) },
+            supportingText = { Text(stringResource(R.string.diary_affection_desc)) },
+            singleLine = true,
+            shape = MaterialTheme.shapes.extraSmall,
+        )
         Spacer(Modifier.height(12.dp))
         // 私密行升 ListItem+toggleable（池项 #D13/#E13）：整行可点、命中≥48dp，
         // 子 Switch 清语义免得读两遍

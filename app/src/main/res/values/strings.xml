@@ -1113,4 +1113,6 @@
     <string name="affection_span_year">今年</string>
     <string name="slash_desc_affection">查看好感度关系曲线</string>
     <string name="menu_affection">关系</string>
+    <string name="diary_affection_label">好感度增减</string>
+    <string name="diary_affection_desc">这一天的贡献（整数，可正可负）；保存后当前好感度自动同步</string>
 </resources>

@@ -1112,4 +1112,6 @@
     <string name="affection_span_year">今年</string>
     <string name="slash_desc_affection">好感度の推移を見る</string>
     <string name="menu_affection">関係</string>
+    <string name="diary_affection_label">好感度の増減</string>
+    <string name="diary_affection_desc">この日の貢献（整数、正負可）；保存すると合計が自動で更新されます</string>
 </resources>
