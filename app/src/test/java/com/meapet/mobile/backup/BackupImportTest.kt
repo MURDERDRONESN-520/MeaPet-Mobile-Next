@@ -76,6 +76,7 @@ class BackupImportTest {
 
         override suspend fun applySettings(json: String): BackupUndo? = touch(BackupCategory.SETTINGS, json)
         override suspend fun applyCredentials(json: String): BackupUndo? = touch(BackupCategory.CREDENTIALS, json)
+        override suspend fun applyLlzApiKey(plainKey: String): BackupUndo? = touch(BackupCategory.CREDENTIALS, plainKey)
         override suspend fun applyChat(text: String): BackupUndo? = touch(BackupCategory.CHAT, text)
         override suspend fun applyMemory(text: String): BackupUndo? = touch(BackupCategory.MEMORY, text)
         override suspend fun applyKnowledge(text: String): BackupUndo? = touch(BackupCategory.KNOWLEDGE, text)

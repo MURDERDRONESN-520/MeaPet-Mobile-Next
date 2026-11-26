@@ -109,14 +109,17 @@ object BackupContentMapper {
         return json.encodeToString(JsonObject.serializer(), out)
     }
 
-    /** llz settings 里的 api_key → 我方凭证三格 JsonObject；无 key 返回 null。 */
-    fun llzCredentials(raw: String): String? {
+    /**
+     * llz settings 里的 api_key **明文**；无 key 返回 null。
+     * 注意：不是规范化 JSON——本仓 api_key 存储侧是加密态（getApiKey 解密读），
+     * 必须由 AppBackupApplier.applyLlzApiKey 走 setApiKey 按当前加密态落盘，
+     * 直接写明文会被当密文解失败导致 Key 丢失（2026-11-27 真机 bug）。
+     */
+    fun extractLlzApiKey(raw: String): String? {
         val element = json.parseToJsonElement(raw)
         val obj = element as? JsonObject ?: return null
         val values = obj["values"] as? JsonObject ?: return null
-        val key = values["api_key"] as? JsonPrimitive ?: return null
-        return buildJsonObject { put("api_key", key.content) }
-            .let { json.encodeToString(JsonObject.serializer(), it) }
+        return (values["api_key"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
     }
 
     /** llz chat `{"messages":[...]}` → 裸数组（我方 v1 形状，走升级链到 v2 信封）。 */

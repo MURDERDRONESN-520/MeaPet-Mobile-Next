@@ -68,6 +68,18 @@ class AppBackupApplier(
         }
     }
 
+    override suspend fun applyLlzApiKey(plainKey: String): BackupUndo? {
+        if (plainKey.isBlank()) return null
+        // 明文 key 走 setApiKey 按当前加密态落盘；回滚用 raw 写回（避免二次加密）
+        val beforeRaw = settings.peekApiKeyRawStored()
+        settings.setApiKey(plainKey)
+        onSettingsChanged()
+        return suspend {
+            settings.rewriteApiKeyStored { beforeRaw }
+            onSettingsChanged()
+        }
+    }
+
     override suspend fun applyChat(text: String): BackupUndo? {
         val parsed = conversationStore.parseSnapshot(text)
             ?: throw BackupImportException("会话内容不可解析，拒绝回灌")

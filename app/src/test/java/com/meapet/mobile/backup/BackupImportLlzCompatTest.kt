@@ -53,8 +53,10 @@ class BackupImportLlzCompatTest {
 
     private class FakeApplier : BackupApplier {
         val received = mutableMapOf<BackupCategory, String>()
+        var llzApiKey: String? = null
         override suspend fun applySettings(json: String): BackupUndo? { received[BackupCategory.SETTINGS] = json; return {} }
         override suspend fun applyCredentials(json: String): BackupUndo? { received[BackupCategory.CREDENTIALS] = json; return {} }
+        override suspend fun applyLlzApiKey(plainKey: String): BackupUndo? { llzApiKey = plainKey; return {} }
         override suspend fun applyChat(text: String): BackupUndo? { received[BackupCategory.CHAT] = text; return {} }
         override suspend fun applyMemory(text: String): BackupUndo? { received[BackupCategory.MEMORY] = text; return {} }
         override suspend fun applyKnowledge(text: String): BackupUndo? { received[BackupCategory.KNOWLEDGE] = text; return {} }
@@ -84,8 +86,8 @@ class BackupImportLlzCompatTest {
         runBlocking { BackupImporter(applier, ::stubText).import(zip, pw, BackupCategory.values().toSet()) }
         val settings = json.parseToJsonElement(applier.received[BackupCategory.SETTINGS]!!).jsonObject
         assertFalse("api_key 不得留在设置包", "api_key" in settings)
-        val creds = json.parseToJsonElement(applier.received[BackupCategory.CREDENTIALS]!!).jsonObject
-        assertEquals("nvapi-SECRET", creds["api_key"]?.toString()?.trim('"'))
+        // 明文 key 走 applyLlzApiKey（由 applier 按加密态落盘），不是写进凭证 JSON
+        assertEquals("nvapi-SECRET", applier.llzApiKey)
     }
 
     @Test
@@ -109,6 +111,6 @@ class BackupImportLlzCompatTest {
         assertTrue(summary.applied.contains(BackupCategory.SETTINGS))
         assertTrue("api_key 随 settings 隐式回灌凭证", summary.applied.contains(BackupCategory.CREDENTIALS))
         assertFalse("未勾选的 chat 不得被碰", summary.applied.contains(BackupCategory.CHAT))
-        assertNotNull(applier.received[BackupCategory.CREDENTIALS])
+        assertNotNull("api_key 走 applyLlzApiKey 落盘", applier.llzApiKey)
     }
 }

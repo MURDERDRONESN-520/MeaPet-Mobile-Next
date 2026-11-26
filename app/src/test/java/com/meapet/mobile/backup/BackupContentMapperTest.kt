@@ -55,15 +55,14 @@ class BackupContentMapperTest {
         assertTrue("api_key 不得留在设置包", "api_key" !in obj)
         assertEquals("https://x", obj["api_url"]?.toString()?.trim('"'))
 
-        val cred = BackupContentMapper.llzCredentials(raw)!!
-        val credObj = json.parseToJsonElement(cred).jsonObject
-        assertEquals("nvapi-SECRET", credObj["api_key"]?.toString()?.trim('"'))
+        // 提取的是明文 key，由 applier 按加密态落盘（不能直接写明文）
+        assertEquals("nvapi-SECRET", BackupContentMapper.extractLlzApiKey(raw))
     }
 
     @Test
     fun `无api_key时凭证提取返回null`() {
         val raw = """{"values":{"api_url":"https://x"}}"""
-        assertNull(BackupContentMapper.llzCredentials(raw))
+        assertNull(BackupContentMapper.extractLlzApiKey(raw))
     }
 
     @Test

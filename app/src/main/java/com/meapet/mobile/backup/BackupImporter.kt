@@ -16,6 +16,12 @@ interface BackupApplier {
     suspend fun applySettings(json: String): BackupUndo?
     /** 凭证三格（独立类别）：单独回灌，与设置包彻底隔离。 */
     suspend fun applyCredentials(json: String): BackupUndo?
+
+    /**
+     * llz 包 api_key 回灌：llz 包里是**明文**，本仓存储侧按加密态读（getApiKey 解密），
+     * 直接写明文会被当密文解失败→Key 丢失。故走这里按当前加密态落盘（复用 setApiKey）。
+     */
+    suspend fun applyLlzApiKey(plainKey: String): BackupUndo?
     suspend fun applyChat(text: String): BackupUndo?
     suspend fun applyMemory(text: String): BackupUndo?
     suspend fun applyKnowledge(text: String): BackupUndo?
@@ -74,12 +80,14 @@ class BackupImporter(
         val source = BackupContentMapper.detect(contents.manifest)
         // llz 包把 api_key 塞在 settings 里：若用户勾了 settings 且包里有 key，
         // 隐式补一个 CREDENTIALS 回灌（包内无此条目，故单独取 settings 原文提取）。
-        val llzCredentialsJson = if (
+        // llz 包把明文 api_key 塞在 settings 里：提取明文走 applyLlzApiKey（按本仓加密态落盘），
+        // 不能走 applyCredentials(decodeCredentials 期望本仓包里的密文值，写明文会被当密文解失败）。
+        val llzApiKey = if (
             source == BackupContentMapper.Source.LLZ_1_9_0 &&
             BackupCategory.SETTINGS in selected &&
             contents.perCategory.containsKey(BackupCategory.SETTINGS)
         ) {
-            BackupContentMapper.llzCredentials(
+            BackupContentMapper.extractLlzApiKey(
                 BackupInspector.readText(contents, BackupCategory.SETTINGS, stageFile, password, text).orEmpty()
             )
         } else null
@@ -87,7 +95,7 @@ class BackupImporter(
             order.forEach { category ->
                 if (category in selected && contents.perCategory.containsKey(category)) add(category)
             }
-            if (llzCredentialsJson != null && BackupCategory.CREDENTIALS !in this) add(BackupCategory.CREDENTIALS)
+            if (llzApiKey != null && BackupCategory.CREDENTIALS !in this) add(BackupCategory.CREDENTIALS)
         }
         val undos = mutableListOf<Pair<BackupCategory, BackupUndo>>()
         val tempFiles = mutableListOf<File>()
@@ -104,7 +112,7 @@ class BackupImporter(
                     BackupCategory.SETTINGS ->
                         applier.applySettings(mappedText())
                     BackupCategory.CREDENTIALS ->
-                        applier.applyCredentials(llzCredentialsJson ?: mappedText())
+                        if (llzApiKey != null) applier.applyLlzApiKey(llzApiKey) else applier.applyCredentials(mappedText())
                     BackupCategory.CHAT ->
                         applier.applyChat(mappedText())
                     BackupCategory.MEMORY ->
