@@ -53,6 +53,9 @@ class DlcPackManager(private val context: Context) {
         /** 语义嵌入包 id（Qwen3-Embedding-0.6B int8 + tokenizer，rag-embedding-dlc-path）。 */
         const val ID_EMBEDDING = "dlc-embedding"
 
+        /** 小工具声明包 id（toolbox-dlc-pack：轻量声明包，导入即注册能力，无大模型文件）。 */
+        const val ID_TOOLBOX = "dlc-toolbox"
+
         /** 当前读侧支持的 `dlc.json` 包格式版本（写侧同值）。 */
         const val DLC_MANIFEST_VERSION = 1
 
@@ -83,18 +86,22 @@ class DlcPackManager(private val context: Context) {
             (com.meapet.mobile.screen.ocr.PpOcrModelManager.REQUIRED_MODEL_FILES +
                 com.meapet.mobile.screen.vision.SmolVlmModelManager.REQUIRED_MODEL_FILES),
         ID_EMBEDDING to com.meapet.mobile.knowledge.embedding.EmbeddingModelManager.REQUIRED_MODEL_FILES,
+        // 小工具是声明包：复用人已有引擎、无模型文件，required 为空（仅凭 dlc.json 注册能力）
+        ID_TOOLBOX to emptyList(),
     )
 
     /**
      * 包级导入：读声明 → 验 id 与文件齐全 → 按包 id 分发落盘。
      * [ocrImport] / [vlmImport] / [embeddingImport] 由调用方注入各模型管理器的
-     * `importFromZip`，包级与模型级两层互不 import 对方。
+     * `importFromZip`，包级与模型级两层互不 import 对方；[toolboxImport] 由调用方注入
+     * 能力注册动作（小工具声明包，无模型文件）。
      */
     suspend fun importPack(
         uri: Uri,
         ocrImport: suspend (Uri) -> Result<String>,
         vlmImport: suspend (Uri) -> Result<String>,
         embeddingImport: suspend (Uri) -> Result<String>,
+        toolboxImport: (List<String>) -> Result<Unit> = { Result.success(Unit) },
     ): Result<String> = withContext(Dispatchers.IO) {
         _busy.value = true
         try {
@@ -120,6 +127,12 @@ class DlcPackManager(private val context: Context) {
                     ID_EMBEDDING -> {
                         val emb = embeddingImport(uri)
                         if (emb.isFailure) throw emb.exceptionOrNull() ?: error("嵌入资源导入失败")
+                        manifest.title
+                    }
+                    ID_TOOLBOX -> {
+                        // 声明包：无模型文件，只把声明的能力 id 注册进能力表
+                        val reg = toolboxImport(manifest.capabilities)
+                        if (reg.isFailure) throw reg.exceptionOrNull() ?: error("小工具能力注册失败")
                         manifest.title
                     }
                     else -> error("未知 DLC 包：${manifest.id}")
@@ -166,4 +179,6 @@ data class DlcManifest(
     val title: String = "",
     /** 包内文件清单（声明文件自身除外）。 */
     val files: List<String> = emptyList(),
+    /** 小工具声明包专用：包内声明的能力 id 列表（只注册 app 认识的 id，见 ToolboxCapabilityCatalog）。 */
+    val capabilities: List<String> = emptyList(),
 )

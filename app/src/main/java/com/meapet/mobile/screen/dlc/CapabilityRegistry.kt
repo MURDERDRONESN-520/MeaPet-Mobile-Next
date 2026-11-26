@@ -109,4 +109,33 @@ object CapabilityRegistry {
         }
         return true
     }
+
+    /**
+     * 小工具声明包导入时注册能力（toolbox-dlc-pack）。只登记"存在与启用"，label/icon/点击回调
+     * 由消费方（悬浮窗小工具菜单）按 id 解析——与本文件核心项的口径一致。
+     *
+     * 幂等：同一 id 重复注册不产生重复项；已存在则保留原启用态，只确保 imported=true。
+     * [ids] 全为 app 侧已知能力 id（未知 id 由调用方 catalog 过滤，不在这里判）。
+     */
+    fun registerToolboxCapabilities(ids: List<String>) {
+        if (ids.isEmpty()) return
+        val known = ids.distinct().filter { it.isNotBlank() }
+        val existing = dlcEntries.associateBy { it.id }.toMutableMap()
+        known.forEach { id ->
+            val cur = existing[id]
+            existing[id] = if (cur == null) {
+                CapabilityEntry(
+                    id = id,
+                    kind = CapabilityKind.OVERLAY,
+                    labelRes = 0,
+                    locked = false,
+                    enabled = true,
+                    imported = true,
+                )
+            } else {
+                cur.copy(imported = true)
+            }
+        }
+        dlcEntries = existing.values.toList()
+    }
 }

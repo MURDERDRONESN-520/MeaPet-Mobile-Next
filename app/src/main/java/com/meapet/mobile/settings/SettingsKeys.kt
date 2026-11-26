@@ -377,6 +377,16 @@ object SettingsKeys {
      */
     const val DLC_EMBEDDING_ENABLED = "dlc_embedding_enabled"
 
+    /**
+     * DLC「小工具」包是否**已导入**（包级两轴分离：导入=包在设备上，与装载开关分开）。
+     * 小工具是轻量声明包（无模型文件、导入即注册能力），故状态只有布尔、无下载进度。
+     * 不进备份白名单（设备相关，换机无意义，对齐其他 DLC 装载键）。
+     */
+    const val DLC_TOOLBOX_IMPORTED = "dlc_toolbox_imported"
+
+    /** DLC「小工具」包装载开关：开了，悬浮窗双击菜单才出现"小工具"折叠合集。 */
+    const val DLC_TOOLBOX_ENABLED = "dlc_toolbox_enabled"
+
     /** 合理的默认值。 */
     object Defaults {
         const val API_URL = "https://api.deepseek.com/v1"
@@ -424,6 +434,8 @@ object SettingsKeys {
         const val SCREEN_LOCAL_VISION_ENABLED = false
         const val DLC_LOCAL_SCREEN_ENABLED = false
         const val DLC_EMBEDDING_ENABLED = true
+        const val DLC_TOOLBOX_IMPORTED = false
+        const val DLC_TOOLBOX_ENABLED = true
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_STAGE = 0

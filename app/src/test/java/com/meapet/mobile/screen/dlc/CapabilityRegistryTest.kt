@@ -55,6 +55,35 @@ class CapabilityRegistryTest {
     }
 
     @Test
+    fun `小工具声明包注册_可见且幂等`() {
+        CapabilityRegistry.dlcEntries = emptyList()
+        CapabilityRegistry.registerToolboxCapabilities(listOf(ToolboxCapabilities.OCR_COPY))
+
+        assertTrue("导入即注册且可见", CapabilityRegistry.isVisible(ToolboxCapabilities.OCR_COPY))
+        val entry = CapabilityRegistry.dlcEntries.first { it.id == ToolboxCapabilities.OCR_COPY }
+        assertTrue(entry.imported && entry.enabled && !entry.locked)
+
+        // 幂等：重复注册不重复、不重置用户已关闭的开关
+        CapabilityRegistry.setEnabled(ToolboxCapabilities.OCR_COPY, false)
+        CapabilityRegistry.registerToolboxCapabilities(listOf(ToolboxCapabilities.OCR_COPY))
+        assertEquals(1, CapabilityRegistry.dlcEntries.count { it.id == ToolboxCapabilities.OCR_COPY })
+        assertFalse("重复注册保留用户关闭态", CapabilityRegistry.isVisible(ToolboxCapabilities.OCR_COPY))
+
+        CapabilityRegistry.dlcEntries = emptyList()
+    }
+
+    @Test
+    fun `小工具未知id被过滤`() {
+        assertEquals(
+            listOf(ToolboxCapabilities.OCR_COPY),
+            ToolboxCapabilities.filterKnown(listOf(ToolboxCapabilities.OCR_COPY, "toolbox:unknown", "", "toolbox:ocr-copy"))
+        )
+        CapabilityRegistry.dlcEntries = emptyList()
+        CapabilityRegistry.registerToolboxCapabilities(ToolboxCapabilities.filterKnown(listOf("toolbox:unknown")))
+        assertTrue("未知 id 不注册", CapabilityRegistry.dlcEntries.isEmpty())
+    }
+
+    @Test
     fun `收编生效_改注册表 enable 同步到 SlashCommand ENTRIES`() {
         val before = com.meapet.mobile.chat.SlashCommand.ENTRIES.map { it.name }
         assertEquals(15, before.size)

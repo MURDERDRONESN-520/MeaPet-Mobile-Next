@@ -1003,6 +1003,7 @@
     <string name="settings_screen_ocr_not_loaded">On-device OCR not loaded</string>
     <string name="settings_dlc_local_enable">Load local screen pack</string>
     <string name="settings_dlc_embedding_enable">Load semantic embedding pack</string>
+    <string name="settings_dlc_toolbox_enable">Load toolbox pack</string>
     <string name="settings_dlc_pack_loaded">Loaded</string>
     <string name="settings_dlc_pack_off">Not loaded</string>
     <string name="settings_dlc_pack_res_present">Assets imported (at least one)</string>

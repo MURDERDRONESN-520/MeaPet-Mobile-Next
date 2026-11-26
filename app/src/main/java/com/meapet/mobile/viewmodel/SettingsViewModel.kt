@@ -261,6 +261,10 @@ data class SettingsUiState(
         com.meapet.mobile.knowledge.embedding.EmbeddingModelState.NotImported,
     /** DLC「语义嵌入」包装载态：检索语义路走不走端侧 dense 腿（显式值优先，无记录默认开）。 */
     val dlcEmbeddingEnabled: Boolean = true,
+    /** DLC「小工具」包是否已导入（包在不在设备上；两轴分离，与装载态分开）。 */
+    val dlcToolboxImported: Boolean = false,
+    /** DLC「小工具」包装载态：悬浮双击菜单是否出现"小工具"折叠合集（默认开）。 */
+    val dlcToolboxEnabled: Boolean = true,
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
     val pendingUndo: SettingsUndo? = null,
 ) {
@@ -436,7 +440,20 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             smolVlmModelState = smolVlmModelManager.state.value,
             embeddingModelState = embeddingModelManager.state.value,
             dlcEmbeddingEnabled = settingsManager.isDlcEmbeddingEnabled(),
+            dlcToolboxImported = settingsManager.isDlcToolboxImported(),
+            dlcToolboxEnabled = settingsManager.isDlcToolboxEnabled(),
         )
+        // 小工具包是声明包（无状态机）：真值在 DataStore，内存注册表只是菜单消费的镜像。
+        // 启动时按持久化导入态回填，否则重启后菜单里的小工具能力会凭空消失。
+        syncToolboxRegistry(settingsManager.isDlcToolboxImported())
+    }
+
+    /** 把持久化的小工具导入态同步到内存能力表（真值在 DataStore）。 */
+    private fun syncToolboxRegistry(imported: Boolean) {
+        val ids = if (imported) {
+            listOf(com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY)
+        } else emptyList()
+        com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(ids)
     }
 
     init {
@@ -559,6 +576,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
         subscribe(embeddingModelManager.state) { s, st -> s.copy(embeddingModelState = st) }
         subscribe(settingsManager.dlcEmbeddingEnabledFlow) { s, e -> s.copy(dlcEmbeddingEnabled = e) }
+        subscribe(settingsManager.dlcToolboxImportedFlow) { s, imported ->
+            syncToolboxRegistry(imported)
+            s.copy(dlcToolboxImported = imported)
+        }
+        subscribe(settingsManager.dlcToolboxEnabledFlow) { s, e -> s.copy(dlcToolboxEnabled = e) }
 
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
@@ -1672,6 +1694,24 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
+     * DLC「小工具」包装载开关。与另外两包同形：关开关只挡菜单显隐，导入态（该行在不在）不动。
+     */
+    fun updateDlcToolboxEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setDlcToolboxEnabled(enabled) }
+    }
+
+    /**
+     * 卸载小工具包：声明包无模型资源可删，只清导入态并撤掉内存注册（装载开关保留，
+     * 重新导入即回到原样——对齐其他 DLC 两轴分离）。
+     */
+    fun unloadDlcToolboxPack() {
+        viewModelScope.launch {
+            settingsManager.setDlcToolboxImported(false)
+            com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(emptyList())
+        }
+    }
+
+    /**
      * 导入一个 DLC 包（`DLC-LocalScreen.zip`，平铺模型文件 + 包内 `dlc.json`）。
      *
      * 包级三件事（读声明 / 验包 / 分发）在 [DlcPackManager]，落盘仍走各家模型管理器
@@ -1693,6 +1733,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 embeddingImport = { u ->
                     container.releaseEmbeddingEngine()
                     embeddingModelManager.importFromZip(u)
+                },
+                toolboxImport = { ids ->
+                    // 小工具声明包：真值落 DataStore（导入态），内存表随之回填；
+                    // 未知 id 静默忽略（只认 app 已知能力）。落盘走 launch（本回调是同步 lambda）。
+                    val known = com.meapet.mobile.screen.dlc.ToolboxCapabilities.filterKnown(ids)
+                    viewModelScope.launch { settingsManager.setDlcToolboxImported(true) }
+                    com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(known)
+                    Result.success(Unit)
                 },
             )
             result.onFailure { failure ->

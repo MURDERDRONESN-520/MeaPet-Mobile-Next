@@ -1,0 +1,20 @@
+package com.meapet.mobile.screen.dlc
+
+/**
+ * 小工具能力目录（toolbox-dlc-pack）。
+ *
+ * 声明包里写的是能力 id 字符串，app 只认这里登记过的 id——未知 id 静默忽略，
+ * 避免包声明任意内容就把入口注册进菜单。label/icon/点击回调由消费方悬浮菜单按 id 解析，
+ * 本目录只负责"这个 id 是否已知"。
+ */
+object ToolboxCapabilities {
+    /** OCR 识别并复制（fa-ocr-copy；小工具合集第一项）。 */
+    const val OCR_COPY = "toolbox:ocr-copy"
+
+    /** 已知 id 集合；新增能力在此登记，声明包里的其他 id 一律忽略。 */
+    val KNOWN: Set<String> = setOf(OCR_COPY)
+
+    /** 过滤出已知 id（去重、去空白）。 */
+    fun filterKnown(ids: List<String>): List<String> =
+        ids.distinct().filter { it in KNOWN }
+}

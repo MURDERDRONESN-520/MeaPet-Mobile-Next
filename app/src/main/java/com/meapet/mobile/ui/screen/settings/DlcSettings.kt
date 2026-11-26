@@ -71,6 +71,7 @@ internal fun DlcScreen(
     var selecting by rememberSaveable { mutableStateOf(false) }
     var localScreenSelected by rememberSaveable { mutableStateOf(false) }
     var embeddingSelected by rememberSaveable { mutableStateOf(false) }
+    var toolboxSelected by rememberSaveable { mutableStateOf(false) }
     val selectingTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
 
     if (state.dlcLocalScreenImported) {
@@ -114,6 +115,27 @@ internal fun DlcScreen(
             )
         }
     }
+    // 小工具声明包：未导入连行都没有（两态）；已导入才出现装载开关行。
+    if (state.dlcToolboxImported) {
+        Spacer(Modifier.height(8.dp))
+        SettingsCard {
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_dlc_toolbox_enable),
+                checked = state.dlcToolboxEnabled,
+                darkTheme = darkTheme,
+                onCheckedChange = { if (!selecting) viewModel.updateDlcToolboxEnabled(it) },
+                modifier = Modifier
+                    .background(selectingTint.takeIf { selecting && toolboxSelected } ?: Color.Transparent)
+                    .combinedClickable(
+                        onClick = { if (selecting) toolboxSelected = !toolboxSelected },
+                        onLongClick = {
+                            selecting = true
+                            toolboxSelected = true
+                        },
+                    ),
+            )
+        }
+    }
     state.dlcImportError?.let { message ->
         Spacer(Modifier.height(8.dp))
         Text(
@@ -130,13 +152,16 @@ internal fun DlcScreen(
         selecting = false
         localScreenSelected = false
         embeddingSelected = false
+        toolboxSelected = false
     }
     DlcFabState.onUnload = {
         selecting = false
         if (localScreenSelected) viewModel.unloadDlcLocalScreenPack()
         if (embeddingSelected) viewModel.unloadDlcEmbeddingPack()
+        if (toolboxSelected) viewModel.unloadDlcToolboxPack()
         localScreenSelected = false
         embeddingSelected = false
+        toolboxSelected = false
     }
 }
 
