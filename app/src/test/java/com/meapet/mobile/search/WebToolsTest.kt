@@ -1,6 +1,7 @@
 package com.meapet.mobile.search
 
 import com.meapet.mobile.chat.tools.ToolEnvelope
+import com.meapet.mobile.config.WebSearchProviderId
 import com.meapet.mobile.chat.tools.ToolRegistry
 import com.meapet.mobile.client.HttpClientEngine
 import com.meapet.mobile.client.HttpResponse
@@ -30,11 +31,10 @@ class WebToolsTest {
     private fun factory() = WebToolFactory(JsonHttpClient(fakeEngine))
 
     private fun tools() = factory().create(
-        selectedId = "deepseek",
+        mode = WebSearchProviderId.DEEPSEEK,
         chatBaseUrl = "https://integrate.api.nvidia.com/v1",
         chatApiKey = "test-chat-key",
         anySearchKey = "",
-        reuseDeepSeekKey = true
     )
 
     @Test
@@ -65,47 +65,54 @@ class WebToolsTest {
 
     @Test
     fun `主 LLM key 空时返回 not_configured 信封`() = runTest {
-        // 复用开关开、但主 key 空 ⇒ DeepSeek provider 无 key、不可用。
-        // 注意宿主端点故意用 NVIDIA——验证不再用 host 白名单把复用判假（人裁 2026-11-25）。
+        // DEEPSEEK 档但主 key 空 ⇒ DeepSeek provider 无 key、不可用。
+        // 注意宿主端点故意用 NVIDIA——验证不再按 host 判可用性（人裁 2026-11-25）。
         val noProvider = factory().create(
-            selectedId = "deepseek",
+            mode = WebSearchProviderId.DEEPSEEK,
             chatBaseUrl = "https://integrate.api.nvidia.com/v1",
             chatApiKey = "",
             anySearchKey = "",
-            reuseDeepSeekKey = true
-        )
+            )
         val obj = Json.parseToJsonElement(noProvider.first().execute("""{"query":"hi"}""")).jsonObject
         assertFalse(obj["ok"]!!.toString().toBoolean())
         assertEquals("not_configured", obj["error"]?.toString()?.trim('"'))
     }
 
     @Test
-    fun `复用开关关时主 key 再全也不给 DeepSeek_只剩 AnySearch`() = runTest {
-        // 新语义：开关是「主 key 是不是 DeepSeek 的」声明。关掉后即便主 key 有值，
-        // DeepSeek provider 也拿不到 key ⇒ selectedId=deepseek 时无 provider ⇒ not_configured。
-        val off = factory().create(
-            selectedId = "deepseek",
+    fun `AnySearch档匿名可用_DeepSeek档无key则not_configured`() = runTest {
+        // 三档：ANYSEARCH 档匿名可用（isAvailable 恒 true）；DEEPSEEK 档主 key 空则无 provider。
+        val any = factory().create(
+            mode = WebSearchProviderId.ANYSEARCH,
             chatBaseUrl = "https://api.deepseek.com/v1",
-            chatApiKey = "test-chat-key",
+            chatApiKey = "",
             anySearchKey = "",
-            reuseDeepSeekKey = false
         )
-        val obj = Json.parseToJsonElement(off.first().execute("""{"query":"hi"}""")).jsonObject
-        assertFalse(obj["ok"]!!.toString().toBoolean())
-        assertEquals("not_configured", obj["error"]?.toString()?.trim('"'))
+        assertNotEquals(
+            "not_configured",
+            Json.parseToJsonElement(any.first().execute("""{"query":"hi"}""")).jsonObject["error"]?.toString()?.trim('"')
+        )
+        val ds = factory().create(
+            mode = WebSearchProviderId.DEEPSEEK,
+            chatBaseUrl = "https://api.deepseek.com/v1",
+            chatApiKey = "",
+            anySearchKey = "",
+        )
+        assertEquals(
+            "not_configured",
+            Json.parseToJsonElement(ds.first().execute("""{"query":"hi"}""")).jsonObject["error"]?.toString()?.trim('"')
+        )
     }
 
     @Test
-    fun `复用开关开时非 DeepSeek 端点也复用主 LLM key`() = runTest {
-        // 主 LLM 端点不是 DeepSeek，但复用开关开着：provider 应可用（不会 not_configured）。
+    fun `DeepSeek档非DeepSeek端点也复用主 LLM key`() = runTest {
+        // 主 LLM 端点不是 DeepSeek，但 DEEPSEEK 档照旧复用主 key：provider 应可用。
         // 这里只到"provider 非空"——真联网不可取证，借 llz 上游代码作间接证明。
         val withReusedKey = factory().create(
-            selectedId = "deepseek",
+            mode = WebSearchProviderId.DEEPSEEK,
             chatBaseUrl = "https://integrate.api.nvidia.com/v1",
             chatApiKey = "test-chat-key",
             anySearchKey = "",
-            reuseDeepSeekKey = true
-        )
+            )
         // 非 not_configured 即为可用（失败会落 unavailable：假引擎返回 {} 无法 decode）
         val result = withReusedKey.first().execute("""{"query":"hi"}""")
         val obj = Json.parseToJsonElement(result).jsonObject

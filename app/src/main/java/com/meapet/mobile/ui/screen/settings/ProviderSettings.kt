@@ -30,6 +30,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -323,80 +324,64 @@ internal fun WebSearchSection(
     darkTheme: Boolean
 ) {
     SectionTitle(stringResource(R.string.settings_web_search_title))
-    SettingsSwitchRow(
-        label = stringResource(R.string.settings_web_search_enable),
-        description = stringResource(R.string.settings_web_search_enable_desc),
-        checked = state.webSearchEnabled,
-        darkTheme = darkTheme,
-        onCheckedChange = viewModel::updateWebSearchEnabled
+    val modes = com.meapet.mobile.config.WebSearchProviderId.entries
+    val currentIndex = modes.indexOf(state.webSearchProvider).coerceAtLeast(0)
+
+    // 三档滑条（人裁 2026-11-26）：关联网 / DeepSeek / AnySearch，一个控件说清全部。
+    Text(
+        text = stringResource(R.string.settings_web_search_mode_fmt, state.webSearchProvider.labelRes()),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Slider(
+        value = currentIndex.toFloat(),
+        onValueChange = { value ->
+            val index = value.toInt().coerceIn(0, modes.lastIndex)
+            viewModel.updateWebSearchProvider(modes[index])
+        },
+        valueRange = 0f..modes.lastIndex.toFloat(),
+        steps = modes.size - 2,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    // 档位说明：每档一段，直接说清能用什么、要什么前提、花不花钱。
+    Text(
+        text = stringResource(state.webSearchProvider.descRes()),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-    SettingsExpandableContent(visible = state.webSearchEnabled) {
-        Column {
-            ParamLabelWithHelp(
-                label = stringResource(R.string.settings_web_search_provider),
-                helpTitle = stringResource(R.string.settings_web_search_provider_help_title),
-                helpText = stringResource(R.string.settings_web_search_provider_help)
+    // AnySearch key 折叠高级项（仅 AnySearch 档显示；留空即匿名）
+    if (state.webSearchProvider == com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH) {
+        var advanced by androidx.compose.runtime.remember { mutableStateOf(false) }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { advanced = !advanced }) {
+            Text(stringResource(if (advanced) R.string.settings_web_search_advanced_hide
+                                else R.string.settings_web_search_advanced_show))
+        }
+        if (advanced) {
+            OutlinedTextField(
+                value = local.webSearchAnySearchKey,
+                onValueChange = { local.updateAnySearchKey(it) },
+                label = { Text(stringResource(R.string.settings_web_search_anysearch_key)) },
+                placeholder = { Text(stringResource(R.string.settings_web_search_anysearch_key_hint)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .saveOnFocusChange { viewModel.saveWebSearchAnySearchKey(local.webSearchAnySearchKey) },
+                singleLine = true,
+                visualTransformation = if (local.webSearchAnySearchKeyVisible)
+                    VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = {
+                        local.webSearchAnySearchKeyVisible = !local.webSearchAnySearchKeyVisible
+                    }) {
+                        Text(
+                            if (local.webSearchAnySearchKeyVisible)
+                                stringResource(R.string.settings_web_search_hide)
+                            else stringResource(R.string.settings_web_search_show)
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                com.meapet.mobile.config.WebSearchProviderId.entries.forEach { provider ->
-                    FilterChipLike(
-                        label = when (provider) {
-                            com.meapet.mobile.config.WebSearchProviderId.AUTO ->
-                                stringResource(R.string.settings_web_search_provider_auto)
-                            com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK ->
-                                stringResource(R.string.settings_web_search_provider_deepseek)
-                            com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH ->
-                                stringResource(R.string.settings_web_search_provider_anysearch)
-                        },
-                        selected = state.webSearchProvider == provider,
-                        enabled = true,
-                        onClick = { viewModel.updateWebSearchProvider(provider) }
-                    )
-                }
-            }
-
-            if (state.webSearchProvider != com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH) {
-                Spacer(Modifier.height(8.dp))
-                SettingsSwitchRow(
-                    label = stringResource(R.string.settings_web_search_reuse_deepseek_key),
-                    description = stringResource(R.string.settings_web_search_reuse_deepseek_key_desc),
-                    checked = state.reuseDeepSeekKey,
-                    darkTheme = darkTheme,
-                    onCheckedChange = viewModel::updateReuseDeepSeekKey
-                )
-            }
-
-            if (state.webSearchProvider != com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = local.webSearchAnySearchKey,
-                    onValueChange = { local.updateAnySearchKey(it) },
-                    label = { Text(stringResource(R.string.settings_web_search_anysearch_key)) },
-                    placeholder = { Text(stringResource(R.string.settings_web_search_anysearch_key_hint)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .saveOnFocusChange { viewModel.saveWebSearchAnySearchKey(local.webSearchAnySearchKey) },
-                    singleLine = true,
-                    visualTransformation = if (local.webSearchAnySearchKeyVisible)
-                        VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = {
-                            local.webSearchAnySearchKeyVisible = !local.webSearchAnySearchKeyVisible
-                        }) {
-                            Text(
-                                if (local.webSearchAnySearchKeyVisible)
-                                    stringResource(R.string.settings_web_search_hide)
-                                else stringResource(R.string.settings_web_search_show)
-                            )
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-                )
-            }
         }
     }
 
@@ -406,5 +391,18 @@ internal fun WebSearchSection(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+/** 档位短名与说明走资源，三语言同步。 */
+private fun com.meapet.mobile.config.WebSearchProviderId.labelRes(): Int = when (this) {
+    com.meapet.mobile.config.WebSearchProviderId.OFF -> R.string.settings_web_search_mode_off
+    com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK -> R.string.settings_web_search_provider_deepseek
+    com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH -> R.string.settings_web_search_provider_anysearch
+}
+
+private fun com.meapet.mobile.config.WebSearchProviderId.descRes(): Int = when (this) {
+    com.meapet.mobile.config.WebSearchProviderId.OFF -> R.string.settings_web_search_desc_off
+    com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK -> R.string.settings_web_search_desc_deepseek
+    com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH -> R.string.settings_web_search_desc_anysearch
 }
 

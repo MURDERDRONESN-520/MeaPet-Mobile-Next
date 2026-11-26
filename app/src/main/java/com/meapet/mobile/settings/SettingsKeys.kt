@@ -12,20 +12,14 @@ object SettingsKeys {
     const val TEMPERATURE = "temperature"
     const val MAX_TOKENS = "max_tokens"
 
-    /** 联网搜索（服务端能力，账单记模型）：独立开关与 provider，默认关。 */
-    const val WEB_SEARCH_ENABLED = "web_search_enabled"
-    const val WEB_SEARCH_PROVIDER = "web_search_provider"
-    const val WEB_SEARCH_ANYSEARCH_KEY = "web_search_anysearch_key"
     /**
-     * 联网搜索是否复用主 LLM 的 [API_KEY] 当 DeepSeek Key（布尔，默认 true）。
-     *
-     * 2026-11-25 人裁：这一格原本存字符串 `web_search_deepseek_key`（留空则复用主 key），
-     * 但它问的其实是「主 key 是不是 DeepSeek 的、能不能拿来联网」——一个真/假判断，
-     * 不是另一把 key。改成布尔开关后：true 复用主 key，false 则 DeepSeek provider 无 key、
-     * 联网只剩 AnySearch。删掉独立 key 字符串格，消除「两格存同一把 key」。
-     * AnySearch 仍是独立一格 [WEB_SEARCH_ANYSEARCH_KEY]（各家 API 形状不同、各有专名）。
+     * 联网搜索档位（人裁 2026-11-26 三档滑条）：off / deepseek / anysearch，默认 off。
+     * 一个控件说清全部——关联网、DeepSeek（复用主 key、需主模型是 DeepSeek、会花钱）、
+     * AnySearch（匿名免 key）。原先的独立开关与复用布尔已删。
      */
-    const val WEB_SEARCH_REUSE_DEEPSEEK_KEY = "web_search_reuse_deepseek_key"
+    const val WEB_SEARCH_PROVIDER = "web_search_provider"
+    /** AnySearch 可选 key（高级项；留空即匿名）。 */
+    const val WEB_SEARCH_ANYSEARCH_KEY = "web_search_anysearch_key"
 
     /**
      * 模型的上下文窗口大小（token）。上下文预算由它算（见 `ContextBudget`），
@@ -382,8 +376,6 @@ object SettingsKeys {
         /** 保守默认：宁可少带，也不要撞上限报错。接大窗口模型的人自己往上调。 */
         const val CONTEXT_WINDOW_TOKENS = 32_768
         const val ENABLE_MEMORY = true
-        /** 联网搜索默认复用主 LLM key 当 DeepSeek key（用户可关；关后仅 AnySearch 可用）。 */
-        const val WEB_SEARCH_REUSE_DEEPSEEK_KEY = true
         const val ENABLE_AUTO_SUMMARY = true
         const val SUMMARY_INTERVAL = 10
 
@@ -541,7 +533,6 @@ object BackupExportKeys {
         "enable_memory", "enable_auto_summary", "enable_dynamic_color",
         "enable_auto_update_check", "enable_click_poetry", "enable_click_poetry_search",
         "tts_main_enabled", "tts_overlay_enabled",
-        SettingsKeys.WEB_SEARCH_ENABLED, SettingsKeys.WEB_SEARCH_REUSE_DEEPSEEK_KEY,
     )
 
     val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + BOOL

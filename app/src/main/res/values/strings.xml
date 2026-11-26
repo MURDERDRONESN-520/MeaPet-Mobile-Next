@@ -1104,4 +1104,12 @@ DeepSeek 默认复用主 LLM 的 Key（下方开关可关）；AnySearch 留空�
     <string name="context_usage_legend_tool">工具</string>
     <string name="context_usage_legend_inj">注入</string>
     <string name="context_usage_placeholder">上下文用量 · 发送后显示</string>
+
+    <string name="settings_web_search_mode_fmt">联网搜索：%1$s</string>
+    <string name="settings_web_search_mode_off">关闭联网</string>
+    <string name="settings_web_search_desc_off">关闭联网</string>
+    <string name="settings_web_search_desc_deepseek">DeepSeek检索\n需要主模型为DeepSeek的\n且会花钱</string>
+    <string name="settings_web_search_desc_anysearch">AnySearch匿名搜索</string>
+    <string name="settings_web_search_advanced_show">高级：AnySearch Key（可选）</string>
+    <string name="settings_web_search_advanced_hide">收起高级项</string>
 </resources>

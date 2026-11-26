@@ -79,13 +79,9 @@ data class SettingsUiState(
     val gomokuStyle: com.meapet.mobile.game.GomokuStyle = com.meapet.mobile.game.GomokuStyle.DEFENSIVE,
     /** 围棋路数档位（9/13/19），对局页顶栏可切换。 */
     val goBoardSize: Int = SettingsKeys.Defaults.GO_BOARD_SIZE,
-    /** 联网搜索开关（默认关；只影响联网工具，不碰其他服务）。 */
-    val webSearchEnabled: Boolean = false,
-    /** 联网搜索服务商（auto/deepseek/anysearch）。 */
+    /** 联网搜索档位（三档滑条：off/deepseek/anysearch，默认 off）。 */
     val webSearchProvider: com.meapet.mobile.config.WebSearchProviderId =
-        com.meapet.mobile.config.WebSearchProviderId.AUTO,
-    /** 是否复用主 LLM key 当 DeepSeek 联网 key（默认 true；false 仅 AnySearch 可用）。 */
-    val reuseDeepSeekKey: Boolean = SettingsKeys.Defaults.WEB_SEARCH_REUSE_DEEPSEEK_KEY,
+        com.meapet.mobile.config.WebSearchProviderId.OFF,
     val enableAutoSummary: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY,
     val summaryInterval: Int = SettingsKeys.Defaults.SUMMARY_INTERVAL,
     val themeMode: String = SettingsKeys.Defaults.THEME_MODE,
@@ -375,10 +371,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             gomokuStyle = settingsManager.getGomokuStyle()
                 ?: com.meapet.mobile.game.GomokuStyle.DEFENSIVE,
             goBoardSize = settingsManager.getGoBoardSize(),
-            webSearchEnabled = settingsManager.isWebSearchEnabled(),
             webSearchProvider = settingsManager.getWebSearchProvider()
-                ?: com.meapet.mobile.config.WebSearchProviderId.AUTO,
-            reuseDeepSeekKey = settingsManager.reuseDeepSeekKey(),
+                ?: com.meapet.mobile.config.WebSearchProviderId.OFF,
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
@@ -459,9 +453,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.enableMemoryFlow) { s, e -> s.copy(enableMemory = e) }
         subscribe(settingsManager.memoryModeFlow) { s, e -> s.copy(memoryMode = e) }
         // 小游戏难度档位从 settingsManager 读（无独立 Flow，设置时直接更新 state）
-        subscribe(settingsManager.webSearchEnabledFlow) { s, e -> s.copy(webSearchEnabled = e) }
         subscribe(settingsManager.webSearchProviderFlow) { s, e -> s.copy(webSearchProvider = e) }
-        subscribe(settingsManager.reuseDeepSeekKeyFlow) { s, e -> s.copy(reuseDeepSeekKey = e) }
         subscribe(settingsManager.enableAutoSummaryFlow) { s, e -> s.copy(enableAutoSummary = e) }
         subscribe(settingsManager.summaryIntervalFlow) { s, i -> s.copy(summaryInterval = i) }
         subscribe(settingsManager.themeModeFlow) { s, m -> s.copy(themeMode = m) }
@@ -755,10 +747,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setEnableMemory(enabled) }
     }
 
-    fun updateWebSearchEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setWebSearchEnabled(enabled) }
-    }
-
     fun updateWebSearchProvider(id: com.meapet.mobile.config.WebSearchProviderId) {
         viewModelScope.launch { settingsManager.setWebSearchProvider(id) }
     }
@@ -768,11 +756,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     fun saveWebSearchAnySearchKey(key: String) {
         viewModelScope.launch { settingsManager.setWebSearchAnySearchKey(key) }
-    }
-
-    /** 是否复用主 key 作 DeepSeek 联网 key（开关，即时落盘）。 */
-    fun updateReuseDeepSeekKey(reuse: Boolean) {
-        viewModelScope.launch { settingsManager.setReuseDeepSeekKey(reuse) }
     }
 
     fun updateEnableAutoSummary(enabled: Boolean) {

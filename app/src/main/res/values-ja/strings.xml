@@ -1103,4 +1103,12 @@ DeepSeek は既定でメイン LLM のキーを再利用（下のスイッチで
     <string name="context_usage_legend_tool">ツール</string>
     <string name="context_usage_legend_inj">注入</string>
     <string name="context_usage_placeholder">コンテキスト使用量 · 送信後に表示</string>
+
+    <string name="settings_web_search_mode_fmt">ウェブ検索：%1$s</string>
+    <string name="settings_web_search_mode_off">オフ</string>
+    <string name="settings_web_search_desc_off">ウェブ検索オフ</string>
+    <string name="settings_web_search_desc_deepseek">DeepSeek 検索\nメインモデルが DeepSeek であること\n料金が発生します</string>
+    <string name="settings_web_search_desc_anysearch">AnySearch 匿名検索</string>
+    <string name="settings_web_search_advanced_show">詳細：AnySearch キー（任意）</string>
+    <string name="settings_web_search_advanced_hide">詳細を閉じる</string>
 </resources>
