@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
@@ -112,6 +113,9 @@ import com.meapet.mobile.ui.component.AppSnackbarHost
 import com.meapet.mobile.ui.component.ChatBubble
 import com.meapet.mobile.ui.component.ChatInputBar
 import com.meapet.mobile.ui.component.ErrorBubble
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import com.meapet.mobile.ui.component.OverlayMenu
 import com.meapet.mobile.ui.component.PetAdjustLayer
 import com.meapet.mobile.ui.component.SlashPreviewPopup
@@ -1057,10 +1061,13 @@ private fun MessageList(
             // ——归档回到模型视野的唯一途径是日记与笔记，都不是直接回流，UI 也不该假装能改它。
             val archivedIds = state.olderMessages.map { it.id }.toSet()
 
-            items(
+            itemsIndexed(
                 items = visibleMessages,
-                key = { it.id }
-            ) { message ->
+                key = { _, message -> message.id }
+            ) { index, message ->
+                // 按天轻时间分隔条：相邻消息跨自然日时插一条（纯 UI 派生，不入库）
+                val previousTs = if (index > 0) visibleMessages[index - 1].timestamp else null
+                dayDividerLabel(previousTs, message.timestamp)?.let { DividerLabel(it) }
                 MessageRow(
                     message = message,
                     isLast = message.id == visibleMessages.last().id,
@@ -1401,4 +1408,57 @@ private fun memoryTypeLabelRes(type: MemoryType): Int = when (type) {
     MemoryType.LONG_TERM -> R.string.memory_type_long_term
     MemoryType.CORE_TRAIT -> R.string.memory_type_core_trait
     MemoryType.FACTUAL -> R.string.memory_type_factual
+}
+
+/**
+ * 分隔条：`──── 今天 ────` 样式的淡色短横线 + 居中文案（移植 llz 1.9.0）。
+ * 横线用固定短宽度、不铺满整行，视觉更轻。
+ */
+@Composable
+private fun DividerLabel(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val lineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        HorizontalDivider(modifier = Modifier.width(DAY_DIVIDER_LINE_WIDTH), color = lineColor)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.padding(horizontal = 10.dp)
+        )
+        HorizontalDivider(modifier = Modifier.width(DAY_DIVIDER_LINE_WIDTH), color = lineColor)
+    }
+}
+
+/** 分隔条两侧横线固定长度（短横线，不铺满整行）。 */
+private val DAY_DIVIDER_LINE_WIDTH = 50.dp
+
+/**
+ * 按天分隔条文案：相邻两条消息跨自然日（设备本地时区）时返回文案，同一天返回 null。
+ * 纯函数（zone 可注入）便于 JVM 单测，不依赖 Android。
+ *
+ * @param previousTs 上一条可见消息时间戳；null（列表首条）时总是给出当天文案
+ */
+internal fun dayDividerLabel(
+    previousTs: Long?,
+    currentTs: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+): String? {
+    val current = Instant.ofEpochMilli(currentTs).atZone(zone).toLocalDate()
+    if (previousTs != null) {
+        val previous = Instant.ofEpochMilli(previousTs).atZone(zone).toLocalDate()
+        if (previous == current) return null
+    }
+    val today = LocalDate.now(zone)
+    return when {
+        current == today -> "今天"
+        current == today.minusDays(1) -> "昨天"
+        current.year == today.year -> "${current.monthValue}月${current.dayOfMonth}日"
+        else -> "${current.year}年${current.monthValue}月${current.dayOfMonth}日"
+    }
 }
