@@ -66,6 +66,7 @@ class DlcPackManager(private val context: Context) {
          */
         val ASR_REQUIRED_FILES = listOf(
             "model.int8.onnx", "tokens.txt",
+            "silero_vad.onnx",   // 步骤4 VAD 判停用（643,854 B）
         )
 
         /** 当前读侧支持的 `dlc.json` 包格式版本（写侧同值）。 */
