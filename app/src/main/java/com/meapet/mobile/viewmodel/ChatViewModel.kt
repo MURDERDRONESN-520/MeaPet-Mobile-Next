@@ -433,6 +433,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             sc.isBare(content, sc.CLEAR) -> { clearConversation(); true }
             sc.isBare(content, sc.MEMORY) -> { showMemories(); true }
             sc.isBare(content, sc.DIARY) -> { openDiary(); true }
+            sc.isBare(content, sc.AFFECTION) -> { openAffection(); true }
             sc.isBare(content, sc.RETRY) -> { retryLastMessage(); true }
             sc.isBare(content, sc.CONTEXT) -> { showContextUsage(); true }
             sc.isBare(content, sc.EXPORT) -> { requestConversationExport(); true }
@@ -499,6 +500,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun openDiary() {
         _state.update { it.copy(diaryOpenRequest = it.diaryOpenRequest + 1) }
+    }
+
+    /** /affection：计数器自增 → UI 切到关系页（同 openDiary 口径）。 */
+    private fun openAffection() {
+        _state.update { it.copy(affectionOpenRequest = it.affectionOpenRequest + 1) }
     }
 
     /**

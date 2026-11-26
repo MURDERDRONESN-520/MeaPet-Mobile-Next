@@ -1103,6 +1103,14 @@
     <string name="settings_web_search_desc_anysearch">AnySearch匿名搜索</string>
     <string name="settings_web_search_advanced_show">高级：AnySearch Key（可选）</string>
     <string name="settings_web_search_advanced_hide">收起高级项</string>
-    <string name="context_usage_actual_mark">实测</string>
-    <string name="context_usage_estimate_mark">估算</string>
+
+    <string name="affection_title">关系</string>
+    <string name="affection_back">返回</string>
+    <string name="affection_current_fmt">好感度 %1$d</string>
+    <string name="affection_empty">这段时间还没有日记，等写下第一篇就能看到起伏。</string>
+    <string name="affection_span_week">7 天</string>
+    <string name="affection_span_month">这个月</string>
+    <string name="affection_span_year">今年</string>
+    <string name="slash_desc_affection">查看好感度关系曲线</string>
+    <string name="menu_affection">关系</string>
 </resources>

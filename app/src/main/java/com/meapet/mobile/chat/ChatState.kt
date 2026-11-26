@@ -39,6 +39,8 @@ data class ChatUiState(
     val memoryContextInfo: String? = null,
     val exportRequest: Int = 0,
     val diaryOpenRequest: Int = 0,
+    /** /affection 计数器：每次 +1 触发 UI 切到关系页（同 diaryOpenRequest 口径）。 */
+    val affectionOpenRequest: Int = 0,
     val exitRequest: Int = 0,
     val activeGame: GameType? = null,
     val gameTick: Int = 0,

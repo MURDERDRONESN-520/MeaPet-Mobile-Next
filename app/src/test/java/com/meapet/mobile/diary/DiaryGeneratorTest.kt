@@ -64,6 +64,7 @@ class DiaryGeneratorTest {
     private fun generator(
         handler: suspend (com.meapet.mobile.client.HttpRequest) -> HttpResponse,
         acked: Boolean = true,
+        affection: Int = 0,
     ): Pair<DiaryGenerator, FakeHttpClientEngine> {
         val engine = FakeHttpClientEngine(handler)
         val client = OpenAiCompatibleClient(
@@ -74,6 +75,7 @@ class DiaryGeneratorTest {
             clientProvider = { client },
             modelProvider = { "chat-model" },
             acked = { acked },
+            affectionProvider = { affection },
             language = { AiLanguage.ZH },
             zone = zone,
         )
@@ -226,5 +228,36 @@ class DiaryGeneratorTest {
         // 预留面契约（tone/kind 的枚举字面）写进提示词
         assertTrue(body.contains("POSITIVE"))
         assertTrue(body.contains("OUTING"))
+    }
+
+    @Test
+    fun affectionFieldParsesNumberStringAndMissing() = kotlinx.coroutines.test.runTest {
+        // 软契约（人裁 2026-11-26）：数字/数字字符串/缺失都落整数，乱值落 0、不烧重试。
+        fun json(affection: String) = """
+            {"content":"今天去看海很开心。","summary":"看海","tone":"POSITIVE","affection":$affection,
+             "events":[{"text":"看海","time":"14:30","tags":[],"kind":"OUTING"}]}
+        """.trimIndent()
+        val (genNum, _) = generator({ HttpResponse(200, fakeChatResponse(json("3")).encodeToByteArray(), "application/json") })
+        assertEquals(3, assertIs<DiaryGeneration.Generated>(genNum.generate(material())).card.affection)
+        val (genStr, _) = generator({ HttpResponse(200, fakeChatResponse(json("\"-2\"")).encodeToByteArray(), "application/json") })
+        assertEquals(-2, assertIs<DiaryGeneration.Generated>(genStr.generate(material())).card.affection)
+        val (genBad, _) = generator({ HttpResponse(200, fakeChatResponse(json("null")).encodeToByteArray(), "application/json") })
+        assertEquals(0, assertIs<DiaryGeneration.Generated>(genBad.generate(material())).card.affection)
+    }
+
+    @Test
+    fun currentAffectionInjectedIntoPromptForDiminishingReturns() = kotlinx.coroutines.test.runTest {
+        // 判定层边际递减（人裁 2026-11-26）：当前 a 注入提示词，让 LLM 判 b 时压低增长。
+        var capturedBody = ""
+        val (gen, _) = generator(
+            handler = { req ->
+                capturedBody = (req.body as? com.meapet.mobile.client.RequestBody.Json)?.content ?: ""
+                HttpResponse(200, fakeChatResponse(validDiaryJson()).encodeToByteArray(), "application/json")
+            },
+            affection = 777,
+        )
+        gen.generate(material())
+        assertTrue("提示词应注入当前好感度 a=777", capturedBody.contains("777"))
+        assertTrue("提示词应要求边际递减", capturedBody.contains("边际递减"))
     }
 }

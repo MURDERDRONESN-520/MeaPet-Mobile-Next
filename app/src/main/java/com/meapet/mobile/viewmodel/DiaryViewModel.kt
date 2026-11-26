@@ -40,6 +40,8 @@ data class DiaryEditDraft(
     val summary: String,
     val events: List<DiaryEventDraft>,
     val tone: DayTone,
+    /** 当天好感度增减 b（人裁 2026-11-26，可人工追溯修改）。 */
+    val affection: Int,
     val isPrivate: Boolean,
 )
 
@@ -77,6 +79,11 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     private val container = MeaPetApplication.from(application)
     private val knowledgeStore = container.knowledgeStore
     private val ttsManager get() = container.ttsManager
+
+    /** 好感度守恒（人裁 2026-11-26）：改卡时按 b 的增量同步当前值 a，饱和加法在 Manager 里。 */
+    private suspend fun adjustAffection(delta: Int) {
+        if (delta != 0) container.settingsManager.adjustAffection(delta)
+    }
 
     private val _state = MutableStateFlow(DiaryUiState())
     val state: StateFlow<DiaryUiState> = _state.asStateFlow()
@@ -170,6 +177,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     summary = card.summary,
                     events = card.events.map { e -> DiaryEventDraft(e.id, e.text) },
                     tone = card.tone,
+                    affection = card.affection,
                     isPrivate = card.private,
                 ),
             )
@@ -185,6 +193,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSummary(value: String) = updateEditing { it.copy(summary = value) }
 
     fun updateTone(value: DayTone) = updateEditing { it.copy(tone = value) }
+    fun updateAffection(value: Int) = updateEditing { it.copy(affection = value) }
 
     fun updatePrivate(value: Boolean) = updateEditing { it.copy(isPrivate = value) }
 
@@ -221,9 +230,13 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         .filter { it.text.isNotBlank() },
                     tone = draft.tone,
+                    affection = draft.affection,
                     private = draft.isPrivate,
                     updatedAt = now,
                 )
+            // 守恒（人裁 2026-11-26）：改某天 b 时 a 同步 Δ=b_new−b_old，O(1) 不级联重算。
+            // 虚拟空日的 original 是 b=0，补录即 Δ=b_new。
+            adjustAffection(card.affection - original.affection)
             if (original.id.startsWith("idle:")) {
                 // 虚拟空日首次补录：从未事区间移除该日（拆段）并真正建卡——这一步才落存储。
                 // 强制 editedAt=now：即使正文恰好没改（content 仍是"今日无事。"）也要标记为
@@ -251,6 +264,8 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val replacement = container.diaryBackfill.idleDayRecord(LocalDate.parse(card.date))
                 .copy(id = card.id)
+            // 守恒：删掉这张卡，它的 b 随之消失 ⇒ a -= b（人裁 2026-11-26）。
+            adjustAffection(-card.affection)
             knowledgeStore.save(replacement)
             ttsManager.stop()
             _state.update { it.copy(selectedId = null) }
@@ -276,6 +291,8 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         undoTimer?.cancel()
         _state.update { it.copy(pendingUndo = null) }
         viewModelScope.launch {
+            // 守恒：撤销删除＝把快照的 b 装回 ⇒ a += b（人裁 2026-11-26）。
+            adjustAffection(undo.snapshot.affection)
             knowledgeStore.save(undo.snapshot.copy(status = CardStatus.ACTIVE))
             refresh()
         }

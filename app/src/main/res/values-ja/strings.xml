@@ -1102,6 +1102,14 @@
     <string name="settings_web_search_desc_anysearch">AnySearch 匿名検索</string>
     <string name="settings_web_search_advanced_show">詳細：AnySearch キー（任意）</string>
     <string name="settings_web_search_advanced_hide">詳細を閉じる</string>
-    <string name="context_usage_actual_mark">実測</string>
-    <string name="context_usage_estimate_mark">推定</string>
+
+    <string name="affection_title">関係</string>
+    <string name="affection_back">戻る</string>
+    <string name="affection_current_fmt">好感度 %1$d</string>
+    <string name="affection_empty">この期間はまだ日記がありません。書くと起伏が表示されます。</string>
+    <string name="affection_span_week">7 日</string>
+    <string name="affection_span_month">今月</string>
+    <string name="affection_span_year">今年</string>
+    <string name="slash_desc_affection">好感度の推移を見る</string>
+    <string name="menu_affection">関係</string>
 </resources>

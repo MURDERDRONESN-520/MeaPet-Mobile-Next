@@ -111,11 +111,7 @@ fun ContextUsageBar(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (usage == null || u.window <= 0) "—"
-                else {
-                    val mark = stringResource(if (u.isActual) R.string.context_usage_actual_mark
-                                              else R.string.context_usage_estimate_mark)
-                    "${formatK(total)}/${formatK(u.window)} ${(u.ratio * 100).toInt()}% $mark"
-                },
+                else "${formatK(total)}/${formatK(u.window)} ${(u.ratio * 100).toInt()}%",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                 color = if (u.ratio > 0.9f) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant,

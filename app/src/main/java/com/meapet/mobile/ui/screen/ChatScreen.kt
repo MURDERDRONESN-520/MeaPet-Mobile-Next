@@ -128,7 +128,7 @@ import com.meapet.mobile.ui.component.BatchRecallBar
 import com.meapet.mobile.ui.component.EditMessageDialog
 
 /** 内部页面导航。 */
-private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH }
+private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, AFFECTION }
 
 /**
  * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在提供商页、段3 起在语音页、段4 起在识屏页。
@@ -203,6 +203,10 @@ fun ChatScreenContent(
     // /diary 命令：计数器自增 → 切到日记页（与菜单「日记」同开一页，不用 boolean：连敲两次也各切一次）
     LaunchedEffect(chatState.diaryOpenRequest) {
         if (chatState.diaryOpenRequest > 0) currentPage = Page.DIARY
+    }
+    // /affection 命令：计数器自增 → 切到关系页（与菜单「关系」同开一页）。
+    LaunchedEffect(chatState.affectionOpenRequest) {
+        if (chatState.affectionOpenRequest > 0) currentPage = Page.AFFECTION
     }
     val appContext = LocalContext.current.applicationContext as MeaPetApplication
     val settingsManager = remember(appContext) { appContext.container.settingsManager }
@@ -280,6 +284,12 @@ fun ChatScreenContent(
                 onOpened = { currentPage = Page.DIARY },
             )
 
+            Page.AFFECTION -> AffectionPage(
+                days = diaryViewModel.state.collectAsState().value.days,
+                affection = settingsManager.getAffection(),
+                onBack = { currentPage = Page.CHAT },
+            )
+
             Page.CHAT -> ChatPage(
                 chatViewModel = chatViewModel,
                 settingsViewModel = settingsViewModel,
@@ -288,7 +298,8 @@ fun ChatScreenContent(
                     OnboardingTour.advanceIfAt(TourStep.MENU_SETTINGS)
                     currentPage = Page.SETTINGS
                 },
-                onOpenDiary = { currentPage = Page.DIARY }
+                onOpenDiary = { currentPage = Page.DIARY },
+                onOpenAffection = { currentPage = Page.AFFECTION },
             )
         }
     }
@@ -345,7 +356,8 @@ private fun ChatPage(
     settingsViewModel: SettingsViewModel,
     onToggleOverlay: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenDiary: () -> Unit
+    onOpenDiary: () -> Unit,
+    onOpenAffection: () -> Unit,
 ) {
     val state by chatViewModel.state.collectAsState()
     val petSettings by settingsViewModel.state.collectAsState()
@@ -682,6 +694,7 @@ private fun ChatPage(
                 chatViewModel.onEvent(ChatEvent.ShowMemories)
             },
             onShowDiary = onOpenDiary,
+            onShowAffection = onOpenAffection,
             onCompact = {
                 chatViewModel.onEvent(ChatEvent.CompactContext)
             },

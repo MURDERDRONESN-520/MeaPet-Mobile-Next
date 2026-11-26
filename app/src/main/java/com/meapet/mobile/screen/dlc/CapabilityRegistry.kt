@@ -58,14 +58,14 @@ object CapabilityRegistry {
      */
     val coreEntries: List<CapabilityEntry> = listOf(
         // Slash（14 条，与 SlashCommand.KNOWN 对齐；id 用命令字面）
-        "/compact", "/clear", "/memory", "/diary", "/retry", "/rewind", "/export", "/context",
+        "/compact", "/clear", "/memory", "/diary", "/affection", "/retry", "/rewind", "/export", "/context",
         "/gomoku", "/xiangqi", "/ludo", "/go", "/chess", "/quit",
     ).map { CapabilityEntry(id = it, kind = CapabilityKind.SLASH, labelRes = 0) } +
         // Widget GAMES 类目
         listOf(CapabilityEntry(id = "widget:games", kind = CapabilityKind.WIDGET, labelRes = 0)) +
         // Overlay 菜单（7 项）
         listOf(
-            "overlay:settings", "overlay:clear", "overlay:memory", "overlay:diary",
+            "overlay:settings", "overlay:clear", "overlay:memory", "overlay:diary", "overlay:affection",
             "overlay:compact", "overlay:placement", "overlay:window",
         ).map { CapabilityEntry(id = it, kind = CapabilityKind.OVERLAY, labelRes = 0) }
 

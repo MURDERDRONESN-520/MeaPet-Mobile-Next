@@ -59,6 +59,8 @@ fun OverlayMenu(
     onShowMemories: () -> Unit = {},
     /** 进日记页（/diary 的菜单入口，两处同开一页）。 */
     onShowDiary: () -> Unit = {},
+    /** 进关系页（/affection 的菜单入口，两处同开一页）。 */
+    onShowAffection: () -> Unit = {},
     onToggleOverlay: () -> Unit = {},
     /** 是否提供「悬浮窗」入口（32 位 ARM 无 Live2D 原生核心时隐藏）。 */
     showOverlayEntry: Boolean = true,
@@ -171,6 +173,8 @@ fun OverlayMenu(
                             MenuEntry(stringResource(R.string.common_view_memories), R.drawable.ic_menu_memory) { menuExpanded = false; onShowMemories() }
                             HorizontalDivider()
                             MenuEntry(stringResource(R.string.common_diary), R.drawable.ic_menu_diary) { menuExpanded = false; onShowDiary() }
+                            HorizontalDivider()
+                            MenuEntry(stringResource(R.string.menu_affection), R.drawable.ic_menu_diary) { menuExpanded = false; onShowAffection() }
                             HorizontalDivider()
                             // 名字就叫 compact：它是输入框里那条 /compact 的菜单入口，
                             // 翻成「压缩上下文」反而对不上用户已经记住的那条命令

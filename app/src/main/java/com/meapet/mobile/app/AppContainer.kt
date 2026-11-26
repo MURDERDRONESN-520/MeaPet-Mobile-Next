@@ -462,6 +462,8 @@ class AppContainer(
             clientProvider = { apiClient },
             modelProvider = { settingsManager.getModel() },
             acked = { settingsManager.isKnowledgeGenAcked() },
+            // 当前好感度 a 注入提示词，让 LLM 判 b 时体现边际递减（人裁 2026-11-26）。
+            affectionProvider = { settingsManager.getAffection() },
             language = { aiLanguage },
         )
     }
@@ -476,6 +478,8 @@ class AppContainer(
             collector = diaryMaterialCollector,
             generator = diaryGenerator,
             repository = knowledgeStore,
+            // 守恒：每天生成的 b 计入当前值 a（人裁 2026-11-26）。
+            onAffectionDelta = { delta -> settingsManager.adjustAffection(delta) },
         )
     }
 

@@ -45,6 +45,9 @@ object SlashCommand {
     /** 查看与编辑日记（与右上角菜单「日记」同一动作，同开一页）。 */
     const val DIARY = "/diary"
 
+    /** 查看好感度关系曲线（与右上角菜单「关系」同一动作，同开一页）。 */
+    const val AFFECTION = "/affection"
+
     /** 重发上一条提问（与失败气泡上的重试同路）。 */
     const val RETRY = "/retry"
 
@@ -86,6 +89,7 @@ object SlashCommand {
         Entry(CLEAR, R.string.slash_desc_clear),
         Entry(MEMORY, R.string.slash_desc_memory),
         Entry(DIARY, R.string.slash_desc_diary),
+        Entry(AFFECTION, R.string.slash_desc_affection),
         Entry(RETRY, R.string.slash_desc_retry),
         Entry(REWIND, R.string.slash_desc_rewind, R.string.slash_hint_rewind),
         Entry(EXPORT, R.string.slash_desc_export),

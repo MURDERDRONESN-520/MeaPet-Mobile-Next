@@ -26,6 +26,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 /**
@@ -87,6 +88,7 @@ class DiaryBackfillTest {
         collector: DiaryMaterialCollector,
         handler: suspend (com.meapet.mobile.client.HttpRequest) -> HttpResponse,
         acked: () -> Boolean = { true },
+        onAffectionDelta: suspend (Int) -> Unit = {},
     ): Pair<DiaryBackfill, FakeHttpClientEngine> {
         val engine = FakeHttpClientEngine(handler)
         val client = OpenAiCompatibleClient(
@@ -99,7 +101,7 @@ class DiaryBackfillTest {
             acked = acked,
             zone = zone,
         )
-        return DiaryBackfill(collector, generator, repo, today = { today }) to engine
+        return DiaryBackfill(collector, generator, repo, onAffectionDelta = onAffectionDelta, today = { today }) to engine
     }
 
     private fun anchorCard(date: String) = KnowledgeCard(
@@ -141,6 +143,23 @@ class DiaryBackfillTest {
 
     /** 首开强等待（人裁 2026-11-21）的进度源：先报总窗，再逐天报完成数；
      *  有素材日的请求出发前多报一次 writingDay（「等API」就算一个状态，人裁 2026-11-21）。 */
+    @Test
+    fun generatedAffectionFlowsToConservationCallback() = runTest {
+        // 守恒（人裁 2026-11-26）：补记生成的 b 同步到当前值 a——只回调有素材日的 b，
+        // 空档预制卡的 b=0 不触发（避免无意义写入）。
+        val repo = KnowledgeRepository(tmp.newFolder())
+        repo.save(anchorCard("2026-11-15"))
+        val deltas = mutableListOf<Int>()
+        val withB = """{"content":"看海很开心","summary":"看海","tone":"POSITIVE","affection":3,"events":[{"text":"看海","time":"12:00","tags":[]}]}"""
+        val (backfill, _) = backfill(
+            repo, collectorWith(LocalDate.of(2026, 11, 16)),
+            handler(mapOf("2026-11-16" to withB)),
+            onAffectionDelta = { deltas += it },
+        )
+        assertIs<DiaryBackfillOutcome.Done>(backfill.run())
+        assertTrue(deltas == listOf(3), "只有有素材日的 b=3 计入，空档日 b=0 不回调：实际 $deltas")
+    }
+
     @Test
     fun progressReportsWindowThenPerDayCompletion() = runTest {
         val repo = KnowledgeRepository(tmp.newFolder())

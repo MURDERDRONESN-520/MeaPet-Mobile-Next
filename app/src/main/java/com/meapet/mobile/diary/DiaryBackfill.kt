@@ -53,6 +53,8 @@ class DiaryBackfill(
     private val collector: DiaryMaterialCollector,
     private val generator: DiaryGenerator,
     private val repository: KnowledgeStore,
+    /** 好感度守恒：每天生成一张卡（b=card.affection）后 `a += b`（人裁 2026-11-26）。 */
+    private val onAffectionDelta: suspend (Int) -> Unit = {},
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {
 
@@ -108,6 +110,8 @@ class DiaryBackfill(
                 }
             }
             repository.saveForDate(card)
+            // 守恒：这张卡的 b 计入当前值 a（空卡 b=0，自然无影响）。
+            if (card.affection != 0) onAffectionDelta(card.affection)
             filled.add(day)
             onProgress(filled.size, total, null)
             day = day.plusDays(1)

@@ -13,6 +13,10 @@ import com.meapet.mobile.knowledge.knowledgeContentHash
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.contentOrNull
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -59,6 +63,9 @@ class DiaryGenerator(
     private val clientProvider: () -> OpenAiCompatibleClient?,
     private val modelProvider: () -> String,
     private val acked: () -> Boolean,
+    /** 当前好感度 a（人裁 2026-11-26）：注入提示词让 LLM 判 b 时体现边际递减。
+     *  这是**判定层**非线性——不改累加公式 `a += b`。 */
+    private val affectionProvider: () -> Int = { 0 },
     private val language: () -> AiLanguage = { AiLanguage.ZH },
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) {
@@ -117,12 +124,20 @@ class DiaryGenerator(
         appendLine("4. tags 是每件事的人名、地点、活动关键词。")
         appendLine(
             "5. 只输出一个 JSON 对象：" +
-                """{"content":"日记正文","summary":"一行摘要","tone":"当天基调","events":[{"text":"事件概括","time":"HH:mm","tags":["关键词"],"kind":"活动大类"}]}""" +
+                """{"content":"日记正文","summary":"一行摘要","tone":"当天基调","affection":0,"events":[{"text":"事件概括","time":"HH:mm","tags":["关键词"],"kind":"活动大类"}]}""" +
                 "。time 是事件大致发生时刻，不确定就给空字符串。" +
                 "tone 从这些值里选：POSITIVE（开心/顺利）、NEUTRAL（平静/平常）、LOW（低落/不顺）、MIXED（有起有伏）。" +
                 "kind 是这件事的大类，从这些值里选：PLAY（玩耍/互动/娱乐）、MEAL（吃饭/零食）、HEALTH（看病/吃药/身体不适）、" +
                 "OUTING（外出/办事/远门）、DAILY（居家日常/休息）、OTHER。" +
                 "不要输出 JSON 以外的任何内容。",
+        )
+        // 好感度字段（人裁 2026-11-26）：随这次生成判一个整数增减 b，体现边际递减。
+        // 非线性放在"判定层"——告诉 LLM 当前 a 越高越难涨，让它自主给更小的 b，
+        // 累加公式 a += b 与守恒式完全不动（规则层非线性会破坏 O(1) 追溯，已否）。
+        appendLine(
+            "6. affection 是整数：综合今天的事与基调，给一个好感度增减 b（正数亲近、负数疏远，通常 -3 到 +3）。" +
+                "当前好感度 a=${affectionProvider()}——a 越高越难增长，请据此压低正数（边际递减），不要线性加。" +
+                "判断不出就给 0；务必是 JSON 数字、不要字符串。",
         )
     }
 
@@ -202,6 +217,7 @@ class DiaryGenerator(
             events = events,
             contentHash = knowledgeContentHash(prose),
             tone = cardTone,
+            affection = affectionOf(affection),
         )
     }
 
@@ -216,6 +232,18 @@ class DiaryGenerator(
     private fun activityOf(raw: String): EventActivity =
         EventActivity.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: EventActivity.UNKNOWN
 
+    /**
+     * 好感度 b 的软契约（同 toneOf）：缺字段、null、非数字、"3" 字符串都落 0，不烧重试——
+     * 日记天成败不绑在这个未消费的预留面上。优先读 JSON 数字，其次兼容数字字符串。
+     */
+    private fun affectionOf(raw: JsonElement?): Int {
+        if (raw == null) return 0
+        return when (raw) {
+            is JsonPrimitive -> raw.intOrNull ?: raw.contentOrNull?.trim()?.toIntOrNull() ?: 0
+            else -> 0
+        }
+    }
+
     /** "HH:mm"（兼容全角冒号）→ 当天该时刻的 epoch 毫秒；缺省或解析不动退 0（未知时刻）。 */
     private fun parseTime(time: String, date: java.time.LocalDate, zone: ZoneId): Long {
         val m = TIME_PATTERN.find(time.trim()) ?: return 0L
@@ -229,6 +257,7 @@ class DiaryGenerator(
         val content: String = "",
         val summary: String = "",
         val tone: String = "",
+        val affection: JsonElement? = null,
         val events: List<DraftEvent> = emptyList(),
     )
 
