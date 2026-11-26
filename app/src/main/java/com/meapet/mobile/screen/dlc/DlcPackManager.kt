@@ -56,6 +56,18 @@ class DlcPackManager(private val context: Context) {
         /** 小工具声明包 id（toolbox-dlc-pack：轻量声明包，导入即注册能力，无大模型文件）。 */
         const val ID_TOOLBOX = "dlc-toolbox"
 
+        /** fa-asr 端侧语音识别模型包 id（Paraformer-zh-small， sherpa-onnx OfflineRecognizer 用）。 */
+        const val ID_ASR = "dlc-asr"
+
+        /**
+         * ASR 模型包必需文件（fa-asr，对齐 FloatingAssistant 实测选型）：
+         * 两档权重均名 `model.int8.onnx`，配 `tokens.txt`；目录名区分档位。
+         * 具体落盘布局在 AsrModelManager 落地时按 reference 核对后再定——此处仅占位防误用。
+         */
+        val ASR_REQUIRED_FILES = listOf(
+            "model.int8.onnx", "tokens.txt",
+        )
+
         /** 当前读侧支持的 `dlc.json` 包格式版本（写侧同值）。 */
         const val DLC_MANIFEST_VERSION = 1
 
