@@ -180,7 +180,7 @@ class OverlayMenuWindow(
             })
             // 小工具：常态折叠合集（人裁 2026-11-26）。显隐在 show() 时按两态动态判；
             // 点击就地展开/收起子项、不关菜单（与锁定行的就地刷新同范式）。
-            toolboxRow = menuItemRow(R.drawable.ic_menu_more, toolboxLabel) {
+            toolboxRow = menuItemRow(R.drawable.ic_toolbox, toolboxLabel) {
                 toolboxExpanded = !toolboxExpanded
                 refreshToolboxChildren()
                 resetAutoHide()
@@ -324,11 +324,11 @@ class OverlayMenuWindow(
             .filter { it.visibleInUi && com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(it.id) != null }
             .forEachIndexed { offset, entry ->
                 val label = ctx.getString(com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(entry.id)!!)
-                val child = menuItemRow(R.drawable.ic_menu_more, label) {
+                // 子项无图标（人裁 2026-11-26）：纯文字 + 缩进，视觉上归属小工具行
+                val child = menuTextRow(label) {
                     hide()
                     onToolboxAction(entry.id)
                 }.apply {
-                    // 子项缩进，视觉上归属小工具行
                     (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(12)
                 }
                 rootView.addView(child, rowIndex + 1 + offset)
@@ -375,6 +375,36 @@ class OverlayMenuWindow(
             // MATCH_PARENT：卡片宽度由最宽那一行定，行本身只按文字那么宽的话，
             // 「锁定」「透明度」右边那一段看着是菜单、点上去不响应（用户 2026-11-05 报"依旧有看起来像触摸区的非触摸区"）。
             // 上一轮修的是主界面的下拉菜单，是同一个病形的另一处。
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(ITEM_HEIGHT_DP)
+            )
+        }
+
+    /** 无图标的文字行（小工具子项专用：人裁子菜单不加图标）。 */
+    private fun menuTextRow(label: String, onClick: () -> Unit): LinearLayout =
+        LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(8), 0, dp(8), 0)
+            val outValue = TypedValue()
+            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+            setBackgroundResource(outValue.resourceId)
+            setOnClickListener { onClick() }
+            addView(
+                TextView(ctx).apply {
+                    text = label
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setTextColor(palette.onSurface)
+                    gravity = Gravity.CENTER_VERTICAL
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { leftMargin = dp(28) } // 对齐带图标行的文字起点（20dp 图标 + 8dp 间距）
+            )
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(ITEM_HEIGHT_DP)

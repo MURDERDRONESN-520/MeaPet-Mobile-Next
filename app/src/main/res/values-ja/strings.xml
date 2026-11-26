@@ -1123,7 +1123,7 @@
 
     <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
     <string name="overlay_menu_toolbox">ツールボックス</string>
-    <string name="toolbox_ocr_copy">認識してコピー</string>
+    <string name="toolbox_ocr_copy">OCRコピー</string>
     <string name="toolbox_ocr_copy_done">クリップボードにコピーしました</string>
     <string name="toolbox_ocr_copy_no_text">文字が認識されませんでした</string>
 </resources>

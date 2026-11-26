@@ -1123,7 +1123,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
 
     <!-- Floating double-tap menu "Toolbox" collapsible group -->
     <string name="overlay_menu_toolbox">Toolbox</string>
-    <string name="toolbox_ocr_copy">Recognize &amp; copy</string>
+    <string name="toolbox_ocr_copy">OCR copy</string>
     <string name="toolbox_ocr_copy_done">Copied to clipboard</string>
     <string name="toolbox_ocr_copy_no_text">No text recognized</string>
 </resources>

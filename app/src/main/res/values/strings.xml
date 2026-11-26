@@ -1124,7 +1124,7 @@
 
     <!-- 悬浮窗双击菜单「小工具」折叠合集 -->
     <string name="overlay_menu_toolbox">小工具</string>
-    <string name="toolbox_ocr_copy">识别并复制</string>
+    <string name="toolbox_ocr_copy">OCR复制</string>
     <string name="toolbox_ocr_copy_done">已复制到剪贴板</string>
     <string name="toolbox_ocr_copy_no_text">未识别到文字</string>
 </resources>
