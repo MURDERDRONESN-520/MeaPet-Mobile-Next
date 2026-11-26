@@ -1113,4 +1113,11 @@
     <string name="menu_affection">关系</string>
     <string name="diary_affection_label">好感度增减</string>
     <string name="diary_affection_desc">这一天的贡献（整数，可正可负）；保存后当前好感度自动同步</string>
+
+    <!-- 系统文本气泡「朗读」入口（ACTION_PROCESS_TEXT） -->
+    <string name="read_aloud_label">朗读</string>
+    <string name="read_aloud_empty">没有可朗读的文字</string>
+    <string name="read_aloud_model_not_ready">请先导入语音包再使用朗读</string>
+    <string name="read_aloud_started">开始朗读</string>
+    <string name="read_aloud_unavailable">朗读暂不可用</string>
 </resources>

@@ -56,6 +56,23 @@
             </intent-filter>
         </activity>
 
+        <!-- 系统文本气泡「朗读」入口：在其他 App 选中文字后，系统菜单多出「朗读」项。
+             透明无界面，取出 EXTRA_PROCESS_TEXT 交给 TtsManager 分段链播后立即 finish；
+             朗读跑在 applicationScope，Activity 回收不影响发声。exported=true 是系统拉起的前提。 -->
+        <activity
+            android:name=".tts.ReadAloudActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/read_aloud_label"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Floating overlay service -->
         <service
             android:name=".live2d.overlay.FloatingLive2dService"

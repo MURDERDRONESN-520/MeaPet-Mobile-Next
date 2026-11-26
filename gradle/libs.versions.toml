@@ -15,7 +15,7 @@ kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
 mockitoKotlin = "5.4.0"
 onnxruntime = "1.24.3"
-sherpaOnnx = "v2.0.1"
+sherpaOnnx = "v1.13.0"
 markwon = "4.6.2"
 zip4j = "2.11.5"
 shizuku = "13.1.2"
@@ -63,7 +63,9 @@ mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
 
 # sherpa-onnx（本地 TTS 推理，AAR 内嵌 JNI + libonnxruntime.so）
-sherpa-onnx = { module = "com.github.k2-fsa.sherpa-onnx:sherpa-onnx", version.ref = "sherpaOnnx" }
+# v1.13.0（ORT 1.24.3，与 onnxruntime-android 对齐）坐标 group 无 .sherpa-onnx 后缀；
+# v2.x（ORT 1.28.2）换成 com.github.k2-fsa.sherpa-onnx。这里必须配套改，否则 POM 404。
+sherpa-onnx = { module = "com.github.k2-fsa:sherpa-onnx", version.ref = "sherpaOnnx" }
 
 # zip4j（数据导出 AES-256 整包加解密，探针已证 AGP 构建+机内往返）
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
