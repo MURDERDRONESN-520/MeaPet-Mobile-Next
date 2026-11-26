@@ -40,8 +40,12 @@ data class DiaryEditDraft(
     val summary: String,
     val events: List<DiaryEventDraft>,
     val tone: DayTone,
-    /** 当天好感度增减 b（人裁 2026-11-26，可人工追溯修改）。 */
-    val affection: Int,
+    /**
+     * 当天好感度增减 b 的**原始输入串**（人裁 2026-11-26）。
+     * 必须存字符串而非 Int：用户在输入 "-" / "" / "+" 这些中间态时，
+     * 若即时 toIntOrNull() 落 0 会吃掉负号、空框被强制写 0。只在保存时解析成整数。
+     */
+    val affection: String,
     val isPrivate: Boolean,
 )
 
@@ -177,7 +181,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     summary = card.summary,
                     events = card.events.map { e -> DiaryEventDraft(e.id, e.text) },
                     tone = card.tone,
-                    affection = card.affection,
+                    affection = card.affection.toString(),
                     isPrivate = card.private,
                 ),
             )
@@ -193,7 +197,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSummary(value: String) = updateEditing { it.copy(summary = value) }
 
     fun updateTone(value: DayTone) = updateEditing { it.copy(tone = value) }
-    fun updateAffection(value: Int) = updateEditing { it.copy(affection = value) }
+    fun updateAffection(value: String) = updateEditing { it.copy(affection = value) }
 
     fun updatePrivate(value: Boolean) = updateEditing { it.copy(isPrivate = value) }
 
@@ -230,7 +234,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         .filter { it.text.isNotBlank() },
                     tone = draft.tone,
-                    affection = draft.affection,
+                    affection = draft.affection.trim().toIntOrNull() ?: 0,
                     private = draft.isPrivate,
                     updatedAt = now,
                 )

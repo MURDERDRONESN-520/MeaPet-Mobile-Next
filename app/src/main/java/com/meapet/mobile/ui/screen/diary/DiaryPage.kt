@@ -2,6 +2,8 @@ package com.meapet.mobile.ui.screen.diary
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -604,7 +606,7 @@ private fun DiaryEditor(
     onAddEvent: () -> Unit,
     onRemoveEvent: (String) -> Unit,
     onTone: (DayTone) -> Unit,
-    onAffection: (Int) -> Unit,
+    onAffection: (String) -> Unit,
     onPrivate: (Boolean) -> Unit,
 ) {
     Column(
@@ -712,12 +714,16 @@ private fun DiaryEditor(
         // 好感度增减 b（人裁 2026-11-26，可人工追溯修改）：当前值 a 在别处显示，
         // 这里改的是"这一天的贡献"，保存时 VM 按 Δ 同步 a（不级联重算）。
         OutlinedTextField(
-            value = draft.affection.toString(),
-            onValueChange = { raw -> onAffection(raw.trim().toIntOrNull() ?: 0) },
+            // 存原始输入串：允许 "-" / "+" / 空这些中间态，绝不即时 toInt 规范化
+            // （那会吃掉负号、把空框强制写 0）。只在保存时解析成整数，解析不出落 0。
+            value = draft.affection,
+            onValueChange = onAffection,
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.diary_affection_label)) },
             supportingText = { Text(stringResource(R.string.diary_affection_desc)) },
             singleLine = true,
+            // 文本键盘：Number 键盘在部分 ROM 不显示负号，这里要能输 "-3"。
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             shape = MaterialTheme.shapes.extraSmall,
         )
         Spacer(Modifier.height(12.dp))
