@@ -1,5 +1,8 @@
 # TTS 模型包（sherpa-onnx）
 
+> 模型权重的**来源、获取路径与从 checkpoint 重建方法**见 [`model-source-and-rebuild.md`](model-source-and-rebuild.md)——
+> `model.onnx` 不在本仓库生成，后来人须按那份文档取 checkpoint 或现成包。
+
 ## 文件清单
 
 | 文件 | 大小（B） | sha256 |

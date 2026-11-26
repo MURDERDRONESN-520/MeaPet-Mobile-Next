@@ -4,6 +4,11 @@
 它需要训练侧的 checkpoint `G_latest.pth`（约 39.7M 参数），而该文件既不在仓库里、也不适合入库
 （体积 + 训练语料/授权约束）。G2P 管线只负责「模型之外」的全部资产，模型通过 `--model` 传入。
 
+> **checkpoint 从哪拿、现成包从哪下**（2026-11-26 补）：见权威文档
+> [`docs/tts/model-source-and-rebuild.md`](../../docs/tts/model-source-and-rebuild.md)——
+> `G_latest.pth` 由 Neko_mea 在早期 MeaPet-PC 项目训练，本地两个 PC 仓均有同一份（sha256 `6c412ff4…`）；
+> 现成 `tts-model-v1.zip` 在 llz `tts-resource-pack` Release。下文第 2–3 步的导出/拼接脚本需按契约自建。
+
 ## 已发布产物的指纹
 
 | 属性 | 值 |
