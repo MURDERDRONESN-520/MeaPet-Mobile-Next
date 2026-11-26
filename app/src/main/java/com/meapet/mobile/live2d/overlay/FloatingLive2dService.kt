@@ -724,10 +724,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 val sm = (application as? MeaPetApplication)?.container?.settingsManager
                 sm != null && sm.isDlcToolboxImported() && sm.isDlcToolboxEnabled()
             },
-            // 能力点击分发：OCR 复制等能力随后接；未实现的能力只留日志，不静默
+            // 能力点击分发：按 id 路由到对应动作，未知 id 留日志不静默
             onToolboxAction = { id ->
-                android.util.Log.i("FloatingLive2dService", "小工具能力触发: $id")
-                // TODO(fa-ocr-copy): id == ToolboxCapabilities.OCR_COPY 时接识别并复制
+                when (id) {
+                    com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY -> triggerOcrCopyFromOverlay()
+                    else -> android.util.Log.w("FloatingLive2dService", "未知小工具能力: $id")
+                }
             }
         )
         inputWindow = OverlayInputWindow(
@@ -986,6 +988,49 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             }
         }
     }
+
+    /**
+     * 小工具「OCR复制」：读一次当前屏文字（复用 [ScreenRecognitionController.readScreen] 的
+     * 前置闸与端侧 OCR，文字不上传），写入系统剪贴板并给气泡回执。
+     * 失败逐档给出原因（复用识屏那套 ScreenRead 文案），不静默。
+     */
+    private fun triggerOcrCopyFromOverlay() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        serviceScope.launch {
+            when (val read = container.screenRecognitionController.readScreen()) {
+                is ScreenRead.Ok -> {
+                    val text = read.text.trim()
+                    if (text.isEmpty()) {
+                        bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_no_text))
+                        return@launch
+                    }
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("MeaPet OCR", text))
+                    bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_done))
+                    Log.i(TAG, "OCR复制成功：${text.length} 字")
+                }
+                else -> bubbleWindow?.addBubble(screenReadFailureText(read))
+            }
+        }
+    }
+
+    /** 读屏失败各档文案（识屏提问与小工具 OCR 复制共用，避免两处重复 when）。 */
+    private fun screenReadFailureText(read: ScreenRead): String = getString(
+        when (read) {
+            ScreenRead.MasterOff -> R.string.overlay_bubble_screen_master_off
+            ScreenRead.Blacklisted -> R.string.overlay_bubble_screen_blacklisted
+            ScreenRead.SelfWindow -> R.string.overlay_bubble_screen_self_window
+            ScreenRead.NotInteractive -> R.string.overlay_bubble_screen_not_interactive
+            ScreenRead.ServiceUnavailable -> if (
+                ScreenRecognitionAccess.stateOf(
+                    applicationContext,
+                    (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.isServiceAttached == true,
+                ) == ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND
+            ) R.string.overlay_bubble_screen_enabled_not_bound
+            else R.string.overlay_bubble_screen_service_unavailable
+            else -> R.string.overlay_bubble_screen_no_text
+        }
+    )
 
     /**
      * 双击菜单「启动无障碍」：经 Shizuku 以 shell 身份补写识屏无障碍启用串（追加式 + 回读校验），
