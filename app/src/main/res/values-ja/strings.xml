@@ -159,6 +159,8 @@
     <string name="settings_tts_overlay_desc_ready">フローティングウィンドウの返答を読み上げます</string>
     <string name="settings_tts_diary_auto_read">日記の自動読み上げ</string>
     <string name="settings_tts_diary_auto_read_desc">日記を開いたときに全文を読み上げます</string>
+    <string name="settings_tts_skip_parentheses">括弧内をスキップ</string>
+    <string name="settings_tts_skip_parentheses_desc">日本語・英語の丸括弧内の文字を読み上げません</string>
     <string name="settings_tts_speed_fmt">話速: %1$.2fx</string>
     <string name="settings_tts_model_ready">音声モデル準備完了</string>
     <string name="settings_tts_model_ready_desc">モデルはダウンロード済み。音声機能が使えます</string>

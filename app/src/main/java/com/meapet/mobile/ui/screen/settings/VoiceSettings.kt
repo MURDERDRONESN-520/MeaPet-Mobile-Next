@@ -94,6 +94,15 @@ internal fun TtsSection(
                 onCheckedChange = { viewModel.updateTtsDiaryAutoRead(it) },
                 enabled = modelReady
             )
+            // 朗读时跳过中英文小括号内容（默认关；只影响合成输入，不改原文）
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_tts_skip_parentheses),
+                description = stringResource(R.string.settings_tts_skip_parentheses_desc),
+                checked = state.ttsSkipParentheses,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateTtsSkipParentheses(it) },
+                enabled = true
+            )
         }
     }
 

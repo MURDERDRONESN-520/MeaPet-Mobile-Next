@@ -159,6 +159,8 @@
     <string name="settings_tts_overlay_desc_ready">Floating-window replies are read aloud</string>
     <string name="settings_tts_diary_auto_read">Auto-read diary</string>
     <string name="settings_tts_diary_auto_read_desc">Read a diary entry aloud when opened</string>
+    <string name="settings_tts_skip_parentheses">Skip parenthesized text</string>
+    <string name="settings_tts_skip_parentheses_desc">Do not read text inside Chinese or English parentheses aloud</string>
     <string name="settings_tts_speed_fmt">Speed: %1$.2fx</string>
     <string name="settings_tts_model_ready">Voice model ready</string>
     <string name="settings_tts_model_ready_desc">Model is downloaded; voice is available</string>

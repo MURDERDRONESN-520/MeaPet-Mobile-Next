@@ -160,6 +160,8 @@
     <string name="settings_tts_overlay_desc_ready">悬浮窗回复朗读</string>
     <string name="settings_tts_diary_auto_read">日记自动朗读</string>
     <string name="settings_tts_diary_auto_read_desc">打开日记详情时整篇读出</string>
+    <string name="settings_tts_skip_parentheses">跳过括号内容</string>
+    <string name="settings_tts_skip_parentheses_desc">朗读时不念中英文小括号里的文字</string>
     <string name="settings_tts_speed_fmt">语速: %1$.2fx</string>
     <string name="settings_tts_model_ready">语音模型已就绪</string>
     <string name="settings_tts_model_ready_desc">模型与已下载，语音功能可用</string>

@@ -193,7 +193,12 @@ class TtsManager(
                     // 段间复查：被更新的 speak/stop 取代 → 立刻收链（不再浪费推理）
                     if (mySeq != speakSeq.get()) return@launch
                     val chunkTag = if (chunks.size == 1) tag else "$tag#${index + 1}/${chunks.size}"
-                    val normalized = normalizer.normalize(chunk)
+                    // 可开关的剥括号预处理（tts-skip-parentheses）：默认关，开启时只读合成输入，
+                    // 不改原文显示/入库/上下文；按段处理，跨段括号未被闭合则保留原文。
+                    val forSpeech = if (settingsManager.isTtsSkipParentheses()) {
+                        com.meapet.mobile.tts.text.TtsParenthesesSkipper.strip(chunk)
+                    } else chunk
+                    val normalized = normalizer.normalize(forSpeech)
                     if (normalized.isBlank()) {
                         Log.w(TAG, "$chunkTag: 归一化后为空，跳过该段")
                         continue

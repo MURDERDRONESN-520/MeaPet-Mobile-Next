@@ -255,6 +255,7 @@ object SettingsKeys {
     const val TTS_OVERLAY_ENABLED = "tts_overlay_enabled"  // 悬浮窗语音开关
     const val TTS_LENGTH_SCALE = "tts_length_scale"        // 语速：0.5~2.0，1.0 为原速
     const val TTS_DIARY_AUTO_READ = "tts_diary_auto_read"  // 打开日记详情自动朗读（默认关）
+    const val TTS_SKIP_PARENTHESES = "tts_skip_parentheses"  // 朗读时跳过中英文小括号内容（默认关）
 
     // ── 识屏（screen recognition）─────────────────────
     /**
@@ -418,6 +419,7 @@ object SettingsKeys {
         const val TTS_OVERLAY_ENABLED = false
         const val TTS_LENGTH_SCALE = 1.0
         const val TTS_DIARY_AUTO_READ = false
+        const val TTS_SKIP_PARENTHESES = false
 
         // 识屏——总开关默认关（装机不读）；周期档 x=150s、抖动 P=5s（自动档本身默认关，见 ViewModel）。
         const val SCREEN_RECOGNITION_ENABLED = false
