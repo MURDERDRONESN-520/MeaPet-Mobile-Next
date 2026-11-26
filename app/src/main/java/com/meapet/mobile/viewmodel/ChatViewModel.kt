@@ -111,9 +111,31 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-        // 上下文用量横条：每次构造请求后回传分段 token，写进 state（同包 ContextUsage）。
+        // 上下文用量横条：每次请求后回传的实测读数，写进 state 并落盘——
+        // 下次启动直接读回来显示，不另发请求（人裁 2026-11-26）。
         chatService.onContextUsage = { usage ->
             _state.update { it.copy(contextUsage = usage) }
+            viewModelScope.launch {
+                runCatching {
+                    settingsManager.setContextUsage(
+                        kotlinx.serialization.json.Json.encodeToString(
+                            com.meapet.mobile.chat.ContextUsage.serializer(), usage
+                        )
+                    )
+                }
+            }
+        }
+        // 跨启动恢复：上次请求留下的用量读数直接显示（它回答的就是"当前这份会话装了多少"）。
+        runCatching {
+            settingsManager.getContextUsage().takeIf { it.isNotBlank() }?.let { text ->
+                _state.update {
+                    it.copy(
+                        contextUsage = kotlinx.serialization.json.Json.decodeFromString(
+                            com.meapet.mobile.chat.ContextUsage.serializer(), text
+                        )
+                    )
+                }
+            }
         }
         // 初始化时从 ConversationManager 加载已有消息
         val existingMessages = chatService.getDisplayHistory()

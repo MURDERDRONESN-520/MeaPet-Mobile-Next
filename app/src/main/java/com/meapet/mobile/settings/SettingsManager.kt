@@ -144,6 +144,7 @@ class SettingsManager(
     private val KEY_GO_BOARD_SIZE = intPreferencesKey(SettingsKeys.GO_BOARD_SIZE)
     private val KEY_AFFECTION = intPreferencesKey(SettingsKeys.AFFECTION)
     private val KEY_GAME_STATE = stringPreferencesKey(SettingsKeys.GAME_STATE)
+    private val KEY_CONTEXT_USAGE = stringPreferencesKey(SettingsKeys.CONTEXT_USAGE)
     private val KEY_REGION = stringPreferencesKey(SettingsKeys.REGION)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
@@ -1313,6 +1314,14 @@ class SettingsManager(
 
     fun getGameState(): String =
         currentPrefs()[KEY_GAME_STATE] ?: SettingsKeys.Defaults.GAME_STATE
+
+    /** 最近一次请求的上下文用量读数（JSON，空＝从未请求过）。 */
+    fun getContextUsage(): String = currentPrefs()[KEY_CONTEXT_USAGE].orEmpty()
+
+    /** 上下文用量读数随每次请求落盘，跨启动留存。 */
+    suspend fun setContextUsage(json: String) {
+        cachedPrefs = dataStore.edit { it[KEY_CONTEXT_USAGE] = json }
+    }
 
     suspend fun setWallpaperBlur(blur: Double) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_WALLPAPER_BLUR] = blur }

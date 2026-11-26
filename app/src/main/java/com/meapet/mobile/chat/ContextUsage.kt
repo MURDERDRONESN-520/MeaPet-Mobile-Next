@@ -1,5 +1,8 @@
 package com.meapet.mobile.chat
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 /**
  * 一次请求的上下文用量，按内容类型分段——聊天页输入框下方的用量横条据此着色。
  *

@@ -458,6 +458,17 @@ private fun ChatPage(
         chatViewModel.updatePetOnStage(effectiveTier != DisplayTier.TIER3)
     }
 
+    // 触摸归属：档2/档3 由聊天层认领所有触摸，旁路观察器（MainActivity.dispatchTouchEvent
+    // → Live2dDelegate.onTouchEnd）必须闸掉——否则点白区/输入框的 DOWN/UP 按坐标落到
+    // T 字触摸区，会放出预制分区语音（人 2026-11-26 报）。只有档1 纯净档立绘全屏时
+    // 触摸才归宠物。此前这条 DisposableEffect 在某次重构中丢失，等于闸一直没设。
+    DisposableEffect(effectiveTier) {
+        val delegate = com.meapet.mobile.live2d.Live2dDelegate.getInstance()
+        val previous = delegate.fullScreenLayerOwnsTouch
+        delegate.fullScreenLayerOwnsTouch = effectiveTier != DisplayTier.TIER1
+        onDispose { delegate.fullScreenLayerOwnsTouch = previous }
+    }
+
     // 启动首屏：等历史加载完成后用「无动画」定位到底——否则会先滚到启动时那批消息的
     // 底部，随后首屏更早的消息插到头部，LazyColumn 按 key 锚定原位置 → 停在半途且看到
     // 一段滚下来的动画（llz c1f8536 同类修复）。之后新消息/错误卡片才带动画滚动。

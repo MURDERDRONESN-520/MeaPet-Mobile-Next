@@ -205,6 +205,11 @@ object SettingsKeys {
      * 进程被杀/退出 App 后回来续战；不进备份白名单——对局是设备上的当下事。
      */
     const val GAME_STATE = "game_state"
+    /**
+     * 最近一次请求的上下文用量读数（JSON of ContextUsage，跨启动留存，横条下次打开立即显示）。
+     * 运行态读数、换机无意义——**不进备份白名单**（与 GAME_STATE 同列）。
+     */
+    const val CONTEXT_USAGE = "context_usage"
     /** 小游戏 AI 难度档位：0=快(无额外延时) 1=中(250ms) 2=慢(600ms)。 */
     const val GAME_AI_PACE = "game_ai_pace"
     /** 五子棋棋风（BALANCED/AGGRESSIVE/DEFENSIVE），与提示词同页可改。 */
