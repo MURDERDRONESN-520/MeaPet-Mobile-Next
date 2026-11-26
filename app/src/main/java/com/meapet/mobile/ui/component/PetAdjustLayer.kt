@@ -260,7 +260,7 @@ fun PetAdjustLayer(
                     modifier = Modifier.tapOnInitialPass(onRemoveHeld)
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.ic_ash_bin),
+                        painter = painterResource(R.drawable.ic_menu_clear),
                         contentDescription = stringResource(R.string.pet_adjust_cd_delete_widget),
                         modifier = Modifier
                             .padding(16.dp)
