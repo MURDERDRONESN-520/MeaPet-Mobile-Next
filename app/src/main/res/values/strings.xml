@@ -1126,6 +1126,8 @@
     <string name="overlay_menu_toolbox">小工具</string>
     <string name="toolbox_ocr_copy">OCR复制</string>
     <string name="toolbox_ocr_copy_done">已复制到剪贴板</string>
-    <string name="toolbox_ocr_copy_no_text">未识别到文字</string>
+    <string name="toolbox_ocr_no_text">未识别到文字</string>
+    <string name="toolbox_ocr_read_aloud">OCR朗读</string>
+    <string name="toolbox_ocr_read_aloud_started">开始朗读</string>
     <string name="overlay_region_hint">拖动框选要识别的文字 · 松手复制 · 轻点取消</string>
 </resources>

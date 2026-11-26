@@ -729,6 +729,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onToolboxAction = { id ->
                 when (id) {
                     com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY -> triggerOcrCopyFromOverlay()
+                    com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD -> triggerOcrReadAloudFromOverlay()
                     else -> android.util.Log.w("FloatingLive2dService", "未知小工具能力: $id")
                 }
             }
@@ -991,11 +992,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     }
 
     /**
-     * 小工具「OCR复制」：弹全屏框选层（模态、拖出选区），松手后按选区抠图端侧 OCR，
-     * 文本写系统剪贴板并给气泡回执。做法照 FloatingAssistant 原项目 RegionSelectView，
+     * 小工具 OCR 公共链路：弹全屏框选层（模态、拖出选区）→ 松手按选区抠图端侧 OCR →
+     * 把识别文本交给 [onText]。做法照 FloatingAssistant 原项目 RegionSelectView，
      * 文字不上传、不落盘。服务未连/未识别均给明确提示，不静默。
+     * OCR复制与OCR朗读共用此链路，只在拿到文本后的动作不同。
      */
-    private fun triggerOcrCopyFromOverlay() {
+    private fun pickRegionThen(onText: (String) -> Unit) {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         val controller = container.screenRecognitionController
         serviceScope.launch {
@@ -1008,13 +1010,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                         serviceScope.launch {
                             val text = controller.recognizeRegion(intArrayOf(x0, y0, x1, y1))
                             if (text.isEmpty()) {
-                                bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_no_text))
+                                bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_no_text))
                                 return@launch
                             }
-                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("MeaPet OCR", text))
-                            bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_done))
-                            Log.i(TAG, "OCR复制(框选)成功：${text.length} 字")
+                            onText(text)
                         }
                     }
 
@@ -1026,6 +1025,33 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             if (!shown) {
                 bubbleWindow?.addBubble(screenReadFailureText(ScreenRead.ServiceUnavailable))
             }
+        }
+    }
+
+    /** 小工具「OCR复制」：框选 → 文本写系统剪贴板 + 气泡回执。 */
+    private fun triggerOcrCopyFromOverlay() {
+        pickRegionThen { text ->
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("MeaPet OCR", text))
+            bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_done))
+            Log.i(TAG, "OCR复制(框选)成功：${text.length} 字")
+        }
+    }
+
+    /**
+     * 小工具「OCR朗读」：框选 → 文本交 TTS 分段链播（复用 speakLongText）。
+     * 语音包未就绪时提示（不静默），与系统气泡朗读入口同一口径。
+     */
+    private fun triggerOcrReadAloudFromOverlay() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        if (container.ttsModelManager.state.value !is com.meapet.mobile.tts.model.TtsModelState.Ready) {
+            bubbleWindow?.addBubble(getString(R.string.read_aloud_model_not_ready))
+            return
+        }
+        pickRegionThen { text ->
+            container.ttsManager.speakLongText(text)
+            bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_read_aloud_started))
+            Log.i(TAG, "OCR朗读(框选)开始：${text.length} 字")
         }
     }
 

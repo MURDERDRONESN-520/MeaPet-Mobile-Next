@@ -1125,6 +1125,8 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="overlay_menu_toolbox">Toolbox</string>
     <string name="toolbox_ocr_copy">OCR copy</string>
     <string name="toolbox_ocr_copy_done">Copied to clipboard</string>
-    <string name="toolbox_ocr_copy_no_text">No text recognized</string>
+    <string name="toolbox_ocr_no_text">No text recognized</string>
+    <string name="toolbox_ocr_read_aloud">OCR read aloud</string>
+    <string name="toolbox_ocr_read_aloud_started">Reading aloud</string>
     <string name="overlay_region_hint">Drag to select text · release to copy · tap to cancel</string>
 </resources>

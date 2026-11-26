@@ -11,8 +11,11 @@ object ToolboxCapabilities {
     /** OCR 识别并复制（fa-ocr-copy；小工具合集第一项）。 */
     const val OCR_COPY = "toolbox:ocr-copy"
 
+    /** OCR 识别并朗读（fa-read-aloud 步骤2；框选文字→TTS 朗读）。 */
+    const val OCR_READ_ALOUD = "toolbox:ocr-read-aloud"
+
     /** 已知 id 集合；新增能力在此登记，声明包里的其他 id 一律忽略。 */
-    val KNOWN: Set<String> = setOf(OCR_COPY)
+    val KNOWN: Set<String> = setOf(OCR_COPY, OCR_READ_ALOUD)
 
     /** 过滤出已知 id（去重、去空白）。 */
     fun filterKnown(ids: List<String>): List<String> =
@@ -21,6 +24,7 @@ object ToolboxCapabilities {
     /** 能力 id → 菜单展示名 string res（菜单侧解析，不塞进 CapabilityRegistry）。 */
     fun labelResOf(id: String): Int? = when (id) {
         OCR_COPY -> com.meapet.mobile.R.string.toolbox_ocr_copy
+        OCR_READ_ALOUD -> com.meapet.mobile.R.string.toolbox_ocr_read_aloud
         else -> null
     }
 }

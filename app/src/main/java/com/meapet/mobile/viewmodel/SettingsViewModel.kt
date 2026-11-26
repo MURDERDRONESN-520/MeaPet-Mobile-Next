@@ -451,7 +451,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 把持久化的小工具导入态同步到内存能力表（真值在 DataStore）。 */
     private fun syncToolboxRegistry(imported: Boolean) {
         val ids = if (imported) {
-            listOf(com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY)
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.KNOWN.toList()
         } else emptyList()
         com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(ids)
     }

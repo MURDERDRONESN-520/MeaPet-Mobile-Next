@@ -1125,6 +1125,8 @@
     <string name="overlay_menu_toolbox">ツールボックス</string>
     <string name="toolbox_ocr_copy">OCRコピー</string>
     <string name="toolbox_ocr_copy_done">クリップボードにコピーしました</string>
-    <string name="toolbox_ocr_copy_no_text">文字が認識されませんでした</string>
+    <string name="toolbox_ocr_no_text">文字が認識されませんでした</string>
+    <string name="toolbox_ocr_read_aloud">OCR読み上げ</string>
+    <string name="toolbox_ocr_read_aloud_started">読み上げを開始しました</string>
     <string name="overlay_region_hint">ドラッグで文字を選択 · 離すとコピー · タップでキャンセル</string>
 </resources>
