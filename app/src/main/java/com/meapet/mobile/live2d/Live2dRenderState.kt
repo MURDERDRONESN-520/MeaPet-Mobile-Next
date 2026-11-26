@@ -54,6 +54,27 @@ object Live2dRenderState {
     /** 悬浮窗服务是否正在关闭（GL 线程每帧检查，防止服务销毁期间继续绘制）。 */
     val shuttingDown: StateFlow<Boolean> = _shuttingDown.asStateFlow()
 
+    private val _overlayTalkRequest = MutableStateFlow<String?>(null)
+
+    /**
+     * 系统文本气泡「和 MeaPet 说说」在悬浮窗存在时，文字改注入悬浮窗输入框。
+     * 同进程 object 共享，不新造跨组件通道；Service 侧消费后 [takeOverlayTalkRequest] 清空。
+     */
+    val overlayTalkRequest: StateFlow<String?> = _overlayTalkRequest.asStateFlow()
+
+    /** 写一条悬浮窗输入框注入请求（只由 TalkToMeaActivity 在判服务在跑后调用）。 */
+    fun requestOverlayTalk(text: String) {
+        _overlayTalkRequest.value = text
+    }
+
+    /** 取出并清空请求（一次性消费，防 Service 重组/重复 collect 再注入一次）。 */
+    @Synchronized
+    fun takeOverlayTalkRequest(): String? {
+        val t = _overlayTalkRequest.value
+        if (t != null) _overlayTalkRequest.value = null
+        return t
+    }
+
     /** 设置悬浮窗激活状态。 */
     fun setOverlayActive(active: Boolean) {
         _overlayActive.value = active

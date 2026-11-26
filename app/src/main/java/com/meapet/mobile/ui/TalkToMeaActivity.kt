@@ -29,6 +29,14 @@ class TalkToMeaActivity : Activity() {
             return
         }
 
+        // 悬浮窗存在时，文字改送悬浮窗输入框（用户视线所在窗口）；否则维持原行为拉主界面档2。
+        // 判据用 Live2dRenderState.isRunning（Service 存活）——同进程共享、不新造跨组件通道。
+        if (com.meapet.mobile.live2d.Live2dRenderState.isRunning.value) {
+            com.meapet.mobile.live2d.Live2dRenderState.requestOverlayTalk(text)
+            Log.d(TAG, "悬浮窗在跑，文字转交悬浮窗输入框")
+            finish()
+            return
+        }
         val launch = Intent(this, MainActivity::class.java).apply {
             action = ACTION_TALK_TO_MEA
             putExtra(EXTRA_TALK_TEXT, text)

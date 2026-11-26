@@ -204,6 +204,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 在 takeScreenshot 前摘掉/透明化自家浮层，见 [SelfCaptureShield]。
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
         observeAutoScreenTrigger()
+        observeOverlayTalkRequest()
         observeOverlayWinSize()
     }
 
@@ -229,6 +230,37 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     /** 上一次"主动看一眼"的读+发送是否还在途——在途就跳过这一拍，避免请求叠罗汉。 */
     private var autoInFlight = false
+
+    /**
+     * 系统文本气泡「和 MeaPet 说说」在悬浮窗存在时的注入请求：显示输入框并带出文字，不自动发送。
+     * 已有草稿时拒绝注入并写剪贴板（对齐主界面"保住两头"口径）。
+     */
+    private fun observeOverlayTalkRequest() {
+        serviceScope.launch {
+            com.meapet.mobile.live2d.Live2dRenderState.overlayTalkRequest.collect { text ->
+                if (text.isNullOrBlank()) return@collect
+                val incoming = com.meapet.mobile.live2d.Live2dRenderState.takeOverlayTalkRequest()
+                    ?: return@collect
+                // 输入框未建则先建（与菜单"唤起输入框"同一构造路径）
+                if (inputWindow == null) inputWindow = OverlayInputWindow(
+                    context = this@FloatingLive2dService,
+                    onSend = ::sendFromOverlay,
+                    onClose = { inputWindow?.hide() },
+                )
+                inputWindow?.show(anchorRect())
+                if (inputWindow?.setIfEmpty(incoming) != true) {
+                    val clip = android.content.ClipData.newPlainText("MeaPet talk", incoming)
+                    (getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as? android.content.ClipboardManager)?.setPrimaryClip(clip)
+                    android.widget.Toast.makeText(
+                        this@FloatingLive2dService,
+                        R.string.talk_to_mea_draft_kept,
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
 
     /** 订阅开关：拨开就起循环、关掉就停（循环本身按 x±U(0,P) 节奏跑）。 */
     private fun observeAutoScreenTrigger() {

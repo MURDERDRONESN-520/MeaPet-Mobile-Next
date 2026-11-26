@@ -338,6 +338,18 @@ class OverlayInputWindow(
     }
 
     /**
+     * 外部文字注入（系统气泡「和 MeaPet 说说」）：仅在输入框为空时写入，返回 true。
+     * 已有草稿时返回 false，由调用方决定如何兜底（对齐主界面"保住两头"口径）。
+     */
+    fun setIfEmpty(text: String): Boolean {
+        if (editText.text?.isNotEmpty() == true) return false
+        editText.setText(text)
+        editText.setSelection(text.length)
+        refreshSendButton()
+        return true
+    }
+
+    /**
      * 切换发送中状态：禁用编辑并显示加载指示；发送后输入框保持打开，以便
      * 连续发送（产品决定）。
      *
