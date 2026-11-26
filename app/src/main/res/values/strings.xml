@@ -1098,4 +1098,13 @@ DeepSeek 复用主 LLM 的 Key（由下方开关控制）；关掉后 DeepSeek �
     <string name="game_style_balanced">均衡</string>
     <string name="settings_gomoku_style_title">桌宠棋风</string>
     <string name="settings_gomoku_style_desc">和提示词一样，这是 Mea 的性格之一——决定它下棋偏稳健还是激进。五款棋都遵循，规则不变。</string>
+
+    <string name="context_usage_sys">sys</string>
+    <string name="context_usage_msg">msg</string>
+    <string name="context_usage_tool">tool</string>
+    <string name="context_usage_inj">inj</string>
+    <string name="context_usage_legend_sys">系统</string>
+    <string name="context_usage_legend_msg">对话</string>
+    <string name="context_usage_legend_tool">工具</string>
+    <string name="context_usage_legend_inj">注入</string>
 </resources>

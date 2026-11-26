@@ -721,6 +721,8 @@ private fun ChatPage(
                 onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
                 petName = petSettings.petName,
             )
+            // 上下文用量横条：紧贴输入框下侧（DSH TUI 同款分段读数）。未发过请求时 usage=null，组件自隐。
+            com.meapet.mobile.ui.component.ContextUsageBar(usage = state.contextUsage)
         }
 
         // ── Layer 3.1: 纸飞机（发送按钮）——三档固定 BottomEnd 同坐标，不淡、不重挂载 ──
@@ -733,7 +735,8 @@ private fun ChatPage(
             onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 24.dp),
+                // 输入栏下方多了上下文用量横条（约 30dp），发送键一并上调，保持与输入框同一水平线。
+                .padding(end = 20.dp, bottom = 54.dp),
             onSendBounds = { OnboardingTour.register(TourStep.SEND, it) },
         )
 

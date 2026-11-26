@@ -111,6 +111,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+        // 上下文用量横条：每次构造请求后回传分段 token，写进 state（同包 ContextUsage）。
+        chatService.onContextUsage = { usage ->
+            _state.update { it.copy(contextUsage = usage) }
+        }
         // 初始化时从 ConversationManager 加载已有消息
         val existingMessages = chatService.getDisplayHistory()
         if (existingMessages.isNotEmpty()) {
@@ -751,6 +755,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             isCompacting = false,
                             // 历史是追加的（多了一条摘要，原文一条没少），界面按服务端为准重读一遍
                             messages = chatService.getDisplayHistory(),
+                            // 历史刚变，旧用量不再代表当前上下文；下次发送重新回传
+                            contextUsage = null,
                             notice = text(R.string.chat_compact_done_fmt, outcome.foldedCount, outcome.keptCount)
                         )
                     }
@@ -811,6 +817,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     error = null,
                     inputText = "",
                     memoryContextInfo = text(R.string.chat_cleared),
+                    contextUsage = null,
                     conversationEpoch = it.conversationEpoch + 1
                 )
             }
@@ -1132,6 +1139,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update {
                     it.copy(
                         messages = undo.snapshot.messages,
+                        contextUsage = null,
                         pendingUndo = null,
                         // 整份历史刚被恢复：重建列表状态，避免沿用清空后的空列表状态
                         conversationEpoch = it.conversationEpoch + 1

@@ -1097,4 +1097,13 @@ DeepSeek はメイン LLM のキーを再利用します（下のスイッチで
     <string name="game_style_balanced">バランス</string>
     <string name="settings_gomoku_style_title">桌宠の棋風</string>
     <string name="settings_gomoku_style_desc">プロンプトと同じく Mea の性格の一つ。堅実か攻撃的かを決めます。5 種類すべてに適用し、ルールは変わりません。</string>
+
+    <string name="context_usage_sys">sys</string>
+    <string name="context_usage_msg">msg</string>
+    <string name="context_usage_tool">tool</string>
+    <string name="context_usage_inj">inj</string>
+    <string name="context_usage_legend_sys">システム</string>
+    <string name="context_usage_legend_msg">会話</string>
+    <string name="context_usage_legend_tool">ツール</string>
+    <string name="context_usage_legend_inj">注入</string>
 </resources>

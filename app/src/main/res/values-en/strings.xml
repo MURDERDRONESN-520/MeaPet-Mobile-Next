@@ -1097,4 +1097,13 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="game_style_balanced">Balanced</string>
     <string name="settings_gomoku_style_title">Pet chess style</string>
     <string name="settings_gomoku_style_desc">Like the prompt, this is part of Mea’s personality — defensive or aggressive. Applies to all five games; rules unchanged.</string>
+
+    <string name="context_usage_sys">sys</string>
+    <string name="context_usage_msg">msg</string>
+    <string name="context_usage_tool">tool</string>
+    <string name="context_usage_inj">inj</string>
+    <string name="context_usage_legend_sys">system</string>
+    <string name="context_usage_legend_msg">chat</string>
+    <string name="context_usage_legend_tool">tools</string>
+    <string name="context_usage_legend_inj">inject</string>
 </resources>

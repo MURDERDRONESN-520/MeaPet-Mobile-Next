@@ -100,6 +100,14 @@ class ChatService(
     @Volatile
     var onVisibleFragment: ((ChatMessage) -> Unit)? = null
 
+    /**
+     * 上下文用量回调：每次构造完 API 请求回传一次分段 token，聊天页输入框下方的横条据此着色。
+     * 在请求构造那一刻取值最准（apiMessages 就是真要发出去的那份）；历史变化（AI 回复/清空/读档）
+     * 由 ViewModel 在对应事件后以同一口径重算，不在这里重复回传。
+     */
+    @Volatile
+    var onContextUsage: ((ContextUsage) -> Unit)? = null
+
     /** 是否有在途 turn（停止按钮等据此判断）。 */
     val isTurnActive: Boolean get() = inFlightTurn.get() != null
 
@@ -295,6 +303,19 @@ class ChatService(
                     stableContext = memoryContext?.stable ?: "",
                     tailContext = tailContext,
                     memoryOpsEchoTurns = if (memoryOn) config.memoryOpsEchoTurns else 0
+                )
+
+                // 上下文用量：此刻 apiMessages 就是真要发出去的那份，分段统计最准。
+                // 窗口与阈值走 ContextBudget（与会话压缩同一口径），屏上数字与实际裁剪不脱钩。
+                val contextWindow = settingsManager.getContextWindowTokens()
+                val budget = ContextBudget.thresholdTokens(contextWindow, maxTokens)
+                onContextUsage?.invoke(
+                    ContextUsage.from(
+                        apiMessages = apiMessages,
+                        tailTokens = TokenEstimate.tokens(tailContext),
+                        window = contextWindow,
+                        threshold = (budget as? ContextBudget.Verdict.Ok)?.thresholdTokens ?: 0,
+                    )
                 )
 
                 // 本轮消息按 id 认出来换多模态：历史里它只存文本，图只活在这一次请求里。

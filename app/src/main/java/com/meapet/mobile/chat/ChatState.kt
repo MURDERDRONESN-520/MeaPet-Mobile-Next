@@ -62,7 +62,12 @@ data class ChatUiState(
      */
     val conversationEpoch: Long = 0,
     /** 手动压缩上下文进行中（状态条 MeaBusyBar 用它决定显示，见 ChatScreen）。 */
-    val isCompacting: Boolean = false
+    val isCompacting: Boolean = false,
+    /**
+     * 最近一次请求的上下文分段用量（聊天页输入框下侧横条用）。null = 还没发过请求。
+     * 发送时由 ChatService 回传（apiMessages 构造那一刻最准），清空/读档后按同口径重算。
+     */
+    val contextUsage: ContextUsage? = null,
 )
 
 /** UI 层展示的更新提示。 */
