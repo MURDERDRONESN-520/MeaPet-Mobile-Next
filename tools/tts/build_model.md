@@ -32,10 +32,22 @@
 4. **数值校验**：ORT vs PyTorch 最大误差约 `3e-5`；sherpa 端用本管线的 `build_samples.py`
    跑 13 条样本确认音色/语速正常。
 
-> 说明：上面 2–3 步的导出/拼接脚本是 spike 期间的一次性脚本（`export_full_onnx.py` /
-> `stitch_mixed.py`），**没有归档进本仓库**（它们依赖训练目录与 PyTorch 环境，且已在
-> `.tools/tts-spike` 里被 gitignore）。本仓库只固化「产物的指纹 + 接口契约（tokens/lexicon/
-> metadata）」，保证 G2P 侧可复现。
+> **脚本已归档（2026-11-26，fa-read-aloud 步骤4）**：上面 2–3 步的导出/拼接脚本现为
+> [`export_full_onnx.py`](export_full_onnx.py) 与 [`stitch_mixed.py`](stitch_mixed.py)，
+> 不再依赖 llz 仓库或已丢失的 spike 目录。运行需自备 torch + onnx + onnxscript 环境：
+> ```
+> python tools/tts/export_full_onnx.py --checkpoint <G_latest.pth> --config <finetune_speaker.json> \
+>     --vits-core <vits_core 目录> --out-dir tools/tts/out
+> python tools/tts/stitch_mixed.py --sub-dir tools/tts/out --out tools/tts/out/model.onnx
+> ```
+> 验收口径（人裁 2026-11-26）：**数值等价 + 可加载发声**，不追求 sha256 字节级一致
+> （跨 torch/onnx 版本不可复现）。实测（torch 2.14.1+cu130 / onnx 1.17 / opset 18）：
+> 去随机噪声后 ORT vs 参考模型 max abs diff **8.9e-4**、mean **4.7e-5**；sherpa-onnx
+> 1.13.8 加载自建模型成功合成（sr 22050、45049 样本、有限值）。自建产物 size **75,025,994 B**
+> / sha256 `64141e42e323be815ddb0023273a12fa4d796bbcf4cee22fc32773ab3f94976f`，与已发布包
+> （74,864,089 B / `2d4f52c6…`）不同——**注意 `TtsModelManager` 按精确大小校验**，
+> 自建包直接导入需同步放宽大小校验或改包 id（见 evidence）。
+> G2P 侧的 tokens/lexicon/metadata 契约仍如本文件上文所述。
 
 ## 自备模型怎么用
 
