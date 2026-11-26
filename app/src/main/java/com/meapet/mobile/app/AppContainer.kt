@@ -969,27 +969,23 @@ class AppContainer(
                 }
             ).joinAll()
         }
-        // Shizuku 无障碍急救（voice 2026-11-14 裁决）：部分 ROM 进程结束后掉无障碍绑定。
-        // 等 [A11Y_RESCUE_GRACE_MS] 宽限窗过后仍处于 ENABLED_NOT_BOUND（系统串里已启用、
-        // 进程侧没绑上）才救；ABSENT（用户从未启用）绝不代写授权串，健康态不碰设置，
-        // Shizuku 未授权/未运行静默放弃。结果只进日志——启动路径不弹任何 UI。
+        // Shizuku 无障碍急救（voice 2026-11-14 立，2026-11-26 扩边界）：
+        // 等 [A11Y_RESCUE_GRACE_MS] 宽限窗后，只要 Shizuku 已 GRANTED（用户已显式授予特权信任），
+        // 就主动补齐本组件需要的无障碍能力——包括首次 ABSENT（系统串里没有本组件）。
+        // run() 内部自带 Shizuku 状态检查（未授权/未运行直接 SHIZUKU_UNAVAILABLE），健康态
+        // （attached=true）内部 ALREADY_ON 短路，故这里一次调用覆盖三档，不碰用户没授权的机器。
+        // 推翻 2026-11-14 "ABSENT 且旗标缺席绝不代写" 的旧边界（人裁 2026-11-26：有 Shizuku
+        // 授权就主动获取所有需要的权限）。结果只进日志——启动路径不弹任何 UI。
         applicationScope.launch(Dispatchers.IO) {
             runCatching {
                 delay(A11Y_RESCUE_GRACE_MS)
                 val attached = screenRecognitionController.isServiceAttached
                 val tri = ScreenRecognitionAccess.stateOf(context, attached)
-                if (tri == ScreenRecognitionAccess.ServiceState.ENABLED_NOT_BOUND) {
-                    val outcome = com.meapet.mobile.shizuku.ShizukuA11y.run(context, attached)
-                    Log.i(TAG, "无障碍急救（Shizuku）：outcome=$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
-                } else if (tri == ScreenRecognitionAccess.ServiceState.ABSENT &&
-                    settingsManager.isScreenA11yEverEnabled()
-                ) {
-                    // 旗标消歧（voice 2026-11-14 修订）：ABSENT+既往在场=授权串被 ROM 清掉，
-                    // 代写恢复自己的组件；真·从未启用（旗标缺席）的 ABSENT 仍绝不代写。
-                    val outcome = com.meapet.mobile.shizuku.ShizukuA11y.run(context, attached)
-                    Log.i(TAG, "无障碍急救（ABSENT+旗标在，ROM 清串恢复）：outcome=$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
+                if (tri == ScreenRecognitionAccess.ServiceState.BOUND) {
+                    Log.i(TAG, "无障碍急救：健康态无需（tri=$tri attached=$attached）")
                 } else {
-                    Log.i(TAG, "无障碍急救：无需（tri=$tri attached=$attached 旗标=${settingsManager.isScreenA11yEverEnabled()}）")
+                    val outcome = com.meapet.mobile.shizuku.ShizukuA11y.run(context, attached)
+                    Log.i(TAG, "无障碍急救（Shizuku, tri=$tri）：outcome=$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
                 }
             }.onFailure { Log.w(TAG, "无障碍急救失败", it) }
         }

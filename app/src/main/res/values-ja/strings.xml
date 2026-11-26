@@ -1126,4 +1126,5 @@
     <string name="toolbox_ocr_copy">OCRコピー</string>
     <string name="toolbox_ocr_copy_done">クリップボードにコピーしました</string>
     <string name="toolbox_ocr_copy_no_text">文字が認識されませんでした</string>
+    <string name="overlay_region_hint">ドラッグで文字を選択 · 離すとコピー · タップでキャンセル</string>
 </resources>

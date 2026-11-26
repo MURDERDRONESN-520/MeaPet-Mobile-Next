@@ -34,6 +34,7 @@ import kotlin.random.Random
 import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenRead
 import com.meapet.mobile.screen.SelfCaptureShield
+import com.meapet.mobile.screen.RegionSelectView
 import com.meapet.mobile.shizuku.ShizukuA11y
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -990,26 +991,40 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     }
 
     /**
-     * 小工具「OCR复制」：读一次当前屏文字（复用 [ScreenRecognitionController.readScreen] 的
-     * 前置闸与端侧 OCR，文字不上传），写入系统剪贴板并给气泡回执。
-     * 失败逐档给出原因（复用识屏那套 ScreenRead 文案），不静默。
+     * 小工具「OCR复制」：弹全屏框选层（模态、拖出选区），松手后按选区抠图端侧 OCR，
+     * 文本写系统剪贴板并给气泡回执。做法照 FloatingAssistant 原项目 RegionSelectView，
+     * 文字不上传、不落盘。服务未连/未识别均给明确提示，不静默。
      */
     private fun triggerOcrCopyFromOverlay() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        val controller = container.screenRecognitionController
         serviceScope.launch {
-            when (val read = container.screenRecognitionController.readScreen()) {
-                is ScreenRead.Ok -> {
-                    val text = read.text.trim()
-                    if (text.isEmpty()) {
-                        bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_no_text))
-                        return@launch
+            val shown = controller.showRegionSelect(
+                getString(R.string.overlay_region_hint),
+                object : RegionSelectView.Listener {
+                    override fun onSelected(x0: Int, y0: Int, x1: Int, y1: Int) {
+                        // 先移除框选层再取帧，否则遮罩被拍进源图污染 OCR
+                        controller.hideRegionSelect()
+                        serviceScope.launch {
+                            val text = controller.recognizeRegion(intArrayOf(x0, y0, x1, y1))
+                            if (text.isEmpty()) {
+                                bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_no_text))
+                                return@launch
+                            }
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("MeaPet OCR", text))
+                            bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_done))
+                            Log.i(TAG, "OCR复制(框选)成功：${text.length} 字")
+                        }
                     }
-                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("MeaPet OCR", text))
-                    bubbleWindow?.addBubble(getString(R.string.toolbox_ocr_copy_done))
-                    Log.i(TAG, "OCR复制成功：${text.length} 字")
-                }
-                else -> bubbleWindow?.addBubble(screenReadFailureText(read))
+
+                    override fun onCancelled() {
+                        controller.hideRegionSelect()
+                    }
+                },
+            )
+            if (!shown) {
+                bubbleWindow?.addBubble(screenReadFailureText(ScreenRead.ServiceUnavailable))
             }
         }
     }

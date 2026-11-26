@@ -2,9 +2,11 @@ package com.meapet.mobile.screen
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
+import android.graphics.PixelFormat
 import android.hardware.HardwareBuffer
 import android.os.Build
 import android.util.Log
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import com.meapet.mobile.app.MeaPetApplication
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,51 @@ class ScreenRecognitionService : AccessibilityService() {
 
     /** 串行化取帧：个别 ROM 对 takeScreenshot 过频会限流报错，同一时刻只留一趟。 */
     private val captureMutex = Mutex()
+
+    /** 全屏框选层（小工具 OCR 复制）：仅框选期间存在，松手/取消即移除。 */
+    @Volatile
+    private var regionSelectView: RegionSelectView? = null
+
+    /**
+     * 弹出全屏框选层（模态、吃全部触摸）。必须主线程调用。
+     * 窗参照原项目真机结论：TYPE_ACCESSIBILITY_OVERLAY + FLAG_LAYOUT_NO_LIMITS +
+     * cutoutMode=ALWAYS，使视图 px = 截屏 px（单 FLAG_LAYOUT_IN_SCREEN 会被状态下推 52px 致错位）。
+     */
+    fun showRegionSelect(hintText: String, listener: RegionSelectView.Listener) {
+        hideRegionSelect()
+        val view = RegionSelectView(this, hintText, listener)
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+        try {
+            wm.addView(view, lp)
+            regionSelectView = view
+        } catch (e: Exception) {
+            Log.w(TAG, "框选层添加失败: ${e.message}")
+        }
+    }
+
+    /** 收起框选层（不存在则忽略）。必须主线程调用。 */
+    fun hideRegionSelect() {
+        regionSelectView?.let { view ->
+            try {
+                (getSystemService(WINDOW_SERVICE) as WindowManager).removeViewImmediate(view)
+            } catch (_: Exception) {
+            }
+            regionSelectView = null
+        }
+    }
 
     /**
      * 截取整屏并返回**软件** ARGB_8888 位图（调用方负责 `recycle()`）。
@@ -191,6 +238,7 @@ class ScreenRecognitionService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        hideRegionSelect()
         controller?.detach(this)
         captureExecutorField?.shutdownNow()
         captureExecutorField = null

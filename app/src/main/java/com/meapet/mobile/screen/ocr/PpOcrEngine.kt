@@ -94,7 +94,13 @@ class PpOcrEngine(
      * 端到端识别一张**整屏**位图。调用方负责 `bitmap.recycle()`（本函数不自回收传入图）。
      * 缺模型/推理异常一律降级为空结果、绝不抛（对齐保守回退：识屏失败不影响主流程）。
      */
-    fun recognize(src: Bitmap): OcrPageResult {
+    /**
+     * @param skipTopOverride 覆盖构造时的 [skipTopPx]。框选裁剪图传 0——选区图没有状态栏，
+     *   沿用整屏的 skipTopPx 会把选区顶部的文字框当状态栏伪框过滤掉（真机 detBoxes=1 boxes=0）。
+     *   用局部参数而非改字段，避免与整屏识屏并发调用串值。
+     */
+    fun recognize(src: Bitmap, skipTopOverride: Int? = null): OcrPageResult {
+        val effectiveSkipTop = skipTopOverride ?: skipTopPx
         var detPre = 0L; var detInfer = 0L; var db = 0L; var recT = 0L; var ctcT = 0L
         try {
             ensureLoaded()
@@ -113,7 +119,7 @@ class PpOcrEngine(
             t = System.nanoTime()
             val post = PpOcrMath.dbBoxes(prob, rw, rh, srcW, srcH)
             db = ms(t)
-            val boxes = PpOcrMath.filterBoxes(post.boxes, skipTopPx, minBoxH)
+            val boxes = PpOcrMath.filterBoxes(post.boxes, effectiveSkipTop, minBoxH)
 
             val lines = ArrayList<String>()
             if (boxes.isNotEmpty()) {

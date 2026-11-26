@@ -225,6 +225,66 @@ class ScreenRecognitionController(
      * 这次识屏该走哪条通道（片 6′ 四态路由）。两条触发通路在取帧/读取**之前**问一次——
      * 它是纯配置判断，不探测能力、不建连接。
      */
+    /** 弹全屏框选层（转发给已注册的 a11y 服务；服务未连时静默返回 false）。 */
+    fun showRegionSelect(hintText: String, listener: RegionSelectView.Listener): Boolean {
+        val svc = service ?: return false
+        svc.showRegionSelect(hintText, listener)
+        return true
+    }
+
+    /** 收起框选层。 */
+    fun hideRegionSelect() {
+        service?.hideRegionSelect()
+    }
+
+    /**
+     * 框选 OCR（小工具 OCR 复制）：物理像素选区 → 归一化 ROI → 取帧裁剪 → 端侧 OCR，返回识别文本。
+     * 单趟抠图（原项目第一趟语义）：只送选区本体那块像素，空则返回空串由调用方给"未识别到文字"。
+     * 调用方须在读帧前先移除框选层（否则遮罩被拍进源图）。
+     */
+    suspend fun recognizeRegion(rect: IntArray): String = withContext(Dispatchers.Default) {
+        val svc = service ?: run {
+            Log.w(TAG, "框选OCR：无 a11y 服务，放弃")
+            return@withContext ""
+        }
+        val engine = engineProvider() ?: run {
+            Log.w(TAG, "框选OCR：OCR 引擎未就绪（模型未导入？），放弃")
+            return@withContext ""
+        }
+        val bmp = svc.captureScreenBitmap() ?: run {
+            Log.w(TAG, "框选OCR：取帧失败，放弃 rect=${rect.joinToString(",")}")
+            return@withContext ""
+        }
+        try {
+            val sw = bmp.width
+            val sh = bmp.height
+            val x0 = rect[0].coerceIn(0, sw)
+            val y0 = rect[1].coerceIn(0, sh)
+            val x1 = rect[2].coerceIn(0, sw)
+            val y1 = rect[3].coerceIn(0, sh)
+            Log.i(TAG, "框选OCR：rect=${rect.joinToString(",")} → clamp=$x0,$y0,$x1,$y1 bitmap=${sw}x${sh}")
+            if (x1 - x0 < 8 || y1 - y0 < 8) {
+                Log.w(TAG, "框选OCR：选区太小 ${x1 - x0}x${y1 - y0}")
+                return@withContext ""
+            }
+            val roi = com.meapet.mobile.screen.whitelist.RoiRect(
+                left = x0 / sw.toFloat(), top = y0 / sh.toFloat(),
+                right = x1 / sw.toFloat(), bottom = y1 / sh.toFloat(),
+            )
+            val cut = cropToRoi(bmp, roi)
+            try {
+                // 框选裁剪图无状态栏，skipTop 传 0（否则选区顶部文字被当状态栏伪框过滤）
+                val lines = engine.recognize(cut, skipTopOverride = 0).lines
+                Log.i(TAG, "框选OCR：cut=${cut.width}x${cut.height} 识别 ${lines.size} 行")
+                lines.joinToString("\n").trim()
+            } finally {
+                if (cut !== bmp) cut.recycle()
+            }
+        } finally {
+            bmp.recycle()
+        }
+    }
+
     fun currentRoute(): ScreenRoute = resolveScreenRoute(
         visionEnabled = settingsManager.isScreenVisionEnabled(),
         chatVisionSupports = settingsManager.isScreenVisionChatModel(),
