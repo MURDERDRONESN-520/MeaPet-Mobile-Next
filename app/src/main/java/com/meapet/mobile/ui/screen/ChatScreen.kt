@@ -736,8 +736,9 @@ private fun ChatPage(
             onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                // 发送键与输入框文字水平线对齐（档2/档3 是 bar 右端的发送钮，居中不沉底）。
-                .padding(end = 20.dp, bottom = 50.dp),
+                // 发送键中点对齐输入框药丸中线（真机量：药丸中线 y≈1467，50dp 时纸飞机 y≈1452 偏高 15px，
+                // 故下调到 42dp）。注意是药丸中线，不是错误卡片/文字中线。
+                .padding(end = 20.dp, bottom = 42.dp),
             onSendBounds = { OnboardingTour.register(TourStep.SEND, it) },
         )
 
