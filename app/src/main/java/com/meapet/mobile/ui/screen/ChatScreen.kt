@@ -721,7 +721,8 @@ private fun ChatPage(
                 onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
                 petName = petSettings.petName,
             )
-            // 上下文用量横条：紧贴输入框下侧（DSH TUI 同款分段读数）。未发过请求时 usage=null，组件自隐。
+            // 上下文用量：紧贴输入框下侧，顺序为 容量条 → 图例文字+百分比。
+            // 常驻占位，未发过请求显示空条，避免数据一来输入栏跳动。
             com.meapet.mobile.ui.component.ContextUsageBar(usage = state.contextUsage)
         }
 
@@ -735,8 +736,8 @@ private fun ChatPage(
             onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                // 输入栏下方多了上下文用量横条（约 30dp），发送键一并上调，保持与输入框同一水平线。
-                .padding(end = 20.dp, bottom = 54.dp),
+                // 发送键与输入框文字水平线对齐（档2/档3 是 bar 右端的发送钮，居中不沉底）。
+                .padding(end = 20.dp, bottom = 50.dp),
             onSendBounds = { OnboardingTour.register(TourStep.SEND, it) },
         )
 

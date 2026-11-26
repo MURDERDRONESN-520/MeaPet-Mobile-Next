@@ -1106,4 +1106,5 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="context_usage_legend_msg">chat</string>
     <string name="context_usage_legend_tool">tools</string>
     <string name="context_usage_legend_inj">inject</string>
+    <string name="context_usage_placeholder">Context usage · shown after first send</string>
 </resources>

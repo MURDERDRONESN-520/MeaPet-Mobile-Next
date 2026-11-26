@@ -64,7 +64,8 @@ fun ChatInputBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            // 下边距收窄（12→6）：给下方紧贴的上下文用量条让位，输入框与彩条间距砍半。
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 8.dp,
         // 保持 0：投影会渗过半透明填充，在浅色模式下形成一条亮带

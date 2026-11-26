@@ -32,67 +32,38 @@ import com.meapet.mobile.chat.ContextUsage
  * 一条连续色块按内容类型分段着色——系统提示词(紫) / 对话消息(绿) / 工具结果(青) / 本轮注入(蓝)，
  * 左侧图例（宽屏全名、窄屏 sys/msg/tool/inj 短名），右侧整体读数 `total/window xx%`。
  *
- * 占比以**模型窗口**为分母（不是压缩阈值），阈值只在条上画一根刻度线——
- * "还剩多少"是直接读数，压缩线是另一件事，不混在一个数字里。
+ * 常驻占位：没发过请求时 usage=null，也占住这段高度把输入框与发送键一起上调，否则数据一来
+ * 输入栏会突然跳一下。无数据显示空条 + "—" 读数。
+ * 占比以**模型窗口**为分母（不是压缩阈值），阈值只画一根刻度线——"还剩多少"是读数，压缩线是另一件事。
  */
 @Composable
 fun ContextUsageBar(
     usage: ContextUsage?,
     modifier: Modifier = Modifier,
 ) {
-    if (usage == null || usage.window <= 0) return
     val colors = SegmentColors()
-    val total = usage.total.coerceAtMost(usage.window)
+    val u = usage ?: ContextUsage() // 空占位：四段皆 0、window=0，下面按 window=0 分支画空条
+    val window = u.window.coerceAtLeast(1) // 仅 Canvas 分母用；真实 window=0 时不画任何段
+    val total = if (u.window > 0) u.total.coerceAtMost(u.window) else 0
     val parts = listOf(
-        LegendPart(colors.system, usage.system, R.string.context_usage_sys, R.string.context_usage_legend_sys),
-        LegendPart(colors.messages, usage.messages, R.string.context_usage_msg, R.string.context_usage_legend_msg),
-        LegendPart(colors.tools, usage.tools, R.string.context_usage_tool, R.string.context_usage_legend_tool),
-        LegendPart(colors.injection, usage.injection, R.string.context_usage_inj, R.string.context_usage_legend_inj),
+        LegendPart(colors.system, u.system, R.string.context_usage_sys, R.string.context_usage_legend_sys),
+        LegendPart(colors.messages, u.messages, R.string.context_usage_msg, R.string.context_usage_legend_msg),
+        LegendPart(colors.tools, u.tools, R.string.context_usage_tool, R.string.context_usage_legend_tool),
+        LegendPart(colors.injection, u.injection, R.string.context_usage_inj, R.string.context_usage_legend_inj),
     )
-    // 窄屏（<400dp）用短名，宽屏用全名——同一份数据两种文案，不另存状态
     val compact = LocalConfiguration.current.screenWidthDp < 400
 
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
-            ) {
-                parts.forEachIndexed { index, part ->
-                    if (part.tokens <= 0) return@forEachIndexed
-                    if (index > 0) Spacer(Modifier.width(8.dp))
-                    Box(
-                        Modifier.size(7.dp).background(part.color, CircleShape)
-                    )
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        text = "${stringResource(if (compact) part.shortRes else part.fullRes)} ${formatK(part.tokens)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "${formatK(total)}/${formatK(usage.window)} ${(usage.ratio * 100).toInt()}%",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                color = if (usage.ratio > 0.9f) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        Spacer(Modifier.height(3.dp))
+        // 顺序（从上到下）：容量条 → 图例文字 + 百分比。条紧贴输入框下沿，读数是它的注脚。
         Canvas(Modifier.fillMaxWidth().height(6.dp)) {
             val w = size.width
             var x = 0f
             for (part in parts) {
                 if (part.tokens <= 0) continue
-                val segW = w * (part.tokens.toFloat() / usage.window)
+                val segW = w * (part.tokens.toFloat() / window)
                 drawRect(color = part.color, topLeft = Offset(x, 0f), size = Size(segW, size.height))
                 x += segW
             }
-            // 剩余空间：极淡底，表示还有多少没用
             if (x < w) {
                 drawRect(
                     color = Color.Gray.copy(alpha = 0.18f),
@@ -100,9 +71,8 @@ fun ContextUsageBar(
                     size = Size(w - x, size.height),
                 )
             }
-            // 压缩阈值刻度（取到才画）
-            if (usage.threshold > 0) {
-                val tx = w * (usage.threshold.toFloat() / usage.window).coerceIn(0f, 1f)
+            if (u.window > 0 && u.threshold > 0) {
+                val tx = w * (u.threshold.toFloat() / u.window).coerceIn(0f, 1f)
                 drawLine(
                     color = Color.White.copy(alpha = 0.85f),
                     start = Offset(tx, 0f), end = Offset(tx, size.height),
@@ -110,24 +80,58 @@ fun ContextUsageBar(
                 )
             }
         }
+        Spacer(Modifier.height(3.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                if (usage == null) {
+                    Text(
+                        text = stringResource(R.string.context_usage_placeholder),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        maxLines = 1,
+                    )
+                } else {
+                    parts.forEachIndexed { index, part ->
+                        if (part.tokens <= 0) return@forEachIndexed
+                        if (index > 0) Spacer(Modifier.width(8.dp))
+                        Box(Modifier.size(7.dp).background(part.color, CircleShape))
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = "${stringResource(if (compact) part.shortRes else part.fullRes)} ${formatK(part.tokens)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (usage == null || u.window <= 0) "—"
+                else "${formatK(total)}/${formatK(u.window)} ${(u.ratio * 100).toInt()}%",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = if (u.ratio > 0.9f) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 
 private data class LegendPart(val color: Color, val tokens: Int, val shortRes: Int, val fullRes: Int)
 
 private class SegmentColors {
-    val system = Color(0xFF9575CD)    // 紫：系统提示词
-    val messages = Color(0xFF66BB6A)  // 绿：对话消息（含摘要）
-    val tools = Color(0xFF26C6DA)     // 青：工具结果
-    val injection = Color(0xFF42A5F5) // 蓝：本轮注入
+    val system = Color(0xFF9575CD)     // 紫：系统提示词
+    val messages = Color(0xFF66BB6A)   // 绿：对话消息（含摘要）
+    val tools = Color(0xFF26C6DA)      // 青：工具结果
+    val injection = Color(0xFF42A5F5)  // 蓝：本轮注入
 }
 
 /** 1.2k / 900 这种紧凑读数，不用 String.format 免得 locale 把小数点换成逗号。 */
 private fun formatK(tokens: Int): String = when {
     tokens >= 1000 -> {
-        val tenths = (tokens / 100) // 0.1k 的整数部分
-        if (tenths >= 100) "${tokens / 1000}k"
-        else "${tenths / 10}.${tenths % 10}k"
+        val tenths = tokens / 100
+        if (tenths >= 100) "${tokens / 1000}k" else "${tenths / 10}.${tenths % 10}k"
     }
     else -> "$tokens"
 }

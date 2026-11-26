@@ -1106,4 +1106,5 @@ DeepSeek はメイン LLM のキーを再利用します（下のスイッチで
     <string name="context_usage_legend_msg">会話</string>
     <string name="context_usage_legend_tool">ツール</string>
     <string name="context_usage_legend_inj">注入</string>
+    <string name="context_usage_placeholder">コンテキスト使用量 · 送信後に表示</string>
 </resources>

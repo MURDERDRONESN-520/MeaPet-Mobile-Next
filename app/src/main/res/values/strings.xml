@@ -1107,4 +1107,5 @@ DeepSeek 复用主 LLM 的 Key（由下方开关控制）；关掉后 DeepSeek �
     <string name="context_usage_legend_msg">对话</string>
     <string name="context_usage_legend_tool">工具</string>
     <string name="context_usage_legend_inj">注入</string>
+    <string name="context_usage_placeholder">上下文用量 · 发送后显示</string>
 </resources>
