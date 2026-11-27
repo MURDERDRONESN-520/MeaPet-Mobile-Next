@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
  * 悬浮窗模式下的独立输入框悬浮窗。
  *
  * 菜单点击「唤起输入框」后出现在人物悬浮窗正下方（默认），可拖动到任意
- * 位置（拖动抓手为左侧的 ≡）。紧凑小条，不是主界面那种全宽药丸输入栏。
+ * 位置（底部小灰条：按住拖曳移动、双击关闭）。紧凑小条，不是主界面那种全宽药丸输入栏。
  * 发送后保持打开，便于连续发送多条消息。
  *
  * ## 焦点与键盘
@@ -68,6 +68,15 @@ class OverlayInputWindow(
 ) {
     companion object {
         private const val TAG = "OverlayInputWindow"
+
+        // 底部小灰条（overlay-input-bar-redesign，照 FloatingAssistant PanelDragHandle 做法）
+        /** 拖曳起始阈值（px²，9px 的平方）：位移不足不算拖，留给双击判定。 */
+        private const val DRAG_SLOP_SQ_PX = 81f
+        /** 双击间隔（ms）：两次轻点不超过它算双击关闭。 */
+        private const val DOUBLE_TAP_TIMEOUT_MS = 300L
+        private const val BAR_VISIBLE_DP = 4f     // 可见条高
+        private const val BAR_TOUCH_DP = 20f      // 触摸目标高（放大，免得细条点不中）
+        private const val HANDLE_BAR_WIDTH_DP = 40f  // 灰条可见条宽（居中）
 
         /**
          * 取得焦点后的静默期：期间忽略失焦回调。
@@ -145,10 +154,13 @@ class OverlayInputWindow(
         private set
 
     // ----- 拖动状态（左侧抓手拖动） -----
+    // fa-asr 底部小灰条：逐帧 raw 增量 + 亚像素 carry（防拖曳抽搐，照 FloatingAssistant PanelDragHandle 做法）
     private var dragStartRawX = 0f
     private var dragStartRawY = 0f
-    private var dragStartX = 0
-    private var dragStartY = 0
+    private var dragCarryX = 0f
+    private var dragCarryY = 0f
+    private var dragMoved = false
+    private var lastTapUpMs = 0L
 
     init {
         // 透明无下划线的输入框，紧凑单行
@@ -225,24 +237,18 @@ class OverlayInputWindow(
             dp((SEND_BUTTON_DP - SEND_ICON_DP) / 2), dp((SEND_BUTTON_DP - SEND_ICON_DP) / 2)
         )
 
-        // 关闭按钮（MDI close 图标）
-        val closeButton = ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_close)
-            setColorFilter(palette.onSurfaceVariant)
-            contentDescription = ctx.getString(R.string.common_close)
-            isClickable = true
-            val outValue = TypedValue()
-            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, outValue, true)
-            setBackgroundResource(outValue.resourceId)
-            setOnClickListener { onClose() }
+        // fa-asr 改革：底部小灰条（可见 4dp 浅灰短条 / 触摸目标 20dp），
+        // 双击=关闭、按住拖曳=移动。移除原左侧 grip 与右侧 close（见 overlay-input-bar-redesign）。
+        // 灰条本身是 20dp 高的 FrameLayout（触摸目标），里面居中放 4dp 可见短条。
+        val bar = View(ctx).apply {
+            background = GradientDrawable().apply {
+                setColor(palette.onSurfaceVariant.withAlpha(0x80)) // 半透明中性灰
+                cornerRadius = dp(2).toFloat()
+            }
         }
-
-        // 左侧拖动抓手（MDI drag-vertical 图标）
-        val grip = ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_drag)
-            setColorFilter(palette.onSurfaceVariant.withAlpha(0xA6))
+        val dragHandle = FrameLayout(ctx).apply {
             contentDescription = ctx.getString(R.string.overlay_cd_drag)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            addView(bar, FrameLayout.LayoutParams(dp(HANDLE_BAR_WIDTH_DP), dp(BAR_VISIBLE_DP), Gravity.CENTER))
             setOnTouchListener { _, event -> handleDrag(event) }
         }
 
@@ -292,20 +298,27 @@ class OverlayInputWindow(
                 return super.dispatchKeyEvent(event)
             }
         }.apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            // fa-asr 改革：竖向 = 输入行 + 底部小灰条（原两端 grip/close 移除）
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable().apply {
                 setColor(palette.surfaceVariant.withAlpha(0xF2))
                 cornerRadius = dp(CORNER_RADIUS_DP).toFloat()
                 setStroke(dp(1), palette.onSurface.withAlpha(0x1A))
             }
             elevation = 8f * density
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            addView(grip, LinearLayout.LayoutParams(dp(32), dp(40)))
-            addView(editText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            micButton?.let { addView(it, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP))) }
-            addView(sendContainer, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP)))
-            addView(closeButton, LinearLayout.LayoutParams(dp(32), dp(36)))
+            setPadding(dp(6), dp(6), dp(2), dp(2))
+            // 输入行（横向）：输入框 + 麦克风 + 发送
+            val inputRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(editText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                micButton?.let { addView(it, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP))) }
+                addView(sendContainer, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP)))
+            }
+            addView(inputRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            // 底部小灰条（触摸目标 20dp，可见条 4dp 居中）
+            addView(dragHandle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(BAR_TOUCH_DP)))
         }
 
         // 初始禁用态刷新（此刻 editText 与 sendButton 均已就绪）
@@ -392,26 +405,53 @@ class OverlayInputWindow(
 
     // ================ 内部 ================
 
-    /** 左侧抓手拖动：在屏幕内移动输入条。 */
+    /**
+     * 底部小灰条手势（照 FloatingAssistant PanelDragHandle 做法）：
+     * - 按住拖曳 = 移动输入条：逐帧 raw 增量 + 亚像素 carry，避免 GestureDetector 那种
+     *   累计量当逐帧增量导致的"窗跑得比手指快、撞边回弹"抽搐；
+     * - 双击 = 关闭输入框（人裁：去除关闭按钮后，双击是唯一关闭手势）。
+     */
     private fun handleDrag(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dragStartRawX = event.rawX
                 dragStartRawY = event.rawY
-                dragStartX = params.x
-                dragStartY = params.y
+                dragCarryX = 0f
+                dragCarryY = 0f
+                dragMoved = false
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - dragStartRawX
+                val dy = event.rawY - dragStartRawY
+                if (!dragMoved && dx * dx + dy * dy < DRAG_SLOP_SQ_PX) return true
+                dragMoved = true
                 val dm = ctx.resources.displayMetrics
-                params.x = (dragStartX + (event.rawX - dragStartRawX).toInt())
-                    .coerceIn(0, (dm.widthPixels - params.width).coerceAtLeast(0))
-                params.y = (dragStartY + (event.rawY - dragStartRawY).toInt())
-                    .coerceIn(0, (dm.heightPixels - params.height).coerceAtLeast(0))
+                // 逐帧增量 = (本次 raw 位移 + 上帧小数余量)，取整后把余数留给下一帧
+                val nextX = dx + dragCarryX
+                val nextY = dy + dragCarryY
+                val stepX = nextX.toInt()
+                val stepY = nextY.toInt()
+                dragCarryX = nextX - stepX
+                dragCarryY = nextY - stepY
+                params.x = (params.x + stepX).coerceIn(0, (dm.widthPixels - params.width).coerceAtLeast(0))
+                params.y = (params.y + stepY).coerceIn(0, (dm.heightPixels - params.height).coerceAtLeast(0))
                 try { windowManager.updateViewLayout(rootView, params) } catch (_: Exception) {}
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> return true
+            MotionEvent.ACTION_UP -> {
+                if (!dragMoved) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastTapUpMs <= DOUBLE_TAP_TIMEOUT_MS) {
+                        onClose()   // 双击关闭
+                        lastTapUpMs = 0L
+                    } else {
+                        lastTapUpMs = now
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> return true
             else -> return false
         }
     }
