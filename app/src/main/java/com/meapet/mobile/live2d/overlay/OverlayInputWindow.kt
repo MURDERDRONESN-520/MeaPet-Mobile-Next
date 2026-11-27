@@ -162,6 +162,12 @@ class OverlayInputWindow(
     private var dragMoved = false
     private var lastTapUpMs = 0L
 
+    // 文本选择动作按钮（在小灰条左右，选中文字时出现；同窗口内不抢焦点，避免选中态被清）
+    private var cutButton: android.widget.TextView? = null
+    private var copyButton: android.widget.TextView? = null
+    private var selectionStartSnapshot = -1
+    private var selectionEndSnapshot = -1
+
     init {
         // 透明无下划线的输入框，紧凑单行
         editText = FloatingInputEditText(ctx).apply {
@@ -187,8 +193,9 @@ class OverlayInputWindow(
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun afterTextChanged(s: android.text.Editable?) = refreshSendButton()
             })
-            // fa-asr 改革补：选中文字后弹自绘菜单（悬浮窗 ActionMode 浮层弹不出）
+            // fa-asr 改革补：选中文字后显示小灰条两侧的剪切/复制按钮（同窗口，不抢焦点）
             onSelectionMenuRequested = { selected -> showSelectionMenu(selected) }
+            onSelectionCleared = { hideSelectionButtons() }
         }
 
         loadingView = ProgressBar(ctx).apply {
@@ -322,8 +329,43 @@ class OverlayInputWindow(
                 addView(sendContainer, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP)))
             }
             addView(inputRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            // 底部小灰条（触摸目标 20dp，可见条 4dp 居中）
-            addView(dragHandle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(BAR_TOUCH_DP)))
+            // 底部区（FrameLayout）：中间小灰条 + 选中文字时左右浮现剪切/复制按钮
+            val bottomBar = FrameLayout(ctx).apply {
+                // 小灰条居中（触摸目标 20dp，可见条 4dp）
+                addView(dragHandle, FrameLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(BAR_TOUCH_DP), Gravity.CENTER))
+                // 左：剪切
+                cutButton = android.widget.TextView(ctx).apply {
+                    text = ctx.getString(android.R.string.cut)
+                    setTextColor(palette.primary)
+                    textSize = 13f
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
+                    background = GradientDrawable().apply {
+                        setColor(palette.surfaceVariant)
+                        cornerRadius = dp(6).toFloat()
+                    }
+                    visibility = View.GONE
+                    setOnClickListener { applySelection(cut = true) }
+                }
+                // 右：复制
+                copyButton = android.widget.TextView(ctx).apply {
+                    text = ctx.getString(android.R.string.copy)
+                    setTextColor(palette.primary)
+                    textSize = 13f
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
+                    background = GradientDrawable().apply {
+                        setColor(palette.surfaceVariant)
+                        cornerRadius = dp(6).toFloat()
+                    }
+                    visibility = View.GONE
+                    setOnClickListener { applySelection(cut = false) }
+                }
+                addView(cutButton, FrameLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(BAR_TOUCH_DP), Gravity.START or Gravity.CENTER_VERTICAL))
+                addView(copyButton, FrameLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(BAR_TOUCH_DP), Gravity.END or Gravity.CENTER_VERTICAL))
+            }
+            addView(bottomBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(BAR_TOUCH_DP)))
         }
 
         // 初始禁用态刷新（此刻 editText 与 sendButton 均已就绪）
@@ -364,8 +406,7 @@ class OverlayInputWindow(
     /** 隐藏输入框（收起键盘、归还焦点并移除窗口）。 */
     fun hide() {
         mainHandler.removeCallbacksAndMessages(null)
-        menuPopup?.dismiss()
-        menuPopup = null
+        hideSelectionButtons()
         engaged = false
         hideIme()
         if (isVisible) {
@@ -562,55 +603,47 @@ class OverlayInputWindow(
     }
 
     /**
-     * 选中文字后的自绘菜单（fa-asr 改革补）：悬浮窗是 TYPE_APPLICATION_OVERLAY，
+     * 选中文字后的动作按钮（fa-asr 改革补）：悬浮窗是 TYPE_APPLICATION_OVERLAY，
      * 系统 ActionMode 浮层挂不到非 Activity 窗口 token →"能选中高亮但不弹菜单"。
-     * 这里只给两项（复制 / 剪切，人裁 2026-11-27），用 PopupWindow 锚在输入框下方。
+     * 早期用 PopupWindow 弹气泡，但 PopupWindow 抢焦点 → EditText 失焦 → 选中态被清，
+     * 点复制时复制不到东西。改为在小灰条左右内嵌"剪切/复制"按钮——同窗口 View 树，
+     * 不抢焦点，选中态保留；点完隐藏（人裁 2026-11-27）。
      */
     private fun showSelectionMenu(selected: String) {
         if (selected.isEmpty()) return
-        fun item(label: String, cut: Boolean): android.widget.TextView =
-            android.widget.TextView(ctx).apply {
-                text = label
-                setTextColor(palette.onSurface)
-                textSize = 14f
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                setOnClickListener {
-                    val clip = android.content.ClipData.newPlainText("MeaPet selection", selected)
-                    (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                        as? android.content.ClipboardManager)?.setPrimaryClip(clip)
-                    if (cut) {
-                        val s = editText.selectionStart
-                        val e = editText.selectionEnd
-                        if (s != e && s >= 0 && e <= editText.length()) {
-                            editText.text?.delete(s, e)
-                            editText.setSelection(s)
-                        }
-                    }
-                    menuPopup?.dismiss()
-                }
-            }
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = GradientDrawable().apply {
-                setColor(palette.surfaceVariant)
-                cornerRadius = dp(10).toFloat()
-            }
-            elevation = 6f * density
-            addView(item(ctx.getString(android.R.string.copy), false))
-            addView(item(ctx.getString(android.R.string.cut), true))
-        }
-        menuPopup?.dismiss()
-        menuPopup = android.widget.PopupWindow(
-            row,
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            true,
-        ).apply {
-            showAsDropDown(editText, 0, dp(4))
-        }
+        val s = editText.selectionStart
+        val e = editText.selectionEnd
+        if (s == e || s < 0 || e > editText.length()) return
+        selectionStartSnapshot = s
+        selectionEndSnapshot = e
+        cutButton?.visibility = View.VISIBLE
+        copyButton?.visibility = View.VISIBLE
     }
 
-    private var menuPopup: android.widget.PopupWindow? = null
+    /** 执行剪切/复制：用快照位置（按钮点击可能让 EditText 失焦，实时 selection 不可靠）。 */
+    private fun applySelection(cut: Boolean) {
+        val s = selectionStartSnapshot
+        val e = selectionEndSnapshot
+        if (s < 0 || e <= s || e > editText.length()) {
+            hideSelectionButtons(); return
+        }
+        val selected = editText.text?.subSequence(s, e)?.toString().orEmpty()
+        val clip = android.content.ClipData.newPlainText("MeaPet selection", selected)
+        (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+            as? android.content.ClipboardManager)?.setPrimaryClip(clip)
+        if (cut) {
+            editText.text?.delete(s, e)
+            editText.setSelection(s)
+        }
+        hideSelectionButtons()
+    }
+
+    private fun hideSelectionButtons() {
+        cutButton?.visibility = View.GONE
+        copyButton?.visibility = View.GONE
+        selectionStartSnapshot = -1
+        selectionEndSnapshot = -1
+    }
 
     /** 颜色整体缩放 alpha（0~1），用于禁用态配色。 */
     private fun withAlpha(color: Int, alpha: Float): Int {
@@ -654,6 +687,8 @@ private class FloatingInputEditText(context: Context) : EditText(context) {
      * 所以"能选中高亮但不弹菜单"——改由宿主弹自绘菜单（含 PROCESS_TEXT 项）。
      */
     var onSelectionMenuRequested: ((selectedText: String) -> Unit)? = null
+    /** 选中被清空时通知宿主隐藏动作按钮（避免按钮残留）。 */
+    var onSelectionCleared: (() -> Unit)? = null
 
     init {
         maxLines = MAX_LINES_FRACTION.toInt() + 1
@@ -676,7 +711,12 @@ private class FloatingInputEditText(context: Context) : EditText(context) {
 
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)
-        if (selStart == selEnd || onSelectionMenuRequested == null) return
+        if (selStart == selEnd) {
+            removeCallbacks(showMenuRunnable)
+            onSelectionCleared?.invoke()
+            return
+        }
+        if (onSelectionMenuRequested == null) return
         // 去掉 pending 再 post：拖选过程中 selection 连续变化，只认"停手后"那一次
         removeCallbacks(showMenuRunnable)
         postDelayed(showMenuRunnable, 200L)
