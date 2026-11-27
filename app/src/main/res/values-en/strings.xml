@@ -1153,4 +1153,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="overlay_translate_empty">No text found on screen</string>
     <string name="overlay_translate_read_fail">Cannot read screen text</string>
     <string name="overlay_translate_failed">Translation failed</string>
+<string name="settings_translation_target_lang">Screen translation target language</string>
+    <string name="toolbox_screen_translate">Translate screen</string>
+    <string name="overlay_translate_failed_fmt">Translation failed: %1$s</string>
 </resources>

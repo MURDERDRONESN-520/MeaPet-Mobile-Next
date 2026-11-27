@@ -45,7 +45,6 @@ class OverlayMenuWindow(
     private val onOpenAlpha: () -> Unit,
     private val onTriggerScreenRecognition: () -> Unit,
     private val onEnableAccessibility: () -> Unit,
-    private val onScreenTranslate: () -> Unit = {},
     /** 小工具行是否可见（读 settingsManager 的 imported && enabled；显隐在 show() 时动态判）。 */
     private val toolboxVisible: () -> Boolean = { false },
     /** 小工具能力点击分发（id → 动作）。 */
@@ -76,7 +75,6 @@ class OverlayMenuWindow(
     private val unlockedLabel = ctx.getString(R.string.overlay_menu_lock)
     private val alphaLabel = ctx.getString(R.string.overlay_menu_alpha)
     private val screenRecognitionLabel = ctx.getString(R.string.settings_page_screen_recognition)
-    private val screenTranslateLabel = ctx.getString(R.string.overlay_menu_screen_translate)
     private val enableA11yLabel = ctx.getString(R.string.overlay_menu_enable_accessibility)
     private val toolboxLabel = ctx.getString(R.string.overlay_menu_toolbox)
     private val windowManager = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -174,11 +172,6 @@ class OverlayMenuWindow(
             addView(menuItemRow(R.drawable.ic_settings_screen, screenRecognitionLabel) {
                 hide()
                 onTriggerScreenRecognition()
-            })
-            // 整屏翻译：关掉菜单，截图取文→端侧翻译→气泡展示译文（fa-screen-translate）
-            addView(menuItemRow(R.drawable.ic_settings_voice, screenTranslateLabel) {
-                hide()
-                onScreenTranslate()
             })
             // 启动无障碍：关掉菜单，经 Shizuku 代启/补绑识屏无障碍服务（Shizuku 不可用与否由回调给气泡反馈）
             addView(menuItemRow(R.drawable.ic_settings_screen, enableA11yLabel) {

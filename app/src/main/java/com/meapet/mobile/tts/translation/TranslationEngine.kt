@@ -92,8 +92,10 @@ class TranslationEngine(
     }
 
     /** 翻译：返回译文文本（已剥残片）。 */
-    fun translate(source: String): String {
-        val userIds = tokenizer.encode(source)
+    fun translate(source: String, targetLang: String = "English"): String {
+        // 坑（hymt-tran #5）：目标语言名用该文字自己的写法（繁体用「繁體中文」），英文名会被拉平简体。
+        val instruction = "把下面的文字翻译成$targetLang，只输出译文：\n"
+        val userIds = tokenizer.encode(instruction + source)
         val ids = tokenizer.buildPrompt(userIds).map { it.toLong() }.toLongArray()
         if (ids.size > MAX_CTX) throw IllegalArgumentException("输入超长 ${ids.size} > $MAX_CTX")
 

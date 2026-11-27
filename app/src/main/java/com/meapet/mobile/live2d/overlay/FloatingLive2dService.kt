@@ -798,7 +798,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onToggleLock = { toggleLock() },
             onOpenAlpha = { toggleAlphaWindow() },
             onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
-            onScreenTranslate = { triggerScreenTranslateFromOverlay() },
             onEnableAccessibility = { enableAccessibilityFromOverlay() },
             // 小工具行显隐：读 DataStore 两轴（导入 + 启用）；真值在持久层，show() 时动态取
             toolboxVisible = {
@@ -810,6 +809,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 when (id) {
                     com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY -> triggerOcrCopyFromOverlay()
                     com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD -> triggerOcrReadAloudFromOverlay()
+                    com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE -> triggerScreenTranslateFromOverlay()
                     else -> android.util.Log.w("FloatingLive2dService", "未知小工具能力: $id")
                 }
             }
@@ -1059,7 +1059,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                             container.translationModelManager,
                         )
                         try {
-                            val result = withContext(Dispatchers.IO) { engine.translate(read.text) }
+                            val target = container.settingsManager.getTranslationTargetLang()
+                            val result = withContext(Dispatchers.IO) { engine.translate(read.text, target) }
                             bubbleWindow?.addBubble(result)
                         } finally {
                             engine.close()
@@ -1069,7 +1070,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 }
             } catch (e: Exception) {
                 android.util.Log.w("FloatingLive2d", "翻译失败", e)
-                bubbleWindow?.addBubble(getString(R.string.overlay_translate_failed))
+                bubbleWindow?.addBubble(getString(R.string.overlay_translate_failed_fmt, e.message ?: "未知"))
             }
         }
     }

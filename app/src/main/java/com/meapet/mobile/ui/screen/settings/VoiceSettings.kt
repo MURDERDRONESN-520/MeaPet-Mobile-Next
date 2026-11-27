@@ -21,6 +21,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.meapet.mobile.settings.SettingsKeys
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -112,6 +114,30 @@ internal fun TtsSection(
                 onCheckedChange = { viewModel.updateAsrOnlyFill(it) },
                 enabled = true
             )
+            // 整屏翻译目标语言（坑 #5：繁体用繁体写法，别用英文名）
+            SettingsCard {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        stringResource(R.string.settings_translation_target_lang),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SettingsKeys.TRANSLATION_TARGET_LANGUAGES.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { lang ->
+                                FilterChipLike(
+                                    label = lang,
+                                    selected = state.translationTargetLang == lang,
+                                    enabled = true,
+                                    onClick = { viewModel.updateTranslationTargetLang(lang) },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+            }
         }
     }
 

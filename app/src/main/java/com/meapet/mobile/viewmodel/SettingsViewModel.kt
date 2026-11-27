@@ -279,6 +279,8 @@ data class SettingsUiState(
         com.meapet.mobile.tts.translation.TranslationModelState.NotImported,
     /** DLC「端侧翻译」包装载态（默认开）。 */
     val dlcTranslationEnabled: Boolean = true,
+    /** 整屏翻译目标语言（默认 English）。 */
+    val translationTargetLang: String = SettingsKeys.Defaults.TRANSLATION_TARGET_LANG,
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
     val pendingUndo: SettingsUndo? = null,
 ) {
@@ -464,6 +466,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             dlcAsrEnabled = settingsManager.isDlcAsrEnabled(),
             translationModelState = translationModelManager.state.value,
             dlcTranslationEnabled = settingsManager.isDlcTranslationEnabled(),
+            translationTargetLang = settingsManager.getTranslationTargetLang(),
         )
         // 小工具包是声明包（无状态机）：真值在 DataStore，内存注册表只是菜单消费的镜像。
         // 启动时按持久化导入态回填，否则重启后菜单里的小工具能力会凭空消失。
@@ -609,6 +612,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.dlcAsrEnabledFlow) { s, e -> s.copy(dlcAsrEnabled = e) }
         subscribe(translationModelManager.state) { s, st -> s.copy(translationModelState = st) }
         subscribe(settingsManager.dlcTranslationEnabledFlow) { s, e -> s.copy(dlcTranslationEnabled = e) }
+        subscribe(settingsManager.translationTargetLangFlow) { s, v -> s.copy(translationTargetLang = v) }
 
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
@@ -897,6 +901,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** DLC「端侧翻译」包装载开关。 */
     fun updateDlcTranslationEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setDlcTranslationEnabled(enabled) }
+    }
+
+    /** 整屏翻译目标语言。 */
+    fun updateTranslationTargetLang(lang: String) {
+        viewModelScope.launch { settingsManager.setTranslationTargetLang(lang) }
     }
 
     /** 设置页试听：直接把给定文本交给 TTS（跳过来源开关，仅要求模型就绪）。 */

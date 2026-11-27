@@ -396,6 +396,16 @@ object SettingsKeys {
     /** DLC「端侧翻译」包装载开关：开了悬浮窗才可用整屏翻译。 */
     const val DLC_TRANSLATION_ENABLED = "dlc_translation_enabled"
 
+    /**
+     * 整屏翻译目标语言。取值见 [TRANSLATION_TARGET_LANGUAGES]。
+     * 坑（hymt-tran #5）：带脚本变体的语种必须用该文字本身的写法（繁体用「繁體中文」），
+     * 英文名会被模型拉平简体。
+     */
+    const val TRANSLATION_TARGET_LANG = "translation_target_lang"
+    val TRANSLATION_TARGET_LANGUAGES = listOf(
+        "English", "简体中文", "繁體中文", "日本語", "한국어", "Français", "Deutsch",
+    )
+
     /** 合理的默认值。 */
     object Defaults {
         const val API_URL = "https://api.deepseek.com/v1"
@@ -449,6 +459,7 @@ object SettingsKeys {
         const val DLC_ASR_ENABLED = true
         const val ASR_ONLY_FILL = true
         const val DLC_TRANSLATION_ENABLED = true
+        const val TRANSLATION_TARGET_LANG = "English"
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_STAGE = 0
