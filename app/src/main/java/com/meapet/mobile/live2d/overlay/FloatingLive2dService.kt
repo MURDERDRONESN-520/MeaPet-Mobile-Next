@@ -36,9 +36,12 @@ import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenRead
 import com.meapet.mobile.screen.SelfCaptureShield
 import com.meapet.mobile.screen.RegionSelectView
+import com.meapet.mobile.screen.fps.FpsReader
 import com.meapet.mobile.shizuku.ManagedPermission
+import com.meapet.mobile.shizuku.ShizukuAuth
 import com.meapet.mobile.shizuku.ShizukuA11y
 import com.meapet.mobile.shizuku.ShizukuAutoGrant
+import com.meapet.mobile.shizuku.ShizukuShell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -201,6 +204,13 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private var alphaWindow: OverlayAlphaWindow? = null
     /** fa-screen-translate 译文贴图覆盖层（截屏前由 shield 清掉，防被 OCR 读回）。 */
     private var translationOverlay: com.meapet.mobile.tts.translation.TranslationOverlay? = null
+
+    /** fps-overlay-dlc：FPS 读数窗 + 采样循环（点击小工具「FPS读数」toggle）。 */
+    private var fpsWindow: OverlayFpsWindow? = null
+    private var fpsLoop: Job? = null
+    @Volatile private var fpsInFlight = false
+    /** 上一次 gfxinfo 采样（帧数 + 时间），用于两次取差算 FPS。 */
+    private var lastFpsSample: Pair<Int, Long>? = null
 
     /** 麦克风「按住说话」是否仍按住：异步补录音权限期间用户可能已松手，补完据此决定是否 start。 */
     @Volatile private var voiceHeld = false
@@ -386,6 +396,81 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         autoInFlight = false
     }
 
+    // ── fps-overlay-dlc：FPS 读数窗（小工具「FPS读数」toggle）──────────
+
+    /** 点击「FPS读数」：窗在则关、不在则开（无 Shizuku 授权时给明确提示、不显示假数）。 */
+    private fun toggleFpsReadout() {
+        if (fpsWindow?.isVisible == true || fpsLoop?.isActive == true) {
+            stopFpsLoop()
+            fpsWindow?.destroy()
+            fpsWindow = null
+            lastFpsSample = null
+            return
+        }
+        if (ShizukuAuth.state(this) != ShizukuAuth.State.GRANTED) {
+            bubbleWindow?.addBubble("需要 Shizuku 授权才能读取帧率")
+            return
+        }
+        fpsWindow = OverlayFpsWindow(this).also { it.show(anchorRect()) }
+        startFpsLoop()
+    }
+
+    /** 周期采样：照 autoScreenLoop 节奏，1s 一拍，两次 gfxinfo 取差算 FPS。 */
+    private fun startFpsLoop() {
+        if (fpsLoop?.isActive == true) return
+        fpsLoop = serviceScope.launch {
+            while (isActive) {
+                delay(1000L)
+                sampleFpsOnce()
+            }
+        }
+    }
+
+    private fun stopFpsLoop() {
+        fpsLoop?.cancel()
+        fpsLoop = null
+        fpsInFlight = false
+        lastFpsSample = null
+    }
+
+    /** 单次采样：前台包名 → 两次 gfxinfo → FPS → 更新窗；失败显示降级文字，不显示假数。 */
+    private suspend fun sampleFpsOnce() {
+        if (fpsInFlight) return
+        fpsInFlight = true
+        try {
+            val container = (applicationContext as? MeaPetApplication)?.container ?: return
+            val fg = container.screenRecognitionGate.state.value.packageName
+            // 过滤自家窗口与未知：测自己没意义（探针实测踩过）
+            if (fg.isNullOrBlank() || fg == packageName) {
+                fpsWindow?.update("-- FPS")
+                return
+            }
+            val svc = ShizukuShell.service()
+            if (svc == null) {
+                fpsWindow?.update("-- FPS")
+                return
+            }
+            val now = System.currentTimeMillis()
+            val out = ShizukuShell.exec(svc, arrayOf("dumpsys", "gfxinfo", fg!!))
+            val frames = FpsReader.parseGfxinfoFrames(out)
+            if (frames == null) {
+                fpsWindow?.update("-- FPS")
+                return
+            }
+            val fps = lastFpsSample?.let { (prevFrames, prevT) ->
+                FpsReader.computeFps(prevFrames, prevT, frames, now)
+            }
+            lastFpsSample = frames to now
+            val text = if (fps == null) "-- FPS" else
+                String.format(java.util.Locale.US, "%.0f FPS", fps.coerceIn(0f, 999f))
+            fpsWindow?.update(text)
+        } catch (e: Exception) {
+            fpsWindow?.update("-- FPS")
+        } finally {
+            fpsInFlight = false
+        }
+    }
+
     /** 主动看一眼：与菜单触发同一条编排，回复进气泡（语音按悬浮窗开关）。 */
     private suspend fun autoScreenOnce(container: AppContainer) {
         val userMessage = ChatMessage(
@@ -411,6 +496,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         bubbleWindow?.detachForCapture()
         menuWindow?.detachForCapture()
         translationOverlay?.clear()
+        fpsWindow?.detachForCapture()
         inputWindow?.hide()
     }
 
@@ -419,6 +505,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         renderer?.setOpacity(overlayAlpha)
         bubbleWindow?.reattachForCapture()
         menuWindow?.reattachForCapture()
+        fpsWindow?.reattachForCapture()
         // inputWindow 不在此恢复：截屏前已摘，若用户之前在输入，点输入框/菜单会重新 show
     }
 
@@ -458,6 +545,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 译文贴图也是独立 overlay 窗口：服务销毁时一并清掉，避免窗口泄漏残留
         translationOverlay?.clear()
         translationOverlay = null
+        // FPS 读数窗 + 采样循环同样收尾
+        stopFpsLoop()
+        fpsWindow?.destroy()
+        fpsWindow = null
         if (::glSurfaceView.isInitialized) {
             // 先在 GL 线程释放模型的 native 资源。事件在 onPause 之前入队：
             // GLSurfaceView 的 GL 线程按序处理事件队列且优先于暂停处理，
@@ -852,6 +943,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     com.meapet.mobile.screen.dlc.ToolboxCapabilities.CLEAR_TRANSLATION -> {
                         translationOverlay?.clear()
                     }
+                    com.meapet.mobile.screen.dlc.ToolboxCapabilities.FPS_OVERLAY -> toggleFpsReadout()
                     else -> android.util.Log.w("FloatingLive2dService", "未知小工具能力: $id")
                 }
             },
@@ -948,6 +1040,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         bubbleWindow?.setAnchor(r)
         menuWindow?.takeIf { it.isVisible }?.reposition(r)
         alphaWindow?.takeIf { it.isVisible }?.reposition(r)
+        fpsWindow?.takeIf { it.isVisible }?.reposition(r)
     }
 
     /**

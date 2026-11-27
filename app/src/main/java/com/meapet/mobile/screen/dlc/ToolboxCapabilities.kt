@@ -20,8 +20,13 @@ object ToolboxCapabilities {
     /** 清空翻译贴图（fa-screen-translate 配套；清掉当前屏幕上的译文贴图）。 */
     const val CLEAR_TRANSLATION = "toolbox:clear-translation"
 
+    /** FPS 读数（fps-overlay-dlc；点击 toggle 一个可拖曳的品红数字悬浮窗）。 */
+    const val FPS_OVERLAY = "toolbox:fps-overlay"
+
     /** 已知 id 集合；新增能力在此登记，声明包里的其他 id 一律忽略。 */
-    val KNOWN: Set<String> = setOf(OCR_COPY, OCR_READ_ALOUD, SCREEN_TRANSLATE, CLEAR_TRANSLATION)
+    val KNOWN: Set<String> = setOf(
+        OCR_COPY, OCR_READ_ALOUD, SCREEN_TRANSLATE, CLEAR_TRANSLATION, FPS_OVERLAY,
+    )
 
     /** 过滤出已知 id（去重、去空白）。 */
     fun filterKnown(ids: List<String>): List<String> =
@@ -33,6 +38,7 @@ object ToolboxCapabilities {
         OCR_READ_ALOUD -> com.meapet.mobile.R.string.toolbox_ocr_read_aloud
         SCREEN_TRANSLATE -> com.meapet.mobile.R.string.toolbox_screen_translate
         CLEAR_TRANSLATION -> com.meapet.mobile.R.string.toolbox_clear_translation
+        FPS_OVERLAY -> com.meapet.mobile.R.string.toolbox_fps_overlay
         else -> null
     }
 }

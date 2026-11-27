@@ -3,7 +3,7 @@
 """造 DLC-Toolbox.zip（小工具声明包：无模型文件，只有 capabilities）。
 
 app 侧只认 ToolboxCapabilities.KNOWN 里登记的 id，且能力项必须在本包的
-capabilities 里声明才会显示。本脚本默认声明全部四项（含新增的清空翻译贴图）。
+capabilities 里声明才会显示。本脚本默认声明全部五项（含新增的清空翻译贴图与 FPS读数）。
 
 用法::
 
@@ -27,10 +27,11 @@ DEFAULT_CAPABILITIES = [
     "toolbox:ocr-read-aloud",
     "toolbox:screen-translate",
     "toolbox:clear-translation",  # fa-screen-translate 配套：清空译文贴图
+    "toolbox:fps-overlay",        # fps-overlay-dlc：点击 toggle 品红数字悬浮窗
 ]
 KNOWN_CAPABILITIES = set(DEFAULT_CAPABILITIES)
 
-TITLE = "小工具（OCR复制/OCR朗读/整屏翻译/清空翻译贴图）"
+TITLE = "小工具（OCR复制/OCR朗读/整屏翻译/清空翻译贴图/FPS读数）"
 ZIP_NAME = "DLC-Toolbox.zip"
 
 
@@ -38,7 +39,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
         "--capabilities", type=str, default=None,
-        help="逗号分隔的 capabilities（默认全部四项）；只认 app 已知的 id",
+        help="逗号分隔的 capabilities（默认全部五项）；只认 app 已知的 id",
     )
     add_common_args(ap)
     args = ap.parse_args()

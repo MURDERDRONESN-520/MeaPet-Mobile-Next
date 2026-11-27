@@ -1159,6 +1159,7 @@
 <string name="settings_translation_target_lang">整屏翻译目标语言</string>
     <string name="toolbox_screen_translate">整屏翻译</string>
     <string name="toolbox_clear_translation">清空翻译贴图</string>
+    <string name="toolbox_fps_overlay">FPS读数</string>
     <string name="overlay_translate_failed_fmt">翻译失败：%1$s</string>
     <string name="overlay_translate_progress_fmt">贴图 %1$d/%2$d …</string>
 </resources>
