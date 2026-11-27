@@ -90,7 +90,7 @@ class OverlayInputWindow(
         private const val FOCUS_FALLBACK_MS = 400L
 
         /** 输入条固定宽度，dp（紧凑但够输入）。 */
-        private const val BAR_WIDTH_DP = 260f
+        private const val BAR_WIDTH_DP = 300f  // 文本框宽度（人裁 2026-11-27 拓宽输入框 260→300dp）
 
         /** 圆角半径，dp。 */
         private const val CORNER_RADIUS_DP = 20f
@@ -208,7 +208,9 @@ class OverlayInputWindow(
                 setImageResource(R.drawable.ic_mic)
                 contentDescription = ctx.getString(R.string.overlay_cd_voice_input)
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
-                val pad = dp((SEND_BUTTON_DP - SEND_ICON_DP) / 2)
+                // 图标内边距减半（8→4dp）：用户报"输入框距右侧按键一字符空隙"，
+                // 图标更贴近文字，右侧视觉空隙收窄
+                val pad = dp((SEND_BUTTON_DP - SEND_ICON_DP) / 4)
                 setPadding(pad, pad, pad, pad)
                 setOnTouchListener { _, event ->
                     when (event.actionMasked) {
@@ -233,8 +235,8 @@ class OverlayInputWindow(
         }
         sendButton.scaleType = ImageView.ScaleType.CENTER_INSIDE
         sendButton.setPadding(
-            dp((SEND_BUTTON_DP - SEND_ICON_DP) / 2), dp((SEND_BUTTON_DP - SEND_ICON_DP) / 2),
-            dp((SEND_BUTTON_DP - SEND_ICON_DP) / 2), dp((SEND_BUTTON_DP - SEND_ICON_DP) / 2)
+            dp((SEND_BUTTON_DP - SEND_ICON_DP) / 4), dp((SEND_BUTTON_DP - SEND_ICON_DP) / 4),
+            dp((SEND_BUTTON_DP - SEND_ICON_DP) / 4), dp((SEND_BUTTON_DP - SEND_ICON_DP) / 4)
         )
 
         // fa-asr 改革：底部小灰条（可见 4dp 浅灰短条 / 触摸目标 20dp），
@@ -307,7 +309,8 @@ class OverlayInputWindow(
                 setStroke(dp(1), palette.onSurface.withAlpha(0x1A))
             }
             elevation = 8f * density
-            setPadding(dp(6), dp(6), dp(2), dp(2))
+            // 收紧文本框内边距：上 6→2dp（去掉"距上沿半字符空隙"），其余保持紧凑
+            setPadding(dp(6), dp(2), dp(2), dp(2))
             // 输入行（横向）：输入框 + 麦克风 + 发送
             val inputRow = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -592,7 +595,10 @@ private class FloatingInputEditText(context: Context) : EditText(context) {
 
     init {
         maxLines = MAX_LINES_FRACTION.toInt() + 1
-        includeFontPadding = true
+        // 关掉字体额外上下留白：includeFontPadding=true 会在 PAD_DP 之上再叠半行留白，
+        // 正是"文字距框上沿半字符、下沿近一字符"的来源（人 2026-11-27 报）。
+        // 配合 PAD_DP 保留少量防裁切量，CJK 墨迹上沿不会被切。
+        includeFontPadding = false
         // 关掉横向滚动 → 按宽度折行。SDK 暴露的是单参版（双参那支是 @hide），
         // 行数由上面的 maxLines 管；不关的话 EditText 仍可能走单行 boring 布局。
         setHorizontallyScrolling(false)
@@ -610,7 +616,11 @@ private class FloatingInputEditText(context: Context) : EditText(context) {
         /** 封顶行数：3.5 是**文字行**的 3.5，多出的半行故意留着——露出下一行的头，让人知道还能滚。 */
         private const val MAX_LINES_FRACTION = 3.5f
 
-        /** 上下内边距（dp）：首行墨迹上沿的量从这里出，也保住单行时 bar 的原外观。 */
-        private const val PAD_DP = 10f
+        /**
+         * 上下内边距（dp）：保留少量防 CJK 墨迹裁切的量即可。
+         * 从 10dp 降到 4dp（人 2026-11-27 报空隙过大）；配合 includeFontPadding=false
+         * 去掉字体额外留白，文本框变矮。
+         */
+        private const val PAD_DP = 4f
     }
 }
