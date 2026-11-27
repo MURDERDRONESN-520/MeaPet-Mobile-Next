@@ -46,4 +46,33 @@ class DlcManifestContractTest {
         assertFalse(text.contains("null"))
         assertEquals(manifest, json.decodeFromString(DlcManifest.serializer(), text))
     }
+
+    /**
+     * 防呆（2026-11-27 fa-asr 踩坑）：新增包 id 必须同时登记 requiredByPack 与分发分支。
+     * 漏登记的症状是导入时报「不是已知 DLC 包」——编译期查不出，只能靠契约测试钉住。
+     */
+    @Test
+    fun everyKnownPackIdHasRequiredFilesEntry() {
+        val mgr = DlcPackManager(org.mockito.Mockito.mock(android.content.Context::class.java))
+        val knownIds = listOf(
+            DlcPackManager.ID_LOCAL_SCREEN,
+            DlcPackManager.ID_EMBEDDING,
+            DlcPackManager.ID_TOOLBOX,
+            DlcPackManager.ID_ASR,
+        )
+        knownIds.forEach { id ->
+            assertTrue("包 id $id 必须登记在 requiredByPack（否则导入报「不是已知 DLC 包」）") {
+                mgr.requiredByPack.containsKey(id)
+            }
+        }
+    }
+
+    @Test
+    fun asrPackRequiresThreeFiles() {
+        val mgr = DlcPackManager(org.mockito.Mockito.mock(android.content.Context::class.java))
+        assertEquals(
+            setOf("model.int8.onnx", "tokens.txt", "silero_vad.onnx"),
+            mgr.requiredByPack[DlcPackManager.ID_ASR]?.toSet(),
+        )
+    }
 }

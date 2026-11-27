@@ -99,13 +99,16 @@ class DlcPackManager(private val context: Context) {
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
     /** 各包 id 对应的"声明文件之外还应齐备的文件"。验包与 id 分发用。 */
-    private val requiredByPack: Map<String, List<String>> = mapOf(
+    /** 已知包 id → 必需文件清单。新增 id 必须同时登记常量、本表与分发分支（契约测试钉死）。 */
+    internal val requiredByPack: Map<String, List<String>> = mapOf(
         ID_LOCAL_SCREEN to
             (com.meapet.mobile.screen.ocr.PpOcrModelManager.REQUIRED_MODEL_FILES +
                 com.meapet.mobile.screen.vision.SmolVlmModelManager.REQUIRED_MODEL_FILES),
         ID_EMBEDDING to com.meapet.mobile.knowledge.embedding.EmbeddingModelManager.REQUIRED_MODEL_FILES,
         // 小工具是声明包：复用人已有引擎、无模型文件，required 为空（仅凭 dlc.json 注册能力）
         ID_TOOLBOX to emptyList(),
+        // fa-asr：Paraformer + VAD 三件套（model.int8.onnx / tokens.txt / silero_vad.onnx）
+        ID_ASR to ASR_REQUIRED_FILES,
     )
 
     /**
