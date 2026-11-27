@@ -35,7 +35,18 @@
 - **错误 B：把 DLC 做成了模型包。** 一个可选能力的包省略 `dlc.json`、不进 DLC 页、导入即用。症状：没有装载开关，用户无法关闭可选能力，常驻内存/CPU 白白占用。
 - fa-asr 当前归类：**非基础功能 → DLC 包**，保留 `dlc.json` + DlcPackManager 路径，**但必须补 DLC 页一行装载开关**（这是待补项，未补前不算完成）。
 
-## 5. 相关代码锚点
+## 5. 新增包 id 的三处同登记（编译查不出，须测试钉死）
+
+新增 DLC 包 id 时，`DlcPackManager` 里**三处要同时改**：
+1. `companion object` 的 `const val ID_xxx` 常量；
+2. `requiredByPack` map 的 `ID_xxx to REQUIRED_FILES` 登记；
+3. `importPack` 的 `when (manifest.id)` 分发分支。
+
+**漏第 2 处的症状**：导入时报「不是已知 DLC 包」——编译期无错（常量和分支都在，只有 map 查不到），只能靠真机导入暴露。fa-asr 2026-11-27 实际踩过。
+
+**防呆已装**：`DlcManifestContractTest.everyKnownPackIdHasRequiredFilesEntry` 断言所有已知 id 都登记在 `requiredByPack`（`requiredByPack` 为此改 `internal`）。新增 id 时不登记 → 该测试红。
+
+## 6. 相关代码锚点
 
 - `DlcPackManager`：包级导入（读 dlc.json / 验版本 / 验 id / 按 id 分发）；类注另有 dlc.json 字段契约。
 - `DlcSettings`：DLC 页「每个已导入包一行装载开关」的 UI；判定用状态机（未导入连行都没有，已导入才出现开关行）。
