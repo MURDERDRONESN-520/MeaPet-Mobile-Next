@@ -1073,12 +1073,13 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                                     R.string.overlay_translate_progress_fmt, idx + 1, read.items.size)
                                 val out = withContext(Dispatchers.IO) { engine.translate(item.text, target) }
                                 if (out.isNotBlank()) {
-                                    translated.add(com.meapet.mobile.tts.translation.TranslatedItem(
-                                        item.text, out.trim(), item.box))
+                                    val ti = com.meapet.mobile.tts.translation.TranslatedItem(
+                                        item.text, out.trim(), item.box)
+                                    translated.add(ti)
+                                    val dm = resources.displayMetrics
+                                    overlay.addOne(ti, dm.widthPixels, dm.heightPixels)  // 译完一块立即贴
                                 }
                             }
-                            val dm = resources.displayMetrics
-                            overlay.show(translated, dm.widthPixels, dm.heightPixels)
                         } finally {
                             engine.close()
                         }

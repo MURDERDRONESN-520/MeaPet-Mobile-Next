@@ -44,6 +44,15 @@ class TranslationOverlay(private val context: Context) {
     /** 已贴出的窗口（clear 时逐个移除，避免残留）。 */
     private val placed = mutableListOf<Pair<TextView, WindowManager.LayoutParams>>()
 
+    /** 增量贴一块（逐框译完立即贴，不等全部完成——FA runInPlace 同款即时反馈）。 */
+    fun addOne(item: TranslatedItem, screenW: Int, screenH: Int) {
+        val sx = context.resources.displayMetrics.widthPixels.toFloat() / screenW.toFloat()
+        val sy = context.resources.displayMetrics.heightPixels.toFloat() / screenH.toFloat()
+        val (view, vp) = buildClusterView(listOf(item), sx, sy)
+        placed.add(view to vp)
+        try { wm.addView(view, vp) } catch (e: Exception) { Log.w(TAG, "增量贴译文失败", e) }
+    }
+
     /** 贴译文：items 为逐框翻译结果；screenW/H 为取帧时的屏幕像素尺寸。 */
     fun show(items: List<TranslatedItem>, screenW: Int, screenH: Int, animate: Boolean = true) {
         clear()
