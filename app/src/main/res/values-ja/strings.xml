@@ -1144,6 +1144,7 @@
     <string name="asr_state_error">音声認識に失敗しました</string>
     <string name="settings_dlc_asr_enable">オンデバイス音声認識パックをロード</string>
     <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
+    <string name="asr_need_record_permission">マイク権限がありません。設定で許可してからもう一度お試しください</string>
     <string name="settings_asr_only_fill">入力のみ（自動送信なし）</string>
     <string name="settings_asr_only_fill_desc">認識結果を入力欄に入れるだけで自動送信しません</string>
     <string name="settings_dlc_translation_enable">オンデバイス翻訳パックをロード</string>
@@ -1155,6 +1156,7 @@
     <string name="overlay_translate_failed">翻訳に失敗しました</string>
 <string name="settings_translation_target_lang">画面翻訳の目標言語</string>
     <string name="toolbox_screen_translate">画面翻訳</string>
+    <string name="toolbox_clear_translation">翻訳オーバーレイを消去</string>
     <string name="overlay_translate_failed_fmt">翻訳に失敗しました：%1$s</string>
     <string name="overlay_translate_progress_fmt">配置 %1$d/%2$d …</string>
 </resources>

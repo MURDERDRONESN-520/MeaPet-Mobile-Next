@@ -36,7 +36,9 @@ import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenRead
 import com.meapet.mobile.screen.SelfCaptureShield
 import com.meapet.mobile.screen.RegionSelectView
+import com.meapet.mobile.shizuku.ManagedPermission
 import com.meapet.mobile.shizuku.ShizukuA11y
+import com.meapet.mobile.shizuku.ShizukuAutoGrant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -112,10 +114,28 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** 主线程 Handler（延迟任务：开菜单确认等）。 */
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
+    /**
+     * 菜单意图状态机（单指串行）：一根手指的连续操作天然串行，所有"显示/关闭菜单"意图
+     * 收敛到这一个状态 + 一个决策出口，新意图作废旧意图——这是替代"多个 postDelayed 各自触发"
+     * 的根本修法，杜绝"关闭后残留的延迟 show 把菜单拉回"造成的随机闪现。
+     * - HIDDEN：菜单未显示；
+     * - PENDING：双击已确认、等 TAP_CONFIRM_MS 后显示（期间任何关闭意图都会取消它）；
+     * - OPEN：菜单已显示。
+     */
+    private enum class MenuPhase { HIDDEN, PENDING, OPEN }
+    @Volatile private var menuPhase = MenuPhase.HIDDEN
+
+    /** 延迟显示意图：执行时校验 phase 仍是 PENDING——关闭意图会改掉 phase，使这个 Runnable 失效。 */
+    private val pendingShowMenu = Runnable {
+        if (menuPhase == MenuPhase.PENDING) {
+            menuPhase = MenuPhase.OPEN
+            menuWindow?.show(anchorRect())
+        }
+    }
+
     /** 轻触计数与时间戳（区分双击开菜单 / 三击关悬浮窗）。 */
     private var lastTapTime = 0L
     private var tapCount = 0
-    private val pendingShowMenu = Runnable { showMenu() }
 
     /**
      * 单击取诗：首击后等 [TAP_INTERVAL_MS] 确认不是双击/三击再触发（延迟确认，与双击开菜单同模式）。
@@ -179,6 +199,13 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private var inputWindow: OverlayInputWindow? = null
     private var bubbleWindow: OverlayBubbleWindow? = null
     private var alphaWindow: OverlayAlphaWindow? = null
+    /** fa-screen-translate 译文贴图覆盖层（截屏前由 shield 清掉，防被 OCR 读回）。 */
+    private var translationOverlay: com.meapet.mobile.tts.translation.TranslationOverlay? = null
+
+    /** 麦克风「按住说话」是否仍按住：异步补录音权限期间用户可能已松手，补完据此决定是否 start。 */
+    @Volatile private var voiceHeld = false
+    /** 在途的录音权限补全 job：松手时取消，避免补完才 start 导致录音无人 stop。 */
+    private var voiceEnsureJob: Job? = null
 
     /** Live2D 悬浮窗当前透明度（内存态，不保存）。 */
     private var overlayAlpha = 1f
@@ -374,16 +401,25 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** 截屏前：人物 GL 窗走全透明（不摘窗，免 EGL 上下文丢失整模型重载）；气泡真摘（承载文字，须消解 surface layer）。 */
+    /**
+     * 截屏前：人物 GL 窗走全透明（不摘窗，免 EGL 上下文丢失整模型重载）；
+     * 承载文字的窗（气泡/菜单/译文贴图/输入框）一律同步真摘——[hide] 的 200ms 淡出动画期间
+     * 窗口仍 attached，takeScreenshot 会把菜单/输入框文字拍进源图被 OCR 读成正文。
+     */
     override fun onHide() {
         renderer?.setOpacity(0f)
         bubbleWindow?.detachForCapture()
+        menuWindow?.detachForCapture()
+        translationOverlay?.clear()
+        inputWindow?.hide()
     }
 
-    /** 截屏后：复原人物透明度、重挂气泡。 */
+    /** 截屏后：复原人物透明度、按「摘除前是否正显示」有选择地重挂窗。 */
     override fun onRestore() {
         renderer?.setOpacity(overlayAlpha)
         bubbleWindow?.reattachForCapture()
+        menuWindow?.reattachForCapture()
+        // inputWindow 不在此恢复：截屏前已摘，若用户之前在输入，点输入框/菜单会重新 show
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -419,6 +455,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         bubbleWindow = null
         alphaWindow?.destroy()
         alphaWindow = null
+        // 译文贴图也是独立 overlay 窗口：服务销毁时一并清掉，避免窗口泄漏残留
+        translationOverlay?.clear()
+        translationOverlay = null
         if (::glSurfaceView.isInitialized) {
             // 先在 GL 线程释放模型的 native 资源。事件在 onPause 之前入队：
             // GLSurfaceView 的 GL 线程按序处理事件队列且优先于暂停处理，
@@ -810,9 +849,18 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY -> triggerOcrCopyFromOverlay()
                     com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD -> triggerOcrReadAloudFromOverlay()
                     com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE -> triggerScreenTranslateFromOverlay()
+                    com.meapet.mobile.screen.dlc.ToolboxCapabilities.CLEAR_TRANSLATION -> {
+                        translationOverlay?.clear()
+                    }
                     else -> android.util.Log.w("FloatingLive2dService", "未知小工具能力: $id")
                 }
-            }
+            },
+            // 菜单内部关闭（点菜单项/点遮罩）也走统一关闭意图：作废待显示 + 状态归 HIDDEN，
+            // 与点人物的 closeMenuIntent 保持同一个决策口径（单指串行的唯一真值）。
+            onHidden = {
+                mainHandler.removeCallbacks(pendingShowMenu)
+                menuPhase = MenuPhase.HIDDEN
+            },
         )
         inputWindow = OverlayInputWindow(
             this,
@@ -822,17 +870,40 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             // fa-asr：模型导入 + 装载开关都开才显示「按住说话」（DLC 两轴分离：导入≠装载）
             onVoiceStart = asrController?.let { ctrl ->
                 {
+                    voiceHeld = true
                     val container = (applicationContext as? MeaPetApplication)?.container
                     when {
                         container?.asrModelManager?.isModelReady() != true ->
                             bubbleWindow?.addBubble(getString(R.string.asr_need_import))
                         container.settingsManager.isDlcAsrEnabled() != true ->
                             android.util.Log.d("FloatingLive2d", "ASR DLC 未装载，忽略按住说话")
+                        // 缺录音权限：Shizuku 已授权就先补，补完仍按住才 start（异步竞态见 voiceHeld）
+                        !ShizukuAutoGrant.isGranted(this@FloatingLive2dService, ManagedPermission.RECORD_AUDIO) -> {
+                            voiceEnsureJob?.cancel()
+                            voiceEnsureJob = serviceScope.launch {
+                                val result = ShizukuAutoGrant.ensure(
+                                    this@FloatingLive2dService, ManagedPermission.RECORD_AUDIO)
+                                withContext(Dispatchers.Main) {
+                                    if (voiceHeld && result == ShizukuAutoGrant.Result.GRANTED) {
+                                        ctrl.start()
+                                    } else if (voiceHeld) {
+                                        bubbleWindow?.addBubble(getString(R.string.asr_need_record_permission))
+                                    }
+                                }
+                            }
+                        }
                         else -> ctrl.start()
                     }
                 }
             },
-            onVoiceStop = asrController?.let { { it.stop() } },
+            onVoiceStop = asrController?.let { ctrl ->
+                {
+                    voiceHeld = false
+                    voiceEnsureJob?.cancel()   // 补权限在途时松手：取消，补完就不会再 start
+                    voiceEnsureJob = null
+                    ctrl.stop()
+                }
+            },
         )
     }
 
@@ -879,8 +950,15 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         alphaWindow?.takeIf { it.isVisible }?.reposition(r)
     }
 
-    private fun showMenu() {
-        menuWindow?.show(anchorRect())
+    /**
+     * 统一的"关闭菜单"意图出口（单指串行决策点）。
+     * 关闭意图到达时：作废尚未执行的显示意图（cancel pending）+ 把状态置 HIDDEN + 真正隐藏。
+     * 这样 pendingShowMenu 即使还在队列，执行时也会因 phase != PENDING 而跳过——结构上杜绝闪现。
+     */
+    private fun closeMenuIntent() {
+        mainHandler.removeCallbacks(pendingShowMenu)
+        menuPhase = MenuPhase.HIDDEN
+        menuWindow?.hide()
     }
 
     /**
@@ -892,9 +970,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun onOverlayTap() {
         val now = System.currentTimeMillis()
 
-        // 菜单开着：任何轻触直接收起，并重置连击计数
+        // 菜单开着：任何轻触直接收起（统一关闭意图），并重置连击计数
         if (menuWindow?.isVisible == true) {
-            hideMenu()
+            closeMenuIntent()
             lastTapTime = now
             tapCount = 1
             return
@@ -915,14 +993,17 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 mainHandler.postDelayed(pendingShowPoetry, TAP_INTERVAL_MS)
             }
             tapCount == 2 -> {
-                // 已确认不是单击，撤掉待触发的取诗；再等片刻确认不是第三击才开菜单
+                // 双击确认：进入 PENDING 意图。任何后续关闭意图会把 phase 改掉，
+                // 使 pendingShowMenu 执行时校验失败而不显示——单指串行，新的意图作废旧意图。
                 mainHandler.removeCallbacks(pendingShowPoetry)
                 mainHandler.removeCallbacks(pendingShowMenu)
+                menuPhase = MenuPhase.PENDING
                 mainHandler.postDelayed(pendingShowMenu, TAP_CONFIRM_MS)
             }
             tapCount >= 3 -> {
+                // 第三击=关悬浮窗：关闭意图作废任何待显示的菜单
+                closeMenuIntent()
                 mainHandler.removeCallbacks(pendingShowPoetry)
-                mainHandler.removeCallbacks(pendingShowMenu)
                 Log.d(TAG, "Triple-tap: closing overlay")
                 stopSelf()
             }
@@ -985,10 +1066,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         )
     }
 
-    private fun hideMenu() {
-        menuWindow?.hide()
-    }
-
     /** 输入框可见则隐藏，隐藏则显示（菜单项"唤起输入框"的 toggle 语义）。 */
     private fun toggleInputWindow() {
         if (inputWindow?.isVisible == true) inputWindow?.hide() else inputWindow?.show(anchorRect())
@@ -1044,6 +1121,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      * 逐框 OCR 文字 → 逐框短段翻译（短框是轻量模型强项，避长输入坍缩）→ 译文贴图回原位。
      */
     private fun triggerScreenTranslateFromOverlay() {
+        // 菜单收起由子项点击的 OverlayMenuWindow.hide() 负责；截屏前的同步摘除由
+        // SelfCaptureShield.onHide() → menuWindow.detachForCapture() 负责。此处不再 hide——
+        // 曾因这里再 hide 一次造成"消失两次"的闪烁（200ms 动画被 cancel 重播）。
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         if (!container.translationModelManager.isModelReady() ||
             !container.settingsManager.isDlcTranslationEnabled()) {
@@ -1051,7 +1131,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             return
         }
         serviceScope.launch {
-            val overlay = com.meapet.mobile.tts.translation.TranslationOverlay(this@FloatingLive2dService)
+            val overlay = com.meapet.mobile.tts.translation.TranslationOverlay(this@FloatingLive2dService).also {
+                translationOverlay = it
+            }
             try {
                 when (val read = container.screenRecognitionController.readScreen(ocrOnly = true)) {
                     is com.meapet.mobile.screen.ScreenRead.Ok -> {
@@ -1068,6 +1150,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                             // 进度气泡：同一条更新文本（addBubble 每次新增会淡出，不持久）
                             var progressBubble: android.widget.TextView? = bubbleWindow?.addBubble(
                                 getString(R.string.overlay_translate_progress_fmt, 0, read.items.size))
+                            // 一次算好全量框的静态最大扩张边界（横向对称、不压邻居），逐框翻译时按 idx 取用
+                            val maxRects = overlay.prepare(read.items.map { it.box }, read.srcW, read.srcH)
                             for ((idx, item) in read.items.withIndex()) {
                                 progressBubble?.text = getString(
                                     R.string.overlay_translate_progress_fmt, idx + 1, read.items.size)
@@ -1076,8 +1160,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                                     val ti = com.meapet.mobile.tts.translation.TranslatedItem(
                                         item.text, out.trim(), item.box)
                                     translated.add(ti)
-                                    val dm = resources.displayMetrics
-                                    overlay.addOne(ti, dm.widthPixels, dm.heightPixels)  // 译完一块立即贴
+                                    overlay.addOne(ti, read.srcW, read.srcH, maxRects[idx])  // 译完一块立即贴；在静态边界内自适应译文宽度
                                 }
                             }
                         } finally {

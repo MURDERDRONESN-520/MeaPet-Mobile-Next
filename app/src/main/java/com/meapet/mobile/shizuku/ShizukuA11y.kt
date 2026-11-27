@@ -2,19 +2,13 @@ package com.meapet.mobile.shizuku
 
 import android.content.ComponentName
 import android.content.Context
-import android.os.ParcelFileDescriptor
-import android.os.RemoteException
 import android.util.Log
 import com.meapet.mobile.screen.ScreenRecognitionService
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import moe.shizuku.server.IRemoteProcess
 import moe.shizuku.server.IShizukuService
-import rikka.shizuku.Shizuku
-import rikka.shizuku.ShizukuBinderWrapper
 
 /**
  * Shizuku 通道的无障碍急救（shizuku-support 第二步）：经 [IShizukuService.newProcess]
@@ -26,8 +20,9 @@ import rikka.shizuku.ShizukuBinderWrapper
  * ## 为什么是 settings
  * `enabled_accessibility_services` 的属主是 shell（uid 2000）——Shizuku 服务端正以 shell 运行。
  * `newProcess` 收 argv 数组、不过 shell 重解析，冒号分隔的整串作为一个参数传入，无引号/转义问题。
- * 裁决口径：此通道**只在用户显式动作（菜单「启动无障碍」）或 ENABLED_NOT_BOUND 态**动授权串，
- * 绝不代 ABSENT 用户静默开启——写授权串等于替用户翻转一个隐私敏感开关。
+ * 裁决口径（2026-11-26 修订）：**只要 Shizuku 已授权（用户已显式授予特权信任），首次 ABSENT 也主动补齐**——
+ * 推翻 2026-11-14 "ABSENT 且旗标缺席绝不代写" 的旧边界（人裁：有 Shizuku 授权就主动获取所有需要的权限）。
+ * 启动路径结果只进日志、不弹 UI；悬浮窗菜单「启动无障碍」是显式补救入口。
  *
  * ## 读写口径
  * - **追加式写**：先 get 旧串，缺失才追加本组件；直接覆写会抹掉其它应用的无障碍服务
@@ -52,11 +47,7 @@ object ShizukuA11y {
     private const val KEY_SERVICES = "enabled_accessibility_services"
     private const val KEY_ENABLED = "accessibility_enabled"
 
-    /** newProcess 是 13.x 基础接口（弃用线在主版本 14）；更老的服务端 AIDL 布局不同，本路不用。 */
-    private const val MIN_SERVER_VERSION = 13
-
-    /** 单条命令硬超时：Shizuku 服务端卡死时不许无限挂。 */
-    private const val CMD_TIMEOUT_MS = 10_000L
+    // newProcess/超时常量已移到公共通道 ShizukuShell（MIN_SERVER_VERSION/CMD_TIMEOUT_MS）。
 
     /** 摘除→回填之间给 AccessibilityManagerService 消化设置的间隔。 */
     private const val REBIND_GAP_MS = 600L
@@ -124,7 +115,7 @@ object ShizukuA11y {
                     else -> {
                         // 串在、总闸开着、服务却没绑：ROM 掉绑定的病根——摘除再回填触发重绑
                         settingsPut(svc, KEY_SERVICES, removeSelf(normalize(current), self))
-                        Thread.sleep(REBIND_GAP_MS)
+                        delay(REBIND_GAP_MS)
                         settingsPut(svc, KEY_SERVICES, joined)
                         verify(svc, self, "补绑后")
                     }
@@ -166,59 +157,20 @@ object ShizukuA11y {
     fun removeSelf(norm: String, self: String): String =
         norm.split(':').filterNot { it.equals(self, ignoreCase = true) }.joinToString(":")
 
-    // ── binder 调用 ──────────────────────────────────────────────────
+    // ── binder / shell 调用（委托公共通道 [ShizukuShell]） ──────────────
 
-    private fun service(): IShizukuService? {
-        if (!Shizuku.pingBinder()) return null
-        if (Shizuku.getVersion() < MIN_SERVER_VERSION) {
-            Log.i(TAG, "Shizuku 服务端版本 ${Shizuku.getVersion()} 过老（需 ≥$MIN_SERVER_VERSION），本路不启用")
-            return null
-        }
-        return try {
-            val binder = Shizuku.getBinder() ?: return null
-            IShizukuService.Stub.asInterface(ShizukuBinderWrapper(binder))
-        } catch (e: RemoteException) {
-            Log.w(TAG, "拿 IShizukuService 失败", e)
-            null
-        }
+    private fun service(): IShizukuService? = ShizukuShell.service()
+
+    private suspend fun settingsGet(svc: IShizukuService, key: String): String? =
+        ShizukuShell.execOrNull(svc, arrayOf("settings", "get", SETTINGS_NS, key))
+
+    private suspend fun settingsPut(svc: IShizukuService, key: String, value: String) {
+        // settings put 成功时无 stdout；ShizukuShell.exec 已在非零退出/超时时抛异常，忽略输出即可。
+        ShizukuShell.exec(svc, arrayOf("settings", "put", SETTINGS_NS, key, value))
     }
-
-    private fun settingsGet(svc: IShizukuService, key: String): String? =
-        exec(svc, arrayOf("settings", "get", SETTINGS_NS, key))
-            ?.takeUnless { it == "null" || it.isBlank() }
-
-    private fun settingsPut(svc: IShizukuService, key: String, value: String) {
-        val out = exec(svc, arrayOf("settings", "put", SETTINGS_NS, key, value))
-        if (out == null) throw IOException("settings put $key 无输出（进程提前退出）")
-    }
-
-    /** 跑一条命令，返回 stdout（trim 过）；非零退出/超时/IO 错误抛出。stderr 仅日志。 */
-    private fun exec(svc: IShizukuService, cmd: Array<String>): String? =
-        kotlinx.coroutines.runBlocking {
-            withTimeout(CMD_TIMEOUT_MS) {
-                Log.d(TAG, "exec: ${cmd.joinToString(" ")}")
-                val proc: IRemoteProcess = svc.newProcess(cmd, null, null)
-                try {
-                    val err = readAll(proc.errorStream)
-                    if (err.isNotBlank()) Log.w(TAG, "exec stderr: ${err.trim()}")
-                    val out = readAll(proc.inputStream)
-                    val code = proc.waitFor()
-                    if (code != 0) throw IOException("${cmd.first()} 退出码 $code")
-                    out.trim()
-                } finally {
-                    runCatching { proc.destroy() }
-                }
-            }
-        }
-
-    /** ParcelFileDescriptor 没有 readText；按 EOF 边界读到文件尾。 */
-    private fun readAll(fd: ParcelFileDescriptor): String =
-        ParcelFileDescriptor.AutoCloseInputStream(fd).use { input ->
-            input.bufferedReader().readText()
-        }
 
     /** put 后的回读校验：串里真有本组件且总闸为 1 才算成。 */
-    private fun verify(svc: IShizukuService, self: String, stage: String): Outcome {
+    private suspend fun verify(svc: IShizukuService, self: String, stage: String): Outcome {
         val back = settingsGet(svc, KEY_SERVICES)
         val enabled = settingsGet(svc, KEY_ENABLED)?.trim() == "1"
         return if (back != null && componentIn(normalize(back), self) && enabled) {

@@ -1146,6 +1146,7 @@
     <string name="asr_state_error">语音识别失败</string>
     <string name="settings_dlc_asr_enable">装载端侧语音识别包</string>
     <string name="asr_need_import">请先导入端侧语音识别包</string>
+    <string name="asr_need_record_permission">无录音权限，请在设置中允许后重试</string>
     <string name="settings_asr_only_fill">语音仅填写</string>
     <string name="settings_asr_only_fill_desc">识别结果只填进输入框，不自动发送</string>
     <string name="settings_dlc_translation_enable">装载端侧翻译包</string>
@@ -1157,6 +1158,7 @@
     <string name="overlay_translate_failed">翻译失败</string>
 <string name="settings_translation_target_lang">整屏翻译目标语言</string>
     <string name="toolbox_screen_translate">整屏翻译</string>
+    <string name="toolbox_clear_translation">清空翻译贴图</string>
     <string name="overlay_translate_failed_fmt">翻译失败：%1$s</string>
     <string name="overlay_translate_progress_fmt">贴图 %1$d/%2$d …</string>
 </resources>

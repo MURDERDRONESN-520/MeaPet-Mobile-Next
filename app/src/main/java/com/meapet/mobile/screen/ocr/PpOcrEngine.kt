@@ -31,6 +31,9 @@ data class OcrPageResult(
     val dbMs: Long,
     val recMs: Long,
     val ctcMs: Long,
+    /** 取帧位图的实际尺寸（OCR 框坐标以此为准，贴图换算须用这个而非屏幕尺寸）。 */
+    val srcW: Int = 0,
+    val srcH: Int = 0,
 )
 
 /**
@@ -152,7 +155,7 @@ class PpOcrEngine(
 
             Log.d(TAG, "OCR det_pre=${detPre}ms det=${detInfer}ms db=${db}ms rec=${recT}ms ctc=${ctcT}ms " +
                 "detBoxes=${post.boxes.size} boxes=${boxes.size} lines=${lines.size} probOn=${post.probOn}")
-            return OcrPageResult(lines, items, boxes.isNotEmpty(), post.probOn, boxes.size, detPre, detInfer, db, recT, ctcT)
+            return OcrPageResult(lines, items, boxes.isNotEmpty(), post.probOn, boxes.size, detPre, detInfer, db, recT, ctcT, src.width, src.height)
         } catch (e: Throwable) {
             Log.w(TAG, "OCR 识别失败，降级空结果：${e.javaClass.simpleName}: ${e.message}")
             return OcrPageResult(emptyList(), emptyList(), false, 0, 0, detPre, detInfer, db, recT, ctcT)

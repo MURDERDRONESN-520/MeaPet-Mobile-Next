@@ -53,6 +53,8 @@ import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dRenderer
 import com.meapet.mobile.live2d.PetPlacement
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
+import com.meapet.mobile.shizuku.ManagedPermission
+import com.meapet.mobile.shizuku.ShizukuAutoGrant
 import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
 import com.meapet.mobile.ui.component.KnowledgeAckDialog
 import com.meapet.mobile.ui.component.UpgradeBackupDialog
@@ -66,7 +68,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -102,6 +106,17 @@ class MainActivity : ComponentActivity() {
 
     /** 等待悬浮窗 Service 完全停止后再恢复本 Activity GL 渲染的订阅任务。 */
     private var resumeJob: Job? = null
+
+    /**
+     * Shizuku 按需授权在途标记（**悬浮窗 / 运行时权限各自独立**，互不吞点击）。
+     *
+     * 关键教训：曾把两个检查点共用一个 ensureJob，并在在途时 `return` 吞掉点击——结果启动补全的
+     * job 一旦在途，用户点「悬浮窗」全被吞，无法进入悬浮窗模式。现改为在途时**直接重放原检查点**
+     * （原流程有 requestPermissions / 跳设置兜底，绝不让点击失效），且 ensure 走 IO 线程
+     * （Shizuku binder 是跨进程调用，不能占主线程）。
+     */
+    private var overlayEnsureJob: Job? = null
+    private var runtimeEnsureJob: Job? = null
 
     companion object {
         private const val TAG = "MainActivity"
@@ -713,25 +728,96 @@ class MainActivity : ComponentActivity() {
 
     // ── 悬浮窗 ──────────────────────────────────────
 
+    /**
+     * Shizuku 按需授权桥接：缺 + 要用 + 有 Shizuku → 补。
+     *
+     * 无论 ensure 结果如何（已授权/Shizuku 不可用/补失败）都重放 [original]——原检查点自己会
+     * 再判一次权限：补成功则放行，补失败则照旧走 requestPermissions / 跳设置。这就是回退机制。
+     *
+     * 两条铁律（踩过坑）：
+     * - ensure 必须在 IO 线程跑：[ShizukuAutoGrant.ensure] 同步做 Shizuku binder 调用，占主线程会卡死 UI；
+     * - 在途时**不吞点击**：直接同步重放原检查点（原流程有弹窗兜底），绝不因补权限在途而让点击失效。
+     *   [jobRef] 是各检查点自己的 job 字段（悬浮窗/运行时各自独立，互不干扰）。
+     */
+    private fun ensureThen(
+        permission: ManagedPermission,
+        jobRef: kotlin.reflect.KMutableProperty0<Job?>,
+        original: () -> Unit,
+    ) {
+        if (jobRef.get()?.isActive == true) {
+            original()   // 不吞点击：原检查点自行判权限、弹窗兜底
+            return
+        }
+        jobRef.set(lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    ShizukuAutoGrant.ensure(this@MainActivity, permission)
+                }
+            } catch (e: CancellationException) {
+                throw e   // Activity 销毁取消，不重放
+            } catch (e: Exception) {
+                Log.w(TAG, "ensureThen $permission 异常", e)
+            } finally {
+                jobRef.set(null)   // 无论如何释放，绝不留下 permanent-active job 吞后续点击
+            }
+            withContext(Dispatchers.Main) {
+                if (isActive) original()
+            }
+        })
+    }
+
     private fun toggleOverlay() {
         if (Live2dRenderState.overlayActive.value) {
             Live2dRenderState.setOverlayActive(false)
             FloatingLive2dService.stop(this)
         } else {
-            // minSdk 26 > API 23，SDK_INT >= M 恒 true，直接判断悬浮窗权限
-            if (!Settings.canDrawOverlays(this)) {
-                startActivityForResult(
-                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
-                    OVERLAY_PERMISSION_REQUEST
-                )
-                return
-            }
-            requestNotificationPermissionThenStartOverlay()
+            ensureThen(ManagedPermission.SYSTEM_ALERT_WINDOW, ::overlayEnsureJob) { proceedOverlayToggle() }
         }
     }
 
-    /** API 33+ 需要运行时通知权限，前台服务的常驻通知才可见；请求后无论结果都继续启动。 */
+    /** 悬浮窗权限检查点：缺则跳系统设置；已授权则继续录音/通知权限。 */
+    private fun proceedOverlayToggle() {
+        // minSdk 26 > API 23，SDK_INT >= M 恒 true，直接判断悬浮窗权限
+        if (!Settings.canDrawOverlays(this)) {
+            startActivityForResult(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+                OVERLAY_PERMISSION_REQUEST
+            )
+            return
+        }
+        requestNotificationPermissionThenStartOverlay()
+    }
+
+    /**
+     * 运行时权限入口：先经 Shizuku 按需补录音 + 通知，再重放原检查点。
+     * 两个权限串行 ensure（一次只补一个权限，避免批量 shell 叠加耗时），结果无关一律重放。
+     */
     private fun requestNotificationPermissionThenStartOverlay() {
+        if (runtimeEnsureJob?.isActive == true) {
+            proceedRuntimePermissions()   // 不吞点击
+            return
+        }
+        runtimeEnsureJob = lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    ShizukuAutoGrant.ensure(this@MainActivity, ManagedPermission.RECORD_AUDIO)
+                    ShizukuAutoGrant.ensure(this@MainActivity, ManagedPermission.POST_NOTIFICATIONS)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "运行时权限 ensure 异常", e)
+            } finally {
+                runtimeEnsureJob = null
+            }
+            withContext(Dispatchers.Main) {
+                if (isActive) proceedRuntimePermissions()
+            }
+        }
+    }
+
+    /** 原运行时权限检查点：缺则弹系统权限框，已授权则启动悬浮窗服务。 */
+    private fun proceedRuntimePermissions() {
         // fa-asr：录音权限必须先于悬浮窗服务授予——service 无法弹权限对话框，
         // 只能由 Activity 在启动悬浮窗前申请。与通知权限分开请求（不同请求码）。
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {

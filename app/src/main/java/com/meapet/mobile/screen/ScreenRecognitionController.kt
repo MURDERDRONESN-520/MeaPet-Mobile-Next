@@ -24,6 +24,9 @@ sealed interface ScreenRead {
         val text: String,
         /** 逐框 OCR 文字+坐标（供逐框翻译+贴图；非 OCR 路径为空）。 */
         val items: List<com.meapet.mobile.screen.ocr.OcrItem> = emptyList(),
+        /** OCR 框坐标所基于的取帧尺寸（贴图换算用）。 */
+        val srcW: Int = 0,
+        val srcH: Int = 0,
     ) : ScreenRead
 
     /** 识屏总开关关着——一律不读。 */
@@ -172,9 +175,13 @@ class ScreenRecognitionController(
         // 而底下照跑，那不叫可选包，叫把开关藏进了别的页（人 2026-11-15 裁）。
         val packLoaded = settingsManager.isDlcLocalScreenEnabled()
         var ocrItems: List<com.meapet.mobile.screen.ocr.OcrItem> = emptyList()
+        var ocrSrcW = 0
+        var ocrSrcH = 0
         val ocrLines: List<String>? =
             if (localOcrEffective(packLoaded, settingsManager.isScreenOcrEnabled()))
-                readOcrLines(pre.svc, entry?.roi, pre.fgPkg).let { ocrItems = it.items; it.lines }
+                readOcrLines(pre.svc, entry?.roi, pre.fgPkg).let {
+                    ocrItems = it.items; ocrSrcW = it.srcW; ocrSrcH = it.srcH; it.lines
+                }
             else null
 
         // 伞开关（「启用识图」）先管住能不能看画面，端侧这一路再要自己那格同意
@@ -195,7 +202,7 @@ class ScreenRecognitionController(
             ScreenRead.Empty
         } else {
             Log.i(TAG, "识屏读取成功：文本${text.length} 字 / OCR ${ocrLines?.size ?: 0} 行 / 识图 ${visionDesc?.length ?: 0} 字")
-            ScreenRead.Ok(merged, ocrItems)
+            ScreenRead.Ok(merged, ocrItems, ocrSrcW, ocrSrcH)
         }
     }
 

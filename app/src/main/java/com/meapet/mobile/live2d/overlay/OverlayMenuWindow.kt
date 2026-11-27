@@ -49,6 +49,11 @@ class OverlayMenuWindow(
     private val toolboxVisible: () -> Boolean = { false },
     /** 小工具能力点击分发（id → 动作）。 */
     private val onToolboxAction: (String) -> Unit = {},
+    /**
+     * 真正关闭菜单时回调（幂等闸之后，每条关闭路径都会走）：服务侧借此取消待执行的
+     * pendingShowMenu——快速连击时残留的延迟 show 会在关闭后把菜单拉回，造成随机闪现。
+     */
+    private val onHidden: () -> Unit = {},
 ) {
     companion object {
         private const val TAG = "OverlayMenuWindow"
@@ -96,9 +101,13 @@ class OverlayMenuWindow(
     /** 全屏透明遮罩：菜单弹出期间点击任意空白处自动关闭。 */
     private val scrimView = View(ctx).apply {
         // 不画任何内容；命中触摸即收起菜单（消费该次触摸，不透传给下层）。
-        // 延迟到触摸分发结束后再移除，避免在事件分发中移除自身窗口导致崩溃。
-        setOnTouchListener { _, _ ->
-            mainHandler.post { hide() }
+        // 只在 ACTION_UP 收起：原实现对每个 ACTION（DOWN/MOVE/UP…）都 post 一次 hide，
+        // 一次点击排 10+ 个 hide（真机日志实测 22:11:50.640 同一毫秒 10 次），
+        // 与幂等闸/淡出动画交错是随机闪现的嫌疑源。延迟到分发结束后再移除，避免移除自身窗崩溃。
+        setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                mainHandler.post { hide() }
+            }
             true
         }
     }
@@ -113,8 +122,20 @@ class OverlayMenuWindow(
     /** 当前锚点（人物悬浮窗矩形）；null 表示尚未定位。 */
     private var anchor: Rect? = null
 
-    /** 是否处于"显示中"状态（入场动画为 post 延迟执行，用此标记避免被 hide 打断后仍播放）。 */
+    /** 是否处于"显示中"状态。 */
     private var showing = false
+
+    /**
+     * 是否正在淡出（hide 的 200ms 动画期间 view 仍 attached）。
+     * 幂等闸：任一关闭路径（点菜单项/遮罩/自动隐藏/destroy）重复调 hide 时直接返回，
+     * 不再 cancel+重播动画——否则每次重复调用都会让菜单"消失两次"地闪一下。
+     */
+    private var hiding = false
+
+    /** 截屏排除期间是否为摘除而移除了窗口（区别于用户主动 hide 的淡出）。 */
+    private var detachedForCapture = false
+    /** 摘除前菜单是否显示中——决定截图后是否挂回（用户主动关的不挂回，自动识屏时开着的挂回）。 */
+    private var restoreAfterCapture = false
 
     private val autoHideRunnable = Runnable { hide() }
 
@@ -197,38 +218,66 @@ class OverlayMenuWindow(
     fun show(anchorRect: Rect) {
         anchor = anchorRect
         showing = true
+        hiding = false   // 重新打开：解除上一次淡出的幂等闸
         refreshToolboxVisibility()
         // 先加全屏遮罩，再加菜单面板 → 菜单在上，遮罩兜住面板外的点击
         if (!scrimView.isAttachedToWindow) {
             try { windowManager.addView(scrimView, scrimParams) } catch (_: Exception) {}
         }
+        // 不播入场动画：曾用 0.85+透明起步 + post 延迟动画，真机出现"缩小淡出后突然变大凝实再消失"
+        // 的闪现（入场动画在关闭时序里被重播）。直接设终值，对齐 FA 的"开合无中间态"原则。
+        rootView.animate().cancel()
+        rootView.scaleX = 1f
+        rootView.scaleY = 1f
+        rootView.alpha = 1f
+        rootView.visibility = View.VISIBLE   // 复位 hide 里设的 INVISIBLE
         if (!isVisible) {
-            // 入场初值：0.85 中心缩放 + 透明（对齐关于卡片动画）
-            rootView.scaleX = 0.85f
-            rootView.scaleY = 0.85f
-            rootView.alpha = 0f
             try { windowManager.addView(rootView, params) } catch (e: Exception) {
                 Log.w(TAG, "Failed to show menu window: ${e.message}")
             }
         }
         place()
-        // 等布局完成拿到真实宽高（pivot 居中）再播入场动画
-        rootView.post {
-            if (showing && rootView.isAttachedToWindow) {
-                rootView.pivotX = rootView.width / 2f
-                rootView.pivotY = rootView.height / 2f
-                rootView.animate().cancel()
-                rootView.animate()
-                    .scaleX(1f).scaleY(1f).alpha(1f)
-                    .setDuration(200)
-                    .start()
-            }
-        }
         resetAutoHide()
     }
 
-    /** 隐藏菜单（同时移除遮罩）：退场播放中心缩放 + 淡出动画，播完再移除窗口。 */
+    /**
+     * 隐藏菜单（同时移除遮罩）：退场播放中心缩放 + 淡出动画，播完再移除窗口。
+     *
+     * ## ⚠️ 抄这个实现前必读：WindowManager 根 View 淡出后 removeView 会闪一帧
+     *
+     * 现象：菜单淡出到几乎消失 → **突然满不透明闪一帧** → 消失。真机反复开关可稳定复现。
+     *
+     * 根因（社区已知坑，非本项目特有）：
+     * 1. `ViewPropertyAnimator` 把 alpha=0 写进 View 的**同一次帧回调**里就触发 `withEndAction`，
+     *    但那一帧还没上屏（待绘制）。此时紧接 `removeView` → `ViewRootImpl.doDie()` →
+     *    `relayoutWindow`/`destroySurface`，会驱动一次**带旧 alpha 的重绘** → 满 alpha 闪一帧。
+     * 2. `removeView()`（非 immediate）在无 Activity 归属的 `TYPE_APPLICATION_OVERLAY` 上偶发
+     *    "窗体泄漏、系统补救时闪一下"（HintPopupWindow Issue #1 实测）。
+     * 3. hackbod（Android 框架作者）权威提示：**不要对 addView 到 WindowManager 的根 View 做 View 动画**——
+     *    根 View 是窗口锚点、恒等于窗口大小，会被强制重排/重绘（SO#6839683）。
+     *
+     * 以下做法**都无效**，别再试（本项目逐一试过并排除）：
+     * - 单独 `setVisibility(GONE/INVISIBLE)`：窗口根 View 的 visibility 不影响 surface 合成；
+     * - 去掉入场动画 / 加幂等闸 / 清 pendingShowMenu 竞态 / 状态机串行化：这些都只作用于
+     *   "是否被 show"，而闪现是**淡出末帧与 removeView 的绘制时序**问题，与 show 无关。
+     *
+     * 修法（下面 endAction 四步，缺一不可）：
+     * 1. 显式 `alpha=0f` + `visibility=INVISIBLE`：钉死终值，防被任何路径重置回满 alpha；
+     * 2. `postOnAnimation` 嵌套**两帧**：让 alpha=0 那一帧真正合成上屏；
+     * 3. 两帧后才 `removeViewImmediate`：跳过异步退出动画路径，消除窗体泄漏补救闪；
+     * 4. `hiding` 闸到真正移除后才释放。
+     * 另：`show()` 必须复位 `visibility=VISIBLE`、并 `animate().cancel()` 清残留动画。
+     *
+     * 终极方案（本实现未采用，供参考）：改用 `LayoutParams.windowAnimations` 让 WMS 做整窗动画，
+     * alpha 走 SurfaceControl.Transaction 而非 View 绘制，从结构上无此竞态，但只能整窗、粒度粗。
+     *
+     * 定位手法：录屏 → ffmpeg 抽帧 → Python 帧差，可见"淡出到 1 → 跳回 14 一帧 → 消失"的曲线。
+     */
     fun hide() {
+        // 幂等闸：淡出中重复调用直接返回，不 cancel+重播动画（否则菜单"消失两次"地闪）。
+        if (hiding) return
+        hiding = true
+        onHidden()   // 通知服务侧取消 pendingShowMenu（防快速连击时残留 show 拉回菜单）
         mainHandler.removeCallbacks(autoHideRunnable)
         showing = false
         // 遮罩不参与动画，立即移除（它正在拦截触摸）
@@ -243,11 +292,59 @@ class OverlayMenuWindow(
                 .scaleX(0.85f).scaleY(0.85f).alpha(0f)
                 .setDuration(200)
                 .withEndAction {
-                    if (rootView.isAttachedToWindow) {
-                        try { windowManager.removeView(rootView) } catch (_: Exception) {}
+                    // 下面四步是"消除淡出末帧闪现"的关键，抄走时请原样保留顺序与两帧嵌套：
+                    // ① 钉死终值：endAction 触发时 alpha=0 那帧还没上屏，显式再设一次防被重置回满 alpha。
+                    rootView.alpha = 0f
+                    rootView.visibility = View.INVISIBLE
+                    // ② 等两帧：让 alpha=0 的透明帧真正合成上屏（一帧不够，多刷新率/合成滞后需两帧）。
+                    rootView.postOnAnimation {
+                        rootView.postOnAnimation {
+                            // ③ 同步移除：removeViewImmediate 跳过异步退出动画，避免窗体泄漏补救闪。
+                            if (rootView.isAttachedToWindow) {
+                                try { windowManager.removeViewImmediate(rootView) } catch (_: Exception) {}
+                            }
+                            // ④ 移除后才释放幂等闸，杜绝淡出中重复 hide 重播动画。
+                            hiding = false
+                        }
                     }
                 }
                 .start()
+        } else {
+            hiding = false   // 菜单 view 没挂上（遮罩可能挂了）：闸立即释放，下次 show 不受阻
+        }
+    }
+
+    /**
+     * 截屏排除：同步摘除菜单 + 遮罩（对齐 FA `detachAllForCapture`）。
+     *
+     * 关键区别：[hide] 是 200ms 异步淡出动画，动画期间 `rootView` 仍 attached，
+     * `takeScreenshot` 会把它拍进源图 → OCR 把菜单文字当屏上正文（翻译实测出现 "xClose floating"）。
+     * 这里 `removeViewImmediate` 真拆 surface layer，截屏前必须同步完成。
+     * 记录 [restoreAfterCapture]：用户主动关的（showing=false）不挂回，自动识屏时开着的挂回。
+     */
+    fun detachForCapture() {
+        if (detachedForCapture) return
+        restoreAfterCapture = showing
+        showing = false
+        hiding = false   // 同步摘除后淡出动画无意义，释放幂等闸（否则 cancel 后 hiding 卡 true）
+        mainHandler.removeCallbacks(autoHideRunnable)
+        rootView.animate().cancel()
+        if (scrimView.isAttachedToWindow) {
+            try { windowManager.removeViewImmediate(scrimView) } catch (_: Exception) {}
+        }
+        if (rootView.isAttachedToWindow) {
+            try { windowManager.removeViewImmediate(rootView) } catch (_: Exception) {}
+        }
+        detachedForCapture = true
+    }
+
+    /** 截屏后复原：仅当摘除前菜单正显示才挂回（不打断用户已主动关闭的菜单）。 */
+    fun reattachForCapture() {
+        if (!detachedForCapture) return
+        detachedForCapture = false
+        if (restoreAfterCapture) {
+            restoreAfterCapture = false
+            anchor?.let { show(it) }
         }
     }
 
@@ -267,6 +364,9 @@ class OverlayMenuWindow(
 
     private fun place() {
         val a = anchor ?: return
+        // 淡出/截屏摘除期间不再 updateViewLayout：它会打断 alpha/scale 动画，
+        // 在部分 ROM 上让菜单"消失后又闪现"。反正马上移除，位置此时无意义。
+        if (hiding || detachedForCapture) return
         val w = rootView.width
         val h = rootView.height
         if (w <= 0 || h <= 0) return

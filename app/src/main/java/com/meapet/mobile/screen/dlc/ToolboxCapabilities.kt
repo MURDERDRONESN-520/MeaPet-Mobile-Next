@@ -14,11 +14,14 @@ object ToolboxCapabilities {
     /** OCR 识别并朗读（fa-read-aloud 步骤2；框选文字→TTS 朗读）。 */
     const val OCR_READ_ALOUD = "toolbox:ocr-read-aloud"
 
-    /** 整屏翻译（fa-screen-translate；截图取文→端侧翻译→气泡展示）。 */
+    /** 整屏翻译（fa-screen-translate；截图取文→端侧翻译→贴图回原位）。 */
     const val SCREEN_TRANSLATE = "toolbox:screen-translate"
 
+    /** 清空翻译贴图（fa-screen-translate 配套；清掉当前屏幕上的译文贴图）。 */
+    const val CLEAR_TRANSLATION = "toolbox:clear-translation"
+
     /** 已知 id 集合；新增能力在此登记，声明包里的其他 id 一律忽略。 */
-    val KNOWN: Set<String> = setOf(OCR_COPY, OCR_READ_ALOUD, SCREEN_TRANSLATE)
+    val KNOWN: Set<String> = setOf(OCR_COPY, OCR_READ_ALOUD, SCREEN_TRANSLATE, CLEAR_TRANSLATION)
 
     /** 过滤出已知 id（去重、去空白）。 */
     fun filterKnown(ids: List<String>): List<String> =
@@ -29,6 +32,7 @@ object ToolboxCapabilities {
         OCR_COPY -> com.meapet.mobile.R.string.toolbox_ocr_copy
         OCR_READ_ALOUD -> com.meapet.mobile.R.string.toolbox_ocr_read_aloud
         SCREEN_TRANSLATE -> com.meapet.mobile.R.string.toolbox_screen_translate
+        CLEAR_TRANSLATION -> com.meapet.mobile.R.string.toolbox_clear_translation
         else -> null
     }
 }
