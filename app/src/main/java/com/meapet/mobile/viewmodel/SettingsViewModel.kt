@@ -101,6 +101,8 @@ data class SettingsUiState(
     val ttsDiaryAutoRead: Boolean = SettingsKeys.Defaults.TTS_DIARY_AUTO_READ,
     /** 朗读时跳过中英文小括号内容（默认关）。 */
     val ttsSkipParentheses: Boolean = SettingsKeys.Defaults.TTS_SKIP_PARENTHESES,
+    /** 语音识别结果仅填写不自动发送（默认开）。 */
+    val asrOnlyFill: Boolean = SettingsKeys.Defaults.ASR_ONLY_FILL,
     /** 模型下载状态（来自 TtsModelManager.state）。 */
     val ttsModelState: TtsModelState = TtsModelState.NotDownloaded,
     /** 模型下载地址是否已配置（BuildConfig 注入）；未配置时下载入口提示。 */
@@ -392,6 +394,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             ttsLengthScale = settingsManager.getTtsLengthScale(),
             ttsDiaryAutoRead = settingsManager.isTtsDiaryAutoRead(),
             ttsSkipParentheses = settingsManager.isTtsSkipParentheses(),
+            asrOnlyFill = settingsManager.isAsrOnlyFill(),
             ttsModelState = ttsModelManager.state.value,
             ttsModelUrlConfigured = container.config.ttsModelBaseUrl.isNotBlank(),
             chatBubbleAlpha = settingsManager.getChatBubbleAlpha(),
@@ -499,6 +502,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.ttsLengthScaleFlow) { s, v -> s.copy(ttsLengthScale = v) }
         subscribe(settingsManager.ttsDiaryAutoReadFlow) { s, v -> s.copy(ttsDiaryAutoRead = v) }
         subscribe(settingsManager.ttsSkipParenthesesFlow) { s, v -> s.copy(ttsSkipParentheses = v) }
+        subscribe(settingsManager.asrOnlyFillFlow) { s, v -> s.copy(asrOnlyFill = v) }
         subscribe(ttsModelManager.state) { s, st -> s.copy(ttsModelState = st) }
 
         // 界面外观
@@ -873,6 +877,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 切换朗读时跳过中英文小括号内容。 */
     fun updateTtsSkipParentheses(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setTtsSkipParentheses(enabled) }
+    }
+
+    /** 语音识别结果仅填写不自动发送。 */
+    fun updateAsrOnlyFill(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setAsrOnlyFill(enabled) }
     }
 
     /** 设置页试听：直接把给定文本交给 TTS（跳过来源开关，仅要求模型就绪）。 */

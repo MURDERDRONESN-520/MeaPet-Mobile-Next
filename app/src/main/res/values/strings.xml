@@ -1146,4 +1146,6 @@
     <string name="asr_state_error">语音识别失败</string>
     <string name="settings_dlc_asr_enable">装载端侧语音识别包</string>
     <string name="asr_need_import">请先导入端侧语音识别包</string>
+    <string name="settings_asr_only_fill">语音仅填写</string>
+    <string name="settings_asr_only_fill_desc">识别结果只填进输入框，不自动发送</string>
 </resources>

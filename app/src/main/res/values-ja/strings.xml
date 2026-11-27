@@ -1144,4 +1144,6 @@
     <string name="asr_state_error">音声認識に失敗しました</string>
     <string name="settings_dlc_asr_enable">オンデバイス音声認識パックをロード</string>
     <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
+    <string name="settings_asr_only_fill">入力のみ（自動送信なし）</string>
+    <string name="settings_asr_only_fill_desc">認識結果を入力欄に入れるだけで自動送信しません</string>
 </resources>

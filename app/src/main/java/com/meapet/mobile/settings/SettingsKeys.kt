@@ -391,6 +391,9 @@ object SettingsKeys {
     /** DLC「端侧语音识别」包装载开关：开了，悬浮窗输入条才显示「按住说话」。 */
     const val DLC_ASR_ENABLED = "dlc_asr_enabled"
 
+    /** 语音识别结果「仅填写」：开了只填进输入框不自动发送（默认开，与 talk-to-mea 口径一致）。 */
+    const val ASR_ONLY_FILL = "asr_only_fill"
+
     /** 合理的默认值。 */
     object Defaults {
         const val API_URL = "https://api.deepseek.com/v1"
@@ -442,6 +445,7 @@ object SettingsKeys {
         const val DLC_TOOLBOX_IMPORTED = false
         const val DLC_TOOLBOX_ENABLED = true
         const val DLC_ASR_ENABLED = true
+        const val ASR_ONLY_FILL = true
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_STAGE = 0

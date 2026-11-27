@@ -135,7 +135,28 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         else com.meapet.mobile.asr.AsrController(
             scope = serviceScope,
             modelDirPath = container.asrModelManager.modelDirPath(),
-            onSegment = { text -> sendFromOverlay(text) },
+            onSegment = { text ->
+                val container = (applicationContext as? MeaPetApplication)?.container
+                if (container?.settingsManager?.isAsrOnlyFill() != false) {
+                    // 仅填写（默认）：结果进输入框不自动发送，与 talk-to-mea 口径一致
+                    inputWindow?.let { win ->
+                        if (!win.isVisible) win.show(anchorRect())
+                        if (win.setIfEmpty(text) != true) {
+                            // 已有草稿则写剪贴板，保住两头
+                            val clip = android.content.ClipData.newPlainText("MeaPet asr", text)
+                            (getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as? android.content.ClipboardManager)?.setPrimaryClip(clip)
+                            android.widget.Toast.makeText(
+                                this@FloatingLive2dService,
+                                R.string.talk_to_mea_draft_kept,
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                } else {
+                    sendFromOverlay(text)  // 关闭仅填写 = 识别后自动发送
+                }
+            },
             onStopSpeech = {
                 container.ttsManager.stop()   // AEC 降级：停念再录（停 TTS 不打断 LLM）
                 true

@@ -103,6 +103,15 @@ internal fun TtsSection(
                 onCheckedChange = { viewModel.updateTtsSkipParentheses(it) },
                 enabled = true
             )
+            // 语音识别仅填写（默认开）：结果只进输入框不自动发送，与 talk-to-mea 口径一致
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_asr_only_fill),
+                description = stringResource(R.string.settings_asr_only_fill_desc),
+                checked = state.asrOnlyFill,
+                darkTheme = darkTheme,
+                onCheckedChange = { viewModel.updateAsrOnlyFill(it) },
+                enabled = true
+            )
         }
     }
 
