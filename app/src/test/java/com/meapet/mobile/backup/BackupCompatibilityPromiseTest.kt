@@ -1,0 +1,105 @@
+package com.meapet.mobile.backup
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 数据兼容承诺：1.8.2 必须能导入对外承诺的全部历史版本包。
+ *
+ * 承诺两层制（data-forward-conversion-module）：
+ * - 覆盖安装：只做最近一次改动的转换（单向向前链）；
+ * - 导入：兼容以往所有导出包——本测试钉死这一层。
+ *
+ * 对外承诺的四源 + 本版：
+ * - llz 1.9.0（appVersion=1.9.0-*，compaction 类，chat/memory schema=1）
+ * - 我方 1.8.0 / 1.8.1-beta.1 / 1.8.1（无 appVersion，chat/memory schema 1 或 2）
+ * - 我方 1.8.2（当前，schema=2，NATIVE 直通）
+ *
+ * 1.8.1→1.8.2 schema 无变化——本版包是 NATIVE、天然能读四源（映射表 + 单向链现成）。
+ */
+class BackupCompatibilityPromiseTest {
+
+    /** 每条是"源版本 → 它的源签名 + 条目 schema"。 */
+    private data class PromisedSource(
+        val label: String,
+        val manifest: BackupManifest,
+        val expected: BackupContentMapper.Source,
+    )
+
+    private fun manifestOf(appVersion: String, vararg entries: ManifestEntry) =
+        BackupManifest(format = 1, createdAt = "2026-11-28T00:00:00Z", appVersion = appVersion, entries = entries.toList())
+
+    private val promised = listOf(
+        PromisedSource(
+            "llz 1.9.0",
+            manifestOf(
+                "1.9.0-468caef8c",
+                ManifestEntry("settings", 1, 100, "files/settings"),
+                ManifestEntry("chat", 1, 100, "files/chat"),
+                ManifestEntry("memory", 1, 100, "files/memory"),
+                ManifestEntry("compaction", 1, 100, "files/compaction"),
+            ),
+            BackupContentMapper.Source.LLZ_1_9_0,
+        ),
+        PromisedSource(
+            "1.8.0",
+            manifestOf(
+                "",
+                ManifestEntry("settings", 1, 100, "files/settings"),
+                ManifestEntry("chat", 1, 100, "files/chat"),
+                ManifestEntry("memory", 1, 100, "files/memory"),
+            ),
+            BackupContentMapper.Source.LEGACY_NATIVE,
+        ),
+        PromisedSource(
+            "1.8.1-beta.1",
+            manifestOf("", ManifestEntry("chat", 2, 100, "files/chat"), ManifestEntry("memory", 2, 100, "files/memory")),
+            BackupContentMapper.Source.NATIVE,
+        ),
+        PromisedSource(
+            "1.8.1",
+            manifestOf("", ManifestEntry("chat", 2, 100, "files/chat"), ManifestEntry("memory", 2, 100, "files/memory")),
+            BackupContentMapper.Source.NATIVE,
+        ),
+        PromisedSource(
+            "1.8.2 (current)",
+            manifestOf("", ManifestEntry("chat", 2, 100, "files/chat"), ManifestEntry("memory", 2, 100, "files/memory")),
+            BackupContentMapper.Source.NATIVE,
+        ),
+    )
+
+    @Test
+    fun `承诺的每个源都被正确识别`() {
+        promised.forEach { src ->
+            assertEquals("${src.label} 源签名", src.expected, BackupContentMapper.detect(src.manifest))
+        }
+    }
+
+    @Test
+    fun `承诺的每个源的条目都被当前格式接受`() {
+        promised.forEach { src ->
+            src.manifest.entries.forEach { entry ->
+                // compaction 是 llz 外部类别，走显式忽略路径，不进 entrySupported
+                if (entry.name == "compaction") {
+                    assertTrue("compaction 应是可忽略外部路径", BackupCategory.isIgnorableExternalPath("files/compaction"))
+                } else {
+                    assertTrue("${src.label} 的 ${entry.name} schema=${entry.schema} 应可导入",
+                        BackupFormat.entrySupported(entry))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `过新的schema仍被拒`() {
+        // 承诺只覆盖"旧"，不承诺读未来版本：schema=3 高于当前 2 必须拒
+        val tooNew = ManifestEntry("chat", 3, 100, "files/chat")
+        assertTrue(!BackupFormat.entrySupported(tooNew))
+    }
+
+    @Test
+    fun `承诺清单正好五源`() {
+        assertEquals(5, promised.size)
+    }
+}

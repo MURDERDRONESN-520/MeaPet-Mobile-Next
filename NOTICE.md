@@ -12,7 +12,7 @@ This repository is the **community-maintained fork** of MeaPet
 (梅尔桌宠) and is the current release line.
 
 - Code written before the fork: **Copyright (c) 2026 llz121517** (original
-  MeaPet author; the upstream project is no longer maintained).
+  MeaPet author).
 - Code written or changed on this release line: **Copyright (c) 2026 FlexiAtom**
   (community edition maintainer).
 
