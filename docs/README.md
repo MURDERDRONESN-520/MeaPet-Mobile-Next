@@ -42,6 +42,12 @@
 > TTS 生成管线的代码与完整说明在 [`tools/tts/`](../tools/tts/README.md)（`README.md` + `build_model.md`），
 > `model.onnx` 不在管线内（需外部 checkpoint），见 [`tools/tts/build_model.md`](../tools/tts/build_model.md)。
 
+### 2.3 DLC / 模型包
+
+| 文件 | 内容 | 权威性 |
+|---|---|---|
+| [`dlc/package-classification.md`](dlc/package-classification.md) | DLC 包（可选能力、有 dlc.json、DLC 页须有装载开关、可带 capabilities）vs 模型包（基础功能拆分、无 dlc.json、无 capabilities、导入即用）的分类判据；两种典型错误与 fa-asr 实例 | **分类权威**（新增外部资源包先判类） |
+
 ## 3. 历史归档（只读，不再维护）
 
 | 文件 | 内容 |

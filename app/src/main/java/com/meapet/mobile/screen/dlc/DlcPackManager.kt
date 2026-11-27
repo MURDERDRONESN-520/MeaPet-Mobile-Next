@@ -16,6 +16,11 @@ import java.util.zip.ZipInputStream
 /**
  * 「本地识屏」DLC 包（`DLC-LocalScreen.zip`）的**包级导入**。
  *
+ * **分类判据（新增外部资源包先读）**：`docs/dlc/package-classification.md` 是本仓
+ * DLC 包 vs 模型包的分类权威——DLC（可选能力、有 dlc.json、须有 DLC 页装载开关、
+ * 可带 capabilities）vs 模型包（基础功能拆分、无声明、无 capabilities、导入即用）。
+ * 本类只服务 DLC 包；模型包不走这里。
+ *
  * 包形状（人 2026-11-15 裁：平铺模型文件 + 包内 manifest）：zip 里**平铺**放着两路模型文件，
  * 外加一份 `dlc.json` 声明文件。声明必须存在——后续真正意义上的 DLC 的相关代码不在本体里，
  * 包里没有声明文件就无从知道"这是什么包、该交给谁"。
