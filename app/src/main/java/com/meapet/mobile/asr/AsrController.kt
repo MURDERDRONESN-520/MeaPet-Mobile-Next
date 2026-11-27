@@ -69,17 +69,23 @@ class AsrController(
                 onState(State.Listening)
                 Log.i(TAG, "ASR 开始采音")
 
+                var blockCount = 0
+                var liveSegCount = 0
                 cap.pcmBlocks.cancellable().collect { pcm ->
+                    blockCount++
                     vad.acceptWaveform(pcm)
                     while (true) {
                         val seg = vad.pop() ?: break
+                        liveSegCount++
                         onState(State.Recognizing)
                         // Sherpa SpeechSegment 自带 samples（VAD 已切好段，含跨块累积），直接识别
                         val text = engine.recognize(seg.samples)
+                        Log.i(TAG, "实时段#$liveSegCount samples=${seg.samples.size} 文本='$text'")
                         if (text.isNotBlank()) onSegment(text)
                         onState(State.Listening)
                     }
                 }
+                Log.i(TAG, "采音流结束：共 $blockCount 块，实时段 $liveSegCount")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 Log.d(TAG, "ASR 取消")
                 throw e
@@ -90,11 +96,15 @@ class AsrController(
                 // 收尾=停→flush→抽干（flush 必做）
                 capture?.stop()
                 vad?.flush()
+                var tailSegCount = 0
                 while (true) {
                     val seg = vad?.pop() ?: break
+                    tailSegCount++
                     val text = engine?.recognize(seg.samples) ?: ""
+                    Log.i(TAG, "收尾段#$tailSegCount samples=${seg.samples.size} 文本='$text'")
                     if (text.isNotBlank()) onSegment(text)
                 }
+                Log.i(TAG, "收尾完成：flush 后抽干 $tailSegCount 段")
                 engine?.close()
                 vad?.close()
                 capture = null
@@ -105,9 +115,26 @@ class AsrController(
         }
     }
 
+    /**
+     * 松开录音键：停采音 → channel 关闭让 collect 自然结束 → finally 里 flush+抽干+识别。
+     *
+     * 坑（2026-11-27 真机"录完没反应"）：早期实现直接 job?.cancel()，
+     * CancellationException 走 catch→throw，finally 里的 onSegment→sendFromOverlay
+     * 的 serviceScope.launch 在取消态下不可靠 → 识别文本丢了。改为不 cancel，
+     * 靠 AudioCapture.stop() 的 channel.close() 让 collect 正常收尾；另加超时兜底防真卡死。
+     */
     fun stop() {
-        capture?.stop()
-        job?.cancel()
-        job = null
+        if (!_active.get()) return
+        Log.d(TAG, "收到 stop，停采音等收尾")
+        capture?.stop()   // 关闭 channel → collect 自然结束 → finally 执行 flush+抽干
+        // 超时兜底：若 8s 还没收摊（native 卡死等），强制取消
+        scope.launch {
+            kotlinx.coroutines.delay(8_000L)
+            if (_active.get()) {
+                Log.w(TAG, "收尾超时，强制取消")
+                job?.cancel()
+                job = null
+            }
+        }
     }
 }
