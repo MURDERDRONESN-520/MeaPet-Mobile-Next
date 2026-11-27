@@ -704,6 +704,7 @@
 
     <!-- OverlayInputWindow.kt / OverlayAlphaWindow.kt（关闭行复用 common_close；输入占位复用 chat_input_placeholder） -->
     <string name="overlay_cd_send">送信</string>
+    <string name="overlay_cd_voice_input">押して話す</string>
     <string name="overlay_cd_drag">ドラッグ</string>
     <string name="overlay_alpha_value_fmt">不透明度 %1$d%%</string>
 
@@ -1139,4 +1140,6 @@
     <string name="toolbox_ocr_read_aloud_failed">読み上げを開始できませんでした。音声パックを確認するか、もう一度お試しください</string>
     <string name="toolbox_ocr_read_aloud_synthesizing">合成中です。しばらくお待ちください…</string>
     <string name="overlay_region_hint">ドラッグで文字を選択 · 離すとコピー · タップでキャンセル</string>
+    <string name="asr_state_listening">聞き取り中…話し終わったら離してください</string>
+    <string name="asr_state_error">音声認識に失敗しました</string>
 </resources>

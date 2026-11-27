@@ -704,6 +704,7 @@
 
     <!-- OverlayInputWindow.kt / OverlayAlphaWindow.kt（关闭行复用 common_close；输入占位复用 chat_input_placeholder） -->
     <string name="overlay_cd_send">Send</string>
+    <string name="overlay_cd_voice_input">Hold to speak</string>
     <string name="overlay_cd_drag">Drag</string>
     <string name="overlay_alpha_value_fmt">Opacity %1$d%%</string>
 
@@ -1139,4 +1140,6 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="toolbox_ocr_read_aloud_failed">Could not start reading aloud — check the voice pack or retry</string>
     <string name="toolbox_ocr_read_aloud_synthesizing">Synthesizing, please wait…</string>
     <string name="overlay_region_hint">Drag to select text · release to copy · tap to cancel</string>
+    <string name="asr_state_listening">Listening… release when done</string>
+    <string name="asr_state_error">Speech recognition failed</string>
 </resources>

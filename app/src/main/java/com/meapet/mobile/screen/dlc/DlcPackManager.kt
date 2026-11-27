@@ -115,6 +115,7 @@ class DlcPackManager(private val context: Context) {
         vlmImport: suspend (Uri) -> Result<String>,
         embeddingImport: suspend (Uri) -> Result<String>,
         toolboxImport: (List<String>) -> Result<Unit> = { Result.success(Unit) },
+        asrImport: suspend (Uri) -> Result<String> = { Result.failure(IllegalStateException("ASR 导入回调未接")) },
     ): Result<String> = withContext(Dispatchers.IO) {
         _busy.value = true
         try {
@@ -146,6 +147,11 @@ class DlcPackManager(private val context: Context) {
                         // 声明包：无模型文件，只把声明的能力 id 注册进能力表
                         val reg = toolboxImport(manifest.capabilities)
                         if (reg.isFailure) throw reg.exceptionOrNull() ?: error("小工具能力注册失败")
+                        manifest.title
+                    }
+                    ID_ASR -> {
+                        val asr = asrImport(uri)
+                        if (asr.isFailure) throw asr.exceptionOrNull() ?: error("ASR 资源导入失败")
                         manifest.title
                     }
                     else -> error("未知 DLC 包：${manifest.id}")

@@ -107,6 +107,8 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "MainActivity"
         private const val OVERLAY_PERMISSION_REQUEST = 1001
         private const val NOTIFICATION_PERMISSION_REQUEST = 1002
+        /** fa-asr 录音权限请求码（悬浮窗「按住说话」前置）。 */
+        private const val RECORD_AUDIO_PERMISSION_REQUEST = 1003
 
         /** 等悬浮窗 Service 停止的上限：超时则照常恢复 GL，不允许无上限等待。 */
         private const val GL_RESUME_WAIT_TIMEOUT_MS = 2_000L
@@ -700,7 +702,10 @@ class MainActivity : ComponentActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+        if (requestCode == RECORD_AUDIO_PERMISSION_REQUEST) {
+            // 录音权限被拒不阻塞悬浮窗本身：只是「按住说话」不可用（模型/权限未就绪不显示按钮）
+            requestNotificationPermissionThenStartOverlay()
+        } else if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
             // 通知权限被拒不阻塞悬浮窗：前台服务仍可运行，只是不显示常驻通知
             startOverlayAndGoBack()
         }
@@ -727,6 +732,12 @@ class MainActivity : ComponentActivity() {
 
     /** API 33+ 需要运行时通知权限，前台服务的常驻通知才可见；请求后无论结果都继续启动。 */
     private fun requestNotificationPermissionThenStartOverlay() {
+        // fa-asr：录音权限必须先于悬浮窗服务授予——service 无法弹权限对话框，
+        // 只能由 Activity 在启动悬浮窗前申请。与通知权限分开请求（不同请求码）。
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), RECORD_AUDIO_PERMISSION_REQUEST)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {

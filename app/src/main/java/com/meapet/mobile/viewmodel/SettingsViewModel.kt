@@ -321,6 +321,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private val smolVlmModelManager: SmolVlmModelManager = container.smolVlmModelManager
     private val embeddingModelManager: com.meapet.mobile.knowledge.embedding.EmbeddingModelManager =
         container.embeddingModelManager
+    private val asrModelManager: com.meapet.mobile.asr.AsrModelManager = container.asrModelManager
     private val dlcPackManager: DlcPackManager = container.dlcPackManager
     private val updateChecker: UpdateChecker = container.updateChecker
     private val petFormStore = com.meapet.mobile.live2d.PetFormStore(application)
@@ -1742,6 +1743,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 embeddingImport = { u ->
                     container.releaseEmbeddingEngine()
                     embeddingModelManager.importFromZip(u)
+                },
+                asrImport = { u ->
+                    asrModelManager.importFromZip(u)
                 },
                 toolboxImport = { ids ->
                     // 小工具声明包：真值落 DataStore（导入态），内存表随之回填；

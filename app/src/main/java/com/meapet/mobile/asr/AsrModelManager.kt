@@ -1,0 +1,136 @@
+package com.meapet.mobile.asr
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.zip.ZipInputStream
+
+/** fa-asr 端侧识别模型导入状态。 */
+sealed interface AsrModelState {
+    data object NotImported : AsrModelState
+    data object Importing : AsrModelState
+    data object Ready : AsrModelState
+    data class Error(val message: String) : AsrModelState
+}
+
+/**
+ * fa-asr 模型包（`DLC-ASR.zip`）的本地 zip 导入管理（口径同 SmolVlmModelManager）。
+ *
+ * 三件套 → `filesDir/asr_model/`：
+ * `model.int8.onnx`（Paraformer 74MB）、`tokens.txt`（75KB）、
+ * `silero_vad.onnx`（643KB）。VAD 与 ASR 同包——都属"端侧语音识别"，不拆两包。
+ */
+class AsrModelManager(private val context: Context) {
+
+    companion object {
+        private const val TAG = "AsrModelMgr"
+        const val MODEL_DIR = "asr_model"
+        const val ASR_MODEL = "model.int8.onnx"
+        const val TOKENS = "tokens.txt"
+        const val VAD_MODEL = "silero_vad.onnx"
+        val REQUIRED_FILES = listOf(ASR_MODEL, TOKENS, VAD_MODEL)
+    }
+
+    private val modelDir: File by lazy { File(context.filesDir, MODEL_DIR) }
+
+    private val _state = MutableStateFlow<AsrModelState>(AsrModelState.NotImported)
+    val state: StateFlow<AsrModelState> = _state.asStateFlow()
+
+    init { refreshState() }
+
+    fun isModelReady(): Boolean =
+        REQUIRED_FILES.all { File(modelDir, it).let { f -> f.exists() && f.length() > 0 } }
+
+    /** 模型目录路径（交 AsrEngine / VadSegmenter）。 */
+    fun modelDirPath(): String = modelDir.path
+
+    fun refreshState() {
+        _state.value = if (isModelReady()) AsrModelState.Ready else AsrModelState.NotImported
+    }
+
+    /** 同 SmolVlm：两趟解压、只取认得的文件名、缺件报错。 */
+    suspend fun importFromZip(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
+        _state.value = AsrModelState.Importing
+        try {
+            val resolver = context.contentResolver
+            val entries = resolver.openInputStream(uri)?.use { input ->
+                val names = ArrayList<String>()
+                ZipInputStream(input).use { zis ->
+                    while (true) {
+                        val e = zis.nextEntry ?: break
+                        if (!e.isDirectory) names.add(e.name)
+                        zis.closeEntry()
+                    }
+                }
+                names
+            } ?: return@withContext Result.failure(IllegalStateException("无法读取所选文件"))
+            if (entries.isEmpty()) {
+                return@withContext Result.failure(IllegalStateException("zip 为空或无法解析"))
+            }
+            val baseDir = if (entries.size == 1 && entries[0].contains("/")) "" else {
+                val first = entries.first().substringBefore('/')
+                if (entries.all { it.startsWith("$first/") }) first else ""
+            }
+
+            modelDir.mkdirs()
+            modelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
+
+            val seen = mutableSetOf<String>()
+            val buf = ByteArray(128 * 1024)
+            val maxEntrySize = 512L * 1024 * 1024
+            resolver.openInputStream(uri)?.use { input ->
+                val zis = ZipInputStream(input)
+                while (true) {
+                    val e = zis.nextEntry ?: break
+                    if (e.isDirectory) { zis.closeEntry(); continue }
+                    val rel = e.name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
+                    if (!rel.contains('/') && rel in REQUIRED_FILES) {
+                        writeEntry(zis, File(modelDir, rel), maxEntrySize, buf)
+                        seen.add(rel)
+                    }
+                    zis.closeEntry()
+                }
+            }
+            val missing = REQUIRED_FILES.filterNot { it in seen }
+            refreshState()
+            if (missing.isEmpty() && isModelReady()) {
+                Log.i(TAG, "ASR 模型导入完成：${seen.size} 件")
+                Result.success("导入成功")
+            } else {
+                val msg = "ASR 模型包缺文件：${missing.joinToString("、")}"
+                _state.value = AsrModelState.Error(msg)
+                Result.failure(IllegalStateException(msg))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "ASR 模型导入失败", e)
+            _state.value = AsrModelState.Error(e.message ?: "ASR 模型导入失败")
+            Result.failure(e)
+        }
+    }
+
+    private fun writeEntry(
+        zis: ZipInputStream,
+        target: File,
+        maxSize: Long,
+        buf: ByteArray,
+    ) {
+        var written = 0L
+        val part = File(target.path + ".part")
+        part.outputStream().use { out ->
+            while (true) {
+                val n = zis.read(buf)
+                if (n < 0) break
+                written += n
+                if (written > maxSize) throw IllegalStateException("条目过大: ${target.name}")
+                out.write(buf, 0, n)
+            }
+        }
+        if (!part.renameTo(target)) throw IllegalStateException("落盘失败: ${target.name}")
+    }
+}

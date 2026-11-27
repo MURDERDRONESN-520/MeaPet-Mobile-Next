@@ -62,6 +62,9 @@ class OverlayInputWindow(
     private val onClose: () -> Unit,
     /** 占位文案里的桌宠名；空 = 回落资源默认「梅尔」。构造期解析（窗口存活不切语言，同文案口径）。 */
     petName: String = "",
+    /** fa-asr：按住说话开始/结束回调；为 null 时不显示麦克风按钮（模型未就绪）。 */
+    private val onVoiceStart: (() -> Unit)? = null,
+    private val onVoiceStop: (() -> Unit)? = null,
 ) {
     companion object {
         private const val TAG = "OverlayInputWindow"
@@ -109,6 +112,7 @@ class OverlayInputWindow(
 
     private val editText: FloatingInputEditText
     private val sendButton: ImageButton
+    private val micButton: ImageButton?
     private val loadingView: ProgressBar
     private val rootView: View
 
@@ -185,6 +189,24 @@ class OverlayInputWindow(
             contentDescription = ctx.getString(R.string.overlay_cd_send)
             setOnClickListener { sendIfPossible() }
         }
+
+        // fa-asr：按住说话按钮（仅当模型就绪、回调可用时显示）
+        micButton = if (onVoiceStart != null && onVoiceStop != null) {
+            ImageButton(ctx).apply {
+                setImageResource(R.drawable.ic_mic)
+                contentDescription = ctx.getString(R.string.overlay_cd_voice_input)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                val pad = dp((SEND_BUTTON_DP - SEND_ICON_DP) / 2)
+                setPadding(pad, pad, pad, pad)
+                setOnTouchListener { _, event ->
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> { onVoiceStart(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); true }
+                        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { onVoiceStop(); true }
+                        else -> true
+                    }
+                }
+            }
+        } else null
 
         // 发送区：发送按钮 / 加载指示互换；发送图标约束为 20dp 居中（与主页一致）
         val sendContainer = FrameLayout(ctx).apply {
@@ -281,6 +303,7 @@ class OverlayInputWindow(
             setPadding(dp(6), dp(6), dp(6), dp(6))
             addView(grip, LinearLayout.LayoutParams(dp(32), dp(40)))
             addView(editText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            micButton?.let { addView(it, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP))) }
             addView(sendContainer, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP)))
             addView(closeButton, LinearLayout.LayoutParams(dp(32), dp(36)))
         }

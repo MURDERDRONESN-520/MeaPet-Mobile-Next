@@ -128,6 +128,30 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** 悬浮窗子窗口相关协程作用域（Main），onDestroy 时取消。 */
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** fa-asr 端侧语音输入编排（串采音→VAD→识别），仅模型就绪时创建。 */
+    private val asrController: com.meapet.mobile.asr.AsrController? by lazy {
+        val container = (applicationContext as? MeaPetApplication)?.container
+        if (container == null || !container.asrModelManager.isModelReady()) null
+        else com.meapet.mobile.asr.AsrController(
+            scope = serviceScope,
+            modelDirPath = container.asrModelManager.modelDirPath(),
+            onSegment = { text -> sendFromOverlay(text) },
+            onStopSpeech = {
+                container.ttsManager.stop()   // AEC 降级：停念再录（停 TTS 不打断 LLM）
+                true
+            },
+            onState = { state ->
+                when (state) {
+                    com.meapet.mobile.asr.AsrController.State.Listening ->
+                        bubbleWindow?.addBubble(getString(R.string.asr_state_listening))
+                    is com.meapet.mobile.asr.AsrController.State.Error ->
+                        bubbleWindow?.addBubble(getString(R.string.asr_state_error))
+                    else -> Unit
+                }
+            },
+        )
+    }
+
     // ----- 悬浮窗子窗口：菜单 / 输入框 / 气泡回复 -----
     private var menuWindow: OverlayMenuWindow? = null
     private var inputWindow: OverlayInputWindow? = null
@@ -771,7 +795,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             this,
             onSend = ::sendFromOverlay,
             onClose = { inputWindow?.hide() },
-            petName = (applicationContext as? MeaPetApplication)?.container?.settingsManager?.getPetName().orEmpty()
+            petName = (applicationContext as? MeaPetApplication)?.container?.settingsManager?.getPetName().orEmpty(),
+            // fa-asr：模型就绪时显示「按住说话」按钮；未导入模型则不显示
+            onVoiceStart = asrController?.let { { it.start() } },
+            onVoiceStop = asrController?.let { { it.stop() } },
         )
     }
 

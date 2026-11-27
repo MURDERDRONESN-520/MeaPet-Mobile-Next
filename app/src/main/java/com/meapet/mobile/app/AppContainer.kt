@@ -645,7 +645,12 @@ class AppContainer(
         SmolVlmModelManager(context)
     }
 
-    /** DLC 包级导入（读 `dlc.json` 声明、验包、分发落盘给三个模型管理器）。 */
+    /** fa-asr 端侧识别模型（Paraformer + Silero VAD）的本地导入与状态（DLC 包、不打进 APK、不下载）。 */
+    val asrModelManager: com.meapet.mobile.asr.AsrModelManager by lazy {
+        com.meapet.mobile.asr.AsrModelManager(context)
+    }
+
+    /** DLC 包级导入（读 `dlc.json` 声明、验包、分发落盘给四个模型管理器）。 */
     val dlcPackManager: DlcPackManager by lazy {
         DlcPackManager(context)
     }

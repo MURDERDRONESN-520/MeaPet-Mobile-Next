@@ -69,15 +69,14 @@ class AsrEngine(
     }
 
     /**
-     * 识别一段 PCM16（VAD 切出的语音段）。
+     * 识别一段语音（VAD [com.k2fsa.sherpa.onnx.SpeechSegment.getSamples] 输出的 float 样本）。
      * @return 文本；空串 = 无识别结果
      */
-    fun recognize(pcm: ShortArray): String {
-        if (pcm.isEmpty()) return ""
+    fun recognize(samples: FloatArray): String {
+        if (samples.isEmpty()) return ""
         val stream = recognizer.createStream()
         try {
-            val floats = FloatArray(pcm.size) { pcm[it] / 32768f }
-            stream.acceptWaveform(floats, 16000)
+            stream.acceptWaveform(samples, 16000)
             recognizer.decode(stream)
             return recognizer.getResult(stream).text.trim()
         } finally {
