@@ -109,8 +109,6 @@ class TranslationEngine(
         var s = step(ids, pk, pv)
         pk = s.pk; pv = s.pv
         var token = argmax(s.logits)
-        Log.i(TAG, "prompt=${ids.size}tok firstToken=$token logitsMax=${s.logits.maxOrNull()}")
-        Log.i(TAG, "promptIds=${ids.joinToString(",")}")
 
         val outIds = ArrayList<Int>()
         val deadline = System.currentTimeMillis() + 60_000L
@@ -118,7 +116,6 @@ class TranslationEngine(
             if (System.currentTimeMillis() > deadline) { Log.w(TAG, "生成超时"); break }
             if (tokenizer.isEos(token)) break                 // 坑 #2：显式 token id 停
             outIds.add(token)
-            if (outIds.size <= 8) Log.i(TAG, "tok[${outIds.size-1}]=$token")
             s = step(longArrayOf(token.toLong()), pk, pv)
             pk = s.pk; pv = s.pv
             token = argmax(s.logits)

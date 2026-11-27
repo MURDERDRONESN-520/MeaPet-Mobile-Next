@@ -1065,9 +1065,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                         )
                         try {
                             val translated = mutableListOf<com.meapet.mobile.tts.translation.TranslatedItem>()
+                            // 进度气泡：同一条更新文本（addBubble 每次新增会淡出，不持久）
+                            var progressBubble: android.widget.TextView? = bubbleWindow?.addBubble(
+                                getString(R.string.overlay_translate_progress_fmt, 0, read.items.size))
                             for ((idx, item) in read.items.withIndex()) {
-                                bubbleWindow?.addBubble(
-                                    getString(R.string.overlay_translate_progress_fmt, idx + 1, read.items.size))
+                                progressBubble?.text = getString(
+                                    R.string.overlay_translate_progress_fmt, idx + 1, read.items.size)
                                 val out = withContext(Dispatchers.IO) { engine.translate(item.text, target) }
                                 if (out.isNotBlank()) {
                                     translated.add(com.meapet.mobile.tts.translation.TranslatedItem(

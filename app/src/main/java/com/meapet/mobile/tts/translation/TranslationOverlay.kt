@@ -40,19 +40,9 @@ class TranslationOverlay(private val context: Context) {
 
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private var added = false
     private var density = context.resources.displayMetrics.density
-
-    private val params = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT,
-        WindowManager.LayoutParams.MATCH_PARENT,
-        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.TOP or Gravity.START }
+    /** 已贴出的窗口（clear 时逐个移除，避免残留）。 */
+    private val placed = mutableListOf<Pair<TextView, WindowManager.LayoutParams>>()
 
     /** 贴译文：items 为逐框翻译结果；screenW/H 为取帧时的屏幕像素尺寸。 */
     fun show(items: List<TranslatedItem>, screenW: Int, screenH: Int, animate: Boolean = true) {
@@ -60,14 +50,14 @@ class TranslationOverlay(private val context: Context) {
         if (items.isEmpty()) return
         val sx = context.resources.displayMetrics.widthPixels.toFloat() / screenW.toFloat()
         val sy = context.resources.displayMetrics.heightPixels.toFloat() / screenH.toFloat()
-        ensureAdded()
+        Log.i(TAG, "贴译文开始: ${items.size} 框, 屏幕 ${context.resources.displayMetrics.widthPixels}x${context.resources.displayMetrics.heightPixels}, 取帧 ${screenW}x${screenH}, 比例 $sx/$sy")
 
         val clusters = clusterOverlapping(items, sx, sy)
         var delay = 0L
         clusters.forEach { cluster ->
             val (view, viewParams) = buildClusterView(cluster, sx, sy)
+            placed.add(view to viewParams)
             mainHandler.postDelayed({
-                if (!added) return@postDelayed
                 try { wm.addView(view, viewParams) } catch (e: Exception) {
                     Log.w(TAG, "贴译文失败", e)
                 }
@@ -76,18 +66,10 @@ class TranslationOverlay(private val context: Context) {
         }
     }
 
-    private fun ensureAdded() {
-        if (added) return
-        try { wm.addView(root, params); added = true }
-        catch (e: Exception) { Log.w(TAG, "浮层添加失败", e) }
-    }
-
     fun clear() {
         mainHandler.removeCallbacksAndMessages(null)
-        if (added) {
-            try { wm.removeView(root) } catch (_: Exception) {}
-            added = false
-        }
+        placed.forEach { (view, _) -> try { wm.removeView(view) } catch (_: Exception) {} }
+        placed.clear()
     }
 
     /** 重叠框聚成簇（IoU>0.15，照 FA 聚类阈值；单框簇保持独立）。 */
