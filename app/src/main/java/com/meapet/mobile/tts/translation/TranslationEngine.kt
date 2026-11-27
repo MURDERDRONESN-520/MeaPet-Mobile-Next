@@ -1,6 +1,7 @@
 package com.meapet.mobile.tts.translation
 
 import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.util.Log
@@ -56,7 +57,8 @@ class TranslationEngine(
             inputs[name] = OnnxTensor.createTensor(env, LongBuffer.wrap(data), shape)
         }
         fun f16(name: String, data: ShortArray, vararg shape: Long) {
-            inputs[name] = OnnxTensor.createTensor(env, ShortBuffer.wrap(data), shape)
+            // ShortBuffer 默认按 int16 识别，须显式指定 FLOAT16（真机 ORT_INVALID_ARGUMENT 踩坑）
+            inputs[name] = OnnxTensor.createTensor(env, ShortBuffer.wrap(data), shape, OnnxJavaType.FLOAT16)
         }
         i64("input_ids", inputIds, 1L, seq.toLong())
         i64("attention_mask", LongArray(total) { 1L }, 1L, total.toLong())
