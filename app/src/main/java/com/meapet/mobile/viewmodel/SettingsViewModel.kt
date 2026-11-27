@@ -274,6 +274,11 @@ data class SettingsUiState(
         com.meapet.mobile.asr.AsrModelState.NotImported,
     /** DLC「端侧语音识别」包装载态：悬浮输入条是否显示按住说话（默认开）。 */
     val dlcAsrEnabled: Boolean = true,
+    /** DLC「端侧翻译」包是否已导入（两轴分离，与装载态分开）。 */
+    val translationModelState: com.meapet.mobile.tts.translation.TranslationModelState =
+        com.meapet.mobile.tts.translation.TranslationModelState.NotImported,
+    /** DLC「端侧翻译」包装载态（默认开）。 */
+    val dlcTranslationEnabled: Boolean = true,
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
     val pendingUndo: SettingsUndo? = null,
 ) {
@@ -329,6 +334,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private val embeddingModelManager: com.meapet.mobile.knowledge.embedding.EmbeddingModelManager =
         container.embeddingModelManager
     private val asrModelManager: com.meapet.mobile.asr.AsrModelManager = container.asrModelManager
+    private val translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager = container.translationModelManager
     private val dlcPackManager: DlcPackManager = container.dlcPackManager
     private val updateChecker: UpdateChecker = container.updateChecker
     private val petFormStore = com.meapet.mobile.live2d.PetFormStore(application)
@@ -456,6 +462,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             dlcToolboxEnabled = settingsManager.isDlcToolboxEnabled(),
             asrModelState = asrModelManager.state.value,
             dlcAsrEnabled = settingsManager.isDlcAsrEnabled(),
+            translationModelState = translationModelManager.state.value,
+            dlcTranslationEnabled = settingsManager.isDlcTranslationEnabled(),
         )
         // 小工具包是声明包（无状态机）：真值在 DataStore，内存注册表只是菜单消费的镜像。
         // 启动时按持久化导入态回填，否则重启后菜单里的小工具能力会凭空消失。
@@ -599,6 +607,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.dlcToolboxEnabledFlow) { s, e -> s.copy(dlcToolboxEnabled = e) }
         subscribe(asrModelManager.state) { s, st -> s.copy(asrModelState = st) }
         subscribe(settingsManager.dlcAsrEnabledFlow) { s, e -> s.copy(dlcAsrEnabled = e) }
+        subscribe(translationModelManager.state) { s, st -> s.copy(translationModelState = st) }
+        subscribe(settingsManager.dlcTranslationEnabledFlow) { s, e -> s.copy(dlcTranslationEnabled = e) }
 
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
@@ -882,6 +892,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 语音识别结果仅填写不自动发送。 */
     fun updateAsrOnlyFill(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setAsrOnlyFill(enabled) }
+    }
+
+    /** DLC「端侧翻译」包装载开关。 */
+    fun updateDlcTranslationEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setDlcTranslationEnabled(enabled) }
     }
 
     /** 设置页试听：直接把给定文本交给 TTS（跳过来源开关，仅要求模型就绪）。 */
@@ -1769,6 +1784,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 },
                 asrImport = { u ->
                     asrModelManager.importFromZip(u)
+                },
+                translationImport = { u ->
+                    translationModelManager.importFromZip(u)
                 },
                 toolboxImport = { ids ->
                     // 小工具声明包：真值落 DataStore（导入态），内存表随之回填；

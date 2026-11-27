@@ -1,0 +1,37 @@
+package com.meapet.mobile.tts.translation
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+
+/**
+ * Hy-MT3 tokenizer 与 PC 对拍（~/rust/hymt3-onnx 与 Python genai 0.20 已逐 id 一致）。
+ * token id 不匹配 → 整个翻译错，这是 fa-screen-translate 的地基断言。
+ */
+class HyMtTokenizerTest {
+
+    private val tok: HyMtTokenizer by lazy {
+        val p = File("/home/flexiatom/models/tencent/Hy-MT3-1.8B-ONNX/tokenizer.json")
+        if (!p.exists()) throw IllegalStateException("本机模型不存在，跳过对拍：${p.path}")
+        HyMtTokenizer.fromJson(p.readBytes())
+    }
+
+    @Test
+    fun promptIdsMatchPc() {
+        val text = "把下面的中文翻译成英文，只输出译文：\n这个软件的语音识别功能需要在设置里开启。"
+        val user = tok.encode(text)
+        val prompt = tok.buildPrompt(user)
+        val expected = listOf(
+            120000, 120006, 53030, 11015, 9145, 14775, 270, 1537, 8287, 50445,
+            1498, 1457, 76276, 23965, 9977, 2666, 19023, 4145, 1337, 15968, 292, 120007,
+        )
+        assertEquals(expected, prompt)
+    }
+
+    @Test
+    fun specialTokenIds() {
+        assertEquals(120000, tok.tokenToId("<｜hy_begin▁of▁sentence｜>"))
+        assertEquals(120006, tok.tokenToId("<｜hy_User｜>"))
+        assertEquals(120007, tok.tokenToId("<｜hy_Assistant｜>"))
+    }
+}

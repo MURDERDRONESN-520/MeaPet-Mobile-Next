@@ -1148,4 +1148,11 @@
     <string name="asr_need_import">请先导入端侧语音识别包</string>
     <string name="settings_asr_only_fill">语音仅填写</string>
     <string name="settings_asr_only_fill_desc">识别结果只填进输入框，不自动发送</string>
+    <string name="settings_dlc_translation_enable">装载端侧翻译包</string>
+    <string name="overlay_menu_screen_translate">整屏翻译</string>
+    <string name="overlay_translate_not_ready">请先导入并装载端侧翻译包</string>
+    <string name="overlay_translate_working">正在翻译…</string>
+    <string name="overlay_translate_empty">屏幕上没有可翻译的文字</string>
+    <string name="overlay_translate_read_fail">无法读取屏幕文字</string>
+    <string name="overlay_translate_failed">翻译失败</string>
 </resources>

@@ -123,6 +123,7 @@ class SettingsViewModelTest {
     private lateinit var embeddingModelManager: com.meapet.mobile.knowledge.embedding.EmbeddingModelManager
     private lateinit var dlcPackManager: DlcPackManager
     private lateinit var asrModelManager: com.meapet.mobile.asr.AsrModelManager
+    private lateinit var translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager
     private lateinit var screenRecognitionGate: ScreenRecognitionGate
 
     @Before
@@ -145,6 +146,7 @@ class SettingsViewModelTest {
         embeddingModelManager = mock()
         dlcPackManager = mock()
         asrModelManager = mock()
+        translationModelManager = mock()
         screenRecognitionGate = mock()
 
         // container 经 doReturn 注入（by lazy 属性）
@@ -156,6 +158,10 @@ class SettingsViewModelTest {
         Mockito.doReturn(embeddingModelManager).`when`(container).embeddingModelManager
         Mockito.doReturn(dlcPackManager).`when`(container).dlcPackManager
         Mockito.doReturn(asrModelManager).`when`(container).asrModelManager
+        Mockito.doReturn(translationModelManager).`when`(container).translationModelManager
+        whenever(translationModelManager.state).thenReturn(
+            kotlinx.coroutines.flow.MutableStateFlow(com.meapet.mobile.tts.translation.TranslationModelState.NotImported)
+        )
         Mockito.doReturn(screenRecognitionGate).`when`(container).screenRecognitionGate
         whenever(asrModelManager.state).thenReturn(
             kotlinx.coroutines.flow.MutableStateFlow(com.meapet.mobile.asr.AsrModelState.NotImported)

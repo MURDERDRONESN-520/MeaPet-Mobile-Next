@@ -393,6 +393,8 @@ object SettingsKeys {
 
     /** 语音识别结果「仅填写」：开了只填进输入框不自动发送（默认开，与 talk-to-mea 口径一致）。 */
     const val ASR_ONLY_FILL = "asr_only_fill"
+    /** DLC「端侧翻译」包装载开关：开了悬浮窗才可用整屏翻译。 */
+    const val DLC_TRANSLATION_ENABLED = "dlc_translation_enabled"
 
     /** 合理的默认值。 */
     object Defaults {
@@ -446,6 +448,7 @@ object SettingsKeys {
         const val DLC_TOOLBOX_ENABLED = true
         const val DLC_ASR_ENABLED = true
         const val ASR_ONLY_FILL = true
+        const val DLC_TRANSLATION_ENABLED = true
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_STAGE = 0

@@ -42,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Foreground service that renders the Live2D model in a transparent floating window.
@@ -797,6 +798,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onToggleLock = { toggleLock() },
             onOpenAlpha = { toggleAlphaWindow() },
             onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
+            onScreenTranslate = { triggerScreenTranslateFromOverlay() },
             onEnableAccessibility = { enableAccessibilityFromOverlay() },
             // 小工具行显隐：读 DataStore 两轴（导入 + 启用）；真值在持久层，show() 时动态取
             toolboxVisible = {
@@ -1036,6 +1038,42 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      * 路由决定是本地读字、整屏直发，还是识图模型先出描述；云端失败这一次自动落本地并提示。
      * 读不到（黑名单 / 熄屏 / 未连接 / 聚焦窗是自家 / 空屏）给一句简短气泡——显式触发须有反馈。
      */
+    /** 悬浮窗菜单「整屏翻译」：截图取文 → 端侧 Hy-MT3 翻译 → 气泡展示译文（可复制）。 */
+    private fun triggerScreenTranslateFromOverlay() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        if (!container.translationModelManager.isModelReady() ||
+            !container.settingsManager.isDlcTranslationEnabled()) {
+            bubbleWindow?.addBubble(getString(R.string.overlay_translate_not_ready))
+            return
+        }
+        serviceScope.launch {
+            bubbleWindow?.addBubble(getString(R.string.overlay_translate_working))
+            try {
+                when (val read = container.screenRecognitionController.readScreen()) {
+                    is com.meapet.mobile.screen.ScreenRead.Ok -> {
+                        if (read.text.isBlank()) {
+                            bubbleWindow?.addBubble(getString(R.string.overlay_translate_empty))
+                            return@launch
+                        }
+                        val engine = com.meapet.mobile.tts.translation.TranslationEngine(
+                            container.translationModelManager,
+                        )
+                        try {
+                            val result = withContext(Dispatchers.IO) { engine.translate(read.text) }
+                            bubbleWindow?.addBubble(result)
+                        } finally {
+                            engine.close()
+                        }
+                    }
+                    else -> bubbleWindow?.addBubble(getString(R.string.overlay_translate_read_fail))
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("FloatingLive2d", "翻译失败", e)
+                bubbleWindow?.addBubble(getString(R.string.overlay_translate_failed))
+            }
+        }
+    }
+
     private fun triggerScreenRecognitionFromOverlay() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {

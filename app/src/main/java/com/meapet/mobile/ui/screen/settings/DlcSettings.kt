@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.asr.AsrModelState
+import com.meapet.mobile.tts.translation.TranslationModelState
 import com.meapet.mobile.knowledge.embedding.EmbeddingModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.screen.vision.SmolVlmModelState
@@ -74,6 +75,7 @@ internal fun DlcScreen(
     var embeddingSelected by rememberSaveable { mutableStateOf(false) }
     var toolboxSelected by rememberSaveable { mutableStateOf(false) }
     var asrSelected by rememberSaveable { mutableStateOf(false) }
+    var translationSelected by rememberSaveable { mutableStateOf(false) }
     val selectingTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
 
     if (state.dlcLocalScreenImported) {
@@ -155,6 +157,24 @@ internal fun DlcScreen(
                             selecting = true
                             asrSelected = true
                         },
+                    ),
+            )
+        }
+    }
+    // fa-screen-translate DLC 包：未导入连行都没有，已导入才出现装载开关行。
+    if (state.translationModelState != TranslationModelState.NotImported) {
+        Spacer(Modifier.height(8.dp))
+        SettingsCard {
+            SettingsSwitchRow(
+                label = stringResource(R.string.settings_dlc_translation_enable),
+                checked = state.dlcTranslationEnabled,
+                darkTheme = darkTheme,
+                onCheckedChange = { if (!selecting) viewModel.updateDlcTranslationEnabled(it) },
+                modifier = Modifier
+                    .background(selectingTint.takeIf { selecting && translationSelected } ?: Color.Transparent)
+                    .combinedClickable(
+                        onClick = { if (selecting) translationSelected = !translationSelected },
+                        onLongClick = { selecting = true; translationSelected = true },
                     ),
             )
         }

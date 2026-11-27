@@ -1,0 +1,153 @@
+package com.meapet.mobile.tts.translation
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.zip.ZipInputStream
+
+/** fa-screen-translate 翻译模型导入状态。 */
+sealed interface TranslationModelState {
+    data object NotImported : TranslationModelState
+    data object Importing : TranslationModelState
+    data object Ready : TranslationModelState
+    data class Error(val message: String) : TranslationModelState
+}
+
+/**
+ * Hy-MT3 q4f16 ONNX 模型包的本地导入（口径同 PpOcrModelManager，零新依赖）。
+ *
+ * 五件套 → `filesDir/translation_model/`：
+ * `model.onnx`（图）+ `model.onnx_data`（1.0GiB 权重）+ `tokenizer.json` +
+ * `config.json` + `chat_template.jinja`（坑 #1：special token 从 tokenizer 抽）。
+ *
+ * DLC 包内平铺（无目录），兼容误嵌套子目录（下探 2 层）。`.part` 原子落盘、缺件报错。
+ */
+class TranslationModelManager(private val context: Context) {
+
+    companion object {
+        private const val TAG = "TranslationModelMgr"
+        private const val MODEL_DIR = "translation_model"
+
+        const val MODEL_GRAPH = "model.onnx"
+        const val MODEL_DATA = "model.onnx_data"
+        const val TOKENIZER = "tokenizer.json"
+        const val CONFIG = "config.json"
+        const val CHAT_TEMPLATE = "chat_template.jinja"
+
+        val REQUIRED_MODEL_FILES = listOf(
+            MODEL_GRAPH, MODEL_DATA, TOKENIZER, CONFIG, CHAT_TEMPLATE,
+        )
+    }
+
+    private val modelDir: File by lazy { File(context.filesDir, MODEL_DIR) }
+
+    private val _state = MutableStateFlow<TranslationModelState>(TranslationModelState.NotImported)
+    val state: StateFlow<TranslationModelState> = _state.asStateFlow()
+
+    init { refreshState() }
+
+    fun isModelReady(): Boolean =
+        REQUIRED_MODEL_FILES.all { File(modelDir, it).let { f -> f.exists() && f.length() > 0 } }
+
+    fun modelFile(name: String): File = File(modelDir, name)
+    fun modelDirPath(): String = modelDir.path
+
+    fun refreshState() {
+        _state.value = if (isModelReady()) TranslationModelState.Ready else TranslationModelState.NotImported
+    }
+
+    suspend fun importFromZip(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
+        _state.value = TranslationModelState.Importing
+        try {
+            val resolver = context.contentResolver
+            val entries = resolver.openInputStream(uri)?.use { input ->
+                buildList<String> {
+                    ZipInputStream(input).use { zis ->
+                        while (true) {
+                            val e = zis.nextEntry ?: break
+                            if (!e.isDirectory) add(e.name)
+                            zis.closeEntry()
+                        }
+                    }
+                }
+            } ?: return@withContext Result.failure(IllegalStateException("无法读取所选文件"))
+            if (entries.isEmpty()) {
+                return@withContext Result.failure(IllegalStateException("zip 为空或无法解析"))
+            }
+            val baseDir = resolveBaseDir(entries)
+            fun relOf(name: String): String? {
+                val rel = name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
+                return if (rel.contains('/')) null else rel
+            }
+
+            modelDir.mkdirs()
+            modelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
+
+            val seen = mutableSetOf<String>()
+            val maxEntrySize = 1500L * 1024 * 1024  // 1.0GiB 权重 + 余量
+            resolver.openInputStream(uri).use { input ->
+                val zis = ZipInputStream(input)
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val e = zis.nextEntry ?: break
+                    if (e.isDirectory) { zis.closeEntry(); continue }
+                    val rel = relOf(e.name) ?: run { zis.closeEntry(); continue }
+                    if (rel in REQUIRED_MODEL_FILES) {
+                        writeEntry(zis, File(modelDir, rel), maxEntrySize, buf)
+                        seen.add(rel)
+                    }
+                    zis.closeEntry()
+                }
+            }
+            val missing = REQUIRED_MODEL_FILES.filterNot { it in seen }
+            refreshState()
+            when {
+                _state.value == TranslationModelState.Ready -> {
+                    Log.i(TAG, "翻译模型导入完成：${seen.size} 件")
+                    Result.success("导入成功")
+                }
+                missing.isNotEmpty() -> {
+                    val msg = "翻译模型包缺文件：${missing.joinToString("、")}"
+                    _state.value = TranslationModelState.Error(msg)
+                    Result.failure(IllegalStateException(msg))
+                }
+                else -> {
+                    val msg = "翻译模型导入不完整"
+                    _state.value = TranslationModelState.Error(msg)
+                    Result.failure(IllegalStateException(msg))
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "翻译模型导入失败", e)
+            _state.value = TranslationModelState.Error(e.message ?: "翻译模型导入失败")
+            Result.failure(e)
+        }
+    }
+
+    private fun resolveBaseDir(entries: List<String>): String {
+        if (entries.any { !it.contains('/') }) return ""
+        val first = entries.first().substringBefore('/')
+        return if (entries.all { it.startsWith("$first/") }) first else ""
+    }
+
+    private fun writeEntry(zis: ZipInputStream, target: File, maxSize: Long, buf: ByteArray) {
+        var written = 0L
+        val part = File(target.path + ".part")
+        part.outputStream().use { out ->
+            while (true) {
+                val n = zis.read(buf)
+                if (n < 0) break
+                written += n
+                if (written > maxSize) throw IllegalStateException("条目过大: ${target.name}")
+                out.write(buf, 0, n)
+            }
+        }
+        if (!part.renameTo(target)) throw IllegalStateException("落盘失败: ${target.name}")
+    }
+}

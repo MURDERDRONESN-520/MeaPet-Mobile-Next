@@ -64,6 +64,9 @@ class DlcPackManager(private val context: Context) {
         /** fa-asr 端侧语音识别模型包 id（Paraformer-zh-small， sherpa-onnx OfflineRecognizer 用）。 */
         const val ID_ASR = "dlc-asr"
 
+        /** fa-screen-translate 端侧翻译模型包 id（Hy-MT3 q4f16 ONNX）。 */
+        const val ID_TRANSLATION = "dlc-translation"
+
         /**
          * ASR 模型包必需文件（fa-asr，对齐 FloatingAssistant 实测选型）：
          * 两档权重均名 `model.int8.onnx`，配 `tokens.txt`；目录名区分档位。
@@ -109,6 +112,7 @@ class DlcPackManager(private val context: Context) {
         ID_TOOLBOX to emptyList(),
         // fa-asr：Paraformer + VAD 三件套（model.int8.onnx / tokens.txt / silero_vad.onnx）
         ID_ASR to ASR_REQUIRED_FILES,
+        ID_TRANSLATION to com.meapet.mobile.tts.translation.TranslationModelManager.REQUIRED_MODEL_FILES,
     )
 
     /**
@@ -124,6 +128,7 @@ class DlcPackManager(private val context: Context) {
         embeddingImport: suspend (Uri) -> Result<String>,
         toolboxImport: (List<String>) -> Result<Unit> = { Result.success(Unit) },
         asrImport: suspend (Uri) -> Result<String> = { Result.failure(IllegalStateException("ASR 导入回调未接")) },
+        translationImport: suspend (Uri) -> Result<String> = { Result.failure(IllegalStateException("翻译导入回调未接")) },
     ): Result<String> = withContext(Dispatchers.IO) {
         _busy.value = true
         try {
@@ -160,6 +165,11 @@ class DlcPackManager(private val context: Context) {
                     ID_ASR -> {
                         val asr = asrImport(uri)
                         if (asr.isFailure) throw asr.exceptionOrNull() ?: error("ASR 资源导入失败")
+                        manifest.title
+                    }
+                    ID_TRANSLATION -> {
+                        val tr = translationImport(uri)
+                        if (tr.isFailure) throw tr.exceptionOrNull() ?: error("翻译资源导入失败")
                         manifest.title
                     }
                     else -> error("未知 DLC 包：${manifest.id}")

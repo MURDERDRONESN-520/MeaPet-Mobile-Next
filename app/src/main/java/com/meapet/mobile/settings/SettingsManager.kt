@@ -168,6 +168,7 @@ class SettingsManager(
     private val KEY_DLC_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_ENABLED)
     private val KEY_DLC_ASR_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_ASR_ENABLED)
     private val KEY_ASR_ONLY_FILL = booleanPreferencesKey(SettingsKeys.ASR_ONLY_FILL)
+    private val KEY_DLC_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TRANSLATION_ENABLED)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
     private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
@@ -552,6 +553,11 @@ class SettingsManager(
     /** 语音识别「仅填写」流：开了结果只进输入框不自动发送（默认开）。 */
     val asrOnlyFillFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_ASR_ONLY_FILL] ?: SettingsKeys.Defaults.ASR_ONLY_FILL
+    }
+
+    /** DLC「端侧翻译」包装载态流（默认开）。 */
+    val dlcTranslationEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_DLC_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.DLC_TRANSLATION_ENABLED
     }
 
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
@@ -978,6 +984,10 @@ class SettingsManager(
     /** 语音识别「仅填写」：开了结果只进输入框不自动发送（默认开）。 */
     fun isAsrOnlyFill(): Boolean =
         currentPrefs()[KEY_ASR_ONLY_FILL] ?: SettingsKeys.Defaults.ASR_ONLY_FILL
+
+    /** DLC「端侧翻译」包装载态（默认开）。 */
+    fun isDlcTranslationEnabled(): Boolean =
+        currentPrefs()[KEY_DLC_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.DLC_TRANSLATION_ENABLED
 
     /** 包装载态：显式值优先，没拨过就按本地两格既有状态派生。 */
     private fun dlcLocalScreenOf(prefs: Preferences): Boolean =
@@ -1548,6 +1558,10 @@ class SettingsManager(
 
     suspend fun setAsrOnlyFill(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ASR_ONLY_FILL] = enabled }
+    }
+
+    suspend fun setDlcTranslationEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TRANSLATION_ENABLED] = enabled }
     }
 
     /** 云端识图成功一次：清零累计失败。 */

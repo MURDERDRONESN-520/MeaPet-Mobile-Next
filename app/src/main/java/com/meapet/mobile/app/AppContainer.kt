@@ -650,6 +650,11 @@ class AppContainer(
         com.meapet.mobile.asr.AsrModelManager(context)
     }
 
+    /** fa-screen-translate 端侧翻译模型（Hy-MT3 q4f16 ONNX）的本地导入与状态。 */
+    val translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager by lazy {
+        com.meapet.mobile.tts.translation.TranslationModelManager(context)
+    }
+
     /** DLC 包级导入（读 `dlc.json` 声明、验包、分发落盘给四个模型管理器）。 */
     val dlcPackManager: DlcPackManager by lazy {
         DlcPackManager(context)

@@ -1146,4 +1146,11 @@
     <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
     <string name="settings_asr_only_fill">入力のみ（自動送信なし）</string>
     <string name="settings_asr_only_fill_desc">認識結果を入力欄に入れるだけで自動送信しません</string>
+    <string name="settings_dlc_translation_enable">オンデバイス翻訳パックをロード</string>
+    <string name="overlay_menu_screen_translate">画面翻訳</string>
+    <string name="overlay_translate_not_ready">先に翻訳パックをインポート・ロードしてください</string>
+    <string name="overlay_translate_working">翻訳中…</string>
+    <string name="overlay_translate_empty">画面に翻訳できる文字がありません</string>
+    <string name="overlay_translate_read_fail">画面の文字を読み取れません</string>
+    <string name="overlay_translate_failed">翻訳に失敗しました</string>
 </resources>
