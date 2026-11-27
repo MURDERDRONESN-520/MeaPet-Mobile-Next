@@ -187,6 +187,8 @@ class OverlayInputWindow(
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun afterTextChanged(s: android.text.Editable?) = refreshSendButton()
             })
+            // fa-asr 改革补：选中文字后弹自绘菜单（悬浮窗 ActionMode 浮层弹不出）
+            onSelectionMenuRequested = { selected -> showSelectionMenu(selected) }
         }
 
         loadingView = ProgressBar(ctx).apply {
@@ -362,6 +364,8 @@ class OverlayInputWindow(
     /** 隐藏输入框（收起键盘、归还焦点并移除窗口）。 */
     fun hide() {
         mainHandler.removeCallbacksAndMessages(null)
+        menuPopup?.dismiss()
+        menuPopup = null
         engaged = false
         hideIme()
         if (isVisible) {
@@ -557,6 +561,57 @@ class OverlayInputWindow(
         sendButton.imageTintList = ColorStateList.valueOf(withAlpha(palette.onPrimary, alpha))
     }
 
+    /**
+     * 选中文字后的自绘菜单（fa-asr 改革补）：悬浮窗是 TYPE_APPLICATION_OVERLAY，
+     * 系统 ActionMode 浮层挂不到非 Activity 窗口 token →"能选中高亮但不弹菜单"。
+     * 这里只给两项（复制 / 剪切，人裁 2026-11-27），用 PopupWindow 锚在输入框下方。
+     */
+    private fun showSelectionMenu(selected: String) {
+        if (selected.isEmpty()) return
+        fun item(label: String, cut: Boolean): android.widget.TextView =
+            android.widget.TextView(ctx).apply {
+                text = label
+                setTextColor(palette.onSurface)
+                textSize = 14f
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                setOnClickListener {
+                    val clip = android.content.ClipData.newPlainText("MeaPet selection", selected)
+                    (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as? android.content.ClipboardManager)?.setPrimaryClip(clip)
+                    if (cut) {
+                        val s = editText.selectionStart
+                        val e = editText.selectionEnd
+                        if (s != e && s >= 0 && e <= editText.length()) {
+                            editText.text?.delete(s, e)
+                            editText.setSelection(s)
+                        }
+                    }
+                    menuPopup?.dismiss()
+                }
+            }
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable().apply {
+                setColor(palette.surfaceVariant)
+                cornerRadius = dp(10).toFloat()
+            }
+            elevation = 6f * density
+            addView(item(ctx.getString(android.R.string.copy), false))
+            addView(item(ctx.getString(android.R.string.cut), true))
+        }
+        menuPopup?.dismiss()
+        menuPopup = android.widget.PopupWindow(
+            row,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true,
+        ).apply {
+            showAsDropDown(editText, 0, dp(4))
+        }
+    }
+
+    private var menuPopup: android.widget.PopupWindow? = null
+
     /** 颜色整体缩放 alpha（0~1），用于禁用态配色。 */
     private fun withAlpha(color: Int, alpha: Float): Int {
         val a = (android.graphics.Color.alpha(color) * alpha).roundToInt()
@@ -593,6 +648,13 @@ class OverlayInputWindow(
  */
 private class FloatingInputEditText(context: Context) : EditText(context) {
 
+    /**
+     * fa-asr 改革补：选中文字后请求弹出文本选择菜单。
+     * 悬浮窗是 TYPE_APPLICATION_OVERLAY，系统 ActionMode 浮层挂不到非 Activity 窗口 token，
+     * 所以"能选中高亮但不弹菜单"——改由宿主弹自绘菜单（含 PROCESS_TEXT 项）。
+     */
+    var onSelectionMenuRequested: ((selectedText: String) -> Unit)? = null
+
     init {
         maxLines = MAX_LINES_FRACTION.toInt() + 1
         // 关掉字体额外上下留白：includeFontPadding=true 会在 PAD_DP 之上再叠半行留白，
@@ -610,6 +672,22 @@ private class FloatingInputEditText(context: Context) : EditText(context) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val limit = (lineHeight * MAX_LINES_FRACTION).roundToInt() + paddingTop + paddingBottom
         if (measuredHeight > limit) setMeasuredDimension(measuredWidth, limit)
+    }
+
+    override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+        super.onSelectionChanged(selStart, selEnd)
+        if (selStart == selEnd || onSelectionMenuRequested == null) return
+        // 去掉 pending 再 post：拖选过程中 selection 连续变化，只认"停手后"那一次
+        removeCallbacks(showMenuRunnable)
+        postDelayed(showMenuRunnable, 200L)
+    }
+
+    private val showMenuRunnable = Runnable {
+        val start = selectionStart
+        val end = selectionEnd
+        if (start != end && start >= 0 && end <= length()) {
+            onSelectionMenuRequested?.invoke(text.subSequence(start, end).toString())
+        }
     }
 
     companion object {
