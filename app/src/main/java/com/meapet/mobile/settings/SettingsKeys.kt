@@ -402,9 +402,9 @@ object SettingsKeys {
      * 英文名会被模型拉平简体。
      */
     const val TRANSLATION_TARGET_LANG = "translation_target_lang"
-    val TRANSLATION_TARGET_LANGUAGES = listOf(
-        "English", "简体中文", "繁體中文", "日本語", "한국어", "Français", "Deutsch",
-    )
+    /** 目标语言合法 code（38 项，见 TranslationLang.ALL）。 */
+    val TRANSLATION_TARGET_LANGUAGES: List<String> =
+        com.meapet.mobile.tts.translation.TranslationLang.ALL.map { it.code }
 
     /** 合理的默认值。 */
     object Defaults {
@@ -459,7 +459,7 @@ object SettingsKeys {
         const val DLC_ASR_ENABLED = true
         const val ASR_ONLY_FILL = true
         const val DLC_TRANSLATION_ENABLED = true
-        const val TRANSLATION_TARGET_LANG = "English"
+        const val TRANSLATION_TARGET_LANG = "en"
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_STAGE = 0

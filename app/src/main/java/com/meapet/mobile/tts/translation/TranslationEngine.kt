@@ -95,9 +95,10 @@ class TranslationEngine(
 
     /** 翻译：返回译文文本（已剥残片）。 */
     fun translate(source: String, targetLang: String = "English"): String {
-        // 坑（hymt-tran #5）：目标语言名用该文字自己的写法（繁体用「繁體中文」），英文名会被拉平简体。
-        val instruction = "把下面的文字翻译成$targetLang，只输出译文：\n"
-        val userIds = tokenizer.encode(instruction + source)
+        // 照 FA MtPrompt 官方句式：英文指令 + enName（官方全名）+ 空行 + 原文。
+        // 长输入坍缩是 Hy-MT3 的已知弱点——调用方应逐框短段喂，这里只负责单段翻译。
+        val userMessage = TranslationLang.userMessage(targetLang, source)
+        val userIds = tokenizer.encode(userMessage)
         val ids = tokenizer.buildPrompt(userIds).map { it.toLong() }.toLongArray()
         if (ids.size > MAX_CTX) throw IllegalArgumentException("输入超长 ${ids.size} > $MAX_CTX")
 
@@ -108,6 +109,8 @@ class TranslationEngine(
         var s = step(ids, pk, pv)
         pk = s.pk; pv = s.pv
         var token = argmax(s.logits)
+        Log.i(TAG, "prompt=${ids.size}tok firstToken=$token logitsMax=${s.logits.maxOrNull()}")
+        Log.i(TAG, "promptIds=${ids.joinToString(",")}")
 
         val outIds = ArrayList<Int>()
         val deadline = System.currentTimeMillis() + 60_000L
@@ -115,6 +118,7 @@ class TranslationEngine(
             if (System.currentTimeMillis() > deadline) { Log.w(TAG, "生成超时"); break }
             if (tokenizer.isEos(token)) break                 // 坑 #2：显式 token id 停
             outIds.add(token)
+            if (outIds.size <= 8) Log.i(TAG, "tok[${outIds.size-1}]=$token")
             s = step(longArrayOf(token.toLong()), pk, pv)
             pk = s.pk; pv = s.pv
             token = argmax(s.logits)

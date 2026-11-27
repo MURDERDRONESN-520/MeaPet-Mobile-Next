@@ -123,19 +123,20 @@ internal fun TtsSection(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.height(8.dp))
-                    SettingsKeys.TRANSLATION_TARGET_LANGUAGES.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { lang ->
-                                FilterChipLike(
-                                    label = lang,
-                                    selected = state.translationTargetLang == lang,
-                                    enabled = true,
-                                    onClick = { viewModel.updateTranslationTargetLang(lang) },
-                                )
+                    com.meapet.mobile.tts.translation.TranslationLang.ALL
+                        .chunked(3).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { lang ->
+                                    FilterChipLike(
+                                        label = lang.name,   // 面板显示中文名，存储用 code
+                                        selected = state.translationTargetLang == lang.code,
+                                        enabled = true,
+                                        onClick = { viewModel.updateTranslationTargetLang(lang.code) },
+                                    )
+                                }
                             }
+                            Spacer(Modifier.height(6.dp))
                         }
-                        Spacer(Modifier.height(6.dp))
-                    }
                 }
             }
         }

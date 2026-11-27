@@ -563,8 +563,8 @@ class SettingsManager(
 
     /** 整屏翻译目标语言流（非法值回落 English）。 */
     val translationTargetLangFlow: Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_TRANSLATION_TARGET_LANG]?.takeIf { it in SettingsKeys.TRANSLATION_TARGET_LANGUAGES }
-            ?: SettingsKeys.Defaults.TRANSLATION_TARGET_LANG
+        com.meapet.mobile.tts.translation.TranslationLang.safeCode(
+            prefs[KEY_TRANSLATION_TARGET_LANG] ?: SettingsKeys.Defaults.TRANSLATION_TARGET_LANG)
     }
 
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──

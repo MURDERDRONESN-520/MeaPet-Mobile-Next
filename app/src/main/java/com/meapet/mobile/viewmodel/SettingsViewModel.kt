@@ -280,7 +280,7 @@ data class SettingsUiState(
     /** DLC「端侧翻译」包装载态（默认开）。 */
     val dlcTranslationEnabled: Boolean = true,
     /** 整屏翻译目标语言（默认 English）。 */
-    val translationTargetLang: String = SettingsKeys.Defaults.TRANSLATION_TARGET_LANG,
+    val translationTargetLang: String = "en",
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
     val pendingUndo: SettingsUndo? = null,
 ) {

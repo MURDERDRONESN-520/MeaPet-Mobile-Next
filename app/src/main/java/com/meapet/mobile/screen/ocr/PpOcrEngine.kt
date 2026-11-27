@@ -7,10 +7,19 @@ import android.graphics.Bitmap
 import android.util.Log
 import java.nio.FloatBuffer
 
+/** 一个 OCR 文字框及其识别文本（逐框翻译+贴图的输入）。 */
+data class OcrItem(
+    val text: String,
+    /** [x1, y1, x2, y2] 像素坐标（原图尺寸）。 */
+    val box: IntArray,
+)
+
 /** 一页 OCR 的结果。 */
 data class OcrPageResult(
     /** 识别出的文本行（已按阅读顺序）。 */
     val lines: List<String>,
+    /** 逐框文字+坐标（与 lines 一一对应，供逐框翻译+贴图回原位）。 */
+    val items: List<OcrItem> = emptyList(),
     /** det 是否检到前景（有字检测）：框非空即 true。子开关开时据此决定是否继续 rec。 */
     val hasText: Boolean,
     /** det 前景像素计数（诊断/量测用）。 */
@@ -122,6 +131,7 @@ class PpOcrEngine(
             val boxes = PpOcrMath.filterBoxes(post.boxes, effectiveSkipTop, minBoxH)
 
             val lines = ArrayList<String>()
+            val items = ArrayList<OcrItem>()
             if (boxes.isNotEmpty()) {
                 for (b in boxes) {
                     t = System.nanoTime()
@@ -133,16 +143,19 @@ class PpOcrEngine(
                     t = System.nanoTime()
                     val line = PpOcrMath.ctcDecode(out.flat, out.t, out.c, charsetFor(out.c))
                     ctcT += ms(t)
-                    if (line.isNotBlank()) lines.add(line)
+                    if (line.isNotBlank()) {
+                        lines.add(line)
+                        items.add(OcrItem(line, b.copyOf()))
+                    }
                 }
             }
 
             Log.d(TAG, "OCR det_pre=${detPre}ms det=${detInfer}ms db=${db}ms rec=${recT}ms ctc=${ctcT}ms " +
                 "detBoxes=${post.boxes.size} boxes=${boxes.size} lines=${lines.size} probOn=${post.probOn}")
-            return OcrPageResult(lines, boxes.isNotEmpty(), post.probOn, boxes.size, detPre, detInfer, db, recT, ctcT)
+            return OcrPageResult(lines, items, boxes.isNotEmpty(), post.probOn, boxes.size, detPre, detInfer, db, recT, ctcT)
         } catch (e: Throwable) {
             Log.w(TAG, "OCR 识别失败，降级空结果：${e.javaClass.simpleName}: ${e.message}")
-            return OcrPageResult(emptyList(), false, 0, 0, detPre, detInfer, db, recT, ctcT)
+            return OcrPageResult(emptyList(), emptyList(), false, 0, 0, detPre, detInfer, db, recT, ctcT)
         }
     }
 

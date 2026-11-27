@@ -20,7 +20,11 @@ import kotlinx.coroutines.withContext
 /** 一次即时识屏读取的结果。 */
 sealed interface ScreenRead {
     /** 成功读到非空屏幕文字（文本通道或图像通道）。 */
-    data class Ok(val text: String) : ScreenRead
+    data class Ok(
+        val text: String,
+        /** 逐框 OCR 文字+坐标（供逐框翻译+贴图；非 OCR 路径为空）。 */
+        val items: List<com.meapet.mobile.screen.ocr.OcrItem> = emptyList(),
+    ) : ScreenRead
 
     /** 识屏总开关关着——一律不读。 */
     data object MasterOff : ScreenRead
@@ -144,7 +148,13 @@ class ScreenRecognitionController(
      * 自窗拒读）→ 按目标走闸（现场重算）→ 文本通道 →（子开关开则**无条件**）图像通道 → 两节合并。
      * 任一前置不过即返回对应结果、不读。
      */
-    suspend fun readScreen(): ScreenRead {
+    /**
+     * @param ocrOnly 只取图像通道 OCR 文字、丢弃无障碍节点文字。翻译等场景用——
+     *   悬浮窗菜单开着时，节点通道会把自家 UI 文字（"生成/复制/锁定/小工具…"）读进来，
+     *   污染 prompt → 模型翻译自家菜单 → 乱输出/超长（2026-11-27 实测）。
+     *   图像通道经 captureShield 摘除自家窗口，不受此污染。
+     */
+    suspend fun readScreen(ocrOnly: Boolean = false): ScreenRead {
         val pre = when (val p = precheck()) {
             is Precheck.Denied -> return p.result
             is Precheck.Passed -> p
@@ -161,9 +171,10 @@ class ScreenRecognitionController(
         // 最前面那道是 DLC 包装载闸：包没装载就不取帧、不跑本地模型——只在界面上藏起那两格
         // 而底下照跑，那不叫可选包，叫把开关藏进了别的页（人 2026-11-15 裁）。
         val packLoaded = settingsManager.isDlcLocalScreenEnabled()
+        var ocrItems: List<com.meapet.mobile.screen.ocr.OcrItem> = emptyList()
         val ocrLines: List<String>? =
             if (localOcrEffective(packLoaded, settingsManager.isScreenOcrEnabled()))
-                readOcrLines(pre.svc, entry?.roi, pre.fgPkg)
+                readOcrLines(pre.svc, entry?.roi, pre.fgPkg).let { ocrItems = it.items; it.lines }
             else null
 
         // 伞开关（「启用识图」）先管住能不能看画面，端侧这一路再要自己那格同意
@@ -176,13 +187,15 @@ class ScreenRecognitionController(
             readLocalVision(pre.svc, pre.fgPkg)
         } else null
 
-        val merged = composeMerged(text, ocrLines, entry?.scenePrompt, visionDesc)
+        // 翻译专用：丢弃节点文字，只用 OCR 图像通道（已摘除自家窗口）
+        val effectiveText = if (ocrOnly) "" else text
+        val merged = composeMerged(effectiveText, ocrLines, entry?.scenePrompt, visionDesc)
         return if (merged == null) {
             Log.i(TAG, "识屏读取：屏幕无可用文字")
             ScreenRead.Empty
         } else {
             Log.i(TAG, "识屏读取成功：文本${text.length} 字 / OCR ${ocrLines?.size ?: 0} 行 / 识图 ${visionDesc?.length ?: 0} 字")
-            ScreenRead.Ok(merged)
+            ScreenRead.Ok(merged, ocrItems)
         }
     }
 
@@ -394,16 +407,16 @@ class ScreenRecognitionController(
      * 图像通道一次取字：截帧 → OCR → 返回识别行（可能为空）。引擎不可用/取帧失败/无字一律返回空表，
      * 不抛——交回 [readScreen] 与文本段一起判空。取帧失败与"取到帧但屏上无字"都记日志区分。
      */
-    private suspend fun readOcrLines(svc: ScreenRecognitionService, roi: RoiRect?, fgPkg: String): List<String> {
+    private suspend fun readOcrLines(svc: ScreenRecognitionService, roi: RoiRect?, fgPkg: String): com.meapet.mobile.screen.ocr.OcrPageResult {
         val engine = engineProvider()
         if (engine == null) {
             Log.i(TAG, "识屏(图像)：模型未导入或引擎不可用，跳过")
-            return emptyList()
+            return com.meapet.mobile.screen.ocr.OcrPageResult(emptyList(), emptyList(), false, 0, 0, 0, 0, 0, 0, 0)
         }
         val src = svc.captureScreenBitmap()
         if (src == null) {
             Log.i(TAG, "识屏(图像)：取帧失败/超时/受保护，跳过")
-            return emptyList()
+            return com.meapet.mobile.screen.ocr.OcrPageResult(emptyList(), emptyList(), false, 0, 0, 0, 0, 0, 0, 0)
         }
         return try {
             rememberFrame(fgPkg, src)
@@ -415,7 +428,7 @@ class ScreenRecognitionController(
                 } else {
                     Log.i(TAG, if (res.hasText) "识屏(图像)：检到前景但识别无有效文字" else "识屏(图像)：屏上无字")
                 }
-                res.lines
+                res
             } finally {
                 if (bmp !== src) bmp.recycle()
             }

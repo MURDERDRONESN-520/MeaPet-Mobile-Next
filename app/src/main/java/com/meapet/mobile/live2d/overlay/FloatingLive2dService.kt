@@ -1039,6 +1039,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      * 读不到（黑名单 / 熄屏 / 未连接 / 聚焦窗是自家 / 空屏）给一句简短气泡——显式触发须有反馈。
      */
     /** 悬浮窗菜单「整屏翻译」：截图取文 → 端侧 Hy-MT3 翻译 → 气泡展示译文（可复制）。 */
+    /**
+     * 悬浮窗菜单「整屏翻译」（对齐 FA CaptureStateRouter.runInPlace）：
+     * 逐框 OCR 文字 → 逐框短段翻译（短框是轻量模型强项，避长输入坍缩）→ 译文贴图回原位。
+     */
     private fun triggerScreenTranslateFromOverlay() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         if (!container.translationModelManager.isModelReady() ||
@@ -1047,21 +1051,31 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             return
         }
         serviceScope.launch {
-            bubbleWindow?.addBubble(getString(R.string.overlay_translate_working))
+            val overlay = com.meapet.mobile.tts.translation.TranslationOverlay(this@FloatingLive2dService)
             try {
-                when (val read = container.screenRecognitionController.readScreen()) {
+                when (val read = container.screenRecognitionController.readScreen(ocrOnly = true)) {
                     is com.meapet.mobile.screen.ScreenRead.Ok -> {
-                        if (read.text.isBlank()) {
+                        if (read.items.isEmpty()) {
                             bubbleWindow?.addBubble(getString(R.string.overlay_translate_empty))
                             return@launch
                         }
+                        val target = container.settingsManager.getTranslationTargetLang()
                         val engine = com.meapet.mobile.tts.translation.TranslationEngine(
                             container.translationModelManager,
                         )
                         try {
-                            val target = container.settingsManager.getTranslationTargetLang()
-                            val result = withContext(Dispatchers.IO) { engine.translate(read.text, target) }
-                            bubbleWindow?.addBubble(result)
+                            val translated = mutableListOf<com.meapet.mobile.tts.translation.TranslatedItem>()
+                            for ((idx, item) in read.items.withIndex()) {
+                                bubbleWindow?.addBubble(
+                                    getString(R.string.overlay_translate_progress_fmt, idx + 1, read.items.size))
+                                val out = withContext(Dispatchers.IO) { engine.translate(item.text, target) }
+                                if (out.isNotBlank()) {
+                                    translated.add(com.meapet.mobile.tts.translation.TranslatedItem(
+                                        item.text, out.trim(), item.box))
+                                }
+                            }
+                            val dm = resources.displayMetrics
+                            overlay.show(translated, dm.widthPixels, dm.heightPixels)
                         } finally {
                             engine.close()
                         }
@@ -1070,6 +1084,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 }
             } catch (e: Exception) {
                 android.util.Log.w("FloatingLive2d", "翻译失败", e)
+                overlay.clear()
                 bubbleWindow?.addBubble(getString(R.string.overlay_translate_failed_fmt, e.message ?: "未知"))
             }
         }
