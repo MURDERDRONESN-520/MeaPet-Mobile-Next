@@ -34,8 +34,10 @@ class TranslationModelManager(private val context: Context) {
         private const val TAG = "TranslationModelMgr"
         private const val MODEL_DIR = "translation_model"
 
-        const val MODEL_GRAPH = "model.onnx"
-        const val MODEL_DATA = "model.onnx_data"
+        // 必须保留 HF 原始文件名：ONNX 图内记录的 external data 引用名是 model_q4f16.onnx_data，
+        // 重命名会导致 ORT 加载时 "file_size: No such file or directory"（真机 2026-11-27 踩坑）。
+        const val MODEL_GRAPH = "model_q4f16.onnx"
+        const val MODEL_DATA = "model_q4f16.onnx_data"
         const val TOKENIZER = "tokenizer.json"
         const val CONFIG = "config.json"
         const val CHAT_TEMPLATE = "chat_template.jinja"
