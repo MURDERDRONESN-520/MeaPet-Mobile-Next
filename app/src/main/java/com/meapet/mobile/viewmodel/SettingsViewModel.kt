@@ -267,6 +267,11 @@ data class SettingsUiState(
     val dlcToolboxImported: Boolean = false,
     /** DLC「小工具」包装载态：悬浮双击菜单是否出现"小工具"折叠合集（默认开）。 */
     val dlcToolboxEnabled: Boolean = true,
+    /** DLC「端侧语音识别」包是否已导入（两轴分离，与装载态分开）。 */
+    val asrModelState: com.meapet.mobile.asr.AsrModelState =
+        com.meapet.mobile.asr.AsrModelState.NotImported,
+    /** DLC「端侧语音识别」包装载态：悬浮输入条是否显示按住说话（默认开）。 */
+    val dlcAsrEnabled: Boolean = true,
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
     val pendingUndo: SettingsUndo? = null,
 ) {
@@ -446,6 +451,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             dlcEmbeddingEnabled = settingsManager.isDlcEmbeddingEnabled(),
             dlcToolboxImported = settingsManager.isDlcToolboxImported(),
             dlcToolboxEnabled = settingsManager.isDlcToolboxEnabled(),
+            asrModelState = asrModelManager.state.value,
+            dlcAsrEnabled = settingsManager.isDlcAsrEnabled(),
         )
         // 小工具包是声明包（无状态机）：真值在 DataStore，内存注册表只是菜单消费的镜像。
         // 启动时按持久化导入态回填，否则重启后菜单里的小工具能力会凭空消失。
@@ -586,6 +593,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             s.copy(dlcToolboxImported = imported)
         }
         subscribe(settingsManager.dlcToolboxEnabledFlow) { s, e -> s.copy(dlcToolboxEnabled = e) }
+        subscribe(asrModelManager.state) { s, st -> s.copy(asrModelState = st) }
+        subscribe(settingsManager.dlcAsrEnabledFlow) { s, e -> s.copy(dlcAsrEnabled = e) }
 
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
@@ -1708,6 +1717,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      */
     fun updateDlcToolboxEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setDlcToolboxEnabled(enabled) }
+    }
+
+    /** DLC「端侧语音识别」包装载开关：关掉后悬浮输入条不显示按住说话，导入态不动。 */
+    fun updateDlcAsrEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setDlcAsrEnabled(enabled) }
     }
 
     /**

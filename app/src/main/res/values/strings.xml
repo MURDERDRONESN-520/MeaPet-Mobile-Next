@@ -1144,4 +1144,6 @@
     <string name="overlay_region_hint">拖动框选要识别的文字 · 松手复制 · 轻点取消</string>
     <string name="asr_state_listening">正在听…松开说完</string>
     <string name="asr_state_error">语音识别失败</string>
+    <string name="settings_dlc_asr_enable">装载端侧语音识别包</string>
+    <string name="asr_need_import">请先导入端侧语音识别包</string>
 </resources>

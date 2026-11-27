@@ -128,10 +128,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** 悬浮窗子窗口相关协程作用域（Main），onDestroy 时取消。 */
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** fa-asr 端侧语音输入编排（串采音→VAD→识别），仅模型就绪时创建。 */
+    /** fa-asr 端侧语音输入编排（串采音→VAD→识别）。模型就绪/装载态在回调里实时判，不在构造期判。 */
     private val asrController: com.meapet.mobile.asr.AsrController? by lazy {
         val container = (applicationContext as? MeaPetApplication)?.container
-        if (container == null || !container.asrModelManager.isModelReady()) null
+        if (container == null) null
         else com.meapet.mobile.asr.AsrController(
             scope = serviceScope,
             modelDirPath = container.asrModelManager.modelDirPath(),
@@ -796,8 +796,19 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onSend = ::sendFromOverlay,
             onClose = { inputWindow?.hide() },
             petName = (applicationContext as? MeaPetApplication)?.container?.settingsManager?.getPetName().orEmpty(),
-            // fa-asr：模型就绪时显示「按住说话」按钮；未导入模型则不显示
-            onVoiceStart = asrController?.let { { it.start() } },
+            // fa-asr：模型导入 + 装载开关都开才显示「按住说话」（DLC 两轴分离：导入≠装载）
+            onVoiceStart = asrController?.let { ctrl ->
+                {
+                    val container = (applicationContext as? MeaPetApplication)?.container
+                    when {
+                        container?.asrModelManager?.isModelReady() != true ->
+                            bubbleWindow?.addBubble(getString(R.string.asr_need_import))
+                        container.settingsManager.isDlcAsrEnabled() != true ->
+                            android.util.Log.d("FloatingLive2d", "ASR DLC 未装载，忽略按住说话")
+                        else -> ctrl.start()
+                    }
+                }
+            },
             onVoiceStop = asrController?.let { { it.stop() } },
         )
     }

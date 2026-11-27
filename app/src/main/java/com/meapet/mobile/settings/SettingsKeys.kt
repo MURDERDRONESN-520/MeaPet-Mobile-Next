@@ -388,6 +388,9 @@ object SettingsKeys {
     /** DLC「小工具」包装载开关：开了，悬浮窗双击菜单才出现"小工具"折叠合集。 */
     const val DLC_TOOLBOX_ENABLED = "dlc_toolbox_enabled"
 
+    /** DLC「端侧语音识别」包装载开关：开了，悬浮窗输入条才显示「按住说话」。 */
+    const val DLC_ASR_ENABLED = "dlc_asr_enabled"
+
     /** 合理的默认值。 */
     object Defaults {
         const val API_URL = "https://api.deepseek.com/v1"
@@ -438,6 +441,7 @@ object SettingsKeys {
         const val DLC_EMBEDDING_ENABLED = true
         const val DLC_TOOLBOX_IMPORTED = false
         const val DLC_TOOLBOX_ENABLED = true
+        const val DLC_ASR_ENABLED = true
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
         const val ONBOARDING_STAGE = 0

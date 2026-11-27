@@ -166,6 +166,7 @@ class SettingsManager(
     /** DLC「小工具」包两轴：导入（包在不在）与装载（能力开不开）分开。 */
     private val KEY_DLC_TOOLBOX_IMPORTED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_IMPORTED)
     private val KEY_DLC_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_ENABLED)
+    private val KEY_DLC_ASR_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_ASR_ENABLED)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
     private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
@@ -540,6 +541,11 @@ class SettingsManager(
     /** DLC「小工具」包装载态流（悬浮菜单是否出现小工具合集；默认开）。 */
     val dlcToolboxEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_DLC_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_ENABLED
+    }
+
+    /** DLC「端侧语音识别」包装载态流（悬浮输入条是否显示按住说话；默认开）。 */
+    val dlcAsrEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_DLC_ASR_ENABLED] ?: SettingsKeys.Defaults.DLC_ASR_ENABLED
     }
 
     // ── 同步 getter（非 Flow 场景使用，如 Client 构造）──
@@ -958,6 +964,10 @@ class SettingsManager(
     /** DLC「小工具」包装载态（悬浮菜单是否出现小工具合集；默认开）。 */
     fun isDlcToolboxEnabled(): Boolean =
         currentPrefs()[KEY_DLC_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_ENABLED
+
+    /** DLC「端侧语音识别」包装载态（悬浮输入条是否显示按住说话；默认开）。 */
+    fun isDlcAsrEnabled(): Boolean =
+        currentPrefs()[KEY_DLC_ASR_ENABLED] ?: SettingsKeys.Defaults.DLC_ASR_ENABLED
 
     /** 包装载态：显式值优先，没拨过就按本地两格既有状态派生。 */
     private fun dlcLocalScreenOf(prefs: Preferences): Boolean =
@@ -1520,6 +1530,10 @@ class SettingsManager(
 
     suspend fun setDlcToolboxEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TOOLBOX_ENABLED] = enabled }
+    }
+
+    suspend fun setDlcAsrEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_ASR_ENABLED] = enabled }
     }
 
     /** 云端识图成功一次：清零累计失败。 */

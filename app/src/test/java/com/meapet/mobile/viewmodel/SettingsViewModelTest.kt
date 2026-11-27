@@ -122,6 +122,7 @@ class SettingsViewModelTest {
     private lateinit var smolVlmModelManager: SmolVlmModelManager
     private lateinit var embeddingModelManager: com.meapet.mobile.knowledge.embedding.EmbeddingModelManager
     private lateinit var dlcPackManager: DlcPackManager
+    private lateinit var asrModelManager: com.meapet.mobile.asr.AsrModelManager
     private lateinit var screenRecognitionGate: ScreenRecognitionGate
 
     @Before
@@ -143,6 +144,7 @@ class SettingsViewModelTest {
         smolVlmModelManager = mock()
         embeddingModelManager = mock()
         dlcPackManager = mock()
+        asrModelManager = mock()
         screenRecognitionGate = mock()
 
         // container 经 doReturn 注入（by lazy 属性）
@@ -153,7 +155,11 @@ class SettingsViewModelTest {
         Mockito.doReturn(smolVlmModelManager).`when`(container).smolVlmModelManager
         Mockito.doReturn(embeddingModelManager).`when`(container).embeddingModelManager
         Mockito.doReturn(dlcPackManager).`when`(container).dlcPackManager
+        Mockito.doReturn(asrModelManager).`when`(container).asrModelManager
         Mockito.doReturn(screenRecognitionGate).`when`(container).screenRecognitionGate
+        whenever(asrModelManager.state).thenReturn(
+            kotlinx.coroutines.flow.MutableStateFlow(com.meapet.mobile.asr.AsrModelState.NotImported)
+        )
         Mockito.doReturn(AppConfig.DEFAULT).`when`(container).config
         // 出厂人设按语言取（currentFactoryPrompt → PersonaTexts.DEFAULTS[aiLanguage]）；
         // mock 缺省给 null 会让 map 取键直接炸，桩成中文

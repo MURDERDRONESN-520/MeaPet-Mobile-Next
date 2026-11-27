@@ -1142,4 +1142,6 @@
     <string name="overlay_region_hint">ドラッグで文字を選択 · 離すとコピー · タップでキャンセル</string>
     <string name="asr_state_listening">聞き取り中…話し終わったら離してください</string>
     <string name="asr_state_error">音声認識に失敗しました</string>
+    <string name="settings_dlc_asr_enable">オンデバイス音声認識パックをロード</string>
+    <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
 </resources>
