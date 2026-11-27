@@ -76,7 +76,7 @@ class OverlayInputWindow(
         private const val DOUBLE_TAP_TIMEOUT_MS = 300L
         private const val BAR_VISIBLE_DP = 4f     // 可见条高
         private const val BAR_TOUCH_DP = 20f      // 触摸目标高（放大，免得细条点不中）
-        private const val HANDLE_BAR_WIDTH_DP = 40f  // 灰条可见条宽（居中）
+        private const val HANDLE_BAR_WIDTH_DP = 120f // 灰条可见条宽（居中，人裁 3 倍于初版 40dp）
 
         /**
          * 取得焦点后的静默期：期间忽略失焦回调。
@@ -154,11 +154,11 @@ class OverlayInputWindow(
         private set
 
     // ----- 拖动状态（左侧抓手拖动） -----
-    // fa-asr 底部小灰条：逐帧 raw 增量 + 亚像素 carry（防拖曳抽搐，照 FloatingAssistant PanelDragHandle 做法）
+    // 底部小灰条拖曳：记录按下时"手指 ↔ 窗口"的抓握偏移，之后绝对定位（窗口跟着手指 1:1）
+    private var grabOffsetX = 0f
+    private var grabOffsetY = 0f
     private var dragStartRawX = 0f
     private var dragStartRawY = 0f
-    private var dragCarryX = 0f
-    private var dragCarryY = 0f
     private var dragMoved = false
     private var lastTapUpMs = 0L
 
@@ -406,9 +406,12 @@ class OverlayInputWindow(
     // ================ 内部 ================
 
     /**
-     * 底部小灰条手势（照 FloatingAssistant PanelDragHandle 做法）：
-     * - 按住拖曳 = 移动输入条：逐帧 raw 增量 + 亚像素 carry，避免 GestureDetector 那种
-     *   累计量当逐帧增量导致的"窗跑得比手指快、撞边回弹"抽搐；
+     * 底部小灰条手势：
+     * - 按住拖曳 = **绝对定位**：记录按下时"手指 ↔ 窗口"的抓握偏移，之后
+     *   `params = 当前手指位置 - grabOffset`，窗口相对手指永远固定、1:1 跟手。
+     *   踩坑（2026-11-27 人报"灵敏度超高"）：初版每帧把"相对 DOWN 的累计位移"
+     *   直接加到 params 上（params += dx），10 帧走 100px 会累加成 550px——
+     *   这就是"用了乘法"的错觉根因。绝对定位从数学上根除。
      * - 双击 = 关闭输入框（人裁：去除关闭按钮后，双击是唯一关闭手势）。
      */
     private fun handleDrag(event: MotionEvent): Boolean {
@@ -416,8 +419,8 @@ class OverlayInputWindow(
             MotionEvent.ACTION_DOWN -> {
                 dragStartRawX = event.rawX
                 dragStartRawY = event.rawY
-                dragCarryX = 0f
-                dragCarryY = 0f
+                grabOffsetX = event.rawX - params.x
+                grabOffsetY = event.rawY - params.y
                 dragMoved = false
                 return true
             }
@@ -427,15 +430,11 @@ class OverlayInputWindow(
                 if (!dragMoved && dx * dx + dy * dy < DRAG_SLOP_SQ_PX) return true
                 dragMoved = true
                 val dm = ctx.resources.displayMetrics
-                // 逐帧增量 = (本次 raw 位移 + 上帧小数余量)，取整后把余数留给下一帧
-                val nextX = dx + dragCarryX
-                val nextY = dy + dragCarryY
-                val stepX = nextX.toInt()
-                val stepY = nextY.toInt()
-                dragCarryX = nextX - stepX
-                dragCarryY = nextY - stepY
-                params.x = (params.x + stepX).coerceIn(0, (dm.widthPixels - params.width).coerceAtLeast(0))
-                params.y = (params.y + stepY).coerceIn(0, (dm.heightPixels - params.height).coerceAtLeast(0))
+                // 绝对定位：窗口 = 手指 - 抓握偏移（1:1，无累加、无放大）
+                params.x = (event.rawX - grabOffsetX).toInt()
+                    .coerceIn(0, (dm.widthPixels - params.width).coerceAtLeast(0))
+                params.y = (event.rawY - grabOffsetY).toInt()
+                    .coerceIn(0, (dm.heightPixels - params.height).coerceAtLeast(0))
                 try { windowManager.updateViewLayout(rootView, params) } catch (_: Exception) {}
                 return true
             }
