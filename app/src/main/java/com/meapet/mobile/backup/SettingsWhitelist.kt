@@ -74,7 +74,7 @@ object SettingsWhitelist {
      * 防漂移哨兵=31 键。三档滑条改造删掉 web_search_enabled / reuse 两键；凭证 key 单列独立类别。
      * 清单在 BackupExportKeys；此处只锁数量。
      */
-    const val KEY_COUNT = 32
+    const val KEY_COUNT = 33
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"
@@ -166,22 +166,31 @@ object SettingsWhitelist {
     // 三格都是字符串，且与设置白名单彻底隔离——api_key 曾长期被排除在设置包外，
     // 现在改由用户显式勾选「凭证」类别决定去留，不再藏在设置里当敏感例外。
 
-    /** 只导出 CREDENTIALS 三格；形与设置包相同（JsonObject），但来源与勾选独立。 */
+    /** 多 provider 的 key 派生键前缀（动态键，不进固定清单，按前缀归类到凭证类别）。 */
+    private const val PROVIDER_KEY_PREFIX = com.meapet.mobile.settings.ProviderStore.KEY_PREFIX
+
+    /** 只导出 CREDENTIALS 各格；形与设置包相同（JsonObject），但来源与勾选独立。 */
     fun encodeCredentials(prefs: Preferences): String {
         val properties = mutableMapOf<String, JsonPrimitive>()
         for (name in BackupExportKeys.CREDENTIALS) {
             val raw = prefs[stringPreferencesKey(name)] ?: continue
             properties[name] = JsonPrimitive(raw)
         }
+        // 多 provider 的每个 key：provider_key_<id> 也归凭证类别（默认不勾选）
+        for ((key, value) in prefs.asMap()) {
+            if (key.name.startsWith(PROVIDER_KEY_PREFIX) && value is String) {
+                properties[key.name] = JsonPrimitive(value)
+            }
+        }
         return json.encodeToString(JsonObject.serializer(), JsonObject(properties))
     }
 
-    /** 凭证包 → 三格字符串补丁；非凭证键整包拒绝（与设置包同口径）。 */
+    /** 凭证包 → 字符串补丁；非凭证键整包拒绝（与设置包同口径）。 */
     fun decodeCredentials(text: String): Preferences {
         val obj = json.decodeFromString(JsonObject.serializer(), text)
         val out = emptyPreferences().toMutablePreferences()
         for ((name, element) in obj) {
-            if (name !in BackupExportKeys.CREDENTIALS) {
+            if (name !in BackupExportKeys.CREDENTIALS && !name.startsWith(PROVIDER_KEY_PREFIX)) {
                 throw ManifestRejectException("凭证包含非凭证键: $name")
             }
             out[stringPreferencesKey(name)] = element.jsonPrimitive.content

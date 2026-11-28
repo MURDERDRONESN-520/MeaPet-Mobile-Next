@@ -57,9 +57,9 @@ import kotlin.math.roundToInt
  * 一段走完记一段，下一段等下次打开先问「要不要继续」。
  */
 const val TOUR_STAGE_NOT_STARTED = 0
-/** 段1：提供商·介绍。 */
+/** 段1：供应商·介绍。 */
 const val TOUR_STAGE_PROVIDER_INTRO_DONE = 1
-/** 段2：提供商·教设置 + 语音·介绍。 */
+/** 段2：供应商·教设置 + 语音·介绍。 */
 const val TOUR_STAGE_VOICE_INTRO_DONE = 2
 /** 段3：语音·教设置 + 识屏·介绍。 */
 const val TOUR_STAGE_SCREEN_INTRO_DONE = 3
@@ -96,7 +96,7 @@ enum class TourStep {
     /** 段5：菜单里剩下几样（查看记忆、清除对话、悬浮窗）。 */
     MENU_OTHERS,
 
-    /** 设置根页：提供商入口。 */
+    /** 设置根页：供应商入口。 */
     SETTINGS_PROVIDER,
     /** 设置根页：语音入口。 */
     SETTINGS_VOICE,
@@ -111,11 +111,11 @@ enum class TourStep {
     /** 子页顶栏左上角的返回箭头（回设置根页）。 */
     BACK_TO_ROOT,
 
-    /** 提供商页：API Key。 */
+    /** 供应商页：API Key。 */
     PROVIDER_KEY,
-    /** 提供商页：API 地址。 */
+    /** 供应商页：API 地址。 */
     PROVIDER_URL,
-    /** 提供商页：模型名。 */
+    /** 供应商页：模型名。 */
     PROVIDER_MODEL,
 
     /** 语音页：模型卡。 */
@@ -553,7 +553,7 @@ object TourCopy {
         TourStep.MENU_SETTINGS -> R.string.onboarding_body_menu_settings
         TourStep.SETTINGS_PROVIDER -> R.string.onboarding_body_settings_provider
 
-        // ── 提供商三栏：段1 讲概念，段2 讲该填什么 ──
+        // ── 供应商三栏：段1 讲概念，段2 讲该填什么 ──
         TourStep.PROVIDER_KEY -> if (stage == TOUR_STAGE_PROVIDER_INTRO_DONE)
             R.string.onboarding_body_provider_key_intro
         else

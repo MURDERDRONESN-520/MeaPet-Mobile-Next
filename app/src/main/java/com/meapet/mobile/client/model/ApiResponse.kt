@@ -19,11 +19,67 @@ import kotlinx.serialization.json.jsonPrimitive
  * 与 [ApiRequest] 对应：仅做 JSON 结构解析，不定义任何业务领域数据类。
  * 调用方将 [com.meapet.mobile.client.OpenAiCompatibleClient] 返回的原始 JSON 传入即可。
  */
+/**
+ * 探测到的模型候选（对齐 dsh `LlmDiscoveredModel`）：端点披露多少填多少，
+ * 缺字段保留 null（不猜、不填假值）。
+ */
+data class DiscoveredModel(
+    val id: String,
+    val name: String? = null,
+    val contextWindow: Int? = null,
+    val maxTokens: Int? = null,
+)
+
 object ApiResponse {
 
     private const val TAG = "ApiResponse"
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * 从 `/models` 响应提取模型候选（对齐 dsh discovery.ts 的探测解析）。
+     * - 兼容 `data[].id` 与顶层数组；
+     * - **name 缺省回退 id**（dsh: `label(name, display_name, displayName) ?? id`）——这是"自动填显示名"的关键；
+     * - 容量按 dsh 的字段别名表读，只接受正整数（dsh capacity()）。
+     */
+    fun discoveredModels(body: String): List<DiscoveredModel> = try {
+        val root = json.parseToJsonElement(body)
+        val array: JsonArray = when (root) {
+            is JsonObject -> root["data"] as? JsonArray ?: return emptyList()
+            is JsonArray -> root
+            else -> return emptyList()
+        }
+        array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val id = label(obj, "id") ?: return@mapNotNull null
+            DiscoveredModel(
+                id = id,
+                // dsh 语义：name 缺省回退 id，保证模型卡有显示名
+                name = label(obj, "name", "display_name", "displayName") ?: id,
+                contextWindow = capacity(
+                    obj, "contextWindow", "context_window", "context_length", "max_input_tokens"
+                ),
+                maxTokens = capacity(
+                    obj, "maxOutputTokens", "max_output_tokens", "maxTokens", "max_tokens"
+                ),
+            )
+        }.distinctBy { it.id }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "discoveredModels parse failed: ${e.message}")
+        emptyList()
+    }
+
+    /** 字符串字段：首个非空值（dsh label）。 */
+    private fun label(obj: JsonObject, vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+        obj[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** 容量字段：首个正整数（dsh capacity）。 */
+    private fun capacity(obj: JsonObject, vararg keys: String): Int? = keys.firstNotNullOfOrNull { key ->
+        obj[key]?.jsonPrimitive?.contentOrNull?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+    }
 
     /**
      * 从 `/chat/completions` 响应提取 `usage.prompt_tokens`——**本次请求实际装进窗口的输入 token**，

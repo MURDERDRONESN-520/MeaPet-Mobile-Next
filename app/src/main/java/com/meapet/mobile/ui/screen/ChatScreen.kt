@@ -138,7 +138,7 @@ import com.meapet.mobile.ui.component.EditMessageDialog
 private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, AFFECTION }
 
 /**
- * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在提供商页、段3 起在语音页、段4 起在识屏页。
+ * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在供应商页、段3 起在语音页、段4 起在识屏页。
  * 段5 讲的是聊天页自己的三点菜单，**不离开聊天页**——所以返回 null，调用方保持 Page.CHAT。
  * 入口步不用给——每段都从自己那条链的链首起步（见 [OnboardingTour.startAt]）。
  */
@@ -267,7 +267,7 @@ fun ChatScreenContent(
     var tourLanding by remember { mutableStateOf<SettingsPage?>(null) }
 
     // 续播那几段全程在设置页里走（洞都在设置页），走完这一段才放人出去；
-    // 段1 只在提供商那三步兜一下（那时是用户自己从菜单点进来的）。
+    // 段1 只在供应商那三步兜一下（那时是用户自己从菜单点进来的）。
     // currentPage 也在 key 里：系统返回键把人带回聊天页时，这一段要立刻把人带回设置页——
     // 不然洞留在已经不存在的控件坐标上，遮罩盖着一张对不上号的框。
     LaunchedEffect(OnboardingTour.active, OnboardingTour.step, OnboardingTour.endStage, currentPage) {

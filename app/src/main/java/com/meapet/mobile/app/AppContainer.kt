@@ -205,6 +205,16 @@ class AppContainer(
         SettingsManager(context, atRestDataKeyProvider) { aiLanguage }
     }
 
+    /** 内置模型 catalog（models.dev 5 字段裁剪）：供应商页采纳模型时按 id 预填元数据。 */
+    val modelCatalog: com.meapet.mobile.settings.ModelCatalog by lazy {
+        com.meapet.mobile.settings.ModelCatalog(context)
+    }
+
+    /** 多 provider 存储（multi-provider）：并存的配置、key 派生键、老配置迁移。 */
+    val providerStore: com.meapet.mobile.settings.ProviderStore by lazy {
+        com.meapet.mobile.settings.ProviderStore(context)
+    }
+
     /** 文件级常驻加密接缝：开关关（出厂态）时行为与明文时代逐字节一致。导出线也用它做解密读。 */
     val atRestCrypto: com.meapet.mobile.security.AtRestCrypto by lazy {
         com.meapet.mobile.security.AtRestCrypto.providerBacked(
@@ -499,7 +509,8 @@ class AppContainer(
             config = config,
             // 统一工具注册表（llz tool-mode）：web 工具（独立开关）+ 记忆工具（记忆开启时）。
             // 关闭全部工具时传 null，不传 tools，行为与工具模式引进前逐字节一致。
-            toolRegistry = buildToolRegistry()
+            toolRegistry = buildToolRegistry(),
+            providerStore = providerStore
         )
     }
 
@@ -558,7 +569,8 @@ class AppContainer(
         com.meapet.mobile.client.ContextCapacityProvider(
             settingsManager = settingsManager,
             clientFactory = { apiClient },
-            scope = applicationScope
+            scope = applicationScope,
+            providerStore = providerStore
         )
     }
 

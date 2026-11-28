@@ -9,6 +9,10 @@ object SettingsKeys {
     const val API_KEY = "api_key"
     const val API_URL = "api_url"
     const val MODEL = "model"
+    /** 多 provider 配置 JSON（非 key 部分）；key 走 provider_key_<id> 派生键。 */
+    const val PROVIDERS_JSON = "providers_json"
+    /** 老单份配置已迁移到多 provider 的标记。 */
+    const val PROVIDER_MIGRATION_DONE = "provider_migration_done"
     const val TEMPERATURE = "temperature"
     const val MAX_TOKENS = "max_tokens"
 
@@ -341,7 +345,7 @@ object SettingsKeys {
     // ── 新手引导 ──────────────────────────────────────
     /**
      * 引导阶段（**分段引导**，跨启动推进，值域见 `ui/onboarding/OnboardingTour.kt` 的常量）：
-     * 0 = 还没开始；1 = 段1（提供商·介绍）完；2 = 段2（提供商·教设置 + 语音·介绍）完；
+     * 0 = 还没开始；1 = 段1（供应商·介绍）完；2 = 段2（供应商·教设置 + 语音·介绍）完；
      * 3 = 段3（语音·教设置 + 识屏·介绍）完；4 = 全部完成（或用户跳过/拒绝，不再打扰）。
      * 段1 只在**第一次打开**自动播；之后每段都要等**下一次打开**先问「要不要继续」。
      */
@@ -559,6 +563,8 @@ object BackupExportKeys {
         "click_poetry_search_keywords", "update_check_url", "avatar",
         SettingsKeys.WEB_SEARCH_PROVIDER, SettingsKeys.MEMORY_MODE,
         SettingsKeys.GOMOKU_STYLE,
+        // multi-provider：非 key 配置随设置导出；各 provider 的 key 走凭证类别
+        SettingsKeys.PROVIDERS_JSON,
     )
 
     val INT = listOf(

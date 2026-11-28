@@ -1,6 +1,7 @@
 package com.meapet.mobile.client
 
 import android.util.Log
+import com.meapet.mobile.settings.ProviderStore
 import com.meapet.mobile.settings.SettingsManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,7 @@ class ContextCapacityProvider(
     private val settingsManager: SettingsManager,
     private val clientFactory: () -> OpenAiCompatibleClient,
     private val scope: CoroutineScope,
+    private val providerStore: ProviderStore? = null,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private data class Entry(val key: String, val tokens: Int?, val at: Long)
@@ -43,6 +45,9 @@ class ContextCapacityProvider(
     /** 当前生效的原始容量与来源（同步读取，不阻塞）。 */
     fun current(): ContextCapacity {
         settingsManager.getContextWindowTokensOrNull()?.let { return ContextCapacity(it, CapacitySource.MANUAL) }
+        // dsh catalog 语义：模型声明的 contextWindow 是能力描述，比探测值更可信（但仍低于用户手动值）
+        val declared = providerStore?.declaredCapacity(settingsManager.getModel())?.first
+        if (declared != null && declared > 0) return ContextCapacity(declared, CapacitySource.DECLARED)
         val e = cache
         if (e != null && e.key == currentKey() && e.tokens != null) {
             return ContextCapacity(e.tokens, CapacitySource.PROBED)
@@ -50,8 +55,16 @@ class ContextCapacityProvider(
         return ContextCapacity(fallbackCapacity(settingsManager.getApiUrl()), CapacitySource.FALLBACK)
     }
 
-    /** 当前有效预算（容量 × 0.85 − max_tokens，下限容量 25%）。 */
-    fun budget(): Int = effectiveBudget(current().tokens, settingsManager.getMaxTokens())
+    /**
+     * 当前输出预留：模型声明的 maxOutput（dsh catalog maxTokens=输出上限能力）优先，
+     * 未声明回落全局请求 maxTokens。注意这是**预算预留**，不是请求参数。
+     */
+    fun outputReserve(): Int =
+        providerStore?.declaredCapacity(settingsManager.getModel())?.second
+            ?.takeIf { it > 0 } ?: settingsManager.getMaxTokens()
+
+    /** 当前有效预算（容量 × 0.85 − 输出预留，下限容量 25%）。 */
+    fun budget(): Int = effectiveBudget(current().tokens, outputReserve())
 
     /** 缓存缺失、过期或对应设置已变时返回 true。 */
     fun needsRefresh(): Boolean {
@@ -62,6 +75,8 @@ class ContextCapacityProvider(
     /** 需要时后台刷新（不阻塞调用方）。统一入口。 */
     fun refreshIfNeeded() {
         if (settingsManager.getContextWindowTokensOrNull() != null) return
+        // 模型卡已声明窗口时无需探测（dsh catalog 能力比探测更可信）
+        if (providerStore?.declaredCapacity(settingsManager.getModel())?.first?.takeIf { it > 0 } != null) return
         if (!needsRefresh()) return
         refresh()
     }

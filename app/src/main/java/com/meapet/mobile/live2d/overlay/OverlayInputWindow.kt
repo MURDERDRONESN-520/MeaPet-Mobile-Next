@@ -305,13 +305,19 @@ class OverlayInputWindow(
             }
 
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                // 键盘收起后，返回键会先落到本窗口。若照单吞下，下层应用就再也收不到
-                // 返回；这里把「按了返回」读作「不想打字了」，归还焦点后照常消费掉这一下。
-                if (event.keyCode == KeyEvent.KEYCODE_BACK &&
-                    event.action == KeyEvent.ACTION_UP && engaged
-                ) {
-                    releaseFocus("back key")
-                    return true
+                // 键盘收起按钮发出的返回键：DOWN 一定先落到本窗口，而 UP 会被 IME
+                // 自己消费掉收起键盘（或迟到时 engaged 已变）。旧实现只等 UP 才归还焦点，
+                // 于是「点软键盘收起按钮」这一次返回被直接丢掉——键盘收了，焦点却仍在悬浮窗。
+                // 改在 DOWN 即归还焦点；同一次按键的 UP 也吞掉，避免孤立 UP 落到下层应用。
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (event.action == KeyEvent.ACTION_DOWN && engaged) {
+                        releaseFocus("back key (down)")
+                        return true
+                    }
+                    if (event.action == KeyEvent.ACTION_UP && !engaged) {
+                        // 归还焦点后到来的配对 UP：吞掉，防止下层应用收到孤立 UP
+                        return true
+                    }
                 }
                 return super.dispatchKeyEvent(event)
             }

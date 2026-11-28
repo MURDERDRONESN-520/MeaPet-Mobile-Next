@@ -310,10 +310,8 @@ internal fun SettingsScreen(
                     SettingsPage.ROOT -> RootPage(state = state, onNavigate = { page = it })
 
                     SettingsPage.PROVIDER -> {
-                        SettingsCard { ApiConfigSection(state, settingsViewModel, local) }
-                        SettingsCard {
-                            ModelParamsSection(state, settingsViewModel, local, darkTheme)
-                        }
+                        // multi-provider：供应商页取代原单份 ApiConfig/ModelParams（两套 UI 共享 ProviderStore 内核）
+                        SettingsCard { ProviderPage(settingsViewModel, local, darkTheme) }
                         SettingsCard {
                             com.meapet.mobile.ui.screen.settings.WebSearchSection(
                                 state, settingsViewModel, local, darkTheme

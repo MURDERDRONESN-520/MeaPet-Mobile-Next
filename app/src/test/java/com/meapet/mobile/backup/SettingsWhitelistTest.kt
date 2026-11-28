@@ -19,6 +19,8 @@ class SettingsWhitelistTest {
     private fun snapshot(): Preferences = mutablePreferencesOf().apply {
         this[stringPreferencesKey("api_url")] = "https://example.test/v1"
         this[stringPreferencesKey("model")] = "某模型"
+        // multi-provider：非 key 配置随设置包走；key 走凭证包
+        this[stringPreferencesKey("providers_json")] = "[{\"id\":\"p1\",\"apiUrl\":\"https://example.test/v1\"}]"
         this[stringPreferencesKey("system_prompt")] = "包含\"引号\"与换行\n的长文本"
         this[stringPreferencesKey("theme_mode")] = "dark"
         this[stringPreferencesKey("color_preset")] = "ocean"

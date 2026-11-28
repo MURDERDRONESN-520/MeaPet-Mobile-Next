@@ -64,7 +64,9 @@ class ChatService(
     private val knowledgeRetriever: KnowledgeRetriever? = null,
     private val config: AppConfig = AppConfig.DEFAULT,
     /** 统一工具注册表（web + 记忆工具）；null = 不启用工具面，行为与引进前逐字节一致。 */
-    private val toolRegistry: com.meapet.mobile.chat.tools.ToolRegistry? = null
+    private val toolRegistry: com.meapet.mobile.chat.tools.ToolRegistry? = null,
+    /** 多 provider 存储：模型卡声明的 contextWindow/maxOutput 用于预算（dsh catalog 语义）；null = 回落全局。 */
+    private val providerStore: com.meapet.mobile.settings.ProviderStore? = null
 ) {
     /**
      * 在途 turn 的唯一句柄（主界面/悬浮窗/识屏共享本实例，进程级可见）。
@@ -307,8 +309,13 @@ class ChatService(
 
                 // 上下文用量：分段此刻算（apiMessages 就是真要发出去的那份），但总量要等响应回来
                 // 才有真实 usage.prompt_tokens（人裁 2026-11-26）。窗口/阈值走 ContextBudget 同口径。
-                val contextWindow = settingsManager.getContextWindowTokens()
-                val budget = ContextBudget.thresholdTokens(contextWindow, maxTokens)
+                // dsh catalog 语义：模型卡声明的 contextWindow/maxOutput 优先于全局值做预算；
+                // 请求体 max_tokens 仍用全局 maxTokens（对应 dsh configured cap，不是 catalog 能力）。
+                val declared = providerStore?.declaredCapacity(model)
+                val contextWindow = declared?.first?.takeIf { it > 0 }
+                    ?: settingsManager.getContextWindowTokens()
+                val outputReserve = declared?.second?.takeIf { it > 0 } ?: maxTokens
+                val budget = ContextBudget.thresholdTokens(contextWindow, outputReserve)
                 val usageThreshold = (budget as? ContextBudget.Verdict.Ok)?.thresholdTokens ?: 0
                 var promptTokensActual: Int? = null
 

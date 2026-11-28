@@ -50,7 +50,7 @@ internal fun DeveloperSection(
     )
     Spacer(Modifier.height(8.dp))
 
-    // 本地编辑文本，失焦时解析落盘（与提供商页输入框同形状）
+    // 本地编辑文本，失焦时解析落盘（与供应商页输入框同形状）
     var text by remember(state.clickPoetryProbability) {
         mutableStateOf(state.clickPoetryProbability.toString())
     }

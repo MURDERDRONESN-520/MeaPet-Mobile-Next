@@ -1,0 +1,196 @@
+package com.meapet.mobile.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/**
+ * 多 provider 存储（multi-provider 提案）。
+ *
+ * 把单份 `api_key`/`api_url`/`model` 扩展为并存的多 provider：
+ * - 非 key 配置（id / 显示名 / URL / 协议 / 模型列表 / 推理等级 / compat）整体存 [KEY_PROVIDERS_JSON]；
+ * - 每个 provider 的 key 单独存派生键 `provider_key_<id>`，便于备份按 CREDENTIALS 类别分离（key 默认排除导出）。
+ *
+ * 安全模型沿用既有裁决（local-data-encryption / app-data-export）：默认明文 + Android 沙箱保护，
+ * 导出默认排除 key——不额外引入加密。
+ *
+ * Provider ID 永久不可改（改 id 会抽空请求快照/会话/凭据引用），改名走"新建 + 删旧"。
+ */
+class ProviderStore(private val context: Context) {
+
+    private val dataStore = context.appDataStore
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
+
+    /** 内存快照：供预算链路同步读取模型能力声明（不阻塞）。 */
+    @Volatile
+    private var providersCache: List<ProviderConfig> = emptyList()
+
+    init {
+        scope.launch {
+            providersFlow.collect { providersCache = it }
+        }
+    }
+
+    /**
+     * 按 model id 查模型能力声明（contextWindow / maxOutput）——dsh catalog 语义：
+     * 描述模型规模、用于预算，**不作为请求参数**。未声明返回 (null, null)，调用方回落全局。
+     */
+    fun declaredCapacity(modelId: String): Pair<Int?, Int?> {
+        val m = providersCache.asSequence()
+            .flatMap { it.models.asSequence() }
+            .firstOrNull { it.id == modelId } ?: return null to null
+        return m.contextWindow to m.maxOutput
+    }
+
+    // ── Keys ──────────────────────────────────────────
+    private val keyProvidersJson = stringPreferencesKey(SettingsKeys.PROVIDERS_JSON)
+    private val keyLegacyMigrated = stringPreferencesKey(SettingsKeys.PROVIDER_MIGRATION_DONE)
+    // 老单份配置（迁移源）
+    private val keyLegacyApiKey = stringPreferencesKey(SettingsKeys.API_KEY)
+    private val keyLegacyApiUrl = stringPreferencesKey(SettingsKeys.API_URL)
+    private val keyLegacyModel = stringPreferencesKey(SettingsKeys.MODEL)
+
+    /** 所有 provider 的非 key 配置。 */
+    val providersFlow: Flow<List<ProviderConfig>> = dataStore.data.map { prefs ->
+        decodeProviders(prefs[keyProvidersJson])
+    }
+
+    /** 是否已做过老单份配置迁移（null = 从未检查）。 */
+    val migrationDoneFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[keyLegacyMigrated] == "true"
+    }
+
+    suspend fun providers(): List<ProviderConfig> = decodeProviders(
+        dataStore.data.map { it[keyProvidersJson] }.firstOrNull()
+    )
+
+    private fun decodeProviders(raw: String?): List<ProviderConfig> = try {
+        if (raw.isNullOrBlank()) emptyList() else json.decodeFromString<List<ProviderConfig>>(raw)
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    suspend fun saveProviders(providers: List<ProviderConfig>) {
+        dataStore.edit { prefs -> prefs[keyProvidersJson] = json.encodeToString(providers) }
+    }
+
+    suspend fun addProvider(config: ProviderConfig) {
+        val current = providersOnce().toMutableList()
+        if (current.any { it.id == config.id }) return
+        current += config
+        saveProviders(current)
+    }
+
+    suspend fun removeProvider(id: String) {
+        val current = providersOnce().filterNot { it.id == id }
+        saveProviders(current)
+        dataStore.edit { prefs -> prefs.remove(stringPreferencesKey(keyPrefix + id)) }
+    }
+
+    /** 改显示名/URL/协议等（ID 不可改）。 */
+    suspend fun updateProvider(id: String, transform: (ProviderConfig) -> ProviderConfig) {
+        val current = providersOnce().map { if (it.id == id) transform(it) else it }
+        saveProviders(current)
+    }
+
+    // ── key 派生键（备份按 CREDENTIALS 分离）──────────
+    private val keyPrefix = "provider_key_"
+
+    fun keyPrefKey(id: String) = stringPreferencesKey(keyPrefix + id)
+
+    suspend fun getKey(id: String): String =
+        dataStore.data.map { it[keyPrefKey(id)] ?: "" }.firstOrNull() ?: ""
+
+    suspend fun setKey(id: String, key: String) {
+        dataStore.edit { prefs -> prefs[keyPrefKey(id)] = key }
+    }
+
+    suspend fun markMigrationDone() {
+        dataStore.edit { prefs -> prefs[keyLegacyMigrated] = "true" }
+    }
+
+    /**
+     * 老单份配置快照——决定是否要弹窗让用户填 provider id。
+     * 有 key/url/model 任一非空值、且未标记迁移、且 providers_json 为空时，视为"待迁移"。
+     */
+    data class LegacySnapshot(val apiKey: String, val apiUrl: String, val model: String) {
+        val needsMigration: Boolean get() = apiKey.isNotBlank() || apiUrl.isNotBlank() || model.isNotBlank()
+    }
+
+    suspend fun legacySnapshot(): LegacySnapshot = dataStore.data.map { prefs ->
+        LegacySnapshot(
+            apiKey = prefs[keyLegacyApiKey] ?: "",
+            apiUrl = prefs[keyLegacyApiUrl] ?: "",
+            model = prefs[keyLegacyModel] ?: "",
+        )
+    }.firstOrNull() ?: LegacySnapshot("", "", "")
+
+    suspend fun needsMigration(): Boolean {
+        if (migrationDoneFlow.firstOrNull() == true) return false
+        if (providersOnce().isNotEmpty()) return false
+        return legacySnapshot().needsMigration
+    }
+
+    /** 用用户填的 id 把老配置平移为默认 provider（协议 openai-completions）。 */
+    suspend fun migrateLegacy(id: String) {
+        val legacy = legacySnapshot()
+        val modelId = legacy.model.ifBlank { SettingsKeys.Defaults.MODEL }
+        val config = ProviderConfig(
+            id = id,
+            displayName = id,
+            apiUrl = legacy.apiUrl.ifBlank { SettingsKeys.Defaults.API_URL },
+            protocol = "openai-completions",
+            models = listOf(ProviderModel(id = modelId)),
+        )
+        dataStore.edit { prefs ->
+            prefs[keyProvidersJson] = json.encodeToString(listOf(config))
+            prefs[keyPrefKey(id)] = legacy.apiKey
+            prefs[keyLegacyMigrated] = "true"
+        }
+    }
+
+    /** 一次性读取 providers（无流订阅场景）。 */
+    private suspend fun providersOnce(): List<ProviderConfig> = providers()
+
+    companion object {
+        /** key 派生键前缀——备份白名单据此把 provider key 归到 CREDENTIALS。 */
+        const val KEY_PREFIX = "provider_key_"
+    }
+}
+
+/** 一个 provider 的非 key 配置（key 单独存派生键）。 */
+@Serializable
+data class ProviderConfig(
+    val id: String,
+    val displayName: String = id,
+    val apiUrl: String = "",
+    /** openai-completions / openai-responses / anthropic-messages / google-generative-ai。 */
+    val protocol: String = "openai-completions",
+    val models: List<ProviderModel> = emptyList(),
+    /** 来自哪个内置供应商预设（null = 自定义 API 端点）。 */
+    val presetId: String? = null,
+)
+
+/** provider 下的一个模型条目（模型逐项字段）。 */
+@Serializable
+data class ProviderModel(
+    val id: String,
+    val displayName: String? = null,
+    val contextWindow: Int? = null,
+    val maxOutput: Int? = null,
+    val inputText: Boolean = true,
+    // 对齐 dsh 路由 defaultInput=[text,image]：新模型默认两种都选，文本可直接取消（剩图片）
+    val inputImage: Boolean = true,
+)

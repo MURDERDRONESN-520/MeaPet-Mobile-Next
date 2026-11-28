@@ -31,8 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.meapet.mobile.R
 import com.meapet.mobile.backup.BackupExporter
 import com.meapet.mobile.backup.BackupService
@@ -76,39 +74,15 @@ fun UpgradeBackupDialog(
         if (state.exportSucceeded) onExported()
     }
 
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-    ) {
-        Card(
-            modifier = Modifier
-                .padding(horizontal = 24.dp, vertical = 48.dp)
-                .widthIn(max = 420.dp)
-                .fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(
-                    text = stringResource(R.string.upgrade_backup_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(12.dp))
-
+    com.meapet.mobile.ui.InitPageScaffold(
+            title = stringResource(R.string.upgrade_backup_title),
+            body = {
                 Text(
                     text = stringResource(R.string.upgrade_backup_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-
                 Spacer(Modifier.height(16.dp))
-
                 OutlinedTextField(
                     value = pwd,
                     onValueChange = { pwd = it },
@@ -142,51 +116,37 @@ fun UpgradeBackupDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-
                 state.notice?.let { message ->
                     Text(
                         message,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                     )
                 }
-
-                Spacer(Modifier.height(12.dp))
-
+            },
+            actions = {
                 OutlinedButton(
                     enabled = !state.busy,
                     onClick = {
                         when {
-                            pwd.isEmpty() ->
-                                viewModel.report(context.getString(R.string.settings_data_need_pwd))
-                            pwd != pwdAgain ->
-                                viewModel.report(context.getString(R.string.settings_data_pwd_mismatch_report))
+                            pwd.isEmpty() -> viewModel.report(context.getString(R.string.settings_data_need_pwd))
+                            pwd != pwdAgain -> viewModel.report(context.getString(R.string.settings_data_pwd_mismatch_report))
                             else -> exportLauncher.launch(exportFileName)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        if (state.busy) stringResource(R.string.settings_data_busy)
-                        else stringResource(R.string.upgrade_backup_confirm)
-                    )
+                    Text(if (state.busy) stringResource(R.string.settings_data_busy)
+                         else stringResource(R.string.upgrade_backup_confirm))
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(
-                        enabled = !state.busy,
-                        onClick = onDeferred
-                    ) {
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(enabled = !state.busy, onClick = onDeferred) {
                         Text(stringResource(R.string.upgrade_backup_dismiss))
                     }
                 }
-            }
-        }
-    }
+            },
+        mandatory = false, // 「暂不」是合法稳态
+    )
 }

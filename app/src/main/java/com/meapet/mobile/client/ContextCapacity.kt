@@ -10,7 +10,14 @@ import kotlinx.serialization.json.longOrNull
 /**
  * 上下文容量（原始容量，输入输出合计，单位 token）的来源。
  */
-enum class CapacitySource { MANUAL, PROBED, FALLBACK }
+enum class CapacitySource {
+    /** 用户在设置里手动填的窗口。 */
+    MANUAL,
+    /** 模型卡声明的窗口（dsh catalog 语义，按模型走）。 */
+    DECLARED,
+    PROBED,
+    FALLBACK
+}
 
 /** 容量及其来源。 */
 data class ContextCapacity(val tokens: Int, val source: CapacitySource)

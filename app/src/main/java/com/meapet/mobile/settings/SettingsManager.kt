@@ -208,7 +208,7 @@ class SettingsManager(
         prefs[KEY_MAX_TOKENS] ?: SettingsKeys.Defaults.MAX_TOKENS
     }
 
-    /** 模型上下文窗口（token）流。提供商页那格输入框吃它。 */
+    /** 模型上下文窗口（token）流。供应商页那格输入框吃它。 */
     val contextWindowTokensFlow: Flow<Int> = dataStore.data.map { prefs ->
         prefs[KEY_CONTEXT_WINDOW_TOKENS] ?: SettingsKeys.Defaults.CONTEXT_WINDOW_TOKENS
     }

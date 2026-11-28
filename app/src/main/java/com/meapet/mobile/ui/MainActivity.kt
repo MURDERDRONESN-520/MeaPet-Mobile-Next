@@ -19,6 +19,7 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,8 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -318,6 +321,11 @@ class MainActivity : ComponentActivity() {
 
                 var showUpdateOptInDialog by remember { mutableStateOf(false) }
 
+                // 老单份配置 → 多 provider 迁移（multi-provider）：检测出老配置必须先起名迁移，
+                // 迁移完成前不放行引导/升级门/补记——它们都依赖 provider 配置存在。
+                var showProviderMigration by remember { mutableStateOf(false) }
+                var providerMigrationChecked by remember { mutableStateOf(false) }
+
                 // 首次启动（first_launch）：先落 first_launch=false，再弹「是否启用检查更新」。
                 var startupChecked by remember { mutableStateOf(false) }
                 // 打开次数先落成 Compose 状态：引导要按"第几次打开"分流（第 1 次自动播，第 2 次起先问）
@@ -340,12 +348,22 @@ class MainActivity : ComponentActivity() {
                     startupChecked = true
                 }
 
-                // ── 首次引导（第一段：输入框→发送→报错→提供商页）──
+                // 老配置迁移检测：必须在 startupChecked 后（等快照就绪），且在引导/升级门之前。
+                LaunchedEffect(startupChecked) {
+                    if (!startupChecked || providerMigrationChecked) return@LaunchedEffect
+                    if (container.providerStore.needsMigration()) {
+                        showProviderMigration = true
+                    } else {
+                        providerMigrationChecked = true
+                    }
+                }
+
+                // ── 首次引导（第一段：输入框→发送→报错→供应商页）──
                 // 只对"没配过 Key 的新用户"播一次；弹窗都关掉之后再起，避免两层遮罩叠在一起。
                 var tourChecked by remember { mutableStateOf(false) }
                 // 必须等启动判定跑完、且更新弹窗关掉，才起引导——用户实测过"引导和弹窗叠在一起"。
-                LaunchedEffect(startupChecked, showUpdateOptInDialog) {
-                    if (!startupChecked || showUpdateOptInDialog || tourChecked) return@LaunchedEffect
+                LaunchedEffect(startupChecked, showUpdateOptInDialog, providerMigrationChecked) {
+                    if (!startupChecked || showUpdateOptInDialog || !providerMigrationChecked || tourChecked) return@LaunchedEffect
                     tourChecked = true
                     // 只有**第一次打开**自动播完整引导；之后（第 2 次起）由聊天页问"要不要继续"
                     // 前段：阶段仍为 0（没开始/上次没走完）就自动播；走完会记成 1，不再重复
@@ -365,8 +383,8 @@ class MainActivity : ComponentActivity() {
                 var showUpgradeBackupGate by remember { mutableStateOf(false) }
                 var upgradeGateResolved by remember { mutableStateOf(false) }
                 var currentVersionCode by remember { mutableStateOf(0) }
-                LaunchedEffect(startupChecked, showUpdateOptInDialog) {
-                    if (!startupChecked || showUpdateOptInDialog) return@LaunchedEffect
+                LaunchedEffect(startupChecked, showUpdateOptInDialog, providerMigrationChecked) {
+                    if (!startupChecked || showUpdateOptInDialog || !providerMigrationChecked) return@LaunchedEffect
                     currentVersionCode = AppInfo.readVersionCode(context)
                     if (wasFirstLaunch) {
                         settingsManager.setLastSeenVersionCode(currentVersionCode)
@@ -424,6 +442,21 @@ class MainActivity : ComponentActivity() {
                 }
 
                 MeaPetTheme(themeMode = themeMode, dynamicColor = enableDynamicColor, colorPreset = colorPreset) {
+                    // 启动期独占全屏页：返回键不放行（必经，不可跳过到主界面）
+                    androidx.activity.compose.BackHandler(
+                        enabled = showProviderMigration || showUpdateOptInDialog || showUpgradeBackupGate
+                    ) { /* 吞掉，等待用户在页内做出明确选择 */ }
+                    if (showProviderMigration) {
+                        com.meapet.mobile.ui.screen.settings.ProviderMigrationDialog(
+                            onConfirm = { id ->
+                                scope.launch {
+                                    container.providerStore.migrateLegacy(id)
+                                    showProviderMigration = false
+                                    providerMigrationChecked = true
+                                }
+                            },
+                        )
+                    }
                     if (showUpdateOptInDialog) {
                         AutoUpdateOptInDialog(
                             onEnable = {
@@ -452,26 +485,33 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (showConversionBlocked) {
-                        AlertDialog(
+                        Dialog(
                             onDismissRequest = {},
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    com.meapet.mobile.dataconv.DataConversionNotice.consume()
-                                    showConversionBlocked = false
-                                }) {
-                                    Text(stringResource(R.string.backup_convert_failed_ok))
-                                }
-                            },
-                            title = { Text(stringResource(R.string.migration_convert_blocked_title)) },
-                            text = {
-                                Text(
-                                    stringResource(
-                                        R.string.migration_convert_blocked_body,
-                                        conversionBlockedWhat
+                            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+                        ) {
+                            InitPageScaffold(
+                                title = stringResource(R.string.migration_convert_blocked_title),
+                                body = {
+                                    Text(
+                                        stringResource(R.string.migration_convert_blocked_body, conversionBlockedWhat),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                )
-                            },
-                        )
+                                },
+                                actions = {
+                                    androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxWidth()) {
+                                        Spacer(Modifier.weight(1f))
+                                        TextButton(onClick = {
+                                            com.meapet.mobile.dataconv.DataConversionNotice.consume()
+                                            showConversionBlocked = false
+                                        }) {
+                                            Text(stringResource(R.string.backup_convert_failed_ok))
+                                        }
+                                    }
+                                },
+                                mandatory = true,
+                            )
+                        }
                     }
                     if (showDiaryAckDialog) {
                         KnowledgeAckDialog(
@@ -524,6 +564,8 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+                    // 启动期独占全屏页未走完时，不渲染主界面——真正独占屏，不是叠 Dialog
+                    if (!showProviderMigration && !showUpdateOptInDialog && !showUpgradeBackupGate) {
                     ChatScreenContent(
                         onToggleOverlay = { toggleOverlay() },
                         onStageFinished = { stage ->
@@ -552,6 +594,7 @@ class MainActivity : ComponentActivity() {
                         onVoiceStart = { mainVoiceStart() },
                         onVoiceStop = { mainVoiceStop() },
                     )
+                    }
                 }
             }
         }

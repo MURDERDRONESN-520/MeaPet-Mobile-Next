@@ -325,6 +325,12 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     private val container = MeaPetApplication.from(application)
 
+    /** 供应商页 UI 访问多 provider 存储（multi-provider）；UI 经 VM 而非直接摸 container。 */
+    val containerProviderStore: com.meapet.mobile.settings.ProviderStore get() = container.providerStore
+
+    /** 供应商页 UI 访问内置模型 catalog（models.dev 裁剪）；采纳模型时按 id 预填。 */
+    val containerModelCatalog: com.meapet.mobile.settings.ModelCatalog get() = container.modelCatalog
+
     /** 用户可见回执统一走 Application 的资源（per-app locale 在 AppLocales 里已接好）。 */
     private fun text(res: Int, vararg args: Any?): String =
         if (args.isEmpty()) getApplication<Application>().getString(res)
@@ -2039,6 +2045,48 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             if (model == settingsManager.getModel()) return@launch
             settingsManager.setModel(model)
+        }
+    }
+
+    /**
+     * 供应商页「获取模型列表」：按表单当前 URL/key 拉取该服务的模型 id，**不写全局设置**。
+     * 与 [fetchModels]（全局单份配置）分开——这里拉的是正在编辑的 provider 的端点。
+     * 失败原因由 onError 回传给 UI 显示，不污染全局 modelsError。
+     */
+    fun fetchProviderModelIds(
+        apiKey: String,
+        apiUrl: String,
+        onResult: (List<com.meapet.mobile.client.model.DiscoveredModel>) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        if (apiUrl.isBlank()) {
+            onError(text(R.string.settings_models_need_url))
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val client = OpenAiCompatibleClient(apiKey = apiKey, baseUrl = apiUrl, text = ::text)
+                try {
+                    Result.success(ApiResponse.discoveredModels(client.listModels()))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                } finally {
+                    client.close()
+                }
+            }
+            result.fold(
+                onSuccess = { ids -> if (ids.isEmpty()) onError(text(R.string.settings_models_empty)) else onResult(ids) },
+                onFailure = { e ->
+                    onError(
+                        when (e) {
+                            is ApiException -> e.message?.takeIf { it.isNotBlank() } ?: text(R.string.settings_models_fetch_failed)
+                            else -> e.message?.takeIf { it.isNotBlank() } ?: text(R.string.settings_models_fetch_failed)
+                        }
+                    )
+                },
+            )
         }
     }
 
