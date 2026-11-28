@@ -31,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.ui.onboarding.TourStep
@@ -102,7 +105,12 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
                 ProviderCard(
                     provider = provider,
                     onEdit = { editingId = provider.id },
-                    onDelete = { scope.launch { store.removeProvider(provider.id) } },
+                    onDelete = {
+                        scope.launch {
+                            store.removeProvider(provider.id)
+                            viewModel.reloadApiClient()
+                        }
+                    },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -166,7 +174,10 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
             catalog = viewModel.containerModelCatalog,
             onDismiss = { showAddDialog = false },
             onAdd = { config ->
-                scope.launch { store.addProvider(config) }
+                scope.launch {
+                    store.addProvider(config)
+                    viewModel.reloadApiClient()
+                }
                 showAddDialog = false
             },
         )
@@ -182,6 +193,7 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
                     scope.launch {
                         store.updateProvider(id) { updated }
                         if (key.isNotBlank()) store.setKey(id, key)
+                        viewModel.reloadApiClient()
                     }
                     editingId = null
                 },
@@ -297,7 +309,8 @@ private fun AddProviderDialog(
                     selectedPreset.models.take(3).map { m ->
                         ProviderModel(id = m.id, displayName = m.name, contextWindow = m.context,
                             maxOutput = m.output, inputText = m.input.contains("text"),
-                            inputImage = m.input.contains("image") || m.input.isEmpty())
+                            inputImage = m.input.contains("image") || m.input.isEmpty(),
+                            reasoning = m.reasoning, reasoningEfforts = m.efforts)
                     }
                 } else listOf(ProviderModel(id = effectiveModelId))
                 onAdd(ProviderConfig(id = effectiveId, displayName = effectiveId, apiUrl = effectiveUrl,
@@ -320,7 +333,10 @@ private fun EditProviderDialog(
     var displayName by remember { mutableStateOf(provider.displayName) }
     var models by remember { mutableStateOf(provider.models) }
     var expandedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var key by remember { mutableStateOf("") }
+    // 抄回老设置页的「显示/隐藏」：key 内存快照回显（可切换显示，用户据此确认是否已填），
+    // 默认隐藏（PasswordVisualTransformation）。保存时只写回，不裸奔日志/UI。
+    var key by remember { mutableStateOf(viewModel.containerProviderStore.keyFor(provider.id)) }
+    var keyVisible by remember { mutableStateOf(false) }
     // 「获取模型列表」状态
     var fetching by remember { mutableStateOf(false) }
     var fetchedCandidates by remember { mutableStateOf<List<com.meapet.mobile.client.model.DiscoveredModel>?>(null) }
@@ -345,9 +361,19 @@ private fun EditProviderDialog(
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text(stringResource(R.string.provider_page_display_name_hint),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(key, { key = it },
+                OutlinedTextField(
+                    key, { key = it },
                     label = { Text(stringResource(R.string.provider_page_key)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = if (keyVisible) VisualTransformation.None
+                        else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { keyVisible = !keyVisible }) {
+                            Text(stringResource(if (keyVisible) R.string.settings_web_search_hide
+                                else R.string.settings_web_search_show))
+                        }
+                    },
+                )
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -479,6 +505,8 @@ private fun EditProviderDialog(
                             maxOutput = entry?.output ?: c.maxTokens,
                             inputText = entry?.input?.contains("text") ?: true,
                             inputImage = entry?.input?.contains("image") ?: true,
+                            reasoning = entry?.reasoning ?: false,
+                            reasoningEfforts = entry?.efforts,
                         )
                     }
                     models = models + added
@@ -587,7 +615,85 @@ private fun ModelRow(
                     )
                     Text(stringResource(R.string.provider_page_model_image))
                 }
+                // 推理等级（对齐 dsh ModelReasoningEfforts）
+                ReasoningEffortsEditor(model) { onEdit(it) }
             }
         }
+    }
+}
+
+/**
+ * 推理等级编辑（对齐 dsh ModelReasoningEfforts）：开关 + 档位行(档位名/发送值/删除) + 添加档位。
+ * 开关关 = reasoningEfforts=null（不声明、继承/不思考）；开 = 默认 off/low/medium/high。
+ * 约束（dsh 校验）：每个档位的发送值非空（off 可空=发送时不带推理字段）；至少一个非 off 档。
+ */
+@Composable
+private fun ReasoningEffortsEditor(model: ProviderModel, onEdit: (ProviderModel) -> Unit) {
+    val enabled = model.reasoningEfforts != null
+    val entries = model.reasoningEfforts?.toList() ?: emptyList()
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.provider_page_model_reasoning), modifier = Modifier.weight(1f))
+        Switch(
+            checked = enabled,
+            onCheckedChange = { on ->
+                onEdit(model.copy(
+                    reasoning = on,
+                    reasoningEfforts = if (on) mapOf("off" to "", "low" to "low", "medium" to "medium", "high" to "high")
+                        else null,
+                ))
+            },
+        )
+    }
+    if (!enabled) return
+
+    val hasNonOff = entries.any { it.first != "off" }
+    entries.forEachIndexed { index, (level, wire) ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                level, { newLevel ->
+                    val mut = model.reasoningEfforts!!.toMutableMap()
+                    mut.remove(level)
+                    mut[newLevel.trim()] = wire
+                    onEdit(model.copy(reasoningEfforts = mut))
+                },
+                label = { Text(stringResource(R.string.provider_page_model_reasoning_level)) },
+                singleLine = true, modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(4.dp))
+            OutlinedTextField(
+                wire, { newWire ->
+                    val mut = model.reasoningEfforts!!.toMutableMap()
+                    mut[level] = newWire.trim()
+                    onEdit(model.copy(reasoningEfforts = mut))
+                },
+                label = { Text(stringResource(R.string.provider_page_model_reasoning_value)) },
+                singleLine = true, modifier = Modifier.weight(1f),
+                enabled = level != "off",
+            )
+            IconButton(onClick = {
+                val mut = model.reasoningEfforts!!.toMutableMap()
+                mut.remove(level)
+                onEdit(model.copy(reasoningEfforts = mut))
+            }) {
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.provider_page_model_reasoning_remove))
+            }
+        }
+    }
+    val levels = listOf("off", "low", "medium", "high", "xhigh", "max", "minimal", "none")
+    val unused = levels.firstOrNull { it !in model.reasoningEfforts!! }
+    TextButton(
+        onClick = {
+            if (unused != null) {
+                val mut = model.reasoningEfforts!!.toMutableMap()
+                mut[unused] = if (unused == "off") "" else unused
+                onEdit(model.copy(reasoningEfforts = mut))
+            }
+        },
+        enabled = unused != null,
+    ) { Text(stringResource(R.string.provider_page_model_reasoning_add)) }
+    if (!hasNonOff) {
+        Text(stringResource(R.string.provider_page_model_reasoning_need_level),
+            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }

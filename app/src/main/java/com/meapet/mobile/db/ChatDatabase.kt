@@ -2,6 +2,8 @@ package com.meapet.mobile.db
 
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
@@ -39,6 +41,8 @@ data class ChatMessageRow(
     val injected: Boolean,
     val summary: Boolean,
     val memoryOpsBlock: String?,
+    /** 助手消息的思考内容（折叠展示用；nullable，旧行为 null）。 */
+    val reasoning: String? = null,
 ) {
     companion object {
         fun periodOf(ts: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -57,6 +61,7 @@ fun ChatMessage.toRow(seq: Int): ChatMessageRow = ChatMessageRow(
     injected = injected,
     summary = summary,
     memoryOpsBlock = memoryOpsBlock,
+    reasoning = reasoning,
 )
 
 fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
@@ -68,6 +73,7 @@ fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
     failed = failed,
     injected = injected,
     summary = summary,
+    reasoning = reasoning,
 )
 
 /**
@@ -178,5 +184,15 @@ abstract class ChatDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "meapet_chat.db"
+
+        /**
+         * 1→2：助手消息加 `reasoning` 列（思考内容折叠展示，人裁 2026-11-29）。
+         * 纯加列、nullable 无默认——旧行的思考内容缺席即 null，不动其余列/行。
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `reasoning` TEXT")
+            }
+        }
     }
 }

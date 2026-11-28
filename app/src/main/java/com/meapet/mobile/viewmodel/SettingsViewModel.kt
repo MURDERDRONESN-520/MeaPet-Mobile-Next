@@ -331,6 +331,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 供应商页 UI 访问内置模型 catalog（models.dev 裁剪）；采纳模型时按 id 预填。 */
     val containerModelCatalog: com.meapet.mobile.settings.ModelCatalog get() = container.modelCatalog
 
+    /** 供应商页保存 provider/key/模型后重建 API 客户端，让新配置下一次请求生效。 */
+    fun reloadApiClient() = container.reloadClient()
+
     /** 用户可见回执统一走 Application 的资源（per-app locale 在 AppLocales 里已接好）。 */
     private fun text(res: Int, vararg args: Any?): String =
         if (args.isEmpty()) getApplication<Application>().getString(res)
@@ -657,7 +660,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun saveApiKey(key: String) {
         viewModelScope.launch {
             if (key == settingsManager.getApiKey()) return@launch
-            settingsManager.setApiKey(key)
+            settingsManager.writeCurrentSelection(settingsManager.currentSelection().copy(apiKey = key))
             container.reloadClient()
         }
     }
@@ -666,7 +669,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun saveApiUrl(url: String) {
         viewModelScope.launch {
             if (url == settingsManager.getApiUrl()) return@launch
-            settingsManager.setApiUrl(url)
+            settingsManager.writeCurrentSelection(settingsManager.currentSelection().copy(apiUrl = url))
             container.reloadClient()
         }
     }
@@ -675,7 +678,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun saveModel(model: String) {
         viewModelScope.launch {
             if (model == settingsManager.getModel()) return@launch
-            settingsManager.setModel(model)
+            settingsManager.writeCurrentSelection(settingsManager.currentSelection().copy(model = model))
         }
     }
 
@@ -1981,12 +1984,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             _state.update {
                 it.copy(isLoadingModels = true, modelsError = null)
             }
-            // 先落盘当前表单值，保证后续聊天与拉取用同一配置
-            if (apiKey != settingsManager.getApiKey()) {
-                settingsManager.setApiKey(apiKey)
-            }
-            if (apiUrl != settingsManager.getApiUrl()) {
-                settingsManager.setApiUrl(apiUrl)
+            // 先落盘当前表单值（一次写全五键，闸门），保证后续聊天与拉取用同一配置
+            val cur = settingsManager.currentSelection()
+            if (apiKey != cur.apiKey || apiUrl != cur.apiUrl) {
+                settingsManager.writeCurrentSelection(cur.copy(apiKey = apiKey, apiUrl = apiUrl))
             }
             container.reloadClient()
 
@@ -2044,7 +2045,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun selectModel(model: String) {
         viewModelScope.launch {
             if (model == settingsManager.getModel()) return@launch
-            settingsManager.setModel(model)
+            settingsManager.writeCurrentSelection(settingsManager.currentSelection().copy(model = model))
         }
     }
 

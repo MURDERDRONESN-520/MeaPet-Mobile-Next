@@ -4,6 +4,8 @@ import android.util.Log
 import com.meapet.mobile.R
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
+import com.meapet.mobile.client.model.ProtocolAdapters
+import com.meapet.mobile.client.model.ProtocolKind
 
 /**
  * OpenAI 兼容 HTTP 客户端。
@@ -29,7 +31,9 @@ class OpenAiCompatibleClient(
     private val apiKey: String,
     baseUrl: String,
     private val text: (res: Int, args: Array<out Any?>) -> String,
-    private val engine: HttpClientEngine = KtorHttpClientEngine()
+    private val engine: HttpClientEngine = KtorHttpClientEngine(),
+    /** 当前选择协议（中间层第四键）；默认 openai-completions 保证老调用点零回归。 */
+    private val protocol: ProtocolKind = ProtocolKind.OPENAI_COMPLETIONS,
 ) {
 
     /**
@@ -49,12 +53,20 @@ class OpenAiCompatibleClient(
         return executeExpectText(request)
     }
 
-    /** `POST .../chat/completions` */
-    suspend fun chatCompletion(requestBody: String): String {
+    /**
+     * `POST ...` 聊天补全——按当前协议声明选路径与鉴权头。
+     * @param model 供路径内含模型的协议（Google）使用；老调用点不传，completions 不用。
+     */
+    suspend fun chatCompletion(requestBody: String, model: String = ""): String {
+        // model 为空 = 内部辅助请求（记忆总结/识图/日记等）——其 body 按 OpenAI 格式写死，
+        // 固定走 completions，不受当前 provider 协议影响。主聊天显式传 model → 按协议分派。
+        val adapter = ProtocolAdapters.forKind(
+            if (model.isBlank()) ProtocolKind.OPENAI_COMPLETIONS else protocol
+        )
         val request = HttpRequest(
             method = HttpMethod.POST,
-            url = apiUrl("chat/completions"),
-            headers = authHeaders(),
+            url = apiUrl(adapter.chatPath(model)),
+            headers = adapter.authHeaders(apiKey),
             body = RequestBody.Json(requestBody)
         )
         return executeExpectText(request)

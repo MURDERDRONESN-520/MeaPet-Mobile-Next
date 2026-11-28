@@ -36,6 +36,15 @@ object ApiResponse {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    // ── 协议声明驱动的分派入口（非 openai-completions 协议走这里） ──
+    private fun adapter(protocol: ProtocolKind) = ProtocolAdapters.forKind(protocol)
+
+    fun chatContentFor(protocol: ProtocolKind, body: String): String? = adapter(protocol).parseContent(body)
+    fun chatReasoningFor(protocol: ProtocolKind, body: String): String? = adapter(protocol).parseReasoning(body)
+    fun chatToolCallsFor(protocol: ProtocolKind, body: String): List<com.meapet.mobile.chat.tools.ToolCall> =
+        adapter(protocol).parseToolCalls(body)
+    fun promptTokensFor(protocol: ProtocolKind, body: String): Int? = adapter(protocol).parsePromptTokens(body)
+
     /**
      * 从 `/models` 响应提取模型候选（对齐 dsh discovery.ts 的探测解析）。
      * - 兼容 `data[].id` 与顶层数组；
@@ -187,7 +196,12 @@ object ApiResponse {
             is JsonObject -> err["message"]?.jsonPrimitive?.contentOrNull
             is JsonPrimitive -> err.contentOrNull
             else -> null
-        } ?: root?.get("message")?.jsonPrimitive?.contentOrNull
+        }   // 兼容 OpenAI 风格 error.message / message
+            ?: root?.get("message")?.jsonPrimitive?.contentOrNull
+            // NVIDIA NIM 等网关用顶层 detail（如模型下架："Function xxx: Not found"），
+            // 漏掉会让用户只看到「接口地址不存在」而无从判断是模型下架。
+            ?: root?.get("detail")?.jsonPrimitive?.contentOrNull
+            ?: root?.get("title")?.jsonPrimitive?.contentOrNull
         detail?.trim()?.takeIf { it.isNotEmpty() }
     } catch (e: CancellationException) {
         // 取消一律重抛（见 ErrorHandling.kt 约定），不能吞

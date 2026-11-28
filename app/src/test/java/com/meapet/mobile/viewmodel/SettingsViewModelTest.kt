@@ -175,6 +175,12 @@ class SettingsViewModelTest {
         whenever(settingsManager.getApiKey()).thenReturn("")
         whenever(settingsManager.getApiUrl()).thenReturn("https://api.openai.com/v1")
         whenever(settingsManager.getModel()).thenReturn("gpt-4o-mini")
+        whenever(settingsManager.currentSelection()).thenReturn(
+            com.meapet.mobile.settings.CurrentSelection(
+                apiKey = "", apiUrl = "https://api.openai.com/v1", model = "gpt-4o-mini",
+                protocol = com.meapet.mobile.client.model.ProtocolKind.OPENAI_COMPLETIONS,
+            )
+        )
         whenever(settingsManager.getTemperature()).thenReturn(0.7)
         whenever(settingsManager.getMaxTokens()).thenReturn(1024)
         whenever(settingsManager.getSystemPrompt()).thenReturn("")
@@ -302,7 +308,7 @@ class SettingsViewModelTest {
         vm.saveApiKey("new-key")
         dispatcher.scheduler.advanceUntilIdle()
 
-        verifyBlocking(settingsManager) { setApiKey("new-key") }
+        verifyBlocking(settingsManager) { writeCurrentSelection(any()) }
         verify(container).reloadClient()
     }
 
@@ -314,7 +320,7 @@ class SettingsViewModelTest {
         vm.saveApiKey("same")
         dispatcher.scheduler.advanceUntilIdle()
 
-        verifyBlocking(settingsManager, never()) { setApiKey(any()) }
+        verifyBlocking(settingsManager, never()) { writeCurrentSelection(any()) }
     }
 
     @Test

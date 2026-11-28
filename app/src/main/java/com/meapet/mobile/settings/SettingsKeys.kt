@@ -9,6 +9,10 @@ object SettingsKeys {
     const val API_KEY = "api_key"
     const val API_URL = "api_url"
     const val MODEL = "model"
+    /** 当前选择镜像的第四键：协议（multi-provider 中间层，声明驱动适配用）。 */
+    const val PROTOCOL = "protocol"
+    /** 当前选择镜像的第五键：思考档位 wire 发送值（空串=不发送/默认不思考）。 */
+    const val REASONING_EFFORT = "reasoning_effort"
     /** 多 provider 配置 JSON（非 key 部分）；key 走 provider_key_<id> 派生键。 */
     const val PROVIDERS_JSON = "providers_json"
     /** 老单份配置已迁移到多 provider 的标记。 */
@@ -559,7 +563,7 @@ object BackupExportKeys {
     )
 
     val STRING = listOf(
-        "api_url", "model", "system_prompt", "theme_mode", "color_preset",
+        "api_url", "model", "protocol", "reasoning_effort", "system_prompt", "theme_mode", "color_preset",
         "click_poetry_search_keywords", "update_check_url", "avatar",
         SettingsKeys.WEB_SEARCH_PROVIDER, SettingsKeys.MEMORY_MODE,
         SettingsKeys.GOMOKU_STYLE,

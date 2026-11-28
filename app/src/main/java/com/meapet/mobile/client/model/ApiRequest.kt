@@ -1,6 +1,7 @@
 package com.meapet.mobile.client.model
 
 import com.meapet.mobile.client.MultipartPart
+import com.meapet.mobile.client.model.ProtocolAdapters
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -43,6 +44,22 @@ object ApiRequest {
         toolChoice?.let { put("tool_choice", it) }
     }.let { json.encodeToString(it) }
 
+    /**
+     * 按协议构造聊天请求体（声明驱动）。canonical 消息为 OpenAI 形状，adapter 转成目标协议。
+     * 现有 [chatCompletion] 保留为 openai-completions 快路径，零回归。
+     */
+    fun chatCompletionFor(
+        protocol: ProtocolKind,
+        model: String,
+        messages: List<JsonObject>,
+        temperature: Double? = null,
+        maxTokens: Int? = null,
+        tools: JsonArray? = null,
+        toolChoice: String? = null,
+        /** 当前选择镜像第五键的 wire 发送值；空串=不发送推理字段。 */
+        effort: String = "",
+    ): String = ProtocolAdapters.forKind(protocol).buildBody(model, messages, temperature, maxTokens, tools, toolChoice, effort)
+
     /** assistant 的原始工具调用消息（回灌给模型，保留 tool_calls 字段）。 */
     fun assistantToolCallsMessage(toolCalls: List<com.meapet.mobile.chat.tools.ToolCall>): JsonObject =
         buildJsonObject {
@@ -62,11 +79,12 @@ object ApiRequest {
             })
         }
 
-    /** 工具结果消息：`role=tool` + `tool_call_id` + 结果文本。 */
-    fun toolMessage(toolCallId: String, content: String): JsonObject = buildJsonObject {
+    /** 工具结果消息：`role=tool` + `tool_call_id` + 结果文本；toolName 供 Google functionResponse 等协议回灌。 */
+    fun toolMessage(toolCallId: String, content: String, toolName: String? = null): JsonObject = buildJsonObject {
         put("role", "tool")
         put("tool_call_id", toolCallId)
         put("content", content)
+        toolName?.let { put("name", it) }
     }
 
     /** 纯文本消息。 */

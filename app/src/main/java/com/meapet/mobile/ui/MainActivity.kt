@@ -451,6 +451,7 @@ class MainActivity : ComponentActivity() {
                             onConfirm = { id ->
                                 scope.launch {
                                     container.providerStore.migrateLegacy(id)
+                                    // 迁移只搬数据、不写"当前选择"镜像——当前选择的唯一写入时机是 /model
                                     showProviderMigration = false
                                     providerMigrationChecked = true
                                 }

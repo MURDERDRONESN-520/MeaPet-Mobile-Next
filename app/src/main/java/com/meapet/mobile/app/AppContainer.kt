@@ -1065,13 +1065,16 @@ class AppContainer(
     private var _apiClient: OpenAiCompatibleClient? = null
 
     private fun createClient(): OpenAiCompatibleClient {
+        // 老三键是「当前选择」的兼容层/统一接口（multi-provider 切换时镜像写回），
+        // 下游只读这三个键——新 provider 系统不在这里分叉。
         val apiKey = settingsManager.getApiKey()
         val baseUrl = settingsManager.getApiUrl()
         return OpenAiCompatibleClient(
             apiKey = apiKey,
             baseUrl = baseUrl,
             text = { res, args -> context.getString(res, *args) },
-            engine = KtorHttpClientEngine()
+            engine = KtorHttpClientEngine(),
+            protocol = settingsManager.getProtocol(),
         )
     }
 }

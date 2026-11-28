@@ -30,6 +30,8 @@ class ChatServiceVisionTest {
     private fun settings() = mock<SettingsManager>().also {
         whenever(it.getSystemPrompt(com.meapet.mobile.i18n.AiLanguage.ZH)).thenReturn("你是梅尔")
         whenever(it.getModel()).thenReturn("gpt-4o-mini")
+        whenever(it.getProtocol()).thenReturn(com.meapet.mobile.client.model.ProtocolKind.OPENAI_COMPLETIONS)
+        whenever(it.getReasoningEffort()).thenReturn("")
         whenever(it.getTemperature()).thenReturn(0.8)
         whenever(it.getMaxTokens()).thenReturn(1024)
     }

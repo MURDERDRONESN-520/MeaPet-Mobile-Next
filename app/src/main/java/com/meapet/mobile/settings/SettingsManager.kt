@@ -2,6 +2,8 @@ package com.meapet.mobile.settings
 
 import android.content.Context
 import android.util.Log
+import com.meapet.mobile.client.model.ProtocolKind
+import com.meapet.mobile.settings.CurrentSelection
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -84,6 +86,8 @@ class SettingsManager(
     private val KEY_API_KEY = stringPreferencesKey(SettingsKeys.API_KEY)
     private val KEY_API_URL = stringPreferencesKey(SettingsKeys.API_URL)
     private val KEY_MODEL = stringPreferencesKey(SettingsKeys.MODEL)
+    private val KEY_PROTOCOL = stringPreferencesKey(SettingsKeys.PROTOCOL)
+    private val KEY_REASONING_EFFORT = stringPreferencesKey(SettingsKeys.REASONING_EFFORT)
     private val KEY_TEMPERATURE = doublePreferencesKey(SettingsKeys.TEMPERATURE)
     private val KEY_MAX_TOKENS = intPreferencesKey(SettingsKeys.MAX_TOKENS)
     private val KEY_CONTEXT_WINDOW_TOKENS = intPreferencesKey(SettingsKeys.CONTEXT_WINDOW_TOKENS)
@@ -196,6 +200,16 @@ class SettingsManager(
     /** 模型流。 */
     val modelFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_MODEL] ?: SettingsKeys.Defaults.MODEL
+    }
+
+    /** 协议流（当前选择镜像第四键）。 */
+    val protocolFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_PROTOCOL] ?: ProtocolKind.OPENAI_COMPLETIONS.wire
+    }
+
+    /** 思考档位流（第五键；空串=不发送/默认不思考）。 */
+    val reasoningEffortFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_REASONING_EFFORT] ?: ""
     }
 
     /** Temperature 流。 */
@@ -616,6 +630,22 @@ class SettingsManager(
     }
     fun getApiUrl(): String = currentPrefs()[KEY_API_URL] ?: SettingsKeys.Defaults.API_URL
     fun getModel(): String = currentPrefs()[KEY_MODEL] ?: SettingsKeys.Defaults.MODEL
+    /** 当前选择镜像的协议（第四键）；未知值回落 openai-completions。 */
+    fun getProtocol(): ProtocolKind = ProtocolKind.from(currentPrefs()[KEY_PROTOCOL])
+    /** 当前选择镜像的思考档位 wire 发送值（第五键）；空串=不发送/默认不思考。 */
+    fun getReasoningEffort(): String = currentPrefs()[KEY_REASONING_EFFORT] ?: ""
+
+    /**
+     * 读「当前选择」完整快照（五键一起读）。
+     * 写入必须先读全、改其中一维、再整体调 [writeCurrentSelection]——杜绝部分更新。
+     */
+    fun currentSelection(): CurrentSelection = CurrentSelection(
+        apiKey = getApiKey(),
+        apiUrl = getApiUrl(),
+        model = getModel(),
+        protocol = getProtocol(),
+        effort = getReasoningEffort(),
+    )
 
     // ── 联网搜索（三档滑条：off/deepseek/anysearch）──
     /** 档位流（默认 off）。 */
@@ -1012,7 +1042,8 @@ class SettingsManager(
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
 
-    suspend fun setApiKey(key: String) {
+    /** 仅内部/迁移编排用；「当前选择」写入一律走 [writeCurrentSelection]。 */
+    private suspend fun setApiKey(key: String) {
         val provider = dataKeyProvider
         val stored = if (provider != null && isAtRestEncryptionEnabled()) {
             com.meapet.mobile.security.ValueCipher.encode(key, provider)
@@ -1060,13 +1091,36 @@ class SettingsManager(
             }
         }
 
-    suspend fun setApiUrl(url: String) {
+    private suspend fun setApiUrl(url: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_API_URL] = url }
         Log.d(TAG, "API URL updated: $url")
     }
 
-    suspend fun setModel(model: String) {
+    private suspend fun setModel(model: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_MODEL] = model }
+    }
+
+    /**
+     * 老三键的镜像写回（multi-provider 兼容层/统一接口）。
+     *
+     * 老键 api_key/api_url/model 的**工程语义改为「当前选择」**：下游几十处继续读它们，
+     * 新 provider 系统在切换/编辑时把当前值写回这三个键，保持镜像同步。key 走与 setApiKey
+     * 相同的加密口径，保证 getApiKey() 读回来一致。
+     */
+    suspend fun writeCurrentSelection(selection: CurrentSelection) {
+        val kp = dataKeyProvider
+        val storedKey = if (kp != null && isAtRestEncryptionEnabled()) {
+            com.meapet.mobile.security.ValueCipher.encode(selection.apiKey, kp)
+        } else selection.apiKey
+        cachedPrefs = dataStore.edit { prefs ->
+            // 一次写全五键——闸门：任何"当前选择"写入都必须构造完整 CurrentSelection，
+            // 编译期杜绝只写其中一维（此前单键 setter 与镜像混用导致状态错配）。
+            prefs[KEY_API_KEY] = storedKey
+            prefs[KEY_API_URL] = selection.apiUrl
+            prefs[KEY_MODEL] = selection.model
+            prefs[KEY_PROTOCOL] = selection.protocol.wire
+            prefs[KEY_REASONING_EFFORT] = selection.effort
+        }
     }
 
     suspend fun setTemperature(temp: Double) {

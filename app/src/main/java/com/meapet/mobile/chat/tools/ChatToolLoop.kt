@@ -20,6 +20,8 @@ data class ToolLoopResult(
     val rounds: Int,
     val toolCalls: Int,
     val promptTokens: Int? = null,
+    /** 最后一轮的思考内容（折叠展示用）；无思考为 null。 */
+    val reasoning: String? = null,
 )
 
 /** 工具调用轮次上限（与拦截提示共用同一常量，避免两处漂移）。 */
@@ -49,6 +51,8 @@ class ChatToolLoop(
     val hint: String? get() = registry.hint
 
     suspend fun run(
+        protocol: com.meapet.mobile.client.model.ProtocolKind = com.meapet.mobile.client.model.ProtocolKind.OPENAI_COMPLETIONS,
+        effort: String = "",
         model: String,
         messages: List<JsonObject>,
         temperature: Double?,
@@ -65,6 +69,7 @@ class ChatToolLoop(
         var toolRoundsUsed = 0
         var round = 0
         var lastPromptTokens: Int? = null
+        var lastReasoning: String? = null
 
         while (true) {
             if (round >= maxRounds + MAX_TOOL_GRACE_ROUNDS) {
@@ -72,25 +77,27 @@ class ChatToolLoop(
             }
             round++
 
-            val requestBody = ApiRequest.chatCompletion(
+            val requestBody = ApiRequest.chatCompletionFor(
+                protocol = protocol,
                 model = model,
                 messages = conversation,
                 temperature = temperature,
                 maxTokens = maxTokens,
-                stream = false,
                 tools = registry.schemas,
-                toolChoice = "auto"
+                toolChoice = "auto",
+                effort = effort,
             )
-            val rawResponse = clientProvider().chatCompletion(requestBody)
+            val rawResponse = clientProvider().chatCompletion(requestBody, model)
             // 每轮覆盖：返回时只带最后一轮（最近一次请求）的真实 usage。
-            ApiResponse.promptTokens(rawResponse)?.let { lastPromptTokens = it }
-            val calls = ApiResponse.toolCalls(rawResponse)
+            ApiResponse.promptTokensFor(protocol, rawResponse)?.let { lastPromptTokens = it }
+            lastReasoning = ApiResponse.chatReasoningFor(protocol, rawResponse)
+            val calls = ApiResponse.chatToolCallsFor(protocol, rawResponse)
             if (calls.isEmpty()) {
-                val content = ApiResponse.chatCompletionContent(rawResponse)
+                val content = ApiResponse.chatContentFor(protocol, rawResponse)
                     ?.takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException("API 响应中没有有效的回复内容")
                 Log.d(TAG, "Tool loop finished in $round round(s), $totalCalls tool call(s)")
-                return ToolLoopResult(content, round, totalCalls, lastPromptTokens)
+                return ToolLoopResult(content, round, totalCalls, lastPromptTokens, lastReasoning)
             }
 
             val intercept = toolRoundsUsed >= maxRounds
@@ -123,7 +130,7 @@ class ChatToolLoop(
                         registry.execute(call.name, call.argumentsJson)
                     }
                 }
-                conversation += ApiRequest.toolMessage(call.id, withRoundCounter(result, roundNo))
+                conversation += ApiRequest.toolMessage(call.id, withRoundCounter(result, roundNo), call.name)
                 onTranscript(
                     com.meapet.mobile.chat.ChatMessage(
                         role = com.meapet.mobile.chat.ChatRole.tool,

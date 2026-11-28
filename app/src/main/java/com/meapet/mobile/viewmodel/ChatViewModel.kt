@@ -433,6 +433,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun dispatchSlashCommand(content: String): Boolean {
         val sc = com.meapet.mobile.chat.SlashCommand
         return when {
+            // /model 无参开分组列表；/model [provider/]model 直接切换（dsh-tui 语义）
+            isModelCommand(content) -> { handleModelCommand(content); true }
             sc.isCompact(content) -> { compactContext(); true }
             sc.isBare(content, sc.CLEAR) -> { clearConversation(); true }
             sc.isBare(content, sc.MEMORY) -> { showMemories(); true }
@@ -448,6 +450,130 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             sc.isBare(content, sc.CHESS) -> { openGame(com.meapet.mobile.game.GameType.CHESS); true }
             sc.isBare(content, sc.QUIT) -> { requestExit(); true }
             else -> sc.rewindCount(content)?.let { rewind(it); true } ?: false
+        }
+    }
+
+    /** UI（ModelPickerDialog）选中模型后调用：写老 model 键 + 镜像 + reload。 */
+    fun selectCurrentModel(providerId: String, modelId: String) {
+        viewModelScope.launch {
+            val store = container.providerStore
+            val p = store.providersSnapshot().firstOrNull { it.id == providerId } ?: return@launch
+            // 显式选过的档位：新模型支持该档则保留，否则回落新模型默认档（dsh: ?? defaultEffort）
+            val explicit = _state.value.explicitEffort
+            val effort = if (explicit != null && store.effortsFor(providerId, modelId).containsKey(explicit)) {
+                store.effortWire(providerId, modelId, explicit)
+            } else {
+                store.defaultEffortFor(providerId, modelId)
+            }
+            settingsManager.writeCurrentSelection(com.meapet.mobile.settings.CurrentSelection(
+                apiKey = store.keyFor(providerId),
+                apiUrl = p.apiUrl,
+                model = modelId,
+                protocol = com.meapet.mobile.client.model.ProtocolKind.from(p.protocol),
+                effort = effort,
+            ))
+            container.reloadClient()
+            _state.update { it.copy(notice = "已切换模型：$modelId", explicitEffort = explicit?.takeIf {
+                store.effortsFor(providerId, modelId).containsKey(it)
+            }) }
+        }
+    }
+
+    /**
+     * UI（ModelPickerDialog 展开档位）显式选档：人指定了具体模型+档位（数据齐全），
+     * 完整写镜像（含切到该模型），避免展开非当前模型时档位错配到当前模型上。
+     */
+    fun selectEffort(providerId: String, modelId: String, level: String) {
+        viewModelScope.launch {
+            val store = container.providerStore
+            val p = store.providersSnapshot().firstOrNull { it.id == providerId } ?: return@launch
+            if (p.models.none { it.id == modelId }) return@launch
+            settingsManager.writeCurrentSelection(com.meapet.mobile.settings.CurrentSelection(
+                apiKey = store.keyFor(providerId),
+                apiUrl = p.apiUrl,
+                model = modelId,
+                protocol = com.meapet.mobile.client.model.ProtocolKind.from(p.protocol),
+                effort = store.effortWire(providerId, modelId, level),
+            ))
+            container.reloadClient()
+            _state.update { it.copy(explicitEffort = level, notice = "已选模型 $modelId · 档位 $level") }
+        }
+    }
+
+    /** /model 或其带参形式（/model p/m、/model m）——整条命令形状判定。 */
+    private fun isModelCommand(content: String): Boolean {
+        val t = content.trim()
+        return t.equals(com.meapet.mobile.chat.SlashCommand.MODEL, ignoreCase = true) ||
+            t.startsWith(com.meapet.mobile.chat.SlashCommand.MODEL + " ", ignoreCase = true)
+    }
+
+    /**
+     * /model 命令：
+     * - 无参 → 弹分组列表；
+     * - `/model [provider/]model [effort]` → 切模型并可显式指定思考档位（第三段）。
+     * 档段不依赖 catalog 是否声明档位表——任何模型都能显式指定（off → 不发送，其余 → wire 值）。
+     * 选中写老 model 键（兼容层统一接口）+ 镜像 key/url/protocol/effort + reload client。
+     */
+    private fun handleModelCommand(content: String) {
+        val arg = content.trim().removePrefix(com.meapet.mobile.chat.SlashCommand.MODEL).trim()
+        if (arg.isEmpty()) {
+            _state.update { it.copy(modelPickerRequest = it.modelPickerRequest + 1) }
+            return
+        }
+        // 第三段 = 思考档位（空格分隔）；前两段仍是 provider/model
+        val tokens = arg.split(Regex("\\s+"), limit = 3)
+        val modelPart = tokens[0]
+        val effortLevel = tokens.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
+        val store = container.providerStore
+        val providers = store.providersSnapshot()
+        val parts = modelPart.split("/", limit = 2)
+        val match = if (parts.size == 2) {
+            providers.firstOrNull { p ->
+                p.id.equals(parts[0], ignoreCase = true) &&
+                    p.models.any { m -> m.id.equals(parts[1], ignoreCase = true) }
+            }
+        } else {
+            providers.firstOrNull { p -> p.models.any { m -> m.id.equals(modelPart, ignoreCase = true) } }
+        }
+        if (match == null) {
+            _state.update { it.copy(notice = "未找到模型：$modelPart（用 /model 查看可用模型）") }
+            return
+        }
+        val modelId = if (parts.size == 2) {
+            match.models.first { it.id.equals(parts[1], ignoreCase = true) }.id
+        } else {
+            match.models.first { it.id.equals(modelPart, ignoreCase = true) }.id
+        }
+        viewModelScope.launch {
+            // 第三段显式给的档位直接当 wire 写中间层（off→空串，其余→原值）；
+            // 没给则保留已显式选的（新模型声明档位表且支持时）或回落默认档。
+            val explicit = effortLevel
+            val effort = when {
+                effortLevel != null -> store.effortWire(match.id, modelId, effortLevel)
+                else -> {
+                    val prev = _state.value.explicitEffort
+                    if (prev != null && store.effortsFor(match.id, modelId).containsKey(prev)) {
+                        store.effortWire(match.id, modelId, prev)
+                    } else store.defaultEffortFor(match.id, modelId)
+                }
+            }
+            val effectiveExplicit = effortLevel ?: _state.value.explicitEffort?.takeIf {
+                store.effortsFor(match.id, modelId).containsKey(it)
+            }
+            settingsManager.writeCurrentSelection(com.meapet.mobile.settings.CurrentSelection(
+                apiKey = store.keyFor(match.id),
+                apiUrl = match.apiUrl,
+                model = modelId,
+                protocol = com.meapet.mobile.client.model.ProtocolKind.from(match.protocol),
+                effort = effort,
+            ))
+            container.reloadClient()
+            _state.update {
+                it.copy(
+                    notice = "已切换模型：$modelId" + if (effortLevel != null) " · 档位 $effortLevel" else "",
+                    explicitEffort = effectiveExplicit,
+                )
+            }
         }
     }
 

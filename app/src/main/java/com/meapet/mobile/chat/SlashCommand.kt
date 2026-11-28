@@ -36,6 +36,9 @@ object SlashCommand {
     /** 压缩当前对话上下文。 */
     const val COMPACT = "/compact"
 
+    /** 选择当前模型（model-switching：无参开分组列表，/model p/m 直接切换）。 */
+    const val MODEL = "/model"
+
     /** 清空当前对话（与右上角菜单「清空对话」同一动作）。 */
     const val CLEAR = "/clear"
 
@@ -76,7 +79,7 @@ object SlashCommand {
      */
     const val QUIT = "/quit"
 
-    private val KNOWN = listOf(COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
+    private val KNOWN = listOf(MODEL, COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
 
     /**
      * 预览列表：从统一能力注册表过滤出 SLASH 类且可见的命令，按下方 ALL 的顺序展示。
@@ -85,6 +88,7 @@ object SlashCommand {
      * 核心命令 locked=true 恒可见——DLC 开关关不掉核心功能。
      */
     private val ALL = listOf(
+        Entry(MODEL, R.string.slash_desc_model, R.string.slash_hint_model),
         Entry(COMPACT, R.string.slash_desc_compact),
         Entry(CLEAR, R.string.slash_desc_clear),
         Entry(MEMORY, R.string.slash_desc_memory),
@@ -147,6 +151,10 @@ object SlashCommand {
         val t = input.trimStart()
         return t.startsWith("/") && !t.contains(' ')
     }
+
+    /** /model 参数态（含空格）：由 ModelArgPreviewPopup 单独处理，这里只判定形态。 */
+    fun isModelArgInput(input: String): Boolean =
+        input.trimStart().startsWith(MODEL + " ", ignoreCase = true)
 
     /** 预览列表按输入前缀过滤（第一版：纯前缀过滤，不做模糊）。 */
     fun previewEntries(input: String): List<Entry> {

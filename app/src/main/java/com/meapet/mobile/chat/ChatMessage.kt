@@ -55,7 +55,9 @@ data class ChatMessage(
     /** 仅 role=tool：对应 assistant 声明里 tool_calls[].id。 */
     val toolCallId: String? = null,
     /** 仅 role=tool：被调用的工具名（排查用，不参与请求）。 */
-    val toolName: String? = null
+    val toolName: String? = null,
+    /** 助手消息：模型的思考内容（折叠展示用，不参与请求、不进预算裁剪）。 */
+    val reasoning: String? = null,
 ) {
     /** 是否为用户消息。 */
     val isUser: Boolean get() = role == ChatRole.user

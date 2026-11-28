@@ -21,6 +21,10 @@ class ModelCatalog(context: Context) {
         val context: Int? = null,
         val output: Int? = null,
         val input: List<String> = emptyList(),
+        /** 模型是否思考（dsh reasoning）。 */
+        val reasoning: Boolean = false,
+        /** 档位名→发送值；null=未声明（继承/不思考），空串值=发送时等于档位名。 */
+        val efforts: Map<String, String>? = null,
     )
 
     @Serializable

@@ -318,12 +318,14 @@ class ChatService(
                 val budget = ContextBudget.thresholdTokens(contextWindow, outputReserve)
                 val usageThreshold = (budget as? ContextBudget.Verdict.Ok)?.thresholdTokens ?: 0
                 var promptTokensActual: Int? = null
+                // 思考内容：各分支解析后汇总到这一变量，最终挂到助手消息上折叠展示（不参与请求/预算）。
+                var assistantReasoning: String? = null
 
                 // 本轮消息按 id 认出来换多模态：历史里它只存文本，图只活在这一次请求里。
                 val jsonMessages = apiMessages.map { msg ->
                     when {
                         // 工具结果按 OpenAI 契约回灌：role=tool + tool_call_id，不能当普通文本发
-                        msg.isTool -> ApiRequest.toolMessage(msg.toolCallId ?: "", msg.content)
+                        msg.isTool -> ApiRequest.toolMessage(msg.toolCallId ?: "", msg.content, msg.toolName)
                         imageDataUrl != null && msg.id == userMessage.id -> ApiRequest.visionMessage(
                             role = msg.role.name,
                             content = listOf(
@@ -354,6 +356,8 @@ class ChatService(
                     try {
                         val loop = com.meapet.mobile.chat.tools.ChatToolLoop(clientProvider, registry)
                         val result = loop.run(
+                            protocol = settingsManager.getProtocol(),
+                            effort = settingsManager.getReasoningEffort(),
                             model = model,
                             messages = jsonMessages,
                             temperature = temperature,
@@ -365,6 +369,7 @@ class ChatService(
                         )
                         assistantContent = result.finalContent.takeIf { it.isNotBlank() }
                         promptTokensActual = result.promptTokens
+                        assistantReasoning = result.reasoning
                         // 整轮成功：一次性落库工具记录（user 已在开头入史，最终回复在 6b 后入史）
                         conversationManager.addMessages(transcript)
                         registry.turnSuccess()
@@ -389,15 +394,16 @@ class ChatService(
                     }
                     // 上面的分支置了 needFallback：用不带 tools 的单次请求重发
                     if (needFallback) {
+                        val fallbackProtocol = settingsManager.getProtocol()
                         val fallback = clientProvider().chatCompletion(
-                            ApiRequest.chatCompletion(
-                                model = model, messages = jsonMessages,
-                                temperature = temperature, maxTokens = maxTokens, stream = false
-                            )
+                            ApiRequest.chatCompletionFor(fallbackProtocol, model, jsonMessages, temperature, maxTokens,
+                                effort = settingsManager.getReasoningEffort()),
+                            model,
                         )
-                        assistantContent = ApiResponse.chatCompletionContent(fallback)
+                        assistantContent = ApiResponse.chatContentFor(fallbackProtocol, fallback)
                             ?.takeIf { it.isNotBlank() }
-                        promptTokensActual = ApiResponse.promptTokens(fallback)
+                        promptTokensActual = ApiResponse.promptTokensFor(fallbackProtocol, fallback)
+                        assistantReasoning = ApiResponse.chatReasoningFor(fallbackProtocol, fallback)
                         if (assistantContent == null) {
                             conversationManager.markFailed(userMessage.id)
                             return@withContext Result.failure(
@@ -406,17 +412,20 @@ class ChatService(
                         }
                     }
                 } else {
-                    val requestBody = ApiRequest.chatCompletion(
+                    val protocol = settingsManager.getProtocol()
+                    val requestBody = ApiRequest.chatCompletionFor(
+                        protocol = protocol,
                         model = model,
                         messages = jsonMessages,
                         temperature = temperature,
                         maxTokens = maxTokens,
-                        stream = false
+                        effort = settingsManager.getReasoningEffort(), // 只读中间层第五键
                     )
-                    val responseJson = clientProvider().chatCompletion(requestBody)
-                    assistantContent = ApiResponse.chatCompletionContent(responseJson)
+                    val responseJson = clientProvider().chatCompletion(requestBody, model)
+                    assistantContent = ApiResponse.chatContentFor(protocol, responseJson)
                         ?.takeIf { it.isNotBlank() }
-                    promptTokensActual = ApiResponse.promptTokens(responseJson)
+                    promptTokensActual = ApiResponse.promptTokensFor(protocol, responseJson)
+                    assistantReasoning = ApiResponse.chatReasoningFor(protocol, responseJson)
                     if (assistantContent == null) {
                         val reasoningOnly = ApiResponse.chatCompletionOnlyHasReasoning(responseJson)
                         Log.w(TAG, "Unexpected API response: missing content (reasoningOnly=$reasoningOnly)")
@@ -454,7 +463,8 @@ class ChatService(
                     role = ChatRole.assistant,
                     content = parsed.visibleReply,
                     // 块留在消息上（不展示），下一轮贴回历史当格式范例，见 ConversationManager
-                    memoryOpsBlock = parsed.rawBlock
+                    memoryOpsBlock = parsed.rawBlock,
+                    reasoning = assistantReasoning,
                 )
                 conversationManager.addMessage(assistantMessage)
 

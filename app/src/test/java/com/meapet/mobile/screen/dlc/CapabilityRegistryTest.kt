@@ -13,8 +13,8 @@ class CapabilityRegistryTest {
 
     @Test
     fun `核心项全部登记且锁定不可关`() {
-        // 三处核心入口：slash 15 条 + widget games + overlay 8 项 = 24
-        assertTrue(CapabilityRegistry.coreEntries.size == 24)
+        // 三处核心入口：slash 16 条 + widget games + overlay 8 项 = 25
+        assertTrue(CapabilityRegistry.coreEntries.size == 25)
         assertTrue(CapabilityRegistry.coreEntries.all { it.locked })
         assertTrue(CapabilityRegistry.coreEntries.all { it.enabled && it.imported })
         assertTrue(CapabilityRegistry.coreEntries.all { it.visibleInUi })
@@ -86,7 +86,7 @@ class CapabilityRegistryTest {
     @Test
     fun `收编生效_改注册表 enable 同步到 SlashCommand ENTRIES`() {
         val before = com.meapet.mobile.chat.SlashCommand.ENTRIES.map { it.name }
-        assertEquals(15, before.size)
+        assertEquals(16, before.size)
 
         // 注册一个 SLASH 类 DLC 项并启用：ENTRIES 应同步多一条
         CapabilityRegistry.dlcEntries = listOf(

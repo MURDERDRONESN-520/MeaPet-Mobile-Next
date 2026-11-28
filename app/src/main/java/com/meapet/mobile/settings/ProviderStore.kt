@@ -33,13 +33,22 @@ class ProviderStore(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
 
-    /** 内存快照：供预算链路同步读取模型能力声明（不阻塞）。 */
+    /** 内存快照：供预算/请求链路同步读取（不阻塞）。 */
     @Volatile
     private var providersCache: List<ProviderConfig> = emptyList()
+    /** 各 provider 的 key 内存快照（DataStore 派生键，key 只写不回显 UI）。 */
+    @Volatile
+    private var keysCache: Map<String, String> = emptyMap()
 
     init {
         scope.launch {
-            providersFlow.collect { providersCache = it }
+            dataStore.data.collect { prefs ->
+                providersCache = decodeProviders(prefs[keyProvidersJson])
+                keysCache = prefs.asMap()
+                    .filterKeys { it.name.startsWith(KEY_PREFIX) }
+                    .mapNotNull { (k, v) -> (v as? String)?.let { k.name.removePrefix(KEY_PREFIX) to it } }
+                    .toMap()
+            }
         }
     }
 
@@ -53,6 +62,45 @@ class ProviderStore(private val context: Context) {
             .firstOrNull { it.id == modelId } ?: return null to null
         return m.contextWindow to m.maxOutput
     }
+
+    /** 按当前 model id 找它所属的 provider（"只有当前选择的模型"语义）。 */
+    fun providerForModel(modelId: String): ProviderConfig? = providersCache
+        .firstOrNull { it.models.any { m -> m.id == modelId } }
+
+    /** 同步读某 provider 的 key（内存快照，供请求链路不阻塞读取）。 */
+    fun keyFor(id: String): String = keysCache[id] ?: ""
+
+    /** 同步读某 provider 的 apiUrl（内存快照）。 */
+    fun apiUrlFor(id: String): String? = providersCache.firstOrNull { it.id == id }?.apiUrl?.takeIf { it.isNotBlank() }
+
+    /** 同步读所有 provider（内存快照，供 /model 命令匹配）。 */
+    fun providersSnapshot(): List<ProviderConfig> = providersCache
+
+    /**
+     * 模型默认思考档位的 wire 发送值（dsh: defaultEffort）。
+     * 档位表来自 pi-ai thinkingLevelMap（顺序保留），第一个非 off 档 = 默认档；
+     * 未声明思考（reasoning=false 或 efforts=null）返回空串（不发送）。
+     */
+    fun defaultEffortFor(providerId: String, modelId: String): String {
+        val m = providersCache.firstOrNull { it.id == providerId }
+            ?.models?.firstOrNull { it.id == modelId } ?: return ""
+        if (!m.reasoning) return ""
+        return m.reasoningEfforts?.firstNotNullOfOrNull { (level, wire) ->
+            if (level != "off" && wire.isNotBlank()) wire else null
+        } ?: ""
+    }
+
+    /** 模型的可用档位（档位名→wire 发送值）；含 off（wire 空串=不发送）。 */
+    fun effortsFor(providerId: String, modelId: String): Map<String, String> {
+        val m = providersCache.firstOrNull { it.id == providerId }
+            ?.models?.firstOrNull { it.id == modelId } ?: return emptyMap()
+        if (!m.reasoning) return emptyMap()
+        return linkedMapOf("off" to "").apply { m.reasoningEfforts?.let { putAll(it) } }
+    }
+
+    /** 档位名→wire 发送值（off=空串）。 */
+    fun effortWire(providerId: String, modelId: String, level: String): String =
+        if (level == "off") "" else effortsFor(providerId, modelId)[level] ?: level
 
     // ── Keys ──────────────────────────────────────────
     private val keyProvidersJson = stringPreferencesKey(SettingsKeys.PROVIDERS_JSON)
@@ -177,7 +225,7 @@ data class ProviderConfig(
     val displayName: String = id,
     val apiUrl: String = "",
     /** openai-completions / openai-responses / anthropic-messages / google-generative-ai。 */
-    val protocol: String = "openai-completions",
+    val protocol: String = com.meapet.mobile.client.model.ProtocolKind.OPENAI_COMPLETIONS.wire,
     val models: List<ProviderModel> = emptyList(),
     /** 来自哪个内置供应商预设（null = 自定义 API 端点）。 */
     val presetId: String? = null,
@@ -193,4 +241,8 @@ data class ProviderModel(
     val inputText: Boolean = true,
     // 对齐 dsh 路由 defaultInput=[text,image]：新模型默认两种都选，文本可直接取消（剩图片）
     val inputImage: Boolean = true,
+    /** 是否思考（dsh reasoning）。 */
+    val reasoning: Boolean = false,
+    /** 推理档位：档位名→发送值；null=不声明(继承/不思考)，空串值=发送时等于档位名。 */
+    val reasoningEfforts: Map<String, String>? = null,
 )

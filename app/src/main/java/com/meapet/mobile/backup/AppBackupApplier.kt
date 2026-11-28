@@ -70,9 +70,9 @@ class AppBackupApplier(
 
     override suspend fun applyLlzApiKey(plainKey: String): BackupUndo? {
         if (plainKey.isBlank()) return null
-        // 明文 key 走 setApiKey 按当前加密态落盘；回滚用 raw 写回（避免二次加密）
+        // 明文 key 走闸门整体写（读全当前选择、只改 key）；回滚用 raw 写回（避免二次加密）
         val beforeRaw = settings.peekApiKeyRawStored()
-        settings.setApiKey(plainKey)
+        settings.writeCurrentSelection(settings.currentSelection().copy(apiKey = plainKey))
         onSettingsChanged()
         return suspend {
             settings.rewriteApiKeyStored { beforeRaw }

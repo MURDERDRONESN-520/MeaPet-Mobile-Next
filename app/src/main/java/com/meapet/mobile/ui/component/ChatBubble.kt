@@ -89,6 +89,8 @@ fun ChatBubble(
     archived: Boolean = false,
     onLongPress: (Offset) -> Unit = { },
     avatar: AvatarSpec? = AvatarSpec.Default,
+    /** 是否显示思考折叠区（档1 不露，由调用方按 DisplayTier 传）。 */
+    showReasoning: Boolean = true,
 ) {
     when (message.role) {
         // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
@@ -96,7 +98,7 @@ fun ChatBubble(
         // 前情摘要虽然挂在 assistant 角色上（否则不会被发回模型），但它不是模型说的话：
         // 走自己的居中圆角气泡，不占 LLM 那一侧、也不挂那颗"M"头像（用户 2026-11-05 第 8 格）
         ChatRole.assistant -> if (message.summary) SummaryBubble(message, modifier, alpha)
-                               else AssistantBubble(message, modifier, alpha, onLongPress, avatar)
+                               else AssistantBubble(message, modifier, alpha, onLongPress, avatar, showReasoning)
         ChatRole.system -> SystemBanner(message, modifier, alpha)
         // tool 消息不展示给用户（getDisplayHistory 已过滤；这里兜底防穷尽性报错）
         ChatRole.tool -> {}
@@ -269,6 +271,7 @@ private fun AssistantBubble(
     alpha: Float,
     onLongPress: (Offset) -> Unit,
     avatar: AvatarSpec?,
+    showReasoning: Boolean = true,
 ) {
     Row(
         modifier = modifier
@@ -285,6 +288,33 @@ private fun AssistantBubble(
         }
 
         Column {
+            // 思考内容折叠区：默认收起，点「查看思考过程」展开；档1 不露（showReasoning=false）。
+            if (showReasoning && !message.reasoning.isNullOrBlank()) {
+                var expanded by remember { mutableStateOf(false) }
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = bubbleMaxWidth())
+                        .padding(bottom = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f * alpha))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = stringResource(if (expanded) R.string.chat_reasoning_hide else R.string.chat_reasoning_show),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f * alpha),
+                        modifier = Modifier.clickable { expanded = !expanded },
+                    )
+                    if (expanded) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = message.reasoning!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f * alpha),
+                        )
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .widthIn(max = bubbleMaxWidth())

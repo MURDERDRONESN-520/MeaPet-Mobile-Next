@@ -67,6 +67,8 @@ fun MessageRow(
     onEnterSelecting: () -> Unit,
     onReadAloud: (ChatMessage) -> Unit,
     avatar: AvatarSpec? = AvatarSpec.Default,
+    /** 是否显示助手思考折叠区（档1 不露，由 ChatScreen 按 DisplayTier 传）。 */
+    showReasoning: Boolean = true,
     /**
      * 这条来自归档片。人已裁归档段**只支持修改与多选删除**，所以这里关掉其余入口：
      * 重生成/重试会把陈年句子重新发给模型，撤回会连带撤掉一条并不存在的"下一句"。
@@ -130,6 +132,7 @@ fun MessageRow(
                     onRetry = onRetry,
                     archived = archived,
                     avatar = avatar,
+                    showReasoning = showReasoning,
                     // 助手正文是 View：它给的是窗口坐标，先换成根坐标再减去行的位置
                     onLongPress = { windowPos ->
                         val viewInWindow = IntArray(2)

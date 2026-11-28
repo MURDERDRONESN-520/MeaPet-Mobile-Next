@@ -984,6 +984,8 @@
     <string name="tts_model_zip_incomplete">导入失败：文件不完整</string>
 
     <!-- 批E：斜杠命令帮助文案（命令名本体不迁） -->
+    <string name="slash_desc_model">选择当前使用的模型</string>
+    <string name="slash_hint_model">&lt;供应商/&gt;&lt;模型ID&gt;</string>
     <string name="slash_desc_compact">把旧对话压成前情摘要</string>
     <string name="slash_desc_clear">清空当前对话</string>
     <string name="slash_desc_memory">查看 Mea 的记忆</string>
@@ -1183,7 +1185,7 @@
     <string name="provider_page_edit_title">编辑 %1$s</string>
     <string name="provider_page_display_name">显示名称</string>
     <string name="provider_page_display_name_hint">留空则取消设置、回退为服务名</string>
-    <string name="provider_page_key">API Key（只写，不回显）</string>
+    <string name="provider_page_key">API Key</string>
     <string name="provider_page_models">模型</string>
     <string name="provider_page_add_model">添加模型</string>
     <string name="provider_page_save">保存</string>
@@ -1207,5 +1209,17 @@
     <string name="provider_page_add_preset">内置供应商</string>
     <string name="provider_page_add_custom">自定义 API 端点</string>
     <string name="provider_page_preset_list">选择内置供应商</string>
-    <string name="provider_page_preset_summary">地址 %1 · 协议 %2 · %3 个模型</string>
+    <string name="provider_page_preset_summary">地址 %1$s · 协议 %2$s · %3$d 个模型</string>
+    <string name="model_picker_title">选择当前模型</string>
+    <string name="model_picker_empty">还没有配置模型，请先在供应商页添加</string>
+    <string name="model_picker_close">关闭</string>
+    <string name="provider_page_model_reasoning">推理等级</string>
+    <string name="provider_page_model_reasoning_level">档位</string>
+    <string name="provider_page_model_reasoning_value">发送值</string>
+    <string name="provider_page_model_reasoning_remove">删除档位</string>
+    <string name="provider_page_model_reasoning_add">添加档位</string>
+    <string name="provider_page_model_reasoning_need_level">至少保留一个非 off 档</string>
+    <string name="chat_reasoning_show">查看思考过程</string>
+    <string name="chat_reasoning_hide">收起思考过程</string>
+    <string name="model_picker_effort_expand">展开思考档位</string>
 </resources>

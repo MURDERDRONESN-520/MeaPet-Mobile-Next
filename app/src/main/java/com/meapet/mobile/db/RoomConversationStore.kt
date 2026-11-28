@@ -92,6 +92,7 @@ class RoomConversationStore(
 
     private fun openDatabase(): ChatDatabase =
         db ?: Room.databaseBuilder(context, ChatDatabase::class.java, ChatDatabase.NAME)
+            .addMigrations(ChatDatabase.MIGRATION_1_2)
             .apply { factoryProvider()?.let { openHelperFactory(it) } }
             .build()
             .also { db = it }

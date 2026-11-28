@@ -261,6 +261,11 @@ fun ChatScreenContent(
     LaunchedEffect(chatState.affectionOpenRequest) {
         if (chatState.affectionOpenRequest > 0) currentPage = Page.AFFECTION
     }
+    // /model 命令：计数器自增 → 弹当前模型选择框（单开分组列表）
+    var showModelPicker by remember { mutableStateOf(false) }
+    LaunchedEffect(chatState.modelPickerRequest) {
+        if (chatState.modelPickerRequest > 0) showModelPicker = true
+    }
     val appContext = LocalContext.current.applicationContext as MeaPetApplication
     val settingsManager = remember(appContext) { appContext.container.settingsManager }
     /** 续播的落地页：只在启动那一次生效，之后由用户自己点，不把页面钉死。 */
@@ -358,6 +363,23 @@ fun ChatScreenContent(
                 onVoiceStop = onVoiceStop,
             )
         }
+    }
+
+    if (showModelPicker) {
+        val currentWire = settingsManager.getReasoningEffort()
+        com.meapet.mobile.ui.component.ModelPickerDialog(
+            providers = appContext.container.providerStore.providersSnapshot(),
+            currentModel = settingsManager.getModel(),
+            currentEffort = currentWire.ifBlank { "off" }, // wire 即档位名（无 catalog 表时原样写）
+            onSelect = { providerId, modelId ->
+                chatViewModel.selectCurrentModel(providerId, modelId)
+                showModelPicker = false
+            },
+            onSelectEffort = { providerId, modelId, level ->
+                chatViewModel.selectEffort(providerId, modelId, level)
+            },
+            onDismiss = { showModelPicker = false },
+        )
     }
 
     if (OnboardingTour.active && OnboardingTour.step == TourStep.STAGE_END) {
@@ -703,6 +725,7 @@ private fun ChatPage(
                     listState = listState,
                     bubbleAlpha = bubbleAlpha,
                     avatar = avatar,
+                    showReasoning = effectiveTier != DisplayTier.TIER1, // 档1不露
                     onDismissError = { chatViewModel.onEvent(ChatEvent.DismissError) },
                     onRetry = { chatViewModel.onEvent(ChatEvent.RetryLastMessage) },
                     onRetryById = { chatViewModel.onEvent(ChatEvent.RetryMessage(it)) },
@@ -788,6 +811,15 @@ private fun ChatPage(
                     SlashPreviewPopup(
                         input = state.inputText,
                         onPick = { name -> chatViewModel.onEvent(ChatEvent.UpdateInput("$name ")) },
+                        backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
+                    )
+                } else if (chatVisible && com.meapet.mobile.chat.SlashCommand.isModelArgInput(state.inputText)) {
+                    // /model <供应商>/<模型ID> 参数候选：单独预览页，点选回填完整命令
+                    com.meapet.mobile.ui.component.ModelArgPreviewPopup(
+                        input = state.inputText,
+                        providers = (context.applicationContext as com.meapet.mobile.app.MeaPetApplication)
+                            .container.providerStore.providersSnapshot(),
+                        onPick = { cmd -> chatViewModel.onEvent(ChatEvent.UpdateInput(cmd)) },
                         backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
                     )
                 }
@@ -1030,6 +1062,7 @@ private fun MessageList(
     listState: LazyListState,
     bubbleAlpha: Float,
     avatar: com.meapet.mobile.avatar.AvatarSpec?,
+    showReasoning: Boolean = true,
     onDismissError: () -> Unit,
     onRetry: () -> Unit,
     onRetryById: (String) -> Unit,
@@ -1143,6 +1176,7 @@ private fun MessageList(
                     isLast = message.id == visibleMessages.last().id,
                     bubbleAlpha = bubbleAlpha,
                     avatar = avatar,
+                    showReasoning = showReasoning, // 档1不露（由 ChatPage 按 DisplayTier 传入）
                     selecting = selecting,
                     checked = message.id in picked,
                     onToggleCheck = { onTogglePick(message.id) },

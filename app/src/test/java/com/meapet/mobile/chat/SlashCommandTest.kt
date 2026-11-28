@@ -66,7 +66,7 @@ class SlashCommandTest {
         assertFalse("命令已选定（补出空格）后收起预览", SlashCommand.isPreviewShown("/clear "))
         assertFalse("普通消息里的斜杠不触发", SlashCommand.isPreviewShown("请 /compact"))
         assertTrue("前缀过滤命中 rewind", SlashCommand.previewEntries("/r").any { it.name == SlashCommand.REWIND })
-        assertTrue("命令表 15 条：7 条旧 + 5 款游戏 + /diary + /affection + /quit", SlashCommand.ENTRIES.size == 15)
+        assertTrue("命令表 16 条：7 条旧 + 5 款游戏 + /diary + /affection + /quit + /model", SlashCommand.ENTRIES.size == 16)
     }
 
     /** 人 2026-11-15 裁：命令字面一律英文。中文写法不再当命令（照旧普通话发给模型，不静默吞）。 */
@@ -89,7 +89,7 @@ class SlashCommandTest {
         assertFalse("含空格就不是裸命令", SlashCommand.isKnownCommand("/diary 今天的"))
         assertFalse(SlashCommand.isKnownCommand("/diaries"))
         assertTrue("弹层该能按前缀列出", SlashCommand.previewEntries("/d").any { it.name == SlashCommand.DIARY })
-        assertEquals("命令表 15 条：14 条旧 + /quit", 15, SlashCommand.ENTRIES.size)
+        assertEquals("命令表 16 条：15 条旧 + /quit", 16, SlashCommand.ENTRIES.size)
     }
 
     /** /quit：应用内退出（逃生通道），精确匹配 + 大小写放宽 + 弹层可按前缀列出。 */

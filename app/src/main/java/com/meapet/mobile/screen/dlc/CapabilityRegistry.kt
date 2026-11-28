@@ -57,8 +57,8 @@ object CapabilityRegistry {
      * [labelRes]/[iconRes] 留 null 表示该核心项的展示仍由原 UI 管（它本就有文案）。
      */
     val coreEntries: List<CapabilityEntry> = listOf(
-        // Slash（14 条，与 SlashCommand.KNOWN 对齐；id 用命令字面）
-        "/compact", "/clear", "/memory", "/diary", "/affection", "/retry", "/rewind", "/export", "/context",
+        // Slash（15 条，与 SlashCommand.KNOWN 对齐；id 用命令字面）
+        "/model", "/compact", "/clear", "/memory", "/diary", "/affection", "/retry", "/rewind", "/export", "/context",
         "/gomoku", "/xiangqi", "/ludo", "/go", "/chess", "/quit",
     ).map { CapabilityEntry(id = it, kind = CapabilityKind.SLASH, labelRes = 0) } +
         // Widget GAMES 类目

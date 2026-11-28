@@ -43,6 +43,10 @@ data class ChatUiState(
     /** 系统文本气泡「和 MeaPet 说说」：每次 +1 触发 UI 切回聊天页并强制进档2（浮现档有输入框）。 */
     val talkTier2Request: Int = 0,
     val diaryOpenRequest: Int = 0,
+    /** /model 计数器：每次 +1 触发 UI 弹出当前模型选择列表（同 diaryOpenRequest 口径）。 */
+    val modelPickerRequest: Int = 0,
+    /** 用户显式选过的思考档位名（null=未显式选，跟随模型默认档）。 */
+    val explicitEffort: String? = null,
     /** /affection 计数器：每次 +1 触发 UI 切到关系页（同 diaryOpenRequest 口径）。 */
     val affectionOpenRequest: Int = 0,
     val exitRequest: Int = 0,
