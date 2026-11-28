@@ -13,6 +13,7 @@ import com.meapet.mobile.screen.whitelist.WhitelistEntry
 import com.meapet.mobile.screen.vision.SmolVlmEngine
 import com.meapet.mobile.screen.whitelist.WhitelistMatch
 import com.meapet.mobile.settings.SettingsManager
+import com.meapet.mobile.shizuku.ShizukuAuth
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -125,6 +126,25 @@ class ScreenRecognitionController(
     val isServiceAttached: Boolean get() = service != null
 
     /**
+     * 经 Shizuku 补救识屏无障碍（补写授权串 + 回读校验），供"用到无障碍时发现没连上"处按需调用。
+     *
+     * 调用方：设置页「启动无障碍」按钮、[precheck] 发现服务未连时。成功置「既往在场」旗标
+     * （与 onServiceConnected 同语义）。须在 IO 协程调用——shell 命令不占主线程。
+     */
+    suspend fun rescueA11y(): com.meapet.mobile.shizuku.ShizukuA11y.Outcome {
+        val outcome = withContext(Dispatchers.IO) {
+            com.meapet.mobile.shizuku.ShizukuA11y.run(context, isServiceAttached)
+        }
+        if (outcome == com.meapet.mobile.shizuku.ShizukuA11y.Outcome.ENABLED ||
+            outcome == com.meapet.mobile.shizuku.ShizukuA11y.Outcome.ALREADY_ON
+        ) {
+            settingsManager.setScreenA11yEverEnabled(true)
+        }
+        Log.i(TAG, "按需补救无障碍：$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
+        return outcome
+    }
+
+    /**
      * 截屏自窗排除钩子（片 2b 修订）：由悬浮窗宿主在窗建好时注册、销毁时置空。
      * [ScreenRecognitionService.captureScreenBitmap] 取帧前后读取它，在 `takeScreenshot` 前把
      * 自家常驻浮层（人物 GL 窗 / 气泡）摘除或透明化，防被 OCR 读成屏上文字。跨服务经此进程级单例相遇。
@@ -158,6 +178,16 @@ class ScreenRecognitionController(
      *   图像通道经 captureShield 摘除自家窗口，不受此污染。
      */
     suspend fun readScreen(ocrOnly: Boolean = false): ScreenRead {
+        // 无障碍服务没连上时先试一次 Shizuku 补救（补写授权串触发重绑），覆盖识屏/翻译/截图所有入口。
+        // ROM 掉绑时系统串还在，Shizuku 补写可让服务重连；补完给一点时间等 onServiceConnected。
+        if (service == null && ShizukuAuth.state(context) == ShizukuAuth.State.GRANTED) {
+            rescueA11y()
+            var waited = 0L
+            while (service == null && waited < A11Y_REBIND_WAIT_MS) {
+                kotlinx.coroutines.delay(150)
+                waited += 150
+            }
+        }
         val pre = when (val p = precheck()) {
             is Precheck.Denied -> return p.result
             is Precheck.Passed -> p
@@ -522,6 +552,9 @@ class ScreenRecognitionController(
 
     companion object {
         private const val TAG = "ScreenRecController"
+
+        /** Shizuku 补救后等服务重绑的上限（每个 150ms 一拍，最多 1.5s，不阻塞太久）。 */
+        private const val A11Y_REBIND_WAIT_MS = 1500L
 
         /** 文本通道节标记。 */
         private const val NODE_LABEL = "【无障碍节点文字】"

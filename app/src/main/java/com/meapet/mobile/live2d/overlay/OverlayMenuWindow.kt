@@ -33,7 +33,6 @@ import kotlin.math.roundToInt
  * @param onToggleLock 点击锁定/解锁项回调（切换锁定态）
  * @param onOpenAlpha 点击透明度项回调（打开透明度调节面板）
  * @param onTriggerScreenRecognition 点击「识屏」项回调（即时读取当前屏幕文字并回应）
- * @param onEnableAccessibility 点击「启动无障碍」项回调（经 Shizuku 代启/补绑识屏无障碍服务）
  */
 @SuppressLint("ViewConstructor")
 class OverlayMenuWindow(
@@ -44,7 +43,6 @@ class OverlayMenuWindow(
     private val onToggleLock: () -> Unit,
     private val onOpenAlpha: () -> Unit,
     private val onTriggerScreenRecognition: () -> Unit,
-    private val onEnableAccessibility: () -> Unit,
     /** 小工具行是否可见（读 settingsManager 的 imported && enabled；显隐在 show() 时动态判）。 */
     private val toolboxVisible: () -> Boolean = { false },
     /** 小工具能力点击分发（id → 动作）。 */
@@ -80,7 +78,6 @@ class OverlayMenuWindow(
     private val unlockedLabel = ctx.getString(R.string.overlay_menu_lock)
     private val alphaLabel = ctx.getString(R.string.overlay_menu_alpha)
     private val screenRecognitionLabel = ctx.getString(R.string.settings_page_screen_recognition)
-    private val enableA11yLabel = ctx.getString(R.string.overlay_menu_enable_accessibility)
     private val toolboxLabel = ctx.getString(R.string.overlay_menu_toolbox)
     private val windowManager = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val density = ctx.resources.displayMetrics.density
@@ -193,11 +190,6 @@ class OverlayMenuWindow(
             addView(menuItemRow(R.drawable.ic_settings_screen, screenRecognitionLabel) {
                 hide()
                 onTriggerScreenRecognition()
-            })
-            // 启动无障碍：关掉菜单，经 Shizuku 代启/补绑识屏无障碍服务（Shizuku 不可用与否由回调给气泡反馈）
-            addView(menuItemRow(R.drawable.ic_settings_screen, enableA11yLabel) {
-                hide()
-                onEnableAccessibility()
             })
             // 小工具：常态折叠合集（人裁 2026-11-26）。显隐在 show() 时按两态动态判；
             // 点击就地展开/收起子项、不关菜单（与锁定行的就地刷新同范式）。

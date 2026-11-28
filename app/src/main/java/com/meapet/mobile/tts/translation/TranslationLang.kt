@@ -3,56 +3,61 @@ package com.meapet.mobile.tts.translation
 /**
  * 目标语言目录（38 项，照 FA LangCatalog 的做法与读数，自写不复制 GPL 代码）。
  *
- * 三个字段各用各的、不做互译查找：
+ * 四个字段各用各的、不做互译查找：
  * - [code]：存储/面板选择值（如 "en"）；
  * - [name]：面板显示的中文名（如 "英语"）；
- * - [enName]：**喂模型的官方英文名**（如 "English"）——Hy-MT3 官方句式要求 prompt 里用英文名。
+ * - [autonym]：**该语言自身的写法**（英语=English、简体中文=简体中文、繁体中文=繁體中文、
+ *   日语=日本語、德语=Deutsch…）——给用户看的选项/按钮用这个，所见即所得是该语言自己的名字；
+ * - [enName]：**喂模型的官方英文名**（如 "English"、"Traditional Chinese"）——Hy-MT3 官方句式
+ *   要求 prompt 里用英文名，与显示用的 autonym 是两件事。
  *
- * 为什么保留中文名与英文名两列：面板给人看的中文与模型要吃的英文名是两件事。
+ * 为什么分 autonym 与 enName：给人看的是语言自己的名字（English / 简体中文 / 繁體中文 / 日本語），
+ * 模型要吃的是官方英文名，两者不能混——尤其带脚本变体的（繁体中文 enName="Traditional Chinese"，
+ * autonym="繁體中文"）。
  */
 object TranslationLang {
 
-    data class Lang(val code: String, val name: String, val enName: String)
+    data class Lang(val code: String, val name: String, val autonym: String, val enName: String)
 
     val ALL: List<Lang> = listOf(
-        Lang("zh", "中文", "Chinese"),
-        Lang("en", "英语", "English"),
-        Lang("fr", "法语", "French"),
-        Lang("pt", "葡萄牙语", "Portuguese"),
-        Lang("es", "西班牙语", "Spanish"),
-        Lang("ja", "日语", "Japanese"),
-        Lang("tr", "土耳其语", "Turkish"),
-        Lang("ru", "俄语", "Russian"),
-        Lang("ar", "阿拉伯语", "Arabic"),
-        Lang("ko", "韩语", "Korean"),
-        Lang("th", "泰语", "Thai"),
-        Lang("it", "意大利语", "Italian"),
-        Lang("de", "德语", "German"),
-        Lang("vi", "越南语", "Vietnamese"),
-        Lang("ms", "马来语", "Malay"),
-        Lang("id", "印尼语", "Indonesian"),
-        Lang("tl", "菲律宾语", "Filipino"),
-        Lang("hi", "印地语", "Hindi"),
-        Lang("zh-Hant", "繁体中文", "Traditional Chinese"),
-        Lang("pl", "波兰语", "Polish"),
-        Lang("cs", "捷克语", "Czech"),
-        Lang("nl", "荷兰语", "Dutch"),
-        Lang("km", "高棉语", "Khmer"),
-        Lang("my", "缅甸语", "Burmese"),
-        Lang("fa", "波斯语", "Persian"),
-        Lang("gu", "古吉拉特语", "Gujarati"),
-        Lang("ur", "乌尔都语", "Urdu"),
-        Lang("te", "泰卢固语", "Telugu"),
-        Lang("mr", "马拉地语", "Marathi"),
-        Lang("he", "希伯来语", "Hebrew"),
-        Lang("bn", "孟加拉语", "Bengali"),
-        Lang("ta", "泰米尔语", "Tamil"),
-        Lang("uk", "乌克兰语", "Ukrainian"),
-        Lang("bo", "藏语", "Tibetan"),
-        Lang("kk", "哈萨克语", "Kazakh"),
-        Lang("mn", "蒙古语", "Mongolian"),
-        Lang("ug", "维吾尔语", "Uyghur"),
-        Lang("yue", "粤语", "Cantonese"),
+        Lang("zh", "中文", "简体中文", "Chinese"),
+        Lang("en", "英语", "English", "English"),
+        Lang("fr", "法语", "Français", "French"),
+        Lang("pt", "葡萄牙语", "Português", "Portuguese"),
+        Lang("es", "西班牙语", "Español", "Spanish"),
+        Lang("ja", "日语", "日本語", "Japanese"),
+        Lang("tr", "土耳其语", "Türkçe", "Turkish"),
+        Lang("ru", "俄语", "Русский", "Russian"),
+        Lang("ar", "阿拉伯语", "العربية", "Arabic"),
+        Lang("ko", "韩语", "한국어", "Korean"),
+        Lang("th", "泰语", "ไทย", "Thai"),
+        Lang("it", "意大利语", "Italiano", "Italian"),
+        Lang("de", "德语", "Deutsch", "German"),
+        Lang("vi", "越南语", "Tiếng Việt", "Vietnamese"),
+        Lang("ms", "马来语", "Bahasa Melayu", "Malay"),
+        Lang("id", "印尼语", "Bahasa Indonesia", "Indonesian"),
+        Lang("tl", "菲律宾语", "Filipino", "Filipino"),
+        Lang("hi", "印地语", "हिन्दी", "Hindi"),
+        Lang("zh-Hant", "繁体中文", "繁體中文", "Traditional Chinese"),
+        Lang("pl", "波兰语", "Polski", "Polish"),
+        Lang("cs", "捷克语", "Čeština", "Czech"),
+        Lang("nl", "荷兰语", "Nederlands", "Dutch"),
+        Lang("km", "高棉语", "ភាសាខ្មែរ", "Khmer"),
+        Lang("my", "缅甸语", "မြန်မာ", "Burmese"),
+        Lang("fa", "波斯语", "فارسی", "Persian"),
+        Lang("gu", "古吉拉特语", "ગુજરાતી", "Gujarati"),
+        Lang("ur", "乌尔都语", "اردو", "Urdu"),
+        Lang("te", "泰卢固语", "తెలుగు", "Telugu"),
+        Lang("mr", "马拉地语", "मराठी", "Marathi"),
+        Lang("he", "希伯来语", "עברית", "Hebrew"),
+        Lang("bn", "孟加拉语", "বাংলা", "Bengali"),
+        Lang("ta", "泰米尔语", "தமிழ்", "Tamil"),
+        Lang("uk", "乌克兰语", "Українська", "Ukrainian"),
+        Lang("bo", "藏语", "བོད་སྐད།", "Tibetan"),
+        Lang("kk", "哈萨克语", "Қазақша", "Kazakh"),
+        Lang("mn", "蒙古语", "Монгол", "Mongolian"),
+        Lang("ug", "维吾尔语", "ئۇيغۇرچە", "Uyghur"),
+        Lang("yue", "粤语", "粵語", "Cantonese"),
     )
 
     const val DEFAULT_CODE = "en"

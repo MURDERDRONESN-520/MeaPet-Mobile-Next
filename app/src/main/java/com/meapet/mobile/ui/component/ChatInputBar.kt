@@ -63,6 +63,11 @@ fun ChatInputBar(
      * 两者位置真正绑定（不再靠跨层 padding 对齐）。档1 传实际发送键、药丸背景/文本隐藏。
      */
     sendSlot: @Composable () -> Unit = {},
+    /**
+     * 语音键插槽：作为文本 Row 的倒数第二个 child（发送键之前），与文本 CenterVertically。
+     * 主界面「按住说话」按钮走这里；档1（只留发送键）由消费方传空。
+     */
+    voiceSlot: @Composable () -> Unit = {},
     /** 药丸背景与输入文本是否可见（档1=false：只留发送键，药丸透明）。 */
     barVisible: Boolean = true,
 ) {
@@ -141,6 +146,8 @@ fun ChatInputBar(
                     }
                 }
             )
+            // 语音键（主界面 ASR 按住说话）在发送键之前，与文本同 Row、CenterVertically
+            voiceSlot()
             // 发送键作为 Row 最后一个 child，与文本同 Row、CenterVertically——位置真正绑定。
             sendSlot()
         }

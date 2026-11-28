@@ -1897,6 +1897,17 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         _state.update { it.copy(screenRecServiceEnabled = enabled, screenRecServiceBound = bound) }
     }
 
+    /**
+     * 经 Shizuku 补救识屏无障碍（设置页「启动无障碍」按钮）：补写授权串+回读校验后刷新三态读数。
+     * 返回是否补成/已连上，供 UI 给用户明确反馈——显式动作不静默。
+     */
+    suspend fun rescueScreenA11y(): Boolean {
+        val outcome = container.screenRecognitionController.rescueA11y()
+        refreshScreenRecognitionServiceEnabled()
+        return outcome == com.meapet.mobile.shizuku.ShizukuA11y.Outcome.ENABLED ||
+            outcome == com.meapet.mobile.shizuku.ShizukuA11y.Outcome.ALREADY_ON
+    }
+
     /** 按需加载可启动应用清单（黑名单页进入时调用；IO 线程枚举，避免主线程读盘）。 */
     fun loadLaunchableApps() {
         viewModelScope.launch(Dispatchers.IO) {

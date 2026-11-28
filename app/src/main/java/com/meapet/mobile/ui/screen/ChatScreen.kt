@@ -49,6 +49,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -172,6 +175,14 @@ fun ChatScreenContent(
     /** 系统文本气泡入口带来的待注入文字（一次一格，消费后回调清空）。 */
     pendingTalk: kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.emptyFlow(),
     onPendingTalkConsumed: () -> Unit = {},
+    /** 主界面 ASR「关掉仅填写」时的待发送文字（直接发送，不进输入框）。 */
+    pendingAsrSend: kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.emptyFlow(),
+    onPendingAsrSendConsumed: () -> Unit = {},
+    /** 主界面语音是否正在听（驱动输入条提示）。 */
+    asrListening: kotlinx.coroutines.flow.StateFlow<Boolean>? = null,
+    /** 主界面「按住说话」开始/结束（MainActivity 持有 AsrController + 权限）。 */
+    onVoiceStart: () -> Unit = {},
+    onVoiceStop: () -> Unit = {},
 ) {
     // rememberSaveable：语言切换（<33 的 recreate）等配置重建后回到原页，不再被踢回主界面
     var currentPage by rememberSaveable { mutableStateOf(Page.CHAT) }
@@ -225,6 +236,15 @@ fun ChatScreenContent(
             }
             chatViewModel.onEvent(ChatEvent.OpenChatTier2)
             onPendingTalkConsumed()
+        }
+    }
+
+    // 主界面 ASR「关掉仅填写」：识别结果直接发送（不进输入框）
+    LaunchedEffect(Unit) {
+        pendingAsrSend.collect { text ->
+            if (text.isNullOrBlank()) return@collect
+            chatViewModel.onEvent(ChatEvent.SendMessage(text))
+            onPendingAsrSendConsumed()
         }
     }
 
@@ -333,6 +353,9 @@ fun ChatScreenContent(
                 },
                 onOpenDiary = { currentPage = Page.DIARY },
                 onOpenAffection = { currentPage = Page.AFFECTION },
+                asrListening = asrListening,
+                onVoiceStart = onVoiceStart,
+                onVoiceStop = onVoiceStop,
             )
         }
     }
@@ -391,9 +414,17 @@ private fun ChatPage(
     onOpenSettings: () -> Unit,
     onOpenDiary: () -> Unit,
     onOpenAffection: () -> Unit,
+    /** 主界面语音输入：监听态 + 按住说话回调（MainActivity 持有 AsrController + 权限）。 */
+    asrListening: kotlinx.coroutines.flow.StateFlow<Boolean>? = null,
+    onVoiceStart: () -> Unit = {},
+    onVoiceStop: () -> Unit = {},
 ) {
     val state by chatViewModel.state.collectAsState()
     val petSettings by settingsViewModel.state.collectAsState()
+    // 主界面 ASR：按住说话状态 + DLC 双闸（导入态 Ready + 装载开关）决定语音键显隐
+    val asrListening by (asrListening ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsState(false)
+    val asrAvailable = petSettings.asrModelState is com.meapet.mobile.asr.AsrModelState.Ready &&
+        petSettings.dlcAsrEnabled
     val petAdjusting = petSettings.petAdjusting
     val petAdjustArmed = petSettings.petAdjustArmed
     // 会话代际变化（清空/撤销恢复）时重建滚动状态：LazyListState 里存着旧列表的
@@ -778,6 +809,37 @@ private fun ChatPage(
                     onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
                     petName = petSettings.petName,
                     barVisible = chatVisible,
+                    voiceSlot = {
+                        // 主界面「按住说话」：DLC 双闸通过 + 非档1 才显示，按住=start、松开/取消=stop
+                        if (asrAvailable && chatVisible && effectiveTier != DisplayTier.TIER1) {
+                            Box(
+                                Modifier.size(48.dp)
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            awaitFirstDown()
+                                            onVoiceStart()
+                                            // 按住直到所有指针松开/取消——松开即停（对齐悬浮窗 mic 语义）
+                                            do {
+                                                val event = awaitPointerEvent()
+                                            } while (event.changes.any { it.pressed })
+                                            onVoiceStop()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_mic),
+                                    stringResource(
+                                        if (asrListening) R.string.asr_state_listening
+                                        else R.string.overlay_cd_voice_input,
+                                    ),
+                                    Modifier.size(24.dp),
+                                    tint = if (asrListening) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
                     sendSlot = {
                         // 发送键本体：档1 点进档2；档2/3 点发送。与文本同 Row、CenterVertically。
                         Box(

@@ -65,6 +65,8 @@ class OverlayInputWindow(
     /** fa-asr：按住说话开始/结束回调；为 null 时不显示麦克风按钮（模型未就绪）。 */
     private val onVoiceStart: (() -> Unit)? = null,
     private val onVoiceStop: (() -> Unit)? = null,
+    /** fa-asr：模型导入+装载双闸决定麦克风按钮显隐；变化由 setAsrAvailable 动态同步。 */
+    private val asrAvailable: Boolean = (onVoiceStart != null && onVoiceStop != null),
 ) {
     companion object {
         private const val TAG = "OverlayInputWindow"
@@ -121,7 +123,7 @@ class OverlayInputWindow(
 
     private val editText: FloatingInputEditText
     private val sendButton: ImageButton
-    private val micButton: ImageButton?
+    private val micButton: ImageButton
     private val loadingView: ProgressBar
     private val rootView: View
 
@@ -211,25 +213,30 @@ class OverlayInputWindow(
             setOnClickListener { sendIfPossible() }
         }
 
-        // fa-asr：按住说话按钮（仅当模型就绪、回调可用时显示）
-        micButton = if (onVoiceStart != null && onVoiceStop != null) {
-            ImageButton(ctx).apply {
-                setImageResource(R.drawable.ic_mic)
-                contentDescription = ctx.getString(R.string.overlay_cd_voice_input)
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-                // 图标内边距减半（8→4dp）：用户报"输入框距右侧按键一字符空隙"，
-                // 图标更贴近文字，右侧视觉空隙收窄
-                val pad = dp((SEND_BUTTON_DP - SEND_ICON_DP) / 4)
-                setPadding(pad, pad, pad, pad)
-                setOnTouchListener { _, event ->
-                    when (event.actionMasked) {
-                        android.view.MotionEvent.ACTION_DOWN -> { onVoiceStart(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); true }
-                        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { onVoiceStop(); true }
-                        else -> true
+        // fa-asr：按住说话按钮——无条件创建，显隐由 setAsrAvailable 按 DLC 双闸控制
+        micButton = ImageButton(ctx).apply {
+            setImageResource(R.drawable.ic_mic)
+            contentDescription = ctx.getString(R.string.overlay_cd_voice_input)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            // 图标内边距减半（8→4dp）：用户报"输入框距右侧按键一字符空隙"，
+            // 图标更贴近文字，右侧视觉空隙收窄
+            val pad = dp((SEND_BUTTON_DP - SEND_ICON_DP) / 4)
+            setPadding(pad, pad, pad, pad)
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        onVoiceStart?.invoke()
+                        performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        true
                     }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        onVoiceStop?.invoke()
+                        true
+                    }
+                    else -> true
                 }
             }
-        } else null
+        }
 
         // 发送区：发送按钮 / 加载指示互换；发送图标约束为 20dp 居中（与主页一致）
         val sendContainer = FrameLayout(ctx).apply {
@@ -325,7 +332,7 @@ class OverlayInputWindow(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 addView(editText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                micButton?.let { addView(it, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP))) }
+                addView(micButton, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP)))
                 addView(sendContainer, LinearLayout.LayoutParams(dp(SEND_BUTTON_DP), dp(SEND_BUTTON_DP)))
             }
             addView(inputRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -370,6 +377,8 @@ class OverlayInputWindow(
 
         // 初始禁用态刷新（此刻 editText 与 sendButton 均已就绪）
         refreshSendButton()
+        // fa-asr：麦克风按钮初值（构造后调用方还会按状态流动态 setAsrAvailable）
+        setAsrAvailable(asrAvailable)
     }
 
     /** 是否已显示在屏幕上。 */
@@ -449,6 +458,16 @@ class OverlayInputWindow(
         if (sending) releaseFocus("send started")
         // 回复到达时不自动弹键盘：等待期间用户可能已经切走，替它弹出来会盖在别的应用
         // 上。要继续输入，点一下输入框即可（见 [rootView] 的 dispatchTouchEvent）。
+    }
+
+    /**
+     * fa-asr：按模型导入 + 装载双闸动态显隐「按住说话」按钮。
+     * 用 visibility 切换而非 addView/removeView——避免与输入框焦点、触摸分发打架（同 [setSending] 口径）。
+     */
+    fun setAsrAvailable(available: Boolean) {
+        // 无语音回调的窗（系统气泡注入路径）即便 DLC 就绪也不显示——显示了也点不动
+        val show = available && onVoiceStart != null && onVoiceStop != null
+        micButton.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     // ================ 内部 ================

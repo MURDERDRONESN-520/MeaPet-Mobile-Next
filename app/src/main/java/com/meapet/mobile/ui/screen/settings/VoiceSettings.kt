@@ -105,40 +105,21 @@ internal fun TtsSection(
                 onCheckedChange = { viewModel.updateTtsSkipParentheses(it) },
                 enabled = true
             )
-            // 语音识别仅填写（默认开）：结果只进输入框不自动发送，与 talk-to-mea 口径一致
-            SettingsSwitchRow(
-                label = stringResource(R.string.settings_asr_only_fill),
-                description = stringResource(R.string.settings_asr_only_fill_desc),
-                checked = state.asrOnlyFill,
-                darkTheme = darkTheme,
-                onCheckedChange = { viewModel.updateAsrOnlyFill(it) },
-                enabled = true
-            )
-            // 整屏翻译目标语言（坑 #5：繁体用繁体写法，别用英文名）
-            SettingsCard {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        stringResource(R.string.settings_translation_target_lang),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    com.meapet.mobile.tts.translation.TranslationLang.ALL
-                        .chunked(3).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { lang ->
-                                    FilterChipLike(
-                                        label = lang.name,   // 面板显示中文名，存储用 code
-                                        selected = state.translationTargetLang == lang.code,
-                                        enabled = true,
-                                        onClick = { viewModel.updateTranslationTargetLang(lang.code) },
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
-                        }
-                }
+            // 语音识别仅填写（默认开）：结果只进输入框不自动发送，与 talk-to-mea 口径一致。
+            // DLC 双闸：ASR 未导入/未装载时这是死配置，直接不渲染（与识屏页装载闸同口径）。
+            if (state.asrModelState != com.meapet.mobile.asr.AsrModelState.NotImported &&
+                state.dlcAsrEnabled
+            ) {
+                SettingsSwitchRow(
+                    label = stringResource(R.string.settings_asr_only_fill),
+                    description = stringResource(R.string.settings_asr_only_fill_desc),
+                    checked = state.asrOnlyFill,
+                    darkTheme = darkTheme,
+                    onCheckedChange = { viewModel.updateAsrOnlyFill(it) },
+                    enabled = true
+                )
             }
+            // 整屏翻译目标语言已移到 DLC 页「装载端侧翻译包」行的目标语言按钮（见 DlcSettings）
         }
     }
 

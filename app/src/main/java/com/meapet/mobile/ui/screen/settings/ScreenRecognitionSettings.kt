@@ -38,6 +38,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +91,7 @@ internal fun ScreenRecognitionMasterCard(
     darkTheme: Boolean,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // 从系统无障碍设置返回时刷新服务启用态（前台检测能不能真跑起来取决于它）。
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -110,6 +113,25 @@ internal fun ScreenRecognitionMasterCard(
             darkTheme = darkTheme,
             onCheckedChange = { viewModel.updateScreenRecognitionEnabled(it) }
         )
+    }
+
+    // 「启动无障碍」：原双击菜单项移到这里（总开关下、前台检测上）。经 Shizuku 补救授权串+回读。
+    // 不受识屏总开关管——无障碍是系统侧事实，与本案开关无关（同 Shizuku 格口径）。
+    OutlinedButton(
+        onClick = {
+            scope.launch {
+                val ok = viewModel.rescueScreenA11y()
+                android.widget.Toast.makeText(
+                    context,
+                    if (ok) R.string.overlay_bubble_a11y_enabled
+                    else R.string.overlay_bubble_a11y_need_shizuku,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.overlay_menu_enable_accessibility))
     }
 
     Spacer(Modifier.height(8.dp))

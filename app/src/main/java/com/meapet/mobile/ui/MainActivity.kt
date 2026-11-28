@@ -94,6 +94,41 @@ class MainActivity : ComponentActivity() {
 
     /** 系统文本气泡入口带来的待注入文字；StateFlow 保证冷启首次组合也能拿到。 */
     private val pendingTalk = MutableStateFlow<String?>(null)
+    /** 主界面 ASR「关掉仅填写」时的待发送文字（与 pendingTalk 区分：这个直接发送不进输入框）。 */
+    private val pendingAsrSend = MutableStateFlow<String?>(null)
+
+    // ── fa-asr 主界面语音输入（与悬浮窗各自独立实例，只共用 AsrModelManager 模型目录）──
+    /** 主界面语音状态，驱动输入条旁的提示（AsrController 只有回调、无 StateFlow，故这里存一份）。 */
+    private val mainAsrListening = MutableStateFlow(false)
+    /** 按住说话竞态：权限弹窗在途时松手，补完不再 start（对齐悬浮窗 voiceHeld 口径）。 */
+    private var mainVoiceHeld = false
+
+    /**
+     * 主界面 AsrController：lifecycleScope 让 onSegment/onState 回调在主线程，可直接更新 Compose/ViewModel。
+     * by lazy 首次访问在首次点语音按钮之后，此时 container 已在 onCreate 赋值。
+     */
+    private val mainAsrController by lazy {
+        val c = container
+        com.meapet.mobile.asr.AsrController(
+            scope = lifecycleScope,
+            modelDirPath = c.asrModelManager.modelDirPath(),
+            onSegment = { text ->
+                if (c.settingsManager.isAsrOnlyFill()) {
+                    // 复用「系统气泡说说」现成通道：空输入框填入，非空写剪贴板（两头都保住）
+                    pendingTalk.value = text
+                } else {
+                    // 关掉仅填写：走独立通道直接发送（ChatScreen 里 ChatEvent.SendMessage）
+                    pendingAsrSend.value = text
+                }
+            },
+            onStopSpeech = { c.ttsManager.stop(); true },
+            onState = { state ->
+                mainAsrListening.value =
+                    state is com.meapet.mobile.asr.AsrController.State.Listening ||
+                    state is com.meapet.mobile.asr.AsrController.State.Recognizing
+            },
+        )
+    }
 
     /** 开发者选项「显示触摸 T 字」的覆盖层，与 glSurfaceView 同坐标空间。 */
     private lateinit var tapZoneOverlay: com.meapet.mobile.live2d.TapZoneOverlayView
@@ -124,6 +159,11 @@ class MainActivity : ComponentActivity() {
         private const val NOTIFICATION_PERMISSION_REQUEST = 1002
         /** fa-asr 录音权限请求码（悬浮窗「按住说话」前置）。 */
         private const val RECORD_AUDIO_PERMISSION_REQUEST = 1003
+        /**
+         * 主界面语音输入录音权限请求码。**绝不复用 1003**——1003 的授权回调会顺带启动悬浮窗
+         * 并 moveTaskToBack，主界面录音不能用那条路径。
+         */
+        private const val MAIN_ASR_RECORD_AUDIO_REQUEST = 1004
 
         /** 等悬浮窗 Service 停止的上限：超时则照常恢复 GL，不允许无上限等待。 */
         private const val GL_RESUME_WAIT_TIMEOUT_MS = 2_000L
@@ -506,6 +546,11 @@ class MainActivity : ComponentActivity() {
                         },
                         pendingTalk = pendingTalk,
                         onPendingTalkConsumed = { pendingTalk.value = null },
+                        pendingAsrSend = pendingAsrSend,
+                        onPendingAsrSendConsumed = { pendingAsrSend.value = null },
+                        asrListening = mainAsrListening,
+                        onVoiceStart = { mainVoiceStart() },
+                        onVoiceStop = { mainVoiceStop() },
                     )
                 }
             }
@@ -723,7 +768,45 @@ class MainActivity : ComponentActivity() {
         } else if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
             // 通知权限被拒不阻塞悬浮窗：前台服务仍可运行，只是不显示常驻通知
             startOverlayAndGoBack()
+        } else if (requestCode == MAIN_ASR_RECORD_AUDIO_REQUEST) {
+            // 主界面语音：授权成功且仍按住才开始，拒绝给明确提示（不误启悬浮窗）
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && mainVoiceHeld) {
+                mainAsrController.start()
+            } else if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
+                android.widget.Toast.makeText(
+                    this, R.string.asr_need_record_permission, android.widget.Toast.LENGTH_SHORT,
+                ).show()
+                mainVoiceHeld = false
+            }
         }
+    }
+
+    /** 主界面「按住说话」开始：DLC 双闸 + 权限，授权在途时松手不误启动（对齐悬浮窗竞态防护）。 */
+    private fun mainVoiceStart() {
+        mainVoiceHeld = true
+        val c = container
+        if (!c.asrModelManager.isModelReady()) {
+            android.widget.Toast.makeText(this, R.string.asr_need_import, android.widget.Toast.LENGTH_SHORT).show()
+            mainVoiceHeld = false
+            return
+        }
+        if (!c.settingsManager.isDlcAsrEnabled()) {
+            mainVoiceHeld = false
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            mainAsrController.start()
+        } else {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.RECORD_AUDIO), MAIN_ASR_RECORD_AUDIO_REQUEST,
+            )
+        }
+    }
+
+    /** 主界面「按住说话」松开：停识别（不 cancel job——会丢识别文本，见 AsrController.stop 注释）。 */
+    private fun mainVoiceStop() {
+        mainVoiceHeld = false
+        if (mainAsrController.active) mainAsrController.stop()
     }
 
     // ── 悬浮窗 ──────────────────────────────────────

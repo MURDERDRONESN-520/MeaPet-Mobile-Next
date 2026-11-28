@@ -250,6 +250,8 @@ internal fun SettingsSwitchRow(
     enabled: Boolean = true,
     /** 整行的手势/装饰挂点（如 DLC 装载行的长按进多选）。默认无。 */
     modifier: Modifier = Modifier,
+    /** label 文本右侧的自定义挂件（如翻译装载行的「目标语言」选择按钮）。默认无。 */
+    labelTrailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -258,12 +260,19 @@ internal fun SettingsSwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                )
+                if (labelTrailing != null) {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(start = 8.dp)) {
+                        labelTrailing()
+                    }
+                }
+            }
             if (description.isNotBlank()) {
                 Text(
                     description,

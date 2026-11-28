@@ -7,18 +7,24 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.asr.AsrModelState
+import com.meapet.mobile.tts.translation.TranslationLang
 import com.meapet.mobile.tts.translation.TranslationModelState
 import com.meapet.mobile.knowledge.embedding.EmbeddingModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
@@ -76,6 +83,8 @@ internal fun DlcScreen(
     var toolboxSelected by rememberSaveable { mutableStateOf(false) }
     var asrSelected by rememberSaveable { mutableStateOf(false) }
     var translationSelected by rememberSaveable { mutableStateOf(false) }
+    /** 翻译目标语言选择弹窗（按钮显示当前 autonym，点选即落盘）。 */
+    var showLangDialog by rememberSaveable { mutableStateOf(false) }
     val selectingTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
 
     if (state.dlcLocalScreenImported) {
@@ -176,9 +185,47 @@ internal fun DlcScreen(
                         onClick = { if (selecting) translationSelected = !translationSelected },
                         onLongClick = { selecting = true; translationSelected = true },
                     ),
+                // 目标语言按钮：文字用该语言自身写法（autonym：English / 简体中文 / 繁體中文 / 日本語…），
+                // 所见即所得；点击弹列表切换。不新增多语言字符串——语言名本就是 TranslationLang 数据。
+                labelTrailing = {
+                    TextButton(onClick = { if (!selecting) showLangDialog = true }) {
+                        Text(
+                            TranslationLang.find(state.translationTargetLang)?.autonym
+                                ?: TranslationLang.DEFAULT_CODE,
+                        )
+                    }
+                },
             )
         }
     }
+
+    // 翻译目标语言选择弹窗：选项显示该语言自身写法（autonym，所见即所得），点选即落盘；prompt 另用 enName
+    if (showLangDialog) {
+        AlertDialog(
+            onDismissRequest = { showLangDialog = false },
+            title = { Text(stringResource(R.string.settings_translation_target_lang)) },
+            text = {
+                // 单列 + 可滚动：小窗口里三列会挤得乱七八糟，38 项竖排滚动选（不滚动只显示前 ~14 项）
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TranslationLang.ALL.forEach { lang ->
+                        FilterChipLike(
+                            label = lang.autonym,
+                            selected = state.translationTargetLang == lang.code,
+                            enabled = true,
+                            onClick = { viewModel.updateTranslationTargetLang(lang.code) },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLangDialog = false }) { Text(stringResource(R.string.common_got_it)) }
+            },
+        )
+    }
+
     state.dlcImportError?.let { message ->
         Spacer(Modifier.height(8.dp))
         Text(

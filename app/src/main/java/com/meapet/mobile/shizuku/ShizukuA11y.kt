@@ -22,7 +22,9 @@ import moe.shizuku.server.IShizukuService
  * `newProcess` 收 argv 数组、不过 shell 重解析，冒号分隔的整串作为一个参数传入，无引号/转义问题。
  * 裁决口径（2026-11-26 修订）：**只要 Shizuku 已授权（用户已显式授予特权信任），首次 ABSENT 也主动补齐**——
  * 推翻 2026-11-14 "ABSENT 且旗标缺席绝不代写" 的旧边界（人裁：有 Shizuku 授权就主动获取所有需要的权限）。
- * 启动路径结果只进日志、不弹 UI；悬浮窗菜单「启动无障碍」是显式补救入口。
+ * 启动路径结果只进日志、不弹 UI；显式补救入口在识屏设置页「启动无障碍」按钮
+ * （原双击菜单项已移走），另 [com.meapet.mobile.screen.ScreenRecognitionController.readScreen]
+ * 在用到无障碍却发现服务未连时也会按需补一次。
  *
  * ## 读写口径
  * - **追加式写**：先 get 旧串，缺失才追加本组件；直接覆写会抹掉其它应用的无障碍服务

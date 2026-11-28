@@ -30,6 +30,8 @@ import com.meapet.mobile.app.AppContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 import com.meapet.mobile.screen.ScreenAskOutcome
@@ -289,6 +291,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         observeAutoScreenTrigger()
         observeOverlayTalkRequest()
         observeOverlayWinSize()
+        observeAsrAvailability()
     }
 
     /**
@@ -916,6 +919,27 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
+    /** fa-asr：模型导入态 + 装载态双闸，变化时同步悬浮输入条麦克风按钮。 */
+    private fun observeAsrAvailability() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        serviceScope.launch {
+            combine(
+                container.asrModelManager.state,
+                container.settingsManager.dlcAsrEnabledFlow,
+            ) { state, enabled ->
+                state is com.meapet.mobile.asr.AsrModelState.Ready && enabled
+            }.distinctUntilChanged().collect { available ->
+                inputWindow?.setAsrAvailable(available)
+                if (!available) {
+                    // 拨开关/删模型时若正在录音，停下避免卡住
+                    voiceHeld = false
+                    voiceEnsureJob?.cancel()
+                    asrController?.stop()
+                }
+            }
+        }
+    }
+
     // ================ Overlay sub-windows ================
 
     private fun initOverlayWindows() {
@@ -928,7 +952,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onToggleLock = { toggleLock() },
             onOpenAlpha = { toggleAlphaWindow() },
             onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
-            onEnableAccessibility = { enableAccessibilityFromOverlay() },
             // 小工具行显隐：读 DataStore 两轴（导入 + 启用）；真值在持久层，show() 时动态取
             toolboxVisible = {
                 val sm = (application as? MeaPetApplication)?.container?.settingsManager
@@ -996,6 +1019,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     ctrl.stop()
                 }
             },
+        )
+        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前双闸同步一次
+        val container = (applicationContext as? MeaPetApplication)?.container
+        inputWindow?.setAsrAvailable(
+            container?.asrModelManager?.state?.value is com.meapet.mobile.asr.AsrModelState.Ready &&
+                container?.settingsManager?.isDlcAsrEnabled() == true
         )
     }
 
@@ -1415,33 +1444,4 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     )
 
-    /**
-     * 双击菜单「启动无障碍」：经 Shizuku 以 shell 身份补写识屏无障碍启用串（追加式 + 回读校验），
-     * 见 [ShizukuA11y]。结果进气泡，四档各一句话——显式动作必须有反馈；不做任何无声重试。
-     */
-    private fun enableAccessibilityFromOverlay() {
-        val container = (applicationContext as? MeaPetApplication)?.container ?: return
-        val attached = container.screenRecognitionController.isServiceAttached
-        serviceScope.launch {
-            val outcome = ShizukuA11y.run(applicationContext, attached)
-            Log.i(
-                TAG, "启动无障碍：$outcome" +
-                    (ShizukuA11y.lastFailureReason?.let { "（$it）" } ?: "")
-            )
-            // 手动急救成功=本机又确认过服务在场，旗标置位（与 onServiceConnected 同语义）
-            if (outcome == ShizukuA11y.Outcome.ENABLED || outcome == ShizukuA11y.Outcome.ALREADY_ON) {
-                container.applicationScope.launch {
-                    container.settingsManager.setScreenA11yEverEnabled(true)
-                }
-            }
-            bubbleWindow?.addBubble(
-                when (outcome) {
-                    ShizukuA11y.Outcome.ENABLED -> getString(R.string.overlay_bubble_a11y_enabled)
-                    ShizukuA11y.Outcome.ALREADY_ON -> getString(R.string.overlay_bubble_a11y_already_on)
-                    ShizukuA11y.Outcome.SHIZUKU_UNAVAILABLE -> getString(R.string.overlay_bubble_a11y_need_shizuku)
-                    ShizukuA11y.Outcome.WRITE_FAILED -> getString(R.string.overlay_bubble_a11y_write_failed)
-                }
-            )
-        }
-    }
 }
