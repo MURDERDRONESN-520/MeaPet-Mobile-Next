@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.meapet.mobile.R
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.backup.BackupCategory
+import com.meapet.mobile.backup.BackupContentMapper
 import com.meapet.mobile.backup.BackupCollector
 import com.meapet.mobile.backup.BackupContents
 import com.meapet.mobile.backup.BackupExporter
@@ -57,6 +58,13 @@ data class BackupUiState(
      * 数据转不过来的重试无意义，弹窗说清「原件没动、拿备份包导回来」。
      */
     val conversionFailed: String? = null,
+    /**
+     * 旧包（llz 1.9.0 / 我方 <1.8.3，无 provider 数据）导入时须先命名供应商：
+     * true 即弹命名框；命名后把单份配置保存为一个 provider（人裁 2026-11-29）。
+     */
+    val needProviderName: Boolean = false,
+    /** 命名确认后的 provider id，runImport 成功后据此保存当前选择为 provider。 */
+    val stagedProviderId: String? = null,
 )
 
 /**
@@ -181,6 +189,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                             }
                             .sortedBy { row -> row.category.ordinal },
                         importSelection = emptySet(),
+                        // 旧包无 provider 数据：导入前须命名供应商（人裁）
+                        needProviderName = BackupContentMapper.detect(contents.manifest) !=
+                            com.meapet.mobile.backup.BackupContentMapper.Source.NATIVE,
+                        stagedProviderId = null,
                         notice = text(R.string.backup_parsed_fmt, contents.perCategory.size),
                     )
                 }
@@ -199,6 +211,25 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+
+    /**
+     * 旧包导入前命名供应商：id 永久不可改，故由用户显式定（小写 [a-z0-9-]、唯一）。
+     * 命名后暂存，runImport 成功后把恢复出的单份配置保存为该 provider。
+     */
+    fun confirmProviderName(id: String) {
+        val trimmed = id.trim()
+        if (!Regex("[a-z0-9-]+").matches(trimmed)) {
+            _state.update { it.copy(notice = text(R.string.backup_provider_name_invalid)) }
+            return
+        }
+        if (container.providerStore.providersSnapshot().any { it.id == trimmed }) {
+            _state.update { it.copy(notice = text(R.string.backup_provider_name_exists)) }
+            return
+        }
+        _state.update { it.copy(needProviderName = false, stagedProviderId = trimmed) }
+    }
+
+    fun cancelProviderName() = _state.update { it.copy(needProviderName = false, stagedProviderId = null) }
 
     /** [notice] 缺省是「已清除所选文件」回执；`notice = null` 表示清而不扰（换包重来时用）。 */
     fun clearStaged(notice: String? = text(R.string.backup_staged_cleared)) {
@@ -236,6 +267,19 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             result.onSuccess { summary ->
+                // 旧包导入：把恢复出的单份配置保存为一个 provider（用户已命名 id）
+                _state.value.stagedProviderId?.let { pid ->
+                    val sm = container.settingsManager
+                    val cur = sm.currentSelection()
+                    container.providerStore.addProvider(com.meapet.mobile.settings.ProviderConfig(
+                        id = pid,
+                        displayName = pid,
+                        apiUrl = cur.apiUrl,
+                        protocol = cur.protocol.wire,
+                        models = listOf(com.meapet.mobile.settings.ProviderModel(id = cur.model)),
+                    ))
+                    container.providerStore.setKey(pid, cur.apiKey)
+                }
                 // 暂存料（导入包体 + 换下来的旧图副本）只服务于这一次操作，成功即扫干净
                 service.sweepStaleStaging()
                 staged = null
@@ -246,6 +290,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                         stagedCreatedAt = null,
                         stagedRows = emptyList(),
                         importSelection = emptySet(),
+                        stagedProviderId = null,
                         notice = text(
                             R.string.backup_import_done_fmt,
                             summary.applied.size, summary.bytes, summary.createdAt

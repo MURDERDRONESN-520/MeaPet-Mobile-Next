@@ -98,9 +98,21 @@ class ProviderStore(private val context: Context) {
         return linkedMapOf("off" to "").apply { m.reasoningEfforts?.let { putAll(it) } }
     }
 
-    /** 档位名→wire 发送值（off=空串）。 */
+    /** 档位名→wire 发送值（off=空串；未声明档位时直接把 level 当 wire——探测语义）。 */
     fun effortWire(providerId: String, modelId: String, level: String): String =
         if (level == "off") "" else effortsFor(providerId, modelId)[level] ?: level
+
+    /** 探测结果落盘：把命中的档位写进该模型的档位表（下次不重探）。 */
+    suspend fun saveProbedEffort(providerId: String, modelId: String, level: String) {
+        updateProvider(providerId) { p ->
+            p.copy(models = p.models.map { m ->
+                if (m.id != modelId) m else m.copy(
+                    reasoning = true,
+                    reasoningEfforts = (m.reasoningEfforts ?: emptyMap()) + (level to level),
+                )
+            })
+        }
+    }
 
     // ── Keys ──────────────────────────────────────────
     private val keyProvidersJson = stringPreferencesKey(SettingsKeys.PROVIDERS_JSON)
@@ -219,6 +231,21 @@ class ProviderStore(private val context: Context) {
 }
 
 /** 一个 provider 的非 key 配置（key 单独存派生键）。 */
+/** 请求兼容开关（按 pi-ai 固化 catalog 的有限 compat 字段，不运行时解析 schema）。 */
+@Serializable
+data class ProviderCompat(
+    val supportsDeveloperRole: Boolean? = null,
+    val supportsReasoningEffort: Boolean? = null,
+    val maxTokensField: String? = null,
+    val thinkingFormat: String? = null,
+) {
+    companion object {
+        /** pi-ai 固化 schema 的有限选项（与 catalog 数据同口径）。 */
+        val MAX_TOKENS_FIELDS = listOf("max_tokens", "max_completion_tokens")
+        val THINKING_FORMATS = listOf("openai", "deepseek", "qwen", "zai", "ant-ling", "baseten", "openrouter", "together")
+    }
+}
+
 @Serializable
 data class ProviderConfig(
     val id: String,
@@ -229,6 +256,8 @@ data class ProviderConfig(
     val models: List<ProviderModel> = emptyList(),
     /** 来自哪个内置供应商预设（null = 自定义 API 端点）。 */
     val presetId: String? = null,
+    /** 请求兼容开关（按 pi-ai 固化 schema）。 */
+    val compat: ProviderCompat? = null,
 )
 
 /** provider 下的一个模型条目（模型逐项字段）。 */

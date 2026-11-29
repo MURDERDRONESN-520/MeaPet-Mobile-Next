@@ -1,5 +1,8 @@
 package com.meapet.mobile.ui.component
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,11 +14,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -288,29 +295,38 @@ private fun AssistantBubble(
         }
 
         Column {
-            // 思考内容折叠区：默认收起，点「查看思考过程」展开；档1 不露（showReasoning=false）。
+            // 思考内容折叠区：默认收起，点展开图标显示；档1 不露（showReasoning=false）。
+            // 触发按钮用展开图标（不带文字），底色透明——不抢正文气泡的视觉。
             if (showReasoning && !message.reasoning.isNullOrBlank()) {
                 var expanded by remember { mutableStateOf(false) }
                 Column(
                     modifier = Modifier
                         .widthIn(max = bubbleMaxWidth())
-                        .padding(bottom = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f * alpha))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(bottom = 4.dp, start = 4.dp),
                 ) {
-                    Text(
-                        text = stringResource(if (expanded) R.string.chat_reasoning_hide else R.string.chat_reasoning_show),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f * alpha),
-                        modifier = Modifier.clickable { expanded = !expanded },
+                    // 统一用指向右的箭头：收起 0°（指右），展开顺时针转 90°（指下）；
+                    // 收起时逆时针回 0°——spring 过渡。
+                    val rotation by animateFloatAsState(
+                        targetValue = if (expanded) 90f else 0f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                        label = "reasoning_arrow_rotation",
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowRight,
+                        contentDescription = stringResource(if (expanded) R.string.chat_reasoning_hide
+                            else R.string.chat_reasoning_show),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f * alpha),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { rotationZ = rotation }
+                            .clickable { expanded = !expanded },
                     )
                     if (expanded) {
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = message.reasoning!!,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f * alpha),
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                         )
                     }
                 }

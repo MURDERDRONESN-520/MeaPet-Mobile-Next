@@ -102,6 +102,11 @@ class ConversationManager(
         Log.d(TAG, "Message added [${message.role}] (${message.content.length} chars, total: $size)")
     }
 
+    /** 记一条请求快照（委托 store；非 Room 存储 no-op）。 */
+    suspend fun recordRequestSnapshot(snapshot: RequestSnapshot) {
+        store?.recordRequestSnapshot(snapshot)
+    }
+
     /** 批量添加。 */
     fun addMessages(newMessages: List<ChatMessage>) {
         synchronized(lock) {

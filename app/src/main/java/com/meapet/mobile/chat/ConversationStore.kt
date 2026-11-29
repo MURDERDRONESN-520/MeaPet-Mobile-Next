@@ -17,6 +17,18 @@ import java.time.YearMonth
  *   [loadArchivedPool] / [messagesBetween] / [removeFromShards] / [editInShard] 都要够得着它；
  * - 导入（[parseSnapshot]）按版本链判包，比应用新的包拒绝、不静默丢字段。
  */
+/** 请求快照最小集（multi-provider）：使 Provider ID 永久在本地成立。 */
+data class RequestSnapshot(
+    val turnId: String,
+    val provider: String,
+    val model: String,
+    val effort: String,
+    val maxTokens: Int?,
+    val systemPrompt: String,
+    /** 工具 schema 数组 JSON。 */
+    val tools: String,
+)
+
 interface ConversationStore {
 
     /** 启动加载：返回**活跃段信封**（游标/边界/锚点与消息同帧交出）。 */
@@ -64,4 +76,7 @@ interface ConversationStore {
 
     /** 本店管理的数据在盘上是否处于密文形态（「密钥丢了还有密文」警示用，不看钥匙在不在）。 */
     fun hasCipherStoredData(): Boolean
+
+    /** 记一条请求快照（默认 no-op，Room 实现落库；非 Room 存储无需快照）。 */
+    suspend fun recordRequestSnapshot(snapshot: RequestSnapshot) = Unit
 }

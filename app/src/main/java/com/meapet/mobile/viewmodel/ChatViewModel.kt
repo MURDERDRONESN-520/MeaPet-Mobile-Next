@@ -433,6 +433,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun dispatchSlashCommand(content: String): Boolean {
         val sc = com.meapet.mobile.chat.SlashCommand
         return when {
+            sc.isBare(content, sc.PROVIDER) -> {
+                _state.update { it.copy(providerOpenRequest = it.providerOpenRequest + 1) }
+                true
+            }
             // /model 无参开分组列表；/model [provider/]model 直接切换（dsh-tui 语义）
             isModelCommand(content) -> { handleModelCommand(content); true }
             sc.isCompact(content) -> { compactContext(); true }
@@ -473,10 +477,46 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 effort = effort,
             ))
             container.reloadClient()
+            probeEffortIfNeeded(providerId, modelId) // 未知模型探测档位（命中即止、落盘复用）
             _state.update { it.copy(notice = "已切换模型：$modelId", explicitEffort = explicit?.takeIf {
                 store.effortsFor(providerId, modelId).containsKey(it)
             }) }
         }
+    }
+
+    /**
+     * 未知模型（catalog 无档位表）选择时探测：默认档 medium 命中即止，
+     * 被 400 拒或响应无 reasoning 则降级 low/minimal/none；结果落盘复用，不每次重探（人裁）。
+     * 生效判定以「响应 reasoning 是否缺席」互校，不只看 HTTP 200。
+     */
+    private suspend fun probeEffortIfNeeded(providerId: String, modelId: String) {
+        val store = container.providerStore
+        if (store.effortsFor(providerId, modelId).isNotEmpty()) return // 已声明档位表 → 不探测
+        val p = store.providersSnapshot().firstOrNull { it.id == providerId } ?: return
+        val protocol = com.meapet.mobile.client.model.ProtocolKind.from(p.protocol)
+        val msg = listOf(com.meapet.mobile.client.model.ApiRequest.textMessage("user", "hi"))
+        for (level in listOf("medium", "low", "minimal", "none")) {
+            val body = com.meapet.mobile.client.model.ApiRequest.chatCompletionFor(
+                protocol = protocol, model = modelId, messages = msg,
+                maxTokens = 64, effort = level, // 留足预算让思考输出，避免误判"无思考"
+            )
+            try {
+                val response = container.apiClient.chatCompletion(body, modelId)
+                val reasoning = com.meapet.mobile.client.model.ApiResponse.chatReasoningFor(protocol, response)
+                if (reasoning.isNullOrBlank()) continue // 响应无思考证据 → 该档未生效，降级再试
+                store.saveProbedEffort(providerId, modelId, level)
+                settingsManager.writeCurrentSelection(settingsManager.currentSelection().copy(effort = level))
+                container.reloadClient()
+                _state.update { it.copy(notice = "已探测思考档位：$level", explicitEffort = level) }
+                return
+            } catch (e: com.meapet.mobile.client.exception.ApiException) {
+                if (e.statusCode != 400) return
+            } catch (e: Exception) {
+                return
+            }
+        }
+        // 全档位都没有思考证据：落 off，下次不再重探（不谎报已开）
+        store.saveProbedEffort(providerId, modelId, "off")
     }
 
     /**
@@ -568,6 +608,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 effort = effort,
             ))
             container.reloadClient()
+            if (effortLevel == null) probeEffortIfNeeded(match.id, modelId) // 未显式给档位才探测
             _state.update {
                 it.copy(
                     notice = "已切换模型：$modelId" + if (effortLevel != null) " · 档位 $effortLevel" else "",

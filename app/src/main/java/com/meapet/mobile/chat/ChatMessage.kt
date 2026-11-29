@@ -58,6 +58,9 @@ data class ChatMessage(
     val toolName: String? = null,
     /** 助手消息：模型的思考内容（折叠展示用，不参与请求、不进预算裁剪）。 */
     val reasoning: String? = null,
+    /** 发送这条消息时用的 provider/model（会话归属：已发消息保留自身模型，不随当前选择变）。 */
+    val provider: String? = null,
+    val model: String? = null,
 ) {
     /** 是否为用户消息。 */
     val isUser: Boolean get() = role == ChatRole.user

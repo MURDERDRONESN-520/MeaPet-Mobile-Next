@@ -36,6 +36,9 @@ object SlashCommand {
     /** 压缩当前对话上下文。 */
     const val COMPACT = "/compact"
 
+    /** 管理供应商（multi-provider：打开设置→供应商页）。 */
+    const val PROVIDER = "/provider"
+
     /** 选择当前模型（model-switching：无参开分组列表，/model p/m 直接切换）。 */
     const val MODEL = "/model"
 
@@ -79,7 +82,7 @@ object SlashCommand {
      */
     const val QUIT = "/quit"
 
-    private val KNOWN = listOf(MODEL, COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
+    private val KNOWN = listOf(PROVIDER, MODEL, COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
 
     /**
      * 预览列表：从统一能力注册表过滤出 SLASH 类且可见的命令，按下方 ALL 的顺序展示。
@@ -88,6 +91,7 @@ object SlashCommand {
      * 核心命令 locked=true 恒可见——DLC 开关关不掉核心功能。
      */
     private val ALL = listOf(
+        Entry(PROVIDER, R.string.slash_desc_provider),
         Entry(MODEL, R.string.slash_desc_model, R.string.slash_hint_model),
         Entry(COMPACT, R.string.slash_desc_compact),
         Entry(CLEAR, R.string.slash_desc_clear),

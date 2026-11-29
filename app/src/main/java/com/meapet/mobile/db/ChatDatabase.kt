@@ -43,6 +43,9 @@ data class ChatMessageRow(
     val memoryOpsBlock: String?,
     /** 助手消息的思考内容（折叠展示用；nullable，旧行为 null）。 */
     val reasoning: String? = null,
+    /** 发送时的 provider/model（会话归属元数据）。 */
+    val provider: String? = null,
+    val model: String? = null,
 ) {
     companion object {
         fun periodOf(ts: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -62,6 +65,8 @@ fun ChatMessage.toRow(seq: Int): ChatMessageRow = ChatMessageRow(
     summary = summary,
     memoryOpsBlock = memoryOpsBlock,
     reasoning = reasoning,
+    provider = provider,
+    model = model,
 )
 
 fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
@@ -74,6 +79,8 @@ fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
     injected = injected,
     summary = summary,
     reasoning = reasoning,
+    provider = provider,
+    model = model,
 )
 
 /**
@@ -97,6 +104,24 @@ data class ChatStateRow(
 data class ChatMetaRow(
     @PrimaryKey val key: String,
     val value: String,
+)
+
+/**
+ * 请求快照最小集（multi-provider 提案）：每次请求记一条，使 Provider ID 永久在本地成立。
+ * 范围止于快照——不做 attempt stream/replay/resume/跨路由恢复。
+ */
+@Entity(tableName = "request_snapshots", indices = [Index("turnId")])
+data class RequestSnapshotRow(
+    @PrimaryKey val id: String,
+    val turnId: String,
+    val provider: String,
+    val model: String,
+    val effort: String,
+    val maxTokens: Int?,
+    val systemPrompt: String,
+    /** 工具 schema 数组 JSON（不记结果）。 */
+    val tools: String,
+    val createdAt: Long,
 )
 
 @Dao
@@ -172,10 +197,16 @@ interface ChatDao {
      */
     @Query("UPDATE chat_messages SET seq = seq + :delta WHERE seq >= :fromSeq AND seq > :watermark")
     suspend fun shiftSeqFrom(fromSeq: Int, delta: Int, watermark: Int): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSnapshot(row: RequestSnapshotRow)
+
+    @Query("SELECT * FROM request_snapshots WHERE turnId = :turnId ORDER BY createdAt ASC")
+    suspend fun snapshotsForTurn(turnId: String): List<RequestSnapshotRow>
 }
 
 @Database(
-    entities = [ChatMessageRow::class, ChatStateRow::class, ChatMetaRow::class],
+    entities = [ChatMessageRow::class, ChatStateRow::class, ChatMetaRow::class, RequestSnapshotRow::class],
     version = DataFormatRegistry.ROOM_CHAT,
     exportSchema = false,
 )
@@ -192,6 +223,28 @@ abstract class ChatDatabase : RoomDatabase() {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `reasoning` TEXT")
+            }
+        }
+
+        /** 2→3：请求快照最小集表（Provider ID 永久的本地依据）。纯加表。 */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `request_snapshots` (" +
+                        "`id` TEXT NOT NULL, `turnId` TEXT NOT NULL, `provider` TEXT NOT NULL, " +
+                        "`model` TEXT NOT NULL, `effort` TEXT NOT NULL, `maxTokens` INTEGER, " +
+                        "`systemPrompt` TEXT NOT NULL, `tools` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_request_snapshots_turnId` ON `request_snapshots` (`turnId`)")
+            }
+        }
+
+        /** 3→4：消息加 provider/model 归属列（已发消息保留自身模型）。纯加列。 */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `provider` TEXT")
+                db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `model` TEXT")
             }
         }
     }

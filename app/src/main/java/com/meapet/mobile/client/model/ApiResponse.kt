@@ -67,10 +67,11 @@ object ApiResponse {
                 name = label(obj, "name", "display_name", "displayName") ?: id,
                 contextWindow = capacity(
                     obj, "contextWindow", "context_window", "context_length", "max_input_tokens"
-                ),
+                ) ?: (obj["limit"] as? JsonObject)?.let { capacity(it, "context") },
                 maxTokens = capacity(
                     obj, "maxOutputTokens", "max_output_tokens", "maxTokens", "max_tokens"
-                ),
+                ) ?: (obj["limit"] as? JsonObject)?.let { capacity(it, "output") }
+                    ?: (obj["top_provider"] as? JsonObject)?.let { capacity(it, "max_completion_tokens") },
             )
         }.distinctBy { it.id }
     } catch (e: CancellationException) {

@@ -57,6 +57,7 @@ def main():
         models = {}
         base_urls = set()
         protocols = []
+        compat = {}
         for api, ms in data.items():
             if not isinstance(ms, dict):
                 continue
@@ -67,6 +68,13 @@ def main():
                 mid = m.get("id") or key[5:]
                 if m.get("baseUrl"):
                     base_urls.add(m["baseUrl"])
+                # compat 是 provider 级声明：取该 provider 第一个 chat 模型的 compat 有限字段
+                if not compat and isinstance(m.get("compat"), dict):
+                    c = m["compat"]
+                    compat = {k: c[k] for k in (
+                        "supportsDeveloperRole", "supportsReasoningEffort",
+                        "maxTokensField", "thinkingFormat",
+                    ) if k in c}
                 if mid not in models:
                     models[mid] = model_entry({**m, "id": mid})
         presets.append({
@@ -74,6 +82,7 @@ def main():
             "name": pid,
             "baseUrl": sorted(base_urls)[0] if base_urls else "",
             "protocols": protocols,
+            "compat": compat,
             "models": list(models.values()),
         })
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

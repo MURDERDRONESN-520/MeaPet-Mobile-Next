@@ -1222,4 +1222,26 @@
     <string name="chat_reasoning_show">查看思考过程</string>
     <string name="chat_reasoning_hide">收起思考过程</string>
     <string name="model_picker_effort_expand">展开思考档位</string>
+    <string name="provider_page_id_readonly">供应商 ID（不可修改）</string>
+    <string name="provider_page_id_readonly_hint">ID 创建后永久不变；如需改名请新建供应商再删除旧的</string>
+    <string name="provider_page_compat">请求兼容开关</string>
+    <string name="provider_page_compat_dev_role">支持开发者角色</string>
+    <string name="provider_page_compat_reasoning">支持推理强度</string>
+    <string name="provider_page_compat_max_field">最大输出字段名</string>
+    <string name="provider_page_compat_thinking_format">思考格式</string>
+    <string name="slash_desc_provider">添加、编辑或删除模型提供方</string>
+    <string name="backup_provider_name_title">命名供应商</string>
+    <string name="backup_provider_name_body">这个备份来自旧版本，没有供应商信息。请为其中的 API 配置起一个供应商名（创建后不可修改）。</string>
+    <string name="backup_provider_name_label">供应商 ID（小写字母、数字、连字符）</string>
+    <string name="backup_provider_name_ok">确定</string>
+    <string name="backup_provider_name_invalid">ID 只能用小写字母、数字和连字符</string>
+    <string name="backup_provider_name_exists">这个 ID 已被占用</string>
+    <string name="provider_page_id">供应商 ID</string>
+    <string name="provider_page_id_invalid">ID 须以小写字母开头，只用小写字母、数字、连字符</string>
+    <string name="provider_page_id_exists">这个 ID 已被占用</string>
+    <string name="provider_page_url_invalid">地址须是 http:// 或 https:// 开头</string>
+    <string name="provider_page_protocol">协议</string>
+    <string name="provider_page_key_required">这个协议必须填写 API Key</string>
+    
+    <string name="provider_page_model_efforts_hint">推理档位（逗号分隔）</string>
 </resources>

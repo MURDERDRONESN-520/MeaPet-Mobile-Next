@@ -271,6 +271,14 @@ fun ChatScreenContent(
     /** 续播的落地页：只在启动那一次生效，之后由用户自己点，不把页面钉死。 */
     var tourLanding by remember { mutableStateOf<SettingsPage?>(null) }
 
+    // /provider 命令：计数器自增 → 跳设置→供应商页（无子命令，流程树承载在供应商页）
+    LaunchedEffect(chatState.providerOpenRequest) {
+        if (chatState.providerOpenRequest > 0) {
+            tourLanding = com.meapet.mobile.ui.screen.settings.SettingsPage.PROVIDER
+            currentPage = Page.SETTINGS
+        }
+    }
+
     // 续播那几段全程在设置页里走（洞都在设置页），走完这一段才放人出去；
     // 段1 只在供应商那三步兜一下（那时是用户自己从菜单点进来的）。
     // currentPage 也在 key 里：系统返回键把人带回聊天页时，这一段要立刻把人带回设置页——
@@ -914,9 +922,10 @@ private fun ChatPage(
         // ── Layer 3.2: spread / red-fork（档2 过渡带右侧 / 档3 右上角；瞬移不淡）──
         if (!petAdjusting && effectiveTier != DisplayTier.TIER1) {
             val iconRowModifier = if (effectiveTier == DisplayTier.TIER3) {
+                // 声明了沉浸式全屏（状态栏 hideSystemBars）：按钮位置固定，不随状态栏显隐浮动——
+                // 状态栏偶尔露出时宁可被遮挡，也要保持位置行为一致（人裁 2026-11-29）。
                 Modifier
                     .align(Alignment.TopEnd)
-                    .statusBarsPadding()
                     .padding(end = 16.dp, top = 8.dp)
             } else {
                 Modifier

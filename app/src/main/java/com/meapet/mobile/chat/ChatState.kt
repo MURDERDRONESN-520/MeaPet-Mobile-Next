@@ -45,6 +45,8 @@ data class ChatUiState(
     val diaryOpenRequest: Int = 0,
     /** /model 计数器：每次 +1 触发 UI 弹出当前模型选择列表（同 diaryOpenRequest 口径）。 */
     val modelPickerRequest: Int = 0,
+    /** /provider 计数器：每次 +1 触发 UI 跳设置→供应商页（同 diaryOpenRequest 口径）。 */
+    val providerOpenRequest: Int = 0,
     /** 用户显式选过的思考档位名（null=未显式选，跟随模型默认档）。 */
     val explicitEffort: String? = null,
     /** /affection 计数器：每次 +1 触发 UI 切到关系页（同 diaryOpenRequest 口径）。 */

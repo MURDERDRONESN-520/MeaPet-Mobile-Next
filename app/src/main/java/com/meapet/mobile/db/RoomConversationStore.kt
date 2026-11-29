@@ -92,7 +92,7 @@ class RoomConversationStore(
 
     private fun openDatabase(): ChatDatabase =
         db ?: Room.databaseBuilder(context, ChatDatabase::class.java, ChatDatabase.NAME)
-            .addMigrations(ChatDatabase.MIGRATION_1_2)
+            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4)
             .apply { factoryProvider()?.let { openHelperFactory(it) } }
             .build()
             .also { db = it }
@@ -280,6 +280,22 @@ class RoomConversationStore(
     /** 只记录「最新信封」，不请求落盘。写路只有 [writeLatest] 一条。 */
     fun record(snapshot: ConversationEnvelope) {
         latestEnvelope = snapshot
+    }
+
+    /** 记一条请求快照（最小集：provider/model/effort/maxTokens/systemPrompt/tools，关联 turnId）。 */
+    override suspend fun recordRequestSnapshot(snapshot: com.meapet.mobile.chat.RequestSnapshot) = withContext(Dispatchers.IO) {
+        ensureMigratedLocked()
+        openDatabase().chatDao().insertSnapshot(RequestSnapshotRow(
+            id = java.util.UUID.randomUUID().toString(),
+            turnId = snapshot.turnId,
+            provider = snapshot.provider,
+            model = snapshot.model,
+            effort = snapshot.effort,
+            maxTokens = snapshot.maxTokens,
+            systemPrompt = snapshot.systemPrompt,
+            tools = snapshot.tools,
+            createdAt = System.currentTimeMillis(),
+        ))
     }
 
     override suspend fun persist(snapshot: ConversationEnvelope) {

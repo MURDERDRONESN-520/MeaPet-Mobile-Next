@@ -58,7 +58,7 @@ object CapabilityRegistry {
      */
     val coreEntries: List<CapabilityEntry> = listOf(
         // Slash（15 条，与 SlashCommand.KNOWN 对齐；id 用命令字面）
-        "/model", "/compact", "/clear", "/memory", "/diary", "/affection", "/retry", "/rewind", "/export", "/context",
+        "/provider", "/model", "/compact", "/clear", "/memory", "/diary", "/affection", "/retry", "/rewind", "/export", "/context",
         "/gomoku", "/xiangqi", "/ludo", "/go", "/chess", "/quit",
     ).map { CapabilityEntry(id = it, kind = CapabilityKind.SLASH, labelRes = 0) } +
         // Widget GAMES 类目

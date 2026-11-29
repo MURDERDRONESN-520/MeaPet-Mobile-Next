@@ -33,6 +33,8 @@ class ModelCatalog(context: Context) {
         val name: String,
         val baseUrl: String = "",
         val protocols: List<String> = emptyList(),
+        /** pi-ai 固化 compat（有限字段：supportsDeveloperRole/supportsReasoningEffort/maxTokensField/thinkingFormat）。 */
+        val compat: ProviderCompat? = null,
         val models: List<Entry> = emptyList(),
     )
 

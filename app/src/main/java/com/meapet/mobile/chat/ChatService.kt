@@ -243,7 +243,12 @@ class ChatService(
                 //    失败路径不再把它回滚出历史，而是标 failed（见 ChatMessage.failed）：
                 //    回滚会让用户说过的话在重启后凭空消失（2026-11-05 报的最严重那一格），
                 //    而"幽灵消息污染上下文"由 buildApiMessages 排除 failed 来挡，两件事不必互为代价。
-                conversationManager.addMessage(userMessage)
+                // 会话归属：记发送时的 provider/model（已发消息保留自身模型，切换不影响在途）
+                val originModel = settingsManager.getModel()
+                val originProvider = providerStore?.providerForModel(originModel)?.id.orEmpty()
+                conversationManager.addMessage(
+                    userMessage.copy(provider = originProvider, model = originModel)
+                )
 
                 // 工具模式是否真正生效（llz e165004）：注册表非空且端点未被判不支持。
                 // 生效时不注入文本记忆协议，避免「围栏块」与「工具调用」两套写记忆协议竞争。
@@ -412,6 +417,22 @@ class ChatService(
                         }
                     }
                 } else {
+                    // 请求快照最小集（每次请求一条，使 Provider ID 永久在本地成立）
+                    runCatching {
+                        val currentProvider = providerStore?.providerForModel(model)
+                        conversationManager.recordRequestSnapshot(RequestSnapshot(
+                            turnId = userMessage.id,
+                            provider = currentProvider?.id ?: "",
+                            model = model,
+                            effort = settingsManager.getReasoningEffort(),
+                            maxTokens = maxTokens,
+                            systemPrompt = systemPrompt,
+                            tools = kotlinx.serialization.json.Json.encodeToString(
+                                kotlinx.serialization.json.JsonArray.serializer(),
+                                registry?.schemas ?: kotlinx.serialization.json.JsonArray(emptyList()),
+                            ),
+                        ))
+                    }
                     val protocol = settingsManager.getProtocol()
                     val requestBody = ApiRequest.chatCompletionFor(
                         protocol = protocol,
@@ -465,6 +486,8 @@ class ChatService(
                     // 块留在消息上（不展示），下一轮贴回历史当格式范例，见 ConversationManager
                     memoryOpsBlock = parsed.rawBlock,
                     reasoning = assistantReasoning,
+                    provider = providerStore?.providerForModel(model)?.id.orEmpty(),
+                    model = model,
                 )
                 conversationManager.addMessage(assistantMessage)
 

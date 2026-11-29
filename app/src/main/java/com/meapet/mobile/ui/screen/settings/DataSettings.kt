@@ -75,6 +75,7 @@ internal fun DataSection(viewModel: BackupViewModel) {
     var exportAfterNotice by remember { mutableStateOf(false) }
     var exportExpanded by remember { mutableStateOf(true) }
     var importExpanded by remember { mutableStateOf(false) }
+    var providerNameInput by remember { mutableStateOf("") }
 
     val exportFileName = BackupExporter.defaultFileName(BackupService.utcCompactNow())
 
@@ -287,6 +288,34 @@ internal fun DataSection(viewModel: BackupViewModel) {
                 exportLauncher.launch(exportFileName)
             }
         }
+    }
+
+    // 旧包（无 provider 数据）导入前须命名供应商（人裁 2026-11-29）
+    if (state.needProviderName) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelProviderName() },
+            title = { Text(stringResource(R.string.backup_provider_name_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.backup_provider_name_body))
+                    OutlinedTextField(
+                        providerNameInput, { providerNameInput = it },
+                        label = { Text(stringResource(R.string.backup_provider_name_label)) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmProviderName(providerNameInput) }) {
+                    Text(stringResource(R.string.backup_provider_name_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelProviderName() }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 
     if (showImportConfirm) {

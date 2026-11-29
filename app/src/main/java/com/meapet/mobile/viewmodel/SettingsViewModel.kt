@@ -2059,7 +2059,21 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         apiUrl: String,
         onResult: (List<com.meapet.mobile.client.model.DiscoveredModel>) -> Unit,
         onError: (String) -> Unit,
+        providerId: String? = null,
     ) {
+        // dsh：内置 catalog 收录的 provider 直接从 catalog 答，不发包（携带端点不披露的容量/能力）
+        if (providerId != null) {
+            val preset = containerModelCatalog.preset(providerId)
+            if (preset != null && preset.models.isNotEmpty()) {
+                onResult(preset.models.map { m ->
+                    com.meapet.mobile.client.model.DiscoveredModel(
+                        id = m.id, name = m.name,
+                        contextWindow = m.context, maxTokens = m.output,
+                    )
+                })
+                return
+            }
+        }
         if (apiUrl.isBlank()) {
             onError(text(R.string.settings_models_need_url))
             return

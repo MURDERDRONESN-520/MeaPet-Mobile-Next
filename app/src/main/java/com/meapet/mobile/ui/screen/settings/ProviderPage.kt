@@ -2,6 +2,8 @@ package com.meapet.mobile.ui.screen.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -43,6 +45,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -171,11 +177,13 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
     if (showAddDialog) {
         AddProviderDialog(
             existingIds = providers.map { it.id },
+            viewModel = viewModel,
             catalog = viewModel.containerModelCatalog,
             onDismiss = { showAddDialog = false },
-            onAdd = { config ->
+            onAdd = { config, key ->
                 scope.launch {
                     store.addProvider(config)
+                    if (key.isNotBlank()) store.setKey(config.id, key)
                     viewModel.reloadApiClient()
                 }
                 showAddDialog = false
@@ -226,38 +234,63 @@ private fun ProviderCard(provider: ProviderConfig, onEdit: () -> Unit, onDelete:
     }
 }
 
-/** 门控创建：ID（小写[a-z0-9-]、不重复） + 端点 + 至少一模型，缺一不可并点名。 */
+/** DSH CustomProviderCard 的 route id 规则：字母开头，后续字母数字/连字符（避 credential 引用以数字开头）。 */
+private val ROUTE_PATTERN = Regex("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\$")
+private val PROTOCOL_CHOICES = listOf(
+    "openai-completions" to "OpenAI Chat",
+    "openai-responses" to "OpenAI Responses",
+    "anthropic-messages" to "Anthropic",
+    "google-generative-ai" to "Gemini",
+)
+
+private fun isHttpUrl(value: String): Boolean =
+    try {
+        val p = java.net.URI(value).scheme
+        p == "http" || p == "https"
+    } catch (_: Exception) { false }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddProviderDialog(
     existingIds: List<String>,
+    viewModel: com.meapet.mobile.viewmodel.SettingsViewModel,
     catalog: com.meapet.mobile.settings.ModelCatalog,
     onDismiss: () -> Unit,
-    onAdd: (ProviderConfig) -> Unit,
+    onAdd: (ProviderConfig, String) -> Unit,
 ) {
     // 对齐 dsh：添加先分「内置供应商预设」/「自定义 API 端点」两路
     var usePreset by remember { mutableStateOf(true) }
     var presetId by remember { mutableStateOf<String?>(null) }
+    // 自定义表单（对齐 dsh CustomProviderCard 全字段）
     var id by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
-    var modelId by remember { mutableStateOf("") }
-    val idOk = remember(id) { Regex("[a-z0-9-]+").matches(id) && id !in existingIds }
+    var protocol by remember { mutableStateOf(PROTOCOL_CHOICES[0].first) }
+    var key by remember { mutableStateOf("") }
+    var keyVisibleLocal by remember { mutableStateOf(false) }
+    var customModels by remember { mutableStateOf<List<ProviderModel>>(emptyList()) }
+    // 获取可用模型（对齐 DSH ModelListEditor 的 fetchModels）
+    var fetchBusy by remember { mutableStateOf(false) }
+    var fetchError by remember { mutableStateOf<String?>(null) }
+    val addScope = rememberCoroutineScope()
 
     val selectedPreset = presetId?.let { catalog.preset(it) }
-    // 选预设：id/baseUrl/协议/首个模型自动带出；自定义：手填
-    val effectiveId = selectedPreset?.id ?: id
-    val effectiveUrl = selectedPreset?.baseUrl ?: url
-    val effectiveProtocol = selectedPreset?.protocols?.firstOrNull() ?: "openai-completions"
-    val effectiveModelId = selectedPreset?.models?.firstOrNull()?.id ?: modelId
-    val idValid = if (usePreset) selectedPreset != null else idOk
-    val canCreate = idValid && effectiveUrl.isNotBlank() && effectiveModelId.isNotBlank() &&
-        effectiveId !in existingIds
+    // 字段级校验（dsh 风格：每个错误点名自己的字段，不一锅端）
+    val idInvalid = id.isNotEmpty() && !ROUTE_PATTERN.matches(id)
+    val idTaken = id in existingIds
+    val urlInvalid = url.isNotEmpty() && !isHttpUrl(url.trim())
+    val needsKey = protocol == "google-generative-ai" // dsh protocolNeedsKey: Gemini 必填
+    val keyInvalid = needsKey && key.isBlank()
+    val customReady = id.isNotEmpty() && !idInvalid && !idTaken &&
+        url.isNotBlank() && !urlInvalid && customModels.isNotEmpty() && customModels.all { it.id.isNotBlank() } &&
+        !keyInvalid
+    val canCreate = if (usePreset) selectedPreset != null else customReady
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.provider_page_add)) },
         text = {
             Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                // 两路切换
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(usePreset, { usePreset = it })
                     Text(stringResource(R.string.provider_page_add_preset))
@@ -285,37 +318,95 @@ private fun AddProviderDialog(
                     }
                     if (selectedPreset != null) {
                         Text(stringResource(R.string.provider_page_preset_summary,
-                            selectedPreset.baseUrl, effectiveProtocol, selectedPreset.models.size),
+                            selectedPreset.baseUrl, selectedPreset.protocols.firstOrNull() ?: "", selectedPreset.models.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
-                    OutlinedTextField(id, { id = it.trim() }, label = { Text(stringResource(R.string.provider_migration_id_label)) },
-                        singleLine = true, isError = id.isNotEmpty() && !idOk, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(url, { url = it.trim() }, label = { Text(stringResource(R.string.provider_page_url)) },
+                    OutlinedTextField(id, { id = it.trim() },
+                        label = { Text(stringResource(R.string.provider_page_id)) },
+                        placeholder = { Text("acme-gateway") },
+                        singleLine = true, isError = idInvalid || idTaken, modifier = Modifier.fillMaxWidth())
+                    if (idInvalid) Text(stringResource(R.string.provider_page_id_invalid),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    if (idTaken) Text(stringResource(R.string.provider_page_id_exists),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+
+                    OutlinedTextField(displayName, { displayName = it },
+                        label = { Text(stringResource(R.string.provider_page_display_name)) },
+                        placeholder = { Text(id.ifBlank { stringResource(R.string.provider_page_display_name) }) },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(modelId, { modelId = it.trim() }, label = { Text(stringResource(R.string.provider_page_first_model)) },
-                        singleLine = true, modifier = Modifier.fillMaxWidth())
-                }
-                if (!canCreate) {
-                    Text(stringResource(R.string.provider_page_gate_hint), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error)
+
+                    OutlinedTextField(url, { url = it.trim() },
+                        label = { Text(stringResource(R.string.provider_page_url)) },
+                        placeholder = { Text("https://api.example.com/v1") },
+                        singleLine = true, isError = urlInvalid, modifier = Modifier.fillMaxWidth())
+                    if (urlInvalid) Text(stringResource(R.string.provider_page_url_invalid),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+
+                    // 协议选择（dsh 用 select；手机端用一排可点标签，选中高亮）
+                    Text(stringResource(R.string.provider_page_protocol), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // FlowRow 自动换行（同 13f6662 档位行修复）：四协议标签不挤出屏幕
+                    FlowRow(modifier = Modifier.fillMaxWidth().padding(start = 8.dp)) {
+                        PROTOCOL_CHOICES.forEach { (wire, label) ->
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (protocol == wire) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(end = 10.dp).clickable { protocol = wire },
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(key, { key = it },
+                        label = { Text(stringResource(R.string.provider_page_key)) },
+                        singleLine = true, isError = keyInvalid, modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (keyVisibleLocal) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { keyVisibleLocal = !keyVisibleLocal }) {
+                                Text(stringResource(if (keyVisibleLocal) R.string.settings_web_search_hide
+                                    else R.string.settings_web_search_show))
+                            }
+                        },
+                    )
+                    if (keyInvalid) Text(stringResource(R.string.provider_page_key_required),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+
+                    // 复用编辑卡同一套模型区（dsh ModelListEditor）：拖拽/展开/删/档位/探测全都有
+                    ModelListSection(
+                        models = customModels,
+                        onModelsChange = { customModels = it },
+                        probeTarget = url.trim() to key.trim(),
+                        keyRequired = protocol == "google-generative-ai",
+                        // probeTarget = url to key：首参是 url、次参是 key（勿接反）
+                        onFetch = { u, k, ok, err ->
+                            viewModel.fetchProviderModelIds(apiKey = k, apiUrl = u, onResult = ok, onError = err)
+                        },
+                    )
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val models = if (usePreset && selectedPreset != null) {
-                    selectedPreset.models.take(3).map { m ->
+                if (usePreset && selectedPreset != null) {
+                    // dsh：内置 catalog 的模型全部预填（不截断）
+                    val models = selectedPreset.models.map { m ->
                         ProviderModel(id = m.id, displayName = m.name, contextWindow = m.context,
                             maxOutput = m.output, inputText = m.input.contains("text"),
                             inputImage = m.input.contains("image") || m.input.isEmpty(),
                             reasoning = m.reasoning, reasoningEfforts = m.efforts)
                     }
-                } else listOf(ProviderModel(id = effectiveModelId))
-                onAdd(ProviderConfig(id = effectiveId, displayName = effectiveId, apiUrl = effectiveUrl,
-                    protocol = effectiveProtocol, models = models,
-                    presetId = if (usePreset) selectedPreset?.id else null))
+                    onAdd(ProviderConfig(id = selectedPreset.id, displayName = selectedPreset.id,
+                        apiUrl = selectedPreset.baseUrl,
+                        protocol = selectedPreset.protocols.firstOrNull() ?: "openai-completions",
+                        models = models, presetId = selectedPreset.id, compat = selectedPreset.compat), "")
+                } else {
+                    // 自定义：id 永久、显示名回退 id、协议用户选、key 单独写
+                    onAdd(ProviderConfig(id = id, displayName = displayName.ifBlank { id }, apiUrl = url.trim(),
+                        protocol = protocol, models = customModels, presetId = null), key.trim())
+                }
             }, enabled = canCreate) { Text(stringResource(R.string.provider_page_create)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_page_cancel)) } },
@@ -331,8 +422,12 @@ private fun EditProviderDialog(
     onSave: (ProviderConfig, String) -> Unit,
 ) {
     var displayName by remember { mutableStateOf(provider.displayName) }
+    var compat by remember { mutableStateOf(provider.compat ?: com.meapet.mobile.settings.ProviderCompat()) }
     var models by remember { mutableStateOf(provider.models) }
     var expandedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 拖拽排序视觉态（对齐 dsh）：拖动行 index + 放置目标 (index, before?)
+    var draggingIndex by remember { mutableStateOf<Int?>(null) }
+    var dropTarget by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
     // 抄回老设置页的「显示/隐藏」：key 内存快照回显（可切换显示，用户据此确认是否已填），
     // 默认隐藏（PasswordVisualTransformation）。保存时只写回，不裸奔日志/UI。
     var key by remember { mutableStateOf(viewModel.containerProviderStore.keyFor(provider.id)) }
@@ -361,6 +456,14 @@ private fun EditProviderDialog(
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text(stringResource(R.string.provider_page_display_name_hint),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Provider ID 永久不可改：只读展示，改名须「新建 + 删旧」（dsh/harness 语义）
+                OutlinedTextField(
+                    provider.id, {},
+                    label = { Text(stringResource(R.string.provider_page_id_readonly)) },
+                    singleLine = true, enabled = false, modifier = Modifier.fillMaxWidth(),
+                )
+                Text(stringResource(R.string.provider_page_id_readonly_hint),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     key, { key = it },
                     label = { Text(stringResource(R.string.provider_page_key)) },
@@ -373,6 +476,34 @@ private fun EditProviderDialog(
                                 else R.string.settings_web_search_show))
                         }
                     },
+                )
+                Spacer(Modifier.height(8.dp))
+                // 请求兼容开关（按 pi-ai 固化 schema 有限选项）
+                Text(stringResource(R.string.provider_page_compat), fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(compat.supportsDeveloperRole == true,
+                        { compat = compat.copy(supportsDeveloperRole = it) })
+                    Text(stringResource(R.string.provider_page_compat_dev_role))
+                    Spacer(Modifier.width(12.dp))
+                    Checkbox(compat.supportsReasoningEffort == true,
+                        { compat = compat.copy(supportsReasoningEffort = it) })
+                    Text(stringResource(R.string.provider_page_compat_reasoning))
+                }
+                OutlinedTextField(
+                    compat.maxTokensField ?: "", { v ->
+                        compat = compat.copy(maxTokensField = v.trim().ifBlank { null })
+                    },
+                    label = { Text(stringResource(R.string.provider_page_compat_max_field)) },
+                    placeholder = { Text(com.meapet.mobile.settings.ProviderCompat.MAX_TOKENS_FIELDS.joinToString("/")) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    compat.thinkingFormat ?: "", { v ->
+                        compat = compat.copy(thinkingFormat = v.trim().ifBlank { null })
+                    },
+                    label = { Text(stringResource(R.string.provider_page_compat_thinking_format)) },
+                    placeholder = { Text(com.meapet.mobile.settings.ProviderCompat.THINKING_FORMATS.joinToString("/")) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -394,6 +525,7 @@ private fun EditProviderDialog(
                                     apiUrl = provider.apiUrl,
                                     onResult = { list -> fetchedCandidates = list; fetching = false },
                                     onError = { msg -> fetchError = msg; fetching = false },
+                                    providerId = provider.id, // 内置 provider 从 catalog 预填，不发包
                                 )
                             }
                         },
@@ -404,18 +536,38 @@ private fun EditProviderDialog(
                     ModelRow(
                         model = model,
                         expanded = model.id in expandedIds,
+                        dragging = draggingIndex == index,
+                        dropEdge = run {
+                            val dt = dropTarget
+                            when {
+                                dt != null && dt.first == index && dt.second -> DropEdge.BEFORE
+                                dt != null && dt.first == index && !dt.second -> DropEdge.AFTER
+                                else -> null
+                            }
+                        },
+                        onDragStart = { draggingIndex = index },
+                        onDragMove = { dy ->
+                            // 越过半个行高就锁定相邻行；before=指针在上半(插到该行前)，after=下半
+                            val rowH = 72f
+                            val delta = (dy / rowH).toInt()
+                            val target = (index + delta).coerceIn(0, models.lastIndex)
+                            dropTarget = if (target == index) null else target to (delta < 0)
+                        },
+                        onDragEnd = {
+                            dropTarget?.let { (target, _) ->
+                                if (target != index) {
+                                    val mut = models.toMutableList()
+                                    val moved = mut.removeAt(index)
+                                    mut.add(target, moved)
+                                    models = mut
+                                }
+                            }
+                            draggingIndex = null
+                            dropTarget = null
+                        },
                         onEdit = { updated -> models = models.map { if (it.id == model.id) updated else it } },
                         onToggleExpand = {
                             expandedIds = if (model.id in expandedIds) expandedIds - model.id else expandedIds + model.id
-                        },
-                        onMove = { delta ->
-                            val to = (index + delta).coerceIn(0, models.lastIndex)
-                            if (to != index) {
-                                val mut = models.toMutableList()
-                                val moved = mut.removeAt(index)
-                                mut.add(to, moved)
-                                models = mut
-                            }
                         },
                         onDelete = { models = models.filterNot { it.id == model.id } },
                     )
@@ -428,7 +580,8 @@ private fun EditProviderDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                onSave(provider.copy(displayName = displayName.trim().ifBlank { provider.id }, models = models), key.trim())
+                onSave(provider.copy(displayName = displayName.trim().ifBlank { provider.id }, models = models,
+                    compat = compat), key.trim())
             }) { Text(stringResource(R.string.provider_page_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_page_cancel)) } },
@@ -519,21 +672,152 @@ private fun EditProviderDialog(
 }
 
 /** 模型行（对齐 dsh ModelRow）：拖动手柄排序 + 双名称(id/显示名) + 展开高级字段 + 删除。 */
+private enum class DropEdge { BEFORE, AFTER }
+
+/**
+ * 模型列表编辑区（对齐 dsh ModelListEditor）——**添加服务与编辑供应商共用**。
+ * 内含：获取可用模型按钮、逐行 ModelRow（拖拽排序 + 展开字段 + 删）、添加模型按钮。
+ * 拖拽/展开等局部状态随组件走，两个调用方无需各自维护。
+ */
+@Composable
+private fun ModelListSection(
+    models: List<ProviderModel>,
+    onModelsChange: (List<ProviderModel>) -> Unit,
+    /** 探测端点；null=不显示"获取可用模型"（预设添加时无需探测）。 */
+    probeTarget: Pair<String, String>? = null,
+    /** 协议是否必须 key（dsh protocolNeedsKey：仅 Gemini）——决定是否因 key 空禁用探测。 */
+    keyRequired: Boolean = false,
+    onFetch: ((String, String, (List<com.meapet.mobile.client.model.DiscoveredModel>) -> Unit, (String) -> Unit) -> Unit)? = null,
+) {
+    var expandedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var draggingIndex by remember { mutableStateOf<Int?>(null) }
+    var dropTarget by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    var fetchBusy by remember { mutableStateOf(false) }
+    var fetchError by remember { mutableStateOf<String?>(null) }
+
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.provider_page_models), fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f))
+        if (probeTarget != null && onFetch != null) {
+            TextButton(
+                onClick = {
+                    fetchBusy = true
+                    fetchError = null
+                    onFetch(probeTarget.first, probeTarget.second,
+                        { found ->
+                            val existing = models.map { it.id }.toSet()
+                            // dsh：探测结果的 name/容量一并预填，不留空字段
+                            onModelsChange(models + found.map { d ->
+                                ProviderModel(
+                                    id = d.id,
+                                    displayName = d.name,
+                                    contextWindow = d.contextWindow,
+                                    maxOutput = d.maxTokens,
+                                )
+                            }.filterNot { it.id in existing })
+                            fetchBusy = false
+                        },
+                        { msg -> fetchError = msg; fetchBusy = false },
+                    )
+                },
+                // dsh：只有必填 key 的协议（Gemini）才因 key 空禁用；其余协议允许空 key 探测（ambient/OAuth）
+                enabled = probeTarget.first.isNotBlank() && (!keyRequired || probeTarget.second.isNotBlank()) && !fetchBusy,
+            ) { Text(if (fetchBusy) stringResource(R.string.provider_page_fetching)
+                else stringResource(R.string.provider_page_fetch_models)) }
+        }
+    }
+    fetchError?.let {
+        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
+    models.forEachIndexed { index, model ->
+        ModelRow(
+            model = model,
+            expanded = model.id in expandedIds,
+            dragging = draggingIndex == index,
+            dropEdge = run {
+                val dt = dropTarget
+                when {
+                    dt != null && dt.first == index && dt.second -> DropEdge.BEFORE
+                    dt != null && dt.first == index && !dt.second -> DropEdge.AFTER
+                    else -> null
+                }
+            },
+            onDragStart = { draggingIndex = index },
+            onDragMove = { dy ->
+                val rowH = 72f
+                val delta = (dy / rowH).toInt()
+                val target = (index + delta).coerceIn(0, models.lastIndex)
+                dropTarget = if (target == index) null else target to (delta < 0)
+            },
+            onDragEnd = {
+                dropTarget?.let { (target, _) ->
+                    if (target != index) {
+                        val mut = models.toMutableList()
+                        val moved = mut.removeAt(index)
+                        mut.add(target, moved)
+                        onModelsChange(mut)
+                    }
+                }
+                draggingIndex = null
+                dropTarget = null
+            },
+            onEdit = { updated -> onModelsChange(models.map { if (it.id == model.id) updated else it }) },
+            onToggleExpand = {
+                expandedIds = if (model.id in expandedIds) expandedIds - model.id else expandedIds + model.id
+            },
+            onDelete = { onModelsChange(models.filterNot { it.id == model.id }) },
+        )
+        Spacer(Modifier.height(4.dp))
+    }
+    OutlinedButton(onClick = {
+        onModelsChange(models + ProviderModel(id = "new-model-${models.size}"))
+    }) { Text(stringResource(R.string.provider_page_add_model)) }
+}
+
 @Composable
 private fun ModelRow(
     model: ProviderModel,
     expanded: Boolean,
+    /** 正被拖动（半透明 + 跟手偏移，对齐 dsh data-dragging）。 */
+    dragging: Boolean = false,
+    /** 放置目标边缘（斜纹细线提示，对齐 dsh data-drop-target）。 */
+    dropEdge: DropEdge? = null,
+    onDragStart: () -> Unit = {},
+    onDragMove: (Float) -> Unit = {},
+    onDragEnd: () -> Unit = {},
     onEdit: (ProviderModel) -> Unit,
     onToggleExpand: () -> Unit,
-    onMove: (Int) -> Unit,
     onDelete: () -> Unit,
 ) {
     var dragY by remember { mutableStateOf(0f) }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    val accent = MaterialTheme.colorScheme.primary
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = if (dragging) 0.5f else 1f
+                translationY = if (dragging) dragY else 0f
+            }
+            // 斜纹细线：对齐 dsh 的 55°/125° 斑马线，画在目标行的上/下边缘
+            .drawBehind {
+                val edgeY = when (dropEdge) {
+                    DropEdge.BEFORE -> 0f
+                    DropEdge.AFTER -> size.height
+                    null -> return@drawBehind
+                }
+                val step = 7f
+                var x = -size.height
+                while (x < size.width) {
+                    drawLine(accent, Offset(x, edgeY + 6f), Offset(x + 6f, edgeY), strokeWidth = 1.5f)
+                    drawLine(accent, Offset(x, edgeY), Offset(x + 6f, edgeY + 6f), strokeWidth = 1.5f)
+                    x += step
+                }
+            }
+    ) {
         Column(Modifier.padding(8.dp)) {
             // 折叠行：手柄 / id / 展开 / 删除 / 显示名（双名称）
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // 拖动手柄：垂直拖过阈值就与相邻项交换（dsh 的 HTML5 drag 在 Compose 用 pointerInput 等价）
+                // 拖动手柄：跟手偏移 + 细线提示（对齐 dsh 的 HTML5 drag 语义）
                 Icon(
                     Icons.Filled.Menu,
                     contentDescription = stringResource(R.string.provider_page_model_drag),
@@ -541,14 +825,12 @@ private fun ModelRow(
                         .size(24.dp)
                         .pointerInput(Unit) {
                             detectDragGestures(
-                                onDragEnd = { dragY = 0f },
-                                onDragCancel = { dragY = 0f },
+                                onDragStart = { dragY = 0f; onDragStart() },
+                                onDragEnd = { dragY = 0f; onDragEnd() },
+                                onDragCancel = { dragY = 0f; onDragEnd() },
                             ) { _, drag ->
                                 dragY += drag.y
-                                if (abs(dragY) >= 48f) {
-                                    onMove(if (dragY > 0) 1 else -1)
-                                    dragY = 0f
-                                }
+                                onDragMove(dragY)
                             }
                         },
                 )
