@@ -71,7 +71,7 @@ class RoomConversationStore(
     private val nowMonth: () -> YearMonth = { YearMonth.now() },
     /** 落盘 collector 的调度器。生产走 IO；测试注入 TestDispatcher 才能驱动写时序。 */
     private val writeDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) : ConversationStore {
+) : ConversationStore, com.meapet.mobile.chat.pipeline.SessionEventStore {
 
     companion object {
         private const val TAG = "RoomConvStore"
@@ -92,7 +92,7 @@ class RoomConversationStore(
 
     private fun openDatabase(): ChatDatabase =
         db ?: Room.databaseBuilder(context, ChatDatabase::class.java, ChatDatabase.NAME)
-            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4)
+            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5, ChatDatabase.MIGRATION_5_6)
             .apply { factoryProvider()?.let { openHelperFactory(it) } }
             .build()
             .also { db = it }
@@ -294,6 +294,26 @@ class RoomConversationStore(
             maxTokens = snapshot.maxTokens,
             systemPrompt = snapshot.systemPrompt,
             tools = snapshot.tools,
+            createdAt = System.currentTimeMillis(),
+        ))
+    }
+
+    /** 记一条请求尝试（对齐 DSH assistant/attempt，不进模型历史）。 */
+    suspend fun recordRequestAttempt(
+        turnId: String,
+        outcome: String,
+        statusCode: Int?,
+        message: String?,
+        elapsedMs: Long,
+    ) = withContext(Dispatchers.IO) {
+        ensureMigratedLocked()
+        openDatabase().chatDao().insertAttempt(RequestAttemptRow(
+            id = java.util.UUID.randomUUID().toString(),
+            turnId = turnId,
+            outcome = outcome,
+            statusCode = statusCode,
+            message = message?.take(200),
+            elapsedMs = elapsedMs,
             createdAt = System.currentTimeMillis(),
         ))
     }
@@ -512,6 +532,41 @@ class RoomConversationStore(
             Log.w(TAG, "Legacy file kept in place (rename to ${bak.name} failed): ${file.name}")
         }
     }
+
+    // ── SessionEventStore（session-event-sourcing：append-only 事件日志）──
+
+    private val eventDao: SessionEventDao get() = openDatabase().sessionEventDao()
+
+    override suspend fun append(event: com.meapet.mobile.chat.pipeline.SessionEvent) = withContext(Dispatchers.IO) {
+        eventDao.insert(SessionEventRow(
+            id = event.id,
+            seq = event.seq,
+            turnId = event.turnId,
+            kind = event.kind.name,
+            payload = event.payload,
+            provider = event.provider,
+            model = event.model,
+            createdAt = event.createdAt,
+        ))
+    }
+
+    override suspend fun eventsForTurn(turnId: String): List<com.meapet.mobile.chat.pipeline.SessionEvent> =
+        eventDao.forTurn(turnId).map { it.toEvent() }
+
+    override suspend fun allEvents(): List<com.meapet.mobile.chat.pipeline.SessionEvent> =
+        eventDao.all().map { it.toEvent() }
+
+    override suspend fun latestRequestHeader(): com.meapet.mobile.chat.pipeline.SessionEvent? =
+        eventDao.latestRequestHeader()?.toEvent()
+
+    override suspend fun nextSeq(): Long = eventDao.maxSeq() + 1
+
+    private fun SessionEventRow.toEvent() = com.meapet.mobile.chat.pipeline.SessionEvent(
+        id = id, seq = seq, turnId = turnId,
+        kind = runCatching { com.meapet.mobile.chat.pipeline.SessionEventKind.valueOf(kind) }
+            .getOrDefault(com.meapet.mobile.chat.pipeline.SessionEventKind.ATTEMPT),
+        payload = payload, provider = provider, model = model, createdAt = createdAt,
+    )
 
     private suspend fun currentWatermark(): Int = dao.state()?.archivedThroughSeq ?: 0
 

@@ -3,7 +3,7 @@ package com.meapet.mobile.chat.tools
 import android.util.Log
 import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -51,7 +51,9 @@ class ChatToolLoop(
     private val executor: com.meapet.mobile.chat.pipeline.RequestExecutor,
     private val registry: ToolRegistry,
     private val maxRounds: Int = MAX_TOOL_ROUNDS,
-    private val maxCallsPerRound: Int = MAX_TOOL_CALLS_PER_ROUND
+    private val maxCallsPerRound: Int = MAX_TOOL_CALLS_PER_ROUND,
+    /** 受保护工具执行（DSH core/tools）；默认单实例，可注入 Fake 独立验收。 */
+    private val executionPipeline: ToolExecutionPipeline = DefaultToolExecutionPipeline(),
 ) {
     val hint: String? get() = registry.hint
 
@@ -76,6 +78,8 @@ class ChatToolLoop(
         onToolCall: (name: String, result: String) -> Unit = { _, _ -> },
         /** 每轮请求记一条快照（与主路径同口径）；tools 是该轮实际下发的 schema。 */
         onSnapshot: suspend (com.meapet.mobile.chat.RequestSnapshot) -> Unit = {},
+        /** 工具调用/结果事件（由 ChatService 写入 session log；无 log 时可省）。 */
+        onToolEvent: ToolEventSink = { _, _, _ -> },
     ): ToolLoopResult {
         val conversation = messages.toMutableList()
         var totalCalls = 0
@@ -118,6 +122,7 @@ class ChatToolLoop(
                 effort = effort,
                 compat = compat,
                 turnId = turnId,
+                stream = true,
             )
             if (outcome is com.meapet.mobile.chat.pipeline.RequestOutcome.Failure) {
                 return ToolLoopResult("", round, totalCalls, lastPromptTokens, lastReasoning, outcome, toolsUsed = true)
@@ -125,15 +130,24 @@ class ChatToolLoop(
             if (outcome is com.meapet.mobile.chat.pipeline.RequestOutcome.Cancelled) {
                 throw kotlinx.coroutines.CancellationException(outcome.reason)
             }
-            val rawResponse = (outcome as com.meapet.mobile.chat.pipeline.RequestOutcome.Success)
-                .frames.first().rawBody.orEmpty()
+            // 逐帧聚合（流式多帧 / 非流式单帧同构）；非流式末帧 rawBody 走完整解析。
+            val parser = com.meapet.mobile.chat.pipeline.DefaultResponseParser()
+            var aggregatedContent: String? = null
+            var aggregatedReasoning: String? = null
+            var aggregatedTokens: Int? = null
+            var calls = emptyList<com.meapet.mobile.chat.tools.ToolCall>()
+            (outcome as com.meapet.mobile.chat.pipeline.RequestOutcome.Success).frames.collect { frame ->
+                val parsed = parser.parseFrame(frame, protocol)
+                parsed.content?.let { aggregatedContent = aggregatedContent.orEmpty() + it }
+                parsed.reasoning?.let { aggregatedReasoning = aggregatedReasoning.orEmpty() + it }
+                parsed.promptTokens?.let { aggregatedTokens = it }
+                if (parsed.toolCalls.isNotEmpty()) calls = parsed.toolCalls
+            }
             // 每轮覆盖：返回时只带最后一轮（最近一次请求）的真实 usage。
-            ApiResponse.promptTokensFor(protocol, rawResponse)?.let { lastPromptTokens = it }
-            lastReasoning = ApiResponse.chatReasoningFor(protocol, rawResponse)
-            val calls = ApiResponse.chatToolCallsFor(protocol, rawResponse)
+            lastPromptTokens = aggregatedTokens
+            lastReasoning = aggregatedReasoning
             if (calls.isEmpty()) {
-                val content = ApiResponse.chatContentFor(protocol, rawResponse)
-                    ?.takeIf { it.isNotBlank() }
+                val content = aggregatedContent?.takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException("API 响应中没有有效的回复内容")
                 Log.d(TAG, "Tool loop finished in $round round(s), $totalCalls tool call(s)")
                 return ToolLoopResult(content, round, totalCalls, lastPromptTokens, lastReasoning)
@@ -145,7 +159,7 @@ class ChatToolLoop(
 
             // 整轮事务记录：这一轮的 assistant（可能带正文）入 transcript，供调用方落历史。
             // 注意这里只交出「记录」，是否落库由调用方在整轮成功后决定（失败/取消丢弃）。
-            val fragment = ApiResponse.chatCompletionContent(rawResponse).orEmpty()
+            val fragment = aggregatedContent.orEmpty()
             val assistantRecord = com.meapet.mobile.chat.ChatMessage(
                 role = com.meapet.mobile.chat.ChatRole.assistant,
                 content = fragment,
@@ -157,18 +171,28 @@ class ChatToolLoop(
 
             var executed = 0
             val roundNo = if (intercept) maxRounds else toolRoundsUsed + 1
-            for (call in calls) {
-                val result = when {
-                    intercept -> toolRoundLimitEnvelope()
-                    executed >= maxCallsPerRound -> ToolEnvelope.error(
-                        "too_many_calls", "单轮工具调用超过上限，未执行；请减少调用数量后重试"
-                    )
-                    else -> {
-                        executed++
-                        totalCalls++
-                        registry.execute(call.name, call.argumentsJson)
+            // 受保护执行（DSH core/tools）：一条输入一条 outcome，abort 后剩余 SKIPPED，
+            // 事件由管线统一发——不再在循环里直接 registry.execute。
+            val batch = executionPipeline.executeBatch(
+                calls = calls,
+                dispatch = { call ->
+                    when {
+                        intercept -> toolRoundLimitEnvelope()
+                        executed >= maxCallsPerRound -> ToolEnvelope.error(
+                            "too_many_calls", "单轮工具调用超过上限，未执行；请减少调用数量后重试"
+                        )
+                        else -> {
+                            executed++
+                            totalCalls++
+                            registry.execute(call.name, call.argumentsJson)
+                        }
                     }
-                }
+                },
+                onEvent = onToolEvent,
+            )
+            for (outcome in batch.outcomes) {
+                val call = outcome.call
+                val result = outcome.content
                 conversation += ApiRequest.toolMessage(call.id, withRoundCounter(result, roundNo), call.name)
                 onTranscript(
                     com.meapet.mobile.chat.ChatMessage(

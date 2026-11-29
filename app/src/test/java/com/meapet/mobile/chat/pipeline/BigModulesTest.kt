@@ -50,6 +50,26 @@ class BigModulesTest {
     }
 
     @Test
+    fun `冻结证据复用-重试不重新装配`() = runTest {
+        val engine = FakeHttpClientEngine {
+            HttpResponse(200, """{"choices":[{"message":{"content":"OK"}}]}""".encodeToByteArray(), null)
+        }
+        val ex = makeExecutor(engine)
+        exec(ex) // 首次 assemble
+        val frozen = ex.lastFrozenFor("t1")
+        assertTrue("应有冻结证据", frozen != null)
+        // 用 reuse 重试：再次执行（engine 应收到 2 次，frozen 内容一致）
+        ex.execute(
+            protocol = ProtocolKind.OPENAI_COMPLETIONS, model = "m", provider = "p",
+            apiKey = "k", baseUrl = "https://api.example.com/v1", messages = emptyList(),
+            temperature = null, maxTokens = null, tools = null, effort = "", compat = null,
+            turnId = "t1", reuse = frozen,
+        )
+        assertEquals(2, engine.requests.size)
+        assertEquals(frozen!!.body, (engine.requests[1].body as com.meapet.mobile.client.RequestBody.Json).content)
+    }
+
+    @Test
     fun `大模块端到端-401到Error`() = runTest {
         val engine = FakeHttpClientEngine {
             HttpResponse(401, """{"error":{"message":"bad"}}""".encodeToByteArray(), null)

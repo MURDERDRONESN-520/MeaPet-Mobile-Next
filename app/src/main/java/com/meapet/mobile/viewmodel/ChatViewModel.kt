@@ -88,6 +88,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      */
     private var sendGeneration = 0L
 
+    /**
+     * 当前被 dispatcher 认领的 turn（inbox 真排队后，连发会有多条乐观 user 同时在屏上，
+     * 不能再拿"最后一条 user"判 fragment 归属，否则中间正文会被错判丢弃）。
+     */
+    @Volatile
+    private var activeTurnId: String? = null
+
     /** 撤销窗口的到期定时器（窗口内撤销会取消它）。 */
     private var undoTimer: Job? = null
 
@@ -100,11 +107,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     init {
         // 连发气泡（ec61c8b）：工具轮附带正文时由 ChatService 回调，立即上屏一条助手气泡。
         // 代次保护——被新发送/重试/清除顶替的旧轮片段不写回（与 sendMessage 的回调同口径）。
+        chatService.onTurnStarted = { turnId -> activeTurnId = turnId }
+        chatService.onTurnEnded = { turnId -> if (activeTurnId == turnId) activeTurnId = null }
         chatService.onVisibleFragment = { fragment ->
             val generationAtFragment = sendGeneration
-            if (fragment.turnId == _state.value.messages.lastOrNull { it.isUser }?.id &&
-                generationAtFragment == sendGeneration
-            ) {
+            if (fragment.turnId == activeTurnId && generationAtFragment == sendGeneration) {
                 _state.update { current ->
                     if (current.messages.any { it.id == fragment.id }) current
                     else current.copy(messages = current.messages + fragment)
@@ -141,6 +148,29 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val existingMessages = chatService.getDisplayHistory()
         if (existingMessages.isNotEmpty()) {
             _state.update { it.copy(messages = existingMessages) }
+        }
+        // 跨路由恢复（DSH：前端从最后 request/header 初始化选择）：
+        // 只在当前选择的 provider 已失效时才用事件日志恢复，避免覆盖用户主动选择。
+        viewModelScope.launch {
+            val store = container.providerStore ?: return@launch // 测试容器/无多 provider 配置：跳过恢复
+            val valid = store.providersSnapshot().map { it.id }.toSet()
+            val current = settingsManager.getModel()
+            val currentProvider = store.providerForModel(current)?.id
+            if (currentProvider != null && currentProvider !in valid) {
+                chatService.resumeSelectionFromEvents(valid)?.let { resume ->
+                    // 仅回写选择（key/url/protocol/effort 由 ProviderStore 按 provider 现取）
+                    val provider = store.providersSnapshot().firstOrNull { it.id == resume.provider } ?: return@let
+                    settingsManager.writeCurrentSelection(com.meapet.mobile.settings.CurrentSelection(
+                        apiKey = store.keyFor(resume.provider),
+                        apiUrl = provider.apiUrl,
+                        model = resume.model,
+                        protocol = com.meapet.mobile.client.model.ProtocolKind.from(provider.protocol),
+                        effort = store.defaultEffortFor(resume.provider, resume.model),
+                    ))
+                    container.reloadClient()
+                    Log.i("ChatViewModel", "resumed selection from last request/header: ${resume.provider}/${resume.model}")
+                }
+            }
         }
         // 等启动预热（磁盘加载会话历史/记忆）完成后刷新消息列表：
         // ViewModel 往往先于异步加载完成而创建，此时 getHistory() 还是空的。
@@ -736,7 +766,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         val userMessage = ChatMessage(role = ChatRole.user, content = content)
         // 新一代发送：旧协程即使迟到也不能再改本轮状态（llz 3adf7df）
-        val generation = ++sendGeneration
+        val generation = sendGeneration // inbox 排队：代次只在 clear 时自增，避免排队轮被误判为迟到
 
         // 首日只落一次（人 2026-11-08 裁「持久化首日，/clear 不重置」）：
         // 挂在真实用户消息入历史处——斜杠命令不是对话，不配定第一天。
@@ -776,10 +806,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     // 被新发送/重试/清除顶替的旧协程：结果迟到，不回写（llz 3adf7df 代次保护）
                     if (sendGeneration != generation) return@fold
                     _state.update { current ->
-                        // 按 ViewModel 的 ID 移除乐观消息，再换上 ChatService 的正式消息
-                        val updatedMessages = current.messages
-                            .filterNot { it.id == userMessage.id }
-                            .let { list -> list + listOf(userMsg, assistantMsg) }
+                        // 原位替换乐观 user（不删后追加）——工具轮的中间正文已追加在它后面，
+                        // 删后追加会把 user 甩到 fragment 之后，导致"我查一下"出现在提问前。
+                        val idx = current.messages.indexOfFirst { it.id == userMessage.id }
+                        val updatedMessages = if (idx >= 0) {
+                            current.messages.toMutableList().apply {
+                                set(idx, userMsg)
+                                add(assistantMsg) // 最终回复追加末尾（fragment 留在 user 与它之间）
+                            }.toList()
+                        } else {
+                            current.messages + listOf(userMsg, assistantMsg)
+                        }
                         current.copy(
                             messages = updatedMessages,
                             isLoading = false
@@ -825,7 +862,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // 重试会产生新的消息对，与「清除前快照」冲突，先作废旧窗口
         discardPendingUndo()
         // 新一代发送（llz 3adf7df）：旧协程迟到结果不回写
-        val generation = ++sendGeneration
+        val generation = sendGeneration // inbox 排队：代次只在 clear 时自增，避免排队轮被误判为迟到
 
         _state.update {
             it.copy(

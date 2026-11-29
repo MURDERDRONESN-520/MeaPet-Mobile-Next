@@ -124,6 +124,60 @@ data class RequestSnapshotRow(
     val createdAt: Long,
 )
 
+/**
+ * 请求尝试（对齐 DSH assistant/attempt）：每次请求一条，含成功/失败/取消/超时，
+ * **不进模型历史**（deriveMessages 不投影它），只供排错与追溯。
+ */
+@Entity(tableName = "request_attempts", indices = [Index("turnId")])
+data class RequestAttemptRow(
+    @PrimaryKey val id: String,
+    val turnId: String,
+    /** 结果分类：Success / Failure:HTTP_4XX / Failure:NETWORK_TIMEOUT / Cancelled ... */
+    val outcome: String,
+    val statusCode: Int?,
+    val message: String?,
+    val elapsedMs: Long,
+    val createdAt: Long,
+)
+
+/**
+ * append-only 会话事件（session-event-sourcing 提案，对齐 DSH `SessionEvent`）。
+ * 与 chat_messages 并存：消息历史是 UI 投影，事件日志是模型可见事实的真相源。
+ */
+@Entity(
+    tableName = "session_events",
+    indices = [Index("turnId"), Index("seq")],
+)
+data class SessionEventRow(
+    @PrimaryKey val id: String,
+    val seq: Long,
+    val turnId: String?,
+    /** [com.meapet.mobile.chat.pipeline.SessionEventKind] 的 name。 */
+    val kind: String,
+    val payload: String,
+    val provider: String?,
+    val model: String?,
+    val createdAt: Long,
+)
+
+@Dao
+interface SessionEventDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(row: SessionEventRow)
+
+    @Query("SELECT * FROM session_events ORDER BY seq ASC")
+    suspend fun all(): List<SessionEventRow>
+
+    @Query("SELECT * FROM session_events WHERE turnId = :turnId ORDER BY seq ASC")
+    suspend fun forTurn(turnId: String): List<SessionEventRow>
+
+    @Query("SELECT COALESCE(MAX(seq), 0) FROM session_events")
+    suspend fun maxSeq(): Long
+
+    @Query("SELECT * FROM session_events WHERE kind = 'REQUEST_HEADER' ORDER BY seq DESC LIMIT 1")
+    suspend fun latestRequestHeader(): SessionEventRow?
+}
+
 @Dao
 interface ChatDao {
 
@@ -203,15 +257,22 @@ interface ChatDao {
 
     @Query("SELECT * FROM request_snapshots WHERE turnId = :turnId ORDER BY createdAt ASC")
     suspend fun snapshotsForTurn(turnId: String): List<RequestSnapshotRow>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAttempt(row: RequestAttemptRow)
+
+    @Query("SELECT * FROM request_attempts WHERE turnId = :turnId ORDER BY createdAt ASC")
+    suspend fun attemptsForTurn(turnId: String): List<RequestAttemptRow>
 }
 
 @Database(
-    entities = [ChatMessageRow::class, ChatStateRow::class, ChatMetaRow::class, RequestSnapshotRow::class],
+    entities = [ChatMessageRow::class, ChatStateRow::class, ChatMetaRow::class, RequestSnapshotRow::class, RequestAttemptRow::class, SessionEventRow::class],
     version = DataFormatRegistry.ROOM_CHAT,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
+    abstract fun sessionEventDao(): SessionEventDao
 
     companion object {
         const val NAME = "meapet_chat.db"
@@ -245,6 +306,33 @@ abstract class ChatDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `provider` TEXT")
                 db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `model` TEXT")
+            }
+        }
+
+        /** 4→5：请求尝试表（对齐 DSH assistant/attempt，不进模型历史）。纯加表。 */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `request_attempts` (" +
+                        "`id` TEXT NOT NULL, `turnId` TEXT NOT NULL, `outcome` TEXT NOT NULL, " +
+                        "`statusCode` INTEGER, `message` TEXT, `elapsedMs` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_request_attempts_turnId` ON `request_attempts` (`turnId`)")
+            }
+        }
+
+        /** 5→6：append-only 会话事件表（session-event-sourcing，对齐 DSH SessionEvent）。纯加表。 */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `session_events` (" +
+                        "`id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `turnId` TEXT, `kind` TEXT NOT NULL, " +
+                        "`payload` TEXT NOT NULL, `provider` TEXT, `model` TEXT, `createdAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_session_events_turnId` ON `session_events` (`turnId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_session_events_seq` ON `session_events` (`seq`)")
             }
         }
     }

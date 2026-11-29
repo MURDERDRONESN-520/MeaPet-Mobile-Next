@@ -511,6 +511,8 @@ class AppContainer(
             // 关闭全部工具时传 null，不传 tools，行为与工具模式引进前逐字节一致。
             toolRegistry = buildToolRegistry(),
             providerStore = providerStore,
+            // session-event-sourcing：append-only 事件日志真相源（RoomConversationStore 实现）
+            sessionEventStore = roomConversationStore,
         )
     }
 

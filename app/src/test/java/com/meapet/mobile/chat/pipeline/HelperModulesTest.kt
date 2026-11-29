@@ -23,7 +23,7 @@ class HelperModulesTest {
     }
 
     @Test
-    fun `TurnGuard以TurnInput为输入且新输入取消在途`() {
+    fun `TurnGuard以TurnInput为输入且turn边界互斥`() {
         val canceled = mutableListOf<String?>()
         val guard = DefaultTurnGuard(
             onClaim = { true },
@@ -32,10 +32,15 @@ class HelperModulesTest {
         )
         assertTrue(guard.claim(TurnInput("第一条")))
         assertTrue(guard.isActive)
-        // 我方口径：新消息取消在途（不排队）
-        guard.claim(TurnInput("第二条", TurnInput.Source.INBOX, "claim-2"))
+        // 真排队（人裁 2026-11-30）：dispatcher 串行认领，turn 未释放时重复 claim 被拒，
+        // 不取消在途、也不抢占——排队由 TurnInbox 负责，不在守卫里做。
+        assertFalse(guard.claim(TurnInput("第二条", TurnInput.Source.INBOX, "claim-2")))
+        assertTrue(canceled.isEmpty())
+        guard.release()
+        assertTrue(guard.claim(TurnInput("第二条", TurnInput.Source.INBOX, "claim-2")))
+        guard.cancel("user clear")
         assertEquals(1, canceled.size)
-        assertTrue(canceled[0]!!.contains("preempts"))
+        assertEquals("user clear", canceled[0])
     }
 
     @Test

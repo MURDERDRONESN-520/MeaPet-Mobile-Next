@@ -17,6 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import com.meapet.mobile.chat.pipeline.InMemoryTurnInbox
+import com.meapet.mobile.chat.pipeline.TurnInput
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -67,7 +70,18 @@ class ChatService(
     private val toolRegistry: com.meapet.mobile.chat.tools.ToolRegistry? = null,
     /** 多 provider 存储：模型卡声明的 contextWindow/maxOutput 用于预算（dsh catalog 语义）；null = 回落全局。 */
     private val providerStore: com.meapet.mobile.settings.ProviderStore? = null,
+    /** 系统提示装配（DSH core/system-prompt：声明 → 装配 → systemUpdates）。 */
+    private val promptAssembler: com.meapet.mobile.chat.pipeline.PromptAssembler =
+        com.meapet.mobile.chat.pipeline.DefaultPromptAssembler(),
+    /** 历史投影（DSH deriveMessages）；null = 回落 ConversationManager.buildApiMessages 兼容路径。 */
+    private val historyProjector: com.meapet.mobile.chat.pipeline.HistoryProjector? = null,
+    /** append-only 事件日志（session-event-sourcing）；null = 不记事件（兼容旧调用方）。 */
+    private val sessionEventStore: com.meapet.mobile.chat.pipeline.SessionEventStore? = null,
 ) {
+    /** 生产路径统一走历史投影模块（可注入 Fake 独立验收）。 */
+    private val effectiveHistoryProjector: com.meapet.mobile.chat.pipeline.HistoryProjector by lazy {
+        historyProjector ?: com.meapet.mobile.chat.pipeline.DefaultHistoryProjector(conversationManager)
+    }
     /**
      * 在途 turn 的唯一句柄（主界面/悬浮窗/识屏共享本实例，进程级可见）。
      * 一轮 turn 是「读历史 → 请求 → 写历史/记忆」的读-改-写：两个 turn 并行时后结束的
@@ -100,21 +114,71 @@ class ChatService(
             assembler = com.meapet.mobile.chat.pipeline.DefaultRequestAssembler(),
             transport = com.meapet.mobile.chat.pipeline.ClientBackedRequestTransport(clientProvider),
             classifier = com.meapet.mobile.chat.pipeline.DefaultResponseClassifier { res, args -> errorText(res, args?.getOrNull(0)) },
-            observer = com.meapet.mobile.chat.pipeline.DefaultRequestObserver(),
+            // step 内重试：429/5XX/网络类最多重试 2 次，复用同一 FrozenRequest（对齐 DSH）。
+            retryPolicy = com.meapet.mobile.chat.pipeline.DefaultRetryPolicy(maxRetries = 2),
+            observer = com.meapet.mobile.chat.pipeline.DefaultRequestObserver { turnId, outcome, elapsedMs ->
+                // attempt 落库（不进模型历史）；用 supervisor 子协程不阻塞请求返回
+                postProcessScope.launch {
+                    val (label, status, msg) = when (outcome) {
+                        is com.meapet.mobile.chat.pipeline.RequestOutcome.Success -> Triple("Success", null, null)
+                        is com.meapet.mobile.chat.pipeline.RequestOutcome.Failure -> Triple(
+                            "Failure:${outcome.kind}", outcome.statusCode, outcome.message,
+                        )
+                        is com.meapet.mobile.chat.pipeline.RequestOutcome.Cancelled -> Triple("Cancelled", null, outcome.reason)
+                    }
+                    conversationManager.recordRequestAttempt(turnId, label, status, msg, elapsedMs)
+                }
+            },
         )
     }
+    /** 当前 turn 的归属（persist 回调在字段级，拿不到 sendMessage 的局部变量；唯一 turn 槽位保证串写）。 */
+    private var currentTurnModel: String = ""
+    private var currentTurnProvider: String = ""
+    /** ResultProjector 落库产出的消息/记忆操作，供 sendMessage 后续步骤复用（不重复落库）。 */
+    private var lastPersistedAssistant: ChatMessage? = null
+    private var lastPersistedMemoryOps: List<com.meapet.mobile.memory.MemoryOpsProtocol.MemoryOp> = emptyList()
+
+    /** durable 落库的唯一实现：剥离记忆块、带归属与思考入史；工具轮与 ResultProjector 共用。 */
+    private suspend fun durableAssistant(content: String, reasoning: String?, turnId: String): ChatMessage {
+        val parsed = MemoryOpsProtocol.extract(content)
+        lastPersistedMemoryOps = parsed.ops
+        val msg = ChatMessage(
+            role = ChatRole.assistant,
+            content = parsed.visibleReply,
+            memoryOpsBlock = parsed.rawBlock,
+            reasoning = reasoning,
+            provider = currentTurnProvider,
+            model = currentTurnModel,
+            turnId = turnId,
+        )
+        conversationManager.addMessage(msg)
+        // durable 事件真相源：助手可见正文先落事件（DSH assistant/message）
+        recordEvent(com.meapet.mobile.chat.pipeline.SessionEventKind.ASSISTANT_MESSAGE, turnId, msg)
+        if (!reasoning.isNullOrBlank()) {
+            recordEvent(
+                com.meapet.mobile.chat.pipeline.SessionEventKind.ASSISTANT_REASONING, turnId,
+                payloadOverride = reasoning,
+            )
+        }
+        lastPersistedAssistant = msg
+        return msg
+    }
+
     private val resultHandler: com.meapet.mobile.chat.pipeline.ResultHandler by lazy {
         com.meapet.mobile.chat.pipeline.DefaultResultHandler(
             parser = com.meapet.mobile.chat.pipeline.DefaultResponseParser(),
             validator = com.meapet.mobile.chat.pipeline.DefaultReasoningValidator(),
             projector = com.meapet.mobile.chat.pipeline.DefaultResultProjector(
-                persist = { result, _ ->
-                    // durable log：成功结果落库（assistant 消息）；错误/取消由外层 markFailed
+                persist = { result, turnId ->
+                    // durable log 唯一落库点（对齐 DSH settle-then-commit）：
+                    // 成功才写 assistant；错误/取消由外层 markFailed，不属于 HandledResult。
                     if (result is com.meapet.mobile.chat.pipeline.HandledResult.Assistant) {
-                        // 实际落库由外层 sendMessage 统一做（此处仅占位，避免双重落库）
+                        durableAssistant(result.content, result.reasoning, turnId)
                     }
                 },
-                live = { _, _ -> }, // UI 状态由外层 Result.fold 处理
+                // live 侧由外层 Result.fold 写 ChatUiState；这里只接住 LiveProjection 边界，
+                // 不碰持久化字段（ResultProjector 只认 LiveProjection）。
+                live = { _, _ -> },
             ),
             presenter = com.meapet.mobile.chat.pipeline.DefaultErrorPresenter(),
         )
@@ -145,13 +209,146 @@ class ChatService(
     @Volatile
     var onContextUsage: ((ContextUsage) -> Unit)? = null
 
-    /** 是否有在途 turn（停止按钮等据此判断）。 */
-    val isTurnActive: Boolean get() = inFlightTurn.get() != null
+    /** 一个排队中的 turn：输入（含乐观 user id）+ 完成回执。 */
+    private data class QueuedTurn(
+        val input: TurnInput,
+        val userMessage: ChatMessage,
+        val deferred: CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>,
+    )
 
-    /** 只发出取消请求，不等待收尾。需要收尾后继续做事的调用方用 [cancelActiveTurnAndJoin]。 */
-    fun cancelActiveTurn() {
+    /** inbox：新消息入队，由 dispatcher 依次认领执行（对齐 DSH next-turn）。 */
+    private val turnInbox = InMemoryTurnInbox<QueuedTurn>()
+    private val dispatcherScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val dispatcherJob: Job by lazy { dispatcherScope.launch { drainInbox() } }
+
+    /**
+     * 从事件日志恢复当前选择（DSH：前端从 folded last request/header 初始化选择）。
+     * 只在 header 里的 provider 仍存在时恢复——路由变则丢弃不透明 id（跨路由恢复）。
+     * [validProviderIds] 由调用方给当前有效 provider 集合。
+     */
+    suspend fun resumeSelectionFromEvents(
+        validProviderIds: Set<String>,
+    ): com.meapet.mobile.chat.pipeline.ResumedSelection? {
+        val store = sessionEventStore ?: return null
+        // 启动恢复顺带做压缩事务完整性自检（DSH：crash 留孤儿锁可检测）
+        val all = store.allEvents()
+        val orphans = com.meapet.mobile.chat.pipeline.SessionEventProjector.orphanedCompactionLocks(all)
+        if (orphans.isNotEmpty()) {
+            Log.w(TAG, "Orphaned compaction locks at seq=$orphans (crash mid-compaction)")
+        }
+        return com.meapet.mobile.chat.pipeline.SessionEventProjector.resumeSelection(
+            store.latestRequestHeader(), validProviderIds,
+        )
+    }
+
+    /** 失败时用事件日志重建实际发出的请求快照，回答"这次到底发了什么"（DSH reconstructability）。 */
+    private suspend fun logReplayedFailure(turnId: String) {
+        replayTurn(turnId)?.let { replay ->
+            Log.w(TAG, "Replayed failed request turn=$turnId " +
+                "provider=${replay.provider} model=${replay.model} " +
+                "messages=${replay.messages.size} systemLen=${replay.systemPrompt?.length ?: 0}")
+        }
+    }
+
+    /** 重建某 turn 的请求快照（DSH replay）：从事件日志取回 system/历史/provider/model。 */
+    suspend fun replayTurn(turnId: String): com.meapet.mobile.chat.pipeline.ReplayedRequest? {
+        val store = sessionEventStore ?: return null
+        val events = store.eventsForTurn(turnId).takeIf { it.isNotEmpty() } ?: return null
+        return com.meapet.mobile.chat.pipeline.SessionEventProjector.replay(events, turnId)
+    }
+
+    /**
+     * session projection registry（DSH ctx.sessionProjections）：事件提交即驱动所有注册 unit，
+     * carrier 读 snapshot，不直接碰事件流。当前注册模型可见消息投影。
+     */
+    private val projectionRegistry by lazy {
+        com.meapet.mobile.chat.pipeline.SessionProjectionRegistry().also {
+            it.register(com.meapet.mobile.chat.pipeline.ModelVisibleMessagesProjection())
+        }
+    }
+
+    /** 当前模型可见消息投影快照（供诊断/可观测，不进 UI 主路径）。 */
+    fun modelVisibleSnapshot(): com.meapet.mobile.chat.pipeline.ProjectionSnapshot<List<com.meapet.mobile.chat.ChatMessage>>? =
+        projectionRegistry.snapshot("modelVisibleMessages")
+
+    /**
+     * 追加一条会话事件（session-event-sourcing / DSH "Model-visible means logged"）。
+     * 事件存储不可用时静默跳过（兼容旧调用方），不阻塞对话主链路。
+     */
+    private suspend fun recordEvent(
+        kind: com.meapet.mobile.chat.pipeline.SessionEventKind,
+        turnId: String?,
+        message: ChatMessage? = null,
+        payloadOverride: String? = null,
+        provider: String? = null,
+        model: String? = null,
+    ) {
+        val store = sessionEventStore ?: return
+        runCatching {
+            val seq = store.nextSeq()
+            val event = com.meapet.mobile.chat.pipeline.SessionEvent(
+                id = java.util.UUID.randomUUID().toString(),
+                seq = seq,
+                turnId = turnId,
+                kind = kind,
+                payload = payloadOverride
+                    ?: message?.let { com.meapet.mobile.chat.pipeline.SessionEventProjector.encode(it) }.orEmpty(),
+                provider = provider ?: message?.provider,
+                model = model ?: message?.model,
+                createdAt = System.currentTimeMillis(),
+            )
+            store.append(event)
+            projectionRegistry.drive(event) // 提交事件即驱动所有注册 unit（DSH registry eager fold）
+        }.onFailure { Log.w(TAG, "recordEvent($kind) failed", it) }
+    }
+
+    /**
+     * turn 边界守卫（DSH turn/start → turn/end）：dispatcher 认领输入后 claim，
+     * turn 收尾后 release，取消走 cancel（保留 inbox 队列）。
+     */
+    private val turnGuard: com.meapet.mobile.chat.pipeline.DefaultTurnGuard by lazy {
+        com.meapet.mobile.chat.pipeline.DefaultTurnGuard(
+            onClaim = { true }, // dispatcher 串行，认领即占用
+            onRelease = { /* inFlightTurn 由 dispatcher 显式释放 */ },
+            onCancel = { cancelInFlightJob() },
+        )
+    }
+
+    /** turn 开始/结束回调：ViewModel 据此维护 activeTurnId（fragment 顺序保护）。 */
+    @Volatile
+    var onTurnStarted: ((String) -> Unit)? = null
+    @Volatile
+    var onTurnEnded: ((String) -> Unit)? = null
+
+    /**
+     * live agent events（DSH agent events）：turn/step 边界与可见片段都发到总线；
+     * 现有 onXxx 回调通过 legacy bridge 订阅，VM 侧零改动。
+     */
+    val agentEvents = com.meapet.mobile.chat.pipeline.AgentEventBus()
+    private val legacyEventScope = com.meapet.mobile.chat.pipeline.AgentScope(null).also { scope ->
+        scope.subscribe(agentEvents) { event ->
+            when (event.kind) {
+                com.meapet.mobile.chat.pipeline.AgentEventKind.TURN_STARTED ->
+                    onTurnStarted?.invoke(event.turnId.orEmpty())
+                com.meapet.mobile.chat.pipeline.AgentEventKind.TURN_ENDED ->
+                    onTurnEnded?.invoke(event.turnId.orEmpty())
+                com.meapet.mobile.chat.pipeline.AgentEventKind.VISIBLE_FRAGMENT ->
+                    onVisibleFragment?.invoke(event.payload as ChatMessage)
+                else -> Unit
+            }
+        }
+    }
+
+    /** 是否有在途或排队中的 turn（停止按钮等据此判断）。 */
+    val isTurnActive: Boolean get() = inFlightTurn.get() != null || turnInbox.pendingCount > 0
+
+    /** 内部：只取消在途 job 本体（TurnGuard.cancel 的回调，不再经守卫避免递归）。 */
+    private fun cancelInFlightJob() {
         inFlightTurn.get()?.job?.cancel()
     }
+
+    /** 只发出取消请求，不等待收尾。需要收尾后继续做事的调用方用 [cancelActiveTurnAndJoin]。 */
+    fun cancelActiveTurn() = turnGuard.cancel(null)
 
     /** 取消在途 turn 并挂起等待它真正收尾（清除对话/插队用它，避免与旧轮落库交错）。 */
     suspend fun cancelActiveTurnAndJoin() {
@@ -165,22 +362,39 @@ class ChatService(
         }
     }
 
-    /** 抢占唯一 turn 槽位：有在途则取消并等它收尾后放行新轮；同协程重入返回 null。 */
-    private suspend fun claimTurnSlot(selfJob: Job): InFlightTurn? {
+    /**
+     * inbox dispatcher（DSH wakeDriver 等价）：idle 时挂起在 claim，入队即醒；
+     * 每轮在**子协程**里执行——取消只作用于当前 turn，不打断 dispatcher 循环。
+     */
+    private suspend fun drainInbox() {
         while (true) {
-            val current = inFlightTurn.get()
-            if (current == null) {
-                val claimed = InFlightTurn(selfJob)
-                if (inFlightTurn.compareAndSet(null, claimed)) return claimed
-                continue
+            val queued = turnInbox.claim()
+            if (!turnGuard.claim(queued.input)) {
+                // 理论不可达（dispatcher 单线程串行）；保守放行，避免队列卡死。
+                Log.w(TAG, "TurnGuard rejected claimed input ${queued.input.messageId}; proceeding")
             }
-            if (current.job === selfJob) {
-                Log.w(TAG, "Reentrant sendMessage rejected: a turn is already running in this coroutine")
-                return null
+            agentEvents.emit(com.meapet.mobile.chat.pipeline.AgentEvent(
+                com.meapet.mobile.chat.pipeline.AgentEventKind.TURN_STARTED, queued.input.messageId,
+            ))
+            val turnResult = CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>()
+            val job = dispatcherScope.launch(Dispatchers.IO + TurnContext()) {
+                try {
+                    turnResult.complete(executeTurn(queued.userMessage, queued.input.imageDataUrl))
+                } catch (e: Throwable) {
+                    turnResult.complete(Result.failure(e))
+                } finally {
+                    agentEvents.emit(com.meapet.mobile.chat.pipeline.AgentEvent(
+                        com.meapet.mobile.chat.pipeline.AgentEventKind.TURN_ENDED, queued.input.messageId,
+                    ))
+                }
             }
-            Log.i(TAG, "Interjecting: cancelling in-flight turn before starting a new one")
-            current.job.cancel()
-            current.finished.await()
+            val turn = InFlightTurn(job)
+            inFlightTurn.set(turn)
+            val outcome = runCatching { turnResult.await() }.getOrElse { Result.failure(it) }
+            queued.deferred.complete(outcome)
+            inFlightTurn.compareAndSet(turn, null)
+            turnGuard.release()
+            turn.finished.complete(Unit)
         }
     }
 
@@ -259,19 +473,31 @@ class ChatService(
         userMessage: ChatMessage,
         imageDataUrl: String? = null,
     ): Result<Pair<ChatMessage, ChatMessage>> {
-        // 并发守卫（唯一 turn 槽位）：主界面/悬浮窗/识屏共享本实例，先抢占再发。
-        // 新消息不排队：取消在途 turn 并等它收尾后照常发；同协程重入直接拒绝。
-        val selfJob = coroutineContext[Job]
-            ?: return Result.failure(IllegalStateException("sendMessage 必须在协程中调用"))
-        if (coroutineContext[TurnContext] != null) {
-            return Result.failure(IllegalStateException("当前回复还在生成中，请稍后再发"))
-        }
-        val turn = claimTurnSlot(selfJob) ?: return Result.failure(
-            IllegalStateException("当前 turn 尚未结束，请稍后再发")
+        // inbox 排队（DSH）：入队即返回等待回执；dispatcher 按 FIFO 认领，不再取消在途。
+        val deferred = CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>()
+        turnInbox.enqueue(
+            QueuedTurn(
+                input = TurnInput(
+                    content = userMessage.content,
+                    source = TurnInput.Source.INBOX,
+                    claim = "next-turn",
+                    messageId = userMessage.id,
+                    imageDataUrl = imageDataUrl,
+                ),
+                userMessage = userMessage,
+                deferred = deferred,
+            )
         )
-        return try {
-            withContext(Dispatchers.IO + TurnContext()) {
-            val content = userMessage.content
+        dispatcherJob // 触发 lazy 启动
+        return deferred.await()
+    }
+
+    /** 真正执行一个 turn（由 inbox dispatcher 在子协程里调用）。 */
+    private suspend fun executeTurn(
+        userMessage: ChatMessage,
+        imageDataUrl: String? = null,
+    ): Result<Pair<ChatMessage, ChatMessage>> = withContext(Dispatchers.IO + TurnContext()) {
+        val content = userMessage.content
             val lang = language()
             try {
                 // 1) 用户消息先入史：apiMessages 由历史构建，当前消息必须已在其中。
@@ -281,8 +507,12 @@ class ChatService(
                 // 会话归属：记发送时的 provider/model（已发消息保留自身模型，切换不影响在途）
                 val originModel = settingsManager.getModel()
                 val originProvider = providerStore?.providerForModel(originModel)?.id.orEmpty()
-                conversationManager.addMessage(
-                    userMessage.copy(provider = originProvider, model = originModel)
+                val storedUser = userMessage.copy(provider = originProvider, model = originModel)
+                conversationManager.addMessage(storedUser)
+                // 模型可见输入先入事件日志（DSH user/message）
+                recordEvent(
+                    com.meapet.mobile.chat.pipeline.SessionEventKind.USER_MESSAGE,
+                    turnId = userMessage.id, message = storedUser,
                 )
 
                 // 工具模式是否真正生效（llz e165004）：注册表非空且端点未被判不支持。
@@ -319,11 +549,17 @@ class ChatService(
                 // 的固定说明拼成（MemoryToolSchemas.HINT 等），字节稳定，属请求前缀。
                 // toolRegistry=null 时不拼，保持无工具路径逐字节不变。
                 val registry = toolRegistry
-                val systemPrompt = buildString {
-                    append(settingsManager.getSystemPrompt(language()))
-                    registry?.hint?.takeIf { it.isNotBlank() }?.let { append("\n\n").append(it) }
-                }
+                // 系统提示走 PromptAssembler（DSH core/system-prompt 的"声明 → 装配"边界）；
+                // memory 段当前由 tailContext 承载，不在此装配——与改造前字节一致。
+                val systemPrompt = promptAssembler.assemble(
+                    base = settingsManager.getSystemPrompt(language()),
+                    toolHint = registry?.hint,
+                    memory = null,
+                )
                 val model = settingsManager.getModel()
+                // 让 ResultProjector 的 persist 回调拿到归属（唯一 turn 槽位内写，无并发）
+                currentTurnModel = model
+                currentTurnProvider = providerStore?.providerForModel(model)?.id.orEmpty()
                 val temperature = settingsManager.getTemperature()
                 val maxTokens = settingsManager.getMaxTokens()
 
@@ -340,11 +576,28 @@ class ChatService(
 
                 // 记忆关闭/工具模式生效时不回贴协议块（工具模式走工具读写记忆，不认文本围栏）
                 val memoryOn = !memoryContext?.stable.isNullOrBlank() && !toolsOn
-                val apiMessages = conversationManager.buildApiMessages(
+                // 先 system 后 header（replay 按 seq 投影，system 应在 header 前）
+                recordEvent(
+                    com.meapet.mobile.chat.pipeline.SessionEventKind.SYSTEM_MESSAGE,
+                    userMessage.id,
+                    message = ChatMessage(role = ChatRole.system, content = systemPrompt),
+                )
+                // 请求头事件（DSH request/header）：冻结时的 system/provider/model 全记下，
+                // 供 replay/跨路由恢复用；不进模型历史。
+                recordEvent(
+                    com.meapet.mobile.chat.pipeline.SessionEventKind.REQUEST_HEADER,
+                    userMessage.id,
+                    payloadOverride = systemPrompt,
+                    provider = currentTurnProvider,
+                    model = currentTurnModel,
+                )
+
+                // durable log → 模型可见消息走 HistoryProjector（DSH deriveMessages 边界）。
+                val apiMessages = effectiveHistoryProjector.derive(
                     systemPrompt = systemPrompt,
                     stableContext = memoryContext?.stable ?: "",
                     tailContext = tailContext,
-                    memoryOpsEchoTurns = if (memoryOn) config.memoryOpsEchoTurns else 0
+                    memoryOpsEchoTurns = if (memoryOn) config.memoryOpsEchoTurns else 0,
                 )
 
                 // 上下文用量：分段此刻算（apiMessages 就是真要发出去的那份），但总量要等响应回来
@@ -387,7 +640,7 @@ class ChatService(
                 //    ChatToolLoop 统一处理 web + 记忆工具，含轮次上限/拦截/turn 生命周期。
                 var assistantContent: String? = null
                 if (registry != null && !toolsUnsupported) {
-                    Log.d(TAG, "pipeline path=tool-loop turn=$userMessage.id")
+                    Log.d(TAG, "pipeline path=tool-loop turn=${userMessage.id}")
                     registry.turnStart()
                     var needFallback = false
                     // 整轮事务记录（assistant 片段 + tool 结果）：只在整轮成功后落库，
@@ -412,9 +665,32 @@ class ChatService(
                             temperature = temperature,
                             maxTokens = maxTokens,
                             turnId = turnId,
-                            onTranscript = { transcript += it },
-                            onVisibleFragment = { fragment -> onVisibleFragment?.invoke(fragment) },
+                            onTranscript = { fragmentMessage -> transcript += fragmentMessage },
+                            onVisibleFragment = { fragment ->
+                                agentEvents.emit(com.meapet.mobile.chat.pipeline.AgentEvent(
+                                    com.meapet.mobile.chat.pipeline.AgentEventKind.VISIBLE_FRAGMENT,
+                                    fragment.turnId, fragment,
+                                ))
+                            },
                             onToolCall = { name, _ -> Log.d(TAG, "Tool executed: $name") },
+                            // 工具调用/结果事件由受保护执行管线统一发（DSH core/tools）
+                            onToolEvent = { kind, call, content ->
+                                val payload = when (kind) {
+                                    com.meapet.mobile.chat.pipeline.SessionEventKind.TOOL_CALL ->
+                                        kotlinx.serialization.json.buildJsonObject {
+                                            put("id", call.id)
+                                            put("name", call.name)
+                                            put("arguments", call.argumentsJson)
+                                        }.toString()
+                                    else -> com.meapet.mobile.chat.pipeline.SessionEventProjector.encode(
+                                        ChatMessage(
+                                            role = ChatRole.tool, content = content, turnId = userMessage.id,
+                                            toolCallId = call.id, toolName = call.name,
+                                        )
+                                    )
+                                }
+                                recordEvent(kind, turnId = userMessage.id, payloadOverride = payload)
+                            },
                             onSnapshot = { snap -> conversationManager.recordRequestSnapshot(snap) },
                         )
                     } catch (e: CancellationException) {
@@ -433,6 +709,7 @@ class ChatService(
                             needFallback = true
                             Log.w(TAG, "Endpoint rejected tools (HTTP ${failure.statusCode}), falling back to single request")
                         } else {
+                            logReplayedFailure(userMessage.id)
                             conversationManager.markFailed(userMessage.id)
                             return@withContext Result.failure(IllegalStateException(failure.message))
                         }
@@ -440,13 +717,21 @@ class ChatService(
                         assistantContent = loopResult.finalContent.takeIf { it.isNotBlank() }
                         promptTokensActual = loopResult.promptTokens
                         assistantReasoning = loopResult.reasoning
-                        // 整轮成功：一次性落库工具记录（user 已在开头入史，最终回复在 6b 后入史）
+                        // 整轮成功：一次性落库工具记录 + 最终回复（user 已在开头入史）
+                        durableAssistant(loopResult.finalContent, loopResult.reasoning, userMessage.id)
                         conversationManager.addMessages(transcript)
+                        // 工具结果由执行管线的 onToolEvent 统一落事件；这里只补中间正文。
+                        transcript.filter { it.role != ChatRole.tool }.forEach { fragmentMessage ->
+                            recordEvent(
+                                com.meapet.mobile.chat.pipeline.SessionEventKind.ASSISTANT_MESSAGE,
+                                turnId = userMessage.id, message = fragmentMessage,
+                            )
+                        }
                         registry.turnSuccess()
                     }
                     // 上面的分支置了 needFallback：用不带 tools 的单次请求重发
                     if (needFallback) {
-                        Log.d(TAG, "pipeline path=fallback turn=$userMessage.id")
+                        Log.d(TAG, "pipeline path=fallback turn=${userMessage.id}")
                         // fallback 走请求管道（错误一等公民，统一处理）
                         val fallbackProtocol = settingsManager.getProtocol()
                         val fallbackEffort = settingsManager.getReasoningEffort()
@@ -457,6 +742,7 @@ class ChatService(
                             messages = jsonMessages, temperature = temperature, maxTokens = maxTokens,
                             tools = null, effort = fallbackEffort,
                             compat = providerStore?.compatFor(model), turnId = userMessage.id,
+                            stream = true,
                         )
                         val handled = resultHandler.handle(outcome, fallbackProtocol, fallbackEffort, userMessage.id)
                         when (handled) {
@@ -471,6 +757,7 @@ class ChatService(
                             }
                             is com.meapet.mobile.chat.pipeline.HandledResult.Error,
                             is com.meapet.mobile.chat.pipeline.HandledResult.Cancelled -> {
+                                logReplayedFailure(userMessage.id)
                                 conversationManager.markFailed(userMessage.id)
                                 val msg = (handled as? com.meapet.mobile.chat.pipeline.HandledResult.Error)?.message
                                     ?: errorText(R.string.chat_send_failed_hint, null)
@@ -485,7 +772,7 @@ class ChatService(
                         }
                     }
                 } else {
-                    Log.d(TAG, "pipeline path=normal turn=$userMessage.id")
+                    Log.d(TAG, "pipeline path=normal turn=${userMessage.id}")
                     val currentProvider = providerStore?.providerForModel(model)
                     // 请求快照最小集（每次请求一条，使 Provider ID 永久在本地成立）
                     runCatching {
@@ -518,6 +805,7 @@ class ChatService(
                         effort = effort,
                         compat = providerStore?.compatFor(model),
                         turnId = userMessage.id,
+                        stream = true,
                     )
                     val handled = resultHandler.handle(outcome, protocol, effort, userMessage.id)
                     when (handled) {
@@ -532,6 +820,7 @@ class ChatService(
                             assistantReasoning = handled.reasoning
                         }
                         is com.meapet.mobile.chat.pipeline.HandledResult.Error -> {
+                            logReplayedFailure(userMessage.id)
                             conversationManager.markFailed(userMessage.id)
                             // 管道直接返回失败（不抛），需补上原外层 catch 的云端识图记账
                             if (imageDataUrl != null) settingsManager.incrementScreenVisionFailCount()
@@ -568,19 +857,12 @@ class ChatService(
                         actualTokens = promptTokensActual,
                     )
                 )
-                // 6b) 剥离模型附在回复末尾的记忆协议块（对用户不可见，见 MemoryOpsProtocol）
-                val parsed = MemoryOpsProtocol.extract(finalContent)
-                val memoryOps = parsed.ops
-                val assistantMessage = ChatMessage(
-                    role = ChatRole.assistant,
-                    content = parsed.visibleReply,
-                    // 块留在消息上（不展示），下一轮贴回历史当格式范例，见 ConversationManager
-                    memoryOpsBlock = parsed.rawBlock,
-                    reasoning = assistantReasoning,
-                    provider = providerStore?.providerForModel(model)?.id.orEmpty(),
-                    model = model,
-                )
-                conversationManager.addMessage(assistantMessage)
+                // 6b) durable 已由 ResultProjector 的 persist 回调落库（含记忆块剥离/归属/思考）。
+                //     此处只取回落库结果与记忆操作，绝不重复 addMessage——否则同一条回复两次入史。
+                val assistantMessage = requireNotNull(lastPersistedAssistant) {
+                    "ResultProjector 未产出 durable 消息（finalContent=$finalContent）"
+                }
+                val memoryOps = lastPersistedMemoryOps
 
                 // 7) 事后处理：应用记忆操作/触发摘要转后台，不阻塞本次回复返回
                 //   （摘要是一次额外 LLM 请求，同步等它会让 UI 在拿到回复后仍长时间显示加载中）
@@ -613,7 +895,7 @@ class ChatService(
                 }
 
                 if (imageDataUrl != null) settingsManager.resetScreenVisionFailCount()
-                Log.d(TAG, "Response received (${parsed.visibleReply.length} chars)")
+                Log.d(TAG, "Response received (${assistantMessage.content.length} chars)")
                 Result.success(userMessage to assistantMessage)
 
             } catch (e: CancellationException) {
@@ -623,6 +905,7 @@ class ChatService(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send message", e)
+                logReplayedFailure(userMessage.id)
                 conversationManager.markFailed(userMessage.id)
                 if (imageDataUrl != null) {
                     // 云端识图失败要记账：累计到阈值后路由彻底转本地，不再逐次试探。
@@ -631,12 +914,6 @@ class ChatService(
                 }
                 Result.failure(e)
             }
-            }
-        } finally {
-            // 先释放槽位再完成 finished：等待方看到 finished 时槽位一定已空
-            inFlightTurn.compareAndSet(turn, null)
-            turn.finished.complete(Unit)
-        }
     }
 
     /**
@@ -783,6 +1060,10 @@ class ChatService(
             return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_compact_no_model, null)))
         }
 
+        // 压缩事务括号（DSH compaction/start → summary → user/message → end）：
+        // 先记 start；crash/异常时不写 end，留下可检测的孤儿锁（见 SessionEventProjector）。
+        recordEvent(com.meapet.mobile.chat.pipeline.SessionEventKind.COMPACTION_START, null)
+
         val transcript = buildTranscript(older, language())
         val prompt = buildString {
             append(compactPrompt(language()))
@@ -812,6 +1093,17 @@ class ChatService(
             // 窗口里被 filterNot 掉 system 消息之后，两套坐标就不等价了
             val lastFolded = older.last().id
             conversationManager.compact(summary, at = conversationManager.indexOf(lastFolded) + 1)
+            // 事务内事件：summary 本身 log-only；模型可见的是另发的摘要消息（DSH user/message 替换等价）。
+            recordEvent(
+                com.meapet.mobile.chat.pipeline.SessionEventKind.COMPACTION_SUMMARY, null,
+                payloadOverride = kotlinx.serialization.json.buildJsonObject {
+                    put("foldedCount", older.size)
+                    put("keptCount", kept.size)
+                    put("summary", summary.content)
+                }.toString(),
+            )
+            recordEvent(com.meapet.mobile.chat.pipeline.SessionEventKind.ASSISTANT_MESSAGE, null, message = summary)
+            recordEvent(com.meapet.mobile.chat.pipeline.SessionEventKind.COMPACTION_END, null)
             Result.success(
                 CompactOutcome(
                     summary = summary,
@@ -935,6 +1227,11 @@ class ChatService(
 
     /** 清除历史。 */
     fun clearHistory() {
+        // DSH cancel 语义：clear 默认丢弃 inbox 中尚未认领的输入；当前 turn 由调用方取消。
+        // 被丢弃的等待方必须拿到终态，否则它的 sendMessage 会永久挂起。
+        turnInbox.drainCleared().forEach {
+            it.deferred.complete(Result.failure(CancellationException("对话已清空，排队消息丢弃")))
+        }
         conversationManager.clear()
         Log.i(TAG, "Chat history cleared")
     }

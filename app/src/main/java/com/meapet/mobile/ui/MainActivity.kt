@@ -36,8 +36,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -444,7 +442,8 @@ class MainActivity : ComponentActivity() {
                 MeaPetTheme(themeMode = themeMode, dynamicColor = enableDynamicColor, colorPreset = colorPreset) {
                     // 启动期独占全屏页：返回键不放行（必经，不可跳过到主界面）
                     androidx.activity.compose.BackHandler(
-                        enabled = showProviderMigration || showUpdateOptInDialog || showUpgradeBackupGate
+                        enabled = showProviderMigration || showUpdateOptInDialog || showUpgradeBackupGate ||
+                            showConversionBlocked || showDiaryAckDialog
                     ) { /* 吞掉，等待用户在页内做出明确选择 */ }
                     if (showProviderMigration) {
                         com.meapet.mobile.ui.screen.settings.ProviderMigrationDialog(
@@ -486,33 +485,30 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (showConversionBlocked) {
-                        Dialog(
-                            onDismissRequest = {},
-                            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-                        ) {
-                            InitPageScaffold(
-                                title = stringResource(R.string.migration_convert_blocked_title),
-                                body = {
-                                    Text(
-                                        stringResource(R.string.migration_convert_blocked_body, conversionBlockedWhat),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                                actions = {
-                                    androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxWidth()) {
-                                        Spacer(Modifier.weight(1f))
-                                        TextButton(onClick = {
-                                            com.meapet.mobile.dataconv.DataConversionNotice.consume()
-                                            showConversionBlocked = false
-                                        }) {
-                                            Text(stringResource(R.string.backup_convert_failed_ok))
-                                        }
+                        // init-fullscreen 第二批：去掉 Dialog 容器（悬浮窗造的假全屏），
+                        // 直接作为独占全屏页渲染；主界面由下方条件 suppression 不渲染，返回键已吞。
+                        InitPageScaffold(
+                            title = stringResource(R.string.migration_convert_blocked_title),
+                            body = {
+                                Text(
+                                    stringResource(R.string.migration_convert_blocked_body, conversionBlockedWhat),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            actions = {
+                                androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxWidth()) {
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = {
+                                        com.meapet.mobile.dataconv.DataConversionNotice.consume()
+                                        showConversionBlocked = false
+                                    }) {
+                                        Text(stringResource(R.string.backup_convert_failed_ok))
                                     }
-                                },
-                                mandatory = true,
-                            )
-                        }
+                                }
+                            },
+                            mandatory = true,
+                        )
                     }
                     if (showDiaryAckDialog) {
                         KnowledgeAckDialog(
@@ -565,8 +561,11 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
-                    // 启动期独占全屏页未走完时，不渲染主界面——真正独占屏，不是叠 Dialog
-                    if (!showProviderMigration && !showUpdateOptInDialog && !showUpgradeBackupGate) {
+                    // 独占全屏页未走完时，不渲染主界面——真正独占屏，不是叠 Dialog。
+                    // 第二批补入 conversion-blocked / 日记首用告知（此前是 Dialog 假全屏）。
+                    if (!showProviderMigration && !showUpdateOptInDialog && !showUpgradeBackupGate &&
+                        !showConversionBlocked && !showDiaryAckDialog
+                    ) {
                     ChatScreenContent(
                         onToggleOverlay = { toggleOverlay() },
                         onStageFinished = { stage ->

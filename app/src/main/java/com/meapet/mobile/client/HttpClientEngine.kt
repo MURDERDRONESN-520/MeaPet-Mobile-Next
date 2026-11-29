@@ -8,6 +8,19 @@ package com.meapet.mobile.client
  */
 interface HttpClientEngine {
     suspend fun execute(request: HttpRequest): HttpResponse
+
+    /**
+     * 流式请求：每个 SSE 事件（已去掉 `event:` 行、只留 `data:` 载荷）回调一次 [onChunk]。
+     *
+     * 默认实现走 [execute] 并把整块正文作为一个 chunk——Fake 引擎与单测零改动；
+     * 生产 Ktor 实现覆盖为真正的逐事件读取（对齐 DSH `llm/stream` 增量帧）。
+     */
+    suspend fun stream(request: HttpRequest, onChunk: (String) -> Unit): HttpResponse {
+        val response = execute(request)
+        onChunk(response.bodyAsText())
+        return response
+    }
+
     fun close()
 }
 

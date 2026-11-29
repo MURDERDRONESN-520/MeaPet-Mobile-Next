@@ -12,7 +12,12 @@ import com.meapet.mobile.client.model.ProtocolKind
  */
 class DefaultResponseParser : ResponseParser {
     override fun parseFrame(frame: ResponseFrame, protocol: ProtocolKind): ParsedFrame {
-        val body = frame.rawBody ?: return ParsedFrame(content = frame.text)
+        val body = frame.rawBody ?: return ParsedFrame(
+            content = frame.text,
+            reasoning = frame.reasoning,
+            promptTokens = frame.promptTokens,
+            toolCalls = frame.toolCalls,
+        )
         // 当前单帧：完整解析（正文/思考/tokens/工具调用）
         return ParsedFrame(
             content = ApiResponse.chatContentFor(protocol, body),

@@ -80,25 +80,38 @@ def cmd_pref(a):
     print("\n".join(lines))
 
 
-def read_db_bytes():
-    """用 exec-out run-as cat 把 DB 字节直接输出（不经 /sdcard 中转）。"""
-    r = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", DB], capture_output=True, timeout=60)
+def read_db_bytes(remote_path):
+    """用 exec-out run-as cat 把指定文件字节直接输出（不经 /sdcard 中转）。"""
+    r = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", remote_path], capture_output=True, timeout=60)
     if r.returncode != 0 or not r.stdout:
-        print(f"读取 DB 失败: {r.stderr.decode(errors='replace').strip()}")
+        print(f"读取 {remote_path} 失败: {r.stderr.decode(errors='replace').strip()}")
         return None
     return r.stdout
 
 
 def open_db():
-    """返回 (connection, tempdir)；调用方用完需 cleanup tempdir。"""
-    data = read_db_bytes()
-    if data is None:
-        return None, None
+    """返回 (connection, tempdir)；调用方用完需 cleanup tempdir。
+
+    Room 默认 WAL 模式：新写入落在 <db>-wal 而非主库文件。只 cat 主库会读到过期快照
+    （亲眼见过 request_attempts 显示 0 行，实际全在 -wal 里）。必须把 db/-wal/-shm
+    三件套一起拉到同一临时目录，sqlite 连接时会自动重放 WAL。
+    """
     import sqlite3
     d = tempfile.mkdtemp()
     local = os.path.join(d, "chat.db")
+    data = read_db_bytes(DB)
+    if data is None:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+        return None, None
     with open(local, "wb") as f:
         f.write(data)
+    # WAL 与 SHM 可能不存在（应用已干净关闭并 checkpoint），缺失就跳过
+    for suffix in ("-wal", "-shm"):
+        extra = read_db_bytes(DB + suffix)
+        if extra:
+            with open(local + suffix, "wb") as f:
+                f.write(extra)
     return sqlite3.connect(local), d
 
 

@@ -35,9 +35,11 @@
     <!-- 系统自动备份整条关闭（云备份与设备迁移都不参与）：设置里存着 API Key，
          对话与记忆是个人内容，默认通道兜不住。换机走设置里的「数据与备份」——
          用户自定口令、AES-256 加密的导出包，明确知情才离开这台机器。 -->
+    <!-- 用户可自填 API 端点（本地 Ollama / 内网假服务等常为 http://），允许明文流量 -->
     <application
         android:name=".app.MeaPetApplication"
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"

@@ -28,8 +28,14 @@ data class ResponseFrame(
     val text: String? = null,
     /** 末帧标志；durable log 等末帧才 commit（对齐 DSH settle-then-commit）。 */
     val isFinal: Boolean = true,
-    /** 原始 body，仅末帧携带，供排错，不进 UI。 */
+    /** 原始 body，仅非流式末帧携带；流式末帧为 null（结构化字段已带出）。 */
     val rawBody: String? = null,
+    /** 流式增量思考片段。 */
+    val reasoning: String? = null,
+    /** 流式末帧带出的完整工具调用（由 delta 拼装）。 */
+    val toolCalls: List<com.meapet.mobile.chat.tools.ToolCall> = emptyList(),
+    /** 流式 usage 的 prompt tokens。 */
+    val promptTokens: Int? = null,
 )
 
 /** 请求结果：成功 / 失败分类 / 取消，三态穷尽（错误一等公民）。 */
@@ -63,11 +69,25 @@ enum class FailureKind {
 data class TurnInput(
     val content: String,
     val source: Source = Source.DIRECT,
-    /** 认领坐标（未来 inbox 排队用）。 */
+    /** 认领坐标（inbox 队列位置）。 */
     val claim: String? = null,
+    /** 乐观 user 消息 id——入史/UI 合并靠它认同一条。 */
+    val messageId: String = "",
+    /** 本轮一次性整屏图（不进历史）。 */
+    val imageDataUrl: String? = null,
 ) {
     enum class Source { DIRECT, INBOX }
 }
+
+/**
+ * live 侧投影（DSH durable vs live 分层）：只含瞬时 UI 需要的字段，
+ * 与 durable log（会话存储）正交——ResultProjector 是二者的唯一分界。
+ */
+data class LiveProjection(
+    val assistantText: String? = null,
+    val error: String? = null,
+    val cancelled: Boolean = false,
+)
 
 /** 处理后的结果：助手消息 / 工具调用 / 用户可见错误（ResultHandler 输出）。 */
 sealed interface HandledResult {

@@ -60,7 +60,9 @@ object ApiRequest {
         effort: String = "",
         /** provider 请求兼容开关（maxTokensField/thinkingFormat 等），null=默认。 */
         compat: com.meapet.mobile.settings.ProviderCompat? = null,
-    ): String = ProtocolAdapters.forKind(protocol).buildBody(model, messages, temperature, maxTokens, tools, toolChoice, effort, compat)
+        /** SSE 流式请求；底层产多帧，表层是否逐字上屏另议。 */
+        stream: Boolean = false,
+    ): String = ProtocolAdapters.forKind(protocol).buildBody(model, messages, temperature, maxTokens, tools, toolChoice, effort, compat, stream)
 
     /** assistant 的原始工具调用消息（回灌给模型，保留 tool_calls 字段）。 */
     fun assistantToolCallsMessage(toolCalls: List<com.meapet.mobile.chat.tools.ToolCall>): JsonObject =

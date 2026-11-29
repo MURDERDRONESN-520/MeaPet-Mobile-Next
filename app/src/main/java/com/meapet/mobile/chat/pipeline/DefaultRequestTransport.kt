@@ -24,5 +24,30 @@ class DefaultRequestTransport(
             )
         )
 
+    override suspend fun stream(
+        request: FrozenRequest,
+        onFrame: (ResponseFrame) -> Unit,
+    ): com.meapet.mobile.client.HttpResponse {
+        val decoder = request.adapter.newStreamDecoder() ?: return super.stream(request, onFrame)
+        val collected = StringBuilder()
+        val response = engine.stream(
+            HttpRequest(
+                method = HttpMethod.POST,
+                url = request.path,
+                headers = request.headers,
+                body = RequestBody.Json(request.body),
+            )
+        ) { payload ->
+            collected.append(payload).append('\n')
+            val delta = decoder.decode(payload)
+            if (delta.content != null || delta.reasoning != null) {
+                onFrame(ResponseFrame(text = delta.content, reasoning = delta.reasoning, isFinal = false))
+            }
+        }
+        // 末帧：非流式完整 body 回退 rawBody 路径；真流式走结构化 tool_calls/usage
+        onFrame(StreamFrameSupport.finalFrame(request, collected.toString(), decoder.decode("[DONE]")))
+        return response
+    }
+
     override fun close() = engine.close()
 }

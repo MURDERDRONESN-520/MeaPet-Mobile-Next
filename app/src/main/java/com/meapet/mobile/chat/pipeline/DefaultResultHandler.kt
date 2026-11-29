@@ -1,7 +1,7 @@
 package com.meapet.mobile.chat.pipeline
 
 import com.meapet.mobile.client.model.ProtocolKind
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 
 /**
  * ResultHandler 默认实现（大模块 2）。
@@ -25,20 +25,32 @@ class DefaultResultHandler(
             is RequestOutcome.Failure -> presenter.present(outcome).let { HandledResult.Error(it, outcome.kind) }
             is RequestOutcome.Cancelled -> HandledResult.Cancelled
             is RequestOutcome.Success -> {
-                val frame = outcome.frames.first() // 当前单帧；未来流式取最后一帧聚合
-                val parsed = parser.parseFrame(frame, protocol)
-                val verdict = validator.validate(effort, parsed.reasoning, parsed.content)
+                // 逐帧聚合（对齐 DSH assistant-stream accumulator）：非流式单帧等价，
+                // 流式多帧把增量 content/reasoning 拼接，tool_calls/usage 取末帧。
+                var content: String? = null
+                var reasoning: String? = null
+                var toolCalls = emptyList<com.meapet.mobile.chat.tools.ToolCall>()
+                var promptTokens: Int? = null
+                outcome.frames.collect { frame ->
+                    val parsed = parser.parseFrame(frame, protocol)
+                    parsed.content?.let { content = content.orEmpty() + it }
+                    parsed.reasoning?.let { reasoning = reasoning.orEmpty() + it }
+                    if (parsed.toolCalls.isNotEmpty()) toolCalls = parsed.toolCalls
+                    parsed.promptTokens?.let { promptTokens = it }
+                }
+                val finalContent = content
+                val verdict = validator.validate(effort, reasoning, finalContent)
                 when {
-                    parsed.toolCalls.isNotEmpty() -> HandledResult.ToolCalls(
-                        calls = parsed.toolCalls,
-                        content = parsed.content,
-                        reasoning = parsed.reasoning,
+                    toolCalls.isNotEmpty() -> HandledResult.ToolCalls(
+                        calls = toolCalls,
+                        content = finalContent,
+                        reasoning = reasoning,
                     )
-                    parsed.content.isNullOrBlank() -> HandledResult.Error("模型没有给出有效回复")
+                    finalContent.isNullOrBlank() -> HandledResult.Error("模型没有给出有效回复")
                     else -> HandledResult.Assistant(
-                        content = parsed.content,
-                        reasoning = if (verdict.hasReasoning || verdict.declaredButAbsent) parsed.reasoning else null,
-                        promptTokens = parsed.promptTokens,
+                        content = finalContent,
+                        reasoning = if (verdict.hasReasoning || verdict.declaredButAbsent) reasoning else null,
+                        promptTokens = promptTokens,
                     )
                 }
             }

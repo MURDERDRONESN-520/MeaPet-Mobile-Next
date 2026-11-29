@@ -82,6 +82,40 @@ data class ChatUiState(
     val contextUsage: ContextUsage? = null,
 )
 
+/**
+ * 瞬时 UI 状态（DSH durable vs live 分层的 live 侧）。
+ *
+ * [ChatUiState] 仍是唯一的 StateFlow 出口（60+ 处 update 不动），但这些字段属于
+ * live：不进 durable log、进程重启即丢。`live()` / `withLive()` 是 ResultProjector
+ * 与 ViewModel 之间的边界映射，模块侧只认本结构，不碰持久化字段。
+ */
+data class LiveUiState(
+    val isLoading: Boolean = false,
+    val error: String? = null,
+    val notice: String? = null,
+    val isCompacting: Boolean = false,
+    val contextUsage: ContextUsage? = null,
+    val updateNotice: UpdateNoticeUi? = null,
+)
+
+fun ChatUiState.live(): LiveUiState = LiveUiState(
+    isLoading = isLoading,
+    error = error,
+    notice = notice,
+    isCompacting = isCompacting,
+    contextUsage = contextUsage,
+    updateNotice = updateNotice,
+)
+
+fun ChatUiState.withLive(live: LiveUiState): ChatUiState = copy(
+    isLoading = live.isLoading,
+    error = live.error,
+    notice = live.notice,
+    isCompacting = live.isCompacting,
+    contextUsage = live.contextUsage,
+    updateNotice = live.updateNotice,
+)
+
 /** UI 层展示的更新提示。 */
 data class UpdateNoticeUi(
     val message: String,

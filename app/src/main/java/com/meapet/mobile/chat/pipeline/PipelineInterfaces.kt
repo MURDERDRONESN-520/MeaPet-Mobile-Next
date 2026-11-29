@@ -24,12 +24,27 @@ interface RequestAssembler {
         tools: JsonArray?,
         effort: String,
         compat: com.meapet.mobile.settings.ProviderCompat?,
+        stream: Boolean = false,
     ): FrozenRequest
 }
 
 /** HTTP 传输：FrozenRequest → HttpResponse（超时/取消由实现处理）。 */
 interface RequestTransport {
     suspend fun send(request: FrozenRequest): com.meapet.mobile.client.HttpResponse
+
+    /**
+     * 流式发送：每个 delta 一帧；默认回退为非流式单帧（Fake 引擎/旧实现零改动）。
+     * 底层产出多帧即对齐 DSH；表层是否逐字上屏是另一回事。
+     */
+    suspend fun stream(
+        request: FrozenRequest,
+        onFrame: (ResponseFrame) -> Unit,
+    ): com.meapet.mobile.client.HttpResponse {
+        val response = send(request)
+        onFrame(ResponseFrame(text = null, isFinal = true, rawBody = response.bodyAsText()))
+        return response
+    }
+
     fun close()
 }
 
@@ -61,6 +76,10 @@ interface RequestExecutor {
         effort: String,
         compat: com.meapet.mobile.settings.ProviderCompat?,
         turnId: String,
+        /** 重试复用上次冻结证据：非 null 时跳过 assemble，直接执行该 FrozenRequest。 */
+        reuse: FrozenRequest? = null,
+        /** 流式请求：底层产多帧 Flow（表层是否逐字上屏另议）。 */
+        stream: Boolean = false,
     ): RequestOutcome
 }
 
@@ -92,7 +111,8 @@ data class ReasonVerdict(
 
 /** 结果投影：HandledResult → durable log + live UI（分层）。 */
 interface ResultProjector {
-    fun project(result: HandledResult, turnId: String)
+    /** durable 先落库（Room 为 suspend），成功后才向 live 侧投影（DSH settle-then-commit）。 */
+    suspend fun project(result: HandledResult, turnId: String)
 }
 
 /** 错误文案：失败分类 → 用户可见文案。 */

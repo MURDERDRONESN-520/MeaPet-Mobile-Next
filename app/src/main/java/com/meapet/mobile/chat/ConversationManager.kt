@@ -107,6 +107,15 @@ class ConversationManager(
         store?.recordRequestSnapshot(snapshot)
     }
 
+    /** 记一条请求尝试（对齐 DSH assistant/attempt，不进模型历史）。 */
+    suspend fun recordRequestAttempt(
+        turnId: String, outcome: String, statusCode: Int?, message: String?, elapsedMs: Long,
+    ) {
+        (store as? com.meapet.mobile.db.RoomConversationStore)?.recordRequestAttempt(
+            turnId, outcome, statusCode, message, elapsedMs,
+        )
+    }
+
     /** 批量添加。 */
     fun addMessages(newMessages: List<ChatMessage>) {
         synchronized(lock) {

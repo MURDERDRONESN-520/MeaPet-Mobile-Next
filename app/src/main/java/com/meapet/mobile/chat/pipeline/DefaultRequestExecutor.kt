@@ -1,6 +1,8 @@
 package com.meapet.mobile.chat.pipeline
 
 import com.meapet.mobile.client.model.ProtocolKind
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -10,13 +12,24 @@ import kotlinx.serialization.json.JsonObject
  * 组合四个小模块：Assembler → Transport → Classifier → Observer。
  * 对外只暴露 execute → RequestOutcome（错误一等公民，不抛异常）。
  * 取消：transport 的挂起被取消时，返回 Cancelled（不污染已冻结请求）。
+ *
+ * 对齐 DSH 的两处扩展：
+ * - interceptor waterfall：pre-request / post-classify / request-error 三类 hook 默认直通。
+ * - step 内重试：失败走 retryPolicy + ErrorInterceptor，复用同一 FrozenRequest，
+ *   不重跑 assemble（等价于 DSH `agent.ts:439-464` 的 step while(true)）。
  */
 class DefaultRequestExecutor(
     private val assembler: RequestAssembler,
     private val transport: RequestTransport,
     private val classifier: DefaultResponseClassifier,
     private val observer: RequestObserver,
+    private val interceptorChain: DefaultInterceptorChain = DefaultInterceptorChain(),
+    private val retryPolicy: RetryPolicy = DefaultRetryPolicy(maxRetries = 0),
 ) : RequestExecutor {
+    /** 最近冻结证据（按 turnId），供重试复用——重试不重新装配（对齐 DSH 冻结证据复用）。 */
+    private val lastFrozen = mutableMapOf<String, FrozenRequest>()
+
+    fun lastFrozenFor(turnId: String): FrozenRequest? = lastFrozen[turnId]
 
     override suspend fun execute(
         protocol: ProtocolKind,
@@ -31,21 +44,51 @@ class DefaultRequestExecutor(
         effort: String,
         compat: com.meapet.mobile.settings.ProviderCompat?,
         turnId: String,
+        reuse: FrozenRequest?,
+        stream: Boolean,
     ): RequestOutcome {
-        val frozen = assembler.assemble(protocol, model, provider, apiKey, baseUrl, messages,
-            temperature, maxTokens, tools, effort, compat)
+        val frozen = reuse ?: assembler.assemble(protocol, model, provider, apiKey, baseUrl, messages,
+            temperature, maxTokens, tools, effort, compat, stream).also { lastFrozen[turnId] = it }
         observer.onFrozen(frozen)
-        val start = System.currentTimeMillis()
-        val outcome = try {
-            val response = transport.send(frozen)
-            classifier.classify(response.statusCode, response.bodyAsText())
-                ?: classifier.success(response.bodyAsText())
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            RequestOutcome.Cancelled(e.message)
-        } catch (e: Exception) {
-            classifier.classifyNetwork(e)
+
+        var attempt = 0
+        while (true) {
+            val start = System.currentTimeMillis()
+            var outcome = try {
+                if (stream && frozen.adapter.newStreamDecoder() != null) {
+                    val frames = mutableListOf<ResponseFrame>()
+                    val response = interceptorChain.interceptRequest(frozen) { req ->
+                        transport.stream(req) { frames.add(it) }
+                    }
+                    val body = response.bodyAsText()
+                    classifier.classify(response.statusCode, body)
+                        ?: RequestOutcome.Success(frames.asFlow())
+                } else {
+                    val response = interceptorChain.interceptRequest(frozen) { req -> transport.send(req) }
+                    val body = response.bodyAsText()
+                    classifier.classify(response.statusCode, body) ?: classifier.success(body)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                RequestOutcome.Cancelled(e.message)
+            } catch (e: Exception) {
+                // 错误一等公民：分类为 Failure 落 attempt 表，异常栈留日志供排错（不进 UI）
+                android.util.Log.w("RequestExecutor", "execute failed (stream=$stream)", e)
+                classifier.classifyNetwork(e)
+            }
+
+            // post-classify waterfall：interceptor 可改写 outcome
+            outcome = interceptorChain.interceptResponse(outcome)
+
+            val elapsed = System.currentTimeMillis() - start
+            observer.onAttempt(turnId, outcome, elapsed)
+
+            val failure = outcome as? RequestOutcome.Failure ?: return outcome
+            val byPolicy = retryPolicy.shouldRetry(failure, attempt)
+            val byInterceptor = interceptorChain.errorAction(failure, turnId) == ErrorAction.Retry
+            if (!byPolicy && !byInterceptor) return outcome
+
+            attempt++
+            delay(retryPolicy.backoffMs(attempt))
         }
-        observer.onAttempt(turnId, outcome, System.currentTimeMillis() - start)
-        return outcome
     }
 }

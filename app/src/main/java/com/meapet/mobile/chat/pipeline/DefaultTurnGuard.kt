@@ -1,20 +1,23 @@
 package com.meapet.mobile.chat.pipeline
 
 /**
- * TurnGuard 默认实现：把现有 turn 槽位包装为以 TurnInput 为唯一输入的守卫。
+ * TurnGuard 默认实现（DSH `turnBoundaryOf(session)` / `agent.ts:332 turn/start` 的边界守卫）。
  *
- * 行为口径保持我方现状：新消息取消在途（不排队）——排队实现另案，但输入类型已是 TurnInput。
- * 通过回调注入实际 claim/release/cancel（由 ChatService 提供），便于独立验收。
+ * 职责：把"认领一个输入 → 占用 turn 槽位 → 释放/取消"三段语义收在一处，
+ * 由 ChatService 的 inbox dispatcher 驱动。排队本身在 TurnInbox；本守卫只管
+ * **当前 turn 边界**，故 dispatcher 串行认领时 active 恒为单实例。
+ *
+ * 通过回调注入实际动作（ChatService 提供），便于 Fake 独立验收。
  */
 class DefaultTurnGuard(
-    private val onClaim: (TurnInput) -> Boolean,
-    private val onRelease: () -> Unit,
-    private val onCancel: (String?) -> Unit,
+    private val onClaim: (TurnInput) -> Boolean = { true },
+    private val onRelease: () -> Unit = {},
+    private val onCancel: (String?) -> Unit = {},
 ) : TurnGuard {
     private var active = false
 
     override fun claim(input: TurnInput): Boolean {
-        if (active) onCancel("new input preempts active turn")
+        if (active) return false // 同一时刻只一个 turn（dispatcher 串行，正常不发生）
         active = onClaim(input)
         return active
     }
@@ -24,7 +27,11 @@ class DefaultTurnGuard(
         onRelease()
     }
 
-    override fun cancel(reason: String?) = onCancel(reason)
+    override fun cancel(reason: String?) {
+        onCancel(reason)
+        // 取消只结束当前 turn；队列保留（DSH keepInbox 语义）。
+        active = false
+    }
 
     override val isActive: Boolean get() = active
 }

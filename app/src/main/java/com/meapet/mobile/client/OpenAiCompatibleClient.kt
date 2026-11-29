@@ -83,6 +83,27 @@ class OpenAiCompatibleClient(
         return executeExpectText(request)
     }
 
+    /**
+     * 流式聊天补全：按协议选 streamPath（Google 用 streamGenerateContent），逐 SSE 事件回调。
+     * 非 2xx 不抛 ApiException，直接返回 HttpResponse——由 RequestClassifier 统一分类（错误一等公民）。
+     */
+    suspend fun chatCompletionStream(
+        requestBody: String,
+        model: String,
+        onChunk: (String) -> Unit,
+    ): HttpResponse {
+        val adapter = ProtocolAdapters.forKind(
+            if (model.isBlank()) ProtocolKind.OPENAI_COMPLETIONS else protocol
+        )
+        val request = HttpRequest(
+            method = HttpMethod.POST,
+            url = apiUrl(adapter.streamPath(model)),
+            headers = adapter.authHeaders(apiKey),
+            body = RequestBody.Json(requestBody),
+        )
+        return engine.stream(request, onChunk)
+    }
+
     /** `POST .../audio/transcriptions` */
     suspend fun createTranscription(parts: List<MultipartPart>): String {
         val request = HttpRequest(

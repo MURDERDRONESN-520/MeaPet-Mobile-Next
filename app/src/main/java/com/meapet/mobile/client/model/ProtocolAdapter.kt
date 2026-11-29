@@ -47,7 +47,14 @@ interface ProtocolAdapter {
         toolChoice: String?,
         effort: String = "",
         compat: com.meapet.mobile.settings.ProviderCompat? = null,
+        stream: Boolean = false,
     ): String
+
+    /** 流式请求路径；默认与非流式相同，Google 用 streamGenerateContent。 */
+    fun streamPath(model: String): String = chatPath(model)
+
+    /** 该协议的 SSE delta 解码器；null = 不支持流式（transport 回退非流式）。 */
+    fun newStreamDecoder(): StreamDecoder? = StreamDecoders.forKind(kind)
 
     fun parseContent(body: String): String?
     /** 响应里的思考内容（折叠展示用）；无思考返回 null。 */
@@ -110,6 +117,7 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
     override fun buildBody(model: String, messages: List<JsonObject>, temperature: Double?, maxTokens: Int?,
                            tools: JsonArray?, toolChoice: String?, effort: String,
                            compat: com.meapet.mobile.settings.ProviderCompat?,
+                           stream: Boolean,
                            ): String = buildJsonObject {
         put("model", model)
         put("messages", buildJsonArray { messages.forEach { add(it) } })
@@ -119,7 +127,7 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
             if (compat?.maxTokensField == "max_completion_tokens") put("max_completion_tokens", mt)
             else put("max_tokens", mt)
         }
-        put("stream", false)
+        put("stream", stream)
         tools?.let { put("tools", it) }
         toolChoice?.let { put("tool_choice", it) }
         // compat.thinkingFormat：全量对齐 pi-ai 的各家"思考开关/强度"字段形状
@@ -197,6 +205,7 @@ object AnthropicMessagesAdapter : ProtocolAdapter {
     override fun buildBody(model: String, messages: List<JsonObject>, temperature: Double?, maxTokens: Int?,
                            tools: JsonArray?, toolChoice: String?, effort: String,
                            compat: com.meapet.mobile.settings.ProviderCompat?,
+                           stream: Boolean,
                            ): String {
         // system 消息抽到顶层 system；其余转成 Anthropic content blocks
         val systemText = messages.filter { it.str("role") == "system" }.joinToString("\n") { it.str("content") ?: "" }
@@ -260,6 +269,7 @@ object AnthropicMessagesAdapter : ProtocolAdapter {
         }
         return buildJsonObject {
             put("model", model)
+            if (stream) put("stream", true) // SSE 增量帧
             put("max_tokens", maxTokens ?: 4096) // Anthropic 必填
             if (systemText.isNotBlank()) put("system", systemText)
             put("messages", converted)
@@ -310,11 +320,15 @@ object GoogleGenerativeAiAdapter : ProtocolAdapter {
     /** model 含斜杠（如 google/gemma）时保留原样；Google 要求 models/{model}:generateContent。 */
     override fun chatPath(model: String) = "models/$model:generateContent"
 
+    /** Google 流式走 streamGenerateContent + alt=sse（非 body 字段）。 */
+    override fun streamPath(model: String) = "models/$model:streamGenerateContent?alt=sse"
+
     override fun authHeaders(apiKey: String) = if (apiKey.isBlank()) emptyMap() else mapOf("x-goog-api-key" to apiKey)
 
     override fun buildBody(model: String, messages: List<JsonObject>, temperature: Double?, maxTokens: Int?,
                            tools: JsonArray?, toolChoice: String?, effort: String,
                            compat: com.meapet.mobile.settings.ProviderCompat?,
+                           stream: Boolean,
                            ): String {
         val systemText = messages.filter { it.str("role") == "system" }.joinToString("\n") { it.str("content") ?: "" }
         val contents = buildJsonArray {
@@ -420,8 +434,10 @@ object OpenAiResponsesAdapter : ProtocolAdapter {
     override fun buildBody(model: String, messages: List<JsonObject>, temperature: Double?, maxTokens: Int?,
                            tools: JsonArray?, toolChoice: String?, effort: String,
                            compat: com.meapet.mobile.settings.ProviderCompat?,
+                           stream: Boolean,
                            ): String = buildJsonObject {
         put("model", model)
+        if (stream) put("stream", true) // SSE 增量帧
         put("input", buildJsonArray {
             messages.forEach { m ->
                 when (m.str("role")) {

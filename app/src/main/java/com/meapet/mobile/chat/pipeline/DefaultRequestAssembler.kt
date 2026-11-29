@@ -25,6 +25,7 @@ class DefaultRequestAssembler : RequestAssembler {
         tools: JsonArray?,
         effort: String,
         compat: com.meapet.mobile.settings.ProviderCompat?,
+        stream: Boolean,
     ): FrozenRequest {
         val adapter = ProtocolAdapters.forKind(protocol)
         val body = ApiRequest.chatCompletionFor(
@@ -36,12 +37,14 @@ class DefaultRequestAssembler : RequestAssembler {
             tools = tools,
             effort = effort,
             compat = compat,
+            stream = stream,
         )
         return FrozenRequest(
             adapter = adapter,
             // 冻结完整 URL（assembler 拼 base + path）。
             // mock 可能破坏 Kotlin 非空契约返回 null，容错为空串（ClientBackedTransport 不用 path）。
-            path = (baseUrl ?: "").trim().trimEnd('/') + "/" + adapter.chatPath(model).trimStart('/'),
+            path = (baseUrl ?: "").trim().trimEnd('/') + "/" +
+                (if (stream) adapter.streamPath(model) else adapter.chatPath(model)).trimStart('/'),
             // mock 可能返回 null，容错为空串（空 key 不发 Authorization 头，由 client 侧处理）
             headers = adapter.authHeaders(apiKey ?: ""),
             body = body,
