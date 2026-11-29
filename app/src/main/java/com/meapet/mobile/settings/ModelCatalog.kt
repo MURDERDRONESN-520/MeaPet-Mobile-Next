@@ -25,6 +25,8 @@ class ModelCatalog(context: Context) {
         val reasoning: Boolean = false,
         /** 档位名→发送值；null=未声明（继承/不思考），空串值=发送时等于档位名。 */
         val efforts: Map<String, String>? = null,
+        /** model 级 compat（pi-ai/DSH 语义：思考格式是模型能力，同 provider 下可不同）。 */
+        val compat: ProviderCompat? = null,
     )
 
     @Serializable

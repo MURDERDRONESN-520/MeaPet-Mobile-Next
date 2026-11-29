@@ -244,6 +244,8 @@ dependencies {
     // Ktor Client (for OpenAI client)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
+    // OkHttp 引擎：内置 Happy Eyeballs，IPv6 不通时快速回退 IPv4（CIO 会卡在 IPv6 超时）
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.client.logging)

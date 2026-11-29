@@ -1,0 +1,65 @@
+package com.meapet.mobile.chat.pipeline
+
+import com.meapet.mobile.client.HttpResponse
+import com.meapet.mobile.client.model.ProtocolKind
+import com.meapet.mobile.client.test.FakeHttpClientEngine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 大模块独立验收：RequestExecutor / ResultHandler 组装后行为。 */
+class BigModulesTest {
+
+    private fun text(res: Int, args: Array<out Any?>) = when (res) {
+        com.meapet.mobile.R.string.api_error_detail_fmt -> "${args.getOrNull(0)}（${args.getOrNull(1)}）"
+        else -> "错误$res"
+    }
+
+    private fun makeExecutor(engine: FakeHttpClientEngine) = DefaultRequestExecutor(
+        DefaultRequestAssembler(),
+        DefaultRequestTransport(engine),
+        DefaultResponseClassifier(::text),
+        DefaultRequestObserver(),
+    )
+
+    private suspend fun exec(ex: RequestExecutor) = ex.execute(
+        protocol = ProtocolKind.OPENAI_COMPLETIONS,
+        model = "m", provider = "p", apiKey = "k", baseUrl = "https://api.example.com/v1",
+        messages = emptyList(), temperature = null, maxTokens = null, tools = JsonArray(emptyList()),
+        effort = "", compat = null, turnId = "t1",
+    )
+
+    @Test
+    fun `大模块端到端-正常请求到HandledResult`() = runTest {
+        val engine = FakeHttpClientEngine {
+            HttpResponse(200, """{"choices":[{"message":{"content":"你好"}}]}""".encodeToByteArray(), null)
+        }
+        val executor = makeExecutor(engine)
+        val outcome = exec(executor)
+        assertTrue(outcome is RequestOutcome.Success)
+        val handler = DefaultResultHandler(
+            DefaultResponseParser(), DefaultReasoningValidator(),
+            DefaultResultProjector({ _, _ -> }, { _, _ -> }), DefaultErrorPresenter(),
+        )
+        val result = handler.handle(outcome, ProtocolKind.OPENAI_COMPLETIONS, "", "t1")
+        assertTrue(result is HandledResult.Assistant)
+        assertEquals("你好", (result as HandledResult.Assistant).content)
+    }
+
+    @Test
+    fun `大模块端到端-401到Error`() = runTest {
+        val engine = FakeHttpClientEngine {
+            HttpResponse(401, """{"error":{"message":"bad"}}""".encodeToByteArray(), null)
+        }
+        val outcome = exec(makeExecutor(engine)) as RequestOutcome.Failure
+        val result = DefaultResultHandler(
+            DefaultResponseParser(), DefaultReasoningValidator(),
+            DefaultResultProjector({ _, _ -> }, { _, _ -> }), DefaultErrorPresenter(),
+        ).handle(outcome, ProtocolKind.OPENAI_COMPLETIONS, "", "t1")
+        assertTrue(result is HandledResult.Error)
+        assertTrue((result as HandledResult.Error).message.contains("bad"))
+    }
+}

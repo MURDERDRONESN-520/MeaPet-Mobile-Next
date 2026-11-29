@@ -35,6 +35,13 @@ def model_entry(m):
     # thinkingLevelMap 值 None 表示"发送时等于档位名"→ 空串；字符串是自定义写法
     efforts = {k: (v if isinstance(v, str) else "") for k, v in tlm.items()} \
         if isinstance(tlm, dict) else None
+    # compat 是 model 级字段（pi-ai/DSH 语义）：同 provider 下不同模型思考格式可能不同
+    c = m.get("compat") or {}
+    compat = {k: c[k] for k in (
+        "supportsDeveloperRole", "supportsReasoningEffort", "maxTokensField", "thinkingFormat",
+        "chatTemplateArgs", "chatTemplateKwargs", "thinkingTokenBudgetField",
+        "supportsThinkingTokenBudget", "openRouterRouting",
+    ) if k in c}
     return {
         "id": mid,
         "name": m.get("name", mid),
@@ -43,6 +50,7 @@ def model_entry(m):
         "input": inputs,
         "reasoning": bool(m.get("reasoning")),
         "efforts": efforts,
+        "compat": compat,
     }
 
 
@@ -74,6 +82,9 @@ def main():
                     compat = {k: c[k] for k in (
                         "supportsDeveloperRole", "supportsReasoningEffort",
                         "maxTokensField", "thinkingFormat",
+                        "chatTemplateArgs", "chatTemplateKwargs",
+                        "thinkingTokenBudgetField", "supportsThinkingTokenBudget",
+                        "openRouterRouting",
                     ) if k in c}
                 if mid not in models:
                     models[mid] = model_entry({**m, "id": mid})

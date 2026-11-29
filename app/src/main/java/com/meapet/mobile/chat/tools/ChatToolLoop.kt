@@ -1,9 +1,9 @@
 package com.meapet.mobile.chat.tools
 
 import android.util.Log
-import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -22,6 +22,10 @@ data class ToolLoopResult(
     val promptTokens: Int? = null,
     /** 最后一轮的思考内容（折叠展示用）；无思考为 null。 */
     val reasoning: String? = null,
+    /** 请求失败（错误一等公民，不靠异常透传）；成功为 null。 */
+    val failure: com.meapet.mobile.chat.pipeline.RequestOutcome.Failure? = null,
+    /** 该轮下发的 tools（供 ChatService 判断 tools 拒绝后 fallback）。 */
+    val toolsUsed: Boolean = true,
 )
 
 /** 工具调用轮次上限（与拦截提示共用同一常量，避免两处漂移）。 */
@@ -43,7 +47,8 @@ private const val TAG = "ChatToolLoop"
  * @param onTranscript 工具的每次调用与结果（供上层写历史/展示）
  */
 class ChatToolLoop(
-    private val clientProvider: () -> OpenAiCompatibleClient,
+    /** 请求管道（step 驱动每轮请求走它，错误一等公民）。 */
+    private val executor: com.meapet.mobile.chat.pipeline.RequestExecutor,
     private val registry: ToolRegistry,
     private val maxRounds: Int = MAX_TOOL_ROUNDS,
     private val maxCallsPerRound: Int = MAX_TOOL_CALLS_PER_ROUND
@@ -53,6 +58,12 @@ class ChatToolLoop(
     suspend fun run(
         protocol: com.meapet.mobile.client.model.ProtocolKind = com.meapet.mobile.client.model.ProtocolKind.OPENAI_COMPLETIONS,
         effort: String = "",
+        /** 快照用：当前 provider 与系统提示词（ChatService 传入）。 */
+        provider: String = "",
+        apiKey: String = "",
+        baseUrl: String = "",
+        systemPrompt: String = "",
+        compat: com.meapet.mobile.settings.ProviderCompat? = null,
         model: String,
         messages: List<JsonObject>,
         temperature: Double?,
@@ -62,7 +73,9 @@ class ChatToolLoop(
         onTranscript: (com.meapet.mobile.chat.ChatMessage) -> Unit = {},
         /** 工具轮附带正文时即时上抛给 UI（连发气泡）；与 onTranscript 是同一条记录。 */
         onVisibleFragment: (com.meapet.mobile.chat.ChatMessage) -> Unit = {},
-        onToolCall: (name: String, result: String) -> Unit = { _, _ -> }
+        onToolCall: (name: String, result: String) -> Unit = { _, _ -> },
+        /** 每轮请求记一条快照（与主路径同口径）；tools 是该轮实际下发的 schema。 */
+        onSnapshot: suspend (com.meapet.mobile.chat.RequestSnapshot) -> Unit = {},
     ): ToolLoopResult {
         val conversation = messages.toMutableList()
         var totalCalls = 0
@@ -77,17 +90,43 @@ class ChatToolLoop(
             }
             round++
 
-            val requestBody = ApiRequest.chatCompletionFor(
+            // 每轮请求记一条快照（工具循环多轮，与主路径同口径）
+            runCatching {
+                onSnapshot(com.meapet.mobile.chat.RequestSnapshot(
+                    turnId = turnId,
+                    provider = provider,
+                    model = model,
+                    effort = effort,
+                    maxTokens = maxTokens,
+                    systemPrompt = systemPrompt,
+                    tools = kotlinx.serialization.json.Json.encodeToString(
+                        kotlinx.serialization.json.JsonArray.serializer(), registry.schemas,
+                    ),
+                ))
+            }
+            // step 驱动：每轮请求走请求管道（错误一等公民，不靠异常透传）
+            val outcome = executor.execute(
                 protocol = protocol,
                 model = model,
+                provider = provider,
+                apiKey = apiKey,
+                baseUrl = baseUrl,
                 messages = conversation,
                 temperature = temperature,
                 maxTokens = maxTokens,
                 tools = registry.schemas,
-                toolChoice = "auto",
                 effort = effort,
+                compat = compat,
+                turnId = turnId,
             )
-            val rawResponse = clientProvider().chatCompletion(requestBody, model)
+            if (outcome is com.meapet.mobile.chat.pipeline.RequestOutcome.Failure) {
+                return ToolLoopResult("", round, totalCalls, lastPromptTokens, lastReasoning, outcome, toolsUsed = true)
+            }
+            if (outcome is com.meapet.mobile.chat.pipeline.RequestOutcome.Cancelled) {
+                throw kotlinx.coroutines.CancellationException(outcome.reason)
+            }
+            val rawResponse = (outcome as com.meapet.mobile.chat.pipeline.RequestOutcome.Success)
+                .frames.first().rawBody.orEmpty()
             // 每轮覆盖：返回时只带最后一轮（最近一次请求）的真实 usage。
             ApiResponse.promptTokensFor(protocol, rawResponse)?.let { lastPromptTokens = it }
             lastReasoning = ApiResponse.chatReasoningFor(protocol, rawResponse)

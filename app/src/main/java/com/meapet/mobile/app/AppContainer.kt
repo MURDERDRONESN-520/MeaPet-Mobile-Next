@@ -510,7 +510,7 @@ class AppContainer(
             // 统一工具注册表（llz tool-mode）：web 工具（独立开关）+ 记忆工具（记忆开启时）。
             // 关闭全部工具时传 null，不传 tools，行为与工具模式引进前逐字节一致。
             toolRegistry = buildToolRegistry(),
-            providerStore = providerStore
+            providerStore = providerStore,
         )
     }
 

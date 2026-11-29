@@ -66,7 +66,7 @@ class ChatService(
     /** 统一工具注册表（web + 记忆工具）；null = 不启用工具面，行为与引进前逐字节一致。 */
     private val toolRegistry: com.meapet.mobile.chat.tools.ToolRegistry? = null,
     /** 多 provider 存储：模型卡声明的 contextWindow/maxOutput 用于预算（dsh catalog 语义）；null = 回落全局。 */
-    private val providerStore: com.meapet.mobile.settings.ProviderStore? = null
+    private val providerStore: com.meapet.mobile.settings.ProviderStore? = null,
 ) {
     /**
      * 在途 turn 的唯一句柄（主界面/悬浮窗/识屏共享本实例，进程级可见）。
@@ -84,6 +84,41 @@ class ChatService(
     }
 
     private val inFlightTurn = AtomicReference<InFlightTurn?>(null)
+
+    // mock 可能破坏 Kotlin 非空契约返回 null，管道入口容错为空串（生产恒非 null）
+    @Suppress("USELESS_ELVIS")
+    private fun safeApiKey(): String = settingsManager.getApiKey() ?: ""
+    @Suppress("USELESS_ELVIS")
+    private fun safeApiUrl(): String = settingsManager.getApiUrl() ?: ""
+
+    /**
+     * 请求管道（request-pipeline-modular）：normal 路径走 RequestExecutor + ResultHandler。
+     * 错误一等公民（RequestOutcome），tool loop/fallback 仍用直接 client（保留现状）。
+     */
+    private val requestExecutor: com.meapet.mobile.chat.pipeline.RequestExecutor by lazy {
+        com.meapet.mobile.chat.pipeline.DefaultRequestExecutor(
+            assembler = com.meapet.mobile.chat.pipeline.DefaultRequestAssembler(),
+            transport = com.meapet.mobile.chat.pipeline.ClientBackedRequestTransport(clientProvider),
+            classifier = com.meapet.mobile.chat.pipeline.DefaultResponseClassifier { res, args -> errorText(res, args?.getOrNull(0)) },
+            observer = com.meapet.mobile.chat.pipeline.DefaultRequestObserver(),
+        )
+    }
+    private val resultHandler: com.meapet.mobile.chat.pipeline.ResultHandler by lazy {
+        com.meapet.mobile.chat.pipeline.DefaultResultHandler(
+            parser = com.meapet.mobile.chat.pipeline.DefaultResponseParser(),
+            validator = com.meapet.mobile.chat.pipeline.DefaultReasoningValidator(),
+            projector = com.meapet.mobile.chat.pipeline.DefaultResultProjector(
+                persist = { result, _ ->
+                    // durable log：成功结果落库（assistant 消息）；错误/取消由外层 markFailed
+                    if (result is com.meapet.mobile.chat.pipeline.HandledResult.Assistant) {
+                        // 实际落库由外层 sendMessage 统一做（此处仅占位，避免双重落库）
+                    }
+                },
+                live = { _, _ -> }, // UI 状态由外层 Result.fold 处理
+            ),
+            presenter = com.meapet.mobile.chat.pipeline.DefaultErrorPresenter(),
+        )
+    }
 
     /**
      * 当前端点是否已被判定不支持 tools（会话内缓存，避免每轮都先失败一次）。
@@ -352,17 +387,26 @@ class ChatService(
                 //    ChatToolLoop 统一处理 web + 记忆工具，含轮次上限/拦截/turn 生命周期。
                 var assistantContent: String? = null
                 if (registry != null && !toolsUnsupported) {
+                    Log.d(TAG, "pipeline path=tool-loop turn=$userMessage.id")
                     registry.turnStart()
                     var needFallback = false
                     // 整轮事务记录（assistant 片段 + tool 结果）：只在整轮成功后落库，
                     // 取消/失败丢弃，避免留下「有 tool_calls 没结果」的半轮（llz ec61c8b）。
                     val transcript = mutableListOf<ChatMessage>()
                     val turnId = userMessage.id
-                    try {
-                        val loop = com.meapet.mobile.chat.tools.ChatToolLoop(clientProvider, registry)
-                        val result = loop.run(
+                    val loopResult = try {
+                        val loop = com.meapet.mobile.chat.tools.ChatToolLoop(
+                            executor = requestExecutor,
+                            registry = registry,
+                        )
+                        loop.run(
                             protocol = settingsManager.getProtocol(),
                             effort = settingsManager.getReasoningEffort(),
+                            provider = providerStore?.providerForModel(model)?.id.orEmpty(),
+                            apiKey = safeApiKey(),
+                            baseUrl = safeApiUrl(),
+                            systemPrompt = systemPrompt,
+                            compat = providerStore?.compatFor(model),
                             model = model,
                             messages = jsonMessages,
                             temperature = temperature,
@@ -370,45 +414,69 @@ class ChatService(
                             turnId = turnId,
                             onTranscript = { transcript += it },
                             onVisibleFragment = { fragment -> onVisibleFragment?.invoke(fragment) },
-                            onToolCall = { name, _ -> Log.d(TAG, "Tool executed: $name") }
+                            onToolCall = { name, _ -> Log.d(TAG, "Tool executed: $name") },
+                            onSnapshot = { snap -> conversationManager.recordRequestSnapshot(snap) },
                         )
-                        assistantContent = result.finalContent.takeIf { it.isNotBlank() }
-                        promptTokensActual = result.promptTokens
-                        assistantReasoning = result.reasoning
+                    } catch (e: CancellationException) {
+                        registry.turnAbort()
+                        throw e // 协程取消是控制流，不是业务错误
+                    }
+                    val failure = loopResult.failure
+                    if (failure != null) {
+                        registry.turnAbort()
+                        // 错误一等公民：从 RequestOutcome.Failure 判断 tools 拒绝 vs 业务错误
+                        // GLM 余额不足/无效 key 也返回 400（code 1113），必须点名 tool 才 fallback
+                        val toolsRejected = failure.statusCode in toolsUnsupportedStatus &&
+                            failure.detail?.contains("tool", ignoreCase = true) == true
+                        if (toolsRejected && loopResult.toolsUsed) {
+                            toolsUnsupported = true
+                            needFallback = true
+                            Log.w(TAG, "Endpoint rejected tools (HTTP ${failure.statusCode}), falling back to single request")
+                        } else {
+                            conversationManager.markFailed(userMessage.id)
+                            return@withContext Result.failure(IllegalStateException(failure.message))
+                        }
+                    } else {
+                        assistantContent = loopResult.finalContent.takeIf { it.isNotBlank() }
+                        promptTokensActual = loopResult.promptTokens
+                        assistantReasoning = loopResult.reasoning
                         // 整轮成功：一次性落库工具记录（user 已在开头入史，最终回复在 6b 后入史）
                         conversationManager.addMessages(transcript)
                         registry.turnSuccess()
-                    } catch (e: CancellationException) {
-                        registry.turnAbort()
-                        throw e
-                    } catch (e: Exception) {
-                        registry.turnAbort()
-                        // 端点拒绝 tools（HTTP 4xx）：本进程内标记不支持，退回单次请求重发。
-                        // 会话内缓存避免每轮都先失败一次（llz 44136d1）。
-                        if (e is com.meapet.mobile.client.exception.ApiException &&
-                            e.statusCode in toolsUnsupportedStatus
-                        ) {
-                            toolsUnsupported = true
-                            needFallback = true
-                            Log.w(TAG, "Endpoint rejected tools (HTTP ${e.statusCode}), falling back to single request")
-                        } else {
-                            Log.w(TAG, "Tool loop failed: ${e.message}")
-                            conversationManager.markFailed(userMessage.id)
-                            return@withContext Result.failure(e)
-                        }
                     }
                     // 上面的分支置了 needFallback：用不带 tools 的单次请求重发
                     if (needFallback) {
+                        Log.d(TAG, "pipeline path=fallback turn=$userMessage.id")
+                        // fallback 走请求管道（错误一等公民，统一处理）
                         val fallbackProtocol = settingsManager.getProtocol()
-                        val fallback = clientProvider().chatCompletion(
-                            ApiRequest.chatCompletionFor(fallbackProtocol, model, jsonMessages, temperature, maxTokens,
-                                effort = settingsManager.getReasoningEffort()),
-                            model,
+                        val fallbackEffort = settingsManager.getReasoningEffort()
+                        val outcome = requestExecutor.execute(
+                            protocol = fallbackProtocol, model = model,
+                            provider = providerStore?.providerForModel(model)?.id.orEmpty(),
+                            apiKey = safeApiKey(), baseUrl = safeApiUrl(),
+                            messages = jsonMessages, temperature = temperature, maxTokens = maxTokens,
+                            tools = null, effort = fallbackEffort,
+                            compat = providerStore?.compatFor(model), turnId = userMessage.id,
                         )
-                        assistantContent = ApiResponse.chatContentFor(fallbackProtocol, fallback)
-                            ?.takeIf { it.isNotBlank() }
-                        promptTokensActual = ApiResponse.promptTokensFor(fallbackProtocol, fallback)
-                        assistantReasoning = ApiResponse.chatReasoningFor(fallbackProtocol, fallback)
+                        val handled = resultHandler.handle(outcome, fallbackProtocol, fallbackEffort, userMessage.id)
+                        when (handled) {
+                            is com.meapet.mobile.chat.pipeline.HandledResult.Assistant -> {
+                                assistantContent = handled.content.takeIf { it.isNotBlank() }
+                                promptTokensActual = handled.promptTokens
+                                assistantReasoning = handled.reasoning
+                            }
+                            is com.meapet.mobile.chat.pipeline.HandledResult.ToolCalls -> {
+                                assistantContent = handled.content?.takeIf { it.isNotBlank() }
+                                assistantReasoning = handled.reasoning
+                            }
+                            is com.meapet.mobile.chat.pipeline.HandledResult.Error,
+                            is com.meapet.mobile.chat.pipeline.HandledResult.Cancelled -> {
+                                conversationManager.markFailed(userMessage.id)
+                                val msg = (handled as? com.meapet.mobile.chat.pipeline.HandledResult.Error)?.message
+                                    ?: errorText(R.string.chat_send_failed_hint, null)
+                                return@withContext Result.failure(IllegalStateException(msg))
+                            }
+                        }
                         if (assistantContent == null) {
                             conversationManager.markFailed(userMessage.id)
                             return@withContext Result.failure(
@@ -417,9 +485,10 @@ class ChatService(
                         }
                     }
                 } else {
+                    Log.d(TAG, "pipeline path=normal turn=$userMessage.id")
+                    val currentProvider = providerStore?.providerForModel(model)
                     // 请求快照最小集（每次请求一条，使 Provider ID 永久在本地成立）
                     runCatching {
-                        val currentProvider = providerStore?.providerForModel(model)
                         conversationManager.recordRequestSnapshot(RequestSnapshot(
                             turnId = userMessage.id,
                             provider = currentProvider?.id ?: "",
@@ -433,32 +502,54 @@ class ChatService(
                             ),
                         ))
                     }
+                    // 走请求管道：RequestExecutor（错误一等公民）→ ResultHandler（解析+互校）
                     val protocol = settingsManager.getProtocol()
-                    val requestBody = ApiRequest.chatCompletionFor(
+                    val effort = settingsManager.getReasoningEffort()
+                    val outcome = requestExecutor.execute(
                         protocol = protocol,
                         model = model,
+                        provider = currentProvider?.id ?: "",
+                        apiKey = safeApiKey(),
+                        baseUrl = safeApiUrl(),
                         messages = jsonMessages,
                         temperature = temperature,
                         maxTokens = maxTokens,
-                        effort = settingsManager.getReasoningEffort(), // 只读中间层第五键
+                        tools = null,
+                        effort = effort,
+                        compat = providerStore?.compatFor(model),
+                        turnId = userMessage.id,
                     )
-                    val responseJson = clientProvider().chatCompletion(requestBody, model)
-                    assistantContent = ApiResponse.chatContentFor(protocol, responseJson)
-                        ?.takeIf { it.isNotBlank() }
-                    promptTokensActual = ApiResponse.promptTokensFor(protocol, responseJson)
-                    assistantReasoning = ApiResponse.chatReasoningFor(protocol, responseJson)
+                    val handled = resultHandler.handle(outcome, protocol, effort, userMessage.id)
+                    when (handled) {
+                        is com.meapet.mobile.chat.pipeline.HandledResult.Assistant -> {
+                            assistantContent = handled.content.takeIf { it.isNotBlank() }
+                            assistantReasoning = handled.reasoning
+                            promptTokensActual = handled.promptTokens
+                        }
+                        is com.meapet.mobile.chat.pipeline.HandledResult.ToolCalls -> {
+                            // normal 路径无 tools，理论不出现；保守用 content 兜底
+                            assistantContent = handled.content?.takeIf { it.isNotBlank() }
+                            assistantReasoning = handled.reasoning
+                        }
+                        is com.meapet.mobile.chat.pipeline.HandledResult.Error -> {
+                            conversationManager.markFailed(userMessage.id)
+                            // 管道直接返回失败（不抛），需补上原外层 catch 的云端识图记账
+                            if (imageDataUrl != null) settingsManager.incrementScreenVisionFailCount()
+                            val msg = (handled as? com.meapet.mobile.chat.pipeline.HandledResult.Error)?.message
+                                ?: errorText(R.string.chat_send_failed_hint, null)
+                            return@withContext Result.failure(IllegalStateException(msg))
+                        }
+                        is com.meapet.mobile.chat.pipeline.HandledResult.Cancelled -> {
+                            conversationManager.markFailed(userMessage.id)
+                            return@withContext Result.failure(
+                                IllegalStateException(errorText(R.string.chat_send_failed_hint, null))
+                            )
+                        }
+                    }
                     if (assistantContent == null) {
-                        val reasoningOnly = ApiResponse.chatCompletionOnlyHasReasoning(responseJson)
-                        Log.w(TAG, "Unexpected API response: missing content (reasoningOnly=$reasoningOnly)")
                         conversationManager.markFailed(userMessage.id)
                         return@withContext Result.failure(
-                            IllegalStateException(
-                                if (reasoningOnly) {
-                                    errorText(R.string.chat_error_reasoning_only, null)
-                                } else {
-                                    errorText(R.string.chat_error_empty_response, null)
-                                }
-                            )
+                            IllegalStateException(errorText(R.string.chat_error_empty_response, null))
                         )
                     }
                 }

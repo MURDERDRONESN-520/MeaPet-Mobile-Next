@@ -102,6 +102,11 @@ class ProviderStore(private val context: Context) {
     fun effortWire(providerId: String, modelId: String, level: String): String =
         if (level == "off") "" else effortsFor(providerId, modelId)[level] ?: level
 
+    /** 按当前 model 查 model 级 compat（pi-ai/DSH 语义：同 provider 下模型思考格式可不同）。 */
+    fun compatFor(modelId: String): ProviderCompat? = providersCache.firstNotNullOfOrNull { p ->
+        p.models.firstOrNull { it.id == modelId }?.compat
+    }
+
     /** 探测结果落盘：把命中的档位写进该模型的档位表（下次不重探）。 */
     suspend fun saveProbedEffort(providerId: String, modelId: String, level: String) {
         updateProvider(providerId) { p ->
@@ -238,6 +243,13 @@ data class ProviderCompat(
     val supportsReasoningEffort: Boolean? = null,
     val maxTokensField: String? = null,
     val thinkingFormat: String? = null,
+    /** chat-template/baseten 的模板参数字典（原始 JSON，键→$var 或固定值）。 */
+    val chatTemplateArgs: kotlinx.serialization.json.JsonObject? = null,
+    val chatTemplateKwargs: kotlinx.serialization.json.JsonObject? = null,
+    /** 思考预算顶层字段名（如 thinking_token_budget）；null=不发预算。 */
+    val thinkingTokenBudgetField: String? = null,
+    /** OpenRouter 路由偏好（原始 JSON）。 */
+    val openRouterRouting: kotlinx.serialization.json.JsonElement? = null,
 ) {
     companion object {
         /** pi-ai 固化 schema 的有限选项（与 catalog 数据同口径）。 */
@@ -274,4 +286,6 @@ data class ProviderModel(
     val reasoning: Boolean = false,
     /** 推理档位：档位名→发送值；null=不声明(继承/不思考)，空串值=发送时等于档位名。 */
     val reasoningEfforts: Map<String, String>? = null,
+    /** model 级 compat（pi-ai/DSH 语义：同 provider 下不同模型思考格式可不同）。 */
+    val compat: ProviderCompat? = null,
 )

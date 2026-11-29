@@ -133,6 +133,51 @@ class ProtocolAdapterTest {
     }
 
     @Test
+    fun `compat影响请求字段-maxTokensField与thinkingFormat`() {
+        val compat = com.meapet.mobile.settings.ProviderCompat(
+            maxTokensField = "max_completion_tokens", thinkingFormat = "zai",
+        )
+        val body = parse(OpenAiCompletionsAdapter.buildBody("m", sampleMessages, null, 100, null, null, "medium", compat))
+        assertEquals("100", body["max_completion_tokens"]?.jsonPrimitive?.content)
+        assertTrue(!body.containsKey("max_tokens"))
+        assertEquals("enabled", body["thinking"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
+        assertEquals("medium", body["reasoning_effort"]?.jsonPrimitive?.content)
+        // qwen 用 enable_thinking 开关
+        val qwenCompat = com.meapet.mobile.settings.ProviderCompat(thinkingFormat = "qwen")
+        val qwen = parse(OpenAiCompletionsAdapter.buildBody("m", sampleMessages, null, null, null, null, "low", qwenCompat))
+        assertEquals("true", qwen["enable_thinking"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `thinkingFormat全量分支字段形状`() {
+        fun body(fmt: String, effort: String = "high", extra: com.meapet.mobile.settings.ProviderCompat.() -> com.meapet.mobile.settings.ProviderCompat = { this }) =
+            parse(OpenAiCompletionsAdapter.buildBody("m", sampleMessages, null, 32768, null, null, effort,
+                com.meapet.mobile.settings.ProviderCompat(thinkingFormat = fmt).extra()))
+        // deepseek：thinking.type
+        assertEquals("enabled", body("deepseek")["thinking"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
+        // openrouter：reasoning.effort
+        assertEquals("high", body("openrouter")["reasoning"]?.jsonObject?.get("effort")?.jsonPrimitive?.content)
+        // together：reasoning.enabled
+        assertEquals("true", body("together")["reasoning"]?.jsonObject?.get("enabled")?.jsonPrimitive?.content)
+        // string-thinking：thinking 字符串
+        assertEquals("high", body("string-thinking")["thinking"]?.jsonPrimitive?.content)
+        // qwen-chat-template：chat_template_kwargs
+        assertEquals("true", body("qwen-chat-template")["chat_template_kwargs"]?.jsonObject?.get("enable_thinking")?.jsonPrimitive?.content)
+        // baseten：chat_template_args 的 $var 解析
+        val baseten = com.meapet.mobile.settings.ProviderCompat(thinkingFormat = "baseten",
+            chatTemplateArgs = kotlinx.serialization.json.buildJsonObject {
+                put("enable_thinking", kotlinx.serialization.json.buildJsonObject {
+                    put("\$var", kotlinx.serialization.json.JsonPrimitive("thinking.enabled"))
+                })
+            })
+        val b = parse(OpenAiCompletionsAdapter.buildBody("m", sampleMessages, null, 32768, null, null, "high", baseten))
+        assertEquals("true", b["chat_template_args"]?.jsonObject?.get("enable_thinking")?.jsonPrimitive?.content)
+        // thinkingTokenBudgetField：high=16384 但 ceiling 32768 留 1024 → 16384
+        val budgeted = com.meapet.mobile.settings.ProviderCompat(thinkingTokenBudgetField = "thinking_token_budget")
+        assertEquals("16384", body("openai", extra = { budgeted })["thinking_token_budget"]?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun `注册表按kind返回正确适配器`() {
         ProtocolKind.entries.forEach { kind ->
             assertEquals(kind, ProtocolAdapters.forKind(kind).kind)

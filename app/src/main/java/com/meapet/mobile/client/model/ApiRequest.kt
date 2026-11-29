@@ -58,7 +58,9 @@ object ApiRequest {
         toolChoice: String? = null,
         /** 当前选择镜像第五键的 wire 发送值；空串=不发送推理字段。 */
         effort: String = "",
-    ): String = ProtocolAdapters.forKind(protocol).buildBody(model, messages, temperature, maxTokens, tools, toolChoice, effort)
+        /** provider 请求兼容开关（maxTokensField/thinkingFormat 等），null=默认。 */
+        compat: com.meapet.mobile.settings.ProviderCompat? = null,
+    ): String = ProtocolAdapters.forKind(protocol).buildBody(model, messages, temperature, maxTokens, tools, toolChoice, effort, compat)
 
     /** assistant 的原始工具调用消息（回灌给模型，保留 tool_calls 字段）。 */
     fun assistantToolCallsMessage(toolCalls: List<com.meapet.mobile.chat.tools.ToolCall>): JsonObject =

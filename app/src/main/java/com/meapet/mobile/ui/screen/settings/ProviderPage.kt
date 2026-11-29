@@ -269,6 +269,17 @@ private fun AddProviderDialog(
     var key by remember { mutableStateOf("") }
     var keyVisibleLocal by remember { mutableStateOf(false) }
     var customModels by remember { mutableStateOf<List<ProviderModel>>(emptyList()) }
+    // 内置预设的模型预填（dsh：选内置 provider 后从目录加载全部模型，用户可见/可编辑）
+    var presetModels by remember { mutableStateOf<List<ProviderModel>>(emptyList()) }
+    val selectedPresetForEffect = presetId?.let { catalog.preset(it) }
+    androidx.compose.runtime.LaunchedEffect(selectedPresetForEffect?.id) {
+        presetModels = selectedPresetForEffect?.models?.map { m ->
+            ProviderModel(id = m.id, displayName = m.name, contextWindow = m.context,
+                maxOutput = m.output, inputText = m.input.contains("text"),
+                inputImage = m.input.contains("image") || m.input.isEmpty(),
+                reasoning = m.reasoning, reasoningEfforts = m.efforts, compat = m.compat)
+        } ?: emptyList()
+    }
     // 获取可用模型（对齐 DSH ModelListEditor 的 fetchModels）
     var fetchBusy by remember { mutableStateOf(false) }
     var fetchError by remember { mutableStateOf<String?>(null) }
@@ -284,7 +295,7 @@ private fun AddProviderDialog(
     val customReady = id.isNotEmpty() && !idInvalid && !idTaken &&
         url.isNotBlank() && !urlInvalid && customModels.isNotEmpty() && customModels.all { it.id.isNotBlank() } &&
         !keyInvalid
-    val canCreate = if (usePreset) selectedPreset != null else customReady
+    val canCreate = if (usePreset) selectedPreset != null && presetModels.isNotEmpty() else customReady
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -321,6 +332,8 @@ private fun AddProviderDialog(
                             selectedPreset.baseUrl, selectedPreset.protocols.firstOrNull() ?: "", selectedPreset.models.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // dsh：选内置 provider 后从目录加载全部模型，用户可见/可编辑
+                        ModelListSection(models = presetModels, onModelsChange = { presetModels = it }, catalog = catalog)
                     }
                 } else {
                     OutlinedTextField(id, { id = it.trim() },
@@ -378,6 +391,7 @@ private fun AddProviderDialog(
                     ModelListSection(
                         models = customModels,
                         onModelsChange = { customModels = it },
+                        catalog = catalog,
                         probeTarget = url.trim() to key.trim(),
                         keyRequired = protocol == "google-generative-ai",
                         // probeTarget = url to key：首参是 url、次参是 key（勿接反）
@@ -391,17 +405,10 @@ private fun AddProviderDialog(
         confirmButton = {
             TextButton(onClick = {
                 if (usePreset && selectedPreset != null) {
-                    // dsh：内置 catalog 的模型全部预填（不截断）
-                    val models = selectedPreset.models.map { m ->
-                        ProviderModel(id = m.id, displayName = m.name, contextWindow = m.context,
-                            maxOutput = m.output, inputText = m.input.contains("text"),
-                            inputImage = m.input.contains("image") || m.input.isEmpty(),
-                            reasoning = m.reasoning, reasoningEfforts = m.efforts)
-                    }
                     onAdd(ProviderConfig(id = selectedPreset.id, displayName = selectedPreset.id,
                         apiUrl = selectedPreset.baseUrl,
                         protocol = selectedPreset.protocols.firstOrNull() ?: "openai-completions",
-                        models = models, presetId = selectedPreset.id, compat = selectedPreset.compat), "")
+                        models = presetModels, presetId = selectedPreset.id, compat = selectedPreset.compat), "")
                 } else {
                     // 自定义：id 永久、显示名回退 id、协议用户选、key 单独写
                     onAdd(ProviderConfig(id = id, displayName = displayName.ifBlank { id }, apiUrl = url.trim(),
@@ -660,6 +667,7 @@ private fun EditProviderDialog(
                             inputImage = entry?.input?.contains("image") ?: true,
                             reasoning = entry?.reasoning ?: false,
                             reasoningEfforts = entry?.efforts,
+                            compat = entry?.compat,
                         )
                     }
                     models = models + added
@@ -683,6 +691,8 @@ private enum class DropEdge { BEFORE, AFTER }
 private fun ModelListSection(
     models: List<ProviderModel>,
     onModelsChange: (List<ProviderModel>) -> Unit,
+    /** 内置 catalog：探测结果按 model id 补全 input/reasoning/efforts（dsh resolveModelInfo 语义）。 */
+    catalog: com.meapet.mobile.settings.ModelCatalog? = null,
     /** 探测端点；null=不显示"获取可用模型"（预设添加时无需探测）。 */
     probeTarget: Pair<String, String>? = null,
     /** 协议是否必须 key（dsh protocolNeedsKey：仅 Gemini）——决定是否因 key 空禁用探测。 */
@@ -706,13 +716,20 @@ private fun ModelListSection(
                     onFetch(probeTarget.first, probeTarget.second,
                         { found ->
                             val existing = models.map { it.id }.toSet()
-                            // dsh：探测结果的 name/容量一并预填，不留空字段
+                            // dsh：探测结果的 name/容量 + catalog 按 id 补全 input/推理能力（resolveModelInfo 语义）
                             onModelsChange(models + found.map { d ->
+                                val cat = catalog?.lookup(d.id) // 跨 provider 按 model id 查
                                 ProviderModel(
                                     id = d.id,
-                                    displayName = d.name,
-                                    contextWindow = d.contextWindow,
-                                    maxOutput = d.maxTokens,
+                                    // catalog 的名字更准（端点常只回 id 当 name），优先 catalog
+                                    displayName = cat?.name ?: d.name,
+                                    contextWindow = d.contextWindow ?: cat?.context,
+                                    maxOutput = d.maxTokens ?: cat?.output,
+                                    inputText = cat?.input?.contains("text") ?: true,
+                                    inputImage = cat?.input?.contains("image") ?: true,
+                                    reasoning = cat?.reasoning ?: false,
+                                    reasoningEfforts = cat?.efforts,
+                                    compat = cat?.compat,
                                 )
                             }.filterNot { it.id in existing })
                             fetchBusy = false

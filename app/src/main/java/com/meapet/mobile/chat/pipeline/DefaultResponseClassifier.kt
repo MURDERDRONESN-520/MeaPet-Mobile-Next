@@ -1,0 +1,52 @@
+package com.meapet.mobile.chat.pipeline
+
+import com.meapet.mobile.client.exception.ApiException
+import com.meapet.mobile.client.model.ApiResponse
+import kotlinx.coroutines.flow.flowOf
+
+/**
+ * ResponseClassifier 默认实现（RequestExecutor 小模块 3）。
+ *
+ * 职责单一：HTTP 状态 / 网络异常 → Failure 分类 + 用户文案（错误一等公民）。
+ * 复用现有 ApiException 状态码映射，不重复造文案。
+ */
+class DefaultResponseClassifier(
+    private val text: (res: Int, args: Array<out Any?>) -> String,
+) : ResponseClassifier {
+
+    override fun classify(statusCode: Int, body: String, error: Throwable?): RequestOutcome.Failure? {
+        if (statusCode in 200..299) return null
+        val kind = if (statusCode in 400..499) FailureKind.HTTP_4XX else FailureKind.HTTP_5XX
+        val base = text(ApiException.baseMessageRes(statusCode), ApiException.baseMessageArgs(statusCode))
+        val detail = ApiResponse.errorMessage(body)?.trim()?.take(200)
+        val message = if (detail.isNullOrBlank()) base else text(
+            com.meapet.mobile.R.string.api_error_detail_fmt, arrayOf(base, detail)
+        )
+        return RequestOutcome.Failure(kind, message, statusCode, detail)
+    }
+
+    /** 网络异常分类（超时/连接/其他）——与 HTTP 状态分开。 */
+    fun classifyNetwork(error: Throwable): RequestOutcome.Failure {
+        val kind = when {
+            error is java.net.SocketTimeoutException ||
+                error.message?.contains("timeout", ignoreCase = true) == true -> FailureKind.NETWORK_TIMEOUT
+            error is java.net.ConnectException ||
+                error.message?.contains("connect", ignoreCase = true) == true -> FailureKind.NETWORK_CONNECT
+            else -> FailureKind.UNKNOWN
+        }
+        // 文案格式参必须与资源占位符匹配：timeout/network 无占位符，generic 是 %1$d（要 Int）
+        val (res, args) = when (kind) {
+            FailureKind.NETWORK_TIMEOUT -> com.meapet.mobile.R.string.api_error_timeout to emptyArray<Any?>()
+            FailureKind.NETWORK_CONNECT -> com.meapet.mobile.R.string.api_error_network to emptyArray<Any?>()
+            else -> com.meapet.mobile.R.string.api_error_generic to arrayOf<Any?>(0)
+        }
+        return RequestOutcome.Failure(kind, text(res, args), null, error.message)
+    }
+
+    /**
+     * 成功响应 → 单帧（text=null，rawBody 原样携带）。
+     * 正文解析不在 classifier 职责内——交给 ResultHandler.ResponseParser（职责边界清晰）。
+     */
+    override fun success(body: String): RequestOutcome.Success =
+        RequestOutcome.Success(flowOf(ResponseFrame(text = null, isFinal = true, rawBody = body)))
+}

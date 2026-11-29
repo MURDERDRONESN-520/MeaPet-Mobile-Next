@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""ADB 操作模块（adb-ops-module）：封装"看日志 + 读 AppData"，让 AI 不看屏幕也能操作。
+
+作用：专门调用各种接口——当下给 AI 操作 APP 用，后续转为无障碍配套设施。
+只做只读/抓取类操作（不做修改），输出结构化文本便于 AI 直接消费。
+
+用法：
+    python3 tools/adb_ops.py devices                    # 设备列表
+    python3 tools/adb_ops.py log [tag] [--n N]           # logcat 抓取（可过滤 tag）
+    python3 tools/adb_ops.py log-clear                   # 清 logcat
+    python3 tools/adb_ops.py pref [key]                  # 读 DataStore（strings，结构化）
+    python3 tools/adb_ops.py db <table> [--sql SELECT]   # 读 Room 表（sqlite3）
+    python3 tools/adb_ops.py files <path>                # 读 app 内文本文件
+    python3 tools/adb_ops.py tables                      # 列出 app 数据库所有表
+"""
+import argparse
+import subprocess
+import sys
+import tempfile
+import os
+
+PKG = "com.meapet.mobile"
+DATASTORE = "files/datastore/meapet_preferences.preferences_pb"
+DB = "databases/meapet_chat.db"
+
+
+def adb(*args, timeout=30):
+    """跑 adb 命令，返回 stdout（失败抛 CalledProcessError 由上层处理）。"""
+    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout)
+
+
+def require_device():
+    r = adb("devices")
+    lines = [l for l in r.stdout.splitlines() if "\tdevice" in l]
+    if not lines:
+        print("无设备（adb devices 无 device 行）")
+        sys.exit(2)
+    return lines[0].split("\t")[0]
+
+
+def run_as(*cmd):
+    """在 app 沙箱内跑命令。"""
+    shell = " ".join(f"'{c}'" for c in cmd)
+    return adb("shell", "run-as", PKG, "sh", "-c", shell)
+
+
+def cmd_devices(_):
+    print(adb("devices").stdout.strip())
+
+
+def cmd_log_clear(_):
+    adb("logcat", "-c")
+    print("logcat cleared")
+
+
+def cmd_log(a):
+    args = ["logcat", "-d", "-t", str(a.n)]
+    r = adb(*args, timeout=60)
+    lines = r.stdout.splitlines()
+    if a.tag:
+        lines = [l for l in lines if a.tag.lower() in l.lower()]
+    print("\n".join(lines[-a.n:]) if lines else "(no log)")
+
+
+def cmd_pref(a):
+    r = subprocess.run(
+        ["adb", "exec-out", "run-as", PKG, "strings", DATASTORE],
+        capture_output=True, timeout=60,
+    )
+    if r.returncode != 0:
+        print(f"run-as 失败（包不可 debuggable?）: {r.stderr.decode(errors='replace').strip()}")
+        return
+    lines = r.stdout.decode(errors="replace").splitlines()
+    if a.key:
+        # 打印 key 及其后若干行（DataStore protobuf strings 常把值放下一行）
+        for i, line in enumerate(lines):
+            if a.key.lower() in line.lower():
+                print("\n".join(lines[i:i + 3]))
+        return
+    print("\n".join(lines))
+
+
+def read_db_bytes():
+    """用 exec-out run-as cat 把 DB 字节直接输出（不经 /sdcard 中转）。"""
+    r = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", DB], capture_output=True, timeout=60)
+    if r.returncode != 0 or not r.stdout:
+        print(f"读取 DB 失败: {r.stderr.decode(errors='replace').strip()}")
+        return None
+    return r.stdout
+
+
+def open_db():
+    """返回 (connection, tempdir)；调用方用完需 cleanup tempdir。"""
+    data = read_db_bytes()
+    if data is None:
+        return None, None
+    import sqlite3
+    d = tempfile.mkdtemp()
+    local = os.path.join(d, "chat.db")
+    with open(local, "wb") as f:
+        f.write(data)
+    return sqlite3.connect(local), d
+
+
+def cmd_tables(_):
+    con, d = open_db()
+    if not con:
+        return
+    for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"):
+        cnt = con.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+        print(f"{name}: {cnt} rows")
+    con.close()
+    import shutil
+    shutil.rmtree(d, ignore_errors=True)
+
+
+def cmd_db(a):
+    con, d = open_db()
+    if not con:
+        return
+    sql = a.sql or f'SELECT * FROM "{a.table}" ORDER BY rowid DESC LIMIT 20'
+    try:
+        cur = con.execute(sql)
+        cols = [c[0] for c in cur.description]
+        print(" | ".join(cols))
+        for row in cur.fetchall():
+            print(" | ".join("" if v is None else str(v)[:120] for v in row))
+    except Exception as e:
+        print(f"SQL 失败: {e}")
+    finally:
+        con.close()
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def cmd_files(a):
+    r = run_as("cat", a.path)
+    print(r.stdout if r.returncode == 0 else f"读取失败: {r.stderr.strip()}")
+
+
+def main():
+    p = argparse.ArgumentParser(description="ADB 操作模块")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("devices").set_defaults(fn=cmd_devices)
+    sub.add_parser("log-clear").set_defaults(fn=cmd_log_clear)
+    lg = sub.add_parser("log")
+    lg.add_argument("tag", nargs="?", default="")
+    lg.add_argument("--n", type=int, default=200)
+    lg.set_defaults(fn=cmd_log)
+    pf = sub.add_parser("pref")
+    pf.add_argument("key", nargs="?", default="")
+    pf.set_defaults(fn=cmd_pref)
+    sub.add_parser("tables").set_defaults(fn=cmd_tables)
+    db = sub.add_parser("db")
+    db.add_argument("table", nargs="?", default="")
+    db.add_argument("--sql", default="")
+    db.set_defaults(fn=cmd_db)
+    fl = sub.add_parser("files")
+    fl.add_argument("path")
+    fl.set_defaults(fn=cmd_files)
+    a = p.parse_args()
+    require_device()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

@@ -97,14 +97,21 @@ class ToolMessagesInHistoryTest {
             override val schema = buildJsonObject { put("name", "probe") }
             override suspend fun execute(argumentsJson: String) = "{}"
         }
+        val clientProvider = {
+            OpenAiCompatibleClient(
+                apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
+                text = { res, _ -> "«R$res»" }, engine = engine
+            )
+        }
+        val executor = com.meapet.mobile.chat.pipeline.DefaultRequestExecutor(
+            assembler = com.meapet.mobile.chat.pipeline.DefaultRequestAssembler(),
+            transport = com.meapet.mobile.chat.pipeline.ClientBackedRequestTransport(clientProvider),
+            classifier = com.meapet.mobile.chat.pipeline.DefaultResponseClassifier { r, _ -> "«R$r»" },
+            observer = com.meapet.mobile.chat.pipeline.DefaultRequestObserver(),
+        )
         val loop = com.meapet.mobile.chat.tools.ChatToolLoop(
-            clientProvider = {
-                OpenAiCompatibleClient(
-                    apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
-                    text = { res, _ -> "«R$res»" }, engine = engine
-                )
-            },
-            registry = ToolRegistry(listOf(tool))
+            executor = executor,
+            registry = ToolRegistry(listOf(tool)),
         )
         val fragments = mutableListOf<String>()
         val result = loop.run(

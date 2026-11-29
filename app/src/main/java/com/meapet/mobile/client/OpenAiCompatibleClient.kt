@@ -69,6 +69,17 @@ class OpenAiCompatibleClient(
             headers = adapter.authHeaders(apiKey),
             body = RequestBody.Json(requestBody)
         )
+        // 调试：记请求路径 + 思考字段原文（不记 key/messages 正文），核对 model 级 compat 生效
+        Log.d(TAG, "chat request path=${request.url} thinking=" + runCatching {
+            val o = kotlinx.serialization.json.Json.parseToJsonElement(requestBody)
+                as? kotlinx.serialization.json.JsonObject
+            o?.let { obj ->
+                listOf("thinking", "reasoning_effort", "reasoning", "enable_thinking", "chat_template_kwargs",
+                    "chat_template_args", "thinking_token_budget").mapNotNull { k ->
+                    obj[k]?.toString()?.let { "$k=$it" }
+                }.joinToString(",")
+            } ?: "parse-failed"
+        }.getOrDefault("parse-failed"))
         return executeExpectText(request)
     }
 

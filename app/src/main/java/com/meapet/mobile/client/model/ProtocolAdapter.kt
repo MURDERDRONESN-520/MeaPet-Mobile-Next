@@ -46,6 +46,7 @@ interface ProtocolAdapter {
         tools: JsonArray?,
         toolChoice: String?,
         effort: String = "",
+        compat: com.meapet.mobile.settings.ProviderCompat? = null,
     ): String
 
     fun parseContent(body: String): String?
@@ -63,6 +64,36 @@ private fun JsonObject.arr(key: String): JsonArray? = runCatching { this[key]?.j
 private fun elemStr(e: JsonElement): String? = runCatching { e.jsonPrimitive.contentOrNull }.getOrNull()
 private fun root(body: String): JsonObject? = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
 
+/** pi-ai 默认思考预算：minimal/low/medium/high（xhigh/max 归 high），并留 1024 token 给回答。 */
+private const val MIN_ANSWER_TOKENS = 1024
+private fun thinkingBudgetForLevel(effort: String, ceiling: Int?): Int? {
+    if (effort.isBlank()) return null
+    val level = if (effort.equals("xhigh", true) || effort.equals("max", true)) "high" else effort
+    val budget = when (level.lowercase()) {
+        "minimal" -> 1024
+        "low" -> 2048
+        "medium" -> 8192
+        "high" -> 16384
+        else -> return null
+    }
+    val cap = ceiling ?: return budget
+    val clamped = kotlin.math.min(budget, kotlin.math.max(0, cap - MIN_ANSWER_TOKENS))
+    return clamped.takeIf { it > 0 }
+}
+
+/** 解析 chatTemplateArgs/Kwargs 的 $var 占位（thinking.enabled / thinking.budget）为实际值。 */
+private fun resolveTemplate(dict: JsonObject, effort: String, budget: Int?): JsonObject = buildJsonObject {
+    dict.forEach { (key, value) ->
+        if (value is JsonObject) {
+            when (value["\$var"]?.jsonPrimitive?.contentOrNull) {
+                "thinking.enabled" -> put(key, effort.isNotBlank())
+                "thinking.budget" -> budget?.let { put(key, it) }
+                else -> put(key, value)
+            }
+        } else put(key, value)
+    }
+}
+
 private fun canonicalTools(tools: JsonArray?): List<Triple<String, String?, JsonElement?>> =
     tools.orEmpty().mapNotNull { t ->
         val f = runCatching { t.jsonObject.obj("function") }.getOrNull() ?: return@mapNotNull null
@@ -77,15 +108,62 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
     override fun authHeaders(apiKey: String) = if (apiKey.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $apiKey")
 
     override fun buildBody(model: String, messages: List<JsonObject>, temperature: Double?, maxTokens: Int?,
-                           tools: JsonArray?, toolChoice: String?, effort: String): String = buildJsonObject {
+                           tools: JsonArray?, toolChoice: String?, effort: String,
+                           compat: com.meapet.mobile.settings.ProviderCompat?,
+                           ): String = buildJsonObject {
         put("model", model)
         put("messages", buildJsonArray { messages.forEach { add(it) } })
         temperature?.let { put("temperature", it) }
-        maxTokens?.let { put("max_tokens", it) }
+        // compat.maxTokensField（pi-ai 语义）：默认 max_tokens；显式 max_completion_tokens 时改字段名
+        maxTokens?.let { mt ->
+            if (compat?.maxTokensField == "max_completion_tokens") put("max_completion_tokens", mt)
+            else put("max_tokens", mt)
+        }
         put("stream", false)
         tools?.let { put("tools", it) }
         toolChoice?.let { put("tool_choice", it) }
-        if (effort.isNotBlank()) put("reasoning_effort", effort) // OpenAI/z.ai 系标准字段
+        // compat.thinkingFormat：全量对齐 pi-ai 的各家"思考开关/强度"字段形状
+        val on = effort.isNotBlank()
+        val budget = thinkingBudgetForLevel(effort, maxTokens)
+        when (compat?.thinkingFormat) {
+            "zai" -> {
+                put("thinking", buildJsonObject {
+                    put("type", if (on) "enabled" else "disabled")
+                    put("clear_thinking", false)
+                })
+                if (on) put("reasoning_effort", effort)
+            }
+            "qwen" -> {
+                put("enable_thinking", on)
+                if (on) put("reasoning_effort", effort)
+            }
+            "qwen-chat-template" -> put("chat_template_kwargs", buildJsonObject {
+                put("enable_thinking", on)
+                put("preserve_thinking", true)
+            })
+            "chat-template" -> compat.chatTemplateKwargs?.let { put("chat_template_kwargs", resolveTemplate(it, effort, budget)) }
+            "baseten" -> {
+                compat.chatTemplateArgs?.let { put("chat_template_args", resolveTemplate(it, effort, budget)) }
+                put("reasoning_effort", if (on) effort else "none")
+            }
+            "deepseek" -> {
+                put("thinking", buildJsonObject { put("type", if (on) "enabled" else "disabled") })
+                if (on) put("reasoning_effort", effort)
+            }
+            "openrouter" -> put("reasoning", buildJsonObject {
+                put("effort", if (on) effort else "none")
+            })
+            "together" -> {
+                put("reasoning", buildJsonObject { put("enabled", on) })
+                if (on) put("reasoning_effort", effort)
+            }
+            "string-thinking" -> put("thinking", if (on) effort else "none")
+            else -> if (on) put("reasoning_effort", effort) // OpenAI 标准
+        }
+        // thinkingTokenBudgetField：思考与回答共享 max_tokens 时留余量，独立顶层预算字段
+        compat?.thinkingTokenBudgetField?.let { field -> budget?.let { put(field, it) } }
+        // OpenRouter 路由偏好
+        compat?.openRouterRouting?.let { put("provider", it) }
     }.let { json.encodeToString(it) }
 
     override fun parseContent(body: String) = root(body)?.arr("choices")?.firstOrNull()?.jsonObject
@@ -117,7 +195,9 @@ object AnthropicMessagesAdapter : ProtocolAdapter {
     )
 
     override fun buildBody(model: String, messages: List<JsonObject>, temperature: Double?, maxTokens: Int?,
-                           tools: JsonArray?, toolChoice: String?, effort: String): String {
+                           tools: JsonArray?, toolChoice: String?, effort: String,
+                           compat: com.meapet.mobile.settings.ProviderCompat?,
+                           ): String {
         // system 消息抽到顶层 system；其余转成 Anthropic content blocks
         val systemText = messages.filter { it.str("role") == "system" }.joinToString("\n") { it.str("content") ?: "" }
         val converted = buildJsonArray {
@@ -233,7 +313,9 @@ object GoogleGenerativeAiAdapter : ProtocolAdapter {
     override fun authHeaders(apiKey: String) = if (apiKey.isBlank()) emptyMap() else mapOf("x-goog-api-key" to apiKey)
 
     override fun buildBody(model: String, messages: List<JsonObject>, temperature: Double?, maxTokens: Int?,
-                           tools: JsonArray?, toolChoice: String?, effort: String): String {
+                           tools: JsonArray?, toolChoice: String?, effort: String,
+                           compat: com.meapet.mobile.settings.ProviderCompat?,
+                           ): String {
         val systemText = messages.filter { it.str("role") == "system" }.joinToString("\n") { it.str("content") ?: "" }
         val contents = buildJsonArray {
             messages.filter { it.str("role") != "system" }.forEach { m ->
@@ -336,7 +418,9 @@ object OpenAiResponsesAdapter : ProtocolAdapter {
     override fun authHeaders(apiKey: String) = if (apiKey.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $apiKey")
 
     override fun buildBody(model: String, messages: List<JsonObject>, temperature: Double?, maxTokens: Int?,
-                           tools: JsonArray?, toolChoice: String?, effort: String): String = buildJsonObject {
+                           tools: JsonArray?, toolChoice: String?, effort: String,
+                           compat: com.meapet.mobile.settings.ProviderCompat?,
+                           ): String = buildJsonObject {
         put("model", model)
         put("input", buildJsonArray {
             messages.forEach { m ->

@@ -3,7 +3,8 @@ package com.meapet.mobile.client
 import com.meapet.mobile.security.CompromisedCaTrustManager
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.cio.CIO
+// OkHttp：内置 Happy Eyeballs（IPv6 不通快速回退 IPv4），CIO 会卡在 IPv6 超时
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.request
@@ -29,11 +30,17 @@ class KtorHttpClientEngine(
     private val socketTimeoutMillis: Long = 300_000
 ) : HttpClientEngine {
 
-    private val client = HttpClient(CIO) {
+    private val client = HttpClient(OkHttp) {
         expectSuccess = false
         engine {
-            https {
-                trustManager = CompromisedCaTrustManager.shared
+            // 失效 CA 兼容（CIO 的 https{trustManager} 在 OkHttp 引擎不适用）：
+            // 用平台信任库 + CompromisedCaTrustManager 拒绝泄露中间证书
+            config {
+                val tm = CompromisedCaTrustManager.shared
+                val sslCtx = javax.net.ssl.SSLContext.getInstance("TLS").apply {
+                    init(null, arrayOf(tm), null)
+                }
+                sslSocketFactory(sslCtx.socketFactory, tm)
             }
         }
         // install 块内的裸名会解析到 HttpTimeoutConfig 自身的可空属性（receiver 遮蔽构造参数），
@@ -46,6 +53,8 @@ class KtorHttpClientEngine(
     }
 
     override suspend fun execute(request: HttpRequest): HttpResponse {
+        val t0 = System.currentTimeMillis()
+        android.util.Log.d("KtorTiming", "start url=${request.url}")
         val ktorResponse = client.request(request.url) {
             method = when (request.method) {
                 HttpMethod.GET -> io.ktor.http.HttpMethod.Get
@@ -90,9 +99,13 @@ class KtorHttpClientEngine(
             }
         }
 
+        val tHeader = System.currentTimeMillis()
+        android.util.Log.d("KtorTiming", "header=${ktorResponse.status.value} elapsed=${tHeader - t0}ms")
+        val bodyBytes = ktorResponse.body<ByteArray>()
+        android.util.Log.d("KtorTiming", "body=${bodyBytes.size} elapsed=${System.currentTimeMillis() - tHeader}ms")
         return HttpResponse(
             statusCode = ktorResponse.status.value,
-            body = ktorResponse.body(),
+            body = bodyBytes,
             contentType = ktorResponse.contentType()?.toString()
         )
     }
