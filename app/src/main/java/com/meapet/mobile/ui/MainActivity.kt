@@ -324,6 +324,12 @@ class MainActivity : ComponentActivity() {
                 var showProviderMigration by remember { mutableStateOf(false) }
                 var providerMigrationChecked by remember { mutableStateOf(false) }
 
+                // 覆盖升级备份门状态：声明提前——老配置迁移检测/引导都依赖它，必须先用后引。
+                val backupViewModel: BackupViewModel = viewModel()
+                var showUpgradeBackupGate by remember { mutableStateOf(false) }
+                var upgradeGateResolved by remember { mutableStateOf(false) }
+                var currentVersionCode by remember { mutableStateOf(0) }
+
                 // 首次启动（first_launch）：先落 first_launch=false，再弹「是否启用检查更新」。
                 var startupChecked by remember { mutableStateOf(false) }
                 // 打开次数先落成 Compose 状态：引导要按"第几次打开"分流（第 1 次自动播，第 2 次起先问）
@@ -346,9 +352,14 @@ class MainActivity : ComponentActivity() {
                     startupChecked = true
                 }
 
-                // 老配置迁移检测：必须在 startupChecked 后（等快照就绪），且在引导/升级门之前。
-                LaunchedEffect(startupChecked) {
-                    if (!startupChecked || providerMigrationChecked) return@LaunchedEffect
+                // 老配置迁移检测：必须在 startupChecked 后（等快照就绪），
+                // 且【必须在升级备份门放行之后】——老三键→provider 是"转换动手"，
+                // 按 data-forward-conversion 承诺「先导出再动数据」，升级首开的迁移页
+                // 不许抢在备份门之前弹（否则用户还没导出，migrateLegacy 就把数据搬了）。
+                // 依赖 upgradeGateResolved（导出 / 接受风险两选项之一关门），不再依赖 providerMigrationChecked
+                // 出现在它的条件里——否则与下方备份门互相等待成死锁。
+                LaunchedEffect(startupChecked, upgradeGateResolved) {
+                    if (!startupChecked || !upgradeGateResolved || providerMigrationChecked) return@LaunchedEffect
                     if (container.providerStore.needsMigration()) {
                         showProviderMigration = true
                     } else {
@@ -360,8 +371,8 @@ class MainActivity : ComponentActivity() {
                 // 只对"没配过 Key 的新用户"播一次；弹窗都关掉之后再起，避免两层遮罩叠在一起。
                 var tourChecked by remember { mutableStateOf(false) }
                 // 必须等启动判定跑完、且更新弹窗关掉，才起引导——用户实测过"引导和弹窗叠在一起"。
-                LaunchedEffect(startupChecked, showUpdateOptInDialog, providerMigrationChecked) {
-                    if (!startupChecked || showUpdateOptInDialog || !providerMigrationChecked || tourChecked) return@LaunchedEffect
+                LaunchedEffect(startupChecked, showUpdateOptInDialog, upgradeGateResolved) {
+                    if (!startupChecked || showUpdateOptInDialog || !upgradeGateResolved || tourChecked) return@LaunchedEffect
                     tourChecked = true
                     // 只有**第一次打开**自动播完整引导；之后（第 2 次起）由聊天页问"要不要继续"
                     // 前段：阶段仍为 0（没开始/上次没走完）就自动播；走完会记成 1，不再重复
@@ -376,13 +387,10 @@ class MainActivity : ComponentActivity() {
                 // 覆盖升级＝版本升级后的首次开启：转换动手前复用导出界面要求导出备份，
                 // 与导入路径「包即原件」取得同一个保证（转换前原件在手）。
                 // 首装（first_launch）不问：没有旧数据就没有要保的原件。
-                // 「暂不」不盖章——这一轮不转换，下次打开还会问；门只由导出本身打开。
-                val backupViewModel: BackupViewModel = viewModel()
-                var showUpgradeBackupGate by remember { mutableStateOf(false) }
-                var upgradeGateResolved by remember { mutableStateOf(false) }
-                var currentVersionCode by remember { mutableStateOf(0) }
-                LaunchedEffect(startupChecked, showUpdateOptInDialog, providerMigrationChecked) {
-                    if (!startupChecked || showUpdateOptInDialog || !providerMigrationChecked) return@LaunchedEffect
+                // 两选项（导出 / 接受风险）都盖章、都不再重问——数据一旦转换，
+                // 再导出的是改后数据、已无原件意义，所以取消导出后不能反复询问。
+                LaunchedEffect(startupChecked, showUpdateOptInDialog) {
+                    if (!startupChecked || showUpdateOptInDialog) return@LaunchedEffect
                     currentVersionCode = AppInfo.readVersionCode(context)
                     if (wasFirstLaunch) {
                         settingsManager.setLastSeenVersionCode(currentVersionCode)
@@ -477,8 +485,9 @@ class MainActivity : ComponentActivity() {
                                 showUpgradeBackupGate = false
                                 upgradeGateResolved = true
                             },
-                            onDeferred = {
-                                // 暂不＝这一轮不转换也不盖章：下次打开还会再问
+                            onSkipWithRisk = {
+                                // 「不导出并接受风险」是确定性选择：盖章不再重问，转换照常进行
+                                scope.launch { settingsManager.setLastSeenVersionCode(currentVersionCode) }
                                 showUpgradeBackupGate = false
                                 upgradeGateResolved = true
                             },

@@ -44,7 +44,8 @@ internal fun PageIntro(
 /** 各页逐控件介绍步骤——复用既有 TourStep，控件坐标由各页 tourHole 登记。 */
 private fun introStepsFor(page: SettingsPage): List<TourStep>? = when (page) {
     SettingsPage.PROVIDER -> listOf(
-        TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
+        TourStep.PROVIDER_ADD, TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE,
+        TourStep.PROVIDER_CARD, TourStep.PROVIDER_KEY,
     )
     SettingsPage.VOICE -> listOf(
         TourStep.VOICE_MODEL, TourStep.VOICE_SWITCH, TourStep.VOICE_SPEED, TourStep.VOICE_POETRY,

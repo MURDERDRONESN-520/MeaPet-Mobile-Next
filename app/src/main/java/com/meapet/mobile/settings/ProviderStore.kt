@@ -40,6 +40,16 @@ class ProviderStore(private val context: Context) {
     @Volatile
     private var keysCache: Map<String, String> = emptyMap()
 
+    // ── Keys ──────────────────────────────────────────
+    // 必须在 init 之前声明：init 里 scope.launch(Dispatchers.IO) 的协程可能在构造未完成、
+    // 下方属性尚未初始化时就读取 keyProvidersJson（null → MutablePreferences.get NPE，冷启动必现）。
+    private val keyProvidersJson = stringPreferencesKey(SettingsKeys.PROVIDERS_JSON)
+    private val keyLegacyMigrated = stringPreferencesKey(SettingsKeys.PROVIDER_MIGRATION_DONE)
+    // 老单份配置（迁移源）
+    private val keyLegacyApiKey = stringPreferencesKey(SettingsKeys.API_KEY)
+    private val keyLegacyApiUrl = stringPreferencesKey(SettingsKeys.API_URL)
+    private val keyLegacyModel = stringPreferencesKey(SettingsKeys.MODEL)
+
     init {
         scope.launch {
             dataStore.data.collect { prefs ->
@@ -118,14 +128,6 @@ class ProviderStore(private val context: Context) {
             })
         }
     }
-
-    // ── Keys ──────────────────────────────────────────
-    private val keyProvidersJson = stringPreferencesKey(SettingsKeys.PROVIDERS_JSON)
-    private val keyLegacyMigrated = stringPreferencesKey(SettingsKeys.PROVIDER_MIGRATION_DONE)
-    // 老单份配置（迁移源）
-    private val keyLegacyApiKey = stringPreferencesKey(SettingsKeys.API_KEY)
-    private val keyLegacyApiUrl = stringPreferencesKey(SettingsKeys.API_URL)
-    private val keyLegacyModel = stringPreferencesKey(SettingsKeys.MODEL)
 
     /** 所有 provider 的非 key 配置。 */
     val providersFlow: Flow<List<ProviderConfig>> = dataStore.data.map { prefs ->

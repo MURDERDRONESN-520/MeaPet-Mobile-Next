@@ -47,14 +47,15 @@ import com.meapet.mobile.viewmodel.BackupViewModel
  * 全类别默认全选不在此处收窄）。导出成功由 [BackupViewModel] 的确定信号
  * （`exportSucceeded`）驱动 [onExported]，外部观察者不对回执文本做匹配。
  *
- * 「暂不」是合法稳态：这一轮不转换、**不记录已升级**，下次打开还会再问——
- * 门只由导出本身打开。与告知弹窗的差别在它管的是数据安全，不是知情同意。
+ * 两个选项都是确定性选择、都盖章（记录已升级，不再重问）：
+ * 「导出备份并继续」先导出原件；「不导出，接受风险」明确知情后不备份继续转换。
+ * 导出不是强制的——风险由用户按明确提示自行承担。与告知弹窗的差别在它管的是数据安全，不是知情同意。
  */
 @Composable
 fun UpgradeBackupDialog(
     viewModel: BackupViewModel,
     onExported: () -> Unit,
-    onDeferred: () -> Unit,
+    onSkipWithRisk: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -142,11 +143,11 @@ fun UpgradeBackupDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(enabled = !state.busy, onClick = onDeferred) {
+                    TextButton(enabled = !state.busy, onClick = onSkipWithRisk) {
                         Text(stringResource(R.string.upgrade_backup_dismiss))
                     }
                 }
             },
-        mandatory = false, // 「暂不」是合法稳态
+        mandatory = false, // 两个选项都是确定性选择（导出 / 接受风险），不强制导出
     )
 }

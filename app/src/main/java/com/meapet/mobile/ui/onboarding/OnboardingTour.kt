@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,12 +112,16 @@ enum class TourStep {
     /** 子页顶栏左上角的返回箭头（回设置根页）。 */
     BACK_TO_ROOT,
 
-    /** 供应商页：API Key。 */
+    /** 供应商页：点「添加服务」（多 provider 流程第一步）。 */
+    PROVIDER_ADD,
+    /** 在添加弹窗里选内置供应商预设（英伟达：列表要上划才看得到）。 */
+    PROVIDER_PRESET,
+    /** 在添加弹窗里点「创建」。 */
+    PROVIDER_CREATE,
+    /** 打开刚建好的英伟达供应商卡。 */
+    PROVIDER_CARD,
+    /** 在编辑弹窗里填 API Key（最后一步）。 */
     PROVIDER_KEY,
-    /** 供应商页：API 地址。 */
-    PROVIDER_URL,
-    /** 供应商页：模型名。 */
-    PROVIDER_MODEL,
 
     /** 语音页：模型卡。 */
     VOICE_MODEL,
@@ -237,11 +242,14 @@ object OnboardingTour {
         TOUR_STAGE_PROVIDER_INTRO_DONE -> listOf(
             TourStep.INPUT, TourStep.SEND, TourStep.WAIT_ERROR, TourStep.ERROR,
             TourStep.MENU_BUTTON, TourStep.MENU_SETTINGS,
-            TourStep.SETTINGS_PROVIDER, TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
+            TourStep.SETTINGS_PROVIDER,
+            TourStep.PROVIDER_ADD, TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE,
+            TourStep.PROVIDER_CARD, TourStep.PROVIDER_KEY,
             TourStep.STAGE_END,
         )
         TOUR_STAGE_VOICE_INTRO_DONE -> listOf(
-            TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
+            TourStep.PROVIDER_ADD, TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE,
+            TourStep.PROVIDER_CARD, TourStep.PROVIDER_KEY,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE,
             TourStep.VOICE_MODEL, TourStep.VOICE_SWITCH, TourStep.VOICE_SPEED,
             // 取诗与关键词没有自己的设置页，就跟着语音页一起讲（用户 2026-11-05 定的规则）。
@@ -294,6 +302,10 @@ object OnboardingTour {
         TourStep.MENU_SETTINGS, TourStep.MENU_PLACEMENT, TourStep.MENU_COMPACT, TourStep.MENU_OTHERS ->
             targets[TourStep.MENU_BUTTON]
         TourStep.WAIT_ERROR -> targets[TourStep.SEND]
+        // 添加/编辑弹窗是 AlertDialog（独立 window），内部坐标不可靠：
+        // 选预设与创建沿用「添加服务」按钮；填 Key 沿用刚打开的供应商卡。
+        TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE -> targets[TourStep.PROVIDER_ADD]
+        TourStep.PROVIDER_KEY -> targets[TourStep.PROVIDER_CARD] ?: targets[TourStep.PROVIDER_ADD]
         else -> targets[at]
     }
 
@@ -516,9 +528,11 @@ object TourCopy {
         TourStep.SETTINGS_APPEARANCE -> R.string.onboarding_title_settings_appearance
         TourStep.SETTINGS_DATA -> R.string.onboarding_title_settings_data
         TourStep.BACK_TO_ROOT -> R.string.onboarding_title_back_to_root
+        TourStep.PROVIDER_ADD -> R.string.onboarding_title_provider_add
+        TourStep.PROVIDER_PRESET -> R.string.onboarding_title_provider_preset
+        TourStep.PROVIDER_CREATE -> R.string.onboarding_title_provider_create
+        TourStep.PROVIDER_CARD -> R.string.onboarding_title_provider_card
         TourStep.PROVIDER_KEY -> R.string.onboarding_title_provider_key
-        TourStep.PROVIDER_URL -> R.string.onboarding_title_provider_url
-        TourStep.PROVIDER_MODEL -> R.string.onboarding_title_provider_model
         TourStep.VOICE_MODEL -> R.string.onboarding_title_voice_model
         TourStep.VOICE_SWITCH -> R.string.onboarding_title_voice_switch
         TourStep.VOICE_MAIN_SWITCH -> R.string.onboarding_title_voice_main_switch
@@ -553,19 +567,12 @@ object TourCopy {
         TourStep.MENU_SETTINGS -> R.string.onboarding_body_menu_settings
         TourStep.SETTINGS_PROVIDER -> R.string.onboarding_body_settings_provider
 
-        // ── 供应商三栏：段1 讲概念，段2 讲该填什么 ──
-        TourStep.PROVIDER_KEY -> if (stage == TOUR_STAGE_PROVIDER_INTRO_DONE)
-            R.string.onboarding_body_provider_key_intro
-        else
-            R.string.onboarding_body_provider_key_setup
-        TourStep.PROVIDER_URL -> if (stage == TOUR_STAGE_PROVIDER_INTRO_DONE)
-            R.string.onboarding_body_provider_url_intro
-        else
-            R.string.onboarding_body_provider_url_setup
-        TourStep.PROVIDER_MODEL -> if (stage == TOUR_STAGE_PROVIDER_INTRO_DONE)
-            R.string.onboarding_body_provider_model_intro
-        else
-            R.string.onboarding_body_provider_model_setup
+        // ── 供应商页：多 provider 流程（选内置 → 创建 → 开卡 → 填 Key）──
+        TourStep.PROVIDER_ADD -> R.string.onboarding_body_provider_add
+        TourStep.PROVIDER_PRESET -> R.string.onboarding_body_provider_preset
+        TourStep.PROVIDER_CREATE -> R.string.onboarding_body_provider_create
+        TourStep.PROVIDER_CARD -> R.string.onboarding_body_provider_card
+        TourStep.PROVIDER_KEY -> R.string.onboarding_body_provider_key_setup
 
         // ── 设置根页各入口 ──
         TourStep.SETTINGS_VOICE -> R.string.onboarding_body_settings_voice
@@ -643,8 +650,10 @@ object TourCopy {
         TourStep.SETTINGS_CHAT, TourStep.SETTINGS_APPEARANCE, TourStep.SETTINGS_DATA,
         TourStep.BACK_TO_ROOT -> TourMode.ACTION
 
-        TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL ->
-            if (stage == TOUR_STAGE_PROVIDER_INTRO_DONE) TourMode.TEACH else TourMode.SOFT
+        // 新流程每一步都要用户真动手（点/上划选/填），触摸穿透且不给「下一步」，
+        // 由 advanceIfAt 在各操作回调里驱动推进。
+        TourStep.PROVIDER_ADD, TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE,
+        TourStep.PROVIDER_CARD, TourStep.PROVIDER_KEY -> TourMode.ACTION
 
         TourStep.VOICE_MAIN_SWITCH, TourStep.VOICE_OVERLAY_SWITCH -> TourMode.SOFT
 
@@ -733,6 +742,29 @@ fun OnboardingSpotlight(
     onNext: () -> Unit,
     onSkip: () -> Unit,
 ) {
+    // 不用 Dialog 承载：Dialog window 会拦截触摸，ACTION 步无法穿透到下层控件。
+    // 供应商页等业务弹窗改为同 window 内的 Compose overlay（见 ProviderPage），
+    // 本 Spotlight 挂在 Scaffold 外层，z-order 天然高于它们，坐标同系、触摸可穿透。
+    SpotlightContent(step, onNext, onSkip)
+}
+
+@Composable
+private fun SpotlightContent(
+    step: TourStep,
+    onNext: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    // 供应商按页引导最后一步（5/5 填 Key）：此前只靠"填了 Key"推进，
+    // 用户若已在别处填过、或干脆不填，卡片就永久卡住不消失（缺消失触发）。
+    // 补 5 秒兜底：进入该步 5 秒后自动推进结束。step 变化会取消旧计时，
+    // 用户提前填 Key 正常推进后不会重复触发。
+    LaunchedEffect(step) {
+        if (step == TourStep.PROVIDER_KEY) {
+            delay(5_000)
+            OnboardingTour.advanceIfAt(TourStep.PROVIDER_KEY)
+        }
+    }
+
     val density = LocalDensity.current
     val holeRadius = with(density) { 16.dp.toPx() }
     val strokeWidth = with(density) { 2.dp.toPx() }
@@ -745,6 +777,7 @@ fun OnboardingSpotlight(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Color.Transparent)
             .then(
                 if (letsUserAct) Modifier
                 else Modifier.pointerInput(step) { detectTapGestures { onNext() } }

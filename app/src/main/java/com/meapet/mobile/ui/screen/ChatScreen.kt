@@ -292,7 +292,8 @@ fun ChatScreenContent(
         val inSettings = !stageStaysOnChat && (
             OnboardingTour.endStage > TOUR_STAGE_PROVIDER_INTRO_DONE ||
                 OnboardingTour.step in setOf(
-                    TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL
+                    TourStep.PROVIDER_ADD, TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE,
+                    TourStep.PROVIDER_CARD, TourStep.PROVIDER_KEY
                 )
             )
         if (inSettings) currentPage = Page.SETTINGS
@@ -1146,9 +1147,13 @@ private fun MessageList(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 88.dp)
+                // 下缘拓到屏幕底：输入框留白放 contentPadding（只缩内容、不缩控件 bounds），
+                // 否则消息控件下缘停在输入框中上部分（控件视角 visible bottom 被顶到 1368）。
                 .padding(horizontal = 4.dp, vertical = 8.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = 8.dp,
+                bottom = 88.dp, // 内容仍避开输入框，最后一条不被遮
+            ),
             verticalArrangement = Arrangement.Bottom
         ) {
             if (state.messages.isEmpty()) {

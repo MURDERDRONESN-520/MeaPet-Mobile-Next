@@ -1,6 +1,5 @@
 package com.meapet.mobile.ui.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,14 +9,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,15 +47,17 @@ fun ModelArgPreviewPopup(
     // 档位全集（pi-ai 标准档；不依赖 catalog，任何模型都能显式指定）
     val effortLevels = listOf("off", "low", "medium", "high", "xhigh", "max", "minimal")
 
+    // 显示文案与回填值分离：档位阶段只显示档位（provider/model 过长会挤掉档位），
+    // 但回填仍是完整的 /model <p/m> <档位>，保证命令可直接发送。
+    data class Candidate(val label: String, val insert: String)
     val candidates = if (isEffortStage && modelArg.isNotBlank()) {
-        // 档位候选：/model p/m + 档位
         effortLevels
             .filter { it.contains(effortArg, ignoreCase = true) }
-            .map { "$modelArg $it" }
+            .map { Candidate(label = it, insert = "$modelArg $it") }
     } else {
-        // 模型候选：provider/model 全名
         providers.flatMap { p -> p.models.map { "${p.id}/${it.id}" } }
             .filter { it.contains(modelArg, ignoreCase = true) }
+            .map { Candidate(label = it, insert = "$it ") } // 尾空格：选完模型直接进入档位阶段
     }
     if (candidates.isEmpty()) return
 
@@ -66,8 +65,7 @@ fun ModelArgPreviewPopup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = backgroundAlpha))
+                .previewSurface(backgroundAlpha)
                 .heightIn(max = (5 * 40).dp)
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 4.dp),
@@ -76,15 +74,12 @@ fun ModelArgPreviewPopup(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        // 模型候选回填带尾空格 → 直接进入档位候选阶段（像 /model p/m 一样连续补全）
-                        .clickable {
-                            onPick("${SlashCommand.MODEL} $candidate" + if (!isEffortStage) " " else "")
-                        }
+                        .clickable { onPick("${SlashCommand.MODEL} ${candidate.insert}") }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = candidate,
+                        text = candidate.label,
                         style = MaterialTheme.typography.bodyMedium,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurface,

@@ -1,6 +1,8 @@
 package com.meapet.mobile.ui.screen.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,18 +45,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.ui.onboarding.tourHole
@@ -110,7 +109,16 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
             providers.forEach { provider ->
                 ProviderCard(
                     provider = provider,
-                    onEdit = { editingId = provider.id },
+                    tourTarget = provider.id.equals("nvidia", ignoreCase = true),
+                    onEdit = {
+                        // 新手引导：用户真的点开了英伟达的卡才推进到填 Key
+                        if (provider.id.equals("nvidia", ignoreCase = true)) {
+                            com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
+                                com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_CARD
+                            )
+                        }
+                        editingId = provider.id
+                    },
                     onDelete = {
                         scope.launch {
                             store.removeProvider(provider.id)
@@ -123,13 +131,19 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
         }
 
         OutlinedButton(
-            onClick = { showAddDialog = true },
-            // 引导 PROVIDER_KEY/URL/MODEL 三步共用这个入口锚点：三步都是讲解型（段1 TEACH），
-            // 指向「添加服务」入口即可（点开后能见到 url/model，key 在编辑弹窗里）。
+            onClick = {
+                // 新手引导：用户真的点了「添加服务」才推进到选预设
+                com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
+                    com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_ADD
+                )
+                showAddDialog = true
+            },
+            // 新引导：点「添加服务」进弹窗选英伟达 → 创建 → 开卡 → 填 Key。
+            // 弹窗内的选预设/创建两步坐标不可靠，锚点沿用本按钮；开卡/填 Key 锚点在卡片上。
             modifier = Modifier.fillMaxWidth()
-                .tourHole(TourStep.PROVIDER_KEY)
-                .tourHole(TourStep.PROVIDER_URL)
-                .tourHole(TourStep.PROVIDER_MODEL),
+                .tourHole(TourStep.PROVIDER_ADD)
+                .tourHole(TourStep.PROVIDER_PRESET)
+                .tourHole(TourStep.PROVIDER_CREATE),
         ) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Spacer(Modifier.width(4.dp))
@@ -211,8 +225,15 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
 }
 
 @Composable
-private fun ProviderCard(provider: ProviderConfig, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
+private fun ProviderCard(
+    provider: ProviderConfig,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    /** 引导「打开英伟达的卡」只框住这一张（新引导锚点）。 */
+    tourTarget: Boolean = false,
+) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit)
+        .then(if (tourTarget) Modifier.tourHole(TourStep.PROVIDER_CARD) else Modifier)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -269,16 +290,28 @@ private fun AddProviderDialog(
     var key by remember { mutableStateOf("") }
     var keyVisibleLocal by remember { mutableStateOf(false) }
     var customModels by remember { mutableStateOf<List<ProviderModel>>(emptyList()) }
-    // 内置预设的模型预填（dsh：选内置 provider 后从目录加载全部模型，用户可见/可编辑）
-    var presetModels by remember { mutableStateOf<List<ProviderModel>>(emptyList()) }
-    val selectedPresetForEffect = presetId?.let { catalog.preset(it) }
-    androidx.compose.runtime.LaunchedEffect(selectedPresetForEffect?.id) {
-        presetModels = selectedPresetForEffect?.models?.map { m ->
-            ProviderModel(id = m.id, displayName = m.name, contextWindow = m.context,
-                maxOutput = m.output, inputText = m.input.contains("text"),
-                inputImage = m.input.contains("image") || m.input.isEmpty(),
-                reasoning = m.reasoning, reasoningEfforts = m.efforts, compat = m.compat)
-        } ?: emptyList()
+    // 内置预设的模型快照：创建 provider 时从 catalog 派生全部模型。
+    // 这里不展示模型列表（添加弹窗只选供应商），仅作为创建入参与可创建判断。
+    // keyed remember：presetId 变化时同步重建，不经过 LaunchedEffect——
+    // 原 effect 异步赋值在切换预设时会让界面先拿旧 preset 的 N 张卡重组一次造成卡顿。
+    val selectedPresetForModels = presetId?.let { catalog.preset(it) }
+    var presetModels: List<ProviderModel> by remember(presetId) {
+        mutableStateOf<List<ProviderModel>>(
+            selectedPresetForModels?.models?.map { m ->
+                ProviderModel(id = m.id, displayName = m.name, contextWindow = m.context,
+                    maxOutput = m.output, inputText = m.input.contains("text"),
+                    inputImage = m.input.contains("image") || m.input.isEmpty(),
+                    reasoning = m.reasoning, reasoningEfforts = m.efforts, compat = m.compat)
+            } ?: emptyList()
+        )
+    }
+    // 新手引导：用户真的选了英伟达预设才推进（选别的预设不推进）
+    androidx.compose.runtime.LaunchedEffect(presetId) {
+        if (presetId.equals("nvidia", ignoreCase = true)) {
+            com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
+                com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_PRESET
+            )
+        }
     }
     // 获取可用模型（对齐 DSH ModelListEditor 的 fetchModels）
     var fetchBusy by remember { mutableStateOf(false) }
@@ -313,17 +346,27 @@ private fun AddProviderDialog(
                 if (usePreset) {
                     Text(stringResource(R.string.provider_page_preset_list),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    catalog.presets().forEach { p ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().clickable { presetId = p.id },
-                        ) {
-                            Checkbox(presetId == p.id, onCheckedChange = null)
-                            Column(Modifier.weight(1f)) {
-                                Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(p.id, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // 列表本体是一个独立块；引导提示放在块外、其下侧，视觉上不属于列表项。
+                    Column {
+                        catalog.presets().forEach { p ->
+                            // 照抄模型卡「输入类型勾选」的写法：onCheckedChange 直接挂在 Checkbox 上。
+                            // 此前用 Row.clickable + Checkbox(onCheckedChange=null) 由整行代处理，
+                            // 点击有很长延迟；改成 Checkbox 自己处理即无延迟。
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Checkbox(presetId == p.id, onCheckedChange = { if (it) presetId = p.id })
+                                Column(Modifier.weight(1f)) {
+                                    Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    // 内置供应商 name 常与 id 相同（如 amazon-bedrock）——只在两者不同时
+                                    // 才补一行 id，避免同一名称显示两次。
+                                    if (p.id != p.name) {
+                                        Text(p.id, style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
                             }
                         }
                     }
@@ -332,8 +375,6 @@ private fun AddProviderDialog(
                             selectedPreset.baseUrl, selectedPreset.protocols.firstOrNull() ?: "", selectedPreset.models.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        // dsh：选内置 provider 后从目录加载全部模型，用户可见/可编辑
-                        ModelListSection(models = presetModels, onModelsChange = { presetModels = it }, catalog = catalog)
                     }
                 } else {
                     OutlinedTextField(id, { id = it.trim() },
@@ -402,21 +443,41 @@ private fun AddProviderDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                if (usePreset && selectedPreset != null) {
-                    onAdd(ProviderConfig(id = selectedPreset.id, displayName = selectedPreset.id,
-                        apiUrl = selectedPreset.baseUrl,
-                        protocol = selectedPreset.protocols.firstOrNull() ?: "openai-completions",
-                        models = presetModels, presetId = selectedPreset.id, compat = selectedPreset.compat), "")
-                } else {
-                    // 自定义：id 永久、显示名回退 id、协议用户选、key 单独写
-                    onAdd(ProviderConfig(id = id, displayName = displayName.ifBlank { id }, apiUrl = url.trim(),
-                        protocol = protocol, models = customModels, presetId = null), key.trim())
+        // 提示独占一行，取消/创建两个按钮放在提示的下一行（都在底部按钮区，不随列表滚动）。
+        // 两个按钮必须塞进同一个 slot 才能同处一行——Material3 AlertDialog 的 confirm/dismiss
+        // 是两个独立 slot，分开放会一左一右，没法排到提示下方同一行。
+        confirmButton = {},
+        dismissButton = {
+            Column(Modifier.fillMaxWidth()) {
+                if (usePreset) {
+                    Text(stringResource(R.string.provider_page_preset_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
                 }
-            }, enabled = canCreate) { Text(stringResource(R.string.provider_page_create)) }
+                Row(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_page_cancel)) }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = {
+                        // 新手引导：创建成功才推进到「打开英伟达的卡」
+                        com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
+                            com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_CREATE
+                        )
+                        if (usePreset && selectedPreset != null) {
+                            onAdd(ProviderConfig(id = selectedPreset.id, displayName = selectedPreset.id,
+                                apiUrl = selectedPreset.baseUrl,
+                                protocol = selectedPreset.protocols.firstOrNull() ?: "openai-completions",
+                                models = presetModels, presetId = selectedPreset.id, compat = selectedPreset.compat), "")
+                        } else {
+                            // 自定义：id 永久、显示名回退 id、协议用户选、key 单独写
+                            onAdd(ProviderConfig(id = id, displayName = displayName.ifBlank { id }, apiUrl = url.trim(),
+                                protocol = protocol, models = customModels, presetId = null), key.trim())
+                        }
+                    }, enabled = canCreate) { Text(stringResource(R.string.provider_page_create)) }
+                }
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_page_cancel)) } },
     )
 }
 
@@ -472,7 +533,15 @@ private fun EditProviderDialog(
                 Text(stringResource(R.string.provider_page_id_readonly_hint),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
-                    key, { key = it },
+                    key, { v ->
+                        key = v
+                        // 新手引导：用户真的填了 Key 才推进（空输入不推进）
+                        if (v.isNotBlank() && provider.id.equals("nvidia", ignoreCase = true)) {
+                            com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
+                                com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_KEY
+                            )
+                        }
+                    },
                     label = { Text(stringResource(R.string.provider_page_key)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     visualTransformation = if (keyVisible) VisualTransformation.None
@@ -485,33 +554,10 @@ private fun EditProviderDialog(
                     },
                 )
                 Spacer(Modifier.height(8.dp))
-                // 请求兼容开关（按 pi-ai 固化 schema 有限选项）
-                Text(stringResource(R.string.provider_page_compat), fontWeight = FontWeight.SemiBold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(compat.supportsDeveloperRole == true,
-                        { compat = compat.copy(supportsDeveloperRole = it) })
-                    Text(stringResource(R.string.provider_page_compat_dev_role))
-                    Spacer(Modifier.width(12.dp))
-                    Checkbox(compat.supportsReasoningEffort == true,
-                        { compat = compat.copy(supportsReasoningEffort = it) })
-                    Text(stringResource(R.string.provider_page_compat_reasoning))
-                }
-                OutlinedTextField(
-                    compat.maxTokensField ?: "", { v ->
-                        compat = compat.copy(maxTokensField = v.trim().ifBlank { null })
-                    },
-                    label = { Text(stringResource(R.string.provider_page_compat_max_field)) },
-                    placeholder = { Text(com.meapet.mobile.settings.ProviderCompat.MAX_TOKENS_FIELDS.joinToString("/")) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    compat.thinkingFormat ?: "", { v ->
-                        compat = compat.copy(thinkingFormat = v.trim().ifBlank { null })
-                    },
-                    label = { Text(stringResource(R.string.provider_page_compat_thinking_format)) },
-                    placeholder = { Text(com.meapet.mobile.settings.ProviderCompat.THINKING_FORMATS.joinToString("/")) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
+                // 请求兼容开关（supportsDeveloperRole/supportsReasoningEffort/maxTokensField/thinkingFormat）
+                // 全部是 DSH catalog/config 层的元数据（model 级 compat 可覆盖 route 级），
+                // 供应商编辑 UI 不暴露——不显示（不是置灰）。
+                // 供应商 ID 例外：/model 命令会用到，才保留显示。
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -746,6 +792,9 @@ private fun ModelListSection(
     fetchError?.let {
         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
+    // 用普通 Column：本段被外层 verticalScroll 包着，嵌套同向 LazyColumn 会闪退
+    // （见 ProviderPage 其他段落的既有踩坑注释）。添加弹窗已不展示模型列表，
+    // 勾选延迟的根因（193 张卡全量组合）随列表移除消失，供应商卡保持原样。
     models.forEachIndexed { index, model ->
         ModelRow(
             model = model,

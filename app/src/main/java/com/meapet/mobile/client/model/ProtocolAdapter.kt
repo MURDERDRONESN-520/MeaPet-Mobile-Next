@@ -120,7 +120,17 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
                            stream: Boolean,
                            ): String = buildJsonObject {
         put("model", model)
-        put("messages", buildJsonArray { messages.forEach { add(it) } })
+        // DSH/pi-ai: supportsDeveloperRole=false 时 system 提示必须用 `system`（pi-ai 默认会按
+        // baseURL 把 reasoning 模型的 system 猜成 `developer`，多数 OpenAI 兼容网关拒收）。
+        // 我方 canonical 消息本就是 system；此处显式门禁，保证任何上游改写都不会变 developer。
+        put("messages", buildJsonArray { messages.forEach { msg ->
+            if (compat?.supportsDeveloperRole == false && msg["role"]?.jsonPrimitive?.contentOrNull == "developer") {
+                add(buildJsonObject {
+                    put("role", "system")
+                    msg["content"]?.let { put("content", it) }
+                })
+            } else add(msg)
+        } })
         temperature?.let { put("temperature", it) }
         // compat.maxTokensField（pi-ai 语义）：默认 max_tokens；显式 max_completion_tokens 时改字段名
         maxTokens?.let { mt ->
@@ -131,8 +141,12 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
         tools?.let { put("tools", it) }
         toolChoice?.let { put("tool_choice", it) }
         // compat.thinkingFormat：全量对齐 pi-ai 的各家"思考开关/强度"字段形状
-        val on = effort.isNotBlank()
-        val budget = thinkingBudgetForLevel(effort, maxTokens)
+        // DSH/pi-ai: supportsReasoningEffort=false 时端点不接受 reasoning_effort——
+        // 所有 thinkingFormat 分支都不得下发档位字段（仍可下发各家自己的思考开关）。
+        val effortAllowed = compat?.supportsReasoningEffort != false
+        val effectiveEffort = if (effortAllowed) effort else ""
+        val on = effectiveEffort.isNotBlank()
+        val budget = thinkingBudgetForLevel(effectiveEffort, maxTokens)
         when (compat?.thinkingFormat) {
             "zai" -> {
                 put("thinking", buildJsonObject {
@@ -149,23 +163,28 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
                 put("enable_thinking", on)
                 put("preserve_thinking", true)
             })
-            "chat-template" -> compat.chatTemplateKwargs?.let { put("chat_template_kwargs", resolveTemplate(it, effort, budget)) }
+            "chat-template" -> compat.chatTemplateKwargs?.let { put("chat_template_kwargs", resolveTemplate(it, effectiveEffort, budget)) }
             "baseten" -> {
-                compat.chatTemplateArgs?.let { put("chat_template_args", resolveTemplate(it, effort, budget)) }
-                put("reasoning_effort", if (on) effort else "none")
+                compat.chatTemplateArgs?.let { put("chat_template_args", resolveTemplate(it, effectiveEffort, budget)) }
+                // supportsReasoningEffort=false：完全不发该字段（不是发 "none"）
+                if (effortAllowed) put("reasoning_effort", if (on) effort else "none")
             }
             "deepseek" -> {
                 put("thinking", buildJsonObject { put("type", if (on) "enabled" else "disabled") })
                 if (on) put("reasoning_effort", effort)
             }
-            "openrouter" -> put("reasoning", buildJsonObject {
-                put("effort", if (on) effort else "none")
-            })
+            "openrouter" -> {
+                // 同上：不在 reasoning 对象里塞 effort
+                put("reasoning", buildJsonObject {
+                    if (effortAllowed) put("effort", if (on) effort else "none")
+                    if (!effortAllowed) put("enabled", on)
+                })
+            }
             "together" -> {
                 put("reasoning", buildJsonObject { put("enabled", on) })
                 if (on) put("reasoning_effort", effort)
             }
-            "string-thinking" -> put("thinking", if (on) effort else "none")
+            "string-thinking" -> put("thinking", if (on) effectiveEffort else "none")
             else -> if (on) put("reasoning_effort", effort) // OpenAI 标准
         }
         // thinkingTokenBudgetField：思考与回答共享 max_tokens 时留余量，独立顶层预算字段

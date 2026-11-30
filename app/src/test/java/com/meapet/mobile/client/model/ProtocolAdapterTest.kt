@@ -187,6 +187,50 @@ class ProtocolAdapterTest {
     }
 
     @Test
+    fun `supportsReasoningEffort为false时不发档位字段`() {
+        val compat = com.meapet.mobile.settings.ProviderCompat(supportsReasoningEffort = false)
+        // OpenAI 标准分支：原本会发 reasoning_effort
+        val body = parse(OpenAiCompletionsAdapter.buildBody(
+            "m", sampleMessages, null, 100, null, null, effort = "high", compat = compat,
+        ))
+        assertEquals(null, body["reasoning_effort"])
+        // baseten：原本即使 off 也发 "none"
+        val bt = com.meapet.mobile.settings.ProviderCompat(
+            supportsReasoningEffort = false, thinkingFormat = "baseten",
+        )
+        val btBody = parse(OpenAiCompletionsAdapter.buildBody(
+            "m", sampleMessages, null, 100, null, null, effort = "high", compat = bt,
+        ))
+        assertEquals(null, btBody["reasoning_effort"])
+        // openrouter：reasoning 对象里不应有 effort
+        val or = com.meapet.mobile.settings.ProviderCompat(
+            supportsReasoningEffort = false, thinkingFormat = "openrouter",
+        )
+        val orBody = parse(OpenAiCompletionsAdapter.buildBody(
+            "m", sampleMessages, null, 100, null, null, effort = "high", compat = or,
+        ))
+        assertEquals(null, orBody["reasoning"]?.jsonObject?.get("effort"))
+        // 未设该字段（null）时照旧发送（零回归）
+        val normal = parse(OpenAiCompletionsAdapter.buildBody(
+            "m", sampleMessages, null, 100, null, null, effort = "high",
+        ))
+        assertEquals("high", normal["reasoning_effort"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `supportsDeveloperRole为false时system消息保持system`() {
+        val compat = com.meapet.mobile.settings.ProviderCompat(supportsDeveloperRole = false)
+        val dev = buildJsonObject { put("role", "developer"); put("content", "你是助手") }
+        val body = parse(OpenAiCompletionsAdapter.buildBody(
+            "m", listOf(dev), null, 100, null, null, compat = compat,
+        ))
+        assertEquals("system", body["messages"]?.jsonArray?.get(0)?.jsonObject?.get("role")?.jsonPrimitive?.content)
+        // 未设时原样透传
+        val normal = parse(OpenAiCompletionsAdapter.buildBody("m", listOf(dev), null, 100, null, null))
+        assertEquals("developer", normal["messages"]?.jsonArray?.get(0)?.jsonObject?.get("role")?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun `工具回灌消息在各协议正确转换`() {
         val toolMsg = buildJsonObject {
             put("role", "tool")

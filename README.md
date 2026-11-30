@@ -4,7 +4,7 @@ Android 上的 Live2D AI 桌宠
 
 本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生，安卓端上游为 llz121517 的 mea-pet-mobile；本仓库是独立维护的社区分支，以 `main` 为发布线。两条线签名证书不同、不能互相覆盖安装。
 
-wish coding 项目
+Vibe Coding 项目
 
 ---
 

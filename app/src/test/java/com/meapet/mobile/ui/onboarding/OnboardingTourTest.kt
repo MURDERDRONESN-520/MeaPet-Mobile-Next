@@ -34,7 +34,9 @@ class OnboardingTourTest {
             listOf(
                 TourStep.INPUT, TourStep.SEND, TourStep.WAIT_ERROR, TourStep.ERROR,
                 TourStep.MENU_BUTTON, TourStep.MENU_SETTINGS,
-                TourStep.SETTINGS_PROVIDER, TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
+                TourStep.SETTINGS_PROVIDER,
+                TourStep.PROVIDER_ADD, TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE,
+                TourStep.PROVIDER_CARD, TourStep.PROVIDER_KEY,
                 TourStep.STAGE_END,
             ),
             chain,
@@ -48,9 +50,10 @@ class OnboardingTourTest {
     fun stageTwoChainEndsWithVoiceIntro() {
         OnboardingTour.startAt(TOUR_STAGE_VOICE_INTRO_DONE)
         assertEquals(
-            "提供商三栏讲完要退出去认语音这一节",
+            "多provider流程讲完要退出去认语音这一节",
             listOf(
-                TourStep.PROVIDER_KEY, TourStep.PROVIDER_URL, TourStep.PROVIDER_MODEL,
+                TourStep.PROVIDER_ADD, TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE,
+                TourStep.PROVIDER_CARD, TourStep.PROVIDER_KEY,
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_VOICE,
                 TourStep.VOICE_MODEL, TourStep.VOICE_SWITCH, TourStep.VOICE_SPEED,
                 // 取诗与关键词没有自己的设置页 ⇒ 跟着语音页一起讲（用户 2026-11-05 定的规则）
@@ -141,22 +144,19 @@ class OnboardingTourTest {
     }
 
     @Test
-    fun sameStepSaysDifferentThingsPerStage() {
+    fun providerFlowStepsHaveTheirOwnCopy() {
         OnboardingTour.start()
         assertEquals(
-            "段1 讲概念",
-            R.string.onboarding_body_provider_key_intro,
-            TourCopy.bodyRes(TourStep.PROVIDER_KEY, TOUR_STAGE_PROVIDER_INTRO_DONE),
+            R.string.onboarding_body_provider_add,
+            TourCopy.bodyRes(TourStep.PROVIDER_ADD, TOUR_STAGE_PROVIDER_INTRO_DONE),
         )
         assertEquals(
-            "段2 讲该填什么",
-            R.string.onboarding_body_provider_key_setup,
-            TourCopy.bodyRes(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE),
+            R.string.onboarding_body_provider_preset,
+            TourCopy.bodyRes(TourStep.PROVIDER_PRESET, TOUR_STAGE_VOICE_INTRO_DONE),
         )
-        assertNotEquals(
-            "两套文案不能混在一起",
-            R.string.onboarding_body_provider_key_intro,
-            TourCopy.bodyRes(TourStep.PROVIDER_KEY, TOUR_STAGE_VOICE_INTRO_DONE),
+        assertEquals(
+            R.string.onboarding_body_provider_key_setup,
+            TourCopy.bodyRes(TourStep.PROVIDER_KEY, TOUR_STAGE_PROVIDER_INTRO_DONE),
         )
 
         // 识屏同一步：段3 是"这是什么"，段4 是"把它打开"——教设置段按开关现值分 on/off 两支
@@ -193,8 +193,9 @@ class OnboardingTourTest {
         assertEquals(TourMode.ACTION, TourCopy.modeOf(TourStep.INPUT, TOUR_STAGE_PROVIDER_INTRO_DONE))
         assertEquals(TourMode.ACTION, TourCopy.modeOf(TourStep.BACK_TO_ROOT, TOUR_STAGE_VOICE_INTRO_DONE))
         assertEquals(TourMode.ACTION, TourCopy.modeOf(TourStep.SETTINGS_SCREEN, TOUR_STAGE_SCREEN_INTRO_DONE))
-        assertEquals("段1 那三栏只讲解，不让打字", TourMode.TEACH, TourCopy.modeOf(TourStep.PROVIDER_KEY, 1))
-        assertEquals("段2 要用户真把 Key 填进去", TourMode.SOFT, TourCopy.modeOf(TourStep.PROVIDER_KEY, 2))
+        assertEquals("新流程每一步都要用户真动手", TourMode.ACTION,
+            TourCopy.modeOf(TourStep.PROVIDER_KEY, 1))
+        assertEquals("填 Key 也要真打字", TourMode.ACTION, TourCopy.modeOf(TourStep.PROVIDER_KEY, 2))
         assertEquals(TourMode.SOFT, TourCopy.modeOf(TourStep.VOICE_MAIN_SWITCH, 3))
         assertEquals("段3 识屏只认门", TourMode.TEACH, TourCopy.modeOf(TourStep.SCREEN_MASTER, 3))
         assertEquals("段4 识屏要真开", TourMode.SOFT, TourCopy.modeOf(TourStep.SCREEN_MASTER, 4))
