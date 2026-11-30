@@ -12,6 +12,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.8.3] - 2026-12-01
+
+正式版（`versionCode = 20`）；数据格式 schema 与 1.8.2 一致，同签名可从 1.8.2 直接覆盖安装。
+
+### Added
+
+- **多 provider 体系**：供应商页卡片式管理（内置预设 / 自定义端点）、`/provider` 命令入口、Provider ID 永久不可改、模型级 compat 下沉、请求快照最小集、当前选择五字段统一写入闸门；供应商页 compat 字段（最大输出字段名 / 思考格式 / 两个开关）按 DSH 收回归 catalog 层、UI 不暴露。
+- **模型与推理**：`/model` 单开列表按供应商分组 + 参数预览档位候选（不再显示供应商/模型，避免长名挤掉档位）；推理档位全链路、默认档降级 + 未知模型探测存储、思考内容与正文分离展示。
+- **请求管道**：请求编排模块化 + interceptor waterfall + step 内重试 + attempt 落库；四协议 SSE 多帧（completions / responses / anthropic / google），settle-then-commit；inbox 真排队（连发不丢中间正文）。
+- **DSH 底层对齐**：SessionEvent append-only 日志 + replay/resume、session projection seam、core/tools 受保护执行、agent events/scope、compaction 事务括号与孤儿锁检测。
+- **初始化与引导**：初始化弹窗改独占全屏页；供应商引导重做（添加服务→选英伟达→创建→开卡→填 Key，末步 5 秒兜底消失）。
+- **自动检查更新**：预填本仓库 Gitee releases API（关于页可清空 = 不检查）。
+
+### Changed
+
+- 升级备份门改为二选一都盖章（导出 / 不导出接受风险），取消"暂不再问"——数据一旦转换，再导出已是改后数据无原件意义；老三键→provider 迁移排在备份门放行之后（先导出再动数据）。
+- 命令预览统一灰低色 + 左下→右上细斜线；档 2/3 消息区下缘铺到屏幕底（输入框留白移到 contentPadding）。
+
+### Fixed
+
+- 冷启动闪退：ProviderStore 的 DataStore key 声明前移，修协程抢跑读空 key 的 NPE。
+- 供应商勾选延迟：改 keyed remember 同步派生 + 移除添加弹窗选中后的模型列表（193 张卡全量组合曾卡 2.6 秒）。
+- 内置供应商名重复（name == id 只显示一次）。
+- SSE 按空行切完整帧（照 DSH `sse.ts`）；假服务 `[DONE]` 帧补 chunked 编码。
+
+### 数据兼容承诺
+
+1.8.3 可覆盖安装 1.8.2 并保留数据；可导入对外承诺的全部历史版本包：llz 1.9.0、我方 1.8.0 / 1.8.1-beta.1 / 1.8.1 / 1.8.2。源签名识别 + 映射表 + 单向向前转换链承担导入侧兼容。schema 从 1.8.1 起无变化。
+
 ## [1.8.2] - 2026-11-28
 
 正式版（`versionCode = 19`）；数据格式 schema 与 1.8.1 一致，兼容承诺见下方。
