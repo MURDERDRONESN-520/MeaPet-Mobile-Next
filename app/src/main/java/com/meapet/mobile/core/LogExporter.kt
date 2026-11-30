@@ -18,6 +18,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * 日志导出：抓取 logcat + 本进程 native crash tombstone，写入 cache，拉起系统分享菜单。
@@ -45,11 +47,17 @@ object LogExporter {
 
     /**
      * 导出日志并拉起系统分享菜单。
+     *
+     * 原版直接分享 collect() 生成的单个 .log；现改为把 cache/logs 内**全部**运行日志
+     * （collect 刚生成的最新一份 + 历史保留的，main 原样 dropLast(5) 只留最近 5 份）
+     * 打进**一个无密码 zip** 后分享——"最近几次运行日志"一次打包带走，无需口令。
+     *
      * @return 是否成功（失败时调用方可提示用户）
      */
     suspend fun exportAndShare(context: Context): Boolean = withContext(Dispatchers.IO) {
         val file = try {
-            collect(context)
+            val latest = collect(context)
+            zipLogs(context, latest)
         } catch (e: Exception) {
             Log.e(TAG, "日志抓取失败", e)
             return@withContext false
@@ -58,10 +66,40 @@ object LogExporter {
         true
     }
 
+    /**
+     * 把 cache/logs 里的 .log 打进一个无密码 zip（条目用原始字节,
+     * tombstone protobuf 不能被字符流中转）。[latest] 是本次 collect 生成的最新一份，
+     * 放进 zip 首位；其余按时间升序。zip 落在 cache/logs 外（避免被下次 collect 当日志清掉）。
+     */
+    private fun zipLogs(context: Context, latest: File): File {
+        val dir = File(context.cacheDir, LOG_DIR)
+        val logs = dir.listFiles()
+            ?.filter { it.name.endsWith(".log", ignoreCase = true) && it.isFile }
+            ?.sortedBy { it.lastModified() }
+            .orEmpty()
+            .let { all -> if (latest in all) listOf(latest) + (all - latest) else all }
+
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        // zip 必须落在 FileProvider 已授权的 cache/logs/ 内（file_paths.xml: <cache-path path="logs/">），
+        // 否则 getUriForFile 抛 "Failed to find configured root" 闪退。
+        val zip = File(dir, "meapet-logs-$stamp.zip")
+        zip.outputStream().buffered().use { out ->
+            ZipOutputStream(out).use { z ->
+                logs.forEach { log ->
+                    z.putNextEntry(ZipEntry(log.name))
+                    log.inputStream().use { it.copyTo(z) }
+                    z.closeEntry()
+                }
+            }
+        }
+        return zip
+    }
+
     /** 抓取日志 + tombstone，写入 cache/logs，返回文件。 */
     private fun collect(context: Context): File {
         val dir = File(context.cacheDir, LOG_DIR).apply { mkdirs() }
-        // 清理过期日志，避免堆积
+        // 清理过期日志 + 上次导出遗留的 zip（zip 只是分享产物，不该永久留存），避免堆积。
+        dir.listFiles()?.filter { it.name.endsWith(".zip", ignoreCase = true) }?.forEach { it.delete() }
         dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(5)?.forEach { it.delete() }
 
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -166,7 +204,7 @@ object LogExporter {
     private fun share(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
+            type = "application/zip"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.log_export_share_subject, file.name))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
