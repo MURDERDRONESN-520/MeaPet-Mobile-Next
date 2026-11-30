@@ -7,6 +7,7 @@ import com.meapet.mobile.chat.ConversationStore
 import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.knowledge.KnowledgeStore
 import com.meapet.mobile.memory.MemoryStore
+import com.meapet.mobile.notes.NoteStore
 import com.meapet.mobile.settings.SettingsManager
 import java.io.File
 
@@ -28,6 +29,7 @@ class AppBackupApplier(
     private val conversationManager: ConversationManager,
     private val memory: MemoryStore,
     private val knowledge: KnowledgeStore,
+    private val noteStore: NoteStore,
     private val wallpaper: WallpaperStore,
     /** 头像成品目录（`filesDir/avatar`）。与壁纸同形，但生效要回写 `avatar` 那一格。 */
     private val avatar: AvatarStore,
@@ -89,15 +91,27 @@ class AppBackupApplier(
     }
 
     override suspend fun applyMemory(text: String): BackupUndo? {
-        val before = memory.replaceWith(text)
-            ?: throw BackupImportException("记忆内容不可解析，拒绝回灌")
-        return suspend { memory.restoreAll(before) }
+        // 记忆系统已废止：旧备份包里的 MEMORY 条目不再写回记忆库，而是走同一迁移器转成日记。
+        // 撤销语义：记下迁移前受影响的那些天的日记，回滚时还原（简单起见按整库日记快照回滚）。
+        val before = knowledge.all()
+        try {
+            com.meapet.mobile.diary.MemoryToDiaryMigration(memory, knowledge).migrateFrom(text)
+        } catch (e: Exception) {
+            throw BackupImportException("旧记忆内容不可解析，无法转为日记")
+        }
+        return suspend { knowledge.restoreAll(before) }
     }
 
     override suspend fun applyKnowledge(text: String): BackupUndo? {
         val before = knowledge.replaceWith(text)
             ?: throw BackupImportException("知识库内容不可解析，拒绝回灌")
         return suspend { knowledge.restoreAll(before) }
+    }
+
+    override suspend fun applyNotes(text: String): BackupUndo? {
+        val before = noteStore.replaceWith(text)
+            ?: throw BackupImportException("记事内容不可解析，拒绝回灌")
+        return suspend { noteStore.restoreAll(before) }
     }
 
     override suspend fun applyPetForms(bundle: File): BackupUndo? {

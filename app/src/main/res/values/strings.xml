@@ -207,6 +207,7 @@
 
     <!-- 日记展示壳（DiaryPage / OverlayMenu / 斜杠）：列表/详情/编辑 + 双入口 -->
     <string name="common_diary">日记</string>
+    <string name="common_notes">记事本</string>
     <string name="slash_desc_diary">查看与编辑日记</string>
     <string name="diary_empty">还没有日记</string>
     <string name="diary_write_now">现在写日记</string>
@@ -298,6 +299,7 @@
     <string name="backup_cat_credentials">凭证 Key</string>
     <string name="backup_cat_memory">记忆</string>
     <string name="backup_cat_knowledge">知识库</string>
+    <string name="backup_cat_notes">记事本</string>
     <string name="backup_cat_chat">对话</string>
     <string name="backup_cat_wallpaper">壁纸</string>
     <string name="backup_cat_pet_form">形象</string>
@@ -855,6 +857,7 @@
     <string name="chat_export_failed_fmt">导出失败：%1$s</string>
     <string name="chat_screen_vision_fallback">云端识图失败，这次改用本地识屏</string>
     <string name="chat_send_failed_hint">发送失败，请检查网络和 API Key</string>
+    <string name="chat_error_config_incomplete">尚未配置 API 地址或模型，请先在供应商页填好</string>
     <string name="chat_retry_failed">重试失败</string>
     <string name="chat_compact_done_fmt">已把 %1$d 条旧对话压成前情摘要，最近 %2$d 条原样留着</string>
     <string name="chat_compact_failed_hint">压缩失败，历史原样保留</string>

@@ -25,6 +25,7 @@ interface BackupApplier {
     suspend fun applyChat(text: String): BackupUndo?
     suspend fun applyMemory(text: String): BackupUndo?
     suspend fun applyKnowledge(text: String): BackupUndo?
+    suspend fun applyNotes(text: String): BackupUndo?
 
     /** 壁纸按包内记录的现名落地；实现侧决定最终路径与生效方式。 */
     suspend fun applyWallpaper(fileName: String, source: File): BackupUndo?
@@ -64,6 +65,7 @@ class BackupImporter(
         BackupCategory.CREDENTIALS,
         BackupCategory.MEMORY,
         BackupCategory.KNOWLEDGE,
+        BackupCategory.NOTES,
         BackupCategory.CHAT,
         BackupCategory.WALLPAPER,
         BackupCategory.PET_FORM,
@@ -119,6 +121,8 @@ class BackupImporter(
                         applier.applyMemory(mappedText())
                     BackupCategory.KNOWLEDGE ->
                         applier.applyKnowledge(mappedText())
+                    BackupCategory.NOTES ->
+                        applier.applyNotes(mappedText())
                     BackupCategory.PET_FORM -> {
                         val out = File(stageFile.parentFile, "pet_forms_in.zip")
                         tempFiles += out

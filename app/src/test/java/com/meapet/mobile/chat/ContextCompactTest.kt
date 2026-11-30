@@ -31,6 +31,7 @@ class ContextCompactTest {
 
     private fun settings(): SettingsManager = mock<SettingsManager>().also {
         whenever(it.getModel()).thenReturn("gpt-4o-mini")
+        whenever(it.getApiUrl()).thenReturn("https://api.example.com/v1")
     }
 
     /** 桩解析器（JVM 测试无 Context）：只回资源 id——失败文案的分支对错由 id 钉，正文字样归资源值看管。 */
@@ -171,7 +172,8 @@ class ContextCompactTest {
 
     @Test
     fun `没配模型名时直接拒绝，不发请求`() = runTest {
-        val blank = mock<SettingsManager>().also { whenever(it.getModel()).thenReturn("") }
+        val blank = mock<SettingsManager>().also { whenever(it.getModel()).thenReturn("")
+        whenever(it.getApiUrl()).thenReturn("https://api.example.com/v1") }
         val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
         cm.addMessages(history(12))
         val svc = ChatService(

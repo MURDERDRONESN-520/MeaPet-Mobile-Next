@@ -345,6 +345,21 @@ class AppContainer(
 
     val memoryStore: MemoryStore get() = roomMemoryStore
 
+    /** 记事本（notes-todo）：独立库 + 独立 key blob，形态跟盘走（同记忆库口径）。 */
+    val noteStore: com.meapet.mobile.notes.NoteStore by lazy {
+        val dbFile = context.getDatabasePath(com.meapet.mobile.db.NoteDatabase.NAME)
+        val keyBlobFile = File(requireNotNull(dbFile.parentFile), com.meapet.mobile.db.DbKeyManager.NOTES_KEY_BLOB_NAME)
+        com.meapet.mobile.db.RoomNoteStore(
+            context = context,
+            factoryProvider = { dbOpenHelperFactory(dbFile, keyBlobFile, "记事本库") },
+        )
+    }
+
+    /** 到点提醒注入器（给 AI 看的）：请求时由 ChatService 调用。 */
+    val noteReminder: com.meapet.mobile.notes.NoteReminder by lazy {
+        com.meapet.mobile.notes.NoteReminder(noteStore)
+    }
+
     /** 记忆业务服务。 */
     val memoryService: MemoryService by lazy {
         MemoryService(
@@ -425,21 +440,31 @@ class AppContainer(
      * （人裁「回退要真能用，挂着当装饰等于默认档没有语义」）；首次告知的设置键在设置步骤接入
      * ——接入前库是空的（日记生产者还没落地），检索器在 EMPTY_LIBRARY 就短路返回，一条都不外发。
      */
+    /** 语义路（端侧 embedding 主路 + 云端回退）——知识与记事本共用同一条语义能力。 */
+    val semanticPaths: List<com.meapet.mobile.knowledge.SemanticPath> by lazy {
+        listOf(
+            com.meapet.mobile.knowledge.LocalEmbeddingPath(
+                embedder = embeddingEngine,
+                vecs = eventVectorIndex,
+                enabled = { settingsManager.isDlcEmbeddingEnabled() },
+            ),
+            com.meapet.mobile.knowledge.CloudSweepPath(
+                clientProvider = { apiClient },
+                modelProvider = { settingsManager.getModel() },
+            ),
+        )
+    }
+
     val knowledgeRetriever: com.meapet.mobile.knowledge.KnowledgeRetriever by lazy {
         com.meapet.mobile.knowledge.KnowledgeRetriever(
             repository = knowledgeStore,
-            semanticPaths = listOf(
-                com.meapet.mobile.knowledge.LocalEmbeddingPath(
-                    embedder = embeddingEngine,
-                    vecs = eventVectorIndex,
-                    enabled = { settingsManager.isDlcEmbeddingEnabled() },
-                ),
-                com.meapet.mobile.knowledge.CloudSweepPath(
-                    clientProvider = { apiClient },
-                    modelProvider = { settingsManager.getModel() },
-                ),
-            ),
+            semanticPaths = semanticPaths,
         )
+    }
+
+    /** 记事本语义检索（复用同一条语义路）。 */
+    val noteSemanticSearch: com.meapet.mobile.notes.NoteSemanticSearch by lazy {
+        com.meapet.mobile.notes.NoteSemanticSearch(noteStore, semanticPaths)
     }
 
     /**
@@ -513,6 +538,8 @@ class AppContainer(
             providerStore = providerStore,
             // session-event-sourcing：append-only 事件日志真相源（RoomConversationStore 实现）
             sessionEventStore = roomConversationStore,
+            // notes-todo：到点提醒注入（请求时判定，去重由 NoteReminder 承担）
+            noteReminder = noteReminder,
         )
     }
 
@@ -545,6 +572,9 @@ class AppContainer(
                 anySearchKey = settingsManager.getWebSearchAnySearchKey(),
             )
         }
+
+        // 记事本工具（notes-todo 双主体之 AI 侧）：始终挂载，与记忆工具独立。
+        tools += com.meapet.mobile.notes.tools.NoteToolExecutor(noteStore).asTools()
 
         // 记忆工具只在四档的 AUTO/TOOLS 下装配（TEXT=只读笔记、OFF=不提供工具）
         if (settingsManager.getMemoryMode().usesTools) {
@@ -757,6 +787,7 @@ class AppContainer(
         conversationManager = conversationManager,
         memory = memoryStore,
         knowledge = knowledgeStore,
+        noteStore = noteStore,
         wallpaper = wallpaperStore,
         avatar = avatarStore,
         stashDir = stashDir,
@@ -933,6 +964,20 @@ class AppContainer(
                 }
             }
         }
+    }
+
+    /**
+     * 旧记忆 → 日记一次性迁移（记忆系统整套废止）。
+     * 调用方必须在升级备份闸放行后调；迁移成功清空记忆表并写完成标记（防重复）。
+     * @return 迁移的日记天数；0 = 无数据或已迁移过。
+     */
+    suspend fun migrateMemoryToDiary(): Int {
+        if (settingsManager.isMemoryToDiaryMigrated()) return 0
+        val migration = com.meapet.mobile.diary.MemoryToDiaryMigration(memoryStore, knowledgeStore)
+        val days = migration.migrate()
+        memoryStore.clear() // 迁移成功后清空记忆库（备份已在手；库文件保留空壳供旧包导入再迁移）
+        settingsManager.setMemoryToDiaryMigrated()
+        return days
     }
 
     // ── 启动预热 ──────────────────────────────────────

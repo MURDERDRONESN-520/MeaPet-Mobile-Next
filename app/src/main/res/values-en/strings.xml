@@ -206,6 +206,7 @@
 
     <!-- Diary shell (DiaryPage / OverlayMenu / slash command): list/detail/edit + two entries -->
     <string name="common_diary">Diary</string>
+    <string name="common_notes">Notes</string>
     <string name="slash_desc_diary">View and edit diary entries</string>
     <string name="diary_empty">No diary entries yet</string>
     <string name="diary_write_now">Write diary now</string>
@@ -297,6 +298,7 @@
     <string name="backup_cat_credentials">API Keys</string>
     <string name="backup_cat_memory">Memory</string>
     <string name="backup_cat_knowledge">Knowledge</string>
+    <string name="backup_cat_notes">Notes</string>
     <string name="backup_cat_chat">Chats</string>
     <string name="backup_cat_wallpaper">Wallpaper</string>
     <string name="backup_cat_pet_form">Form</string>
@@ -854,6 +856,7 @@
     <string name="chat_export_failed_fmt">Export failed: %1$s</string>
     <string name="chat_screen_vision_fallback">Cloud vision failed; falling back to on-device screen reading this time</string>
     <string name="chat_send_failed_hint">Send failed — check the network and API key</string>
+    <string name="chat_error_config_incomplete">API URL or model is not configured. Set it up in the provider page first.</string>
     <string name="chat_retry_failed">Retry failed</string>
     <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d kept as-is</string>
     <string name="chat_compact_failed_hint">Compact failed; history left unchanged</string>

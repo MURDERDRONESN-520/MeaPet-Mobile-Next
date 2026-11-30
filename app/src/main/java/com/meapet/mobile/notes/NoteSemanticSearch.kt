@@ -1,0 +1,42 @@
+package com.meapet.mobile.notes
+
+import com.meapet.mobile.knowledge.EventUnit
+import com.meapet.mobile.knowledge.SemanticPath
+
+/**
+ * 记事本语义检索（提案"多套检索"的语义路）。
+ *
+ * 复用已有的 [SemanticPath]（端侧 embedding 主路 + 云端逐条翻回退）——notes 不是新造一套
+ * 语义实现，而是把自己的条目投影成 [EventUnit] 交给同一条语义路打分。
+ *
+ * 不可用（默认档无端侧嵌入且云端回退关闭）时返回空，由调用方降级关键词检索。
+ */
+class NoteSemanticSearch(
+    private val store: NoteStore,
+    private val semanticPaths: List<SemanticPath>,
+) {
+    /** @return 按语义分数降序的命中（score 0..1）；无可用语义路或空库返回空。 */
+    suspend fun search(question: String): List<Pair<NoteItem, Float>> {
+        val paths = semanticPaths.filter { it.available }
+        if (paths.isEmpty()) return emptyList()
+        val notes = store.all()
+        if (notes.isEmpty()) return emptyList()
+        val units = notes.map { note ->
+            EventUnit(
+                id = note.id,
+                date = java.time.Instant.ofEpochMilli(note.createdAt)
+                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),
+                content = listOfNotNull(note.content, note.filled).joinToString(" "),
+                occurredAt = note.createdAt,
+                tags = note.category?.let { listOf(it) } ?: emptyList(),
+            )
+        }
+        val byId = notes.associateBy { it.id }
+        return paths.flatMap { path ->
+            path.score(question, units).mapNotNull { hit -> byId[hit.eventId]?.to(hit.score) }
+        }
+            .groupBy({ it.first.id }, { it.second })
+            .map { (id, scores) -> byId[id]!! to scores.maxOrNull()!! }
+            .sortedByDescending { it.second }
+    }
+}

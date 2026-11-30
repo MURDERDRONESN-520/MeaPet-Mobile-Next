@@ -73,6 +73,8 @@ class ChatService(
     /** 系统提示装配（DSH core/system-prompt：声明 → 装配 → systemUpdates）。 */
     private val promptAssembler: com.meapet.mobile.chat.pipeline.PromptAssembler =
         com.meapet.mobile.chat.pipeline.DefaultPromptAssembler(),
+    /** 到点提醒注入（notes-todo 给 AI 的一面）；null = 不注入（兼容旧调用方/单测）。 */
+    private val noteReminder: com.meapet.mobile.notes.NoteReminder? = null,
     /** 历史投影（DSH deriveMessages）；null = 回落 ConversationManager.buildApiMessages 兼容路径。 */
     private val historyProjector: com.meapet.mobile.chat.pipeline.HistoryProjector? = null,
     /** append-only 事件日志（session-event-sourcing）；null = 不记事件（兼容旧调用方）。 */
@@ -499,6 +501,13 @@ class ChatService(
     ): Result<Pair<ChatMessage, ChatMessage>> = withContext(Dispatchers.IO + TurnContext()) {
         val content = userMessage.content
             val lang = language()
+            // 发送前前置校验（HTTP0 根因）：URL / 模型名未填时不发请求、不入史，
+            // 直接返回明确错误——否则底层拿到空 URL/模型名会得到无意义的 HTTP 0。
+            if (settingsManager.getApiUrl().isBlank() || settingsManager.getModel().isBlank()) {
+                return@withContext Result.failure(
+                    IllegalStateException(errorText(R.string.chat_error_config_incomplete, null))
+                )
+            }
             try {
                 // 1) 用户消息先入史：apiMessages 由历史构建，当前消息必须已在其中。
                 //    失败路径不再把它回滚出历史，而是标 failed（见 ChatMessage.failed）：
@@ -551,10 +560,13 @@ class ChatService(
                 val registry = toolRegistry
                 // 系统提示走 PromptAssembler（DSH core/system-prompt 的"声明 → 装配"边界）；
                 // memory 段当前由 tailContext 承载，不在此装配——与改造前字节一致。
+                // notes-todo：请求时判定到点未做的待办，注入 system prompt（去重由 NoteReminder 回写时间戳承担）；
+                // 不注入全量待办（那是 daily-opening-story 的生成素材）。无 reminder 时字节与改造前一致。
+                val noteInjection = noteReminder?.inject() ?: ""
                 val systemPrompt = promptAssembler.assemble(
                     base = settingsManager.getSystemPrompt(language()),
                     toolHint = registry?.hint,
-                    memory = null,
+                    memory = noteInjection.ifBlank { null },
                 )
                 val model = settingsManager.getModel()
                 // 让 ResultProjector 的 persist 回调拿到归属（唯一 turn 槽位内写，无并发）

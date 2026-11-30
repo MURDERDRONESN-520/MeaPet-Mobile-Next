@@ -402,6 +402,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // ── 旧记忆→日记一次性迁移（记忆系统废止）──
+                // 必须等升级备份闸放行（导出或接受风险）后才动数据；首装/已过闸也走这里。
+                // 迁移成功清记忆库+写完成标记；导入旧备份包里的记忆会经同一迁移器转日记。
+                LaunchedEffect(startupChecked, upgradeGateResolved) {
+                    if (!startupChecked || !upgradeGateResolved) return@LaunchedEffect
+                    container.migrateMemoryToDiary()
+                }
+
                 // ── 迁移转换失败弹窗（data-forward-conversion-module）──
                 // 旧数据转不过来时，读源登记在 DataConversionNotice（文件原样留着、库侧照
                 // Refused 处置）；这里收了再弹——等备份门与更新窗收场，避免三窗叠一帧。
@@ -427,6 +435,10 @@ class MainActivity : ComponentActivity() {
                 // 与日记页共用 activity 级同一 VM（同一 ViewModelStoreOwner）：
                 // 补记收场后由这里刷列表、递一次性回执
                 val diaryViewModel: DiaryViewModel = viewModel()
+                // 记事本页 VM（notes-todo）：复用 container 的独立 note 库。
+                val notesViewModel = remember {
+                    com.meapet.mobile.viewmodel.NotesViewModel(container.noteStore, container.noteSemanticSearch)
+                }
                 var showDiaryAckDialog by remember { mutableStateOf(false) }
                 var backfillWait by remember { mutableStateOf<DiaryBackfillWait?>(null) }
                 var diaryWriteRunning by remember { mutableStateOf(false) }
@@ -576,6 +588,7 @@ class MainActivity : ComponentActivity() {
                         !showConversionBlocked && !showDiaryAckDialog
                     ) {
                     ChatScreenContent(
+                        notesViewModel = notesViewModel,
                         onToggleOverlay = { toggleOverlay() },
                         onStageFinished = { stage ->
                             scope.launch { settingsManager.setOnboardingStage(stage) }

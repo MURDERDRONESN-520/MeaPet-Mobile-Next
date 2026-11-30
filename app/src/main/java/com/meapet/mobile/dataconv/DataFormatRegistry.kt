@@ -23,9 +23,14 @@ object DataFormatRegistry {
     /** 知识库交换格式：1 = 裸 `List<KnowledgeCard>` 数组（1.8.1 开发周期曾短暂出端）；2 = [com.meapet.mobile.knowledge.KnowledgeEnvelope]。 */
     const val KNOWLEDGE = 2
 
+    /** 记事本交换格式：1 = [com.meapet.mobile.notes.NoteEnvelope]（新功能，无历史形状）。 */
+    const val NOTES = 1
+
     // ── Room schema 版本（链步骤＝各 Database 的 Migration 对，执行引擎归 Room）──
 
     const val ROOM_CHAT = 6
     const val ROOM_MEMORY = 1
+    /** 记事本（notes-todo）：独立库，1 = 首版。 */
+    const val ROOM_NOTES = 1
     const val ROOM_KNOWLEDGE = 6
 }

@@ -60,6 +60,7 @@ class BackupImportLlzCompatTest {
         override suspend fun applyChat(text: String): BackupUndo? { received[BackupCategory.CHAT] = text; return {} }
         override suspend fun applyMemory(text: String): BackupUndo? { received[BackupCategory.MEMORY] = text; return {} }
         override suspend fun applyKnowledge(text: String): BackupUndo? { received[BackupCategory.KNOWLEDGE] = text; return {} }
+        override suspend fun applyNotes(text: String): BackupUndo? { received[BackupCategory.NOTES] = text; return {} }
         override suspend fun applyWallpaper(fileName: String, source: File): BackupUndo? = null
         override suspend fun applyPetForms(bundle: File): BackupUndo? = null
         override suspend fun applyAvatar(source: File): BackupUndo? = null

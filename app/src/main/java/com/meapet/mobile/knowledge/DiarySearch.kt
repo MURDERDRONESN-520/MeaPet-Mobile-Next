@@ -1,6 +1,5 @@
 package com.meapet.mobile.knowledge
 
-import kotlin.math.ln
 
 /**
  * 日记搜索的纯逻辑（diary-search，2026-11-25 人裁三项）。
@@ -74,34 +73,21 @@ object DiarySearch {
     }
 
     fun search(cards: List<KnowledgeCard>, query: String): List<Result> {
-        val terms = tokenize(query)
-        if (terms.isEmpty()) return emptyList()
-
         // 空日的闸门：只有 query 含完整日期，空日才可能命中（且必须精确等于该日）
         val exactDates = fullDatesIn(query)
+        val idleFlags = cards.map { it.content.isBlank() || it.content == "今日无事。" }
+        val documents = cards.map { it.id to searchableText(it) }
 
-        // IDF：docFreq = 含该词的卡数；稀有词权重高（Fuse.js/BM25 同款公式）
-        val texts = cards.map { searchableText(it) }
-        val n = cards.size.coerceAtLeast(1)
-        val idf = terms.associateWith { term ->
-            val df = texts.count { term in it }.coerceAtLeast(1)
-            ln(1.0 + (n - df + 0.5) / (df + 0.5))
-        }
-
-        return cards.mapIndexedNotNull { index, card ->
-            val isIdle = card.content.isBlank() || card.content == "今日无事。"
-            val text = texts[index]
-            val hits = terms.filter { it in text }
-            if (hits.isEmpty()) return@mapIndexedNotNull null
-            // 空日：必须完整日期精确命中；真实日记：保持宽松 OR
-            if (isIdle && card.date !in exactDates) return@mapIndexedNotNull null
-            val score = hits.sumOf { idf[it] ?: 0.0 } + hits.size * 0.1
+        // 算法（词项/OR/IDF）已抽到通用 TextSearch，日记只保留"空日门控"这一条领域规则。
+        return TextSearch.search(documents, query) { index, _ ->
+            !idleFlags[index] || cards[index].date in exactDates
+        }.map { hit ->
             Result(
-                card = card,
-                score = score,
-                matchedTerms = hits,
-                isIdle = isIdle,
+                card = cards[hit.index],
+                score = hit.score,
+                matchedTerms = hit.matchedTerms,
+                isIdle = idleFlags[hit.index],
             )
-        }.sortedByDescending { it.score }
+        }
     }
 }

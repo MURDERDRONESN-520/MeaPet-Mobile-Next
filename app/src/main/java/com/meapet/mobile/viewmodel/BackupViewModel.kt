@@ -122,6 +122,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             chatText = container.conversationStore.exportText(),
             memoryText = container.memoryStore.exportText(),
             knowledgeText = container.knowledgeStore.exportText(),
+            notesText = container.noteStore.exportText(),
             wallpaperFile = container.wallpaperStore.backupFileFor(settings.getWallpaperPath()),
             // 头像只在图片档时有成品可导；文本档那格是设置值，已随 SETTINGS 走
             avatarFile = container.avatarStore.backupFileFor(

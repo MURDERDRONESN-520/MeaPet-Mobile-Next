@@ -49,6 +49,7 @@ object BackupFormat {
         "credentials" to 1,
         "memory" to DataFormatRegistry.MEMORY,
         "knowledge" to DataFormatRegistry.KNOWLEDGE,
+        "notes" to DataFormatRegistry.NOTES,
         // 会话 2 = 带 `dataVersion` 的信封（见 ConversationFormat）。
         // 写侧只写 2；读侧 1 仍然收——但收的方式不是"兼容读分支"，而是把条目交给
         // ConversationFormat 的**单向升级链**，链自己会把它升到 2。
@@ -121,6 +122,8 @@ enum class BackupCategory(val entryName: String) {
      * 所以透传不会把被标记的条目带出去；待 `private` 有写入路径时这一刀必须补，详见 working 文档待裁项。
      */
     KNOWLEDGE("knowledge"),
+    /** 记事本（notes-todo）。 */
+    NOTES("notes"),
     CHAT("chat"),
     WALLPAPER("wallpaper"),
 

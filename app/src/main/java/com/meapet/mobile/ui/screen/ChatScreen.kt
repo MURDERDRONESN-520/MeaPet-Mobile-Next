@@ -13,6 +13,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,6 +74,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
@@ -135,7 +143,7 @@ import com.meapet.mobile.ui.component.BatchRecallBar
 import com.meapet.mobile.ui.component.EditMessageDialog
 
 /** 内部页面导航。 */
-private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, AFFECTION }
+private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, NOTES, AFFECTION }
 
 /**
  * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在供应商页、段3 起在语音页、段4 起在识屏页。
@@ -172,6 +180,8 @@ fun ChatScreenContent(
      * 全局状态对象干净：`OnboardingTour` 那种全局件是因为要跨 Activity 生命周期，这里不需要。
      */
     settingsViewModel: SettingsViewModel = viewModel(),
+    /** 记事本页 VM（notes-todo）；null=不提供入口。 */
+    notesViewModel: com.meapet.mobile.viewmodel.NotesViewModel? = null,
     /** 系统文本气泡入口带来的待注入文字（一次一格，消费后回调清空）。 */
     pendingTalk: kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.emptyFlow(),
     onPendingTalkConsumed: () -> Unit = {},
@@ -315,7 +325,18 @@ fun ChatScreenContent(
         if (chatState.error != null) OnboardingTour.onErrorShown()
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // 自测快捷键：按 N 直接进记事本页（避免截图+点击找入口）
+    val notesShortcutFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { notesShortcutFocus.requestFocus() }
+    Box(Modifier.fillMaxSize()
+        .focusRequester(notesShortcutFocus)
+        .focusable(true)
+        .onKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown && e.key == Key.N) {
+                if (notesViewModel != null) currentPage = Page.NOTES
+                true
+            } else false
+        }) {
     AnimatedContent(
         targetState = currentPage,
         transitionSpec = {
@@ -351,6 +372,12 @@ fun ChatScreenContent(
                 onOpened = { currentPage = Page.DIARY },
             )
 
+            Page.NOTES -> if (notesViewModel != null) {
+                com.meapet.mobile.ui.screen.notes.NotesPage(
+                    vm = notesViewModel!!, onBack = { currentPage = Page.CHAT },
+                )
+            }
+
             Page.AFFECTION -> AffectionPage(
                 days = diaryViewModel.state.collectAsState().value.days,
                 affection = settingsManager.getAffection(),
@@ -366,6 +393,7 @@ fun ChatScreenContent(
                     currentPage = Page.SETTINGS
                 },
                 onOpenDiary = { currentPage = Page.DIARY },
+                onShowNotes = { if (notesViewModel != null) currentPage = Page.NOTES },
                 onOpenAffection = { currentPage = Page.AFFECTION },
                 asrListening = asrListening,
                 onVoiceStart = onVoiceStart,
@@ -444,6 +472,7 @@ private fun ChatPage(
     onToggleOverlay: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDiary: () -> Unit,
+    onShowNotes: () -> Unit,
     onOpenAffection: () -> Unit,
     /** 主界面语音输入：监听态 + 按住说话回调（MainActivity 持有 AsrController + 权限）。 */
     asrListening: kotlinx.coroutines.flow.StateFlow<Boolean>? = null,
@@ -792,6 +821,7 @@ private fun ChatPage(
                 chatViewModel.onEvent(ChatEvent.ShowMemories)
             },
             onShowDiary = onOpenDiary,
+            onShowNotes = onShowNotes,
             onShowAffection = onOpenAffection,
             onCompact = {
                 chatViewModel.onEvent(ChatEvent.CompactContext)

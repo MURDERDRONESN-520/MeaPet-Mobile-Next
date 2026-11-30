@@ -57,6 +57,8 @@ fun OverlayMenu(
     onShowMemories: () -> Unit = {},
     /** 进日记页（/diary 的菜单入口，两处同开一页）。 */
     onShowDiary: () -> Unit = {},
+    /** 进记事本页（/notes 的菜单入口）。 */
+    onShowNotes: () -> Unit = {},
     /** 进关系页（/affection 的菜单入口，两处同开一页）。 */
     onShowAffection: () -> Unit = {},
     onToggleOverlay: () -> Unit = {},
@@ -168,6 +170,8 @@ fun OverlayMenu(
                             MenuEntry(stringResource(R.string.common_view_memories), R.drawable.ic_menu_memory) { menuExpanded = false; onShowMemories() }
                             HorizontalDivider()
                             MenuEntry(stringResource(R.string.common_diary), R.drawable.ic_menu_diary) { menuExpanded = false; onShowDiary() }
+                            HorizontalDivider()
+                            MenuEntry(stringResource(R.string.common_notes), R.drawable.ic_menu_memory) { menuExpanded = false; onShowNotes() }
                             HorizontalDivider()
                             MenuEntry(stringResource(R.string.menu_affection), R.drawable.ic_menu_affection) { menuExpanded = false; onShowAffection() }
                             HorizontalDivider()

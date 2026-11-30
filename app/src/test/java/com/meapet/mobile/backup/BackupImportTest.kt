@@ -49,6 +49,7 @@ class BackupImportTest {
                 chatText = chatText,
                 memoryText = "[]",
                 knowledgeText = "[]",
+                notesText = "[]",
                 wallpaperFile = wallpaper,
                 avatarFile = avatar,
                 petFormsDir = petRoot,
@@ -80,6 +81,7 @@ class BackupImportTest {
         override suspend fun applyChat(text: String): BackupUndo? = touch(BackupCategory.CHAT, text)
         override suspend fun applyMemory(text: String): BackupUndo? = touch(BackupCategory.MEMORY, text)
         override suspend fun applyKnowledge(text: String): BackupUndo? = touch(BackupCategory.KNOWLEDGE, text)
+        override suspend fun applyNotes(text: String): BackupUndo? = touch(BackupCategory.NOTES, text)
 
         var petBundleBytes: ByteArray? = null
 
@@ -127,6 +129,7 @@ class BackupImportTest {
         assertEquals(chatText, applier.received[BackupCategory.CHAT])
         assertEquals("[]", applier.received[BackupCategory.MEMORY])
         assertEquals("[]", applier.received[BackupCategory.KNOWLEDGE])
+        assertEquals("[]", applier.received[BackupCategory.NOTES])
         assertTrue(applier.received.getValue(BackupCategory.SETTINGS).contains("导入回来的模型"))
         assertFalse("api_key 不该绕道回来", applier.received.getValue(BackupCategory.SETTINGS).contains("sk-SECRET"))
         assertNotNull("形象 bundle 应落到 applier", applier.petBundleBytes)
@@ -174,11 +177,11 @@ class BackupImportTest {
             assertTrue(expected.message!!.contains(R.string.backup_import_rolled_back_fmt.toString()))
             // 回灌顺序 settings→memory→knowledge→chat；CHAT 抛错前只有前三类落了地，撤销必须逆序各来一次
             assertEquals(
-                listOf(BackupCategory.SETTINGS, BackupCategory.CREDENTIALS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE),
+                listOf(BackupCategory.SETTINGS, BackupCategory.CREDENTIALS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE, BackupCategory.NOTES),
                 applier.landed
             )
             assertEquals(
-                listOf(BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.CREDENTIALS, BackupCategory.SETTINGS),
+                listOf(BackupCategory.NOTES, BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.CREDENTIALS, BackupCategory.SETTINGS),
                 applier.rolledBack
             )
             assertFalse(applier.received.containsKey(BackupCategory.CHAT))
@@ -211,11 +214,11 @@ class BackupImportTest {
             assertEquals("会话文件 版本 9 比支持的最高版本 2 新", expected.dataConversionCauseMessage())
             // 回灌顺序 settings→memory→knowledge→chat；CHAT 转换失败前前三类已落地，撤销逆序各来一次
             assertEquals(
-                listOf(BackupCategory.SETTINGS, BackupCategory.CREDENTIALS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE),
+                listOf(BackupCategory.SETTINGS, BackupCategory.CREDENTIALS, BackupCategory.MEMORY, BackupCategory.KNOWLEDGE, BackupCategory.NOTES),
                 applier.landed
             )
             assertEquals(
-                listOf(BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.CREDENTIALS, BackupCategory.SETTINGS),
+                listOf(BackupCategory.NOTES, BackupCategory.KNOWLEDGE, BackupCategory.MEMORY, BackupCategory.CREDENTIALS, BackupCategory.SETTINGS),
                 applier.rolledBack
             )
             assertFalse(applier.received.containsKey(BackupCategory.CHAT))

@@ -21,6 +21,8 @@ data class BackupSources(
     val memoryText: String? = null,
     /** 知识库导出文本（当前版本天记录清单明文 JSON）；没有可导内容为 null。 */
     val knowledgeText: String? = null,
+    /** 记事本导出文本（当前版本记事清单明文 JSON）；没有可导内容为 null。 */
+    val notesText: String? = null,
     val wallpaperFile: File? = null,
     /** 助手头像成品（图片档才有）；与壁纸同为"当前生效的那一份"。 */
     val avatarFile: File? = null,
@@ -84,6 +86,11 @@ object BackupCollector {
                 items += BackupItem.Text(BackupExporter.pathFor(BackupCategory.KNOWLEDGE), it)
             }
         }
+        if (BackupCategory.NOTES in selected) {
+            sources.notesText?.takeIf { it.isNotBlank() }?.let {
+                items += BackupItem.Text(BackupExporter.pathFor(BackupCategory.NOTES), it)
+            }
+        }
         if (BackupCategory.PET_FORM in selected) {
             val dir = sources.petFormsDir?.takeIf { it.isDirectory }
             val cache = sources.cacheDir
@@ -131,6 +138,7 @@ object BackupCollector {
         if (sources.chatText?.isNotBlank() == true) available += BackupCategory.CHAT
         if (sources.memoryText?.isNotBlank() == true) available += BackupCategory.MEMORY
         if (sources.knowledgeText?.isNotBlank() == true) available += BackupCategory.KNOWLEDGE
+        if (sources.notesText?.isNotBlank() == true) available += BackupCategory.NOTES
         if (sources.wallpaperFile?.backupOrNull() != null) available += BackupCategory.WALLPAPER
         if (sources.avatarFile?.backupOrNull() != null) available += BackupCategory.AVATAR
         if (sources.petFormsDir?.listFiles { f -> f.isDirectory && File(f, "meta.json").isFile }?.isNotEmpty() == true) {
