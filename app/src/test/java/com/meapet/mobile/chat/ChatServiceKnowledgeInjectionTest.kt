@@ -68,8 +68,7 @@ class ChatServiceKnowledgeInjectionTest {
                 )
             },
             conversationManager = cm,
-            memoryManager = null,
-            settingsManager = settings(),
+                settingsManager = settings(),
             postProcessScope = CoroutineScope(Dispatchers.Unconfined),
             errorText = { res, _ -> "«R$res»" },
             knowledgeRetriever = r

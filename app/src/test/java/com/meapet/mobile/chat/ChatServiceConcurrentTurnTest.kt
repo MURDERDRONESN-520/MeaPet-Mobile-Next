@@ -44,7 +44,6 @@ class ChatServiceConcurrentTurnTest {
             )
         },
         conversationManager = ConversationManager(),
-        memoryManager = null,
         settingsManager = sm,
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         errorText = { res, _ -> "«R$res»" }

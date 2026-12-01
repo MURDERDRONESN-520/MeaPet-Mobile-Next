@@ -6,7 +6,6 @@ import com.meapet.mobile.client.HttpResponse
 import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.RequestBody
 import com.meapet.mobile.client.test.FakeHttpClientEngine
-import com.meapet.mobile.memory.tools.MemoryToolSchemas
 import com.meapet.mobile.settings.SettingsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +44,6 @@ class ToolHintInjectionTest {
             )
         },
         conversationManager = ConversationManager(),
-        memoryManager = null,
         settingsManager = sm,
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         errorText = { res, _ -> "«R$res»" },
@@ -58,13 +56,15 @@ class ToolHintInjectionTest {
         "application/json"
     )
 
+    private val testHint = "【测试工具】这是工具使用说明。"
+
     @Test
     fun `有工具注册表时首条 system 含 hint`() = runTest {
         val engine = FakeHttpClientEngine { okResponse() }
         val tool = object : Tool {
             override val name = "probe"
             override val schema = buildJsonObject { put("name", "probe") }
-            override val hint = MemoryToolSchemas.HINT
+            override val hint = testHint
             override suspend fun execute(argumentsJson: String) = "{}"
         }
         val svc = service(settings(), ToolRegistry(listOf(tool)), engine)
@@ -72,7 +72,7 @@ class ToolHintInjectionTest {
         svc.sendMessage(ChatMessage(role = ChatRole.user, content = "你好"))
 
         val body = (engine.requests.last().body as RequestBody.Json).content
-        assertTrue("首条请求应含工具说明", body.contains(MemoryToolSchemas.HINT.take(20)))
+        assertTrue("首条请求应含工具说明", body.contains(testHint.take(20)))
     }
 
     @Test
@@ -83,6 +83,6 @@ class ToolHintInjectionTest {
         svc.sendMessage(ChatMessage(role = ChatRole.user, content = "你好"))
 
         val body = (engine.requests.last().body as RequestBody.Json).content
-        assertFalse("无工具路径不应含工具说明", body.contains(MemoryToolSchemas.HINT.take(20)))
+        assertFalse("无工具路径不应含工具说明", body.contains(testHint.take(20)))
     }
 }

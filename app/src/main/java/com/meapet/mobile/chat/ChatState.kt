@@ -2,8 +2,6 @@ package com.meapet.mobile.chat
 
 import com.meapet.mobile.game.GameType
 import com.meapet.mobile.core.UndoableAction
-import com.meapet.mobile.memory.MemoryItem
-import com.meapet.mobile.memory.MemoryStats
 
 /**
  * 聊天 UI 状态。
@@ -17,7 +15,6 @@ import com.meapet.mobile.memory.MemoryStats
  * @property inputText 输入框当前文本
  * @property updateNotice 启动静默检测发现的新版本提示（Snackbar 用）
  * @property notice 一次性提示（如「云端识图失败，这次改用本地识屏」；Snackbar 用，非错误）
- * @property memoryDialog 记忆查看对话框数据（null = 不显示）
  * @property memoryContextInfo 当前记忆上下文摘要（如 "已加载 3 条记忆"）
  * @property exportRequest /export 计数器（每次 +1 触发 UI 发起 SAF CreateDocument；
  *   不用 boolean：同一轮里再敲一次 /export 也要再弹一次）
@@ -35,7 +32,6 @@ data class ChatUiState(
     val inputText: String = "",
     val updateNotice: UpdateNoticeUi? = null,
     val notice: String? = null,
-    val memoryDialog: MemoryDialogUi? = null,
     val memoryContextInfo: String? = null,
     val exportRequest: Int = 0,
     /** 系统文本气泡入口跳回聊天页的计数器（每次 +1 触发 UI 切回 Page.CHAT，同 diaryOpenRequest 口径）。 */
@@ -122,13 +118,6 @@ data class UpdateNoticeUi(
     val url: String
 )
 
-/** 记忆查看对话框数据。 */
-data class MemoryDialogUi(
-    val memories: List<MemoryItem> = emptyList(),
-    val stats: MemoryStats = MemoryStats(),
-    val isMemoryEnabled: Boolean = true
-)
-
 /**
  * 聊天页可撤销的破坏性操作。
  *
@@ -148,17 +137,5 @@ sealed interface ChatUndo : UndoableAction {
         override val message: String get() = "已清除 ${snapshot.messages.size} 条对话"
     }
 
-    /**
-     * 清除全部记忆：快照为清空前的全部条目。
-     *
-     * @property exchangeCount 清空时被一并重置的对话轮数计数（撤销时还原）
-     */
-    data class ClearMemory(
-        override val id: Long,
-        override val deadlineMs: Long,
-        val snapshot: List<MemoryItem>,
-        val exchangeCount: Int
-    ) : ChatUndo {
-        override val message: String get() = "已清除 ${snapshot.size} 条记忆"
-    }
+
 }

@@ -59,7 +59,7 @@ class ToolMessagesInHistoryTest {
                     text = { res, _ -> "«R$res»" }, engine = engine
                 )
             },
-            conversationManager = cm, memoryManager = null, settingsManager = settings,
+            conversationManager = cm, settingsManager = settings,
             postProcessScope = CoroutineScope(Dispatchers.Unconfined),
             errorText = { res, _ -> "«R$res»" },
             toolRegistry = ToolRegistry(listOf(tool))

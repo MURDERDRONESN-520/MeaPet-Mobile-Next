@@ -54,7 +54,6 @@ class ContextCompactTest {
             )
         },
         conversationManager = cm,
-        memoryManager = null,
         settingsManager = settings(),
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         errorText = ::stubErrorText
@@ -181,8 +180,7 @@ class ContextCompactTest {
                 throw AssertionError("没配模型名不该走到发请求")
             },
             conversationManager = cm,
-            memoryManager = null,
-            settingsManager = blank,
+                settingsManager = blank,
             postProcessScope = CoroutineScope(Dispatchers.Unconfined),
             errorText = ::stubErrorText
         )
@@ -219,7 +217,6 @@ class ContextCompactTest {
             )
         },
         conversationManager = cm,
-        memoryManager = null,
         settingsManager = settings(),
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         errorText = ::stubErrorText,

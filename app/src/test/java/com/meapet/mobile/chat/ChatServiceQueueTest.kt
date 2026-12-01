@@ -38,7 +38,6 @@ class ChatServiceQueueTest {
             )
         },
         conversationManager = ConversationManager(),
-        memoryManager = null,
         settingsManager = settings(),
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         errorText = { res, _ -> "«R$res»" },

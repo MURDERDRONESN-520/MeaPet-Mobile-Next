@@ -13,15 +13,11 @@ import com.meapet.mobile.chat.ChatUiState
 import com.meapet.mobile.chat.ChatUndo
 import com.meapet.mobile.chat.HistoryPager
 import com.meapet.mobile.chat.SystemBubblePolicy
-import com.meapet.mobile.chat.MemoryDialogUi
 import com.meapet.mobile.chat.UpdateNoticeUi
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.core.undoWindowMs
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dManager
-import com.meapet.mobile.memory.MemoryManager
-import com.meapet.mobile.memory.MemoryStats
-import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenKeywordTrigger
 import com.meapet.mobile.update.UpdateCheckResult
@@ -62,7 +58,6 @@ private data class BubbleLife(
  * - 持有 [ChatUiState] 并通过 StateFlow 暴露给 UI；
  * - 处理 [ChatEvent] 用户交互事件；
  * - 调用 [ChatService] 发送消息；
- * - 调用 [MemoryManager] 管理记忆。
  *
  * ## 生命周期
  * - 通过 AndroidViewModel 获取 Application Context；
@@ -72,7 +67,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = MeaPetApplication.from(application)
     private val chatService: ChatService = container.chatService
-    private val memoryManager: MemoryManager = container.memoryManager
     private val updateChecker: UpdateChecker = container.updateChecker
 
     private val _state = MutableStateFlow(ChatUiState())
@@ -423,12 +417,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.UpdateInput -> updateInput(event.text)
             is ChatEvent.ClearConversation -> clearConversation()
             is ChatEvent.CompactContext -> compactContext()
-            is ChatEvent.ClearMemory -> clearMemory()
-            is ChatEvent.ShowMemories -> showMemories()
-            is ChatEvent.DismissMemories -> dismissMemories()
-            is ChatEvent.DeleteMemory -> deleteMemory(event.id)
-            is ChatEvent.AddMemory -> addMemory(event.content, event.type, event.importance)
-            is ChatEvent.UpdateMemory -> updateMemory(event.id, event.content, event.type, event.importance)
             is ChatEvent.RetryLastMessage -> retryLastMessage()
             is ChatEvent.RetryMessage -> retryMessageById(event.id)
             is ChatEvent.Regenerate -> regenerate(event.messageId)
@@ -471,7 +459,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             isModelCommand(content) -> { handleModelCommand(content); true }
             sc.isCompact(content) -> { compactContext(); true }
             sc.isBare(content, sc.CLEAR) -> { clearConversation(); true }
-            sc.isBare(content, sc.MEMORY) -> { showMemories(); true }
             sc.isBare(content, sc.DIARY) -> { openDiary(); true }
             sc.isBare(content, sc.AFFECTION) -> { openAffection(); true }
             sc.isBare(content, sc.RETRY) -> { retryLastMessage(); true }
@@ -1069,102 +1056,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun clearMemory() {
-        viewModelScope.launch {
-            // 快照含对话轮数：clearAll 会把它一并归零，撤销要一起还原
-            val snapshot = memoryManager.getAllMemories()
-            val exchangeCount = container.settingsManager.getExchangeCount()
-            memoryManager.clearAll()
-            _state.update {
-                it.copy(
-                    memoryContextInfo = text(R.string.chat_memory_cleared),
-                    // 对话框开着时同步清空列表
-                    memoryDialog = it.memoryDialog?.copy(
-                        memories = emptyList(),
-                        stats = MemoryStats()
-                    )
-                )
-            }
-            if (snapshot.isNotEmpty()) {
-                beginUndo(
-                    ChatUndo.ClearMemory(
-                        id = nextUndoId(),
-                        deadlineMs = nextUndoDeadline(),
-                        snapshot = snapshot,
-                        exchangeCount = exchangeCount
-                    )
-                )
-            }
-        }
-    }
-
-    /** 打开记忆查看对话框：拉取全部记忆与统计。 */
-    private fun showMemories() {
-        val mm = memoryManager
-        viewModelScope.launch {
-            val memories = mm.getAllMemories()
-            val stats = mm.getStats()
-            _state.update {
-                it.copy(
-                    memoryDialog = MemoryDialogUi(
-                        memories = memories,
-                        stats = stats,
-                        isMemoryEnabled = mm.isMemoryEnabled()
-                    )
-                )
-            }
-        }
-    }
-
-    private fun dismissMemories() {
-        _state.update { it.copy(memoryDialog = null) }
-    }
-
-    /** 删除单条记忆并刷新对话框列表。 */
-    private fun deleteMemory(id: String) {
-        val mm = memoryManager
-        // 记忆已被单独修改：整批清除的快照不再等同于当前状态
-        discardPendingUndo()
-        viewModelScope.launch {
-            mm.delete(id)
-            _state.update { current ->
-                val dialog = current.memoryDialog ?: return@update current
-                current.copy(
-                    memoryDialog = dialog.copy(
-                        memories = dialog.memories.filterNot { it.id == id },
-                        stats = mm.getStats()
-                    )
-                )
-            }
-        }
-    }
-
-    /** 人工新增一条记忆并刷新对话框列表。 */
-    private fun addMemory(content: String, type: MemoryType, importance: Float) {
-        val mm = memoryManager
-        viewModelScope.launch {
-            mm.addMemory(content.trim(), type, importance)
-            refreshMemoryDialog(mm)
-        }
-    }
-
-    /** 人工修改一条记忆（正文/类型/重要性）并刷新对话框列表。 */
-    private fun updateMemory(id: String, content: String, type: MemoryType, importance: Float) {
-        val mm = memoryManager
-        viewModelScope.launch {
-            mm.updateMemory(id, content.trim(), type, importance)
-            refreshMemoryDialog(mm)
-        }
-    }
-
-    /** 对话框开着时重拉全量列表与统计——新增/修改都可能改变排序，就地拼列表不如重拉。 */
-    private suspend fun refreshMemoryDialog(mm: MemoryManager) {
-        _state.update { current ->
-            val dialog = current.memoryDialog ?: return@update current
-            current.copy(memoryDialog = dialog.copy(memories = mm.getAllMemories(), stats = mm.getStats()))
-        }
-    }
-
     // ── 小游戏对局（人裁 2026-11-09：组件点按 + /命令 两路入口）──────────
 
     /**
@@ -1380,13 +1271,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         // 整份历史刚被恢复：重建列表状态，避免沿用清空后的空列表状态
                         conversationEpoch = it.conversationEpoch + 1
                     )
-                }
-            }
-            is ChatUndo.ClearMemory -> {
-                viewModelScope.launch {
-                    memoryManager.restoreAll(undo.snapshot)
-                    container.settingsManager.setExchangeCount(undo.exchangeCount)
-                    _state.update { it.copy(pendingUndo = null) }
                 }
             }
         }

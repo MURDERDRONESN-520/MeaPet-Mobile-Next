@@ -32,7 +32,7 @@ class ChatServiceConfigGateTest {
             OpenAiCompatibleClient("sk-test", "https://api.example.com/v1",
                 text = { res, _ -> "«R$res»" }, engine = engine)
         },
-        conversationManager = cm, memoryManager = null,
+        conversationManager = cm,
         settingsManager = settings(url, model),
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         errorText = { res, _ -> "«R$res»" },

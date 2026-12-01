@@ -23,8 +23,6 @@ import com.meapet.mobile.core.LifecycleManager
 import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.legacy.LegacyMigration
-import com.meapet.mobile.memory.MemoryManager
-import com.meapet.mobile.memory.MemoryService
 import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.screen.ScreenAskFlow
 import com.meapet.mobile.screen.vision.SmolVlmEngine
@@ -79,7 +77,6 @@ import kotlinx.coroutines.launch
  *
  * ## 低耦合设计
  * - 各子系统之间仅通过接口/服务类交互，不直接依赖具体实现；
- * - [ChatService] 依赖 [MemoryManager] 接口，而非 MemoryRepository 具体类；
  * - 容器是唯一知道"谁依赖谁"的地方。
  *
  * @param context Application Context（非 Activity，防止泄漏）
@@ -360,28 +357,6 @@ class AppContainer(
         com.meapet.mobile.notes.NoteReminder(noteStore)
     }
 
-    /** 记忆业务服务。 */
-    val memoryService: MemoryService by lazy {
-        MemoryService(
-            repository = memoryStore,
-            summarizationClient = { apiClient },
-            settingsManager = settingsManager,
-            language = { aiLanguage },
-            config = config
-        )
-    }
-
-    /** 记忆管理器（高层面 orchestrator）。 */
-    val memoryManager: MemoryManager by lazy {
-        MemoryManager(
-            service = memoryService,
-            repository = memoryStore,
-            settingsManager = settingsManager,
-            language = { aiLanguage },
-            config = config
-        )
-    }
-
     /**
      * 知识库条目存储器——**JSON 文件形态**，2026-11-18 起降为迁移读源与测试基座，
      * 不再直接接消费方（消费方持 [knowledgeStore]）。
@@ -523,7 +498,6 @@ class AppContainer(
         ChatService(
             clientProvider = { apiClient },
             conversationManager = conversationManager,
-            memoryManager = memoryManager,
             settingsManager = settingsManager,
             postProcessScope = applicationScope,
             errorText = { res, arg ->
@@ -546,7 +520,6 @@ class AppContainer(
     /**
      * 构建一次会话的工具注册表。
      * - web 工具：仅当独立开关打开时挂（llz 7f96bd2，不受记忆模式门控）；
-     * - 记忆工具：仅当记忆开启时挂，turn 成功后由 MemoryManager.applyToolChanges 一次落库。
      */
     private fun buildToolRegistry(): com.meapet.mobile.chat.tools.ToolRegistry? {
         val tools = mutableListOf<com.meapet.mobile.chat.tools.Tool>()
@@ -573,19 +546,8 @@ class AppContainer(
             )
         }
 
-        // 记事本工具（notes-todo 双主体之 AI 侧）：始终挂载，与记忆工具独立。
+        // 记事本工具（notes-todo 双主体之 AI 侧）：始终挂载。
         tools += com.meapet.mobile.notes.tools.NoteToolExecutor(noteStore).asTools()
-
-        // 记忆工具只在四档的 AUTO/TOOLS 下装配（TEXT=只读笔记、OFF=不提供工具）
-        if (settingsManager.getMemoryMode().usesTools) {
-            val executor = com.meapet.mobile.memory.tools.MemoryToolExecutor(
-                search = com.meapet.mobile.memory.search.BigramMemorySearcher(memoryStore),
-                store = memoryStore,
-                commit = { changes -> memoryManager.applyToolChanges(changes) }
-            )
-            tools += executor.asTools()
-            hooks += executor
-        }
 
         if (tools.isEmpty()) return null
         return com.meapet.mobile.chat.tools.ToolRegistry(tools, hooks)

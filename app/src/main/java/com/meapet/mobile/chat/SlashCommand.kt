@@ -45,9 +45,6 @@ object SlashCommand {
     /** 清空当前对话（与右上角菜单「清空对话」同一动作）。 */
     const val CLEAR = "/clear"
 
-    /** 查看记忆（与右上角菜单「查看记忆」同一动作）。 */
-    const val MEMORY = "/memory"
-
     /** 查看与编辑日记（与右上角菜单「日记」同一动作，同开一页）。 */
     const val DIARY = "/diary"
 
@@ -82,7 +79,7 @@ object SlashCommand {
      */
     const val QUIT = "/quit"
 
-    private val KNOWN = listOf(PROVIDER, MODEL, COMPACT, CLEAR, MEMORY, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
+    private val KNOWN = listOf(PROVIDER, MODEL, COMPACT, CLEAR, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
 
     /**
      * 预览列表：从统一能力注册表过滤出 SLASH 类且可见的命令，按下方 ALL 的顺序展示。
@@ -95,7 +92,6 @@ object SlashCommand {
         Entry(MODEL, R.string.slash_desc_model, R.string.slash_hint_model),
         Entry(COMPACT, R.string.slash_desc_compact),
         Entry(CLEAR, R.string.slash_desc_clear),
-        Entry(MEMORY, R.string.slash_desc_memory),
         Entry(DIARY, R.string.slash_desc_diary),
         Entry(AFFECTION, R.string.slash_desc_affection),
         Entry(RETRY, R.string.slash_desc_retry),

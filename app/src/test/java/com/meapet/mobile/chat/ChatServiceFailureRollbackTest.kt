@@ -48,7 +48,6 @@ class ChatServiceFailureRollbackTest {
             )
         },
         conversationManager = cm,
-        memoryManager = null,
         settingsManager = settings(),
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         // 桩解析器（JVM 测试无 Context）：只回资源 id，见 ContextCompactTest.stubErrorText

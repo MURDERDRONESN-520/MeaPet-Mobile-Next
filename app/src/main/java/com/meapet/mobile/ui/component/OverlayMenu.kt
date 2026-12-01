@@ -54,7 +54,6 @@ import com.meapet.mobile.tts.TtsManager
 @Composable
 fun OverlayMenu(
     onSettings: () -> Unit = {},
-    onShowMemories: () -> Unit = {},
     /** 进日记页（/diary 的菜单入口，两处同开一页）。 */
     onShowDiary: () -> Unit = {},
     /** 进记事本页（/notes 的菜单入口）。 */
@@ -166,8 +165,6 @@ fun OverlayMenu(
                             }) {
                                 MenuEntry(stringResource(R.string.settings_page_root), R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }
                             }
-                            HorizontalDivider()
-                            MenuEntry(stringResource(R.string.common_view_memories), R.drawable.ic_menu_memory) { menuExpanded = false; onShowMemories() }
                             HorizontalDivider()
                             MenuEntry(stringResource(R.string.common_diary), R.drawable.ic_menu_diary) { menuExpanded = false; onShowDiary() }
                             HorizontalDivider()

@@ -9,7 +9,6 @@ import com.meapet.mobile.app.AppContainer
 import com.meapet.mobile.core.UNDO_WINDOW_MS
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.memory.MemoryItem
-import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryStats
 import com.meapet.mobile.memory.MemoryType
 import com.meapet.mobile.settings.SettingsManager
@@ -59,7 +58,6 @@ class ChatViewModelTest {
     private lateinit var container: AppContainer
     private lateinit var chatService: ChatService
     private lateinit var conversationManager: ConversationManager
-    private lateinit var memoryManager: MemoryManager
     private lateinit var updateChecker: UpdateChecker
     private lateinit var ttsManager: TtsManager
     private lateinit var settingsManager: SettingsManager
@@ -78,14 +76,12 @@ class ChatViewModelTest {
         whenever(chatService.getContextHistory()).thenAnswer { chatService.getHistory() }
         // VM 订阅它的替换代号（导入整体换会话时 UI 要重读）；给真实例，测试里可直接驱动
         conversationManager = ConversationManager()
-        memoryManager = mock()
         updateChecker = mock()
         ttsManager = mock()
         settingsManager = mock()
         // AppContainer 属性为 by lazy，whenever(getter) 会拿到 null；用 doReturn 直接设定
         Mockito.doReturn(chatService).`when`(container).chatService
         Mockito.doReturn(conversationManager).`when`(container).conversationManager
-        Mockito.doReturn(memoryManager).`when`(container).memoryManager
         Mockito.doReturn(updateChecker).`when`(container).updateChecker
         Mockito.doReturn(ttsManager).`when`(container).ttsManager
         Mockito.doReturn(settingsManager).`when`(container).settingsManager
@@ -96,8 +92,6 @@ class ChatViewModelTest {
         whenever(settingsManager.getGameState()).thenReturn("")
         wheneverBlocking { settingsManager.setGameState(anyOrNull()) }.then { }
         wheneverBlocking { updateChecker.check(any()) }.thenReturn(UpdateCheckResult.UpToDate("1.0.0"))
-        wheneverBlocking { memoryManager.getStats() }.thenReturn(MemoryStats())
-        wheneverBlocking { memoryManager.getAllMemories() }.thenReturn(emptyList())
 
         // from(application) 真实执行：application 是 MeaPetApplication 的 mock，container 经 doReturn 注入
         Mockito.doReturn(container).`when`(application).container
@@ -336,20 +330,6 @@ class ChatViewModelTest {
             ids.distinct().size
         )
         assertEquals(1, vm.state.value.messages.count { it.content == "老消息" })
-    }
-
-    @Test
-    fun `打开记忆对话框拉取列表与统计`() = runTest(dispatcher.scheduler) {
-        wheneverBlocking { memoryManager.getAllMemories() }
-            .thenReturn(listOf(mock<MemoryItem>()))
-
-        val vm = ChatViewModel(application)
-        vm.onEvent(ChatEvent.ShowMemories)
-        vm.advance()
-
-        val dialog = vm.state.value.memoryDialog
-        assertNotNull(dialog)
-        assertEquals(1, dialog?.memories?.size)
     }
 
     /**
@@ -651,33 +631,6 @@ class ChatViewModelTest {
 
         assertNull("到期后快照应丢弃", vm.state.value.pendingUndo)
         verify(chatService, never()).restoreHistory(any())
-    }
-
-    @Test
-    fun `清除全部记忆后可撤销并还原条目与轮数`() = runTest(dispatcher.scheduler) {
-        val memories = listOf(
-            MemoryItem(id = "m1", content = "喜欢下雨天", type = MemoryType.SHORT_TERM),
-            MemoryItem(id = "m2", content = "猫叫 Mea", type = MemoryType.FACTUAL)
-        )
-        wheneverBlocking { memoryManager.getAllMemories() }.thenReturn(memories)
-        whenever(settingsManager.getExchangeCount()).thenReturn(7)
-        val vm = ChatViewModel(application)
-        vm.advance()
-
-        vm.onEvent(ChatEvent.ClearMemory)
-        dispatcher.scheduler.runCurrent()
-
-        assertTrue(
-            "清空后应留下可撤销快照",
-            vm.state.value.pendingUndo is ChatUndo.ClearMemory
-        )
-
-        vm.undoPending()
-        vm.advance()
-
-        verifyBlocking(memoryManager) { restoreAll(memories) }
-        verifyBlocking(settingsManager) { setExchangeCount(7) }
-        assertNull(vm.state.value.pendingUndo)
     }
 
     @Test

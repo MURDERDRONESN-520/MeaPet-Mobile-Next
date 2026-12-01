@@ -8,7 +8,6 @@ import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.config.AppConfig
 import com.meapet.mobile.i18n.AiLanguage
 import com.meapet.mobile.knowledge.KnowledgeRetriever
-import com.meapet.mobile.memory.MemoryManager
 import com.meapet.mobile.memory.MemoryOpsProtocol
 import com.meapet.mobile.settings.SettingsManager
 import kotlinx.coroutines.CancellationException
@@ -34,19 +33,16 @@ import kotlinx.serialization.json.put
  *
  * ## 职责
  * - 发送消息 → 调用 [OpenAiCompatibleClient] → 解析响应；
- * - 与 [MemoryManager] 协作注入记忆上下文；
  * - 将对话记录交给 [ConversationManager] 管理；
  * - 每次对话后触发记忆提取。
  *
  * ## 低耦合
  * - 不依赖任何 UI 组件；
- * - 通过 [MemoryManager] 与记忆系统交互（而非直接操作 MemoryRepository）；
  * - 通过 [SettingsManager] 获取配置（而非硬编码）。
  *
  * @param clientProvider 提供 OpenAI 兼容 HTTP 客户端的 provider（每次请求重新获取，
  *   以便 API Key / Base URL 变更重建客户端后立即生效）
  * @param conversationManager 会话管理器
- * @param memoryManager 记忆管理器（null = 禁用记忆）
  * @param settingsManager 设置管理器
  * @param postProcessScope 事后处理（记忆提取/摘要）用的应用级作用域；
  *   摘要可能触发额外网络请求，不能阻塞 sendMessage 返回
@@ -58,7 +54,6 @@ import kotlinx.serialization.json.put
 class ChatService(
     private val clientProvider: () -> OpenAiCompatibleClient,
     private val conversationManager: ConversationManager,
-    private val memoryManager: MemoryManager?,
     private val settingsManager: SettingsManager,
     private val postProcessScope: CoroutineScope,
     private val errorText: (res: Int, arg: Any?) -> String,
@@ -136,14 +131,12 @@ class ChatService(
     /** 当前 turn 的归属（persist 回调在字段级，拿不到 sendMessage 的局部变量；唯一 turn 槽位保证串写）。 */
     private var currentTurnModel: String = ""
     private var currentTurnProvider: String = ""
-    /** ResultProjector 落库产出的消息/记忆操作，供 sendMessage 后续步骤复用（不重复落库）。 */
+    /** ResultProjector 落库产出的消息，供 sendMessage 后续步骤复用（不重复落库）。 */
     private var lastPersistedAssistant: ChatMessage? = null
-    private var lastPersistedMemoryOps: List<com.meapet.mobile.memory.MemoryOpsProtocol.MemoryOp> = emptyList()
 
     /** durable 落库的唯一实现：剥离记忆块、带归属与思考入史；工具轮与 ResultProjector 共用。 */
     private suspend fun durableAssistant(content: String, reasoning: String?, turnId: String): ChatMessage {
         val parsed = MemoryOpsProtocol.extract(content)
-        lastPersistedMemoryOps = parsed.ops
         val msg = ChatMessage(
             role = ChatRole.assistant,
             content = parsed.visibleReply,
@@ -529,22 +522,10 @@ class ChatService(
                 val toolsOn = toolRegistry != null && !toolsUnsupported
 
                 // 2) 获取记忆上下文（拆成稳定段与每轮都变的尾部段，见 MemoryContext）
-                // OFF 档完全不注入；TEXT（只读笔记）注入关键词命中但不写不摘要；
-                // AUTO/TOOLS 走工具（includeProtocol=false）——llz ec61c8b/a2114a9 我方口径。
-                // 容错读取：单测 mock 未 stub 时底层返回 null（Kotlin 非空契约被 mock 破坏），回退 AUTO
-                @Suppress("USELESS_ELVIS")
-                val memoryMode = (settingsManager.getMemoryMode()
-                    as com.meapet.mobile.config.MemoryMode?)
-                    ?: com.meapet.mobile.config.MemoryMode.DEFAULT
-                val memoryContext = if (memoryMode.injectsReadonly) {
-                    memoryManager?.buildContext(content, includeProtocol = !toolsOn)
-                } else null
-
                 // 2b) 知识库检索（voice 2026-11-16 裁「每条用户消息都跑检索」）。命中的只进
                 //    tail，绝不进 stable/系统提示——分层判据一行写死（local-knowledge-base.md）：
                 //    常驻的那族（记忆/人设）不许占检索名额，命中那族（知识卡）不许进常驻提示，
                 //    两边都注入就是重复注入。检索失败不拦发送：这一轮当没查到。
-                //    设置闸在里层而不是外层短路：与记忆同形（memoryManager 为 null 才是不装），
                 //    关掉只是"这一轮不查"，库与埋点都不动。
                 val knowledge = runCatching {
                     if (settingsManager.isKnowledgeEnabled()) knowledgeRetriever?.retrieve(content) else null
@@ -581,13 +562,10 @@ class ChatService(
                 //    不进 systemPrompt/历史——它是「每轮都该在场」的强约束，不是会话内容。
                 val tailContext = listOfNotNull(
                     TimeContext.describe(lang = lang),
-                    memoryContext?.tail?.takeIf { it.isNotBlank() },
                     knowledgeBlock?.takeIf { it.isNotBlank() },
                     replyLanguageInstruction(lang)
                 ).joinToString("\n\n")
 
-                // 记忆关闭/工具模式生效时不回贴协议块（工具模式走工具读写记忆，不认文本围栏）
-                val memoryOn = !memoryContext?.stable.isNullOrBlank() && !toolsOn
                 // 先 system 后 header（replay 按 seq 投影，system 应在 header 前）
                 recordEvent(
                     com.meapet.mobile.chat.pipeline.SessionEventKind.SYSTEM_MESSAGE,
@@ -607,9 +585,8 @@ class ChatService(
                 // durable log → 模型可见消息走 HistoryProjector（DSH deriveMessages 边界）。
                 val apiMessages = effectiveHistoryProjector.derive(
                     systemPrompt = systemPrompt,
-                    stableContext = memoryContext?.stable ?: "",
+                    stableContext = "",
                     tailContext = tailContext,
-                    memoryOpsEchoTurns = if (memoryOn) config.memoryOpsEchoTurns else 0,
                 )
 
                 // 上下文用量：分段此刻算（apiMessages 就是真要发出去的那份），但总量要等响应回来
@@ -874,23 +851,6 @@ class ChatService(
                 val assistantMessage = requireNotNull(lastPersistedAssistant) {
                     "ResultProjector 未产出 durable 消息（finalContent=$finalContent）"
                 }
-                val memoryOps = lastPersistedMemoryOps
-
-                // 7) 事后处理：应用记忆操作/触发摘要转后台，不阻塞本次回复返回
-                //   （摘要是一次额外 LLM 请求，同步等它会让 UI 在拿到回复后仍长时间显示加载中）
-                // TEXT（只读笔记）/OFF 档不写记忆、不触发摘要（人裁 2026-11-25）
-                if (memoryMode.usesTools) memoryManager?.let { mm ->
-                    postProcessScope.launch {
-                        try {
-                            mm.onExchangeComplete(memoryOps)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Memory post-processing failed", e)
-                        }
-                    }
-                }
-
                 // 7b) 命中埋点也转后台：埋点写盘不该让回复在 UI 上多等一拍。
                 //     埋点落事件上（检索单位是事件，v3），记的是事件 id。
                 val eventIds = knowledge?.hits?.map { it.eventId }.orEmpty()

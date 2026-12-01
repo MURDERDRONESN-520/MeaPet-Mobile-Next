@@ -325,9 +325,6 @@ internal fun SettingsScreen(
                         }
                         // #7 棋风与提示词同页可改（都属 Mea 性格）
                         SettingsCard { GomokuStyleSection(state, settingsViewModel) }
-                        TourHole(TourStep.CHAT_MEMORY) {
-                            SettingsCard { MemorySection(state, settingsViewModel, local, darkTheme) }
-                        }
                     }
 
                     // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →
@@ -512,17 +509,7 @@ private fun RootPage(
             SettingsEntry(
                 page = SettingsPage.CHAT,
                 iconRes = R.drawable.ic_settings_chat,
-                // 三档记事本（memory-as-notes）：摘要显示当前档位而非旧布尔开关
-                summary = stringResource(
-                    R.string.settings_summary_chat_memory_fmt,
-                    stringResource(
-                        when (state.memoryMode) {
-                            com.meapet.mobile.config.MemoryMode.AUTO -> R.string.settings_memory_mode_auto
-                            com.meapet.mobile.config.MemoryMode.READONLY -> R.string.settings_memory_mode_readonly
-                            com.meapet.mobile.config.MemoryMode.OFF -> R.string.settings_memory_mode_off
-                        }
-                    )
-                )
+                summary = stringResource(R.string.settings_summary_chat_simple)
             )
         )
         add(

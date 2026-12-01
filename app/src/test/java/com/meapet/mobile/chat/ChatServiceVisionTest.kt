@@ -42,7 +42,6 @@ class ChatServiceVisionTest {
             OpenAiCompatibleClient(apiKey = "sk-test", baseUrl = "https://api.example.com/v1", text = { res, _ -> "«R$res»" }, engine = engine)
         },
         conversationManager = cm,
-        memoryManager = null,
         settingsManager = sm,
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         // 桩解析器（JVM 测试无 Context）：只回资源 id，见 ContextCompactTest.stubErrorText

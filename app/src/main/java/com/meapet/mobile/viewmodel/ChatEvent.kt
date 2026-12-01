@@ -1,6 +1,5 @@
 package com.meapet.mobile.viewmodel
 
-import com.meapet.mobile.memory.MemoryType
 
 /**
  * 聊天事件——ViewModel 接收的用户操作。
@@ -28,22 +27,15 @@ sealed interface ChatEvent {
     data object CompactContext : ChatEvent
 
     /** 清除记忆。 */
-    data object ClearMemory : ChatEvent
 
     /** 打开记忆查看对话框。 */
-    data object ShowMemories : ChatEvent
 
     /** 关闭记忆查看对话框。 */
-    data object DismissMemories : ChatEvent
 
     /** 删除单条记忆。 */
-    data class DeleteMemory(val id: String) : ChatEvent
 
-    /** 人工新增一条记忆（类型/重要性编辑器可编，默认口径见 MemoryManager.addMemory）。 */
-    data class AddMemory(val content: String, val type: MemoryType, val importance: Float) : ChatEvent
 
     /** 人工修改一条记忆——内容/类型/重要性可编，id/keywords/访问记录原样保留。 */
-    data class UpdateMemory(val id: String, val content: String, val type: MemoryType, val importance: Float) : ChatEvent
 
     /** 重新发送上一条消息（失败后重试）。 */
     data object RetryLastMessage : ChatEvent
