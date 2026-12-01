@@ -113,6 +113,9 @@ object SlashCommand {
         val core = ALL.filter { registry.isVisible(it.name) }
         val dlc = registry.visibleSlashIds()
             .filter { (id, _) -> ALL.none { it.name == id } } // 去重核心项
+            // 防御：核心项 labelRes=0 表示文案由原 UI 管，本就不该进预览列表；
+            // 若注册表与 ALL 错位残留了这类 id，getString(0) 会崩——直接滤掉。
+            .filter { (_, labelRes) -> labelRes != 0 }
             .map { (id, labelRes) -> Entry(id, labelRes) }
         core + dlc
     }

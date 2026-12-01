@@ -266,7 +266,8 @@ object OnboardingTour {
         TOUR_STAGE_DATA_INTRO_DONE -> listOf(
             TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_OCR,
             TourStep.SCREEN_CLOUD, TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST,
-            TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY,
+            // 记忆系统已废止（1.8.4），CHAT_MEMORY 原指向的设置控件已删，从链中移除。
+            TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT,
             TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_MAIN,
             // 形象卡就在外观页里，跟着那一页一起讲；不再单开一步重进外观
             TourStep.APPEARANCE_PETFORM,

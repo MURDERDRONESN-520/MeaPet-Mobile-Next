@@ -57,8 +57,10 @@ object CapabilityRegistry {
      * [labelRes]/[iconRes] 留 null 表示该核心项的展示仍由原 UI 管（它本就有文案）。
      */
     val coreEntries: List<CapabilityEntry> = listOf(
-        // Slash（15 条，与 SlashCommand.KNOWN 对齐；id 用命令字面）
-        "/provider", "/model", "/compact", "/clear", "/memory", "/diary", "/affection", "/retry", "/rewind", "/export", "/context",
+        // Slash（与 SlashCommand.KNOWN 对齐；id 用命令字面）
+        // /memory 已随记忆系统废止（1.8.4）从 SlashCommand.KNOWN/ALL 移除，此处必须同步删——
+        // 否则它落进 SlashCommand.ENTRIES 的 dlc 分支拿到 labelRes=0 → getString(0) 崩溃。
+        "/provider", "/model", "/compact", "/clear", "/diary", "/affection", "/retry", "/rewind", "/export", "/context",
         "/gomoku", "/xiangqi", "/ludo", "/go", "/chess", "/quit",
     ).map { CapabilityEntry(id = it, kind = CapabilityKind.SLASH, labelRes = 0) } +
         // Widget GAMES 类目

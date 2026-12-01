@@ -54,7 +54,9 @@ private fun introStepsFor(page: SettingsPage): List<TourStep>? = when (page) {
         TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_OCR,
         TourStep.SCREEN_CLOUD, TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST,
     )
-    SettingsPage.CHAT -> listOf(TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY)
+    // 记忆系统已废止（1.8.4），CHAT_MEMORY 指向的控件已删，勿再登记该步——
+    // 无 TourHole 时引导卡不画，表现为点完上一步后「2/2」不出现。
+    SettingsPage.CHAT -> listOf(TourStep.CHAT_PROMPT)
     SettingsPage.APPEARANCE -> listOf(TourStep.APPEARANCE_MAIN, TourStep.APPEARANCE_PETFORM)
     SettingsPage.DATA -> listOf(TourStep.DATA_SECURITY, TourStep.DATA_BACKUP)
     SettingsPage.DLC -> listOf(TourStep.MENU_OTHERS) // DLC 页无专属控件，复用菜单项介绍
