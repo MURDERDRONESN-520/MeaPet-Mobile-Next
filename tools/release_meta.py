@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成 GitHub Release 所需的版本信息 / 标题 / 说明（由 .github/workflows/release.yml 调用）。
+"""生成 Release 所需的版本信息 / 标题 / 说明（发布线为 Gitee，本地手动发布）。
 
 与 tools/build-release.ps1 · tools/build-release.sh 的口径完全一致：
 
@@ -12,14 +12,14 @@
 
 用法::
 
-    # CI：校验 tag（在 main 上、与 versionName 一致）并把 tag / 标题 / prerelease 等写入 $GITHUB_OUTPUT
-    python3 tools/release_meta.py --tag v1.7.2 --require-main --github-output "$GITHUB_OUTPUT"
-
-    # CI：构建完成后生成 Release 正文（含三档 APK 大小与提交列表）
-    python3 tools/release_meta.py --tag v1.7.2 --notes-file release-notes.md
-
     # 本地预览 Release 正文（打印到 stdout）
     python3 tools/release_meta.py --tag v1.7.2 --notes-file -
+
+    # 生成 Release 正文到文件（含三档 APK 大小与提交列表），供手动上传时复制
+    python3 tools/release_meta.py --tag v1.7.2 --notes-file release-notes.md
+
+    # 校验 tag（在 main 上、与 versionName 一致）并输出元信息（供脚本消费）
+    python3 tools/release_meta.py --tag v1.7.2 --require-main --github-output "$OUTPUT"
 
 只依赖 Python 3.8+ 标准库与 git，不引入第三方依赖。
 """
@@ -196,12 +196,23 @@ def commit_list(range_spec: str) -> Tuple[int, List[Tuple[str, str, str]]]:
 
 
 def default_repo() -> str:
-    """从 git remote origin 推断 owner/repo（如 llz121517/mea-pet-mobile）。"""
+    """从 git remote origin 推断 owner/repo（托管平台为 Gitee）。
+
+    同时认 gitee.com 与 github.com 两种主机（仓库可能镜像在两处），
+    SSH（git@host:owner/repo.git）与 HTTPS（https://host/owner/repo.git）都支持。
+    """
     url = git_try("remote", "get-url", "origin")
-    match = re.search(r"github\.com[:/]+([^/]+)/([^/]+?)(?:\.git)?$", url)
+    match = re.search(r"((?:gitee|github)\.com)[:/]+([^/]+)/([^/]+?)(?:\.git)?$", url)
     if not match:
         die("无法从 git remote origin 推断仓库，请用 --repo owner/repo 指定")
-    return f"{match.group(1)}/{match.group(2)}"
+    return f"{match.group(2)}/{match.group(3)}"
+
+
+def repo_base() -> str:
+    """Release 正文里的链接 host，与 origin 实际托管平台一致（Gitee / GitHub）。"""
+    url = git_try("remote", "get-url", "origin")
+    match = re.search(r"((?:gitee|github)\.com)", url)
+    return f"https://{match.group(1)}" if match else "https://gitee.com"
 
 
 # ────────────────────────────── Release 正文 ──────────────────────────────
@@ -220,7 +231,7 @@ def render_notes(
     prerelease: bool,
     dist_dir: Path,
 ) -> str:
-    base = f"https://github.com/{repo}"
+    base = f"{repo_base()}/{repo}"
     lines: List[str] = []
 
     if prerelease:
@@ -249,7 +260,7 @@ def render_notes(
     lines += [
         "",
         "> 覆盖安装可保留聊天记录与设置；需要 Android 8.0（API 26）及以上。"
-        "APK 由 GitHub Actions 使用 `keystore` 环境中的证书自动签名。",
+        "APK 由 `tools/build-release.sh` 在本地用 `keystore.properties` 的证书签名。",
         "",
     ]
 
@@ -284,7 +295,7 @@ def render_notes(
 
 def parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="生成 GitHub Release 的版本信息与正文（与 tools/build-release.* 同口径）",
+        description="生成 Release 的版本信息与正文（与 tools/build-release.* 同口径，发布线 Gitee）",
     )
     parser.add_argument("--tag", required=True, help="要发布的 tag，例如 v1.7.2")
     parser.add_argument("--repo", default=None, help="owner/repo，缺省从 git remote origin 推断")

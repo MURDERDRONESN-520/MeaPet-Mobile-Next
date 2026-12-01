@@ -24,7 +24,7 @@ Vibe Coding 项目
 - **聊天气泡透明度** — 主页气泡透明度可调（20%–100%）
 - **多主题配色** — Material You 动态取色 + 多套预设色板，支持浅色 / 深色 / 跟随系统；浅色配色已通过 WCAG 对比度校验
 - **悬浮窗模式** — 前台 Service 浮窗常驻，拖拽 / 捏合缩放；双击唤起悬浮菜单（关闭悬浮窗 / 唤起输入 / 锁定 / 透明度），快速三击直接关闭；悬浮窗内可直接输入聊天，AI 回复以带尾巴的气泡显示在人物旁，配色跟随主题
-- **检测更新** — 启动静默检查 GitHub Releases；关于页可手动检测
+- **检测更新** — 启动静默检查 Gitee Releases；关于页可手动检测
 - **隐私** — 不接统计 SDK；可查看隐私政策、导出日志；首启只问「是否启用检查更新」这一件事
 
 ## 开始使用
@@ -192,38 +192,38 @@ model.onnx  tokens.txt  lexicon.txt  fsts/phone.fst  fsts/date.fst  fsts/number.
 - **更新** — 启动时静默检测新版本，发现更新才提示（可在子页关闭）；此处也可手动「检查更新」（按钮 + 进度 + 结果文案与发布页链接）。
 - **隐私与数据** — 查看隐私政策全文（再往里一层）；导出日志打包为无密码 zip（含设备 / 版本头信息、native 崩溃 tombstone、logcat），便于反馈问题。
 
-## 发布（GitHub Actions 自动打包与签名）
+## 发布
 
-推 `v<版本>` tag 即自动构建签名并发布 Release，标题形如 **`v1.7.2 / 2026.9.11`**（tag / tag 日期）。
-构建复用 [`tools/build-release.sh`](tools/build-release.sh)，与本地产物同名同规则。
+本仓库**没有 CI 流水线**，发布走本地构建 + 手动上传 Gitee Release。
 
-**一次性配置**：Settings → Environments 新建 **`keystore`**，加 secrets：
+**1. 准备**：在根目录放好 `keystore.properties`（从 `keystore.properties.example` 复制填写）；确认 `app/build.gradle.kts` 的 `versionName` / `versionCode` 已递增到目标版本。
 
-| Secret | 内容 |
-| --- | --- |
-| `KEYSTORE_BASE64` | 签名 keystore 文件的单行 base64（见下方命令） |
-| `KEYSTORE_PASSWORD` | keystore 主密码（`storePassword`） |
-| `KEY_ALIAS` | 签名 key 别名（`keyAlias`） |
-| `KEY_PASSWORD` | 签名 key 密码（`keyPassword`） |
-| `UMENG_APP_KEY` | 可选；不配则 CI 构建的 release 不初始化统计 |
+**2. 本地构建签名**：
 
 ```bash
-base64 -w0 release.keystore    # Linux / macOS / Git Bash
+tools/build-release.sh                 # 三档全打（v7a / v8a / both）
+ABIS="v8a" tools/build-release.sh      # 只打一档
 ```
 
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes('release.keystore'))   # Windows PowerShell
+产物落到 `dist/MeaPet-v<版本>-<ABI>.APK`。脚本从 `versionName` 读版本号、用 `keystore.properties` 签名，未签名会直接报错。
+
+**3. 生成 Release 正文并自检**：
+
+```bash
+python tools/release_meta.py --tag v1.8.4 --notes-file -   # 预览正文（stdout）
+python tools/test-release-meta.py                          # 自检
 ```
 
-`local.properties` 不入库，CI 以 `local.properties.example` 为模板生成（`umeng.appKey` 由上面的
-secret 注入），改公共配置请直接改模板。
+**4. 上传**：在 [Gitee Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 手动建 Release，标题形如 `v1.8.4 / 2026.12.2`，把 `dist/` 下三档 APK 作为附件上传。
 
-**发布**：`git tag v1.7.3 && git push origin v1.7.3`
+**5. 打 tag 并推送**：
 
-- tag 须在 `main` 上、且与 `versionName` 一致，否则不发布；`versionCode` 建议递增（未递增只告警）。
-- 带后缀的 tag（`v1.7.3-beta1`）照常发布，但标为 pre-release：不占 Latest，也不影响「检测更新」。
-- 重跑幂等（已存在的 Release 更新标题/正文并覆盖 APK）。
-- 本地预览正文 / 自检：`python tools/release_meta.py --tag v1.7.3 --notes-file -`、`python tools/test-release-meta.py`
+```bash
+git tag -a v1.8.4 -m "v1.8.4 / 2026-12-02"
+git push origin main v1.8.4
+```
+
+tag 须在 `main` 上、与 `versionName` 一致；`versionCode` 须递增。带后缀的 tag（`v1.8.4-beta1`）标为预发布，不占 Latest，也不影响「检测更新」。
 
 ## 文档
 

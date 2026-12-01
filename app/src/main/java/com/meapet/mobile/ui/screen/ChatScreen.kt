@@ -641,7 +641,7 @@ private fun ChatPage(
         }
     }
 
-    // 启动静默更新提示：有新版本时底部轻提示，可点「查看」打开 GitHub Release
+    // 启动静默更新提示：有新版本时底部轻提示，可点「查看」打开 Release 页
     val uriHandler = LocalUriHandler.current
     val updateViewLabel = stringResource(R.string.chat_update_view)
     LaunchedEffect(state.updateNotice) {
