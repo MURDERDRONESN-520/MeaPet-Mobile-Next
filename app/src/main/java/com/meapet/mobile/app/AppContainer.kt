@@ -802,7 +802,8 @@ class AppContainer(
             reloadClient()
             // 设置（端点/模型/Key）变更后容量缓存失效并后台重探（llz 9b08e9d）
             contextCapacity.refresh()
-        }
+        },
+        runImportConversion = { text -> runImportConversion(text) }
     )
 
     /** 生命周期管理器。 */
@@ -972,12 +973,57 @@ class AppContainer(
      * @return 迁移的日记天数；0 = 无数据或已迁移过。
      */
     suspend fun migrateMemoryToDiary(): Int {
-        if (settingsManager.isMemoryToDiaryMigrated()) return 0
         val migration = com.meapet.mobile.diary.MemoryToDiaryMigration(memoryStore, knowledgeStore)
         val days = migration.migrate()
         memoryStore.clear() // 迁移成功后清空记忆库（备份已在手；库文件保留空壳供旧包导入再迁移）
-        settingsManager.setMemoryToDiaryMigrated()
         return days
+    }
+
+    /** 统一转换总线（独立模块拼装）。 */
+    private val conversionBus: com.meapet.mobile.conversion.ConversionBus by lazy {
+        com.meapet.mobile.conversion.ConversionBus(
+            executor = com.meapet.mobile.conversion.ConversionExecutorImpl(
+                context = context,
+                settingsManager = settingsManager,
+                ttsModelManager = ttsModelManager,
+                migrateMemoryToDiary = { migrateMemoryToDiary() },
+                migrateImportedMemory = { text ->
+                    com.meapet.mobile.diary.MemoryToDiaryMigration(memoryStore, knowledgeStore).migrateFrom(text)
+                },
+            ),
+            progress = conversionProgress,
+        )
+    }
+    private val conversionProgress by lazy {
+        com.meapet.mobile.conversion.ConversionProgressStore(context)
+    }
+
+    /**
+     * 启动转换入口（备份闸放行后调用）：判断当前 tag → 查静态表 → 挨个执行 → 收口写版本号。
+     * @return 实际执行的步骤数
+     */
+    @Volatile
+    private var startupConversionRan = false
+
+    /**
+     * 导入路径的转换入口：旧备份包的 MEMORY 条目经总线转成日记。
+     * 不写版本号（包即原件）；导入记忆只需 MEMORY_TO_DIARY 一步。
+     */
+    suspend fun runImportConversion(memoryText: String): Int {
+        val tag = com.meapet.mobile.conversion.ConversionTag.V1_8_3 // 导入源为含旧记忆的格式
+        // 导入是新数据：重置 MEMORY_TO_DIARY 的进度，确保对新包重新执行（升级标记不能挡导入）
+        conversionProgress.resetStep(com.meapet.mobile.conversion.ConversionStepId.MEMORY_TO_DIARY)
+        return conversionBus.run(tag, com.meapet.mobile.conversion.ConversionContext(importedMemoryText = memoryText))
+    }
+
+    suspend fun runStartupConversion(sourceVersionCode: Int): Int {
+        if (startupConversionRan) return 0 // 防重入：多个 LaunchedEffect 可能同时触发
+        startupConversionRan = true
+        val tag = com.meapet.mobile.conversion.TagResolver.fromVersionCode(sourceVersionCode)
+            ?: return 0 // 表外版本：不猜、不静默降级
+        val executed = conversionBus.run(tag)
+        settingsManager.setLastSeenVersionCode(com.meapet.mobile.core.AppInfo.readVersionCode(context))
+        return executed
     }
 
     // ── 启动预热 ──────────────────────────────────────
@@ -1013,8 +1059,8 @@ class AppContainer(
                     runCatching { embeddingIndexer.backfillAll(knowledgeStore) }
                         .onFailure { Log.w(TAG, "向量回填失败（数据不受损，下次启动再补）", it) }
                 },
-                // 版本迁移：启动时异步执行（框架长期保留；当前 TTS step 预计 1.9.0 移除，见 docs/legacy-compat.md）
-                launch { LegacyMigration.run(context, settingsManager, ttsModelManager) },
+                // 版本迁移已统一到转换总线（runStartupConversion，挂升级备份闸后）；
+                // LegacyMigration 的 TTS steps 由总线按 tag 选择执行，不再在 warmUp 独立全跑（避免重复）。
                 // Live2D 模型文件预读到内存缓存：模型加载在 GL 线程同步执行，
                 // asset 读取是最大耗时（阻塞主线程 onPause 数秒）。预热后 GL 线程
                 // 只做解析 + GL 上传，启动/切前后台不再长时间卡顿。

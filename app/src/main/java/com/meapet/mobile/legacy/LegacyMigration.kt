@@ -44,4 +44,21 @@ internal object LegacyMigration {
             if (ctx.ttsLegacyDetected) Log.i(TAG, "旧版 TTS 残留已清理，两个语音开关已关闭，需重新下载模型")
         }
     }
+
+    /**
+     * "暴露更多选择"（统一转换总线用）：按 step id 执行单步。
+     * @return true=找到并执行；false=无此 step（调用方按"不适用"处理）。
+     * 步骤失败外抛（总线统一失败口径处置）；旧的 [run] 保持"失败只记日志不阻塞"语义。
+     */
+    suspend fun executeById(
+        id: String,
+        settingsManager: SettingsManager,
+        ttsModelManager: TtsModelManager,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val step = STEPS.firstOrNull { it.id == id } ?: return@withContext false
+        val ctx = LegacyMigrationContext(ttsModelManager.modelDir(), settingsManager)
+        step.migrate(ctx)
+        ttsModelManager.refreshState()
+        true
+    }
 }

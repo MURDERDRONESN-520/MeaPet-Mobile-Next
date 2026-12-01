@@ -328,6 +328,9 @@ class MainActivity : ComponentActivity() {
                 val backupViewModel: BackupViewModel = viewModel()
                 var showUpgradeBackupGate by remember { mutableStateOf(false) }
                 var upgradeGateResolved by remember { mutableStateOf(false) }
+                // 覆盖升级的**来源** versionCode：必须在备份闸盖章写版本号前捕获，
+                // 否则总线启动时会读到新版本号→判成 CURRENT→不跑任何转换。
+                var sourceVersionCode by remember { mutableStateOf(0) }
                 var currentVersionCode by remember { mutableStateOf(0) }
 
                 // 首次启动（first_launch）：先落 first_launch=false，再弹「是否启用检查更新」。
@@ -393,11 +396,14 @@ class MainActivity : ComponentActivity() {
                     if (!startupChecked || showUpdateOptInDialog) return@LaunchedEffect
                     currentVersionCode = AppInfo.readVersionCode(context)
                     if (wasFirstLaunch) {
+                        sourceVersionCode = currentVersionCode
                         settingsManager.setLastSeenVersionCode(currentVersionCode)
                         upgradeGateResolved = true
                     } else if (settingsManager.getLastSeenVersionCode() < currentVersionCode) {
+                        sourceVersionCode = settingsManager.getLastSeenVersionCode() // 闸盖章前捕获来源
                         showUpgradeBackupGate = true
                     } else {
+                        sourceVersionCode = currentVersionCode
                         upgradeGateResolved = true
                     }
                 }
@@ -407,7 +413,7 @@ class MainActivity : ComponentActivity() {
                 // 迁移成功清记忆库+写完成标记；导入旧备份包里的记忆会经同一迁移器转日记。
                 LaunchedEffect(startupChecked, upgradeGateResolved) {
                     if (!startupChecked || !upgradeGateResolved) return@LaunchedEffect
-                    container.migrateMemoryToDiary()
+                    container.runStartupConversion(sourceVersionCode)
                 }
 
                 // ── 迁移转换失败弹窗（data-forward-conversion-module）──

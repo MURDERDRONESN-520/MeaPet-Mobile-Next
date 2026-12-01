@@ -254,9 +254,6 @@ object SettingsKeys {
      */
     const val LAST_SEEN_VERSION_CODE = "last_seen_version_code"
 
-    /** 旧记忆→日记的一次性迁移完成标记（迁移成功后写，防重复）。 */
-    const val MEMORY_TO_DIARY_MIGRATED = "memory_to_diary_migrated"
-
     /**
      * 常驻加密总开关（封形 A：默认关）。磁盘形态看文件自描述，这个键只决定写侧；
      * 不入 G4 白名单（封版清单 20 键不动）。

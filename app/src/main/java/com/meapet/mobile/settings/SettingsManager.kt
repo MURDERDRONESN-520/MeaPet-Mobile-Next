@@ -183,7 +183,6 @@ class SettingsManager(
 
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
     private val KEY_LAST_SEEN_VERSION_CODE = intPreferencesKey(SettingsKeys.LAST_SEEN_VERSION_CODE)
-    private val KEY_MEMORY_TO_DIARY_MIGRATED = booleanPreferencesKey(SettingsKeys.MEMORY_TO_DIARY_MIGRATED)
     private val KEY_AT_REST_ENCRYPTION_ENABLED = booleanPreferencesKey(SettingsKeys.AT_REST_ENCRYPTION_ENABLED)
 
     // ── Flows (响应式订阅) ────────────────────────────
@@ -927,13 +926,6 @@ class SettingsManager(
     /** 记录「这次打开见到的版本号」（升级备份门放行后写；幂等）。 */
     suspend fun setLastSeenVersionCode(code: Int) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_LAST_SEEN_VERSION_CODE] = code }
-    }
-
-    fun isMemoryToDiaryMigrated(): Boolean = currentPrefs()[KEY_MEMORY_TO_DIARY_MIGRATED] ?: false
-
-    /** 标记旧记忆→日记迁移完成（一次性，成功后写）。 */
-    suspend fun setMemoryToDiaryMigrated() {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_MEMORY_TO_DIARY_MIGRATED] = true }
     }
 
     /** 地区编码（同步读取；空 = 未设置）。 */

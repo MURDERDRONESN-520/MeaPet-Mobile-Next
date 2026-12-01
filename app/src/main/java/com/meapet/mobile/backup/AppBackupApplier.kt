@@ -40,6 +40,8 @@ class AppBackupApplier(
     private val onPetFormChanged: () -> Unit = {},
     /** 设置类热刷钩子（装配层传 AppContainer::reloadClient；导入不需要它时会误留旧 Base URL）。 */
     private val onSettingsChanged: () -> Unit = {},
+    /** 导入路径的转换总线入口：旧记忆文本 → 经总线转日记（带包内文本）。 */
+    private val runImportConversion: suspend (String) -> Unit = { _ -> },
 ) : BackupApplier {
 
     override suspend fun applySettings(json: String): BackupUndo? {
@@ -91,11 +93,12 @@ class AppBackupApplier(
     }
 
     override suspend fun applyMemory(text: String): BackupUndo? {
-        // 记忆系统已废止：旧备份包里的 MEMORY 条目不再写回记忆库，而是走同一迁移器转成日记。
-        // 撤销语义：记下迁移前受影响的那些天的日记，回滚时还原（简单起见按整库日记快照回滚）。
+        // 记忆系统已废止：旧备份包里的 MEMORY 条目经**统一转换总线**转成日记
+        // （判断 tag→查表→执行，与覆盖升级共用中段；不写版本号，包即原件）。
+        // 撤销语义：记下迁移前受影响的那些天的日记，回滚时还原（整库日记快照）。
         val before = knowledge.all()
         try {
-            com.meapet.mobile.diary.MemoryToDiaryMigration(memory, knowledge).migrateFrom(text)
+            runImportConversion(text)
         } catch (e: Exception) {
             throw BackupImportException("旧记忆内容不可解析，无法转为日记")
         }
