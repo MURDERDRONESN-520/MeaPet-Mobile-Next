@@ -12,6 +12,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.8.4] - 2026-12-02
+
+正式版（`versionCode = 21`）。本版完成记事本落地、记忆系统下线迁日记、统一数据转换、日志 zip 导出；备份新增 `notes` 类别（schema 1），其余格式版本不变。
+
+### Added
+
+- **记事本（notes-todo）**：全新独立待办库（Room `ROOM_NOTES = 1`），**双主体写入**——用户在日历 UI 记、AI 经工具调用记，走同一单入口；**给人看的**是小米风格的四档日历 UI（整月 / 月+列表 / 紧凑月历 / 周条，拖曳切档，预渲染分组只做平移与遮罩），**给 AI 看的**是 prompt 注入；提醒 = 到点把到期 note 注入 system prompt 让 AI 在对话里主动提起（非系统通知）；读侧四路检索并行：关键词 / 时间 / 分类 / 语义（复用端侧 embedding DLC）。
+- **统一数据转换模块**：`DataFormatRegistry` 一处登记全部数据格式版本（JSON 交换格式 + Room schema），备份 manifest 的逐条目 schema 与数据自身 `dataVersion` 同源；`ConversionBus` / `ConversionExecutor` / `ConversionProgress` 构成单向向前转换链 + 进度源，升级备份门接总线执行，旧包导入由转换链承担。
+- **运行日志 zip 导出**：「关于 → 隐私与数据」新增打包导出运行日志（无密码 zip，含设备 / 版本头信息、native 崩溃 tombstone、logcat），便于反馈问题。
+
+### Changed
+
+- **记忆系统整套废止，旧记忆转日记**：`MemoryService` / `MemoryManager` / 记忆工具与搜索/三档模式下线；旧记忆一次性按日合并进日记（`MemoryToDiaryMigration`，导入旧备份包走 `migrateFrom`）；设置页「记忆系统」开关移除。聊天继续保留记忆上下文的地方由日记与检索承接。
+- 备份类别新增 `notes`（`DataFormatRegistry.NOTES = 1`，新功能无历史形状）；`memory` 交换格式仍收 schema 2 用于导入旧包并转日记。
+- 日历/记事本页顶栏统一为 MD3 `TopAppBar`（左上返回箭头、右上放大镜，透明背景），与其他界面一致。
+
+### Fixed
+
+- 月历拖曳卡顿：月历改为预渲染分组（年月 / 星期头 / 每周行），字号固定，拖曳只做 graphicsLayer 平移 / 缩放 / 遮罩，绘制阶段读 State 不触发重组；行距按屏幕实测高度计算，档1/档2 不再留白。
+- 跨月日期显示对齐「日一二三四五六」（offset 按周日起算）；跨月日期档1–3 透明、档4 随遮罩渐显。
+- 三日视图同小时多待办：格子改竖排最多 2 条 + 横三点按钮弹窗列出全部。
+
+### 数据兼容承诺
+
+1.8.4 可覆盖安装 1.8.3 并保留数据。可导入对外承诺的全部历史版本包：llz 1.9.0、我方 1.8.0 / 1.8.1-beta.1 / 1.8.1 / 1.8.2 / 1.8.3，源签名识别 + 映射表 + 单向向前转换链承担导入侧兼容。新增 `notes` 类别仅本版写出；`memory` 仍收 schema 1/2 并转日记；chat / knowledge / settings / credentials 等 schema 自 1.8.1 起无变化。
+
 ## [1.8.3] - 2026-12-01
 
 正式版（`versionCode = 20`）；数据格式 schema 与 1.8.2 一致，同签名可从 1.8.2 直接覆盖安装。
