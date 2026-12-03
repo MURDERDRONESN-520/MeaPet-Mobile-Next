@@ -915,6 +915,7 @@
     <string name="api_error_429">リクエストが集中しています。しばらくしてからお試しください</string>
     <string name="api_error_generic">API リクエストに失敗しました（HTTP %1$d）</string>
     <string name="api_error_detail_fmt">%1$s\n（サーバーの応答：%2$s）</string>
+    <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>
 
     <!-- バッチE：アップデート確認 -->
     <string name="update_no_releases_yet">正式版はまだリリースされていません</string>

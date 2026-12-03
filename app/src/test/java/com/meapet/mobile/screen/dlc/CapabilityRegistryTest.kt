@@ -13,8 +13,8 @@ class CapabilityRegistryTest {
 
     @Test
     fun `核心项全部登记且锁定不可关`() {
-        // 三处核心入口：slash 17 条 + widget games + overlay 8 项 = 26
-        assertTrue(CapabilityRegistry.coreEntries.size == 26)
+        // 三处核心入口：slash 16 条（/memory 已随记忆系统废止）+ widget games + overlay 8 项 = 25
+        assertTrue(CapabilityRegistry.coreEntries.size == 25)
         assertTrue(CapabilityRegistry.coreEntries.all { it.locked })
         assertTrue(CapabilityRegistry.coreEntries.all { it.enabled && it.imported })
         assertTrue(CapabilityRegistry.coreEntries.all { it.visibleInUi })
@@ -86,11 +86,14 @@ class CapabilityRegistryTest {
     @Test
     fun `收编生效_改注册表 enable 同步到 SlashCommand ENTRIES`() {
         val before = com.meapet.mobile.chat.SlashCommand.ENTRIES.map { it.name }
-        assertEquals(17, before.size)
+        assertEquals(16, before.size) // /memory 已废止（1.8.4），核心 slash 16 条
 
-        // 注册一个 SLASH 类 DLC 项并启用：ENTRIES 应同步多一条
+        // 注册一个 SLASH 类 DLC 项并启用：ENTRIES 应同步多一条。
+        // DLC 项必须带真实文案 id：labelRes=0 在 SlashCommand.ENTRIES 被防御过滤
+        // （核心项文案由原 UI 管，错位残留会 getString(0) 崩——1.8.4 修复）。
         CapabilityRegistry.dlcEntries = listOf(
-            CapabilityEntry(id = "/translate", kind = CapabilityKind.SLASH, labelRes = 0,
+            CapabilityEntry(id = "/translate", kind = CapabilityKind.SLASH,
+                labelRes = com.meapet.mobile.R.string.app_name,
                 locked = false, imported = true, enabled = false, resourcePack = "translate-pack")
         )
         val disabled = com.meapet.mobile.chat.SlashCommand.ENTRIES.map { it.name }

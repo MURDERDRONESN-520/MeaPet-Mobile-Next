@@ -916,6 +916,7 @@
     <string name="api_error_429">请求过于频繁，请稍后再试</string>
     <string name="api_error_generic">API 请求失败（HTTP %1$d）</string>
     <string name="api_error_detail_fmt">%1$s\n（服务端返回：%2$s）</string>
+    <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>
 
     <!-- 批E：更新检测 -->
     <string name="update_no_releases_yet">尚未发布正式版本</string>

@@ -40,7 +40,14 @@ class DefaultResponseClassifier(
             FailureKind.NETWORK_CONNECT -> com.meapet.mobile.R.string.api_error_network to emptyArray<Any?>()
             else -> com.meapet.mobile.R.string.api_error_generic to arrayOf<Any?>(0)
         }
-        return RequestOutcome.Failure(kind, text(res, args), null, error.message)
+        val base = text(res, args)
+        // UNKNOWN 不吞原因：DNS/SSL/路由被拒等异常 message 拼进 UI（截断口径与 HTTP detail 一致，
+        // ApiException.detailShown 复用）。异常栈仍只进日志（RequestExecutor），异常串进文案。
+        val causeShown = if (kind == FailureKind.UNKNOWN) ApiException.detailShown(error.message) else null
+        val message = if (causeShown == null) base else text(
+            com.meapet.mobile.R.string.api_error_exception_fmt, arrayOf(base, causeShown)
+        )
+        return RequestOutcome.Failure(kind, message, null, error.message)
     }
 
     /**

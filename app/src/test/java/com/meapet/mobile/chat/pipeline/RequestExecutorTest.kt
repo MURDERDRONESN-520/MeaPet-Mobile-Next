@@ -18,6 +18,7 @@ class RequestExecutorTest {
         com.meapet.mobile.R.string.api_error_timeout -> "请求超时"
         com.meapet.mobile.R.string.api_error_network -> "网络连接失败"
         com.meapet.mobile.R.string.api_error_detail_fmt -> "${args.getOrNull(0)}（服务端返回：${args.getOrNull(1)}）"
+        com.meapet.mobile.R.string.api_error_exception_fmt -> "${args.getOrNull(0)}（原因：${args.getOrNull(1)}）"
         else -> "HTTP错误$res"
     }
     private fun executor(handler: suspend (com.meapet.mobile.client.HttpRequest) -> HttpResponse): DefaultRequestExecutor {
@@ -77,6 +78,35 @@ class RequestExecutorTest {
         val outcome = run(ex) as RequestOutcome.Failure
         assertEquals(FailureKind.NETWORK_TIMEOUT, outcome.kind)
         assertTrue(outcome.message.contains("超时"))
+    }
+
+    @Test
+    fun `UNKNOWN网络异常把原因拼进文案而非吞成HTTP0`() = runTest {
+        val ex = executor { throw java.net.UnknownHostException("api.example.com") }
+        val outcome = run(ex) as RequestOutcome.Failure
+        assertEquals(FailureKind.UNKNOWN, outcome.kind)
+        assertTrue("实际message=${outcome.message}", outcome.message.contains("api.example.com"))
+        assertTrue("实际message=${outcome.message}", outcome.message.contains("原因"))
+        assertEquals("api.example.com", outcome.detail)
+    }
+
+    @Test
+    fun `UNKNOWN空异常message退回generic不拼空串`() = runTest {
+        val failure = DefaultResponseClassifier(::text)
+            .classifyNetwork(java.io.IOException())
+        assertEquals(FailureKind.UNKNOWN, failure.kind)
+        assertEquals("HTTP错误${com.meapet.mobile.R.string.api_error_generic}", failure.message)
+    }
+
+    @Test
+    fun `TIMEOUT与CONNECT不拼原因维持固定文案`() = runTest {
+        val c = DefaultResponseClassifier(::text)
+        val timeout = c.classifyNetwork(java.net.SocketTimeoutException("Read timed out after 30s"))
+        assertEquals(FailureKind.NETWORK_TIMEOUT, timeout.kind)
+        assertEquals("请求超时", timeout.message) // 不拼异常串：归类已明确，固定文案够用
+        val connect = c.classifyNetwork(java.net.ConnectException("Connection refused"))
+        assertEquals(FailureKind.NETWORK_CONNECT, connect.kind)
+        assertEquals("网络连接失败", connect.message)
     }
 
     @Test

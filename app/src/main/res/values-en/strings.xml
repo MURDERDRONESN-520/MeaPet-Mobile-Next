@@ -915,6 +915,7 @@
     <string name="api_error_429">Too many requests. Please try again later</string>
     <string name="api_error_generic">API request failed (HTTP %1$d)</string>
     <string name="api_error_detail_fmt">%1$s\n(Server response: %2$s)</string>
+    <string name="api_error_exception_fmt">%1$s\n(Cause: %2$s)</string>
 
     <!-- Batch E: update check -->
     <string name="update_no_releases_yet">No stable release published yet</string>

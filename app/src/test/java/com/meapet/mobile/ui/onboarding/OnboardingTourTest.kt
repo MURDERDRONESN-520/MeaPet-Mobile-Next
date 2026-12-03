@@ -85,7 +85,8 @@ class OnboardingTourTest {
             listOf(
                 TourStep.SCREEN_MASTER, TourStep.SCREEN_SERVICE, TourStep.SCREEN_OCR,
                 TourStep.SCREEN_CLOUD, TourStep.SCREEN_AUTO, TourStep.SCREEN_BLACKLIST,
-                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT, TourStep.CHAT_MEMORY,
+                // 记忆系统已废止（1.8.4），CHAT_MEMORY 从链中移除
+                TourStep.BACK_TO_ROOT, TourStep.SETTINGS_CHAT, TourStep.CHAT_PROMPT,
                 TourStep.BACK_TO_ROOT, TourStep.SETTINGS_APPEARANCE, TourStep.APPEARANCE_MAIN,
                 // 形象卡就在外观页里 ⇒ 跟着那一页一起讲；先前那种"链尾再进一次外观"的写法
                 // 会让同一页进两次、同一类事讲两遍（用户 2026-11-05 报的"重叠"）
@@ -103,18 +104,18 @@ class OnboardingTourTest {
         OnboardingTour.startAt(TOUR_STAGE_DATA_INTRO_DONE)
         assertEquals("续播从链首起步", TourStep.SCREEN_MASTER, OnboardingTour.step)
         assertEquals(1, OnboardingTour.stepIndex)
-        assertEquals(19, OnboardingTour.stepTotal)
+        assertEquals(18, OnboardingTour.stepTotal) // CHAT_MEMORY 废止后段4 共 18 步
         repeat(6) { OnboardingTour.advance() }
         assertEquals(TourStep.BACK_TO_ROOT, OnboardingTour.step)
         assertEquals(7, OnboardingTour.stepIndex)
         // 段4 里「返回根页」出现三次，编号照样一格一格走
-        repeat(4) { OnboardingTour.advance() }
+        repeat(3) { OnboardingTour.advance() }
         assertEquals(TourStep.BACK_TO_ROOT, OnboardingTour.step)
-        assertEquals(11, OnboardingTour.stepIndex)
-        // 11 → 14 是外观页那三步（APPEARANCE_MAIN 之后紧跟形象卡）
+        assertEquals(10, OnboardingTour.stepIndex)
+        // 10 → 13 是外观页那三步（APPEARANCE_MAIN 之后紧跟形象卡）
         repeat(3) { OnboardingTour.advance() }
         assertEquals(TourStep.APPEARANCE_PETFORM, OnboardingTour.step)
-        assertEquals(14, OnboardingTour.stepIndex)
+        assertEquals(13, OnboardingTour.stepIndex)
         assertEquals("同页连着讲，不该再回头重进一次", false, OnboardingTour.leadsToStageEnd())
         repeat(4) { OnboardingTour.advance() }
         assertEquals(TourStep.DATA_BACKUP, OnboardingTour.step)
