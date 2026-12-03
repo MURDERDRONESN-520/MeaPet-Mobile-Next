@@ -42,6 +42,9 @@ object LogExporter {
     private const val TAG = "LogExporter"
     private const val LOG_DIR = "logs"
 
+    /** 最近保留的日志份数（人裁 2026-12-04：启动+导出多次后 zip 里最多 5 份）。 */
+    private const val KEEP_RECENT_LOGS = 5
+
     /** 等 logcat 子进程退出的上限（秒）：正常瞬间返回，超时即强杀，不允许无上限阻塞。 */
     private const val LOGCAT_WAIT_TIMEOUT_SECONDS = 5L
 
@@ -64,6 +67,20 @@ object LogExporter {
         }
         withContext(Dispatchers.Main) { share(context, file) }
         true
+    }
+
+    /**
+     * 启动时抓一份日志**只落盘、不分享**（人裁 2026-12-04）。
+     *
+     * 为什么启动时抓：logcat 是系统级滚动缓冲，进程崩溃后那份 FATAL/tombstone 只留在
+     * 缓冲区里，等用户事后点导出时可能已被冲掉；每次冷启动先把当前缓冲固化成一份，
+     * 下次导出就能拿到跨多次启动的日志，崩溃现场不丢。
+     *
+     * 失败静默——日志捕获绝不能拖垮启动。调用方在 IO 作用域里跑，本函数自带兜底。
+     */
+    suspend fun captureStartupLog(context: Context) = withContext(Dispatchers.IO) {
+        runCatching { collect(context) }
+            .onFailure { Log.w(TAG, "启动日志捕获失败（静默）", it) }
     }
 
     /**
@@ -98,12 +115,18 @@ object LogExporter {
     /** 抓取日志 + tombstone，写入 cache/logs，返回文件。 */
     private fun collect(context: Context): File {
         val dir = File(context.cacheDir, LOG_DIR).apply { mkdirs() }
-        // 清理过期日志 + 上次导出遗留的 zip（zip 只是分享产物，不该永久留存），避免堆积。
+        // 上次导出遗留的 zip 只是分享产物，不该永久留存——先清掉。
         dir.listFiles()?.filter { it.name.endsWith(".zip", ignoreCase = true) }?.forEach { it.delete() }
-        dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(5)?.forEach { it.delete() }
 
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val file = File(dir, "meapet-$stamp.log")
+        // 启动捕获与导出捕获可能落在同一秒：同秒第二次不能覆盖第一份（否则 zip 里还是一份）。
+        // 加 -2/-3… 序号，直到找到不存在的名字。
+        var file = File(dir, "meapet-$stamp.log")
+        var suffix = 2
+        while (file.exists()) {
+            file = File(dir, "meapet-$stamp-$suffix.log")
+            suffix++
+        }
 
         // 二进制流直写：tombstone 是 protobuf 原始字节，经字符流会被 UTF-8 解码破坏
         file.outputStream().buffered().use { out ->
@@ -112,7 +135,18 @@ object LogExporter {
             writeTombstones(context, out)
             writeLogcat(out)
         }
+        // 写完之后再裁剪：先把新份算进去，保最近 5 份（稳态正好 5，而不是裁剪后再写的 6）。
+        pruneLogs(dir)
         return file
+    }
+
+    /** 只留最近 [KEEP_RECENT_LOGS] 份 .log，按落盘时间升序——最老的先删。 */
+    private fun pruneLogs(dir: File) {
+        dir.listFiles()
+            ?.filter { it.name.endsWith(".log", ignoreCase = true) && it.isFile }
+            ?.sortedBy { it.lastModified() }
+            ?.dropLast(KEEP_RECENT_LOGS)
+            ?.forEach { it.delete() }
     }
 
     private fun header(): String = buildString {

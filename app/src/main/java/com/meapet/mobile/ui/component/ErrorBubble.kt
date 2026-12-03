@@ -45,6 +45,8 @@ fun ErrorBubble(
     alpha: Float = 1f,
     modifier: Modifier = Modifier
 ) {
+    // 一键导出日志：与关于页同款（人裁 2026-12-04），用户报错时可直接把日志发给开发者
+    val logExport = rememberLogExport()
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -95,11 +97,24 @@ fun ErrorBubble(
 
             Spacer(Modifier.height(4.dp))
 
-            // 右下角重试
+            // 底部：导出日志（把现场交给开发者）+ 重试
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                TextButton(
+                    onClick = logExport.export,
+                    enabled = !logExport.exporting,
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (logExport.exporting) R.string.settings_privacy_exporting_log
+                            else R.string.settings_privacy_export_log
+                        ),
+                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = alpha),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 TextButton(onClick = onRetry) {
                     Icon(
                         painter = painterResource(R.drawable.ic_refresh),

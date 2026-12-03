@@ -2,6 +2,10 @@ package com.meapet.mobile.app
 
 import android.app.Application
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * 全局 Application 入口。
@@ -23,9 +27,22 @@ class MeaPetApplication : Application() {
     lateinit var container: AppContainer
         private set
 
+    /**
+     * 启动日志捕获用的作用域：与容器无关，保证容器初始化若失败仍能抓到崩溃前的 logcat。
+     * Application 与进程同生命周期，无需在 onTerminate 里取消。
+     */
+    private val startupLogScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         Log.i(TAG, "MeaPetApplication onCreate")
+
+        // 0) 先把当前 logcat 缓冲固化成一份日志（人裁 2026-12-04）：崩溃现场只留在系统缓冲里，
+        //    等用户事后点导出可能已被冲掉；每次冷启动抓一份，导出时打包多次启动的日志。
+        //    必须在容器初始化之前发起——越早抓越能保住上一次的崩溃上下文。
+        startupLogScope.launch {
+            com.meapet.mobile.core.LogExporter.captureStartupLog(applicationContext)
+        }
 
         // 1) 创建依赖容器
         container = AppContainer(this)

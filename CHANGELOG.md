@@ -12,6 +12,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.9.0] - 2026-12-04
+
+正式版（`versionCode = 22`）。本版完成聊天附件输入、动态兜底响应、每日开场白、知情闸注册制与运行日志增强。
+
+### Added
+
+- **聊天附件输入（attachment-input）**：输入框上侧小加号 + 原生文件选择器（`OpenDocument`），图片与文本/文档转文本两类；每个附件是一条独立 `ChatMessage`（DSH 解耦），按 `turnId` 投影合并进本轮请求、不破 strict alternation；本地落盘后随历史回放，多轮追问能回看图；多选删除级联删文件，重试整批重发；图片按 `inputImage` 闸按「这一颗」判（text-only 模型仍收文本附件）。
+- **备份新增 `attachments` 类别**（schema 1）：`filesDir/chat_attachments` 整目录打成内嵌 zip（zip-slip 拦截），与 `pet_form` 同形；导入殿后回灌、整目录 stash 可回滚。
+- **动态兜底响应系统（dynamic-opening-fallback）**：无实质输入时零 API 调用，本地响应表（Valve 打分 × DA 第一条可用 + 末行兜底）随日期/节日/时段/周末变化，独立 `opening_fallbacks.xml` 三语；同日锁定与洗牌轮转；主界面语音朗读按该开关控制。
+- **每日开场白（daily-opening-story）**：注册式多源 + RSS 资讯源 + 启动触发链与底部 overlay + 独立设置页；第 6 条知情闸注册进统一知情页。
+- **知情闸注册制（unified-ack-gates）**：`AckGate` 接口 + 首启统一知情页，新出端功能零改启动链；有关键复用、升级风险闸保持独立。
+
+### Changed
+
+- **报错原因可见（error-detail-exposure）**：UNKNOWN 网络异常不再吞成「HTTP 0」，异常 message 拼进 UI 文案（`api_error_exception_fmt` 三语）；修复文案双参被降采样吞掉导致 `MissingFormatArgumentException` 的 bug。
+- **运行日志**：每次冷启动把当前 logcat 缓冲固化成一份日志（只落盘不分享），防止崩溃现场被冲掉；导出时打包最近 5 份（文件名同秒加序号防覆盖）。错误卡片新增「导出日志」按钮，与关于页共用同一导出模块。
+
+### Data compatibility
+
+- 交换格式 schema 自 1.8.1 起无变化：chat/memory/knowledge = 2，notes = 1，settings/credentials = 1，备份 format = 1。
+- **Room chat 6 → 7**：新增 `attachment` 列（`AttachmentRef` 序列化 JSON），纯加列，旧行该字段为 null；覆盖安装走 `MIGRATION_6_7`。
+- **新增 `attachments` 备份类别**（schema 1）：旧包无此条目，导入天然兼容；新版带附件的包旧版读不了，属既有「降级无路径」口径（Android 不允许低版本覆盖安装）。
+- 新增设置键 `opening_fallback_pick` 不入备份白名单（运行态，每次启动可重算）；白名单键数仍 38。
+- 1.9.0 可覆盖安装 1.8.4 并保留数据；可导入对外承诺的全部历史版本包：llz 1.9.0、我方 1.8.0 / 1.8.1-beta.1 / 1.8.1 / 1.8.2 / 1.8.3 / 1.8.4，源签名识别 + 映射表 + 单向向前转换链承担导入侧兼容（`BackupCompatibilityPromiseTest` 钉死八源）；覆盖安装只做最近一次改动的转换。
+
 ## [1.8.4] - 2026-12-02
 
 正式版（`versionCode = 21`）。本版完成记事本落地、记忆系统下线迁日记、统一数据转换、日志 zip 导出；备份新增 `notes` 类别（schema 1），其余格式版本不变。

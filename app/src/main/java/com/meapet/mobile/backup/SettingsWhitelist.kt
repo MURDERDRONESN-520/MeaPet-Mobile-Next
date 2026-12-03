@@ -23,7 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * **可导出键的唯一真值在 [BackupExportKeys]**（SettingsKeys.kt 文件末尾的独立节），本对象
  * 只把它映射成带类型的 Preference.Key 并做编解码。要增删导出键，改那里、同步 KEY_COUNT 即可。
- * 现 32 键（22 键封版 → 2026-11-04 摆位三件套 → 2026-11-06 头像 → 2026-11-25 beta 后偏好键）；三格凭证 key 单列为独立类别；
+ * 现 38 键（22 键封版 → 2026-11-04 摆位三件套 → 2026-11-06 头像 → 2026-11-25 beta 后偏好键；
+ * [KEY_COUNT] 是唯一哨兵，增删键改 BackupExportKeys 后同步它）；三格凭证 key 单列为独立类别；
  * 以下归属**永不入包**（改动须人再点名）：
  * - 敏感：`api_key`、两条取诗隐私确认态
  * - 设备绑定/运行态：`developer_mode_enabled`、`first_launch`、`exchange_count`（计数器）、`wallpaper_path`（壁纸类自行重定位）、`page_intro_shown`（引导进度，换机本就该重看）

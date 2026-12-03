@@ -429,7 +429,6 @@ internal fun SettingsScreen(
                         SettingsCard { UpdateSection(state, settingsViewModel, darkTheme) }
                         SettingsCard {
                             PrivacySection(
-                                viewModel = settingsViewModel,
                                 onOpenPrivacyPolicy = { page = SettingsPage.POLICY }
                             )
                         }

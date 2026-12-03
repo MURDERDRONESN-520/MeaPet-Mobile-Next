@@ -1,0 +1,55 @@
+package com.meapet.mobile.core
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * 启动日志捕获（人裁 2026-12-04）：每次冷启动抓一份，导出时打包多次启动的日志。
+ *
+ * 钉三件事：
+ * - 多次 capture 落多份（修复前只有导出才抓 → 永远一份）；
+ * - 同秒连续 capture 不互相覆盖（启动与导出同秒时不能只剩一份）；
+ * - 稳态最多留 5 份（用户口径「5 个以内」）。
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class LogExporterStartupTest {
+
+    private fun logsDir(): File {
+        val dir = File(RuntimeEnvironment.getApplication().cacheDir, "logs")
+        dir.listFiles()?.forEach { it.delete() }
+        return dir
+    }
+
+    private fun logCount(dir: File): Int =
+        dir.listFiles()?.count { it.name.endsWith(".log", ignoreCase = true) && it.isFile } ?: 0
+
+    @Test
+    fun `多次启动捕获落多份且同秒不覆盖`() = runBlocking {
+        val dir = logsDir()
+
+        repeat(3) { LogExporter.captureStartupLog(RuntimeEnvironment.getApplication()) }
+
+        assertEquals("三次启动应落三份", 3, logCount(dir))
+        val names = dir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        assertEquals("文件名不得重复（同秒靠序号区分）", 3, names.size)
+    }
+
+    @Test
+    fun `超过五份时裁剪到五份`() = runBlocking {
+        val dir = logsDir()
+
+        repeat(8) { LogExporter.captureStartupLog(RuntimeEnvironment.getApplication()) }
+
+        assertEquals("稳态最多 5 份", 5, logCount(dir))
+        val files = dir.listFiles()?.filter { it.name.endsWith(".log", ignoreCase = true) } ?: emptyList()
+        assertTrue("保留的都应是实际落盘的日志", files.all { it.length() > 0 })
+    }
+}

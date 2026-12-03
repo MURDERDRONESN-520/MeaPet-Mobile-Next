@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.core.AppInfo
 import com.meapet.mobile.ui.component.LinkItem
+import com.meapet.mobile.ui.component.rememberLogExport
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -215,20 +216,19 @@ internal fun UpdateSection(
 /** 隐私与数据：查看隐私政策 + 导出日志。 */
 @Composable
 internal fun PrivacySection(
-    viewModel: SettingsViewModel,
     onOpenPrivacyPolicy: () -> Unit
 ) {
     NavRow(stringResource(R.string.settings_privacy_view_policy), onOpenPrivacyPolicy)
 
     Spacer(Modifier.height(8.dp))
 
-    // 导出日志（拉起系统分享，发给开发者排查问题）
-    val exportingLog by viewModel.exportingLog.collectAsState()
+    // 导出日志（拉起系统分享，发给开发者排查问题）——与错误卡片共用同一模块
+    val logExport = rememberLogExport()
     NavRow(
-        label = if (exportingLog) stringResource(R.string.settings_privacy_exporting_log)
+        label = if (logExport.exporting) stringResource(R.string.settings_privacy_exporting_log)
                 else stringResource(R.string.settings_privacy_export_log),
-        busy = exportingLog,
-        onClick = { viewModel.exportLog() }
+        busy = logExport.exporting,
+        onClick = logExport.export
     )
 
     Spacer(Modifier.height(8.dp))
