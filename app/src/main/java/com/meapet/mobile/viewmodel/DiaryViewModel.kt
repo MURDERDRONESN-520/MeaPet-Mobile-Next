@@ -21,8 +21,10 @@ import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -98,6 +100,16 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     /** 「现在写日记」的一次性回执（字符串已就地解析，条子直接显示）；null = 无话可说。 */
     private val _writeNowHint = MutableStateFlow<String?>(null)
     val writeNowHint: StateFlow<String?> = _writeNowHint.asStateFlow()
+
+    /**
+     * 日记生成是否启用（unified-ack-gates：AckGate.DIARY 的 enabled 真值）。
+     * 关掉时日记页顶栏的「现在写日记」置灰——运行时闸（AppContainer.diaryGenerator）本就
+     * 不发请求，置灰只是眼前可见，不是闸本体。
+     */
+    val generationEnabled: StateFlow<Boolean> =
+        container.settingsManager.enableDiaryGenerationFlow.stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(5_000), true,
+        )
 
     private var undoSeq = 0L
     private var undoTimer: Job? = null

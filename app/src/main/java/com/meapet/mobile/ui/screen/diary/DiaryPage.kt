@@ -138,6 +138,8 @@ fun DiaryPage(
     val selected = state.selected
     val ttsPlaying by diaryViewModel.ttsPlaying.collectAsState()
     val writeNowHint by diaryViewModel.writeNowHint.collectAsState()
+    // 生成开关（unified-ack-gates）：关掉时「现在写日记」置灰（运行时闸本就不发请求，置灰只是眼前可见）
+    val generationEnabled by diaryViewModel.generationEnabled.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     UndoSnackbarEffect(
@@ -186,7 +188,12 @@ fun DiaryPage(
                     onDelete = diaryViewModel::delete,
                 )
 
-                else -> DiaryListTopBar(onBack = onBack, onWriteNow = onWriteNow, onOpenSearch = onOpenSearch)
+                else -> DiaryListTopBar(
+                    onBack = onBack,
+                    onWriteNow = onWriteNow,
+                    writeNowEnabled = generationEnabled,
+                    onOpenSearch = onOpenSearch,
+                )
             }
         },
     ) { padding ->
@@ -224,6 +231,8 @@ fun DiaryPage(
 private fun DiaryListTopBar(
     onBack: () -> Unit,
     onWriteNow: () -> Unit,
+    /** 日记生成关闭时「现在写日记」置灰（unified-ack-gates）。 */
+    writeNowEnabled: Boolean,
     onOpenSearch: () -> Unit,
 ) {
     TopAppBar(
@@ -246,7 +255,7 @@ private fun DiaryListTopBar(
             }
             // MD3 动作槽只放 IconButton（池项 #A1）：文字版「现在写日记」降为图标，
             // contentDescription 仍念原文，读屏不丢这个词
-            IconButton(onClick = onWriteNow) {
+            IconButton(onClick = onWriteNow, enabled = writeNowEnabled) {
                 Icon(
                     imageVector = Icons.Filled.Edit,
                     contentDescription = stringResource(R.string.diary_write_now),

@@ -27,6 +27,26 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 // ═══════════════════════════════════════════════════
 
 /**
+ * 日记生成开关（unified-ack-gates：AckGate.DIARY 的 enabled 真值）：
+ * 出厂开（旧默认档）。关掉 = 日切补记与「现在写日记」都不发请求（已写的日记不动）。
+ * 说明行只给状态提示，介绍归统一知情页那条告知（人裁 2026-11-15：介绍不进开关行）。
+ */
+@Composable
+internal fun DiaryGenerationSection(state: SettingsUiState, viewModel: SettingsViewModel, darkTheme: Boolean) {
+    SectionTitle(stringResource(R.string.settings_diary_generation_title))
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_diary_generation_enable),
+        description = stringResource(
+            if (state.diaryGenerationEnabled) R.string.settings_diary_generation_on
+            else R.string.settings_diary_generation_off
+        ),
+        checked = state.diaryGenerationEnabled,
+        darkTheme = darkTheme,
+        onCheckedChange = { enabled -> viewModel.updateDiaryGenerationEnabled(enabled) },
+    )
+}
+
+/**
  * System Prompt 编辑区。
  *
  * 「恢复默认」立即生效（本地编辑态 + 落盘），随后由设置页的撤销条给一次反悔机会：

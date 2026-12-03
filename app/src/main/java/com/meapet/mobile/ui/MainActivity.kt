@@ -25,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,8 +57,7 @@ import com.meapet.mobile.live2d.PetPlacement
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.shizuku.ManagedPermission
 import com.meapet.mobile.shizuku.ShizukuAutoGrant
-import com.meapet.mobile.ui.component.AutoUpdateOptInDialog
-import com.meapet.mobile.ui.component.KnowledgeAckDialog
+import com.meapet.mobile.ui.component.UpgradeBackupDialog
 import com.meapet.mobile.ui.component.UpgradeBackupDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
 import com.meapet.mobile.ui.onboarding.OnboardingTour
@@ -313,11 +313,14 @@ class MainActivity : ComponentActivity() {
                     Live2dDelegate.getInstance().wallpaperBlur = wallpaperBlur.toFloat()
                 }
 
-                // ── 首启更新弹窗 ──
+                // ── 统一知情闸（unified-ack-gates）──
                 val scope = rememberCoroutineScope()
                 val settingsManager = container.settingsManager
 
-                var showUpdateOptInDialog by remember { mutableStateOf(false) }
+                // 本轮启动是否已处理完知情闸（没有 pending，或统一页里全部确认/暂不）；
+                // showAckPage = 统一页在展示（启动 pending 时出现，或「现在写日记」撞闸后交回）
+                var ackChecked by remember { mutableStateOf(false) }
+                var showAckPage by remember { mutableStateOf(false) }
 
                 // 老单份配置 → 多 provider 迁移（multi-provider）：检测出老配置必须先起名迁移，
                 // 迁移完成前不放行引导/升级门/补记——它们都依赖 provider 配置存在。
@@ -333,7 +336,8 @@ class MainActivity : ComponentActivity() {
                 var sourceVersionCode by remember { mutableStateOf(0) }
                 var currentVersionCode by remember { mutableStateOf(0) }
 
-                // 首次启动（first_launch）：先落 first_launch=false，再弹「是否启用检查更新」。
+                // 首次启动（first_launch）：落 first_launch=false；更新检查 opt-in 不再在这弹，
+                // 由统一知情页承载（CHOICE 闸，见下）。
                 var startupChecked by remember { mutableStateOf(false) }
                 // 打开次数先落成 Compose 状态：引导要按"第几次打开"分流（第 1 次自动播，第 2 次起先问）
                 var openCount by remember { mutableStateOf(0) }
@@ -341,7 +345,7 @@ class MainActivity : ComponentActivity() {
                 var wasFirstLaunch by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     // 快照未就绪时 isFirstLaunch() / 计数自增都会落到空快照的默认值：
-                    // 误判首启会 markFirstLaunchDone() 并弹隐私/更新窗（写持久化状态、无法自愈），
+                    // 误判首启会 markFirstLaunchDone() 并写持久化状态、无法自愈，
                     // 计数自增则会把真实打开次数清掉——都必须先等预热完成。
                     settingsManager.awaitLoaded()
                     openCount = settingsManager.incrementOnboardingOpenCount()
@@ -349,7 +353,6 @@ class MainActivity : ComponentActivity() {
                     wasFirstLaunch = firstLaunch
                     if (firstLaunch) {
                         settingsManager.markFirstLaunchDone()
-                        showUpdateOptInDialog = true
                     }
                     // 启动判定跑完才允许后续逻辑读这两个弹窗状态——否则会读到"尚未置位"的 false
                     startupChecked = true
@@ -370,12 +373,25 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // ── 统一知情页（unified-ack-gates，人裁 2026-12-02「第一次启动时统一展示」）──
+                // 插在升级备份门、老配置迁移之后、引导/补记之前：启动链独占序不变，
+                // 全部未确认的告知一屏看全。没有 pending 就直接放行（老用户零打扰——
+                // acked 读各自 DataStore 键，确认过的不进 pending）。
+                LaunchedEffect(startupChecked, upgradeGateResolved, providerMigrationChecked) {
+                    if (!startupChecked || !upgradeGateResolved || !providerMigrationChecked || ackChecked) return@LaunchedEffect
+                    if (container.ackRegistry.pendingGates().isEmpty()) {
+                        ackChecked = true
+                    } else {
+                        showAckPage = true
+                    }
+                }
+
                 // ── 首次引导（第一段：输入框→发送→报错→供应商页）──
                 // 只对"没配过 Key 的新用户"播一次；弹窗都关掉之后再起，避免两层遮罩叠在一起。
                 var tourChecked by remember { mutableStateOf(false) }
-                // 必须等启动判定跑完、且更新弹窗关掉，才起引导——用户实测过"引导和弹窗叠在一起"。
-                LaunchedEffect(startupChecked, showUpdateOptInDialog, upgradeGateResolved) {
-                    if (!startupChecked || showUpdateOptInDialog || !upgradeGateResolved || tourChecked) return@LaunchedEffect
+                // 必须等启动判定跑完、且统一知情页收场，才起引导——用户实测过"引导和弹窗叠在一起"。
+                LaunchedEffect(startupChecked, ackChecked, showAckPage, upgradeGateResolved) {
+                    if (!startupChecked || !ackChecked || showAckPage || !upgradeGateResolved || tourChecked) return@LaunchedEffect
                     tourChecked = true
                     // 只有**第一次打开**自动播完整引导；之后（第 2 次起）由聊天页问"要不要继续"
                     // 前段：阶段仍为 0（没开始/上次没走完）就自动播；走完会记成 1，不再重复
@@ -392,8 +408,8 @@ class MainActivity : ComponentActivity() {
                 // 首装（first_launch）不问：没有旧数据就没有要保的原件。
                 // 两选项（导出 / 接受风险）都盖章、都不再重问——数据一旦转换，
                 // 再导出的是改后数据、已无原件意义，所以取消导出后不能反复询问。
-                LaunchedEffect(startupChecked, showUpdateOptInDialog) {
-                    if (!startupChecked || showUpdateOptInDialog) return@LaunchedEffect
+                LaunchedEffect(startupChecked) {
+                    if (!startupChecked) return@LaunchedEffect
                     currentVersionCode = AppInfo.readVersionCode(context)
                     if (wasFirstLaunch) {
                         sourceVersionCode = currentVersionCode
@@ -421,8 +437,8 @@ class MainActivity : ComponentActivity() {
                 // Refused 处置）；这里收了再弹——等备份门与更新窗收场，避免三窗叠一帧。
                 var showConversionBlocked by remember { mutableStateOf(false) }
                 var conversionBlockedWhat by remember { mutableStateOf("") }
-                LaunchedEffect(startupChecked, showUpdateOptInDialog, upgradeGateResolved) {
-                    if (!startupChecked || showUpdateOptInDialog || !upgradeGateResolved) return@LaunchedEffect
+                LaunchedEffect(startupChecked, upgradeGateResolved) {
+                    if (!startupChecked || !upgradeGateResolved) return@LaunchedEffect
                     com.meapet.mobile.dataconv.DataConversionNotice.pending.collect { event ->
                         if (event != null) {
                             conversionBlockedWhat = event.what
@@ -445,7 +461,6 @@ class MainActivity : ComponentActivity() {
                 val notesViewModel = remember {
                     com.meapet.mobile.viewmodel.NotesViewModel(container.noteStore, container.noteSemanticSearch)
                 }
-                var showDiaryAckDialog by remember { mutableStateOf(false) }
                 var backfillWait by remember { mutableStateOf<DiaryBackfillWait?>(null) }
                 var diaryWriteRunning by remember { mutableStateOf(false) }
                 suspend fun runDiaryBackfillOnce(forceWait: Boolean = false): DiaryBackfillOutcome {
@@ -455,22 +470,44 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     if (forceWait) backfillWait = null
-                    if (outcome is DiaryBackfillOutcome.NeedsAck) {
-                        showDiaryAckDialog = true
+                    // NeedsAck（防御路径）：生成闸（enabled && notified）未开 → 交回统一知情页。
+                    // 新口径下正常走不到这里：「已启用但没告知过」时统一页本就阻塞启动（ackChecked 挡住）；
+                    // 留这一支是闸语义兜底——谁绕过装配撞上生成器的闸，页就把告知补上。
+                    if (outcome is DiaryBackfillOutcome.NeedsAck && forceWait) {
+                        showAckPage = true
                     }
                     return outcome
                 }
-                LaunchedEffect(startupChecked, showUpdateOptInDialog, upgradeGateResolved) {
-                    if (!startupChecked || showUpdateOptInDialog || !upgradeGateResolved) return@LaunchedEffect
+                LaunchedEffect(startupChecked, ackChecked, showAckPage, upgradeGateResolved) {
+                    if (!startupChecked || !ackChecked || showAckPage || !upgradeGateResolved) return@LaunchedEffect
+                    // 功能关着不跑补记：运行时闸本就不发请求，白算一遍缺日区间没有意义
+                    if (!settingsManager.isDiaryGenerationEnabled()) return@LaunchedEffect
+                    // 统一页里刚选「开启」的路径已经带着强等待开跑（onGateDecision），在飞旗挡住这里双跑
+                    if (diaryWriteRunning) return@LaunchedEffect
                     container.applicationScope.launch { runDiaryBackfillOnce() }
                 }
 
                 MeaPetTheme(themeMode = themeMode, dynamicColor = enableDynamicColor, colorPreset = colorPreset) {
                     // 启动期独占全屏页：返回键不放行（必经，不可跳过到主界面）
                     androidx.activity.compose.BackHandler(
-                        enabled = showProviderMigration || showUpdateOptInDialog || showUpgradeBackupGate ||
-                            showConversionBlocked || showDiaryAckDialog
+                        enabled = showProviderMigration || showAckPage || showUpgradeBackupGate ||
+                            showConversionBlocked
                     ) { /* 吞掉，等待用户在页内做出明确选择 */ }
+                    // 启动期独占页期间闸掉 Live2D 触摸旁路（人 2026-12-02 报「升级前导出页
+                    // 点到触摸区会播放音频」）：这条观察器挂在根布局上、早于子 View 分发就
+                    // 吃到每个事件，Compose 吞不住它——不闸的话在独占页空白处点一下，按坐标
+                    // 落进立绘触摸区就放出分区语音/单击取诗（同 GameScreen 那一招）。
+                    // 用独占页专属字段（非 ChatScreen 的 fullScreenLayerOwnsTouch）：独占页会把
+                    // ChatScreen 移出组合，两条 save-restore 链共用同一字段会互相抹回旧值。
+                    // 只作用于主窗口这条链路，悬浮窗触摸不走这三个方法。
+                    DisposableEffect(
+                        showProviderMigration, showAckPage, showUpgradeBackupGate, showConversionBlocked
+                    ) {
+                        val delegate = Live2dDelegate.getInstance()
+                        delegate.startupExclusivePageOwnsTouch =
+                            showProviderMigration || showAckPage || showUpgradeBackupGate || showConversionBlocked
+                        onDispose { delegate.startupExclusivePageOwnsTouch = false }
+                    }
                     if (showProviderMigration) {
                         com.meapet.mobile.ui.screen.settings.ProviderMigrationDialog(
                             onConfirm = { id ->
@@ -483,16 +520,27 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
-                    if (showUpdateOptInDialog) {
-                        AutoUpdateOptInDialog(
-                            onEnable = {
-                                scope.launch { settingsManager.setEnableAutoUpdateCheck(true) }
-                                showUpdateOptInDialog = false
+                    if (showAckPage) {
+                        // 统一知情页：每条闸「不开启/开启」选一，全部处理完才放行后续启动链
+                        // （引导、补记）。选「开启」日记闸后立刻重跑补记（同一协程串行写再读，
+                        // 用户不该再等一次「下次打开」才见到第一篇日记）；选「不开启」不跑——
+                        // 功能布尔关着，运行时闸（diaryGenerator）本就不发请求。
+                        UnifiedAckPage(
+                            registry = container.ackRegistry,
+                            onGateDecision = { gate ->
+                                if (gate.id == com.meapet.mobile.ack.AckGate.DIARY && gate.enabled()) {
+                                    diaryWriteRunning = true
+                                    container.applicationScope.launch {
+                                        runDiaryBackfillOnce(forceWait = true)
+                                        diaryWriteRunning = false
+                                        diaryViewModel.refresh()
+                                    }
+                                }
                             },
-                            onDisable = {
-                                scope.launch { settingsManager.setEnableAutoUpdateCheck(false) }
-                                showUpdateOptInDialog = false
-                            }
+                            onResolved = {
+                                showAckPage = false
+                                ackChecked = true
+                            },
                         )
                     }
                     if (showUpgradeBackupGate) {
@@ -537,24 +585,6 @@ class MainActivity : ComponentActivity() {
                             mandatory = true,
                         )
                     }
-                    if (showDiaryAckDialog) {
-                        KnowledgeAckDialog(
-                            onConfirm = {
-                                showDiaryAckDialog = false
-                                // 同意 = 落两格（生成闸 + 检索回退告知记录，人裁 2026-11-16「一起弹」）
-                                // 后立刻重跑（同一协程串行写再读，避免闸未落就重问）；
-                                // 用户不该再等一次「下次打开」才见到第一篇日记
-                                container.applicationScope.launch {
-                                    settingsManager.setKnowledgeGenAcked()
-                                    settingsManager.setKnowledgeCloudSweepAcked()
-                                    runDiaryBackfillOnce(forceWait = true)
-                                    // 确认后的首补可能从日记页按钮进来：写完让列表出新行
-                                    diaryViewModel.refresh()
-                                }
-                            },
-                            onDismiss = { showDiaryAckDialog = false }
-                        )
-                    }
                     // 强制等待（人裁 2026-11-21）：补写完成前不可关——返回键与点外部都不放行。
                     // 正文两段：状态行随进度变（「在等API」就算一个状态，人裁 2026-11-21），
                     // 安全说明固定不动、不随状态闪。
@@ -589,9 +619,9 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     // 独占全屏页未走完时，不渲染主界面——真正独占屏，不是叠 Dialog。
-                    // 第二批补入 conversion-blocked / 日记首用告知（此前是 Dialog 假全屏）。
-                    if (!showProviderMigration && !showUpdateOptInDialog && !showUpgradeBackupGate &&
-                        !showConversionBlocked && !showDiaryAckDialog
+                    // 统一知情页（unified-ack-gates）接管了旧的首启更新窗与日记首用告知。
+                    if (!showProviderMigration && !showAckPage && !showUpgradeBackupGate &&
+                        !showConversionBlocked
                     ) {
                     ChatScreenContent(
                         notesViewModel = notesViewModel,

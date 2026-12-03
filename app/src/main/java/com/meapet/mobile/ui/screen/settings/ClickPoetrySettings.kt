@@ -20,19 +20,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.meapet.mobile.R
-import com.meapet.mobile.content.HitokotoClient
-import com.meapet.mobile.content.TavilyClient
 import com.meapet.mobile.settings.parseClickPoetryKeywords
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
 /**
- * 古诗词小节（甲档：单源 hitokoto）：开关 + 启用那一刻的一次性告知弹窗。
+ * 古诗词小节（甲档：单源 hitokoto）：只有开关。
  *
- * 弹窗形态按人工裁决（2026-10-19 08:03，原话见台账）：保留、**无任何强制**、仅出现一次、
- * 点击任意位置即可关闭——拨开关当场生效，弹窗纯告知不拦路；告知只在首次启用时弹一次
- * （按点击弹会变噪声，等于没有告知）。端点地址直接取 [HitokotoClient.URL] 等常量，
- * UI 层不抄第二份字符串（防两处真值漂移）。
+ * 告知口径（unified-ack-gates，人裁 2026-12-02「设置页开关的拨动不应弹窗，统一到统一知情页」）：
+ * 拨开关不弹窗、当场落 enabled；这条出端告知在下次启动的统一知情页出现（文案见 AckGate.POETRY）。
+ * 运行时保证：告知没处理过时 [com.meapet.mobile.app.AppContainer.clickPoetryGate] 不发请求——
+ * 旧「拨开关当场弹窗并写 acked」作废后，那道运行时判定是唯一保证「先看过告知」的闸。
  *
  * 与检索线分节按人工指令（2026-10-19 22:26「需要单独」）：古诗词、任意关键词各自独立小节。
  */
@@ -42,53 +40,30 @@ internal fun ClickPoetrySection(
     viewModel: SettingsViewModel,
     darkTheme: Boolean
 ) {
-    var showPrivacyDialog by remember { mutableStateOf(false) }
-
     SectionTitle(stringResource(R.string.settings_poetry_section))
 
     SettingsSwitchRow(
         label = stringResource(R.string.settings_poetry_enable),
         checked = state.clickPoetryEnabled,
         darkTheme = darkTheme,
-        onCheckedChange = { enabled ->
-            viewModel.updateClickPoetryEnabled(enabled)
-            if (enabled && !state.clickPoetryPrivacyAcked) {
-                viewModel.acknowledgeClickPoetryPrivacy()
-                showPrivacyDialog = true
-            }
-        }
+        onCheckedChange = { enabled -> viewModel.updateClickPoetryEnabled(enabled) }
     )
-
-    if (showPrivacyDialog) {
-        InfoNoticeDialog(
-            title = stringResource(R.string.settings_poetry_dialog_title),
-            text = stringResource(R.string.settings_poetry_dialog_body, HitokotoClient.URL)
-        ) { showPrivacyDialog = false }
-    }
 }
 
-/** 任意关键词小节（乙档：Tavily 检索线）：开关 + 关键词表 + 首次启用告知弹窗。 */
+/** 任意关键词小节（乙档：Tavily 检索线）：开关 + 关键词表（告知口径同甲档，统一页）。 */
 @Composable
 internal fun ClickPoetrySearchSection(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     darkTheme: Boolean
 ) {
-    var showSearchPrivacyDialog by remember { mutableStateOf(false) }
-
     SectionTitle(stringResource(R.string.settings_poetry_search_section))
 
     SettingsSwitchRow(
         label = stringResource(R.string.settings_poetry_search_enable),
         checked = state.clickPoetrySearchEnabled,
         darkTheme = darkTheme,
-        onCheckedChange = { enabled ->
-            viewModel.updateClickPoetrySearchEnabled(enabled)
-            if (enabled && !state.clickPoetrySearchPrivacyAcked) {
-                viewModel.acknowledgeClickPoetrySearchPrivacy()
-                showSearchPrivacyDialog = true
-            }
-        }
+        onCheckedChange = { enabled -> viewModel.updateClickPoetrySearchEnabled(enabled) }
     )
 
     var keywordsText by remember(state.clickPoetrySearchKeywordsRaw) {
@@ -118,13 +93,6 @@ internal fun ClickPoetrySearchSection(
         minLines = 1,
         maxLines = 3
     )
-
-    if (showSearchPrivacyDialog) {
-        InfoNoticeDialog(
-            title = stringResource(R.string.settings_poetry_search_dialog_title),
-            text = stringResource(R.string.settings_poetry_search_dialog_body, TavilyClient.URL)
-        ) { showSearchPrivacyDialog = false }
-    }
 }
 
 /**

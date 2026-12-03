@@ -42,7 +42,8 @@ import com.meapet.mobile.viewmodel.BackupViewModel
  * **版本升级后的首次开启**，转换动手前必须先导出一份完整备份包——
  * 转换前「原件在手」的保证由这次导出取得，与导入路径「包即原件」是同一个保证。
  *
- * 形状照 [KnowledgeAckDialog]（强制告知不可绕过：点遮罩、返回键不放行），
+ * 强制告知不可绕过（点遮罩、返回键不放行；同款形态见 [com.meapet.mobile.ui.UnifiedAckPage]——
+ * 它已接管旧的知识库首用告知与首启更新确认），
  * 表单照「数据与备份」页的导出栏（同一套口令文案与校验、同一支 [BackupViewModel.runExport]，
  * 全类别默认全选不在此处收窄）。导出成功由 [BackupViewModel] 的确定信号
  * （`exportSucceeded`）驱动 [onExported]，外部观察者不对回执文本做匹配。

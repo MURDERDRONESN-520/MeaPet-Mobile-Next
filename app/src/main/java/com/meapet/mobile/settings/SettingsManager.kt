@@ -101,6 +101,7 @@ class SettingsManager(
     private val KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED =
         booleanPreferencesKey(SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED)
     private val KEY_KNOWLEDGE_GEN_ACKED = booleanPreferencesKey(SettingsKeys.KNOWLEDGE_GEN_ACKED)
+    private val KEY_ENABLE_DIARY_GENERATION = booleanPreferencesKey(SettingsKeys.ENABLE_DIARY_GENERATION)
     private val KEY_ENABLE_AUTO_SUMMARY = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_SUMMARY)
     private val KEY_SUMMARY_INTERVAL = intPreferencesKey(SettingsKeys.SUMMARY_INTERVAL)
     private val KEY_EXCHANGE_COUNT = intPreferencesKey(SettingsKeys.EXCHANGE_COUNT)
@@ -152,6 +153,7 @@ class SettingsManager(
     private val KEY_CONTEXT_USAGE = stringPreferencesKey(SettingsKeys.CONTEXT_USAGE)
     private val KEY_REGION = stringPreferencesKey(SettingsKeys.REGION)
     private val KEY_UPDATE_CHECK_URL = stringPreferencesKey(SettingsKeys.UPDATE_CHECK_URL)
+    private val KEY_UPDATE_CHECK_RESOLVED = booleanPreferencesKey(SettingsKeys.UPDATE_CHECK_RESOLVED)
     private val KEY_SCREEN_RECOGNITION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_ENABLED)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST)
     private val KEY_SCREEN_RECOGNITION_BLACKLIST_LABELS = stringSetPreferencesKey(SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS)
@@ -252,6 +254,11 @@ class SettingsManager(
     /** 日记生成的知情确认流（默认未确认；是闸——未确认不发起生成请求）。 */
     val knowledgeGenAckedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_KNOWLEDGE_GEN_ACKED] ?: SettingsKeys.Defaults.KNOWLEDGE_GEN_ACKED
+    }
+
+    /** 日记生成功能启用开关流（默认开，unified-ack-gates：AckGate.DIARY 的 enabled 真值）。 */
+    val enableDiaryGenerationFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_ENABLE_DIARY_GENERATION] ?: SettingsKeys.Defaults.ENABLE_DIARY_GENERATION
     }
 
     /** 自动摘要开关流。 */
@@ -720,6 +727,10 @@ class SettingsManager(
     /** 日记生成的知情确认（默认未确认；**是闸**——未确认时 DiaryGenerator 拒发请求）。 */
     fun isKnowledgeGenAcked(): Boolean =
         currentPrefs()[KEY_KNOWLEDGE_GEN_ACKED] ?: SettingsKeys.Defaults.KNOWLEDGE_GEN_ACKED
+
+    /** 日记生成功能是否启用（默认开；unified-ack-gates：AckGate.DIARY 的 enabled 真值）。 */
+    fun isDiaryGenerationEnabled(): Boolean =
+        currentPrefs()[KEY_ENABLE_DIARY_GENERATION] ?: SettingsKeys.Defaults.ENABLE_DIARY_GENERATION
     fun isAutoSummaryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_AUTO_SUMMARY] ?: SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY
     fun getSummaryInterval(): Int = currentPrefs()[KEY_SUMMARY_INTERVAL] ?: SettingsKeys.Defaults.SUMMARY_INTERVAL
 
@@ -909,6 +920,21 @@ class SettingsManager(
     /** 更新检查的 releases API 地址；空串 = 不检查。 */
     fun getUpdateCheckUrl(): String =
         currentPrefs()[KEY_UPDATE_CHECK_URL] ?: SettingsKeys.Defaults.UPDATE_CHECK_URL
+
+    /**
+     * 更新检查 opt-in 是否已答复（unified-ack-gates CHOICE 闸）。
+     * 判定口径：resolved 标记已写 **或** 开关键本身显式存在（老首启必经一次
+     * enable/disable 写入）——老用户天然已答复、统一页零打扰；只有从没答复过的
+     * 机器（新装，或 1.7.0 前装上、没写过开关键的老机器）进 pending（SettingsKeys 有注）。
+     */
+    fun isUpdateCheckResolved(): Boolean =
+        currentPrefs()[KEY_UPDATE_CHECK_RESOLVED] == true ||
+            currentPrefs()[KEY_ENABLE_AUTO_UPDATE_CHECK] != null
+
+    /** 答复更新检查 opt-in（写 resolved 标记；开关真值由调用侧另写 ENABLE_AUTO_UPDATE_CHECK）。 */
+    suspend fun setUpdateCheckResolved() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_UPDATE_CHECK_RESOLVED] = true }
+    }
 
     /** 形象摆位的全局缩放倍数。 */
     fun getPetScale(): Float = com.meapet.mobile.live2d.PetPlacement.clampScale(
@@ -1161,6 +1187,11 @@ class SettingsManager(
     /** 记录日记生成的知情已确认（只写 true，幂等；确认后生成闸常开）。 */
     suspend fun setKnowledgeGenAcked() {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_KNOWLEDGE_GEN_ACKED] = true }
+    }
+
+    /** 开关日记生成功能（设置页拨动落盘；只关功能不删已写日记）。 */
+    suspend fun setDiaryGenerationEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ENABLE_DIARY_GENERATION] = enabled }
     }
 
     suspend fun setEnableAutoSummary(enabled: Boolean) {

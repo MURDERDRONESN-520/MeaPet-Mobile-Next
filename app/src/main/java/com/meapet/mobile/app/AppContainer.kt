@@ -464,14 +464,18 @@ class AppContainer(
     }
 
     /**
-     * 日记生成器：知情闸直读 [SettingsManager]（未确认不发请求，闸在生成器不在调用侧，
-     * 谁绕过装配都要撞上它）；模型暂复用聊天模型（⑮ 残角待人裁，换模型不动生成器）。
+     * 日记生成器：运行时闸直读 [SettingsManager]（闸在生成器不在调用侧，谁绕过装配都要撞上它）：
+     * **功能启用 && 告知已处理** 才发请求（unified-ack-gates：enabled/notified 两个布尔各管各的，
+     * 运行时口径是二者的与；关功能 = 不发请求，告知没处理过 = 不发请求）。
+     * 模型暂复用聊天模型（⑮ 残角待人裁，换模型不动生成器）。
      */
     val diaryGenerator: com.meapet.mobile.diary.DiaryGenerator by lazy {
         com.meapet.mobile.diary.DiaryGenerator(
             clientProvider = { apiClient },
             modelProvider = { settingsManager.getModel() },
-            acked = { settingsManager.isKnowledgeGenAcked() },
+            acked = {
+                settingsManager.isDiaryGenerationEnabled() && settingsManager.isKnowledgeGenAcked()
+            },
             // 当前好感度 a 注入提示词，让 LLM 判 b 时体现边际递减（人裁 2026-11-26）。
             affectionProvider = { settingsManager.getAffection() },
             language = { aiLanguage },
@@ -490,6 +494,99 @@ class AppContainer(
             repository = knowledgeStore,
             // 守恒：每天生成的 b 计入当前值 a（人裁 2026-11-26）。
             onAffectionDelta = { delta -> settingsManager.adjustAffection(delta) },
+        )
+    }
+
+    /**
+     * 知情闸注册表（unified-ack-gates，人裁 2026-12-02「这都需要注册」「统一页统一的目的是
+     * 首开一次性展示，避免反复打扰用户」）：每条出端功能一个闸 = enabled 布尔 + notified 布尔。
+     * 统一页只展示「启动可见 && enabled && 没告知过」的闸；做出选择即 notified，**一生一次、永不再问**
+     * （旧「暂不→下次再问」轴作废）。默认关闭的功能首开不出现；设置页拨开关不弹窗、只落 enabled，
+     * 告知在下次启动的统一页。新出端功能 = 在这里加一行，不再自建弹窗。
+     */
+    val ackRegistry: com.meapet.mobile.ack.AckRegistry by lazy {
+        com.meapet.mobile.ack.AckRegistry(
+            listOf(
+                // 日记生成：enabled 出厂开 → 新装首开必出现；老用户 notified 已写 → 不出现。
+                // 告知与云端寻找回退两格同写对齐人裁 2026-11-16「一起弹」。
+                // 运行时闸仍在 DiaryGenerator：notified 未写不发请求（统一页在选择前补记不跑）。
+                com.meapet.mobile.ack.AckGate(
+                    id = com.meapet.mobile.ack.AckGate.DIARY,
+                    titleRes = com.meapet.mobile.R.string.knowledge_ack_title,
+                    bodyRes = com.meapet.mobile.R.string.knowledge_ack_body,
+                    disableRes = com.meapet.mobile.R.string.common_disable,
+                    enableRes = com.meapet.mobile.R.string.common_enable,
+                    enabled = { settingsManager.isDiaryGenerationEnabled() },
+                    notified = { settingsManager.isKnowledgeGenAcked() },
+                    onDecision = { accepted ->
+                        settingsManager.setDiaryGenerationEnabled(accepted)
+                        settingsManager.setKnowledgeGenAcked()
+                        settingsManager.setKnowledgeCloudSweepAcked()
+                    },
+                ),
+                // 点击取诗（hitokoto 随机线）：出厂关闭 → 首开不出现；设置页拨开关不弹窗，
+                // 下次启动统一页出现这条告知（选不开启=关掉，选开启=知情后继续）。
+                com.meapet.mobile.ack.AckGate(
+                    id = com.meapet.mobile.ack.AckGate.POETRY,
+                    titleRes = com.meapet.mobile.R.string.settings_poetry_dialog_title,
+                    bodyRes = com.meapet.mobile.R.string.settings_poetry_dialog_body,
+                    bodyArgs = listOf(com.meapet.mobile.content.HitokotoClient.URL),
+                    disableRes = com.meapet.mobile.R.string.common_disable,
+                    enableRes = com.meapet.mobile.R.string.common_enable,
+                    enabled = { settingsManager.isClickPoetryEnabled() },
+                    notified = { settingsManager.isClickPoetryPrivacyAcked() },
+                    onDecision = { accepted ->
+                        settingsManager.setClickPoetryEnabled(accepted)
+                        settingsManager.setClickPoetryPrivacyAcked()
+                    },
+                ),
+                // 检索线（Tavily）：同上。运行时双闸口径不变（isClickPoetrySearchLive 读
+                // enabled && acked）——告知没处理过就不外发关键词，安全口径不随注册制放宽。
+                com.meapet.mobile.ack.AckGate(
+                    id = com.meapet.mobile.ack.AckGate.POETRY_SEARCH,
+                    titleRes = com.meapet.mobile.R.string.settings_poetry_search_dialog_title,
+                    bodyRes = com.meapet.mobile.R.string.settings_poetry_search_dialog_body,
+                    bodyArgs = listOf(com.meapet.mobile.content.TavilyClient.URL),
+                    disableRes = com.meapet.mobile.R.string.common_disable,
+                    enableRes = com.meapet.mobile.R.string.common_enable,
+                    enabled = { settingsManager.isClickPoetrySearchEnabled() },
+                    notified = { settingsManager.isClickPoetrySearchPrivacyAcked() },
+                    onDecision = { accepted ->
+                        settingsManager.setClickPoetrySearchEnabled(accepted)
+                        settingsManager.setClickPoetrySearchPrivacyAcked()
+                    },
+                ),
+                // 备份「包里有什么」：恒不在启动页出现（startupVisible=false）——
+                // 正文含「口令是你唯一的密钥、没有找回途径」，必须落在导出当场才起作用。
+                // 注册它的意义：全部出端告知在一处可枚举、文案只此一份 id；动作侧 DataSettings 照旧告知。
+                com.meapet.mobile.ack.AckGate(
+                    id = com.meapet.mobile.ack.AckGate.BACKUP,
+                    titleRes = com.meapet.mobile.R.string.settings_data_what_inside_title,
+                    bodyRes = com.meapet.mobile.R.string.settings_data_what_inside_body,
+                    bodyArgs = listOf(com.meapet.mobile.backup.SettingsWhitelist.KEY_COUNT),
+                    disableRes = com.meapet.mobile.R.string.common_disable,
+                    enableRes = com.meapet.mobile.R.string.common_enable,
+                    startupVisible = false,
+                    enabled = { true },
+                    notified = { settingsManager.isBackupNoticeAcked() },
+                    onDecision = { _ -> settingsManager.setBackupNoticeAcked() },
+                ),
+                // 更新检查 opt-in：enabled 出厂开（默认档），notified=「答复过没有」——
+                // 老首启必经一次 enable/disable 写入 → 老用户天然已答复，统一页零打扰（实测钉死）。
+                com.meapet.mobile.ack.AckGate(
+                    id = com.meapet.mobile.ack.AckGate.UPDATE_CHECK,
+                    titleRes = com.meapet.mobile.R.string.auto_update_opt_in_title,
+                    bodyRes = com.meapet.mobile.R.string.auto_update_opt_in_body,
+                    disableRes = com.meapet.mobile.R.string.auto_update_opt_in_disable,
+                    enableRes = com.meapet.mobile.R.string.auto_update_opt_in_enable,
+                    enabled = { settingsManager.isAutoUpdateCheckEnabled() },
+                    notified = { settingsManager.isUpdateCheckResolved() },
+                    onDecision = { accepted ->
+                        settingsManager.setEnableAutoUpdateCheck(accepted)
+                        settingsManager.setUpdateCheckResolved()
+                    },
+                ),
+            )
         )
     }
 
@@ -837,6 +934,7 @@ class AppContainer(
     /**
      * 检索线是否**生效**（桌面 `participating_sources` 双闸同形）：开关 + 已确认告知 +
      * 关键词表非空。手改存储把 enabled 拧成 true 而没点过告知不算生效——不许外发关键词。
+     * 告知的统一页口径（unified-ack-gates）不放宽这一运行时判定：拨开关到统一页处理之间不发。
      */
     private fun isClickPoetrySearchLive(): Boolean =
         settingsManager.isClickPoetrySearchEnabled() &&
@@ -851,6 +949,9 @@ class AppContainer(
      *
      * 注意口径：检索线**掷签不中**不等于"检索失败"——那只是本发没选中检索线，
      * 随机线仍可命中；而检索线被选中后取文失败不回退随机线，交还分区语音并报错。
+     *
+     * 随机线同样吃告知（unified-ack-gates）：告知没处理过不发——旧「拨开关当场弹窗确认」
+     * 作废后，这一运行时判定是唯一保证「用户先看过告知」的闸。
      */
     fun clickPoetryGate(): ClickPoetryLine {
         if (isClickPoetrySearchLive() && ClickPoetryFetcher.rollHits(
@@ -860,7 +961,8 @@ class AppContainer(
         ) {
             return ClickPoetryLine.SEARCH
         }
-        if (settingsManager.isClickPoetryEnabled() && ClickPoetryFetcher.rollHits(
+        if (settingsManager.isClickPoetryEnabled() && settingsManager.isClickPoetryPrivacyAcked() &&
+            ClickPoetryFetcher.rollHits(
                 settingsManager.getClickPoetryProbability(),
                 kotlin.random.Random.nextInt(100)
             )

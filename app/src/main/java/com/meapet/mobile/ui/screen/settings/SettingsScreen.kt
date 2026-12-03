@@ -323,6 +323,8 @@ internal fun SettingsScreen(
                         TourHole(TourStep.CHAT_PROMPT) {
                             SettingsCard { SystemPromptSection(settingsViewModel, local) }
                         }
+                        // 日记生成开关（unified-ack-gates：AckGate.DIARY 的 enabled 真值）
+                        SettingsCard { DiaryGenerationSection(state, settingsViewModel, darkTheme) }
                         // #7 棋风与提示词同页可改（都属 Mea 性格）
                         SettingsCard { GomokuStyleSection(state, settingsViewModel) }
                     }

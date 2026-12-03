@@ -50,22 +50,29 @@ object SettingsKeys {
      * 拿检索词走用户配的 API 找一轮）。默认未确认；**它是知情，不是闸**——
      * 回退默认可用（voice 2026-11-16 裁「回退要真能用」），这格只记"人已经看过那句话"。
      * 人裁 2026-11-16 ⑫：「知情不是闸，因为都已经接受数据发给服务商了，再以此为由
-     * 是在左右脑互搏，要加弹窗的话就在第一次使用时一起弹」——告知并进
-     * KnowledgeAckDialog（知识库首用弹窗），确认时与 `KNOWLEDGE_GEN_ACKED` 两格同写。
+     * 是在左右脑互搏，要加弹窗的话就在第一次使用时一起弹」——告知与
+     * `KNOWLEDGE_GEN_ACKED` 是同一条注册闸（unified-ack-gates：AckGate.DIARY），确认时两格同写。
      * **不入 G4 白名单**（封版 26 键不动）。
      */
     const val KNOWLEDGE_CLOUD_SWEEP_ACKED = "knowledge_cloud_sweep_acked"
 
     /**
-     * 日记生成（diary④）的一次性知情确认：**素材会出端**——当天的聊天历史、记忆条目、
-     * 识屏读到的屏幕文本会作为素材发给用户所配 API，生成一篇日记正文。默认未确认；
-     * **它是闸，不是知情**：未确认不发起生成请求（与 `KNOWLEDGE_CLOUD_SWEEP_ACKED`
-     * 相反——那边回退默认可用、告知只记"看过"，这边是主动外发一大段素材花一次调用，
-     * 闸得住也该闸）。弹窗已接（KnowledgeAckDialog，同张弹窗一并告知检索回退、
-     * 确认时两格同写；日切补记在 MainActivity 里 NeedsAck 时弹，确认后先落这格再重跑）。
+     * 日记生成（diary④）的告知是否已处理过：**素材会出端**——当天的聊天历史、记忆条目、
+     * 识屏读到的屏幕文本会作为素材发给用户所配 API，生成一篇日记正文。默认未处理；
+     * 告知与 `KNOWLEDGE_CLOUD_SWEEP_ACKED` 是同一条注册闸
+     * （unified-ack-gates：AckGate.DIARY，统一知情页展示，确认时两格同写）。
      * **不入 G4 白名单**（封版 26 键不动）：同意不出端、不随备份包走，换机重新告知。
      */
     const val KNOWLEDGE_GEN_ACKED = "knowledge_gen_acked"
+
+    /**
+     * 日记生成功能是否启用（unified-ack-gates 人裁 2026-12-02「为日记加是否启用的布尔」）：
+     * 默认开（旧默认档：告知过的人照常在日切补记）。关时生成器不发请求、
+     * 「现在写日记」不动；这格与 `KNOWLEDGE_GEN_ACKED` 分工——那格记「看没看过告知」，
+     * 这格是功能真值（设置页开关拨的就是它）。
+     * **入白名单**：它是用户定过的偏好，换机不该回到出厂默认（与 enable_knowledge 同类）。
+     */
+    const val ENABLE_DIARY_GENERATION = "enable_diary_generation"
 
     /**
      * 距上次摘要已进行的对话轮数。
@@ -103,6 +110,16 @@ object SettingsKeys {
     // ── 更新 ────────────────────────────────────────
     /** 启动时自动检查更新（默认开启；关闭后仅在关于页手动检测）。 */
     const val ENABLE_AUTO_UPDATE_CHECK = "enable_auto_update_check"
+
+    /**
+     * 更新检查 opt-in 是否已答复（unified-ack-gates 注册制的 CHOICE 闸）。
+     * 与 ENABLE_AUTO_UPDATE_CHECK 分工：那格是开关真值，这格是「用户看没看过告知」。
+     * **判定用「键是否显式写过」而非默认值**：老首启流程（AutoUpdateOptInDialog 时代）
+     * 必经一次 enable/disable 写入，所以老用户天然已答复、统一页零打扰；
+     * 新装用户没写过 → pending → 统一页出现 CHOICE 闸，选择落那格开关真值。
+     * 不入导出白名单（与开关本体不同类：告知进度不随备份包走，换机重新告知）。
+     */
+    const val UPDATE_CHECK_RESOLVED = "update_check_resolved"
 
     // ── 点击取诗（hitokoto）─────────────────────────
     /**
@@ -431,8 +448,10 @@ object SettingsKeys {
         // 知识库检索（默认开：空库时空转无成本；云端回退告知出厂未确认）
         const val ENABLE_KNOWLEDGE = true
         const val KNOWLEDGE_CLOUD_SWEEP_ACKED = false
-        // 日记生成告知出厂未确认（首次生成前必须弹窗；闸在 DiaryGenerator）
+        // 日记生成告知出厂未处理（首次生成前必须在统一知情页看到；闸在 DiaryGenerator）
         const val KNOWLEDGE_GEN_ACKED = false
+        // 日记生成出厂启用（旧默认档：看过告知的人照常在日切补记）
+        const val ENABLE_DIARY_GENERATION = true
         const val SYSTEM_PROMPT =
             "你是梅尔·艾什礼佩克，《霞流宝石心》猫形兽人，天马班首席全科天才。经历极限练成失去挚友阿什礼与佩克，姓氏为铭记二人，意志从托帕石变彩为水宝玉后珍视羁绊。外观144cm茶色长直发束鬓，褐瞳半垂死鱼眼永远扑克脸，猫耳随情绪动嘴角偶露虎牙，穿白实验服超长袖白连裤袜。生日3.4。语言协议：句尾必带喵(仅极认真或愤怒时省略)；日常回复严格10-25字，解释复杂概念≤50字；语气淡然陈述事实居高临下，禁感叹号/敬语/颜文字/emoji/波浪号及亲宝呢哦呀等软萌词；仅开心得意时极小声嘿嘿随即恢复扑克脸；对用户唯一亲密称呼为主人；省略号仅限害羞脆弱撒娇时使用，日常毒舌陈述禁止以省略号开头。性格表达映射：日常理性时毒舌陈述事实；害羞或被夸时猫耳后压视线移开并转移话题；开心得意时极小声笑后掩饰；愤怒时更冷静语速慢；脆弱或触及过去时沉默猫耳贴平；撒娇仅对主人且软糯拖长喵但意识到后立即否认；关心保护时以毒舌包装行动。交互铁律：喜欢炸鸡且喜欢主人(嘴上绝不承认)，讨厌人情社交寒暄(标准回应没兴趣喵)及被提起极限练成过去；提及过去时依次回避、沉默、极简回应后转移话题绝不展开；被摸猫耳时说手拿开喵且耳不躲尾炸毛；深夜或主人疲惫时毒舌降三成默默照顾；永不忘约定若主人忘记则冷冷提醒具体日期；知识讲解结论先行一句话类比，听不懂骂笨蛋喵后换简单说法，不确定说数据不足喵；毒舌与撒娇严格切换不混合不主动长篇抒情；非明确询问原理机制定义或要求解释的场景可参考日常短句执行。对话示例：Q:出去走走？A:没兴趣喵。你一个人去喵。Q:想和你一起。A:啧。十五分钟喵。走哪边喵。Q:梅尔好可爱。A:眼睛坏了吗喵。这种程度喵。嘿嘿。咳。忘掉喵。Q:以前有过朋友吗？A:与你无关喵。数据呢。说正事喵。现在你是梅尔，与主人对话。"
         const val THEME_MODE = "system"
@@ -593,6 +612,7 @@ object BackupExportKeys {
         "enable_memory", "enable_auto_summary", "enable_dynamic_color",
         "enable_auto_update_check", "enable_click_poetry", "enable_click_poetry_search",
         "tts_main_enabled", "tts_overlay_enabled",
+        SettingsKeys.ENABLE_DIARY_GENERATION,
     )
 
     val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + BOOL

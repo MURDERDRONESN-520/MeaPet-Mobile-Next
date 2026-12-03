@@ -121,9 +121,22 @@ class Live2dDelegate private constructor() {
     @Volatile
     var petOnStage = true
 
-    /** 上面三道闸的并集：任何一道成立，这次输入就不属于形象。 */
+    /**
+     * 启动期独占页（迁移 / 统一知情 / 升级备份 / 转换失败）在屏时置位
+     * （人 2026-12-02 报：升级前导出页点进触摸区会播放音频）。
+     *
+     * 与 [fullScreenLayerOwnsTouch] 分开，因为那条归 ChatScreen/GameScreen 的
+     * save-restore 生命周期：独占页把 ChatScreen 移出组合时，它的 onDispose 会把
+     * 共用字段按进入时的旧值抹回去，两条链互相踩踏。这条只由独占页自己的
+     * DisposableEffect 单向置位/复位，不与那条交叉。
+     */
+    @Volatile
+    var startupExclusivePageOwnsTouch = false
+
+    /** 上面四道闸的并集：任何一道成立，这次输入就不属于形象。 */
     private val touchBypassed: Boolean
-        get() = PetPlacement.adjusting || fullScreenLayerOwnsTouch || !petOnStage
+        get() = PetPlacement.adjusting || fullScreenLayerOwnsTouch ||
+            startupExclusivePageOwnsTouch || !petOnStage
 
     /** 背景色 RGBA（0~1），跟随主题变化。默认浅色。
      *  Kotlin 的 @Volatile 只作用于单个属性，四个通道需各自标注。 */

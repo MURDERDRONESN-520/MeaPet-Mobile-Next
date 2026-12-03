@@ -49,6 +49,8 @@ class SettingsWhitelistTest {
         this[booleanPreferencesKey("enable_click_poetry_search")] = false
         this[booleanPreferencesKey("tts_main_enabled")] = true
         this[booleanPreferencesKey("tts_overlay_enabled")] = false
+        // unified-ack-gates：日记生成启用布尔入包（用户定过的偏好，换机不该回出厂默认）
+        this[booleanPreferencesKey("enable_diary_generation")] = false
         // beta 后偏好键（2026-11-25 人裁入包）：用户填的偏好，官方拿不到，换机须跟走。
         // 双搜索 key 与 api_key 已按同日裁决单列为「凭证」类别，不在设置包里。
         this[stringPreferencesKey("web_search_provider")] = "anysearch"

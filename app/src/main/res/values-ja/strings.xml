@@ -54,6 +54,11 @@
 
     <!-- SettingsCommon.kt -->
     <string name="common_got_it">了解</string>
+    <string name="common_enable">オンにする</string>
+    <string name="common_disable">オンにしない</string>
+    <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
+    <string name="ack_page_title">使用前にこれらをお読みください</string>
+    <string name="ack_page_hint">各告知は一度だけ表示されます。「オンにする」「オンにしない」のどちらを選んでも読んだことになり、二度と聞きません。後から設定で変更できます。</string>
     <string name="settings_cd_param_help">%1$s の説明</string>
 
     <!-- AboutSettings.kt -->
@@ -193,8 +198,6 @@
     <!-- 日記生成の初回告知（diary④）：素材は端の外に出るため、確認必須。断っても次回また聞く -->
     <string name="knowledge_ack_title">ペットに日記を書かせますか？</string>
     <string name="knowledge_ack_body">アプリを開いたその日のうちに、まだ書かれていない日をさかのぼって日記を書きます。日記を1篇書くには、その日の素材を設定済みの API に送る必要があります。内容にはチャット履歴・その日にできた記憶・画面認識で読み取った画面テキストが含まれる場合があります。また、過去のことを尋ねられたとき、ペットはあなたの質問と日記の項目の抜粋を API に送って関連する記憶を探すことがあります（端末に埋め込みモデルが入っていない場合のやり方です）。初回はまだ書かれていない日をまとめて一気に書き戻すため、日数が多いときは少し待つことがあります。「同意して生成」で開始。「今はしない」を選ぶと今回は生成せず、次回また聞きます。</string>
-    <string name="knowledge_ack_confirm">同意して生成</string>
-    <string name="knowledge_ack_dismiss">今はしない</string>
     <string name="upgrade_backup_title">先にバックアップを書き出す</string>
     <string name="upgrade_backup_body">アプリがバージョンアップしたばかりです。データ変換の前に、どちらかを選んでください：\n\n「バックアップを書き出して続行」——完全なバックアップを先に書き出します。変換に万一問題が起きたとき、データを元のまま取り戻す唯一の手段です。パスワードを忘れたバックアップは開けないので、必ず記憶してください。\n\n「書き出さずリスクを受け入れる」——バックアップなしで変換を続けます。変換に問題が起きた場合データが復旧できない可能性があり、その結果を受け入れたものとみなします。</string>
     <string name="upgrade_backup_confirm">バックアップを書き出して続行</string>
@@ -1093,6 +1096,12 @@
     <string name="game_style_balanced">バランス</string>
     <string name="settings_gomoku_style_title">桌宠の棋風</string>
     <string name="settings_gomoku_style_desc">プロンプトと同じく Mea の性格の一つ。堅実か攻撃的かを決めます。5 種類すべてに適用し、ルールは変わりません。</string>
+
+    <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
+    <string name="settings_diary_generation_title">日記</string>
+    <string name="settings_diary_generation_enable">日記を書く</string>
+    <string name="settings_diary_generation_on">初回起動時に自動でさかのぼって記入、日記ページからいつでも手動で書けます</string>
+    <string name="settings_diary_generation_off">オフ：補記も「今書く」もリクエストを送りません。既存の日記はそのまま</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>

@@ -122,17 +122,15 @@ data class SettingsUiState(
     val overlayWinAuto: Boolean = SettingsKeys.Defaults.OVERLAY_WIN_AUTO,
     // ── 更新 ──
     val enableAutoUpdateCheck: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_UPDATE_CHECK,
+    /** 日记生成是否启用（unified-ack-gates：AckGate.DIARY 的 enabled 真值，设置页开关拨这格）。 */
+    val diaryGenerationEnabled: Boolean = SettingsKeys.Defaults.ENABLE_DIARY_GENERATION,
     val isCheckingUpdate: Boolean = false,
     val updateMessage: String? = null,
     val updateReleaseUrl: String? = null,
     // ── 点击取诗 ──
     val clickPoetryEnabled: Boolean = SettingsKeys.Defaults.ENABLE_CLICK_POETRY,
-    /** 启用取诗的第三方请求告知是否已确认过（首次开启弹窗用）。 */
-    val clickPoetryPrivacyAcked: Boolean = SettingsKeys.Defaults.CLICK_POETRY_PRIVACY_ACKED,
     // ── 点击取诗 · 检索线（Tavily 网页检索）──
     val clickPoetrySearchEnabled: Boolean = SettingsKeys.Defaults.ENABLE_CLICK_POETRY_SEARCH,
-    /** 检索线启用告知是否已确认——未确认不放行"关键词外发"这一路。 */
-    val clickPoetrySearchPrivacyAcked: Boolean = SettingsKeys.Defaults.CLICK_POETRY_SEARCH_PRIVACY_ACKED,
     /** 关键词表原文（逗号/顿号/换行分隔，设置页直接编辑这一格）。 */
     val clickPoetrySearchKeywordsRaw: String = SettingsKeys.Defaults.CLICK_POETRY_SEARCH_KEYWORDS,
     /** 检索线独立概率（0–100），仅检索线生效时参与掷签。 */
@@ -426,9 +424,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             appLanguage = AppLocales.effectiveLanguage(getApplication()),
             enableAutoUpdateCheck = settingsManager.isAutoUpdateCheckEnabled(),
             clickPoetryEnabled = settingsManager.isClickPoetryEnabled(),
-            clickPoetryPrivacyAcked = settingsManager.isClickPoetryPrivacyAcked(),
             clickPoetrySearchEnabled = settingsManager.isClickPoetrySearchEnabled(),
-            clickPoetrySearchPrivacyAcked = settingsManager.isClickPoetrySearchPrivacyAcked(),
+            diaryGenerationEnabled = settingsManager.isDiaryGenerationEnabled(),
             clickPoetrySearchKeywordsRaw = settingsManager.getClickPoetrySearchKeywordsRaw(),
             clickPoetrySearchProbability = settingsManager.getClickPoetrySearchProbability(),
             developerModeEnabled = settingsManager.isDeveloperModeEnabled(),
@@ -542,12 +539,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
         // 更新
         subscribe(settingsManager.enableAutoUpdateCheckFlow) { s, e -> s.copy(enableAutoUpdateCheck = e) }
+        subscribe(settingsManager.enableDiaryGenerationFlow) { s, e -> s.copy(diaryGenerationEnabled = e) }
 
         // 点击取诗
         subscribe(settingsManager.enableClickPoetryFlow) { s, e -> s.copy(clickPoetryEnabled = e) }
-        subscribe(settingsManager.clickPoetryPrivacyAckedFlow) { s, e -> s.copy(clickPoetryPrivacyAcked = e) }
         subscribe(settingsManager.enableClickPoetrySearchFlow) { s, e -> s.copy(clickPoetrySearchEnabled = e) }
-        subscribe(settingsManager.clickPoetrySearchPrivacyAckedFlow) { s, e -> s.copy(clickPoetrySearchPrivacyAcked = e) }
         subscribe(settingsManager.clickPoetrySearchKeywordsFlow) { s, k -> s.copy(clickPoetrySearchKeywordsRaw = k) }
         subscribe(settingsManager.clickPoetrySearchProbabilityFlow) { s, p -> s.copy(clickPoetrySearchProbability = p) }
         subscribe(settingsManager.developerModeEnabledFlow) { s, e -> s.copy(developerModeEnabled = e) }
@@ -941,11 +937,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setClickPoetryEnabled(enabled) }
     }
 
-    /** 记录"启用取诗的第三方请求告知"已确认（只写 true）。 */
-    fun acknowledgeClickPoetryPrivacy() {
-        viewModelScope.launch { settingsManager.setClickPoetryPrivacyAcked() }
-    }
-
     // ── 点击取诗 · 检索线 ────────────────────────────
 
     /** 开关检索线（每次拨动落盘）。 */
@@ -953,9 +944,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setClickPoetrySearchEnabled(enabled) }
     }
 
-    /** 记录"检索线关键词外发告知"已确认（只写 true）。 */
-    fun acknowledgeClickPoetrySearchPrivacy() {
-        viewModelScope.launch { settingsManager.setClickPoetrySearchPrivacyAcked() }
+    /** 开关日记生成（unified-ack-gates：AckGate.DIARY 的 enabled 真值；告知不在这弹）。 */
+    fun updateDiaryGenerationEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setDiaryGenerationEnabled(enabled) }
     }
 
     /** 写入检索关键词表原文（存原文，生效判定在门控侧）。 */

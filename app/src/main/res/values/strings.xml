@@ -55,6 +55,11 @@
 
     <!-- SettingsCommon.kt -->
     <string name="common_got_it">知道了</string>
+    <string name="common_enable">开启</string>
+    <string name="common_disable">不开启</string>
+    <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
+    <string name="ack_page_title">使用前请先看过这些</string>
+    <string name="ack_page_hint">每一条只出现这一次：选「开启」或「不开启」都算看过，之后不再询问。开关以后仍可在设置里改。</string>
     <string name="settings_cd_param_help">%1$s 说明</string>
 
     <!-- AboutSettings.kt -->
@@ -194,8 +199,6 @@
     <!-- 日记生成首次告知（diary④）：素材出端必须过目；拒绝是合法稳态，下次打开再问 -->
     <string name="knowledge_ack_title">让桌宠写日记？</string>
     <string name="knowledge_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。另外，当你问起过去的事时，它还可能把你的问题连同日记条目的摘录发给 API，用来查找相关记忆（设备上没装嵌入模型时的做法）。第一次会从最早没记的日子一口气补到现在，日子多时要等上一阵。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
-    <string name="knowledge_ack_confirm">同意并生成</string>
-    <string name="knowledge_ack_dismiss">暂不</string>
     <string name="upgrade_backup_title">先导出一份备份</string>
     <string name="upgrade_backup_body">检测到应用刚完成版本升级。转换数据前请二选一：\n\n「导出备份并继续」——先导出一份完整备份包，万一转换出问题，它是把数据原样找回来的唯一凭据（口令忘了的备份包打不开，请记牢）。\n\n「不导出，接受风险」——不备份就继续转换；一旦转换出问题，数据可能无法找回，由此产生的后果由你自己承担。</string>
     <string name="upgrade_backup_confirm">导出备份并继续</string>
@@ -1096,6 +1099,12 @@
     <string name="game_style_balanced">均衡</string>
     <string name="settings_gomoku_style_title">桌宠棋风</string>
     <string name="settings_gomoku_style_desc">和提示词一样，这是 Mea 的性格之一——决定它下棋偏稳健还是激进。五款棋都遵循，规则不变。</string>
+
+    <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
+    <string name="settings_diary_generation_title">日记</string>
+    <string name="settings_diary_generation_enable">生成日记</string>
+    <string name="settings_diary_generation_on">每天首次打开自动补写，日记页可随时手动补</string>
+    <string name="settings_diary_generation_off">已关闭：补记与「现在写日记」都不发请求，已写下的不动</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>

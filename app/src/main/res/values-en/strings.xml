@@ -54,6 +54,11 @@
 
     <!-- SettingsCommon.kt -->
     <string name="common_got_it">Got it</string>
+    <string name="common_enable">Enable</string>
+    <string name="common_disable">Don\'t enable</string>
+    <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
+    <string name="ack_page_title">Read these before you start</string>
+    <string name="ack_page_hint">Each notice appears exactly once: either choice counts as read, and it won\'t ask again. You can still change it later in Settings.</string>
     <string name="settings_cd_param_help">%1$s help</string>
 
     <!-- AboutSettings.kt -->
@@ -193,8 +198,6 @@
     <!-- Diary generation first-time notice (diary④): material leaves the device, must be seen first; declining is a valid steady state -->
     <string name="knowledge_ack_title">Let your pet keep a diary?</string>
     <string name="knowledge_ack_body">Each day you first open the app, your pet backfills diary entries for days not yet written. Writing one entry sends that day\'s material to the API you configured, possibly including: your chat history, memories formed that day, and screen text captured by screen recognition. Also, when you ask about the past, it may send your question along with excerpts of diary entries to the API to find relevant memories (the fallback used when no on-device embedding model is installed). The first run backfills every unwritten day in one go — with many days it can take a while. Confirm to start; \"Not now\" skips this round, and you\'ll be asked again next time.</string>
-    <string name="knowledge_ack_confirm">Agree and generate</string>
-    <string name="knowledge_ack_dismiss">Not now</string>
     <string name="upgrade_backup_title">Export a backup first</string>
     <string name="upgrade_backup_body">The app was just upgraded. Choose one of the following before your data is converted:\n\n"Export backup and continue" — export a full backup first. If anything goes wrong during conversion, it is the only way to get your data back exactly as it was. A backup with a forgotten password cannot be opened, so keep it safe.\n\n"Skip export, accept risk" — continue converting without a backup. If conversion goes wrong, your data may be unrecoverable, and you accept that consequence.</string>
     <string name="upgrade_backup_confirm">Export backup and continue</string>
@@ -1093,6 +1096,12 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="game_style_balanced">Balanced</string>
     <string name="settings_gomoku_style_title">Pet chess style</string>
     <string name="settings_gomoku_style_desc">Like the prompt, this is part of Mea’s personality — defensive or aggressive. Applies to all five games; rules unchanged.</string>
+
+    <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
+    <string name="settings_diary_generation_title">Diary</string>
+    <string name="settings_diary_generation_enable">Generate diary</string>
+    <string name="settings_diary_generation_on">Auto-backfill on each day\'s first open; manual backfill anytime from the diary page</string>
+    <string name="settings_diary_generation_off">Off: backfill and "Write now" send no requests; existing entries stay</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>
