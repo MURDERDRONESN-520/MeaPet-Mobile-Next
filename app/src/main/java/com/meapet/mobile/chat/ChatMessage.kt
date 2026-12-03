@@ -61,6 +61,13 @@ data class ChatMessage(
     /** 发送这条消息时用的 provider/model（会话归属：已发消息保留自身模型，不随当前选择变）。 */
     val provider: String? = null,
     val model: String? = null,
+    /**
+     * 仅 role=user（attachment-input，DSH 解耦）：非空 = 这是一条**独立附件消息**——
+     * 它自己的删除/显示/生命周期都是「这一条」的事，不挂在文本消息上。
+     * 正文与字节在 `AttachmentStore` 磁盘里，这里只放引用；UI 给独立气泡（缩略/文件名）。
+     * 发请求时按 [turnId] 投影合并进该轮 user 文本消息（防连续 user 触发 alternation）。
+     */
+    val attachment: AttachmentRef? = null,
 ) {
     /** 是否为用户消息。 */
     val isUser: Boolean get() = role == ChatRole.user

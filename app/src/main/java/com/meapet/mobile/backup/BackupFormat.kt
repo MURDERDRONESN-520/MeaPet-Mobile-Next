@@ -57,6 +57,8 @@ object BackupFormat {
         "wallpaper" to 1,
         "pet_form" to 1,
         "avatar" to 1,
+        // 聊天附件（attachment-input）：文件类条目，与 pet_form 同形（内嵌 bundle），恒 1。
+        "attachments" to 1,
     )
 
     /**
@@ -132,6 +134,13 @@ enum class BackupCategory(val entryName: String) {
 
     /** 助手头像的图片成品（裁好的正方形 PNG）。人 2026-11-06 裁「头像进备份」。 */
     AVATAR("avatar"),
+
+    /**
+     * 聊天附件落盘文件（attachment-input）。人 2026-12-03 裁「随备份走」：
+     * 整个 `filesDir/chat_attachments` 打成一个内嵌 bundle（PET_FORM 先例），
+     * 换机后带附件的消息可回看，不变 `[附件缺失]` 占位。
+     */
+    ATTACHMENTS("attachments"),
     ;
 
     companion object {

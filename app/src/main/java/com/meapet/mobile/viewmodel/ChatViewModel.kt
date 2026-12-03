@@ -415,6 +415,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         when (event) {
             is ChatEvent.SendMessage -> sendMessage(event.content)
             is ChatEvent.UpdateInput -> updateInput(event.text)
+            is ChatEvent.AddAttachment -> addAttachment(event.uri)
+            is ChatEvent.RemoveAttachment -> removePendingAttachment(event.refId)
             is ChatEvent.ClearConversation -> clearConversation()
             is ChatEvent.CompactContext -> compactContext()
             is ChatEvent.RetryLastMessage -> retryLastMessage()
@@ -733,7 +735,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun sendMessage(content: String) {
-        if (content.isBlank()) return
+        val pendingAttachments = _state.value.pendingAttachments
+        if (content.isBlank() && pendingAttachments.isEmpty()) return
         // 新的对话已经产生：清除前的快照不再代表当前会话，撤销会把新消息一起抹掉
         discardPendingUndo()
 
@@ -749,9 +752,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         // 关键词命中「你看*屏幕上」：即时读一次屏，读到就把这一句换成增强消息发出；
         // 读不到（黑名单/熄屏/未连接/空屏）按原句照常发——绝不谎称读了。
-        val isScreenTrigger = ScreenKeywordTrigger.isTrigger(content)
+        // 本轮有主动附件时不走识屏增强：附件已经是用户给的画面，两条注入通道不叠。
+        val isScreenTrigger = pendingAttachments.isEmpty() && ScreenKeywordTrigger.isTrigger(content)
 
         val userMessage = ChatMessage(role = ChatRole.user, content = content)
+        // 乐观附件消息副本（attachment-input）：id 直接取 ref.id——与 ChatService 入史的
+        // 附件消息同一个 id，reloadHistory 合并时认得出同一条（与文本乐观消息同一条规矩）。
+        // turnId 挂本轮文本消息：失败标记与重试都按轮找它们。
+        val optimisticAttachments = pendingAttachments.map { ref ->
+            ChatMessage(
+                role = ChatRole.user,
+                content = ref.fileName,
+                id = ref.id,
+                turnId = userMessage.id,
+                attachment = ref,
+            )
+        }
+        val optimisticAttachmentIds = optimisticAttachments.mapTo(HashSet()) { it.id }
         // 新一代发送：旧协程即使迟到也不能再改本轮状态（llz 3adf7df）
         val generation = sendGeneration // inbox 排队：代次只在 clear 时自增，避免排队轮被误判为迟到
 
@@ -762,7 +779,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         _state.update {
             it.copy(
-                messages = it.messages + userMessage,
+                messages = it.messages + userMessage + optimisticAttachments,
+                pendingAttachments = emptyList(),
                 isLoading = true,
                 error = null,
                 inputText = ""
@@ -786,7 +804,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     is ScreenAskOutcome.Failed -> Result.failure(outcome.error)
                 }
             } else {
-                chatService.sendMessage(userMessage)
+                chatService.sendMessage(userMessage, attachments = pendingAttachments)
             }
             result.fold(
                 onSuccess = { (userMsg, assistantMsg) ->
@@ -819,8 +837,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             // 乐观副本就地标失败，与 ChatService 那边同一口径（它标 failed、不回滚）。
                             // 不标就会出现"屏幕上这句话看起来正常、重启后它带着未送达标记回来"
                             // 这种前后不一；标了才谈得上就地重试。
+                            // 本轮乐观附件一起标（attachment-input 整轮口径）：话没送到，图也没送到。
                             messages = current.messages.map {
-                                if (it.id == userMessage.id) it.copy(failed = true) else it
+                                if (it.id == userMessage.id || it.id in optimisticAttachmentIds) {
+                                    it.copy(failed = true)
+                                } else it
                             },
                             isLoading = false,
                             error = error.message ?: text(R.string.chat_send_failed_hint)
@@ -880,7 +901,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                         current.copy(
-                            messages = updated + listOf(userMsg, assistantMsg),
+                            messages = updated.map {
+                                // 重试成功：本轮乐观附件刚被服务侧重发入史（同 id、不标失败）——
+                                // UI 副本不能留着上一轮失败时的 failed 标记，否则"屏幕说失败、
+                                // 重启后它不带标记回来"（与发送失败那格的镜像问题）
+                                if (it.attachment != null && it.turnId == userMsg.id) it.copy(failed = false) else it
+                            } + listOf(userMsg, assistantMsg),
                             isLoading = false
                         )
                     }
@@ -890,8 +916,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update { current ->
                         current.copy(
                             // 重试又失败：这条继续挂"未送达"，别让它看起来像送出去了
+                            // （本轮乐观附件一起标，与 ChatService 整轮口径一致）
                             messages = current.messages.map {
-                                if (it.id == lastUserMsg.id) it.copy(failed = true) else it
+                                if (it.id == lastUserMsg.id || (it.attachment != null && it.turnId == lastUserMsg.id)) {
+                                    it.copy(failed = true)
+                                } else it
                             },
                             isLoading = false,
                             error = error.message ?: text(R.string.chat_retry_failed)
@@ -1017,6 +1046,41 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun updateInput(text: String) {
         _state.update { it.copy(inputText = text) }
+    }
+
+    /**
+     * 选择器回来的附件：落盘 → 进待发 chip 行（attachment-input）。
+     * 白名单外 / 读取失败只报 notice——这颗 chip 不出现，不静默吞。
+     *
+     * 图片闸判在落盘之前（人裁 2026-12-03 修正）：入口照开，选回来的**这一颗**若是图片
+     * 而当前模型不吃图片才拦；文本类附件不受该闸——text-only 模型收的正是文本。
+     */
+    private fun addAttachment(uri: android.net.Uri) {
+        val store = container.attachmentStore
+        // 真值源同 UI 口径：目录里没有这个模型（自定义端点）默认放行
+        val allowImage = container.providerStore
+            ?.supportsImageInput(settingsManager.getModel()) ?: true
+        viewModelScope.launch {
+            when (val ingest = store.ingest(uri, allowImage)) {
+                is com.meapet.mobile.chat.AttachmentStore.Ingest.Accepted ->
+                    // 新 chip 从前端进入（人裁）：把加号和已选文件往后挤
+                    _state.update { it.copy(pendingAttachments = listOf(ingest.ref) + it.pendingAttachments) }
+                is com.meapet.mobile.chat.AttachmentStore.Ingest.Unsupported ->
+                    _state.update { it.copy(notice = text(R.string.chat_attach_unsupported_file)) }
+                is com.meapet.mobile.chat.AttachmentStore.Ingest.ImageBlocked ->
+                    _state.update { it.copy(notice = text(R.string.chat_attach_model_unsupported)) }
+                is com.meapet.mobile.chat.AttachmentStore.Ingest.Failed ->
+                    _state.update { it.copy(notice = text(R.string.chat_attach_failed)) }
+            }
+        }
+    }
+
+    /** 移除待发 chip（删的是待发状态，不是历史——发送前它还不是消息）。 */
+    private fun removePendingAttachment(refId: String) {
+        val removed = _state.value.pendingAttachments.firstOrNull { it.id == refId }
+        _state.update { it.copy(pendingAttachments = it.pendingAttachments.filter { r -> r.id != refId }) }
+        // chip 已不随任何消息发送，落盘文件就是孤儿——当场删掉
+        if (removed != null) container.attachmentStore.deleteAttachments(listOf(removed))
     }
 
     private fun clearConversation() {

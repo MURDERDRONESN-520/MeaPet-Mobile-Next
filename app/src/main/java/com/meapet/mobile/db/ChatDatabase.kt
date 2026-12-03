@@ -11,9 +11,11 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import com.meapet.mobile.chat.AttachmentRef
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.dataconv.DataFormatRegistry
+import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -46,6 +48,12 @@ data class ChatMessageRow(
     /** 发送时的 provider/model（会话归属元数据）。 */
     val provider: String? = null,
     val model: String? = null,
+    /**
+     * 附件引用（attachment-input，6→7）：[AttachmentRef] 序列化成 JSON 存这一列。
+     * 解耦的形状——每个附件一条独立 ChatMessage，字段必须随消息一起持久化，
+     * 否则重启后 ref 丢失、消息退化成纯文件名文字、图片成孤儿（2026-12-03 修）。
+     */
+    val attachment: String? = null,
 ) {
     companion object {
         fun periodOf(ts: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -67,6 +75,7 @@ fun ChatMessage.toRow(seq: Int): ChatMessageRow = ChatMessageRow(
     reasoning = reasoning,
     provider = provider,
     model = model,
+    attachment = attachment?.let { attachmentJson.encodeToString(AttachmentRef.serializer(), it) },
 )
 
 fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
@@ -81,7 +90,13 @@ fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
     reasoning = reasoning,
     provider = provider,
     model = model,
+    attachment = attachment?.let { raw ->
+        runCatching { attachmentJson.decodeFromString(AttachmentRef.serializer(), raw) }.getOrNull()
+    },
 )
+
+/** 附件引用的 JSON 编解码：只存最小字段，坏数据当作缺席（不连累整条消息加载）。 */
+private val attachmentJson = Json { encodeDefaults = true }
 
 /**
  * 单行状态（id 恒 0）。信封四件套里除消息外的全部：
@@ -333,6 +348,16 @@ abstract class ChatDatabase : RoomDatabase() {
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_session_events_turnId` ON `session_events` (`turnId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_session_events_seq` ON `session_events` (`seq`)")
+            }
+        }
+
+        /**
+         * 6→7：消息加 `attachment` 列（attachment-input 解耦形状，2026-12-03）。
+         * 纯加列、nullable——旧行缺席即 null，旧消息自然没有附件。
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `attachment` TEXT")
             }
         }
     }

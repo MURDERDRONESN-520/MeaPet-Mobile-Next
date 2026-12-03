@@ -39,13 +39,21 @@ object VisionPayload {
         bitmap: Bitmap,
         maxEdge: Int = MAX_EDGE,
         quality: Int = QUALITY,
-    ): String {
+    ): String =
+        dataUrl(MIME_JPEG, Base64.getEncoder().encodeToString(encodeJpegBytes(bitmap, maxEdge, quality)))
+
+    /** 同 [encodeJpegDataUrl] 的口径，但返回 JPEG 字节——聊天附件落盘用（回放时免再解码）。 */
+    fun encodeJpegBytes(
+        bitmap: Bitmap,
+        maxEdge: Int = MAX_EDGE,
+        quality: Int = QUALITY,
+    ): ByteArray {
         var bytes = compress(bitmap, maxEdge, quality)
         if (bytes.size > MAX_BYTES) {
             Log.i(TAG, "整屏编码 ${bytes.size}B 超限，降级重编")
             bytes = compress(bitmap, FALLBACK_MAX_EDGE, FALLBACK_QUALITY)
         }
-        return dataUrl(MIME_JPEG, Base64.getEncoder().encodeToString(bytes))
+        return bytes
     }
 
     private fun compress(bitmap: Bitmap, maxEdge: Int, quality: Int): ByteArray {

@@ -35,6 +35,9 @@ interface BackupApplier {
 
     /** 头像成品：装进 `filesDir/avatar` 并把 `avatar` 设回 `image:<新路径>`。 */
     suspend fun applyAvatar(source: File): BackupUndo?
+
+    /** 聊天附件（attachment-input）：整个 `filesDir/chat_attachments` 目录替换（bundle 里是全部落盘文件）。 */
+    suspend fun applyAttachments(bundle: File): BackupUndo?
 }
 
 /** 导入结果：实际回灌的类别与字节数（UI 文案用）。 */
@@ -70,6 +73,8 @@ class BackupImporter(
         BackupCategory.WALLPAPER,
         BackupCategory.PET_FORM,
         BackupCategory.AVATAR,
+        // 聊天附件殿后：与 CHAT 各自独立勾选（消息条目与文件条目是两回事），回滚逆序互不牵连
+        BackupCategory.ATTACHMENTS,
     )
 
     suspend fun import(
@@ -148,6 +153,14 @@ class BackupImporter(
                             throw BackupImportException("头像条目解出失败: $path")
                         }
                         applier.applyAvatar(out)
+                    }
+                    BackupCategory.ATTACHMENTS -> {
+                        val out = File(stageFile.parentFile, "chat_attachments_in.zip")
+                        tempFiles += out
+                        if (!BackupInspector.extractTo(contents, category, stageFile, password, out)) {
+                            throw BackupImportException("聊天附件条解出失败: $path")
+                        }
+                        applier.applyAttachments(out)
                     }
                 }
                 if (undo != null) undos += category to undo

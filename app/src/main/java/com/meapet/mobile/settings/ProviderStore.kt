@@ -77,6 +77,16 @@ class ProviderStore(private val context: Context) {
     fun providerForModel(modelId: String): ProviderConfig? = providersCache
         .firstOrNull { it.models.any { m -> m.id == modelId } }
 
+    /**
+     * 当前模型是否接受图片输入（attachment-input 图片闸的真值源，落盘前按「这一颗」判）。
+     * 目录里没有这个模型（自定义端点）时按 ProviderModel 的默认值语义放行——
+     * 新模型默认 inputImage=true，未知不拦。
+     */
+    fun supportsImageInput(modelId: String): Boolean = providersCache
+        .flatMap { it.models.asSequence() }
+        .firstOrNull { it.id == modelId }
+        ?.inputImage ?: true
+
     /** 同步读某 provider 的 key（内存快照，供请求链路不阻塞读取）。 */
     fun keyFor(id: String): String = keysCache[id] ?: ""
 

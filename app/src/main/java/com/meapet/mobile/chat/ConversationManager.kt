@@ -405,7 +405,19 @@ class ConversationManager(
         val idx = messages.indexOfLast { it.id == id }
         if (idx < 0) false
         else {
-            messages[idx] = messages[idx].copy(failed = true)
+            // 整轮排除（attachment-input 裁决）：这条没送达，**同轮附件也没送达**——
+            // 只标文本的话，failed 文本被 buildApiMessages 排除后，同轮附件会孤成 user 消息
+            // 触发连续 user（alternation），而且附件也没资格冒充送达过。
+            // turnId 口径同 retryMessage：文本 user 消息自身不写 turnId（它自己就是轮的锚点，
+            // 附件消息的 turnId = 它的 id），所以回退到 id 才能命中原轮。
+            val turnId = messages[idx].turnId ?: messages[idx].id
+            for (i in messages.indices) {
+                val m = messages[i]
+                val sameTurnAttachment = turnId != null && m.turnId == turnId && m.attachment != null
+                if ((m.id == id || sameTurnAttachment) && !m.failed) {
+                    messages[i] = m.copy(failed = true)
+                }
+            }
             persistLocked()
             true
         }

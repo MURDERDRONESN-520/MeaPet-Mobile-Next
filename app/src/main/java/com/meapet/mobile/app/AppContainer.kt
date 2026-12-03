@@ -714,8 +714,8 @@ class AppContainer(
             conversationManager = conversationManager,
             settingsManager = settingsManager,
             postProcessScope = applicationScope,
-            errorText = { res, arg ->
-                context.getString(res, *(arg?.let { arrayOf<Any?>(it) } ?: emptyArray()))
+            errorText = { res, args ->
+                context.getString(res, *args)
             },
             language = { aiLanguage },
             knowledgeRetriever = knowledgeRetriever,
@@ -728,7 +728,14 @@ class AppContainer(
             sessionEventStore = roomConversationStore,
             // notes-todo：到点提醒注入（请求时判定，去重由 NoteReminder 承担）
             noteReminder = noteReminder,
+            // attachment-input：聊天附件落盘存取（filesDir/chat_attachments）
+            attachmentStore = attachmentStore,
         )
+    }
+
+    /** 聊天附件落盘存取（attachment-input）：选图器 URI → 私有目录复制/压缩。 */
+    val attachmentStore: com.meapet.mobile.chat.AttachmentStore by lazy {
+        com.meapet.mobile.chat.AttachmentStore(context)
     }
 
     /**
@@ -968,6 +975,7 @@ class AppContainer(
         avatar = avatarStore,
         stashDir = stashDir,
         petRoot = File(context.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR),
+        chatAttachmentsDir = File(context.filesDir, com.meapet.mobile.chat.AttachmentStore.CHAT_ATTACHMENTS_DIR),
         onPetFormChanged = {
             // 备份换掉的正是「选中的那套」，上一套的加载失败说明到此到期（见 PetFormLoadFailure）。
             com.meapet.mobile.live2d.PetFormLoadFailure.clear()

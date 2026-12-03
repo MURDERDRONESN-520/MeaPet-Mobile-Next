@@ -39,6 +39,10 @@ class BackupImportTest {
         File(petRoot, "live2d-7").apply { mkdirs() }
         File(petRoot, "live2d-7/meta.json").writeText("""{"name":"测试形象","type":"live2d"}""")
         File(petRoot, "live2d-7/mea.model3.json").writeText("{}")
+        // 聊天附件：落盘文件 <id>.<ext>，导出打成一个内嵌 bundle
+        val attachments = File(dir, "chat_attachments").apply { mkdirs() }
+        File(attachments, "att-1.jpg").writeBytes(ByteArray(5) { 6 })
+        File(attachments, "att-2.txt").writeText("附件正文")
         val items = BackupCollector.collect(
             selected,
             BackupSources(
@@ -55,6 +59,7 @@ class BackupImportTest {
                 petFormsDir = petRoot,
                 selectedPetForm = "live2d:live2d-7",
                 cacheDir = dir,
+                attachmentFilesDir = attachments,
             )
         )
         val zip = File(dir, "pkg_${System.nanoTime()}.zip")
@@ -90,6 +95,15 @@ class BackupImportTest {
             petBundleBytes = bundle.readBytes()
             landed += BackupCategory.PET_FORM
             return suspend { rolledBack += BackupCategory.PET_FORM }
+        }
+
+        var attachmentsBundleBytes: ByteArray? = null
+
+        override suspend fun applyAttachments(bundle: File): BackupUndo? {
+            if (failOn == BackupCategory.ATTACHMENTS) throw IllegalStateException("boom-attachments")
+            attachmentsBundleBytes = bundle.readBytes()
+            landed += BackupCategory.ATTACHMENTS
+            return suspend { rolledBack += BackupCategory.ATTACHMENTS }
         }
 
         var avatarBytes: ByteArray? = null
@@ -137,6 +151,8 @@ class BackupImportTest {
         assertEquals("wallpaper_42.jpg", applier.wallpaperName)
         assertEquals(11, applier.wallpaperBytes!!.size)
         assertEquals("头像成品应整份落到 applier", 7, applier.avatarBytes!!.size)
+        assertNotNull("聊天附件 bundle 应落到 applier", applier.attachmentsBundleBytes)
+        assertTrue(applier.attachmentsBundleBytes!!.isNotEmpty())
         // 解出的中间体不留在暂存目录
         assertNull(File(zip.parentFile, "wallpaper_in_wallpaper_42.jpg").takeIf { it.exists() })
     }

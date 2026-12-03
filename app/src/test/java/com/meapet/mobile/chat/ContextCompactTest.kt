@@ -35,7 +35,7 @@ class ContextCompactTest {
     }
 
     /** 桩解析器（JVM 测试无 Context）：只回资源 id——失败文案的分支对错由 id 钉，正文字样归资源值看管。 */
-    private fun stubErrorText(res: Int, arg: Any?): String = "«R$res»:$arg"
+    private fun stubErrorText(res: Int, args: Array<out Any?>): String = "«R$res»:${args.joinToString()}"
 
     private fun service(cm: ConversationManager, reply: String) = ChatService(
         clientProvider = {

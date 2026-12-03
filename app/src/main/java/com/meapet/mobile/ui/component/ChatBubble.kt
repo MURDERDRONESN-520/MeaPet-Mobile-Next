@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -100,8 +103,12 @@ fun ChatBubble(
     showReasoning: Boolean = true,
 ) {
     when (message.role) {
-        // 识屏注入的那条 user 消息**不冒充用户打过字**：默认折成一行提示，点开才看原文
-        ChatRole.user -> if (message.injected) InjectedNotice(message, modifier) else UserBubble(message, modifier, alpha, onRetry, archived)
+        // 附件消息（attachment-input，DSH 解耦）：独立气泡——图片缩略 / 文件名，靠右同 user 样式
+        ChatRole.user -> when {
+            message.attachment != null -> AttachmentBubble(message, modifier, alpha, onRetry, archived)
+            message.injected -> InjectedNotice(message, modifier)
+            else -> UserBubble(message, modifier, alpha, onRetry, archived)
+        }
         // 前情摘要虽然挂在 assistant 角色上（否则不会被发回模型），但它不是模型说的话：
         // 走自己的居中圆角气泡，不占 LLM 那一侧、也不挂那颗"M"头像（用户 2026-11-05 第 8 格）
         ChatRole.assistant -> if (message.summary) SummaryBubble(message, modifier, alpha)
@@ -150,6 +157,105 @@ private fun UserBubble(
         // 重启后凭空消失（2026-11-05 报的最严重那一格），这里就是它的替代品。
         // 归档段例外：标还是标，但"重试"会把一个月前没发出去的那句重新发一遍，
         // 那不是重试，是替用户突然开口。
+        if (message.failed && !archived) {
+            Row(
+                modifier = Modifier.padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.common_not_delivered),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.settings_retry),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { onRetry() }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 附件消息的独立气泡（attachment-input）。
+ *
+ * - IMAGE：缩略图气泡（本地解码，上限 220dp；文件已不在 → 回落文件名占位，不留空白块）；
+ * - TEXT_DOC：文件名气泡。
+ * 靠右同 user 样式——它就是用户发进来的东西。失败标记与重试同 [UserBubble] 口径。
+ */
+@Composable
+private fun AttachmentBubble(
+    message: ChatMessage,
+    modifier: Modifier,
+    alpha: Float,
+    onRetry: () -> Unit,
+    archived: Boolean = false,
+) {
+    val ref = requireNotNull(message.attachment)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isImage = ref.kind == com.meapet.mobile.chat.AttachmentKind.IMAGE
+    val path = remember(ref.id) {
+        if (isImage) com.meapet.mobile.chat.AttachmentStore.resolvePath(context, ref) else null
+    }
+    val bitmap = rememberAvatarBitmap(path)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.End
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = bubbleMaxWidth())
+                    .clip(RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f * alpha))
+                    .padding(6.dp)
+            ) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = ref.fileName,
+                        modifier = Modifier
+                            .sizeIn(maxWidth = 220.dp, maxHeight = 220.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isImage) Icons.Default.Image else Icons.Default.Description,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = alpha),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = ref.fileName,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+
         if (message.failed && !archived) {
             Row(
                 modifier = Modifier.padding(top = 2.dp),

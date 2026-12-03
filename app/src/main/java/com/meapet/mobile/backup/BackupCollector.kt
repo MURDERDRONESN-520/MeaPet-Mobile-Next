@@ -32,6 +32,8 @@ data class BackupSources(
     val selectedPetForm: String? = null,
     /** 打内嵌 bundle 的临时目录（通常 cacheDir）；缺省时不导形象。 */
     val cacheDir: File? = null,
+    /** 聊天附件目录（`filesDir/chat_attachments`）；没有附件时为 null 或空目录。 */
+    val attachmentFilesDir: File? = null,
 )
 
 /**
@@ -103,6 +105,18 @@ object BackupCollector {
                 }
             }
         }
+        if (BackupCategory.ATTACHMENTS in selected) {
+            val dir = sources.attachmentFilesDir?.takeIf { it.isDirectory }
+            val cache = sources.cacheDir
+            if (dir != null && cache != null) {
+                val bundle = File(cache, "chat_attachments_export_${System.currentTimeMillis()}.zip")
+                if (AttachmentBundle.build(dir, bundle)) {
+                    items += BackupItem.FileSource(
+                        BackupExporter.pathFor(BackupCategory.ATTACHMENTS) + "/chat_attachments.zip", bundle
+                    )
+                }
+            }
+        }
         if (BackupCategory.WALLPAPER in selected) {
             sources.wallpaperFile?.backupOrNull()?.let {
                 items += BackupItem.FileSource(
@@ -143,6 +157,9 @@ object BackupCollector {
         if (sources.avatarFile?.backupOrNull() != null) available += BackupCategory.AVATAR
         if (sources.petFormsDir?.listFiles { f -> f.isDirectory && File(f, "meta.json").isFile }?.isNotEmpty() == true) {
             available += BackupCategory.PET_FORM
+        }
+        if (sources.attachmentFilesDir?.listFiles { f -> f.isFile }?.isNotEmpty() == true) {
+            available += BackupCategory.ATTACHMENTS
         }
         return available
     }

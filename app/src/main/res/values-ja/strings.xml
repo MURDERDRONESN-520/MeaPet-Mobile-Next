@@ -308,6 +308,7 @@
     <string name="backup_cat_wallpaper">壁紙</string>
     <string name="backup_cat_pet_form">フォーム</string>
     <string name="backup_cat_avatar">アバター</string>
+    <string name="backup_cat_attachments">チャット添付</string>
     <string name="settings_data_has_content">内容あり</string>
     <string name="settings_data_no_content">この端末にはまだこの種類のデータがありません</string>
     <string name="settings_data_pwd_label">エクスポートパスフレーズ</string>
@@ -467,6 +468,12 @@
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：チャット領域 -->
     <string name="chat_input_placeholder">%1$s にメッセージを送る...</string>
+    <!-- attachment-input：入力バー上の添付 chip 行 -->
+    <string name="chat_attach_add">添付を追加</string>
+    <string name="chat_attach_remove">添付 %1$s を削除</string>
+    <string name="chat_attach_model_unsupported">現在のモデルは画像に対応していないため、画像添付を追加できませんでした</string>
+    <string name="chat_attach_unsupported_file">このファイル形式は未対応です（画像とテキストのみ）</string>
+    <string name="chat_attach_failed">添付の読み込みに失敗しました</string>
     <string name="chat_injected_collapse">スクリーン注入 · 画面の内容（折りたたむ）</string>
     <string name="chat_injected_expand">スクリーン注入 · 画面の内容（タップで表示）</string>
     <string name="chat_summary_title">これまでのあらすじ</string>

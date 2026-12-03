@@ -308,6 +308,7 @@
     <string name="backup_cat_wallpaper">Wallpaper</string>
     <string name="backup_cat_pet_form">Form</string>
     <string name="backup_cat_avatar">Avatar</string>
+    <string name="backup_cat_attachments">Chat attachments</string>
     <string name="settings_data_has_content">Has content</string>
     <string name="settings_data_no_content">Nothing in this category on this device yet</string>
     <string name="settings_data_pwd_label">Export passphrase</string>
@@ -467,6 +468,12 @@
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：chat area -->
     <string name="chat_input_placeholder">Message %1$s...</string>
+    <!-- attachment-input: attachment chip row above the input bar -->
+    <string name="chat_attach_add">Add attachment</string>
+    <string name="chat_attach_remove">Remove attachment %1$s</string>
+    <string name="chat_attach_model_unsupported">The current model does not accept images; image attachment not added</string>
+    <string name="chat_attach_unsupported_file">This file type is not supported (images and text files only)</string>
+    <string name="chat_attach_failed">Failed to read the attachment</string>
     <string name="chat_injected_collapse">Screen injection · Screen content (tap to collapse)</string>
     <string name="chat_injected_expand">Screen injection · Screen content (tap to view)</string>
     <string name="chat_summary_title">Recap so far</string>

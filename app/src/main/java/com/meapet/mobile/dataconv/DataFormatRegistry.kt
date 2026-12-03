@@ -28,7 +28,7 @@ object DataFormatRegistry {
 
     // ── Room schema 版本（链步骤＝各 Database 的 Migration 对，执行引擎归 Room）──
 
-    const val ROOM_CHAT = 6
+    const val ROOM_CHAT = 7
     const val ROOM_MEMORY = 1
     /** 记事本（notes-todo）：独立库，1 = 首版。 */
     const val ROOM_NOTES = 1

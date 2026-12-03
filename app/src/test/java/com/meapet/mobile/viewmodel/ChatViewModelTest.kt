@@ -199,14 +199,14 @@ class ChatViewModelTest {
     @Test
     fun `发送消息会调用 ChatService`() = runTest(dispatcher.scheduler) {
         // ViewModel 传入自己的乐观消息（同 id 入史），因此 stub/verify 的是 ChatMessage 重载
-        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull(), anyOrNull()) }
             .thenReturn(Result.success(ChatMessage(ChatRole.user, "hi") to reply(ChatMessage(ChatRole.user, "hi"))))
 
         val vm = ChatViewModel(application)
         vm.onEvent(ChatEvent.SendMessage("hi"))
         vm.advance()
 
-        verify(chatService).sendMessage(argThat<ChatMessage> { content == "hi" && role == ChatRole.user }, anyOrNull())
+        verify(chatService).sendMessage(argThat<ChatMessage> { content == "hi" && role == ChatRole.user }, anyOrNull(), anyOrNull())
     }
 
     @Test
@@ -308,7 +308,7 @@ class ChatViewModelTest {
         val vm = ChatViewModel(application)
         vm.advance()
 
-        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull(), anyOrNull()) }
             .thenReturn(Result.failure(RuntimeException("请求过于频繁")))
         vm.onEvent(ChatEvent.SendMessage("新消息"))
         vm.advance()
@@ -347,7 +347,7 @@ class ChatViewModelTest {
         val vm = ChatViewModel(application)
         vm.advance()
 
-        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull(), anyOrNull()) }
             .thenReturn(Result.failure(RuntimeException("请求过于频繁")))
         vm.onEvent(ChatEvent.SendMessage("hello"))
         vm.advance()
@@ -522,7 +522,7 @@ class ChatViewModelTest {
         vm.onEvent(ChatEvent.SendMessage("/compact"))
         vm.advance()
 
-        verify(chatService, never()).sendMessage(any<ChatMessage>(), anyOrNull())
+        verify(chatService, never()).sendMessage(any<ChatMessage>(), anyOrNull(), anyOrNull())
         verifyBlocking(chatService) { compactContext() }
         // 提示报的是"收拢多少、留着多少"。原先这里断言的是副本文件名——
         // 分层之后原文从来没被删，副本机制已删，提示再报文件名等于继续骗用户"那东西被替换掉了"
@@ -533,7 +533,7 @@ class ChatViewModelTest {
 
     @Test
     fun `句子里带 compact 这个词照常发给模型`() = runTest(dispatcher.scheduler) {
-        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull(), anyOrNull()) }
             .thenReturn(
                 Result.success(
                     ChatMessage(ChatRole.user, "帮我 compact 一下") to reply(ChatMessage(ChatRole.user, "帮我 compact 一下"))
@@ -546,7 +546,8 @@ class ChatViewModelTest {
 
         verify(chatService).sendMessage(
             argThat<ChatMessage> { content == "帮我 compact 一下" },
-            anyOrNull()
+            anyOrNull(),
+            anyOrNull(),
         )
         verify(chatService, never()).compactContext()
     }
@@ -640,7 +641,7 @@ class ChatViewModelTest {
                 listOf(ChatMessage(role = ChatRole.user, content = "旧消息", timestamp = 1_000L)), null
             )
         )
-        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull()) }
+        wheneverBlocking { chatService.sendMessage(any<ChatMessage>(), anyOrNull(), anyOrNull()) }
             .thenReturn(Result.failure(RuntimeException("network")))
         val vm = ChatViewModel(application)
         vm.advance()

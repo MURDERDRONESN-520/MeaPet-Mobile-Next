@@ -26,6 +26,7 @@ import kotlin.coroutines.coroutineContext
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.put
 
 /**
@@ -46,8 +47,10 @@ import kotlinx.serialization.json.put
  * @param settingsManager 设置管理器
  * @param postProcessScope 事后处理（记忆提取/摘要）用的应用级作用域；
  *   摘要可能触发额外网络请求，不能阻塞 sendMessage 返回
- * @param errorText 失败文案解析器 (资源 id, 格式参数) → 文案。本类不持 Context，
+ * @param errorText 失败文案解析器 (资源 id, 整组格式参数) → 文案。本类不持 Context，
  *   装配侧（AppContainer）给 context.getString；JVM 测试给桩（桩只认资源 id，见各测试）。
+ *   **必须整组透传**：`api_error_exception_fmt` / `api_error_detail_fmt` 用 `%1$s` + `%2$s`，
+ *   降成单参会抛 MissingFormatArgumentException（2026-12-03 修）。
  *   失败原因会经 [ChatViewModel] 的 error.message 展示，属用户可见文案，必须随语言走。
  * @param config 应用配置
  */
@@ -56,7 +59,7 @@ class ChatService(
     private val conversationManager: ConversationManager,
     private val settingsManager: SettingsManager,
     private val postProcessScope: CoroutineScope,
-    private val errorText: (res: Int, arg: Any?) -> String,
+    private val errorText: (res: Int, args: Array<out Any?>) -> String,
     /** 当前 AI 语种（i18n L4，#161）：人设变体与回复语言指令都按它取。每次发送现取，语言切了立即生效。 */
     private val language: () -> com.meapet.mobile.i18n.AiLanguage = { com.meapet.mobile.i18n.AiLanguage.ZH },
     private val knowledgeRetriever: KnowledgeRetriever? = null,
@@ -74,6 +77,8 @@ class ChatService(
     private val historyProjector: com.meapet.mobile.chat.pipeline.HistoryProjector? = null,
     /** append-only 事件日志（session-event-sourcing）；null = 不记事件（兼容旧调用方）。 */
     private val sessionEventStore: com.meapet.mobile.chat.pipeline.SessionEventStore? = null,
+    /** 聊天附件落盘存取（attachment-input）；null = 无附件能力（兼容旧调用方/单测）。 */
+    private val attachmentStore: AttachmentStore? = null,
 ) {
     /** 生产路径统一走历史投影模块（可注入 Fake 独立验收）。 */
     private val effectiveHistoryProjector: com.meapet.mobile.chat.pipeline.HistoryProjector by lazy {
@@ -110,7 +115,7 @@ class ChatService(
         com.meapet.mobile.chat.pipeline.DefaultRequestExecutor(
             assembler = com.meapet.mobile.chat.pipeline.DefaultRequestAssembler(),
             transport = com.meapet.mobile.chat.pipeline.ClientBackedRequestTransport(clientProvider),
-            classifier = com.meapet.mobile.chat.pipeline.DefaultResponseClassifier { res, args -> errorText(res, args?.getOrNull(0)) },
+            classifier = com.meapet.mobile.chat.pipeline.DefaultResponseClassifier { res, args -> errorText(res, args) },
             // step 内重试：429/5XX/网络类最多重试 2 次，复用同一 FrozenRequest（对齐 DSH）。
             retryPolicy = com.meapet.mobile.chat.pipeline.DefaultRetryPolicy(maxRetries = 2),
             observer = com.meapet.mobile.chat.pipeline.DefaultRequestObserver { turnId, outcome, elapsedMs ->
@@ -208,6 +213,7 @@ class ChatService(
     private data class QueuedTurn(
         val input: TurnInput,
         val userMessage: ChatMessage,
+        val attachments: List<AttachmentRef> = emptyList(),
         val deferred: CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>,
     )
 
@@ -374,7 +380,7 @@ class ChatService(
             val turnResult = CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>()
             val job = dispatcherScope.launch(Dispatchers.IO + TurnContext()) {
                 try {
-                    turnResult.complete(executeTurn(queued.userMessage, queued.input.imageDataUrl))
+                    turnResult.complete(executeTurn(queued.userMessage, queued.input.imageDataUrl, queued.attachments))
                 } catch (e: Throwable) {
                     turnResult.complete(Result.failure(e))
                 } finally {
@@ -462,11 +468,14 @@ class ChatService(
      * @param imageDataUrl 本轮附带的整屏图（`data:image/jpeg;base64,…`）。**只作一次性参数**：
      *   它不进 [ChatMessage]、不久留——历史里保留的永远只是文本，重开/回放不会把像素翻出来。
      *   仅此条 user 消息按多模态发出（`image_url` + 文本），其余消息照旧纯文本。
+     * @param attachments 用户主动附件（attachment-input）：每个 ref 生成一条**独立附件消息**
+     *   （DSH 解耦）进历史、共用本轮 turnId；发请求时按 turnId 投影合并进本轮 user 消息。
      * @return 包含用户消息与 AI 回复的 Pair
      */
     suspend fun sendMessage(
         userMessage: ChatMessage,
         imageDataUrl: String? = null,
+        attachments: List<AttachmentRef> = emptyList(),
     ): Result<Pair<ChatMessage, ChatMessage>> {
         // inbox 排队（DSH）：入队即返回等待回执；dispatcher 按 FIFO 认领，不再取消在途。
         val deferred = CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>()
@@ -480,6 +489,7 @@ class ChatService(
                     imageDataUrl = imageDataUrl,
                 ),
                 userMessage = userMessage,
+                attachments = attachments,
                 deferred = deferred,
             )
         )
@@ -491,6 +501,7 @@ class ChatService(
     private suspend fun executeTurn(
         userMessage: ChatMessage,
         imageDataUrl: String? = null,
+        attachments: List<AttachmentRef> = emptyList(),
     ): Result<Pair<ChatMessage, ChatMessage>> = withContext(Dispatchers.IO + TurnContext()) {
         val content = userMessage.content
             val lang = language()
@@ -498,7 +509,7 @@ class ChatService(
             // 直接返回明确错误——否则底层拿到空 URL/模型名会得到无意义的 HTTP 0。
             if (settingsManager.getApiUrl().isBlank() || settingsManager.getModel().isBlank()) {
                 return@withContext Result.failure(
-                    IllegalStateException(errorText(R.string.chat_error_config_incomplete, null))
+                    IllegalStateException(errorText(R.string.chat_error_config_incomplete, emptyArray()))
                 )
             }
             try {
@@ -516,6 +527,29 @@ class ChatService(
                     com.meapet.mobile.chat.pipeline.SessionEventKind.USER_MESSAGE,
                     turnId = userMessage.id, message = storedUser,
                 )
+                // 附件消息（attachment-input，DSH 解耦）：每个附件一条独立 ChatMessage，
+                // 共用本轮 turnId——删除/显示/生命周期都是「这一条」的事。正文与字节在
+                // AttachmentStore 磁盘；发请求时按 turnId 投影合并进本轮 user 消息。
+                // id 直接取 ref.id：UI 乐观副本与入史消息认同一条（与 sendMessage 同一条规矩）。
+                val storedAttachments = attachments.map { ref ->
+                    ChatMessage(
+                        role = ChatRole.user,
+                        // 气泡正文 = 文件名（UI 侧按 attachment 渲染缩略/名；模型侧收真实内容）
+                        content = ref.fileName,
+                        id = ref.id,
+                        turnId = userMessage.id,
+                        provider = originProvider,
+                        model = originModel,
+                        attachment = ref,
+                    )
+                }
+                storedAttachments.forEach { msg ->
+                    conversationManager.addMessage(msg)
+                    recordEvent(
+                        com.meapet.mobile.chat.pipeline.SessionEventKind.USER_MESSAGE,
+                        turnId = userMessage.id, message = msg,
+                    )
+                }
 
                 // 工具模式是否真正生效（llz e165004）：注册表非空且端点未被判不支持。
                 // 生效时不注入文本记忆协议，避免「围栏块」与「工具调用」两套写记忆协议竞争。
@@ -603,19 +637,57 @@ class ChatService(
                 // 思考内容：各分支解析后汇总到这一变量，最终挂到助手消息上折叠展示（不参与请求/预算）。
                 var assistantReasoning: String? = null
 
-                // 本轮消息按 id 认出来换多模态：历史里它只存文本，图只活在这一次请求里。
-                val jsonMessages = apiMessages.map { msg ->
-                    when {
-                        // 工具结果按 OpenAI 契约回灌：role=tool + tool_call_id，不能当普通文本发
-                        msg.isTool -> ApiRequest.toolMessage(msg.toolCallId ?: "", msg.content, msg.toolName)
-                        imageDataUrl != null && msg.id == userMessage.id -> ApiRequest.visionMessage(
-                            role = msg.role.name,
-                            content = listOf(
-                                ApiRequest.textContent(msg.content),
-                                ApiRequest.imageUrlContent(imageDataUrl),
-                            ),
-                        )
-                        else -> ApiRequest.textMessage(msg.role.name, msg.content)
+                // 多模态组装（attachment-input）：**按 turnId 投影合并**——历史里独立记录的
+                // 附件消息不单独发，并入该轮 user 消息生成一条多 part 消息。一轮只出一条是硬要求：
+                // 连续多条 user 会触发 strict alternation 端点报错（见上面 TailMode 注释先例）。
+                // 本轮的识屏一次性整屏图（imageDataUrl）形状不变，照旧只活在这次请求里。
+                val attachmentsByTurn = LinkedHashMap<String, MutableList<AttachmentRef>>()
+                apiMessages.forEach { msg ->
+                    msg.attachment?.let { ref ->
+                        attachmentsByTurn.getOrPut(msg.turnId ?: msg.id) { mutableListOf() }.add(ref)
+                    }
+                }
+                val jsonMessages = buildList {
+                    val emittedTurns = HashSet<String>()
+                    for (msg in apiMessages) {
+                        if (msg.isTool) {
+                            add(ApiRequest.toolMessage(msg.toolCallId ?: "", msg.content, msg.toolName))
+                            continue
+                        }
+                        val turnId = msg.turnId ?: msg.id
+                        if (msg.attachment != null) {
+                            // 该轮有 user 文本消息 → 附件合并进它，这里跳过；
+                            // 文本已被删 → 该轮第一条附件代表本轮发一条（仍只一条，不破 alternation）。
+                            // 锚点与上面同口径（turnId ?: id）：本轮 user 文本自身 turnId 为 null、
+                            // 只有附件带 turnId——只比 it.turnId 会认不出宿主，两条 user 都发出去。
+                            val hasTextUser = apiMessages.any {
+                                (it.turnId ?: it.id) == turnId && it.attachment == null && it.role == ChatRole.user
+                            }
+                            if (hasTextUser) continue
+                            if (!emittedTurns.add(turnId)) continue
+                            add(
+                                multimodalUserMessage(
+                                    role = msg.role.name,
+                                    content = "",
+                                    attachments = attachmentsByTurn.getValue(turnId),
+                                ),
+                            )
+                            continue
+                        }
+                        val turnAttachments = attachmentsByTurn[turnId].orEmpty()
+                        val screenImage = imageDataUrl.takeIf { msg.id == userMessage.id }
+                        when {
+                            // 只并 user 角色的文本：assistant/tool 虽共用 turnId，但不是附件的宿主
+                            (turnAttachments.isNotEmpty() || screenImage != null) && msg.role == ChatRole.user -> add(
+                                multimodalUserMessage(
+                                    role = msg.role.name,
+                                    content = msg.content,
+                                    attachments = turnAttachments,
+                                    screenImageDataUrl = screenImage,
+                                ),
+                            )
+                            else -> add(ApiRequest.textMessage(msg.role.name, msg.content))
+                        }
                     }
                 }
 
@@ -749,14 +821,14 @@ class ChatService(
                                 logReplayedFailure(userMessage.id)
                                 conversationManager.markFailed(userMessage.id)
                                 val msg = (handled as? com.meapet.mobile.chat.pipeline.HandledResult.Error)?.message
-                                    ?: errorText(R.string.chat_send_failed_hint, null)
+                                    ?: errorText(R.string.chat_send_failed_hint, emptyArray())
                                 return@withContext Result.failure(IllegalStateException(msg))
                             }
                         }
                         if (assistantContent == null) {
                             conversationManager.markFailed(userMessage.id)
                             return@withContext Result.failure(
-                                IllegalStateException(errorText(R.string.chat_error_empty_response, null))
+                                IllegalStateException(errorText(R.string.chat_error_empty_response, emptyArray()))
                             )
                         }
                     }
@@ -814,20 +886,20 @@ class ChatService(
                             // 管道直接返回失败（不抛），需补上原外层 catch 的云端识图记账
                             if (imageDataUrl != null) settingsManager.incrementScreenVisionFailCount()
                             val msg = (handled as? com.meapet.mobile.chat.pipeline.HandledResult.Error)?.message
-                                ?: errorText(R.string.chat_send_failed_hint, null)
+                                ?: errorText(R.string.chat_send_failed_hint, emptyArray())
                             return@withContext Result.failure(IllegalStateException(msg))
                         }
                         is com.meapet.mobile.chat.pipeline.HandledResult.Cancelled -> {
                             conversationManager.markFailed(userMessage.id)
                             return@withContext Result.failure(
-                                IllegalStateException(errorText(R.string.chat_send_failed_hint, null))
+                                IllegalStateException(errorText(R.string.chat_send_failed_hint, emptyArray()))
                             )
                         }
                     }
                     if (assistantContent == null) {
                         conversationManager.markFailed(userMessage.id)
                         return@withContext Result.failure(
-                            IllegalStateException(errorText(R.string.chat_error_empty_response, null))
+                            IllegalStateException(errorText(R.string.chat_error_empty_response, emptyArray()))
                         )
                     }
                 }
@@ -897,7 +969,7 @@ class ChatService(
     suspend fun describeImage(imageDataUrl: String, ask: String?): Result<String> = withContext(Dispatchers.IO) {
         val visionModel = settingsManager.getScreenVisionModel()
         if (visionModel.isBlank()) {
-            return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_vision_model_unset, null)))
+            return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_vision_model_unset, emptyArray())))
         }
         // 识图提示词随 AI 语种走（i18n L4-D，#176）：描述语言对齐人设/回复语言
         val prompt = buildString {
@@ -924,7 +996,7 @@ class ChatService(
             if (desc.isNullOrBlank()) {
                 val n = settingsManager.incrementScreenVisionFailCount()
                 Log.w(TAG, "识图模型无内容返回（累计失败 $n 次）")
-                Result.failure(IllegalStateException(errorText(R.string.chat_error_vision_empty, null)))
+                Result.failure(IllegalStateException(errorText(R.string.chat_error_vision_empty, emptyArray())))
             } else {
                 settingsManager.resetScreenVisionFailCount()
                 Result.success(desc)
@@ -951,23 +1023,76 @@ class ChatService(
      *
      * @param userMessage 要重发的用户消息（沿用原 id 与 timestamp）
      */
+    /**
+     * 把 user 文本与该轮附件组装成一条多 part 请求消息（attachment-input 的投影合并落点）。
+     *
+     * - IMAGE：读回落盘 JPEG → `image_url` part（文件已不在 → 降级 `[附件缺失: 名]` 文本占位，不崩）；
+     * - TEXT_DOC：读落盘正文拼进 content（`【附件 名】\n正文`；截断的注明）；
+     * - [screenImageDataUrl] 是本轮识屏一次性整屏图（与主动附件形状相同、来源不同）。
+     */
+    private fun multimodalUserMessage(
+        role: String,
+        content: String,
+        attachments: List<AttachmentRef>,
+        screenImageDataUrl: String? = null,
+    ): JsonObject {
+        val parts = mutableListOf<JsonObject>()
+        var mergedContent = content
+        for (ref in attachments) {
+            if (ref.kind == AttachmentKind.IMAGE) {
+                val dataUrl = attachmentStore?.imageDataUrl(ref)
+                if (dataUrl != null) {
+                    parts.add(ApiRequest.imageUrlContent(dataUrl))
+                } else {
+                    mergedContent = mergedContent.appendAttachmentNote(
+                        "[附件缺失: ${ref.fileName}]",
+                    )
+                }
+            } else {
+                val text = attachmentStore?.textContent(ref)
+                val body = text ?: "[附件缺失: ${ref.fileName}]"
+                val note = buildString {
+                    append("【附件 ").append(ref.fileName).append("】\n").append(body)
+                    if (text != null && ref.truncated) append("\n（正文超长已截断）")
+                }
+                mergedContent = mergedContent.appendAttachmentNote(note)
+            }
+        }
+        if (mergedContent.isNotBlank()) parts.add(ApiRequest.textContent(mergedContent))
+        if (screenImageDataUrl != null) parts.add(ApiRequest.imageUrlContent(screenImageDataUrl))
+        return ApiRequest.visionMessage(role, parts)
+    }
+
+    private fun String.appendAttachmentNote(note: String): String =
+        if (isBlank()) note else this + "\n\n" + note
+
+    /**
+     * 重发一条用户消息。带附件的轮**重发整批**（人裁 2026-12-03）：整轮清理后，
+     * 把该轮的附件 refs 一起交给 sendMessage 重组——只重发文本会让附件无声丢失。
+     * 清理走 [ConversationManager.removeMessage]（不是 [recall]），所以**不做级联删文件**：
+     * 重试要把图再发一遍，文件必须活着。
+     */
     suspend fun retryMessage(userMessage: ChatMessage): Result<Pair<ChatMessage, ChatMessage>> {
         val history = conversationManager.getMessages()
         val userIdx = history.indexOfLast { it.id == userMessage.id }
+        val attachmentsToResend: List<AttachmentRef>
         if (userIdx >= 0) {
-            // 重试按整轮处理（ec61c8b）：清掉该 turn 的 user + assistant 片段 + tool 结果，
-            // 不留无法配对的半轮。turnId 相等即同一轮；老数据无 turnId 时退回按位置清理。
+            // 重试按整轮处理（ec61c8b）：清掉该 turn 的 user + assistant 片段 + tool 结果
+            // （含本轮附件消息），不留无法配对的半轮。turnId 相等即同一轮；
+            // 老数据无 turnId 时退回按位置清理。
             val targetTurnId = history[userIdx].turnId ?: userMessage.id
             val wholeTurn = history.filterIndexed { idx, msg ->
                 idx >= userIdx && (msg.turnId == targetTurnId || msg.id == userMessage.id)
             }
+            attachmentsToResend = wholeTurn.mapNotNull { it.attachment }
             wholeTurn.forEach { conversationManager.removeMessage(it.id) }
         } else {
             // 历史里没有这条（被裁剪/清空过，或调用方给的是乐观副本的 id）。按新消息重发。
             Log.d(TAG, "Retry target not in history, sending as a new message")
+            attachmentsToResend = emptyList()
         }
 
-        return sendMessage(userMessage)
+        return sendMessage(userMessage, attachments = attachmentsToResend)
     }
 
     /**
@@ -980,7 +1105,18 @@ class ChatService(
      * 归属判定与跨片落盘都在 [ConversationManager.removeEverywhere]，这里只是转发——
      * 让调用方猜某条 id 住在活动段还是归档片，迟早会猜出"按钮点了没反应"。
      */
-    suspend fun recall(ids: Set<String>): Int = conversationManager.removeEverywhere(ids)
+    suspend fun recall(ids: Set<String>): Int {
+        // 级联删除（attachment-input）：删附件消息连带删它的落盘文件，不留孤儿。
+        // 归档片里的也算——removeEverywhere 删两边，文件也要两边找（只在确有归档 id 时才读片，
+        // 免得每次撤回都全量扫归档）。
+        val active = conversationManager.getMessages()
+        val archivedIds = ids.filterNot { id -> active.any { it.id == id } }
+        val archived = if (archivedIds.isNotEmpty()) conversationManager.loadArchivedPool() else emptyList()
+        val refs = (active + archived).filter { it.id in ids }.mapNotNull { it.attachment }
+        val removed = conversationManager.removeEverywhere(ids)
+        if (refs.isNotEmpty()) attachmentStore?.deleteAttachments(refs)
+        return removed
+    }
 
     /** 就地改写一条消息的正文（修改重发用）。 */
     /** 改正文：活动段走内存列表，归档段落到片里改写（人已裁归档行支持修改）。 */
@@ -1021,7 +1157,7 @@ class ChatService(
         val window = conversationManager.contextWindow().filterNot { it.role == ChatRole.system }
         if (window.size < COMPACT_MIN_MESSAGES) {
             return@withContext Result.failure(
-                IllegalStateException(errorText(R.string.chat_error_compact_too_short, window.size))
+                IllegalStateException(errorText(R.string.chat_error_compact_too_short, arrayOf(window.size)))
             )
         }
         val cut = (window.size - COMPACT_KEEP_RECENT).coerceAtLeast(1)
@@ -1029,7 +1165,7 @@ class ChatService(
         val kept = window.drop(cut)
         val model = settingsManager.getModel()
         if (model.isBlank()) {
-            return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_compact_no_model, null)))
+            return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_compact_no_model, emptyArray())))
         }
 
         // 压缩事务括号（DSH compaction/start → summary → user/message → end）：
@@ -1052,7 +1188,7 @@ class ChatService(
         try {
             val text = ApiResponse.chatCompletionContent(clientProvider().chatCompletion(body))
             if (text.isNullOrBlank()) {
-                return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_compact_no_summary, null)))
+                return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_compact_no_summary, emptyArray())))
             }
             // 角色必须是 assistant（否则不会被发回模型），但 summary=true 让它走自己的
             // 居中圆角气泡，不冒充模型在说话、也不挂那个"M"头像

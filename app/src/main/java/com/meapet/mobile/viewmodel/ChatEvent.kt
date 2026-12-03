@@ -8,6 +8,14 @@ sealed interface ChatEvent {
     /** 发送消息。 */
     data class SendMessage(val content: String) : ChatEvent
 
+    /**
+     * 附件输入（attachment-input）：选文件器回来的 URI，VM 落盘后进待发 chip 行。
+     */
+    data class AddAttachment(val uri: android.net.Uri) : ChatEvent
+
+    /** 从待发 chip 行移除一个附件（删除待发的那颗 chip，不是删历史）。 */
+    data class RemoveAttachment(val refId: String) : ChatEvent
+
     /** 更新输入框文本。 */
     data class UpdateInput(val text: String) : ChatEvent
 

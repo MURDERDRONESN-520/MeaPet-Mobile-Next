@@ -22,7 +22,16 @@ object TokenEstimate {
         return (cjk / 1.6).toInt() + (other + 3) / 4
     }
 
-    fun tokens(message: ChatMessage): Int = tokens(message.content) + PER_MESSAGE_OVERHEAD
+    /**
+     * 一条带图片附件的消息额外计 [IMAGE_TOKEN_ESTIMATE]（attachment-input：预算必须看见图）。
+     * 供应商真实计费拿不到（类注释本意），所以用保守常量起步；文本类文档的内容本就是 content，
+     * 不另计。
+     */
+    const val IMAGE_TOKEN_ESTIMATE = 1000
+
+    fun tokens(message: ChatMessage): Int =
+        tokens(message.content) + PER_MESSAGE_OVERHEAD +
+            (if (message.attachment?.kind == AttachmentKind.IMAGE) IMAGE_TOKEN_ESTIMATE else 0)
 
     fun tokens(messages: List<ChatMessage>): Int = messages.sumOf { tokens(it) }
 }

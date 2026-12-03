@@ -36,6 +36,8 @@ class AppBackupApplier(
     private val stashDir: File,
     /** 形象根目录（`filesDir/pet`）：整目录替换，旧的先挪进 [stashDir]。 */
     private val petRoot: File,
+    /** 聊天附件目录（`filesDir/chat_attachments`）：整目录替换（attachment-input），旧的先挪进 [stashDir]。 */
+    private val chatAttachmentsDir: File,
     /** 形象换过之后的热刷钩子（装配层接 PetFormApplier.apply）。 */
     private val onPetFormChanged: () -> Unit = {},
     /** 设置类热刷钩子（装配层传 AppContainer::reloadClient；导入不需要它时会误留旧 Base URL）。 */
@@ -145,6 +147,29 @@ class AppBackupApplier(
             if (stash.exists()) stash.renameTo(petRoot)
             settings.setPetForm(before)
             onPetFormChanged()
+        }
+    }
+
+    /**
+     * 聊天附件目录落地：形状照形象那支（现状整份挪进 [stashDir]，解新的，失败/撤销原样挪回）。
+     * 文件按 `<id>.<ext>` 落地，历史消息里的 `AttachmentRef.id` 靠文件名认回，无需回写任何设置格。
+     */
+    override suspend fun applyAttachments(bundle: File): BackupUndo? {
+        val stash = File(stashDir, "chat_attachments_prev_${System.currentTimeMillis()}")
+        if (chatAttachmentsDir.exists() && !chatAttachmentsDir.renameTo(stash)) {
+            throw BackupImportException("暂存旧聊天附件失败")
+        }
+        try {
+            chatAttachmentsDir.mkdirs()
+            AttachmentBundle.restore(bundle, chatAttachmentsDir)
+        } catch (t: Throwable) {
+            chatAttachmentsDir.deleteRecursively()
+            if (stash.exists()) stash.renameTo(chatAttachmentsDir)
+            throw t
+        }
+        return suspend {
+            chatAttachmentsDir.deleteRecursively()
+            if (stash.exists()) stash.renameTo(chatAttachmentsDir)
         }
     }
 

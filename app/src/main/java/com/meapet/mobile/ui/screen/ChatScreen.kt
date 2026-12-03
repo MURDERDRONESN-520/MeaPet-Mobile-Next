@@ -540,6 +540,14 @@ private fun ChatPage(
     ) { uri: android.net.Uri? ->
         if (uri != null) chatViewModel.onEvent(ChatEvent.Export(uri))
     }
+
+    // 附件选择器（attachment-input）：单一入口 OpenDocument，launch("*/*") 不限 MIME——
+    // SAF 通吃（缩略图/顺路径/私有目录都能进），回来后由 AttachmentStore 按白名单过滤（人裁）。
+    val attachLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: android.net.Uri? ->
+        if (uri != null) chatViewModel.onEvent(ChatEvent.AddAttachment(uri))
+    }
     LaunchedEffect(state.exportRequest) {
         if (state.exportRequest > 0) {
             exportLauncher.launch("meapet_conversation_${System.currentTimeMillis()}.json")
@@ -866,6 +874,15 @@ private fun ChatPage(
                         alpha = chatAlpha
                     )
                 }
+                // 附件 chip 行（attachment-input）：贴着输入药丸上侧、随它一起随键盘/档位动。
+                // 单入口 OpenDocument 通吃（launch */*，SAF 有缩略图、可顺路径、可进私有目录）；
+                // 入口恒开——text-only 模型也收文本附件；图片闸按「这一颗」在落盘前判（人裁 2026-12-03）。
+                com.meapet.mobile.ui.component.AttachmentChipRow(
+                    attachments = state.pendingAttachments,
+                    visible = chatVisible,
+                    onAdd = { attachLauncher.launch(arrayOf("*/*")) },
+                    onRemove = { chatViewModel.onEvent(ChatEvent.RemoveAttachment(it)) },
+                )
                 ChatInputBar(
                     inputText = state.inputText,
                     onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
@@ -920,7 +937,8 @@ private fun ChatPage(
                                     } else {
                                         { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) }
                                     },
-                                    enabled = effectiveTier == DisplayTier.TIER1 || state.inputText.isNotBlank(),
+                                    enabled = effectiveTier == DisplayTier.TIER1 ||
+                                        state.inputText.isNotBlank() || state.pendingAttachments.isNotEmpty(),
                                     modifier = Modifier.fillMaxSize(),
                                     colors = IconButtonDefaults.iconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.primary,

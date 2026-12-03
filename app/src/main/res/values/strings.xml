@@ -309,6 +309,7 @@
     <string name="backup_cat_wallpaper">壁纸</string>
     <string name="backup_cat_pet_form">形象</string>
     <string name="backup_cat_avatar">头像</string>
+    <string name="backup_cat_attachments">聊天附件</string>
     <string name="settings_data_has_content">有内容</string>
     <string name="settings_data_no_content">本机这一类还没有东西</string>
     <string name="settings_data_pwd_label">导出口令</string>
@@ -468,6 +469,12 @@
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：聊天区 -->
     <string name="chat_input_placeholder">给 %1$s 发个消息...</string>
+    <!-- attachment-input：输入区附件 chip 行 -->
+    <string name="chat_attach_add">添加附件</string>
+    <string name="chat_attach_remove">移除附件 %1$s</string>
+    <string name="chat_attach_model_unsupported">当前模型不支持图片，图片附件未添加</string>
+    <string name="chat_attach_unsupported_file">这种文件不支持（仅图片和文本类）</string>
+    <string name="chat_attach_failed">附件读取失败</string>
     <string name="chat_injected_collapse">识屏注入 · 屏幕内容（收起）</string>
     <string name="chat_injected_expand">识屏注入 · 屏幕内容（点开查看）</string>
     <string name="chat_summary_title">前情摘要</string>

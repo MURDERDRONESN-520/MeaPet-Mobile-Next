@@ -30,6 +30,11 @@ data class ChatUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val inputText: String = "",
+    /**
+     * 待发送的附件 chip（attachment-input）：选择器回来、已落盘的引用，发送时随消息清空。
+     * 只活在这一行的待发状态里——发送前它们不是历史。
+     */
+    val pendingAttachments: List<com.meapet.mobile.chat.AttachmentRef> = emptyList(),
     val updateNotice: UpdateNoticeUi? = null,
     val notice: String? = null,
     val memoryContextInfo: String? = null,

@@ -133,6 +133,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 .takeIf { it.isDirectory },
             selectedPetForm = settings.getPetForm().ifBlank { null },
             cacheDir = container.cacheDir,
+            // 聊天附件：目录存在且有落盘文件才算这一类有东西（判据与采集层一致）
+            attachmentFilesDir = java.io.File(
+                container.filesDir, com.meapet.mobile.chat.AttachmentStore.CHAT_ATTACHMENTS_DIR
+            ),
         )
     }
 
