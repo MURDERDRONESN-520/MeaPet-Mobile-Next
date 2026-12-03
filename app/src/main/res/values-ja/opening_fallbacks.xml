@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Opening fallback responses -->
+<resources>
+    <string-array name="opening_fallback_daily">
+        <item>新しい一日だにゃ。一緒にゆっくりいこう。</item>
+        <item>おはよう、カーテンが開いた時からここにいたよ。</item>
+        <item>まず何をする？一緒にいるよ。</item>
+        <item>また会えたね、昨日のことも覚えてるよ。</item>
+        <item>天気より、あなたがここにいてくれればいい。</item>
+        <item>起きた？ずっと待ってたよ。</item>
+        <item>今日もごはんを忘れずにね。</item>
+        <item>新しい一日、うまくいきますように。</item>
+        <item>いるよ。今日の予定を教えて。</item>
+        <item>陽差しが入ってきた、元気を出してにゃ！</item>
+        <item>今日もよろしくね。</item>
+        <item>起きたね、今日の風はやさしいよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_weekend">
+        <item>週末だにゃ。眠ければ寝坊してもいいよ。</item>
+        <item>今日は急がなくていい。どこか行かない？</item>
+        <item>週末が来た。悩みはちょっと置いておこう。</item>
+        <item>週末の朝は気持ちいいね。私ものんびりしてる。</item>
+        <item>今日は早起き不要。ゆっくりいこう。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_morning">
+        <item>おはようにゃ。今日の最初の光を取っておいたよ。</item>
+        <item>朝は静かだね。今日の予定を考えるのにいいよ。</item>
+        <item>早起きだね。今日は充実しそう。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_evening">
+        <item>こんばんはにゃ。今日もお疲れさま。</item>
+        <item>暗くなったね。電気を少し落とそうか？</item>
+        <item>忙しかったね。早めに休んだら？</item>
+    </string-array>
+
+    <string-array name="opening_fallback_spring_festival_pre">
+        <item>もうすぐお正月だにゃ。準備は進んでる？</item>
+        <item>お正月の気配が濃くなって、私も嬉しいよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_spring_festival_day">
+        <item>明けましておめでとうにゃ！よい一年を！</item>
+        <item>春節おめでとう！すべてがうまくいきますように。</item>
+        <item>お正月だよ。今日は楽しいことだけしよう。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_spring_festival_post">
+        <item>お正月が終わっても、嬉しさは残ってるよ。</item>
+        <item>お正月のぬくもりがまだある。今日はゆっくりね。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_lantern_day">
+        <item>元宵節おめでとうにゃ！今夜の月は丸いね。</item>
+        <item>汤圆は食べた？一年中あまあまであるように。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_dragon_boat_day">
+        <item>端午おめでとうにゃ！粽は甘い？しょっぱい？</item>
+        <item>龙舟を見にいく？一緒に声を出して応援するよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_qixi_day">
+        <item>七夕だにゃ。今夜は星が想いを伝えてくれるよ。</item>
+        <item>やさしい言葉を言うのにいい日だね。言ってみない？</item>
+    </string-array>
+
+    <string-array name="opening_fallback_mid_autumn_pre">
+        <item>中秋が近づいてる。月が毎日丸くなってるよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_mid_autumn_day">
+        <item>中秋おめでとうにゃ！一緒にお月見しない？</item>
+        <item>月も丸く、家族も揃う。一番幸せな日だね。</item>
+        <item>月餅は準備できた？私が数えておくよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_mid_autumn_post">
+        <item>中秋が過ぎても、月は心に残ってるよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_new_year_day">
+        <item>元日おめでとうにゃ！新しい一年の始まり。</item>
+        <item>一年の最初の日。願いが全部かないますように。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_valentine_day">
+        <item>バレンタインだにゃ。今日は好きって言うのにいい日。</item>
+        <item>愛でいっぱいの一日。私もちょっと照れたよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_christmas_pre">
+        <item>クリスマスイブが近づいてる。煙突は準備できた？</item>
+    </string-array>
+
+    <string-array name="opening_fallback_christmas_day">
+        <item>メリークリスマスにゃ！今夜はいい夢を見てね。</item>
+        <item>ジングルベル。今日は全部プレゼントみたいだよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_labour_day_day">
+        <item>労働の日おめでとうにゃ。今日はゆっくり休んでね。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_children_day_day">
+        <item>こどもの日おめでとうにゃ。今日は子どもみたいに甘えていいよ。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_national_day_day">
+        <item>国慶節おめでとうにゃ！連休初日、どこ行く？</item>
+    </string-array>
+
+    <string-array name="opening_fallback_mother_day_day">
+        <item>母の日だにゃ。お母さんに挨拶を忘れずに。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_father_day_day">
+        <item>父の日だにゃ。お父さんに電話しよう。</item>
+    </string-array>
+
+    <string-array name="opening_fallback_thanksgiving_day">
+        <item>感謝祭だにゃ。誰にありがとうと言いたい？</item>
+    </string-array>
+
+</resources>

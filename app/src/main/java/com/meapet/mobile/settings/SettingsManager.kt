@@ -106,6 +106,7 @@ class SettingsManager(
     private val KEY_DAILY_OPENING_ACKED = booleanPreferencesKey(SettingsKeys.DAILY_OPENING_ACKED)
     private val KEY_DAILY_OPENING_RSS_URLS = stringPreferencesKey(SettingsKeys.DAILY_OPENING_RSS_URLS)
     private val KEY_OPENING_LAST_DATE = stringPreferencesKey(SettingsKeys.OPENING_LAST_DATE)
+    private val KEY_OPENING_FALLBACK_PICK = stringPreferencesKey(SettingsKeys.OPENING_FALLBACK_PICK)
     private val KEY_ENABLE_AUTO_SUMMARY = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_SUMMARY)
     private val KEY_SUMMARY_INTERVAL = intPreferencesKey(SettingsKeys.SUMMARY_INTERVAL)
     private val KEY_EXCHANGE_COUNT = intPreferencesKey(SettingsKeys.EXCHANGE_COUNT)
@@ -758,7 +759,11 @@ class SettingsManager(
     fun getOpeningLastDate(): String =
         currentPrefs()[KEY_OPENING_LAST_DATE] ?: SettingsKeys.Defaults.OPENING_LAST_DATE
 
-    /** 开场白订阅源原文（逗号分隔）。 */
+    /** 开场白兜底选句持久化原文（空串 = 从没选过）。 */
+    fun getOpeningFallbackPick(): String =
+        currentPrefs()[KEY_OPENING_FALLBACK_PICK] ?: SettingsKeys.Defaults.OPENING_FALLBACK_PICK
+
+    /** 开场白订阅源原文（换行分隔）。 */
     fun getDailyOpeningRssUrlsRaw(): String =
         currentPrefs()[KEY_DAILY_OPENING_RSS_URLS] ?: SettingsKeys.Defaults.DAILY_OPENING_RSS_URLS
 
@@ -1245,6 +1250,11 @@ class SettingsManager(
     /** 记开场白最近一次发起生成的日期（ISO 日期串）。**发起生成前**调用：失败/崩溃都不当天重跑。 */
     suspend fun setOpeningLastDate(date: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OPENING_LAST_DATE] = date }
+    }
+
+    /** 写开场白兜底选句持久化原文（见 FallbackPickStore.PickStateCodec）。 */
+    suspend fun setOpeningFallbackPick(raw: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OPENING_FALLBACK_PICK] = raw }
     }
 
     suspend fun setEnableAutoSummary(enabled: Boolean) {

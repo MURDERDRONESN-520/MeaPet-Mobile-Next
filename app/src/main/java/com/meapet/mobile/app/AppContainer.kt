@@ -554,7 +554,37 @@ class AppContainer(
     }
 
     /**
-     * 开场白编排：守卫 → 聚合注册源 → 生成 → 以 assistant 角色消息进对话历史。
+     * 兜底选句持久化（dynamic-opening-fallback）：接 SettingsManager 的 `opening_fallback_pick` 键，
+     * 与 opening_last_date 同口径——应用态运行进度，不进备份白名单。
+     */
+    private val fallbackPickStore: com.meapet.mobile.opening.fallback.FallbackPickStore by lazy {
+        object : com.meapet.mobile.opening.fallback.FallbackPickStore {
+            override fun load(): com.meapet.mobile.opening.fallback.PickState =
+                com.meapet.mobile.opening.fallback.PickStateCodec.decode(
+                    settingsManager.getOpeningFallbackPick()
+                )
+
+            override fun save(state: com.meapet.mobile.opening.fallback.PickState) {
+                applicationScope.launch {
+                    settingsManager.setOpeningFallbackPick(
+                        com.meapet.mobile.opening.fallback.PickStateCodec.encode(state)
+                    )
+                }
+            }
+        }
+    }
+
+    /** 兜底响应选择器：规则表 + 独立 opening_fallbacks.xml 文案 + DataStore 选句状态。 */
+    val openingFallbackSelector: com.meapet.mobile.opening.fallback.ResponseSelector by lazy {
+        com.meapet.mobile.opening.fallback.ResponseSelector(
+            rules = com.meapet.mobile.opening.fallback.DefaultRules.DEFAULT_RULES,
+            store = fallbackPickStore,
+            linesOf = { resId -> context.resources.getStringArray(resId).toList() },
+        )
+    }
+
+    /**
+     * 开场白编排：守卫 → 聚合注册源 → 判定实质输入 → 生成/本地兜底 → 以 assistant 角色消息进对话历史。
      * 调用侧（MainActivity）保证它在日记补记 **之后**跑，这样昨天那条读得到刚落库的日记。
      */
     val openingController: com.meapet.mobile.opening.OpeningController by lazy {
@@ -564,6 +594,7 @@ class AppContainer(
             generator = openingGenerator,
             conversationManager = conversationManager,
             enabled = { settingsManager.isDailyOpeningEnabled() },
+            fallbackSelector = openingFallbackSelector,
         )
     }
 

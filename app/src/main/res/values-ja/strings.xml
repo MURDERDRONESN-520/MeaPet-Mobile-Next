@@ -1119,7 +1119,6 @@
     <string name="settings_daily_opening_rss_duplicate">このフィードは登録済みです</string>
     <string name="daily_opening_ack_title">毎日のオープニング</string>
     <string name="daily_opening_ack_body">その日に最初の起動で、今日の ToDo・昨日の日記の概要・購読中のフィードの見出しと概要が素材として設定済み API に送られ、生成されたオープニングが対話履歴に書き込まれます。</string>
-    <string name="daily_opening_fallback">新しい一日だね。今日は何があるか、ここにいるよ。</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>

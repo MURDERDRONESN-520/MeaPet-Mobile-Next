@@ -72,6 +72,18 @@ class OpeningControllerTest {
             ),
             conversationManager = conversationManager,
             enabled = { enabled },
+            fallbackSelector = com.meapet.mobile.opening.fallback.ResponseSelector(
+                rules = listOf(
+                    com.meapet.mobile.opening.fallback.ResponseRule(
+                        priority = Int.MAX_VALUE,
+                        conditions = emptySet(),
+                        group = com.meapet.mobile.opening.fallback.ResponseGroup(1),
+                    )
+                ),
+                store = com.meapet.mobile.opening.fallback.FallbackPickStore.InMemory(),
+                linesOf = { listOf("本地兜底喵") },
+            ),
+            hourProvider = { 9 },
         )
         return Triple(c, engine, conversationManager)
     }
@@ -92,6 +104,47 @@ class OpeningControllerTest {
         assertEquals("角色消息用 assistant，不用 system（人裁 2026-12-02 第二轮）", ChatRole.assistant, injected.role)
         assertEquals(text, injected.content)
         assertTrue("assistant 天然在聊天列表可见", injected.isVisibleInUi)
+    }
+
+    @Test
+    fun noSubstantiveInputSkipsApiEntirely() = kotlinx.coroutines.test.runTest {
+        // 反证（核心）：除日期时间外三路全空 → generator 零调用、本地兜底文本
+        val engine = FakeHttpClientEngine(ok("不该被调用"))
+        val client = OpenAiCompatibleClient(
+            apiKey = "k", baseUrl = "https://example.com/v1",
+            text = { res, _ -> "«R$res»" }, engine = engine,
+        )
+        val history = ConversationManager()
+        val dateOnlySource = object : OpeningContextSource {
+            override val id: String = "date-time"
+            override suspend fun contribute(date: LocalDate, zone: ZoneId) =
+                listOf(OpeningSnippet("日期时间", "2026-12-03 星期四"))
+        }
+        val c = OpeningController(
+            guard = DailyOpeningRunGuard(lastDate = { "" }, markRun = { }, today = { date }),
+            registry = OpeningSourceRegistry(listOf(dateOnlySource), zone = zone),
+            generator = OpeningGenerator(
+                clientProvider = { client }, modelProvider = { "story-model" },
+                acked = { true }, zone = zone,
+            ),
+            conversationManager = history,
+            enabled = { true },
+            fallbackSelector = com.meapet.mobile.opening.fallback.ResponseSelector(
+                rules = listOf(
+                    com.meapet.mobile.opening.fallback.ResponseRule(
+                        priority = Int.MAX_VALUE, conditions = emptySet(),
+                        group = com.meapet.mobile.opening.fallback.ResponseGroup(1),
+                    )
+                ),
+                store = com.meapet.mobile.opening.fallback.FallbackPickStore.InMemory(),
+                linesOf = { listOf("本地兜底喵") },
+            ),
+            hourProvider = { 9 },
+        )
+        val outcome = assertIs<OpeningOutcome.Fallback>(c.runIfNeeded())
+        assertEquals("本地兜底喵", outcome.text)
+        assertEquals("无实质输入不发请求", 0, engine.requests.size)
+        assertEquals("兜底不进历史", 0, history.size)
     }
 
     @Test
@@ -132,6 +185,17 @@ class OpeningControllerTest {
             ),
             conversationManager = history,
             enabled = { true },
+            fallbackSelector = com.meapet.mobile.opening.fallback.ResponseSelector(
+                rules = listOf(
+                    com.meapet.mobile.opening.fallback.ResponseRule(
+                        priority = Int.MAX_VALUE, conditions = emptySet(),
+                        group = com.meapet.mobile.opening.fallback.ResponseGroup(1),
+                    )
+                ),
+                store = com.meapet.mobile.opening.fallback.FallbackPickStore.InMemory(),
+                linesOf = { listOf("本地兜底喵") },
+            ),
+            hourProvider = { 9 },
         )
 
         assertIs<OpeningOutcome.Fallback>(c.runIfNeeded())

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Opening fallback responses -->
+<resources>
+    <string-array name="opening_fallback_daily">
+        <item>A new day, meow. Let us take it slowly together.</item>
+        <item>Good morning! I was right here when the curtains opened.</item>
+        <item>What would you like to do first? I am with you.</item>
+        <item>We meet again, meow. I still remember yesterday.</item>
+        <item>The weather does not matter, as long as you are here.</item>
+        <item>You are up? I have been waiting for you.</item>
+        <item>Eat well today, do not forget.</item>
+        <item>A new day - may everything go smoothly for you.</item>
+        <item>I am here. Tell me your plans for today.</item>
+        <item>The sunshine is in, so cheer up, meow!</item>
+        <item>Please take care of me today, too.</item>
+        <item>You are awake. The breeze is gentle today.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_weekend">
+        <item>Weekend, meow. Sleep in if you like.</item>
+        <item>No rush today. Shall we go somewhere?</item>
+        <item>The weekend is here. Put your worries aside.</item>
+        <item>Such a comfortable weekend morning. I feel lazy, too.</item>
+        <item>No early rising today. Take it slow.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_morning">
+        <item>Good morning, meow. I kept the first light of today for you.</item>
+        <item>The morning is quiet - a good time to plan your day.</item>
+        <item>You are up early. Today will be a full one.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_evening">
+        <item>Good evening, meow. You worked hard today.</item>
+        <item>It is dark. Shall I dim the lights a bit?</item>
+        <item>You have been busy. Rest early, okay?</item>
+    </string-array>
+
+    <string-array name="opening_fallback_spring_festival_pre">
+        <item>The New Year is coming, meow. Have you started preparations?</item>
+        <item>The festive mood is growing, and I am happy, too.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_spring_festival_day">
+        <item>Happy New Year, meow! Wishing you prosperity!</item>
+        <item>Happy Spring Festival! May all go well with you.</item>
+        <item>The New Year is here - just be happy today.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_spring_festival_post">
+        <item>The holiday is over, but the joy is still here.</item>
+        <item>The warmth of the New Year lingers. Take it slow today.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_lantern_day">
+        <item>Happy Lantern Festival, meow! The moon must be round tonight.</item>
+        <item>Had your tangyuan? Sweetness all year round.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_dragon_boat_day">
+        <item>Happy Dragon Boat Festival, meow! Sweet or salty zongzi?</item>
+        <item>Watching the dragon boats today? I will cheer with you.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_qixi_day">
+        <item>Qixi, meow. The stars will speak for lovers tonight.</item>
+        <item>A good day for gentle words. Want to try?</item>
+    </string-array>
+
+    <string-array name="opening_fallback_mid_autumn_pre">
+        <item>Mid-Autumn is coming. The moon grows rounder each day.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_mid_autumn_day">
+        <item>Happy Mid-Autumn, meow! Shall we admire the moon together?</item>
+        <item>Moon full, family together - your happiest day.</item>
+        <item>Got your mooncakes ready? I am counting for you.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_mid_autumn_post">
+        <item>Mid-Autumn has passed, but the moon still lives in my heart.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_new_year_day">
+        <item>Happy New Year, meow! A fresh start.</item>
+        <item>First day of the year - may all your wishes come true.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_valentine_day">
+        <item>Valentine\'s Day, meow. A good day to say what you love.</item>
+        <item>A day full of love - it warmed me, too.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_christmas_pre">
+        <item>Christmas Eve is coming. Is the chimney ready?</item>
+    </string-array>
+
+    <string-array name="opening_fallback_christmas_day">
+        <item>Merry Christmas, meow! Sweet dreams tonight.</item>
+        <item>Jingle bells - today everything came wrapped as a gift.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_labour_day_day">
+        <item>Happy Labour Day, meow! Rest well today.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_children_day_day">
+        <item>Happy Children\'s Day, meow! Act like a kid today if you like.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_national_day_day">
+        <item>Happy National Day, meow! Where are you going on day one?</item>
+    </string-array>
+
+    <string-array name="opening_fallback_mother_day_day">
+        <item>Mother\'s Day, meow. Say hello to your mom.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_father_day_day">
+        <item>Father\'s Day, meow. Give your dad a call.</item>
+    </string-array>
+
+    <string-array name="opening_fallback_thanksgiving_day">
+        <item>Thanksgiving, meow. Who would you like to thank?</item>
+    </string-array>
+
+</resources>

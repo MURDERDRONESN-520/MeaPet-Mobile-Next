@@ -53,11 +53,24 @@ import com.meapet.mobile.live2d.Live2dDelegate
 internal fun OpeningStoryOverlay(
     text: String,
     onClose: () -> Unit,
+    /** 主界面语音开关（tts_main_enabled）：开场白在主界面、算聊天，按此决定朗读（人裁 2026-12-03）。 */
+    readAloud: Boolean = false,
+    ttsManager: com.meapet.mobile.tts.TtsManager? = null,
 ) {
     DisposableEffect(Unit) {
         val delegate = Live2dDelegate.getInstance()
         delegate.storyOverlayOwnsTouch = true
-        onDispose { delegate.storyOverlayOwnsTouch = false }
+        onDispose {
+            delegate.storyOverlayOwnsTouch = false
+            // 面板离组合（含点叉/返回键关闭）时打断朗读，避免面板关了还在念
+            ttsManager?.stop()
+        }
+    }
+
+    // 朗读开场白（成功文本与兜底文本都走）：复用主界面语音开关；TtsManager 内部还有
+    // sessionMuted / 模型就绪闸，en/ja 因 VITS 仅中文会静默跳过（硬边界不破）。
+    androidx.compose.runtime.LaunchedEffect(text, readAloud) {
+        if (readAloud) ttsManager?.speakLongText(text)
     }
 
     // 返回键=关闭（与点叉同义）。它是启动期独占页之后注册的，独占页在屏时本页根本不出现，

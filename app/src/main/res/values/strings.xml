@@ -1122,7 +1122,6 @@
     <string name="settings_daily_opening_rss_duplicate">这个源已经订过了</string>
     <string name="daily_opening_ack_title">每天的开场白</string>
     <string name="daily_opening_ack_body">每天第一次打开时，会把今天的待办、昨天的日记摘要、以及你订阅的资讯标题与摘要作为素材，发给你配置的 API 生成一段开场白，并写进对话历史。</string>
-    <string name="daily_opening_fallback">新的一天喵。今天有什么安排，我在这儿。</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>

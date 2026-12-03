@@ -469,7 +469,8 @@ class MainActivity : ComponentActivity() {
                 var diaryWriteRunning by remember { mutableStateOf(false) }
                 // 开场白面板（daily-opening-story）：null = 不弹。生成完成后才写（人裁 2026-12-03）。
                 var openingStory by remember { mutableStateOf<String?>(null) }
-                val openingFallbackText = stringResource(R.string.daily_opening_fallback)
+                // 主界面语音（tts_main_enabled）：开场白在主界面、算聊天，朗读按此开关（人裁 2026-12-03 纠正口径）
+                val ttsMainEnabled by container.settingsManager.ttsMainEnabledFlow.collectAsState(initial = false)
                 suspend fun runDiaryBackfillOnce(forceWait: Boolean = false): DiaryBackfillOutcome {
                     val outcome = container.diaryBackfill.run(
                         onProgress = { done, total, writingDay ->
@@ -507,8 +508,10 @@ class MainActivity : ComponentActivity() {
                                 // 面板关掉后这条就在对话里（人裁 2026-12-02：后续对话可见可引用）。
                                 chatViewModel.reloadHistory()
                             }
-                            com.meapet.mobile.opening.OpeningOutcome.Fallback ->
-                                openingStory = openingFallbackText
+                            is com.meapet.mobile.opening.OpeningOutcome.Fallback ->
+                                // 兜底文案由 ResponseSelector 按日期/节日选出（dynamic-opening-fallback）；
+                                // 不进对话历史（人裁「仅成功场景算通过」）
+                                openingStory = outcome.text
                             // NeedsAck（防御路径）：闸（enabled && notified）未开 → 交回统一知情页。
                             // 新口径下正常走不到：统一页本就阻塞启动（ackChecked 挡住）。
                             com.meapet.mobile.opening.OpeningOutcome.NeedsAck -> showAckPage = true
@@ -690,6 +693,8 @@ class MainActivity : ComponentActivity() {
                         OpeningStoryOverlay(
                             text = story,
                             onClose = { openingStory = null },
+                            readAloud = ttsMainEnabled,
+                            ttsManager = container.ttsManager,
                         )
                     }
                 }

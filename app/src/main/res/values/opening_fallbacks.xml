@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  开场白兜底响应文案（dynamic-opening-fallback，人裁 2026-12-03）。
+  独立文件、string-array 按规则组：加一句 = 在对应数组末尾加一行，Kotlin 侧零改动。
+  key 统一 opening_fallback_ 前缀避免命名冲突；en/ja 缺的 key 自动回退本文件（中文）。
+  中文为主（全集），en/ja 单纯翻译过去。
+-->
+<resources>
+    <!-- 通用日常池（10+ 句；末行兜底组永远非空） -->
+    <string-array name="opening_fallback_daily">
+        <item>新的一天喵。今天也一起慢慢来吧。</item>
+        <item>早安呀，窗帘拉开的时候我就在这儿了。</item>
+        <item>今天想先做点什么？我陪你。</item>
+        <item>又见面了喵，昨天的事我还记得呢。</item>
+        <item>天气怎么样不重要，你在就好。</item>
+        <item>起来啦？我等你等了好久喵。</item>
+        <item>今天也要好好吃饭，不许忘记。</item>
+        <item>新的一天，愿你顺顺利利的。</item>
+        <item>我在呢，今天有什么安排就告诉我。</item>
+        <item>阳光照进来了，精神一点喵！</item>
+        <item>今天也请多关照啦。</item>
+        <item>醒了就好，今天的风很温柔。</item>
+    </string-array>
+
+    <!-- 周末 -->
+    <string-array name="opening_fallback_weekend">
+        <item>周末喵，难得清闲，想睡个懒觉就睡吧。</item>
+        <item>今天不赶时间，我们去逛逛好不好？</item>
+        <item>休息日到了，先把烦恼放一放。</item>
+        <item>周末的早晨真舒服，我也懒懒的。</item>
+        <item>难得不用早起，慢慢来就好。</item>
+    </string-array>
+
+    <!-- 清晨 / 上午 -->
+    <string-array name="opening_fallback_morning">
+        <item>早上好喵，今天的第一缕光我替你收着了。</item>
+        <item>清晨好安静，适合把今天想清楚。</item>
+        <item>起得真早，今天一定很充实。</item>
+    </string-array>
+
+    <!-- 晚上 -->
+    <string-array name="opening_fallback_evening">
+        <item>晚上好喵，今天辛苦啦。</item>
+        <item>天黑了，要不要我把灯调暗一点？</item>
+        <item>忙了一天，早点休息好不好。</item>
+    </string-array>
+
+    <!-- 春节 (spring_festival) -->
+    <string-array name="opening_fallback_spring_festival_pre">
+        <item>快过年了喵，你家开始备年货了吗？</item>
+        <item>年味越来越浓了，我也跟着开心。</item>
+    </string-array>
+    <string-array name="opening_fallback_spring_festival_day">
+        <item>新年好喵！恭喜发财，红包拿来～</item>
+        <item>春节快乐！愿你今年顺顺利利、万事如意。</item>
+        <item>过年啦，今天只管开心就好。</item>
+    </string-array>
+    <string-array name="opening_fallback_spring_festival_post">
+        <item>年过完啦，年味还在，我也还沉在欢喜里。</item>
+        <item>春节的余温还在，今天慢慢来。</item>
+    </string-array>
+
+    <!-- 元宵 (lantern) -->
+    <string-array name="opening_fallback_lantern_day">
+        <item>元宵节快乐喵！今晚的月亮一定很圆。</item>
+        <item>吃汤圆了吗？甜甜蜜蜜一整年。</item>
+    </string-array>
+
+    <!-- 端午 (dragon_boat) -->
+    <string-array name="opening_fallback_dragon_boat_day">
+        <item>端午安康喵！粽子是甜是咸？</item>
+        <item>今天有龙舟看吗？我陪你一起喊加油。</item>
+    </string-array>
+
+    <!-- 七夕 (qixi) -->
+    <string-array name="opening_fallback_qixi_day">
+        <item>七夕喵，今晚的星星会替有情人说话。</item>
+        <item>今天适合说些温柔的话，要不要试试？</item>
+    </string-array>
+
+    <!-- 中秋 (mid_autumn) -->
+    <string-array name="opening_fallback_mid_autumn_pre">
+        <item>快到中秋了，月亮一天比一天圆呢。</item>
+    </string-array>
+    <string-array name="opening_fallback_mid_autumn_day">
+        <item>中秋快乐喵！今晚一起赏月好不好？</item>
+        <item>月圆人团圆，今天你最幸福。</item>
+        <item>月饼准备好了吗？我帮你数着呢。</item>
+    </string-array>
+    <string-array name="opening_fallback_mid_autumn_post">
+        <item>中秋过了，月亮还挂在心里呢。</item>
+    </string-array>
+
+    <!-- 元旦 (new_year) -->
+    <string-array name="opening_fallback_new_year_day">
+        <item>元旦快乐喵！新的一年，从头开始。</item>
+        <item>新年第一天，愿你所愿皆成真。</item>
+    </string-array>
+
+    <!-- 情人节 (valentine) -->
+    <string-array name="opening_fallback_valentine_day">
+        <item>情人节喵，今天适合把喜欢说出口。</item>
+        <item>爱意满满的一天，我也被甜到了。</item>
+    </string-array>
+
+    <!-- 圣诞 (christmas) -->
+    <string-array name="opening_fallback_christmas_pre">
+        <item>平安夜要到了，烟囱都准备好了吗？</item>
+    </string-array>
+    <string-array name="opening_fallback_christmas_day">
+        <item>圣诞快乐喵！愿你今晚有个好梦。</item>
+        <item>叮叮当，今天的方法全是从礼物里拆出来的。</item>
+    </string-array>
+
+    <!-- 劳动节 / 儿童节 / 国庆 -->
+    <string-array name="opening_fallback_labour_day_day">
+        <item>劳动节快乐喵！今天好好休息一下。</item>
+    </string-array>
+    <string-array name="opening_fallback_children_day_day">
+        <item>儿童节快乐喵！今天可以像小孩一样撒娇。</item>
+    </string-array>
+    <string-array name="opening_fallback_national_day_day">
+        <item>国庆快乐喵！长假第一天，去哪儿玩？</item>
+    </string-array>
+
+    <!-- 母亲节 / 父亲节 / 感恩节 -->
+    <string-array name="opening_fallback_mother_day_day">
+        <item>母亲节喵，记得给妈妈问声好。</item>
+    </string-array>
+    <string-array name="opening_fallback_father_day_day">
+        <item>父亲节喵，给爸爸打个电话吧。</item>
+    </string-array>
+    <string-array name="opening_fallback_thanksgiving_day">
+        <item>感恩节喵，今天想谢谢谁？</item>
+    </string-array>
+</resources>
