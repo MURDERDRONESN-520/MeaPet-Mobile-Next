@@ -36,6 +36,8 @@
     <string name="settings_summary_chat_memory_off">System Prompt and memory off</string>
     <string name="settings_summary_voice_on">Voice on</string>
     <string name="settings_summary_voice_off">Voice off</string>
+    <string name="settings_summary_daily_opening_on">Opening line on the first launch of each day</string>
+    <string name="settings_summary_daily_opening_off">Opening line off</string>
     <string name="settings_summary_screen_on">Screen recognition on</string>
     <string name="settings_summary_screen_off">Screen recognition off</string>
     <string name="settings_summary_data">Encrypted export &amp; import: settings, chats, memory, wallpaper</string>
@@ -1102,6 +1104,22 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_diary_generation_enable">Generate diary</string>
     <string name="settings_diary_generation_on">Auto-backfill on each day\'s first open; manual backfill anytime from the diary page</string>
     <string name="settings_diary_generation_off">Off: backfill and "Write now" send no requests; existing entries stay</string>
+
+    <!-- Daily opening story: settings page + ack gate + fallback greeting -->
+    <string name="settings_page_daily_opening">Opening</string>
+    <string name="settings_daily_opening_title">Opening story</string>
+    <string name="settings_daily_opening_enable">Say an opening line on the first launch of each day</string>
+    <string name="settings_daily_opening_on">Generated from today\'s todos, yesterday\'s diary and subscribed feeds; written into chat history</string>
+    <string name="settings_daily_opening_off">Off: no material is collected and no request is sent</string>
+    <string name="settings_daily_opening_rss_title">News feeds</string>
+    <string name="settings_daily_opening_rss_hint">Add RSS URLs. Each launch uses only today\'s item titles and summaries as material. No feeds by default.</string>
+    <string name="settings_daily_opening_rss_add">Add feed</string>
+    <string name="settings_daily_opening_rss_empty">No feeds yet</string>
+    <string name="settings_daily_opening_rss_invalid_url">The URL must start with http or https</string>
+    <string name="settings_daily_opening_rss_duplicate">This feed is already subscribed</string>
+    <string name="daily_opening_ack_title">Daily opening story</string>
+    <string name="daily_opening_ack_body">On the first launch of each day, today\'s todos, the summary of yesterday\'s diary and the titles and summaries of your subscribed feeds are sent to your configured API as material, and the resulting opening line is written into chat history.</string>
+    <string name="daily_opening_fallback">A new day, meow. Tell me what is on today, I am here.</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>

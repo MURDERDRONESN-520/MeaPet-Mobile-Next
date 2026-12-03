@@ -133,10 +133,19 @@ class Live2dDelegate private constructor() {
     @Volatile
     var startupExclusivePageOwnsTouch = false
 
-    /** 上面四道闸的并集：任何一道成立，这次输入就不属于形象。 */
+    /**
+     * 开场白面板（daily-opening-story）在屏时置位。它与上面的启动期独占页闸**分开**：
+     * 独占页替换主界面、由启动链的 DisposableEffect 单向置位；开场白面板压在照常可用的
+     * ChatScreen 上、由面板自己的 DisposableEffect 置位。两条链各自独立、不共用布尔，
+     * 免得一方 onDispose 把另一方刚设的闸抹回旧值（同 fullScreenLayerOwnsTouch 的竞态教训）。
+     */
+    @Volatile
+    var storyOverlayOwnsTouch = false
+
+    /** 上面五道闸的并集：任何一道成立，这次输入就不属于形象。 */
     private val touchBypassed: Boolean
         get() = PetPlacement.adjusting || fullScreenLayerOwnsTouch ||
-            startupExclusivePageOwnsTouch || !petOnStage
+            startupExclusivePageOwnsTouch || storyOverlayOwnsTouch || !petOnStage
 
     /** 背景色 RGBA（0~1），跟随主题变化。默认浅色。
      *  Kotlin 的 @Volatile 只作用于单个属性，四个通道需各自标注。 */

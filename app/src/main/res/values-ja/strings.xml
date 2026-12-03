@@ -36,6 +36,8 @@
     <string name="settings_summary_chat_memory_off">System Prompt・メモリはオフ</string>
     <string name="settings_summary_voice_on">音声読み上げオン</string>
     <string name="settings_summary_voice_off">音声読み上げオフ</string>
+    <string name="settings_summary_daily_opening_on">その日に最初の起動でオープニングを語る</string>
+    <string name="settings_summary_daily_opening_off">オープニングはオフ</string>
     <string name="settings_summary_screen_on">スクリーン認識オン</string>
     <string name="settings_summary_screen_off">スクリーン認識オフ</string>
     <string name="settings_summary_data">暗号化エクスポート／インポート：設定・会話・メモリ・壁紙</string>
@@ -1102,6 +1104,22 @@
     <string name="settings_diary_generation_enable">日記を書く</string>
     <string name="settings_diary_generation_on">初回起動時に自動でさかのぼって記入、日記ページからいつでも手動で書けます</string>
     <string name="settings_diary_generation_off">オフ：補記も「今書く」もリクエストを送りません。既存の日記はそのまま</string>
+
+    <!-- 毎日のオープニング（daily-opening-story）：設定ページ・知情ゲート・フォールバック -->
+    <string name="settings_page_daily_opening">オープニング</string>
+    <string name="settings_daily_opening_title">オープニング</string>
+    <string name="settings_daily_opening_enable">その日に最初の起動でオープニングを語る</string>
+    <string name="settings_daily_opening_on">今日のToDo・昨日の日記・購読フィードから生成し、対話履歴に書き込みます</string>
+    <string name="settings_daily_opening_off">オフ：素材を集めずリクエストも送りません</string>
+    <string name="settings_daily_opening_rss_title">ニュースフィード</string>
+    <string name="settings_daily_opening_rss_hint">RSS アドレスを追加。起動ごとに当日の記事タイトルと概要だけを素材として取得します。既定ではフィードはありません。</string>
+    <string name="settings_daily_opening_rss_add">フィードを追加</string>
+    <string name="settings_daily_opening_rss_empty">まだフィードがありません</string>
+    <string name="settings_daily_opening_rss_invalid_url">URL は http または https で始めてください</string>
+    <string name="settings_daily_opening_rss_duplicate">このフィードは登録済みです</string>
+    <string name="daily_opening_ack_title">毎日のオープニング</string>
+    <string name="daily_opening_ack_body">その日に最初の起動で、今日の ToDo・昨日の日記の概要・購読中のフィードの見出しと概要が素材として設定済み API に送られ、生成されたオープニングが対話履歴に書き込まれます。</string>
+    <string name="daily_opening_fallback">新しい一日だね。今日は何があるか、ここにいるよ。</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>

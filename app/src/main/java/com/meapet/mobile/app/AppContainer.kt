@@ -497,6 +497,76 @@ class AppContainer(
         )
     }
 
+    // ── 每日开场白（daily-opening-story）──────────────
+    /**
+     * RSS 抓取引擎：与取诗/天气同为短档，不与服务 LLM 的 300s 长档 apiClient 共用。
+     * 抓取与解析的分工见 [com.meapet.mobile.rss.RssFetcher]（自己发请求、库只解析）。
+     */
+    private val rssFetcher: com.meapet.mobile.rss.RssFetcher by lazy {
+        com.meapet.mobile.rss.RssFetcher(
+            engine = KtorHttpClientEngine(
+                connectTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS,
+                requestTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS,
+                socketTimeoutMillis = CLICK_POETRY_REQUEST_TIMEOUT_MS
+            )
+        )
+    }
+
+    /**
+     * 开场白素材注册表（人裁 2026-12-02「谁注册就把什么作为 LLM 输入，源数量任意多」）：
+     * 首批四源。加新源 = 这里的 list 加一行 + 新文件，Registry / 生成器 / 触发链零改动。
+     */
+    val openingRegistry: com.meapet.mobile.opening.OpeningSourceRegistry by lazy {
+        com.meapet.mobile.opening.OpeningSourceRegistry(
+            listOf(
+                com.meapet.mobile.opening.DateTimeSource(),
+                com.meapet.mobile.opening.TodayTodosSource(store = noteStore),
+                com.meapet.mobile.opening.YesterdayDiarySource(store = knowledgeStore),
+                com.meapet.mobile.rss.RssNewsSource(
+                    fetcher = rssFetcher,
+                    urls = { settingsManager.getDailyOpeningRssUrls() },
+                ),
+            )
+        )
+    }
+
+    /**
+     * 开场白生成器：运行时闸与日记同款口径——**功能启用 && 告知已处理** 才发请求
+     * （闸在生成器不在调用侧）。模型暂复用聊天模型（与日记生成器同一残角）。
+     */
+    val openingGenerator: com.meapet.mobile.opening.OpeningGenerator by lazy {
+        com.meapet.mobile.opening.OpeningGenerator(
+            clientProvider = { apiClient },
+            modelProvider = { settingsManager.getModel() },
+            acked = {
+                settingsManager.isDailyOpeningEnabled() && settingsManager.isDailyOpeningAcked()
+            },
+            language = { aiLanguage },
+        )
+    }
+
+    /** 「每天只跑一次」守卫：日期在发起生成**前**落盘，失败/崩溃都不当天重跑（不双花 API）。 */
+    val openingRunGuard: com.meapet.mobile.opening.DailyOpeningRunGuard by lazy {
+        com.meapet.mobile.opening.DailyOpeningRunGuard(
+            lastDate = { settingsManager.getOpeningLastDate() },
+            markRun = { date -> settingsManager.setOpeningLastDate(date) },
+        )
+    }
+
+    /**
+     * 开场白编排：守卫 → 聚合注册源 → 生成 → 以 assistant 角色消息进对话历史。
+     * 调用侧（MainActivity）保证它在日记补记 **之后**跑，这样昨天那条读得到刚落库的日记。
+     */
+    val openingController: com.meapet.mobile.opening.OpeningController by lazy {
+        com.meapet.mobile.opening.OpeningController(
+            guard = openingRunGuard,
+            registry = openingRegistry,
+            generator = openingGenerator,
+            conversationManager = conversationManager,
+            enabled = { settingsManager.isDailyOpeningEnabled() },
+        )
+    }
+
     /**
      * 知情闸注册表（unified-ack-gates，人裁 2026-12-02「这都需要注册」「统一页统一的目的是
      * 首开一次性展示，避免反复打扰用户」）：每条出端功能一个闸 = enabled 布尔 + notified 布尔。
@@ -584,6 +654,22 @@ class AppContainer(
                     onDecision = { accepted ->
                         settingsManager.setEnableAutoUpdateCheck(accepted)
                         settingsManager.setUpdateCheckResolved()
+                    },
+                ),
+                // 每日开场白（daily-opening-story）：enabled 出厂开（人裁 2026-12-03）→ 新装首开必出现；
+                // 老用户升级后 notified 未写 → 出现一次，选完永不再问。运行时闸在 OpeningGenerator
+                // （enabled && acked 才发请求），注册制只管谁展示、何时确认。
+                com.meapet.mobile.ack.AckGate(
+                    id = com.meapet.mobile.ack.AckGate.DAILY_OPENING,
+                    titleRes = com.meapet.mobile.R.string.daily_opening_ack_title,
+                    bodyRes = com.meapet.mobile.R.string.daily_opening_ack_body,
+                    disableRes = com.meapet.mobile.R.string.common_disable,
+                    enableRes = com.meapet.mobile.R.string.common_enable,
+                    enabled = { settingsManager.isDailyOpeningEnabled() },
+                    notified = { settingsManager.isDailyOpeningAcked() },
+                    onDecision = { accepted ->
+                        settingsManager.setDailyOpeningEnabled(accepted)
+                        settingsManager.setDailyOpeningAcked()
                     },
                 ),
             )

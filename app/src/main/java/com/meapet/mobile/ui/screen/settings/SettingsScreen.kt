@@ -84,6 +84,8 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     ROOT(R.string.settings_page_root),
     PROVIDER(R.string.settings_page_provider),
     CHAT(R.string.settings_page_chat),
+    // 开场白独立成页（daily-opening-story，人裁 2026-12-03）：开关 + RSS 订阅源增删
+    DAILY_OPENING(R.string.settings_page_daily_opening),
     APPEARANCE(R.string.settings_page_appearance),
     AVATAR(R.string.settings_page_avatar),
     VOICE(R.string.settings_page_voice),
@@ -238,6 +240,8 @@ internal fun SettingsScreen(
     // 离开关于页时清掉手动检测更新的结果文案，避免下次进入还残留着上次的回执
     LaunchedEffect(page) {
         if (page != SettingsPage.ABOUT) settingsViewModel.dismissUpdateMessage()
+        // 同理：离开开场白页清掉订阅源校验报错
+        if (page != SettingsPage.DAILY_OPENING) settingsViewModel.dismissDailyOpeningRssMessage()
     }
 
     // 子页优先拦截返回：政策页回"关于"、黑名单页回"识屏"，其余子页回入口列表。
@@ -331,6 +335,13 @@ internal fun SettingsScreen(
 
                     // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →
                     // 桌宠外观 → 主题。标题一律卡内左上角黑灰字（SettingsCard 出）。
+                    // 开场白页两卡（daily-opening-story）：开关卡 + RSS 订阅源卡。
+                    // 介绍归统一知情页那条告知，开关行只给状态提示（人 2026-11-15 裁）
+                    SettingsPage.DAILY_OPENING -> {
+                        SettingsCard { DailyOpeningSection(state, settingsViewModel, darkTheme) }
+                        SettingsCard { RssFeedsSection(state, settingsViewModel) }
+                    }
+
                     SettingsPage.APPEARANCE -> {
                         TourHole(TourStep.APPEARANCE_MAIN) {
                             SettingsCard(title = stringResource(R.string.settings_section_wallpaper)) {
@@ -512,6 +523,16 @@ private fun RootPage(
                 page = SettingsPage.CHAT,
                 iconRes = R.drawable.ic_settings_chat,
                 summary = stringResource(R.string.settings_summary_chat_simple)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.DAILY_OPENING,
+                // 图标借「记忆」那枚（与日记同属 Mea 的每日叙事）；仓里无开场白形状资源，
+                // 真做图标属外观债，不塞进这一刀
+                iconRes = R.drawable.ic_settings_memory,
+                summary = if (state.dailyOpeningEnabled) stringResource(R.string.settings_summary_daily_opening_on)
+                          else stringResource(R.string.settings_summary_daily_opening_off)
             )
         )
         add(

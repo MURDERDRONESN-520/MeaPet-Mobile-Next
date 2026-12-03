@@ -71,11 +71,12 @@ object SettingsWhitelist {
     private val ALL: List<Preferences.Key<*>> = TYPED.map { it.first }
 
     /**
-     * 防漂移哨兵=36 键。三档滑条改造删掉 web_search_enabled / reuse 两键；凭证 key 单列独立类别；
-     * unified-ack-gates 加 enable_diary_generation（日记生成启用布尔，用户定过的偏好该随包走）。
+     * 防漂移哨兵=38 键。三档滑条改造删掉 web_search_enabled / reuse 两键；凭证 key 单列独立类别；
+     * unified-ack-gates 加 enable_diary_generation（日记生成启用布尔，用户定过的偏好该随包走）；
+     * daily-opening-story 加 enable_daily_opening 与 daily_opening_rss_urls（开关 + 订阅源列表）。
      * 清单在 BackupExportKeys；此处只锁数量。
      */
-    const val KEY_COUNT = 36
+    const val KEY_COUNT = 38
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"

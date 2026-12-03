@@ -102,6 +102,10 @@ class SettingsManager(
         booleanPreferencesKey(SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED)
     private val KEY_KNOWLEDGE_GEN_ACKED = booleanPreferencesKey(SettingsKeys.KNOWLEDGE_GEN_ACKED)
     private val KEY_ENABLE_DIARY_GENERATION = booleanPreferencesKey(SettingsKeys.ENABLE_DIARY_GENERATION)
+    private val KEY_ENABLE_DAILY_OPENING = booleanPreferencesKey(SettingsKeys.ENABLE_DAILY_OPENING)
+    private val KEY_DAILY_OPENING_ACKED = booleanPreferencesKey(SettingsKeys.DAILY_OPENING_ACKED)
+    private val KEY_DAILY_OPENING_RSS_URLS = stringPreferencesKey(SettingsKeys.DAILY_OPENING_RSS_URLS)
+    private val KEY_OPENING_LAST_DATE = stringPreferencesKey(SettingsKeys.OPENING_LAST_DATE)
     private val KEY_ENABLE_AUTO_SUMMARY = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_SUMMARY)
     private val KEY_SUMMARY_INTERVAL = intPreferencesKey(SettingsKeys.SUMMARY_INTERVAL)
     private val KEY_EXCHANGE_COUNT = intPreferencesKey(SettingsKeys.EXCHANGE_COUNT)
@@ -259,6 +263,16 @@ class SettingsManager(
     /** 日记生成功能启用开关流（默认开，unified-ack-gates：AckGate.DIARY 的 enabled 真值）。 */
     val enableDiaryGenerationFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_ENABLE_DIARY_GENERATION] ?: SettingsKeys.Defaults.ENABLE_DIARY_GENERATION
+    }
+
+    /** 每日开场白启用开关流（出厂默认开，AckGate.DAILY_OPENING 的 enabled 真值）。 */
+    val enableDailyOpeningFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_ENABLE_DAILY_OPENING] ?: SettingsKeys.Defaults.ENABLE_DAILY_OPENING
+    }
+
+    /** 开场白订阅源原文流（换行分隔字符串，UI 编辑用；解析见 [getDailyOpeningRssUrls]）。 */
+    val dailyOpeningRssUrlsFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_DAILY_OPENING_RSS_URLS] ?: SettingsKeys.Defaults.DAILY_OPENING_RSS_URLS
     }
 
     /** 自动摘要开关流。 */
@@ -731,6 +745,25 @@ class SettingsManager(
     /** 日记生成功能是否启用（默认开；unified-ack-gates：AckGate.DIARY 的 enabled 真值）。 */
     fun isDiaryGenerationEnabled(): Boolean =
         currentPrefs()[KEY_ENABLE_DIARY_GENERATION] ?: SettingsKeys.Defaults.ENABLE_DIARY_GENERATION
+
+    /** 每日开场白是否启用（出厂默认开；AckGate.DAILY_OPENING 的 enabled 真值）。 */
+    fun isDailyOpeningEnabled(): Boolean =
+        currentPrefs()[KEY_ENABLE_DAILY_OPENING] ?: SettingsKeys.Defaults.ENABLE_DAILY_OPENING
+
+    /** 开场白出端告知是否已处理过（AckGate.DAILY_OPENING 的 notified；未处理则生成器拒发请求）。 */
+    fun isDailyOpeningAcked(): Boolean =
+        currentPrefs()[KEY_DAILY_OPENING_ACKED] ?: SettingsKeys.Defaults.DAILY_OPENING_ACKED
+
+    /** 最近一次开场白发起生成的日期原文（空串 = 从没跑过）。 */
+    fun getOpeningLastDate(): String =
+        currentPrefs()[KEY_OPENING_LAST_DATE] ?: SettingsKeys.Defaults.OPENING_LAST_DATE
+
+    /** 开场白订阅源原文（逗号分隔）。 */
+    fun getDailyOpeningRssUrlsRaw(): String =
+        currentPrefs()[KEY_DAILY_OPENING_RSS_URLS] ?: SettingsKeys.Defaults.DAILY_OPENING_RSS_URLS
+
+    /** 开场白订阅源列表（按换行切分 + 去空去重，见 [parseRssFeedUrls]）。 */
+    fun getDailyOpeningRssUrls(): List<String> = parseRssFeedUrls(getDailyOpeningRssUrlsRaw())
     fun isAutoSummaryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_AUTO_SUMMARY] ?: SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY
     fun getSummaryInterval(): Int = currentPrefs()[KEY_SUMMARY_INTERVAL] ?: SettingsKeys.Defaults.SUMMARY_INTERVAL
 
@@ -1192,6 +1225,26 @@ class SettingsManager(
     /** 开关日记生成功能（设置页拨动落盘；只关功能不删已写日记）。 */
     suspend fun setDiaryGenerationEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ENABLE_DIARY_GENERATION] = enabled }
+    }
+
+    /** 开关每日开场白（设置页拨动落盘；AckGate.DAILY_OPENING 的 enabled）。 */
+    suspend fun setDailyOpeningEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ENABLE_DAILY_OPENING] = enabled }
+    }
+
+    /** 记录开场白出端告知已处理（只写 true，幂等；AckGate.DAILY_OPENING 的 notified）。 */
+    suspend fun setDailyOpeningAcked() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DAILY_OPENING_ACKED] = true }
+    }
+
+    /** 写开场白订阅源原文（换行分隔；UI 侧整串覆写）。 */
+    suspend fun setDailyOpeningRssUrls(raw: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DAILY_OPENING_RSS_URLS] = raw }
+    }
+
+    /** 记开场白最近一次发起生成的日期（ISO 日期串）。**发起生成前**调用：失败/崩溃都不当天重跑。 */
+    suspend fun setOpeningLastDate(date: String) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OPENING_LAST_DATE] = date }
     }
 
     suspend fun setEnableAutoSummary(enabled: Boolean) {
@@ -1690,6 +1743,16 @@ class SettingsManager(
  */
 internal fun parseClickPoetryKeywords(raw: String): List<String> =
     raw.split(',', '，', '、', '\n')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+
+/**
+ * 解析开场白订阅源原文：**只按换行切**（URL 的 query 里合法地可能出现逗号，按逗号切会把一条源
+ * 切成两条坏源）。去空白项并按首次出现去重。顶层纯函数便于单测。
+ */
+internal fun parseRssFeedUrls(raw: String): List<String> =
+    raw.split('\n')
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .distinct()

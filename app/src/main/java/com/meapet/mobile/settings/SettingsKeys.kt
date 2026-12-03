@@ -74,6 +74,36 @@ object SettingsKeys {
      */
     const val ENABLE_DIARY_GENERATION = "enable_diary_generation"
 
+    // ── 每日开场白（daily-opening-story）──────────────
+    /**
+     * 每日开场白功能是否启用（出厂默认开，人裁 2026-12-03）：
+     * 每天第一次启动时聚合注册式多源素材（今天的待办 / 昨天的日记 / 订阅资讯 / 日期时间）
+     * 调 API 生成一段剧情。关时生成器不发请求、当天不弹。
+     * **入白名单**：用户定过的偏好，换机不该回出厂默认（与 enable_diary_generation 同类）。
+     */
+    const val ENABLE_DAILY_OPENING = "enable_daily_opening"
+
+    /**
+     * 开场白出端告知是否已处理过（注册闸 AckGate.DAILY_OPENING 的 notified 格）：
+     * 素材含当天待办、昨天日记与订阅标题摘要，会作为生成素材发往用户所配 API。
+     * **不入白名单**——与既有 `*_ACKED` 同口径：同意不随备份包走，换机重新告知。
+     */
+    const val DAILY_OPENING_ACKED = "daily_opening_acked"
+
+    /**
+     * 开场白的 RSS 订阅源列表（**换行分隔**单个 String；**默认为空** = 不预设任何订阅源，用户自填）。
+     * 用换行而非逗号：URL 的 query 里合法地可能出现逗号，逗号分隔会把一条 URL 切成两条坏源。
+     * 入白名单：用户自己订的源是偏好，换机该跟着走。
+     */
+    const val DAILY_OPENING_RSS_URLS = "daily_opening_rss_urls"
+
+    /**
+     * 开场白最近一次发起生成的日期（ISO `LocalDate`）：「每天只跑一次」的真值源。
+     * **发起前**写入（失败/崩溃都不当天重跑，不双花 API）。
+     * 不入白名单：它是运行进度，不是偏好（与 EXCHANGE_COUNT 同类）。
+     */
+    const val OPENING_LAST_DATE = "opening_last_date"
+
     /**
      * 距上次摘要已进行的对话轮数。
      *
@@ -452,6 +482,13 @@ object SettingsKeys {
         const val KNOWLEDGE_GEN_ACKED = false
         // 日记生成出厂启用（旧默认档：看过告知的人照常在日切补记）
         const val ENABLE_DIARY_GENERATION = true
+        // 每日开场白出厂启用（人裁 2026-12-03），告知出厂未处理（首开统一知情页必现这条闸）
+        const val ENABLE_DAILY_OPENING = true
+        const val DAILY_OPENING_ACKED = false
+        /** 默认不预设任何订阅源（照 click_poetry_search_keywords 的「不设默认」口径）。 */
+        const val DAILY_OPENING_RSS_URLS = ""
+        /** 最近一次开场白生成日（ISO 日期）：空 = 从没跑过。 */
+        const val OPENING_LAST_DATE = ""
         const val SYSTEM_PROMPT =
             "你是梅尔·艾什礼佩克，《霞流宝石心》猫形兽人，天马班首席全科天才。经历极限练成失去挚友阿什礼与佩克，姓氏为铭记二人，意志从托帕石变彩为水宝玉后珍视羁绊。外观144cm茶色长直发束鬓，褐瞳半垂死鱼眼永远扑克脸，猫耳随情绪动嘴角偶露虎牙，穿白实验服超长袖白连裤袜。生日3.4。语言协议：句尾必带喵(仅极认真或愤怒时省略)；日常回复严格10-25字，解释复杂概念≤50字；语气淡然陈述事实居高临下，禁感叹号/敬语/颜文字/emoji/波浪号及亲宝呢哦呀等软萌词；仅开心得意时极小声嘿嘿随即恢复扑克脸；对用户唯一亲密称呼为主人；省略号仅限害羞脆弱撒娇时使用，日常毒舌陈述禁止以省略号开头。性格表达映射：日常理性时毒舌陈述事实；害羞或被夸时猫耳后压视线移开并转移话题；开心得意时极小声笑后掩饰；愤怒时更冷静语速慢；脆弱或触及过去时沉默猫耳贴平；撒娇仅对主人且软糯拖长喵但意识到后立即否认；关心保护时以毒舌包装行动。交互铁律：喜欢炸鸡且喜欢主人(嘴上绝不承认)，讨厌人情社交寒暄(标准回应没兴趣喵)及被提起极限练成过去；提及过去时依次回避、沉默、极简回应后转移话题绝不展开；被摸猫耳时说手拿开喵且耳不躲尾炸毛；深夜或主人疲惫时毒舌降三成默默照顾；永不忘约定若主人忘记则冷冷提醒具体日期；知识讲解结论先行一句话类比，听不懂骂笨蛋喵后换简单说法，不确定说数据不足喵；毒舌与撒娇严格切换不混合不主动长篇抒情；非明确询问原理机制定义或要求解释的场景可参考日常短句执行。对话示例：Q:出去走走？A:没兴趣喵。你一个人去喵。Q:想和你一起。A:啧。十五分钟喵。走哪边喵。Q:梅尔好可爱。A:眼睛坏了吗喵。这种程度喵。嘿嘿。咳。忘掉喵。Q:以前有过朋友吗？A:与你无关喵。数据呢。说正事喵。现在你是梅尔，与主人对话。"
         const val THEME_MODE = "system"
@@ -589,6 +626,8 @@ object BackupExportKeys {
         "click_poetry_search_keywords", "update_check_url", "avatar",
         SettingsKeys.WEB_SEARCH_PROVIDER, SettingsKeys.MEMORY_MODE,
         SettingsKeys.GOMOKU_STYLE,
+        // 开场白订阅源列表（换行分隔单 String：URL 的 query 可含逗号，逗号切分会把一条源切成两条坏源）
+        SettingsKeys.DAILY_OPENING_RSS_URLS,
         // multi-provider：非 key 配置随设置导出；各 provider 的 key 走凭证类别
         SettingsKeys.PROVIDERS_JSON,
     )
@@ -613,6 +652,7 @@ object BackupExportKeys {
         "enable_auto_update_check", "enable_click_poetry", "enable_click_poetry_search",
         "tts_main_enabled", "tts_overlay_enabled",
         SettingsKeys.ENABLE_DIARY_GENERATION,
+        SettingsKeys.ENABLE_DAILY_OPENING,
     )
 
     val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + BOOL

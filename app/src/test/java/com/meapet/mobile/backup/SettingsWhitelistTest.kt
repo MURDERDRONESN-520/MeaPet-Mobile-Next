@@ -51,6 +51,10 @@ class SettingsWhitelistTest {
         this[booleanPreferencesKey("tts_overlay_enabled")] = false
         // unified-ack-gates：日记生成启用布尔入包（用户定过的偏好，换机不该回出厂默认）
         this[booleanPreferencesKey("enable_diary_generation")] = false
+        // daily-opening-story：开场白开关 + 订阅源列表（换行分隔原文）入包
+        this[booleanPreferencesKey("enable_daily_opening")] = false
+        this[stringPreferencesKey("daily_opening_rss_urls")] =
+            "https://example.test/feed\nhttps://example.test/q?a=1,2"
         // beta 后偏好键（2026-11-25 人裁入包）：用户填的偏好，官方拿不到，换机须跟走。
         // 双搜索 key 与 api_key 已按同日裁决单列为「凭证」类别，不在设置包里。
         this[stringPreferencesKey("web_search_provider")] = "anysearch"
@@ -67,6 +71,9 @@ class SettingsWhitelistTest {
         this[booleanPreferencesKey("click_poetry_search_privacy_acked")] = true
         this[booleanPreferencesKey("knowledge_cloud_sweep_acked")] = true
         this[booleanPreferencesKey("knowledge_gen_acked")] = true
+        // 开场白：告知进度与运行日期都不是偏好，不入包（与既有 *_ACKED 同口径）
+        this[booleanPreferencesKey("daily_opening_acked")] = true
+        this[stringPreferencesKey("opening_last_date")] = "2026-12-03"
         this[booleanPreferencesKey("first_launch")] = false
         this[intPreferencesKey("exchange_count")] = 7
         this[intPreferencesKey("click_poetry_probability")] = 55
@@ -89,6 +96,7 @@ class SettingsWhitelistTest {
             "api_key", "wallpaper_path", "developer_mode_enabled",
             "click_poetry_privacy_acked", "click_poetry_search_privacy_acked",
             "knowledge_cloud_sweep_acked", "knowledge_gen_acked",
+            "daily_opening_acked", "opening_last_date",
             "first_launch", "exchange_count",
             "click_poetry_probability", "click_poetry_search_probability",
         )) {

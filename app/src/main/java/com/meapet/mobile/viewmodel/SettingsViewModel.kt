@@ -124,6 +124,12 @@ data class SettingsUiState(
     val enableAutoUpdateCheck: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_UPDATE_CHECK,
     /** 日记生成是否启用（unified-ack-gates：AckGate.DIARY 的 enabled 真值，设置页开关拨这格）。 */
     val diaryGenerationEnabled: Boolean = SettingsKeys.Defaults.ENABLE_DIARY_GENERATION,
+    /** 每日开场白是否启用（daily-opening-story：AckGate.DAILY_OPENING 的 enabled 真值）。 */
+    val dailyOpeningEnabled: Boolean = SettingsKeys.Defaults.ENABLE_DAILY_OPENING,
+    /** 开场白 RSS 订阅源原文（换行分隔单 String；生效列表见 SettingsManager.getDailyOpeningRssUrls）。 */
+    val dailyOpeningRssUrlsRaw: String = SettingsKeys.Defaults.DAILY_OPENING_RSS_URLS,
+    /** 添加订阅源被拒的原因文案资源 id（0 = 没有）；一次性，离开开场白页清掉。 */
+    val dailyOpeningRssErrorRes: Int = 0,
     val isCheckingUpdate: Boolean = false,
     val updateMessage: String? = null,
     val updateReleaseUrl: String? = null,
@@ -426,6 +432,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             clickPoetryEnabled = settingsManager.isClickPoetryEnabled(),
             clickPoetrySearchEnabled = settingsManager.isClickPoetrySearchEnabled(),
             diaryGenerationEnabled = settingsManager.isDiaryGenerationEnabled(),
+            dailyOpeningEnabled = settingsManager.isDailyOpeningEnabled(),
+            dailyOpeningRssUrlsRaw = settingsManager.getDailyOpeningRssUrlsRaw(),
             clickPoetrySearchKeywordsRaw = settingsManager.getClickPoetrySearchKeywordsRaw(),
             clickPoetrySearchProbability = settingsManager.getClickPoetrySearchProbability(),
             developerModeEnabled = settingsManager.isDeveloperModeEnabled(),
@@ -540,6 +548,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         // 更新
         subscribe(settingsManager.enableAutoUpdateCheckFlow) { s, e -> s.copy(enableAutoUpdateCheck = e) }
         subscribe(settingsManager.enableDiaryGenerationFlow) { s, e -> s.copy(diaryGenerationEnabled = e) }
+        subscribe(settingsManager.enableDailyOpeningFlow) { s, e -> s.copy(dailyOpeningEnabled = e) }
+        subscribe(settingsManager.dailyOpeningRssUrlsFlow) { s, raw -> s.copy(dailyOpeningRssUrlsRaw = raw) }
 
         // 点击取诗
         subscribe(settingsManager.enableClickPoetryFlow) { s, e -> s.copy(clickPoetryEnabled = e) }
@@ -947,6 +957,55 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 开关日记生成（unified-ack-gates：AckGate.DIARY 的 enabled 真值；告知不在这弹）。 */
     fun updateDiaryGenerationEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setDiaryGenerationEnabled(enabled) }
+    }
+
+    // ── 开场白（daily-opening-story）─────────────────
+
+    /** 开关每日开场白（AckGate.DAILY_OPENING 的 enabled 真值；告知不在这弹，统一页）。 */
+    fun updateDailyOpeningEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setDailyOpeningEnabled(enabled) }
+    }
+
+    /** 当前生效的订阅源列表（按换行切分 + 去空去重）。 */
+    fun currentRssFeedUrls(): List<String> =
+        com.meapet.mobile.settings.parseRssFeedUrls(_state.value.dailyOpeningRssUrlsRaw)
+
+    /**
+     * 添加一个订阅源：校验 http(s):// 前缀与重复，拒绝时写 [SettingsUiState.dailyOpeningRssErrorRes]
+     * 并返回 false（UI 保留输入内容让用户改）。通过则整串覆写存储。
+     */
+    fun addRssFeedUrl(rawInput: String): Boolean {
+        val candidate = rawInput.trim()
+        if (!candidate.startsWith("http://", ignoreCase = true) &&
+            !candidate.startsWith("https://", ignoreCase = true)
+        ) {
+            _state.update { it.copy(dailyOpeningRssErrorRes = R.string.settings_daily_opening_rss_invalid_url) }
+            return false
+        }
+        val feeds = currentRssFeedUrls()
+        if (candidate in feeds) {
+            _state.update { it.copy(dailyOpeningRssErrorRes = R.string.settings_daily_opening_rss_duplicate) }
+            return false
+        }
+        _state.update { it.copy(dailyOpeningRssErrorRes = 0) }
+        viewModelScope.launch {
+            settingsManager.setDailyOpeningRssUrls((feeds + candidate).joinToString("\n"))
+        }
+        return true
+    }
+
+    /** 删除一个订阅源（按整串重写，保留其余行的原有顺序）。 */
+    fun removeRssFeedUrl(url: String) {
+        val feeds = currentRssFeedUrls().filterNot { it == url }
+        _state.update { it.copy(dailyOpeningRssErrorRes = 0) }
+        viewModelScope.launch { settingsManager.setDailyOpeningRssUrls(feeds.joinToString("\n")) }
+    }
+
+    /** 离开开场白页时清掉校验回执，避免下次进来还残留着上次的报错。 */
+    fun dismissDailyOpeningRssMessage() {
+        if (_state.value.dailyOpeningRssErrorRes != 0) {
+            _state.update { it.copy(dailyOpeningRssErrorRes = 0) }
+        }
     }
 
     /** 写入检索关键词表原文（存原文，生效判定在门控侧）。 */

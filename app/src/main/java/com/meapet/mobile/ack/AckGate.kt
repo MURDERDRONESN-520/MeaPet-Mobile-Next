@@ -43,5 +43,6 @@ class AckGate(
         const val POETRY_SEARCH = "poetry-search"
         const val BACKUP = "backup"
         const val UPDATE_CHECK = "update-check"
+        const val DAILY_OPENING = "daily-opening"
     }
 }

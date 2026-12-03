@@ -457,12 +457,19 @@ class MainActivity : ComponentActivity() {
                 // 与日记页共用 activity 级同一 VM（同一 ViewModelStoreOwner）：
                 // 补记收场后由这里刷列表、递一次性回执
                 val diaryViewModel: DiaryViewModel = viewModel()
+                // 聊天页 VM：与 ChatScreenContent 里的默认 `viewModel()` 是同一个 activity 级实例。
+                // 这里要它只为开场白落史后递一次重读——ConversationManager.addMessage 不递增
+                // snapshotRevision（那是整体替换专用的），不重读就要等下次 ON_RESUME 才看见这条。
+                val chatViewModel: com.meapet.mobile.viewmodel.ChatViewModel = viewModel()
                 // 记事本页 VM（notes-todo）：复用 container 的独立 note 库。
                 val notesViewModel = remember {
                     com.meapet.mobile.viewmodel.NotesViewModel(container.noteStore, container.noteSemanticSearch)
                 }
                 var backfillWait by remember { mutableStateOf<DiaryBackfillWait?>(null) }
                 var diaryWriteRunning by remember { mutableStateOf(false) }
+                // 开场白面板（daily-opening-story）：null = 不弹。生成完成后才写（人裁 2026-12-03）。
+                var openingStory by remember { mutableStateOf<String?>(null) }
+                val openingFallbackText = stringResource(R.string.daily_opening_fallback)
                 suspend fun runDiaryBackfillOnce(forceWait: Boolean = false): DiaryBackfillOutcome {
                     val outcome = container.diaryBackfill.run(
                         onProgress = { done, total, writingDay ->
@@ -478,13 +485,36 @@ class MainActivity : ComponentActivity() {
                     }
                     return outcome
                 }
-                LaunchedEffect(startupChecked, ackChecked, showAckPage, upgradeGateResolved) {
+                LaunchedEffect(
+                    startupChecked, ackChecked, showAckPage, upgradeGateResolved,
+                    OnboardingTour.active, diaryWriteRunning,
+                ) {
                     if (!startupChecked || !ackChecked || showAckPage || !upgradeGateResolved) return@LaunchedEffect
-                    // 功能关着不跑补记：运行时闸本就不发请求，白算一遍缺日区间没有意义
-                    if (!settingsManager.isDiaryGenerationEnabled()) return@LaunchedEffect
-                    // 统一页里刚选「开启」的路径已经带着强等待开跑（onGateDecision），在飞旗挡住这里双跑
+                    // 引导遮罩在屏时不发起：引导期间弹开场白面板就是两层压在一起（装机实测过的老问题）
+                    if (OnboardingTour.active) return@LaunchedEffect
+                    // 统一页里刚选「开启」日记的路径已经带着强等待开跑（onGateDecision），在飞旗挡住双跑
                     if (diaryWriteRunning) return@LaunchedEffect
-                    container.applicationScope.launch { runDiaryBackfillOnce() }
+                    container.applicationScope.launch {
+                        // 日记先 settle 才轮到开场白：人裁 2026-12-02「日记先生成落库，开场白后生成并把
+                        // 刚落库的日记作为『昨天的回归』」。日记关着不跑补记（运行时闸本就不发请求，
+                        // 白算一遍缺日区间没有意义）；跑了也不看结局——失败隔离，开场白不依赖日记成功。
+                        if (settingsManager.isDiaryGenerationEnabled()) runDiaryBackfillOnce()
+                        when (val outcome = container.openingController.runIfNeeded()) {
+                            is com.meapet.mobile.opening.OpeningOutcome.Generated -> {
+                                openingStory = outcome.text
+                                // 这条已经进历史，但 addMessage 不递增 snapshotRevision（那是导入/
+                                // 整体替换专用的信号），聊天页不会自己重读——递一次合并重读，
+                                // 面板关掉后这条就在对话里（人裁 2026-12-02：后续对话可见可引用）。
+                                chatViewModel.reloadHistory()
+                            }
+                            com.meapet.mobile.opening.OpeningOutcome.Fallback ->
+                                openingStory = openingFallbackText
+                            // NeedsAck（防御路径）：闸（enabled && notified）未开 → 交回统一知情页。
+                            // 新口径下正常走不到：统一页本就阻塞启动（ackChecked 挡住）。
+                            com.meapet.mobile.opening.OpeningOutcome.NeedsAck -> showAckPage = true
+                            null -> Unit // 今天已跑过 / 功能关着
+                        }
+                    }
                 }
 
                 MeaPetTheme(themeMode = themeMode, dynamicColor = enableDynamicColor, colorPreset = colorPreset) {
@@ -652,6 +682,15 @@ class MainActivity : ComponentActivity() {
                         onVoiceStart = { mainVoiceStart() },
                         onVoiceStop = { mainVoiceStop() },
                     )
+                    }
+                    // 开场白面板（daily-opening-story）：压在照常可用的主界面上，不是独占页。
+                    // 挂在 ChatScreenContent 之后 = 后组合 = 覆盖在它上面；启动期独占页在屏时
+                    // 触发链根本不会发起（ackChecked / showAckPage 都挡住了）。
+                    openingStory?.let { story ->
+                        OpeningStoryOverlay(
+                            text = story,
+                            onClose = { openingStory = null },
+                        )
                     }
                 }
             }
