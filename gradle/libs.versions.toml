@@ -70,6 +70,9 @@ sherpa-onnx = { module = "com.github.k2-fsa:sherpa-onnx", version.ref = "sherpaO
 
 # zip4j（数据导出 AES-256 整包加解密，探针已证 AGP 构建+机内往返）
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
+# rssparser（daily-opening-story 的 RSS 输入源；6.1.1 的 okhttp 4.12.0 与本项目现有依赖树一致，
+# 最新 6.2.0 把 okhttp 升到 5.x 并以 api 暴露，与 ktor-client-okhttp 3.1.0 的 4.12.0 冲突，不用）
+rssparser = { group = "com.prof18.rssparser", name = "rssparser", version = "6.1.1" }
 
 # Markwon（AI 回复 Markdown 渲染：公式/表格/删除线/链接；代码块样式由 core 提供）
 markwon-core = { group = "io.noties.markwon", name = "core", version.ref = "markwon" }

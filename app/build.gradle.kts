@@ -281,6 +281,10 @@ dependencies {
     // 模型仍走运行时下载，见 TtsModelManager）。
     implementation(libs.sherpa.onnx)
 
+    // rssparser（daily-opening-story RSS 输入源，人裁 2026-12-02 选型 prof18/RSS-Parser 6.1.1）：
+    // 6.1.1 的 okhttp 4.12.0/coroutines 与现依赖树零冲突（探针实测）；最新 6.2.0 升 okhttp 5.x 冲突，锁 6.1.1。
+    implementation(libs.rssparser)
+
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
