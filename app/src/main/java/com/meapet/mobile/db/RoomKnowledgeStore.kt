@@ -270,6 +270,12 @@ class RoomKnowledgeStore(
         dao.metaValue(META_CLEARED)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
     }
 
+    /** 备份导入用：写清除锚点（null=删 meta 行，恢复"从未清除"）。 */
+    override suspend fun setClearedOn(day: java.time.LocalDate?) = write("setClearedOn") {
+        if (day == null) dao.deleteMeta(META_CLEARED)
+        else dao.putMeta(KnowledgeMetaRow(META_CLEARED, day.toString()))
+    }
+
     /** 启动预热：提前触发同一套「首访迁移」。库打不开只报错，不毁库。 */
     override suspend fun loadFromDisk() {
         mutex.withLock {

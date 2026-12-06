@@ -310,6 +310,7 @@
     <string name="backup_cat_pet_form">フォーム</string>
     <string name="backup_cat_avatar">アバター</string>
     <string name="backup_cat_attachments">チャット添付</string>
+    <string name="backup_cat_local_state">ローカル状態（検索履歴／消去記録）</string>
     <string name="settings_data_has_content">内容あり</string>
     <string name="settings_data_no_content">この端末にはまだこの種類のデータがありません</string>
     <string name="settings_data_pwd_label">エクスポートパスフレーズ</string>

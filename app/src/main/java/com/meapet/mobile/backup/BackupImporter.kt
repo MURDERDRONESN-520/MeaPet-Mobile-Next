@@ -27,6 +27,9 @@ interface BackupApplier {
     suspend fun applyKnowledge(text: String): BackupUndo?
     suspend fun applyNotes(text: String): BackupUndo?
 
+    /** 本地状态（搜索历史 + 知识库清除锚点）：从 JSON 条目回灌到各自的独立存储。 */
+    suspend fun applyLocalState(json: String): BackupUndo?
+
     /** 壁纸按包内记录的现名落地；实现侧决定最终路径与生效方式。 */
     suspend fun applyWallpaper(fileName: String, source: File): BackupUndo?
 
@@ -75,6 +78,8 @@ class BackupImporter(
         BackupCategory.AVATAR,
         // 聊天附件殿后：与 CHAT 各自独立勾选（消息条目与文件条目是两回事），回滚逆序互不牵连
         BackupCategory.ATTACHMENTS,
+        // 本地状态最末：与其余类别无依赖，殿后不动既有回滚顺序断言
+        BackupCategory.LOCAL_STATE,
     )
 
     suspend fun import(
@@ -128,6 +133,8 @@ class BackupImporter(
                         applier.applyKnowledge(mappedText())
                     BackupCategory.NOTES ->
                         applier.applyNotes(mappedText())
+                    BackupCategory.LOCAL_STATE ->
+                        applier.applyLocalState(mappedText())
                     BackupCategory.PET_FORM -> {
                         val out = File(stageFile.parentFile, "pet_forms_in.zip")
                         tempFiles += out

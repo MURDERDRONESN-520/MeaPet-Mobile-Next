@@ -59,6 +59,7 @@ class MemoryToDiaryMigrationTest {
             return n
         }
         override suspend fun clearedOn(): LocalDate? = null
+        override suspend fun setClearedOn(day: LocalDate?) = Unit
         override suspend fun exportText() = null
         override suspend fun loadFromDisk() = Unit
         override fun hasCipherStoredData() = false

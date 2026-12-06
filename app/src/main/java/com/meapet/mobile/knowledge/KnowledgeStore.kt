@@ -66,6 +66,12 @@ interface KnowledgeStore {
     /** [clearAll] 落下的锚点：最近一次数据管理清除发生在哪一天；从未清除过返回 null。 */
     suspend fun clearedOn(): java.time.LocalDate?
 
+    /**
+     * 备份导入用：把清除锚点设为指定日（null=删除锚点，恢复"从未清除"）。
+     * 与 [clearedOn] 成对——严格口径下这是用户操作产生的状态，换机须跟走。
+     */
+    suspend fun setClearedOn(day: java.time.LocalDate?)
+
     /** 回滚用：把 [replaceWith] 交还原样装回。 */
     suspend fun restoreAll(items: List<KnowledgeCard>)
 

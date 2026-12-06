@@ -310,6 +310,7 @@
     <string name="backup_cat_pet_form">Form</string>
     <string name="backup_cat_avatar">Avatar</string>
     <string name="backup_cat_attachments">Chat attachments</string>
+    <string name="backup_cat_local_state">Local state (search history / clear record)</string>
     <string name="settings_data_has_content">Has content</string>
     <string name="settings_data_no_content">Nothing in this category on this device yet</string>
     <string name="settings_data_pwd_label">Export passphrase</string>

@@ -500,6 +500,7 @@ private fun BackupCategory.labelRes(): Int = when (this) {
     BackupCategory.PET_FORM -> R.string.backup_cat_pet_form
     BackupCategory.AVATAR -> R.string.backup_cat_avatar
     BackupCategory.ATTACHMENTS -> R.string.backup_cat_attachments
+    BackupCategory.LOCAL_STATE -> R.string.backup_cat_local_state
 }
 
 /** 可展开栏的标题行：标题 + 当前状态摘要 + 展开箭头（收起时也读得懂这一节现在是什么情形）。 */

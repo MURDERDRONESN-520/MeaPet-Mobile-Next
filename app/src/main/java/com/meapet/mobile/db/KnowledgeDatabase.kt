@@ -249,6 +249,10 @@ interface KnowledgeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putMeta(row: KnowledgeMetaRow)
 
+    /** 备份导入用：删一条 meta（清除锚点恢复"从未清除"时）。 */
+    @Query("DELETE FROM knowledge_meta WHERE `key` = :key")
+    suspend fun deleteMeta(key: String)
+
     // ── 旁挂向量（dense 腿用；形状见 [KnowledgeVecRow]）────────
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

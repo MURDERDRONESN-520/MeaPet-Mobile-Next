@@ -34,6 +34,10 @@ data class BackupSources(
     val cacheDir: File? = null,
     /** 聊天附件目录（`filesDir/chat_attachments`）；没有附件时为 null 或空目录。 */
     val attachmentFilesDir: File? = null,
+    /** 日记搜索历史的编码原文（DiarySearchHistory.encode）；没有为 null。 */
+    val searchHistoryText: String? = null,
+    /** 知识库清除锚点（ISO 日期）；没清过为 null。 */
+    val knowledgeClearedDate: String? = null,
 )
 
 /**
@@ -91,6 +95,20 @@ object BackupCollector {
         if (BackupCategory.NOTES in selected) {
             sources.notesText?.takeIf { it.isNotBlank() }?.let {
                 items += BackupItem.Text(BackupExporter.pathFor(BackupCategory.NOTES), it)
+            }
+        }
+        if (BackupCategory.LOCAL_STATE in selected) {
+            // 搜索历史与清除锚点都是用户产生、官方拿不到的数据——严格口径下随包走。
+            // 两项都空时不产生条目（避免空壳包）。
+            val local = kotlinx.serialization.json.buildJsonObject {
+                sources.searchHistoryText?.let { put("search_history", kotlinx.serialization.json.JsonPrimitive(it)) }
+                sources.knowledgeClearedDate?.let { put("knowledge_cleared", kotlinx.serialization.json.JsonPrimitive(it)) }
+            }
+            if (local.isNotEmpty()) {
+                items += BackupItem.Text(
+                    BackupExporter.pathFor(BackupCategory.LOCAL_STATE),
+                    local.toString(),
+                )
             }
         }
         if (BackupCategory.PET_FORM in selected) {

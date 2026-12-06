@@ -60,6 +60,8 @@ class BackupImportTest {
                 selectedPetForm = "live2d:live2d-7",
                 cacheDir = dir,
                 attachmentFilesDir = attachments,
+                searchHistoryText = "[\"历史词\"]",
+                knowledgeClearedDate = "2026-12-01",
             )
         )
         val zip = File(dir, "pkg_${System.nanoTime()}.zip")
@@ -87,6 +89,7 @@ class BackupImportTest {
         override suspend fun applyMemory(text: String): BackupUndo? = touch(BackupCategory.MEMORY, text)
         override suspend fun applyKnowledge(text: String): BackupUndo? = touch(BackupCategory.KNOWLEDGE, text)
         override suspend fun applyNotes(text: String): BackupUndo? = touch(BackupCategory.NOTES, text)
+        override suspend fun applyLocalState(json: String): BackupUndo? = touch(BackupCategory.LOCAL_STATE, json)
 
         var petBundleBytes: ByteArray? = null
 
@@ -144,6 +147,10 @@ class BackupImportTest {
         assertEquals("[]", applier.received[BackupCategory.MEMORY])
         assertEquals("[]", applier.received[BackupCategory.KNOWLEDGE])
         assertEquals("[]", applier.received[BackupCategory.NOTES])
+        // 本地状态（2026-12-07 严格口径）：搜索历史与清除锚点随包走
+        val localState = applier.received.getValue(BackupCategory.LOCAL_STATE)
+        assertTrue("搜索历史应入包", localState.contains("历史词"))
+        assertTrue("清除锚点应入包", localState.contains("2026-12-01"))
         assertTrue(applier.received.getValue(BackupCategory.SETTINGS).contains("导入回来的模型"))
         assertFalse("api_key 不该绕道回来", applier.received.getValue(BackupCategory.SETTINGS).contains("sk-SECRET"))
         assertNotNull("形象 bundle 应落到 applier", applier.petBundleBytes)

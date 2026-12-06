@@ -245,10 +245,15 @@ class KnowledgeRepository(
     }
 
     /** 把清除锚点钉到指定日（[clearAll] 用今天落它；单测注入固定日期）。 */
-    internal suspend fun markClearedOn(day: java.time.LocalDate) {
+    internal suspend fun markClearedOn(day: java.time.LocalDate) = setClearedOn(day)
+
+    /** 备份导入用：写入指定日；null=删锚点（恢复"从未清除"）。 */
+    override suspend fun setClearedOn(day: java.time.LocalDate?) {
         mutex.withLock {
-            runCatching { clearedMarkerFile.writeText(day.toString()) }
-                .onFailure { Log.w(TAG, "Failed to persist knowledge cleared marker", it) }
+            runCatching {
+                if (day == null) clearedMarkerFile.delete()
+                else clearedMarkerFile.writeText(day.toString())
+            }.onFailure { Log.w(TAG, "Failed to set knowledge cleared marker", it) }
         }
     }
 

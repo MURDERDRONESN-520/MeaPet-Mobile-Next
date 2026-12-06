@@ -630,6 +630,15 @@ object BackupExportKeys {
         SettingsKeys.WEB_SEARCH_ANYSEARCH_KEY,
     )
 
+    /** 敏感确认态（bool）：与凭证同属独立类别、默认不勾选——用户同意把内容发给外部的记录。 */
+    val CREDENTIALS_BOOL = listOf(
+        SettingsKeys.CLICK_POETRY_PRIVACY_ACKED,
+        SettingsKeys.CLICK_POETRY_SEARCH_PRIVACY_ACKED,
+    )
+
+    // 2026-12-07 严格口径全面执行：凡不能从官方获取的数据一律入包——
+    // 此前 G4 封版排除的 widgets/first_chat_date/region/pet_name、开发者选项、同意态、
+    // 运行进度、设备绑定档位全部进表；仅敏感项（api_key 类、两条取诗隐私确认态）单列。
     val STRING = listOf(
         "api_url", "model", "protocol", "reasoning_effort", "system_prompt", "theme_mode", "color_preset",
         "click_poetry_search_keywords", "update_check_url", "avatar",
@@ -639,6 +648,11 @@ object BackupExportKeys {
         SettingsKeys.DAILY_OPENING_RSS_URLS,
         // multi-provider：非 key 配置随设置导出；各 provider 的 key 走凭证类别
         SettingsKeys.PROVIDERS_JSON,
+        // ── 2026-12-07 严格口径新增 ──
+        SettingsKeys.APP_LANGUAGE, SettingsKeys.CONTEXT_USAGE, SettingsKeys.GAME_STATE,
+        SettingsKeys.OPENING_FALLBACK_PICK, SettingsKeys.OPENING_LAST_DATE, SettingsKeys.PET_NAME,
+        SettingsKeys.PROVIDER_MIGRATION_DONE, SettingsKeys.REGION, SettingsKeys.SCREEN_VISION_MODEL,
+        SettingsKeys.TRANSLATION_TARGET_LANG, SettingsKeys.WALLPAPER_PATH, SettingsKeys.WIDGETS,
     )
 
     val INT = listOf(
@@ -646,14 +660,31 @@ object BackupExportKeys {
         // 症状是"新机器上它突然记不住之前聊过的细节"
         "max_tokens", "context_window_tokens", "summary_interval",
         SettingsKeys.GAME_AI_PACE, SettingsKeys.GO_BOARD_SIZE, SettingsKeys.AFFECTION,
+        SettingsKeys.CLICK_POETRY_PROBABILITY, SettingsKeys.CLICK_POETRY_SEARCH_PROBABILITY,
+        SettingsKeys.EXCHANGE_COUNT, SettingsKeys.LAST_SEEN_VERSION_CODE,
+        SettingsKeys.ONBOARDING_OPEN_COUNT, SettingsKeys.ONBOARDING_STAGE,
+        SettingsKeys.PET_TEXTURE_MAX_EDGE, SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC,
+        SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC, SettingsKeys.SCREEN_VISION_FAIL_COUNT,
     )
 
     val DOUBLE = listOf(
         "temperature", "chat_bubble_alpha", "wallpaper_blur", "tts_length_scale",
+        SettingsKeys.SLASH_PREVIEW_ALPHA,
     )
 
     val FLOAT = listOf(
         "pet_offset_x", "pet_offset_y", "pet_scale",
+        SettingsKeys.OVERLAY_ART_H_DP, SettingsKeys.OVERLAY_WIN_H_DP,
+        SettingsKeys.OVERLAY_WIN_RATIO_H, SettingsKeys.OVERLAY_WIN_RATIO_W,
+    )
+
+    /** 首日时间戳（相处起点）——Long 通道，编码为 JSON 数字不丢精度。 */
+    val LONG = listOf(SettingsKeys.FIRST_CHAT_DATE)
+
+    /** 屏幕识别黑名单是 Set<String>（包名集合 / 显示名缓存），走 JSON 数组收发。 */
+    val STRING_SET = listOf(
+        SettingsKeys.SCREEN_RECOGNITION_BLACKLIST,
+        SettingsKeys.SCREEN_RECOGNITION_BLACKLIST_LABELS,
     )
 
     val BOOL = listOf(
@@ -662,7 +693,22 @@ object BackupExportKeys {
         "tts_main_enabled", "tts_overlay_enabled",
         SettingsKeys.ENABLE_DIARY_GENERATION,
         SettingsKeys.ENABLE_DAILY_OPENING,
+        SettingsKeys.ASR_ONLY_FILL, SettingsKeys.AT_REST_ENCRYPTION_ENABLED,
+        SettingsKeys.BACKUP_NOTICE_ACKED, SettingsKeys.DAILY_OPENING_ACKED,
+        SettingsKeys.DEVELOPER_MODE_ENABLED, SettingsKeys.DLC_ASR_ENABLED,
+        SettingsKeys.DLC_EMBEDDING_ENABLED, SettingsKeys.DLC_LOCAL_SCREEN_ENABLED,
+        SettingsKeys.DLC_TOOLBOX_ENABLED, SettingsKeys.DLC_TOOLBOX_IMPORTED,
+        SettingsKeys.DLC_TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
+        SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
+        SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,
+        SettingsKeys.SCREEN_A11Y_EVER_ENABLED, SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED,
+        SettingsKeys.SCREEN_LOCAL_VISION_ENABLED, SettingsKeys.SCREEN_OCR_ENABLED,
+        SettingsKeys.SCREEN_RECOGNITION_ENABLED, SettingsKeys.SCREEN_VISION_CHAT_MODEL,
+        SettingsKeys.SCREEN_VISION_ENABLED, SettingsKeys.SCREEN_VISION_TWO_MODEL,
+        SettingsKeys.SHOW_AVATAR, SettingsKeys.SHOW_TAP_ZONES,
+        SettingsKeys.TTS_DIARY_AUTO_READ, SettingsKeys.TTS_SKIP_PARENTHESES,
+        SettingsKeys.UPDATE_CHECK_RESOLVED,
     )
 
-    val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + BOOL
+    val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + LONG + STRING_SET + BOOL
 }

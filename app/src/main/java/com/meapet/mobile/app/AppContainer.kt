@@ -987,7 +987,21 @@ class AppContainer(
             // 设置（端点/模型/Key）变更后容量缓存失效并后台重探（llz 9b08e9d）
             contextCapacity.refresh()
         },
-        runImportConversion = { text -> runImportConversion(text) }
+        runImportConversion = { text -> runImportConversion(text) },
+        applyLocalStateHook = { patch ->
+            // 2026-12-07 严格口径：搜索历史与清除锚点随包走，且「包里没有某项」不动当前状态。
+            val history = com.meapet.mobile.settings.DiarySearchHistoryStore(context)
+            val oldSearch = history.exportRaw()
+            val oldCleared = knowledgeStore.clearedOn()?.toString()
+            patch["search_history"]?.let { history.importRaw(it) }
+            patch["knowledge_cleared"]?.let { day -> knowledgeStore.setClearedOn(java.time.LocalDate.parse(day)) }
+            suspend {
+                patch["search_history"]?.let { history.importRaw(oldSearch) }
+                patch["knowledge_cleared"]?.let {
+                    knowledgeStore.setClearedOn(oldCleared?.let { d -> java.time.LocalDate.parse(d) })
+                }
+            }
+        }
     )
 
     /** 生命周期管理器。 */

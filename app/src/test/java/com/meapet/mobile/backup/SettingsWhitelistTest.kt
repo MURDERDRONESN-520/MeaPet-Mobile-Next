@@ -5,8 +5,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.meapet.mobile.settings.BackupExportKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -78,6 +81,15 @@ class SettingsWhitelistTest {
         this[intPreferencesKey("exchange_count")] = 7
         this[intPreferencesKey("click_poetry_probability")] = 55
         this[intPreferencesKey("click_poetry_search_probability")] = 44
+        // 2026-12-07 严格口径：白名单每个键都给一个值（已有特定值的不覆盖），
+        // 让 roundtrip 测试逐键验证「导出→导入=同一份设置」，包括 LONG / STRING_SET 两条新通道。
+        BackupExportKeys.STRING.forEach { if (this[stringPreferencesKey(it)] == null) this[stringPreferencesKey(it)] = "s-$it" }
+        BackupExportKeys.INT.forEach { if (this[intPreferencesKey(it)] == null) this[intPreferencesKey(it)] = 42 }
+        BackupExportKeys.DOUBLE.forEach { if (this[doublePreferencesKey(it)] == null) this[doublePreferencesKey(it)] = 0.5 }
+        BackupExportKeys.FLOAT.forEach { if (this[floatPreferencesKey(it)] == null) this[floatPreferencesKey(it)] = 0.25f }
+        BackupExportKeys.LONG.forEach { if (this[longPreferencesKey(it)] == null) this[longPreferencesKey(it)] = 123456L }
+        BackupExportKeys.STRING_SET.forEach { if (this[stringSetPreferencesKey(it)] == null) this[stringSetPreferencesKey(it)] = setOf("a", "b") }
+        BackupExportKeys.BOOL.forEach { if (this[booleanPreferencesKey(it)] == null) this[booleanPreferencesKey(it)] = true }
     }
 
     @Test
@@ -89,18 +101,25 @@ class SettingsWhitelistTest {
         )
     }
 
+    /**
+     * 2026-12-07 严格口径：仅敏感项（api_key 类、两条取诗隐私确认态）不进设置包——
+     * 它们走独立类别、默认不勾选。开发者选项 / 同意态 / 运行进度 / 设备绑定档位此前虽被 G4 排除，
+     * 现已按「不能从官方获取即用户数据」全部入包。
+     */
     @Test
-    fun export_excludesSensitiveAndDevKeys() {
+    fun export_excludesOnlySensitiveKeys() {
         val text = SettingsWhitelist.encodeFrom(snapshot())
         for (forbidden in listOf(
-            "api_key", "wallpaper_path", "developer_mode_enabled",
-            "click_poetry_privacy_acked", "click_poetry_search_privacy_acked",
-            "knowledge_cloud_sweep_acked", "knowledge_gen_acked",
-            "daily_opening_acked", "opening_last_date",
-            "first_launch", "exchange_count",
-            "click_poetry_probability", "click_poetry_search_probability",
+            "api_key", "click_poetry_privacy_acked", "click_poetry_search_privacy_acked",
         )) {
-            assertFalse("排除键泄漏进包: $forbidden", text.contains(forbidden))
+            assertFalse("敏感键泄漏进包: $forbidden", text.contains(forbidden))
+        }
+        // 此前排除、现按严格口径入包的键必须真的在包里
+        for (included in listOf(
+            "wallpaper_path", "developer_mode_enabled", "first_launch", "exchange_count",
+            "click_poetry_probability", "opening_last_date", "widgets", "first_chat_date", "region",
+        )) {
+            assertTrue("用户数据应入包: $included", text.contains(included))
         }
         assertTrue(text.contains("https://example.test/v1"))
         assertTrue(text.contains("春风,明月"))

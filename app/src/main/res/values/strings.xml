@@ -311,6 +311,7 @@
     <string name="backup_cat_pet_form">形象</string>
     <string name="backup_cat_avatar">头像</string>
     <string name="backup_cat_attachments">聊天附件</string>
+    <string name="backup_cat_local_state">本地状态（搜索历史 / 清除记录）</string>
     <string name="settings_data_has_content">有内容</string>
     <string name="settings_data_no_content">本机这一类还没有东西</string>
     <string name="settings_data_pwd_label">导出口令</string>

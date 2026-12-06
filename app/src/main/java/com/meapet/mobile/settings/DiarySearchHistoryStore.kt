@@ -19,6 +19,16 @@ class DiarySearchHistoryStore(context: Context) {
         prefs.edit().putString(KEY_HISTORY, DiarySearchHistory.encode(items)).apply()
     }
 
+    /** 备份导出用：返回编码原文（null=从未搜过）。 */
+    fun exportRaw(): String? = prefs.getString(KEY_HISTORY, null)
+
+    /** 备份导入用：整值回灌（null=清成从未搜过）；返回旧值供撤销。 */
+    fun importRaw(raw: String?): String? {
+        val before = prefs.getString(KEY_HISTORY, null)
+        prefs.edit().apply { if (raw == null) remove(KEY_HISTORY) else putString(KEY_HISTORY, raw) }.apply()
+        return before
+    }
+
     private companion object {
         const val PREFS_NAME = "diary_search_history"
         const val KEY_HISTORY = "queries"

@@ -59,6 +59,8 @@ object BackupFormat {
         "avatar" to 1,
         // 聊天附件（attachment-input）：文件类条目，与 pet_form 同形（内嵌 bundle），恒 1。
         "attachments" to 1,
+        // 本地状态（搜索历史 + 清除锚点）：JSON 单条目，首版 schema 1
+        "local_state" to 1,
     )
 
     /**
@@ -141,6 +143,13 @@ enum class BackupCategory(val entryName: String) {
      * 换机后带附件的消息可回看，不变 `[附件缺失]` 占位。
      */
     ATTACHMENTS("attachments"),
+
+    /**
+     * 本地状态（2026-12-07 严格口径）：日记搜索历史 + 知识库清除锚点。
+     * 两者都是用户产生、官方拿不到的数据，此前散在独立 SharedPreferences / 文件里不入包，
+     * 换机即丢；现打包成一个 JSON 条目 `files/local_state` 随备份走。
+     */
+    LOCAL_STATE("local_state"),
     ;
 
     companion object {

@@ -46,8 +46,12 @@ data class ManagedCount(val count: Int, val bytes: Long = 0L) {
 }
 
 data class BackupUiState(
-    /** 导出默认全勾——来这一页的前提就是"我要备份"。 */
-    val exportSelection: Set<BackupCategory> = BackupCategory.values().toSet(),
+    /**
+     * 导出默认勾全部，但**凭证/敏感类别默认不勾**（2026-12-07 人裁）：
+     * api_key、联网搜索 key、两条取诗隐私确认态都是敏感项，必须用户显式点名才进包。
+     * 来这一页的前提是"我要备份"，但那不等于同意把凭证/隐私同意态交出去。
+     */
+    val exportSelection: Set<BackupCategory> = BackupCategory.values().toSet() - BackupCategory.CREDENTIALS,
     /** 导入默认全不勾——覆盖在用数据这件事必须逐项点名。 */
     val importSelection: Set<BackupCategory> = emptySet(),
     val busy: Boolean = false,
@@ -314,6 +318,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             attachmentFilesDir = java.io.File(
                 container.filesDir, com.meapet.mobile.chat.AttachmentStore.CHAT_ATTACHMENTS_DIR
             ),
+            // 本地状态（2026-12-07 严格口径）：搜索历史与知识库清除锚点都随包走
+            searchHistoryText = com.meapet.mobile.settings.DiarySearchHistoryStore(getApplication()).exportRaw(),
+            knowledgeClearedDate = container.knowledgeStore.clearedOn()?.toString(),
         )
     }
 

@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Data compatibility
+
+- **入包口径全面收紧（2026-12-07 人裁）**：凡不能从官方获取的数据一律视为用户数据、必须进备份包。设置白名单由 38 键扩到 **97 键**——此前 G4 封版排除的 `widgets` / `first_chat_date` / `region` / `pet_name`、开发者选项、同意态、运行进度、设备绑定档位全部入表；新增 LONG（首日时间戳）与 STRING_SET（屏幕识别黑名单）两条类型通道。
+- **敏感项单列、默认不勾选**：`api_key` / 联网搜索 key / 两条取诗隐私确认态归入 `CREDENTIALS` 类别，导出默认不再勾选，须用户显式点名（Boolean 确认态与 String key 分类型通道收发）。
+- **新增 `local_state` 备份类别**（schema 1）：日记搜索历史与知识库清除锚点此前散在独立 SharedPreferences / 侧档文件、换机即丢；现打包成 `files/local_state` 单条目随包走，导入殿后回灌、自带撤销。
+- 交换格式版本不变（chat/memory/knowledge=2，notes=1，credentials=1，format=1）；Room chat 在 1.9.0 基线 7 之上经三次纯加列迁移到 10（`toolCalls` / `turnId` / `interrupted`），覆盖安装路径已挂全。八源导入承诺不变。
+- 加键的单向性：新版本导出的设置包拿到旧版上导入会被拒（非白名单键整包拒）；旧包进新代码不受影响，符合既有单向前进口径。
+
 ## [1.9.0] - 2026-12-04
 
 正式版（`versionCode = 22`）。本版完成聊天附件输入、动态兜底响应、每日开场白、知情闸注册制与运行日志增强。

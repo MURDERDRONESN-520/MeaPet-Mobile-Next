@@ -9,6 +9,9 @@ import com.meapet.mobile.knowledge.KnowledgeStore
 import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.notes.NoteStore
 import com.meapet.mobile.settings.SettingsManager
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
 /**
@@ -44,7 +47,21 @@ class AppBackupApplier(
     private val onSettingsChanged: () -> Unit = {},
     /** 导入路径的转换总线入口：旧记忆文本 → 经总线转日记（带包内文本）。 */
     private val runImportConversion: suspend (String) -> Unit = { _ -> },
+    /**
+     * 本地状态（搜索历史 + 知识库清除锚点）回灌钩子。装配层实现具体存储读写并自带撤销。
+     * 传 Map 而非两个可空值——「包里没有这一项」必须表示"不动当前设备状态"，
+     * 不能被误读成"清掉它"；撤销由装配层按改前快照逐项回写。
+     */
+    private val applyLocalStateHook: suspend (Map<String, String>) -> BackupUndo? = { _ -> null },
 ) : BackupApplier {
+
+    override suspend fun applyLocalState(json: String): BackupUndo? {
+        val patch = kotlinx.serialization.json.Json.parseToJsonElement(json).jsonObject
+            .mapNotNull { (name, element) -> element.jsonPrimitive.contentOrNull?.let { name to it } }
+            .toMap()
+        if (patch.isEmpty()) return null
+        return applyLocalStateHook(patch)
+    }
 
     override suspend fun applySettings(json: String): BackupUndo? {
         val patch = SettingsWhitelist.decodeTo(json)
