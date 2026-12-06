@@ -3,6 +3,7 @@ package com.meapet.mobile.live2d
 import android.content.Context
 import android.util.Log
 import com.meapet.mobile.R
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,11 +18,41 @@ import kotlinx.coroutines.flow.update
 object PetFormApplier {
     private const val TAG = "PetFormApplier"
 
+    /**
+     * 本次进程的形象来源是否已按真值定过（pet-form-cold-start-fix）。
+     *
+     * `PetFiles.source` 的初值是 Builtin，而定源（[applyInitialForm]）要等 DataStore 快照就绪、
+     * 在 IO 协程里跑——GL 首帧若先于它排模型解析，读到的就是那个没定过的初值，
+     * 症状正是「选了非内置立绘、冷启动加载的却是内置」。
+     * 两条 GL 链（主界面 `Live2dManager.kickLoad`、悬浮窗 `Live2dOverlayRenderer`）排解析前
+     * 先 [awaitInitialFormApplied]，把「GL 起来之前定好」这条时序从"靠 onCreate 抢跑"
+     * 换成"靠信号显式对齐"。
+     */
+    private var initialApplied = CompletableDeferred<Unit>()
+
+    /** 定源未完成时挂起等待；完成后立即返回。预热失败路径由 applyInitialForm 的兜底完成。 */
+    suspend fun awaitInitialFormApplied() {
+        initialApplied.await()
+    }
+
+    /** 仅测试用：重置单例的定源状态，让时序契约测试之间不互相污染。 */
+    internal fun resetForTest() {
+        initialApplied = CompletableDeferred<Unit>()
+        PetFiles.setSource(PetFiles.Source.Builtin)
+    }
+
     /** 进程启动时按已存的值定来源（还没有 GL 上下文，不置重载旗）。 */
     fun applyInitialForm(context: Context, form: String) {
-        val src = resolve(context, form)
-        PetFiles.setSource(src)
-        Log.i(TAG, "初始形象：${describe(src)}")
+        // complete 放 finally：initialApplied 是两条 GL 链的硬闸，
+        // 定源若抛异常（快照/文件读取意外）也必须放行——否则首帧永久等下去，
+        // 立绘干脆不加载，比原来「定成内置」更糟。失败时按当前值（内置）放行，等同改动前。
+        try {
+            val src = resolve(context, form)
+            PetFiles.setSource(src)
+            Log.i(TAG, "初始形象：${describe(src)}")
+        } finally {
+            initialApplied.complete(Unit)
+        }
     }
 
     /** 用户在设置里切换形象：改来源并请求两处重载。 */

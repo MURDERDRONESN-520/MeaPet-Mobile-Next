@@ -98,7 +98,12 @@ class Live2dManager private constructor() {
         }
     }
 
-    private fun loadLoop() {
+    private suspend fun loadLoop() {
+        // 排解析前先等本次进程定源完成（pet-form-cold-start-fix）：
+        // PetFiles.source 初值是内置，定源要等 DataStore 快照就绪、在 IO 协程里跑。
+        // 首帧若抢在定源前读 source，选了非内置立绘也会加载内置（症状本体）。
+        // 等待期间本帧只画壁纸/立绘（A3），定源就绪后按真值加载一次——不闪内置再换。
+        PetFormApplier.awaitInitialFormApplied()
         while (true) {
             val dir = PetFiles.modelDir("$MODEL_DIR_NAME/")
             Log.d(TAG, "Loading model from: $dir$MODEL_JSON_NAME")

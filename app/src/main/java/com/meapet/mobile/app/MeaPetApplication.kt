@@ -47,14 +47,26 @@ class MeaPetApplication : Application() {
         // 1) 创建依赖容器
         container = AppContainer(this)
 
-        // 2) 形象来源（导入模型要在 GL 起来之前定好）
-        com.meapet.mobile.live2d.PetFormApplier.applyInitialForm(this, container.settingsManager.getPetForm())
-        // 2b) 摆位也要在 GL 起来之前推好，否则存着的偏移要等用户打开设置页才生效
-        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(
-            container.settingsManager.getPetOffsetX(),
-            container.settingsManager.getPetOffsetY(),
-            container.settingsManager.getPetScale()
-        )
+        // 2) 形象来源 + 摆位：定源前要等 DataStore 快照就绪（pet-form-cold-start-fix）。
+        //    原来在这条主线程同步读 getPetForm()/摆位 getter——此时 warmUp 的 IO 预热还没跑完，
+        //    读到空快照的默认值：pet_form=""→resolve 定成内置，选了非内置立绘也要手动切一次才恢复；
+        //    摆位同理，存着的偏移要等用户打开设置页才生效。
+        //    挪进 IO 协程、awaitLoaded 之后再定源（对齐 SettingsManager.awaitLoaded 先例：
+        //    启动期判定型读取不能靠同步 getter）。仍保持「导入模型要在 GL 起来之前定好」——
+        //    PetFormApplier.initialApplied 信号，GL 首帧排模型解析（kickLoad→loadLoop）前先 gate 它，
+        //    定源未就绪时首帧只画壁纸/立绘（A3），不会先闪内置再换。
+        container.applicationScope.launch(Dispatchers.IO) {
+            val sm = container.settingsManager
+            sm.awaitLoaded()
+            runCatching {
+                com.meapet.mobile.live2d.PetPlacement.applyFromSettings(
+                    sm.getPetOffsetX(), sm.getPetOffsetY(), sm.getPetScale()
+                )
+            }.onFailure { Log.w(TAG, "摆位定源失败（回落当前默认）", it) }
+            // 形象定源跑在最后：applyInitialForm 内部 finally 保证 initialApplied 必 complete，
+            // 两条 GL 链不会因这条协程出意外而永久等待立绘（那比原来「定成内置」更糟）。
+            com.meapet.mobile.live2d.PetFormApplier.applyInitialForm(applicationContext, sm.getPetForm())
+        }
 
         // 3) 注册生命周期回调
         registerComponentCallbacks(container.lifecycleManager)

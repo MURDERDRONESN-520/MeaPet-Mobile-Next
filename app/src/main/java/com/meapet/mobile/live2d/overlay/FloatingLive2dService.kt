@@ -305,6 +305,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         val settings = (application as? MeaPetApplication)?.container?.settingsManager
         serviceScope.launch {
             settings?.awaitLoaded()
+            // 形象定源要等 DataStore 快照就绪（pet-form-cold-start-fix）：overlay 首帧 loadModel
+            // 读 PetFiles.modelDir，source 没定过时读到内置初值。建窗前先等定源完成，
+            // 首帧按真值加载——不闪内置再换。与主界面 GL 链（Live2dManager.loadLoop）同一信号对齐。
+            com.meapet.mobile.live2d.PetFormApplier.awaitInitialFormApplied()
             createFloatingWindow()
             initOverlayWindows()
         }

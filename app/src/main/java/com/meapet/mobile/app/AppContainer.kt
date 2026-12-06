@@ -1256,6 +1256,10 @@ class AppContainer(
                 // 32 位 ARM 无原生核心时跳过预热：没必要为不存在的模型占内存
                 launch {
                     if (!com.meapet.mobile.live2d.Live2dSupport.isAvailable) return@launch
+                    // prewarmModel 按 PetFiles.hasOverride 决定要不要预热内置 assets：
+                    // 定源没跑过时读到内置初值会白预热（选了非内置的用户 assets 用不上）。
+                    // 等定源完成再判（pet-form-cold-start-fix 同一信号）。
+                    com.meapet.mobile.live2d.PetFormApplier.awaitInitialFormApplied()
                     runCatching {
                         com.meapet.mobile.live2d.Live2dManager.getInstance()
                             .prewarmModel(context)
