@@ -108,6 +108,25 @@ class ChatService(
     private fun safeApiUrl(): String = settingsManager.getApiUrl() ?: ""
 
     /**
+     * 推理档位的请求前校验（DSH 对齐，reasoning-effort-dsh-align）。
+     *
+     * DSH 在 `adapter.ts:432` 用 `resolveReasoningLevel` 按当前模型校验档位，不支持即本地拒绝；
+     * 我方老三键存的是 **wire 值**且可能在设置页切模型时残留（SettingsViewModel.selectModel 只 copy(model)），
+     * 直接发出去会撞服务端 400 `Unsupported parameter(s): 'reasoning'`（GLM-5.3 实测）。
+     *
+     * 校验口径：wire 值在该模型 [effortsFor] 的合法 wire 集合内才发；空串（off）与无 providerStore
+     * （兼容单测/老调用方）一律原样放行。返回空串即不发送推理字段（与 DSH 的 off→omit 同语义）。
+     */
+    private fun effectiveEffort(model: String): String {
+        val wire = settingsManager.getReasoningEffort()
+        if (wire.isEmpty()) return ""
+        val store = providerStore ?: return wire
+        val providerId = store.providerForModel(model)?.id ?: return wire
+        val allowedWires = store.effortsFor(providerId, model).values
+        return resolveEffortWire(wire, allowedWires)
+    }
+
+    /**
      * 请求管道（request-pipeline-modular）：normal 路径走 RequestExecutor + ResultHandler。
      * 错误一等公民（RequestOutcome），tool loop/fallback 仍用直接 client（保留现状）。
      */
@@ -401,6 +420,14 @@ class ChatService(
 
     companion object {
         private const val TAG = "ChatService"
+
+        /**
+         * DSH `resolveReasoningLevel` 的 wire 判定（纯函数，便于 JVM 反证）：
+         * wire 在模型合法集合内才原样发；否则归 off（空串＝不发送推理字段）。
+         * 空 wire（off）恒放行——与 DSH「off→omit reasoning option」同语义。
+         */
+        internal fun resolveEffortWire(wire: String, allowedWires: Collection<String>): String =
+            if (wire.isEmpty() || wire in allowedWires) wire else ""
 
         /** 工具循环最多轮数：防止模型反复调工具不收敛。 */
         private const val MAX_TOOL_ROUNDS = 3
@@ -715,7 +742,7 @@ class ChatService(
                         )
                         loop.run(
                             protocol = settingsManager.getProtocol(),
-                            effort = settingsManager.getReasoningEffort(),
+                            effort = effectiveEffort(model),
                             provider = providerStore?.providerForModel(model)?.id.orEmpty(),
                             apiKey = safeApiKey(),
                             baseUrl = safeApiUrl(),
@@ -795,7 +822,7 @@ class ChatService(
                         Log.d(TAG, "pipeline path=fallback turn=${userMessage.id}")
                         // fallback 走请求管道（错误一等公民，统一处理）
                         val fallbackProtocol = settingsManager.getProtocol()
-                        val fallbackEffort = settingsManager.getReasoningEffort()
+                        val fallbackEffort = effectiveEffort(model)
                         val outcome = requestExecutor.execute(
                             protocol = fallbackProtocol, model = model,
                             provider = providerStore?.providerForModel(model)?.id.orEmpty(),
@@ -841,7 +868,7 @@ class ChatService(
                             turnId = userMessage.id,
                             provider = currentProvider?.id ?: "",
                             model = model,
-                            effort = settingsManager.getReasoningEffort(),
+                            effort = effectiveEffort(model),
                             maxTokens = maxTokens,
                             systemPrompt = systemPrompt,
                             tools = kotlinx.serialization.json.Json.encodeToString(
@@ -852,7 +879,7 @@ class ChatService(
                     }
                     // 走请求管道：RequestExecutor（错误一等公民）→ ResultHandler（解析+互校）
                     val protocol = settingsManager.getProtocol()
-                    val effort = settingsManager.getReasoningEffort()
+                    val effort = effectiveEffort(model)
                     val outcome = requestExecutor.execute(
                         protocol = protocol,
                         model = model,

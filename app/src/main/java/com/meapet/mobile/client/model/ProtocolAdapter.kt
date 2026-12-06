@@ -144,20 +144,30 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
         // DSH/pi-ai: supportsReasoningEffort=false 时端点不接受 reasoning_effort——
         // 所有 thinkingFormat 分支都不得下发档位字段（仍可下发各家自己的思考开关）。
         val effortAllowed = compat?.supportsReasoningEffort != false
+        // on 看原始 effort（用户是否选了思考）——supportsReasoningEffort=false 的端点要用它决定各家开关的 enabled；
+        // effectiveEffort 只控制「是否下发档位值」，不支持 effort 的端点恒不下发。
+        val on = effort.isNotBlank()
         val effectiveEffort = if (effortAllowed) effort else ""
-        val on = effectiveEffort.isNotBlank()
         val budget = thinkingBudgetForLevel(effectiveEffort, maxTokens)
-        when (compat?.thinkingFormat) {
+        // DSH 对齐（reasoning-effort-dsh-align）：off 且端点支持 reasoning_effort 时，整个推理字段不发——
+        // DSH `profileOptions` 的 `reasoning === 'off' ? undefined : reasoning`（adapter.ts:152）。
+        // 之前 openrouter 分支 off 时仍写 `reasoning:{effort:"none"}`，端点不认该字段 → 400
+        // `Unsupported parameter(s): 'reasoning'`（GLM-5.3 实测）。
+        // 注意：supportsReasoningEffort=false 的端点要的是各家「开关」（reasoning:{enabled} / thinking:{type}），
+        // 这些与档位无关、off 时也必须写（表示关闭），所以只在「支持 effort 且 off」时跳过。
+        // 不能用提前 return：后面的 openRouterRouting 与思考无关，不能跳过。
+        val skipThinkingFields = effortAllowed && !on
+        if (!skipThinkingFields) when (compat?.thinkingFormat) {
             "zai" -> {
                 put("thinking", buildJsonObject {
                     put("type", if (on) "enabled" else "disabled")
                     put("clear_thinking", false)
                 })
-                if (on) put("reasoning_effort", effort)
+                if (effortAllowed && on) put("reasoning_effort", effort)
             }
             "qwen" -> {
                 put("enable_thinking", on)
-                if (on) put("reasoning_effort", effort)
+                if (effortAllowed && on) put("reasoning_effort", effort)
             }
             "qwen-chat-template" -> put("chat_template_kwargs", buildJsonObject {
                 put("enable_thinking", on)
@@ -171,21 +181,21 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
             }
             "deepseek" -> {
                 put("thinking", buildJsonObject { put("type", if (on) "enabled" else "disabled") })
-                if (on) put("reasoning_effort", effort)
+                if (effortAllowed && on) put("reasoning_effort", effort)
             }
             "openrouter" -> {
-                // 同上：不在 reasoning 对象里塞 effort
-                put("reasoning", buildJsonObject {
-                    if (effortAllowed) put("effort", if (on) effort else "none")
-                    if (!effortAllowed) put("enabled", on)
-                })
+                // 端点支持 reasoning_effort 时优先写它（nvidia 中转实测：写 reasoning 对象→400
+                // `Unsupported parameter(s): 'reasoning'`，写 reasoning_effort→200 且思考生效）。
+                // 只有端点明确不支持 reasoning_effort 时才写各家的 reasoning 对象开关。
+                if (effortAllowed) put("reasoning_effort", effort)
+                else put("reasoning", buildJsonObject { put("enabled", on) })
             }
             "together" -> {
-                put("reasoning", buildJsonObject { put("enabled", on) })
-                if (on) put("reasoning_effort", effort)
+                if (effortAllowed) put("reasoning_effort", effort)
+                else put("reasoning", buildJsonObject { put("enabled", on) })
             }
             "string-thinking" -> put("thinking", if (on) effectiveEffort else "none")
-            else -> if (on) put("reasoning_effort", effort) // OpenAI 标准
+            else -> if (effortAllowed && on) put("reasoning_effort", effort) // OpenAI 标准
         }
         // thinkingTokenBudgetField：思考与回答共享 max_tokens 时留余量，独立顶层预算字段
         compat?.thinkingTokenBudgetField?.let { field -> budget?.let { put(field, it) } }

@@ -2095,7 +2095,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun selectModel(model: String) {
         viewModelScope.launch {
             if (model == settingsManager.getModel()) return@launch
-            settingsManager.writeCurrentSelection(settingsManager.currentSelection().copy(model = model))
+            // DSH 对齐（reasoning-effort-dsh-align）：切模型时按新模型能力重算 effort——
+            // 旧模型选的 wire 值若不在新模型合法集合内就归 off，避免请求时撞 400。
+            val cur = settingsManager.currentSelection()
+            val store = containerProviderStore
+            val providerId = store.providerForModel(model)?.id
+            val effort = if (cur.effort.isEmpty() || providerId == null) cur.effort
+            else if (cur.effort in store.effortsFor(providerId, model).values) cur.effort
+            else ""
+            settingsManager.writeCurrentSelection(cur.copy(model = model, effort = effort))
         }
     }
 

@@ -155,10 +155,14 @@ class ProtocolAdapterTest {
                 com.meapet.mobile.settings.ProviderCompat(thinkingFormat = fmt).extra()))
         // deepseek：thinking.type
         assertEquals("enabled", body("deepseek")["thinking"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
-        // openrouter：reasoning.effort
-        assertEquals("high", body("openrouter")["reasoning"]?.jsonObject?.get("effort")?.jsonPrimitive?.content)
-        // together：reasoning.enabled
-        assertEquals("true", body("together")["reasoning"]?.jsonObject?.get("enabled")?.jsonPrimitive?.content)
+        // openrouter/together：端点支持 reasoning_effort 时优先写它（DSH 对齐，nvidia 实测写 reasoning 对象→400）
+        assertEquals("high", body("openrouter")["reasoning_effort"]?.jsonPrimitive?.content)
+        assertTrue(!body("openrouter").containsKey("reasoning"))
+        assertEquals("high", body("together")["reasoning_effort"]?.jsonPrimitive?.content)
+        assertTrue(!body("together").containsKey("reasoning"))
+        // 端点明确不支持 reasoning_effort 时回落到各家 reasoning 对象开关
+        val openrouterNoEffort = body("openrouter") { copy(supportsReasoningEffort = false) }
+        assertEquals("true", openrouterNoEffort["reasoning"]?.jsonObject?.get("enabled")?.jsonPrimitive?.content)
         // string-thinking：thinking 字符串
         assertEquals("high", body("string-thinking")["thinking"]?.jsonPrimitive?.content)
         // qwen-chat-template：chat_template_kwargs
