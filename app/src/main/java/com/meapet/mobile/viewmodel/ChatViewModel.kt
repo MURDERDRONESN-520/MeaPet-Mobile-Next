@@ -89,6 +89,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val unstoredRetryTurns = mutableSetOf<String>()
 
     /**
+     * 用户主动打断的发送轮 id（cancel-interrupted-transcript）：sendMessage 的取消分支
+     * 据此走"干净中断"——不标 failed、不弹错误卡（人裁 2026-12-05，对齐 DSH agent.ts:454-463）。
+     */
+    private val interruptedSendTurns = mutableSetOf<String>()
+
+    /**
      * 当前被 dispatcher 认领的 turn（inbox 真排队后，连发会有多条乐观 user 同时在屏上，
      * 不能再拿"最后一条 user"判 fragment 归属，否则中间正文会被错判丢弃）。
      */
@@ -116,6 +122,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     if (current.messages.any { it.id == fragment.id }) current
                     else current.copy(messages = current.messages + fragment)
                 }
+            }
+        }
+        // 打断落库的半截回复即时上屏（cancel-interrupted-transcript）：
+        // ChatService 已把它以 interrupted 档入史，这里追加气泡不等 reload。
+        chatService.onInterruptedAssistant = { msg ->
+            _state.update { current ->
+                if (current.messages.any { it.id == msg.id }) current
+                else current.copy(messages = current.messages + msg)
             }
         }
         // 上下文用量横条：每次请求后回传的实测读数，写进 state 并落盘——
@@ -437,6 +451,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             is ChatEvent.Export -> exportConversation(event.uri)
             is ChatEvent.EditMessage -> editMessage(event.id, event.content)
             is ChatEvent.DismissError -> dismissError()
+            is ChatEvent.InterruptTurn -> interruptTurn()
             is ChatEvent.OpenGame -> openGame(event.type)
             is ChatEvent.CloseGame -> closeGame()
             is ChatEvent.DismissMemoryInfo -> dismissMemoryInfo()
@@ -820,6 +835,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 onSuccess = { (userMsg, assistantMsg) ->
                     // 被新发送/重试/清除顶替的旧协程：结果迟到，不回写（llz 3adf7df 代次保护）
                     if (sendGeneration != generation) return@fold
+                    interruptedSendTurns -= userMessage.id
                     _state.update { current ->
                         // 原位替换乐观 user（不删后追加）——工具轮的中间正文已追加在它后面，
                         // 删后追加会把 user 甩到 fragment 之后，导致"我查一下"出现在提问前。
@@ -842,6 +858,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { error ->
                     if (sendGeneration != generation) return@fold
+                    if (userMessage.id in interruptedSendTurns) {
+                        // 用户主动打断（cancel-interrupted-transcript）：干净中断——不标 failed、
+                        // 不弹错误卡（人裁 2026-12-05）。半截气泡已由 onInterruptedAssistant 追加。
+                        interruptedSendTurns -= userMessage.id
+                        _state.update { it.copy(isLoading = false) }
+                        return@fold
+                    }
                     if (error is UnstoredChatInputException) unstoredRetryTurns += userMessage.id
                     _state.update { current ->
                         current.copy(
@@ -1266,6 +1289,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun dismissError() {
         _state.update { it.copy(error = null) }
+    }
+
+    /**
+     * 打断在途生成（cancel-interrupted-transcript，人裁 2026-12-05：Esc 键 / 点击转圈）。
+     *
+     * 服务侧 `interruptActiveTurn()` 负责落半截 interrupted 气泡（经 onInterruptedAssistant
+     * 即时上屏）并取消当前 turn；这里登记被打断的轮 id——该轮对应的 sendJob 失败分支
+     * 据此走"干净中断"：不标 failed、不弹错误卡（DSH agent.ts:454-463：取消不撤回 user）。
+     */
+    private fun interruptTurn() {
+        // 服务侧登记并取消当前在途 turn，返回该轮 user 消息 id；无在途 turn 返回 null。
+        // 不能用"列表里最后一条 user"——inbox 排队连发时最后那句可能还没轮到执行。
+        val turnId = chatService.interruptActiveTurn() ?: return
+        interruptedSendTurns += turnId
     }
 
     private fun dismissMemoryInfo() {

@@ -502,6 +502,8 @@
     <string name="chat_injected_expand">スクリーン注入 · 画面の内容（タップで表示）</string>
     <string name="chat_summary_title">これまでのあらすじ</string>
     <string name="chat_typing">入力中...</string>
+    <string name="chat_cd_interrupt">生成を中断</string>
+    <string name="chat_interrupted_suffix">中断済み</string>
     <string name="chat_copy_question_title">この質問をコピー</string>
     <string name="chat_copy_reply_title">この返信をコピー</string>
     <string name="chat_edit_question_title">この質問を編集</string>

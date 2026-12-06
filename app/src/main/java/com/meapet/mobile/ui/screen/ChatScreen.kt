@@ -13,6 +13,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -350,6 +352,10 @@ fun ChatScreenContent(
             } else if (e.type == KeyEventType.KeyDown && e.key == Key.S) {
                 // 直达日记搜索页（验证 source-audit 返回语义：系统返回应回日记而非聊天）
                 currentPage = Page.DIARY_SEARCH
+                true
+            } else if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && chatState.isLoading) {
+                // Esc 打断在途生成（cancel-interrupted-transcript，人裁 2026-12-05）
+                chatViewModel.onEvent(ChatEvent.InterruptTurn)
                 true
             } else false
         }) {
@@ -949,7 +955,17 @@ private fun ChatPage(
                             contentAlignment = Alignment.Center
                         ) {
                             if (state.isLoading) {
-                                CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 3.dp, color = MaterialTheme.colorScheme.primary)
+                                // 转圈即打断按钮（cancel-interrupted-transcript，人裁 2026-12-05：
+                                // 点击生成中的转圈 = 打断），与 Esc 同一路事件
+                                val interruptDesc = stringResource(R.string.chat_cd_interrupt)
+                                CircularProgressIndicator(
+                                    Modifier
+                                        .size(40.dp)
+                                        .semantics { contentDescription = interruptDesc }
+                                        .clickable { chatViewModel.onEvent(ChatEvent.InterruptTurn) },
+                                    strokeWidth = 3.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                             } else {
                                 IconButton(
                                     onClick = if (effectiveTier == DisplayTier.TIER1) {

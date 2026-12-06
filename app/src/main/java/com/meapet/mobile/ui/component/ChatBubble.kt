@@ -472,6 +472,16 @@ private fun AssistantBubble(
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
+            // 打断尾标（cancel-interrupted-transcript）：半截回复留档，标出它不是完整回答
+            if (message.interrupted) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.chat_interrupted_suffix),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f * alpha),
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
         }
     }
 }

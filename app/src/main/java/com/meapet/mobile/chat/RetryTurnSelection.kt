@@ -1,6 +1,7 @@
 package com.meapet.mobile.chat
 
 internal class UnstoredChatInputException(message: String) : IllegalStateException(message)
+
 internal class RetryTargetUnavailableException(message: String) : IllegalStateException(message)
 
 /** One retry/regenerate target, resolved using message identity rather than UI position. */

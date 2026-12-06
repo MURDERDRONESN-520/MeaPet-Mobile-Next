@@ -51,6 +51,13 @@ data class ChatMessage(
     val failed: Boolean = false,
     val injected: Boolean = false,
     val summary: Boolean = false,
+    /**
+     * 仅 role=assistant：用户在生成途中**打断**后保留的半截回复标记（cancel-interrupted-transcript）。
+     * 对齐 DSH `assistant/message` 的 `interrupted:true`（agent.ts:493-515、types.ts:346-364）——
+     * 半截正文对用户可见、入后续请求投影（模型知道自己上次只说到一半），但不得被当成功回复
+     * 参与互校或作为重试锚点。无正文可留时不落这条（见 ChatService 取消分支）。
+     */
+    val interrupted: Boolean = false,
     /** 所属 turn 的 id：同一轮的 user + assistant 片段 + tool 结果共用，供整轮事务回滚/重试。 */
     val turnId: String? = null,
     /** 仅 role=tool：对应 assistant 声明里 tool_calls[].id。 */

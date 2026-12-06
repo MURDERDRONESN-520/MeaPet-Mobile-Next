@@ -502,6 +502,8 @@
     <string name="chat_injected_expand">Screen injection · Screen content (tap to view)</string>
     <string name="chat_summary_title">Recap so far</string>
     <string name="chat_typing">Typing...</string>
+    <string name="chat_cd_interrupt">Interrupt generation</string>
+    <string name="chat_interrupted_suffix">Interrupted</string>
     <string name="chat_copy_question_title">Copy this question</string>
     <string name="chat_copy_reply_title">Copy this reply</string>
     <string name="chat_edit_question_title">Edit this question</string>

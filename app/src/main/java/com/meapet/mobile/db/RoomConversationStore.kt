@@ -92,7 +92,7 @@ class RoomConversationStore(
 
     private fun openDatabase(): ChatDatabase =
         db ?: Room.databaseBuilder(context, ChatDatabase::class.java, ChatDatabase.NAME)
-            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5, ChatDatabase.MIGRATION_5_6, ChatDatabase.MIGRATION_6_7, ChatDatabase.MIGRATION_7_8, ChatDatabase.MIGRATION_8_9)
+            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5, ChatDatabase.MIGRATION_5_6, ChatDatabase.MIGRATION_6_7, ChatDatabase.MIGRATION_7_8, ChatDatabase.MIGRATION_8_9, ChatDatabase.MIGRATION_9_10)
             .apply { factoryProvider()?.let { openHelperFactory(it) } }
             .build()
             .also { db = it }
@@ -352,8 +352,8 @@ class RoomConversationStore(
             val state = dao.state()
             val watermark = state?.archivedThroughSeq ?: 0
             val currentRows = dao.activeRows(watermark)
-            val currentKeys = currentRows.map { StoreKey(it.id, it.content, it.failed, it.turnId) }
-            val targetKeys = target.messages.map { StoreKey(it.id, it.content, it.failed, it.turnId) }
+            val currentKeys = currentRows.map { StoreKey(it.id, it.content, it.failed, it.turnId, it.interrupted) }
+            val targetKeys = target.messages.map { StoreKey(it.id, it.content, it.failed, it.turnId, it.interrupted) }
 
             var p = 0
             val prefixLimit = minOf(currentKeys.size, targetKeys.size)
@@ -630,5 +630,5 @@ class RoomConversationStore(
     private suspend fun currentWatermark(): Int = dao.state()?.archivedThroughSeq ?: 0
 
     /** 差分比较键：id + 会后被同 id 改写的两个字段（正文、失败标记）。 */
-    private data class StoreKey(val id: String, val content: String, val failed: Boolean, val turnId: String?)
+    private data class StoreKey(val id: String, val content: String, val failed: Boolean, val turnId: String?, val interrupted: Boolean)
 }

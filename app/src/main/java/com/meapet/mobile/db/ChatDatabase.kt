@@ -62,6 +62,8 @@ data class ChatMessageRow(
     val toolCalls: String? = null,
     /** 同轮正文锚点（source-audit-fixes / MP-S01，8→9）：历史库升级后，无法确认归属的旧行保留 null。 */
     val turnId: String? = null,
+    /** 打断保留的半截回复标记（cancel-interrupted-transcript，9→10）：仅 assistant，旧行恒 0。 */
+    val interrupted: Boolean = false,
 ) {
     companion object {
         fun periodOf(ts: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -86,6 +88,7 @@ fun ChatMessage.toRow(seq: Int): ChatMessageRow = ChatMessageRow(
     attachment = attachment?.let { attachmentJson.encodeToString(AttachmentRef.serializer(), it) },
     toolCalls = toolCalls?.let { toolCallsJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(ToolCall.serializer()), it) },
     turnId = turnId,
+    interrupted = interrupted,
 )
 
 fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
@@ -107,6 +110,7 @@ fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
         runCatching { toolCallsJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ToolCall.serializer()), raw) }.getOrNull()
     },
     turnId = turnId,
+    interrupted = interrupted,
 )
 
 /** 附件引用的 JSON 编解码：只存最小字段，坏数据当作缺席（不连累整条消息加载）。 */
@@ -416,6 +420,16 @@ abstract class ChatDatabase : RoomDatabase() {
         val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `turnId` TEXT")
+            }
+        }
+
+        /**
+         * 9→10：消息加 `interrupted` 列（cancel-interrupted-transcript：打断保留的半截回复标记，
+         * 对齐 DSH assistant/message 的 interrupted:true）。纯加列、NOT NULL 默认 0——旧行不是打断回复。
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `interrupted` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

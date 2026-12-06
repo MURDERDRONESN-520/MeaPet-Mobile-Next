@@ -86,6 +86,12 @@ sealed interface ChatEvent {
     /** 清除错误。 */
     data object DismissError : ChatEvent
 
+    /**
+     * 打断在途生成（cancel-interrupted-transcript，人裁 2026-12-05）：
+     * 键盘 Esc 或点击生成中的转圈。半截正文以 interrupted 档保留，提问不标失败。
+     */
+    data object InterruptTurn : ChatEvent
+
     /** 打开全屏对局页（组件点按或 /命令，人裁 2026-11-09 两路入口）。 */
     data class OpenGame(val type: com.meapet.mobile.game.GameType) : ChatEvent
 

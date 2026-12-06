@@ -93,7 +93,7 @@ class ChatService(
      * 一轮会写回旧历史，覆盖另一轮刚提交的片段。所以守卫放在唯一写入口 ChatService。
      * [finished] 在取消分支与 finally 都执行完后完成，供插队/清除等待收尾。
      */
-    private class InFlightTurn(val job: Job) {
+    private class InFlightTurn(val job: Job, val turnId: String) {
         val finished = CompletableDeferred<Unit>()
     }
 
@@ -241,6 +241,10 @@ class ChatService(
     @Volatile
     internal var onDiscardedFragments: ((Set<String>) -> Unit)? = null
 
+    /** 用户打断落库的半截助手气泡（cancel-interrupted-transcript）：VM 据此即时追加，不等 reload。 */
+    @Volatile
+    internal var onInterruptedAssistant: ((ChatMessage) -> Unit)? = null
+
     // 草稿不进入 messages、会话事件或备份；同一聊天队列同时只执行一个请求。
     private val _streamingPreview = MutableStateFlow<StreamingDraft?>(null)
     internal val streamingPreview = _streamingPreview.asStateFlow()
@@ -248,6 +252,52 @@ class ChatService(
         _streamingPreview.value = text?.let { StreamingDraft(turnId, it) }
     }
     internal data class StreamingDraft(val turnId: String, val text: String)
+
+    /** 被用户主动打断的 turn id（cancel-interrupted-transcript）：取消分支据此走"干净中断"。 */
+    private val interruptedTurns = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * 用户主动打断在途 turn（cancel-interrupted-transcript，人裁 2026-12-05）。
+     *
+     * 对齐 DSH 取消语义（agent.ts:493-515）：
+     * 1) 已收到的流式草稿以 `interrupted:true` 入史成为正式气泡——半截正文不蒸发；
+     *    什么都没收到时不落消息（DSH 只留 assistant/attempt 证据，不伪造历史）；
+     * 2) 那句提问**不标 failed**——DSH 的 user/message 入史后永久属于历史、进后续请求，
+     *    取消不撤回（与本仓网络失败 markUnsent 分流）；
+     * 3) 只取消当前 turn，inbox 排队保留（TurnGuard keepInbox 原语义）。
+     * 非挂起：UI 点击即返回；历史落盘走既有异步写路。
+     * 返回被打断的 turn id（= 本轮 user 消息 id），VM 侧据此登记"干净中断"；无在途 turn 返回 null。
+     */
+    fun interruptActiveTurn(): String? {
+        val turn = inFlightTurn.get() ?: return null
+        interruptedTurns.add(turn.turnId)
+        val draft = _streamingPreview.value?.takeIf { it.turnId == turn.turnId && it.text.isNotBlank() }
+        _streamingPreview.value = null
+        if (draft != null) {
+            val msg = ChatMessage(
+                role = ChatRole.assistant,
+                content = draft.text,
+                interrupted = true,
+                turnId = turn.turnId,
+                provider = currentTurnProvider,
+                model = currentTurnModel,
+            )
+            conversationManager.addMessage(msg)
+            // VM 侧即时追加气泡（不等 reload）；回调由 ChatViewModel 在 init 接线
+            onInterruptedAssistant?.invoke(msg)
+            postProcessScope.launch {
+                recordEvent(
+                    com.meapet.mobile.chat.pipeline.SessionEventKind.ASSISTANT_MESSAGE,
+                    turnId = turn.turnId, message = msg,
+                )
+            }
+            Log.i(TAG, "Turn interrupted with partial assistant text (${draft.text.length} chars) turn=${turn.turnId}")
+        } else {
+            Log.i(TAG, "Turn interrupted before any visible text; no interrupted transcript written")
+        }
+        turnGuard.cancel("interrupted")
+        return turn.turnId
+    }
 
     /**
      * 上下文用量回调：每次构造完 API 请求回传一次分段 token，聊天页输入框下方的横条据此着色。
@@ -466,12 +516,14 @@ class ChatService(
                     ))
                 }
             }
-            val turn = InFlightTurn(job)
+            val turn = InFlightTurn(job, input.messageId)
             inFlightTurn.set(turn)
             val outcome = runCatching { turnResult.await() }.getOrElse { Result.failure(it) }
             queued.deferred.complete(outcome)
             inFlightTurn.compareAndSet(turn, null)
             turnGuard.release()
+            // 打断标记每轮清账（cancel-interrupted-transcript）：标记只在当轮取消分支有效，不留到下一轮
+            interruptedTurns.remove(input.messageId)
             turn.finished.complete(Unit)
         }
     }
@@ -601,7 +653,9 @@ class ChatService(
         val content = userMessage.content
         val retry = coroutineContext[RetryExecution]
         fun markUnsent() {
-            if (retry == null) conversationManager.markFailed(userMessage.id)
+            // 用户主动打断的轮不标 failed（cancel-interrupted-transcript / DSH agent.ts:454-463：
+            // user 入史后取消不撤回，照常进后续请求）。清除/抢占取消与网络失败维持原口径。
+            if (retry == null && !interruptedTurns.contains(userMessage.id)) conversationManager.markFailed(userMessage.id)
         }
             val lang = language()
             // 发送前前置校验（HTTP0 根因）：URL / 模型名未填时不发请求、不入史，
@@ -1078,9 +1132,11 @@ class ChatService(
                 Result.success(userMessage to assistantMessage)
 
             } catch (e: CancellationException) {
-                // 取消也标失败，不再回滚：这句话用户确实说过，只是这次没送到。
-                // 清空会话那条路随后会整体清掉历史，这里标了也不留残迹。
-                markUnsent()
+                // 取消收尾分流（cancel-interrupted-transcript）：
+                // 用户打断 → 干净中断，不标 failed（DSH agent.ts:454-463：user 入史后取消不撤回，
+                // 照常进后续请求）；半截正文已在 interruptActiveTurn 以 interrupted 档落库。
+                // 清除/抢占取消 → 维持原口径（标 failed，那句话随后被清掉或被新轮顶替）。
+                if (!interruptedTurns.contains(userMessage.id)) markUnsent()
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send message", e)

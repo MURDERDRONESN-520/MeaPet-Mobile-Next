@@ -503,6 +503,8 @@
     <string name="chat_injected_expand">识屏注入 · 屏幕内容（点开查看）</string>
     <string name="chat_summary_title">前情摘要</string>
     <string name="chat_typing">正在输入...</string>
+    <string name="chat_cd_interrupt">打断生成</string>
+    <string name="chat_interrupted_suffix">已中断</string>
     <string name="chat_copy_question_title">复制这条提问</string>
     <string name="chat_copy_reply_title">复制这条回复</string>
     <string name="chat_edit_question_title">修改这条提问</string>
