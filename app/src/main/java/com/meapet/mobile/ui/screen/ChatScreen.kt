@@ -418,6 +418,7 @@ fun ChatScreenContent(
                 onShowNotes = { if (notesViewModel != null) currentPage = Page.NOTES },
                 onOpenAffection = { currentPage = Page.AFFECTION },
                 asrListening = asrListening,
+                notesFlow = notesViewModel?.notes,
                 onVoiceStart = onVoiceStart,
                 onVoiceStop = onVoiceStop,
             )
@@ -498,6 +499,8 @@ private fun ChatPage(
     onOpenAffection: () -> Unit,
     /** 主界面语音输入：监听态 + 按住说话回调（MainActivity 持有 AsrController + 权限）。 */
     asrListening: kotlinx.coroutines.flow.StateFlow<Boolean>? = null,
+    /** 记事本待办流（calendar-notes-linkage）：null=无记事本入口，日历不显示待办标贴。 */
+    notesFlow: kotlinx.coroutines.flow.StateFlow<List<com.meapet.mobile.notes.NoteItem>>? = null,
     onVoiceStart: () -> Unit = {},
     onVoiceStop: () -> Unit = {},
 ) {
@@ -543,6 +546,15 @@ private fun ChatPage(
     val weatherRepo = remember { appContainer.weatherRepository }
     val weatherState by weatherRepo.state.collectAsState()
     val regionTable = remember { com.meapet.mobile.region.DivisionTable.load(context) }
+
+    // 日历↔记事本联动（calendar-notes-linkage）：把 noteStore 的 remindAt 落成待办日期集合，
+    // 口径与 NotesPage.kt:215 完全一致（remindAt 落日、含已完成，只认 remindAt）。
+    // notesViewModel 为 null（无记事本入口）时 todoDays=null → 日历不显示标贴，行为不变。
+    val notesForWidget = notesFlow?.collectAsState()?.value.orEmpty()
+    // 口径单一真值：NoteCalendar.todoDays 与 NotesPage.kt:215 逐字一致（remindAt 落日、含已完成）。
+    val todoDays: Set<LocalDate>? = notesFlow?.let {
+        com.meapet.mobile.notes.NoteCalendar.todoDays(notesForWidget).ifEmpty { null } // 无待办 → null，widget 零影响
+    }
     // 地区真值变更 → 换查询串/名并立即重取（repo 内部地区未变时无感重装）。
     LaunchedEffect(petSettings.regionCode) {
         weatherRepo.updateQuery(
@@ -756,6 +768,7 @@ private fun ChatPage(
                 heldKey = petSettings.heldWidgetKey,
                 regionLabel = weatherState.regionLabel.takeIf { it.isNotBlank() },
                 weather = weatherState,
+                todoDays = todoDays,
                 onGameClick = { style -> chatViewModel.onEvent(ChatEvent.OpenGame(com.meapet.mobile.game.GameType.valueOf(style.uppercase()))) },
                 modifier = Modifier.align(Alignment.TopStart).fillMaxSize()
             )

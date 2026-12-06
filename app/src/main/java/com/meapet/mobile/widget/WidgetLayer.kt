@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,6 +75,8 @@ fun WidgetLayer(
     heldKey: String? = null,
     regionLabel: String? = null,
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
+    /** 记事本待办落日集合（calendar-notes-linkage）：月格日历在对应日期数字下标黄字「待办」；null=无记事本入口、不显示标贴。 */
+    todoDays: Set<LocalDate>? = null,
     /** 游戏瓦片点按回调，参数=变体 style 名（与 GameType lowercase 名对应）；null=不响应点击。 */
     onGameClick: ((String) -> Unit)? = null,
 ) {
@@ -106,6 +109,7 @@ fun WidgetLayer(
                     held = showFrames && heldKey == p.key,
                     regionLabel = regionLabel,
                     weather = weather,
+                    todoDays = todoDays,
                     // 调位模式下点击让位给调位手势：
                     onGameClick = if (showFrames) null else onGameClick,
                 )
@@ -123,6 +127,7 @@ fun WidgetContent(
     held: Boolean,
     regionLabel: String? = null,
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
+    todoDays: Set<LocalDate>? = null,
     onGameClick: ((String) -> Unit)? = null,
 ) {
     val resolved = WidgetCatalog.resolveStyle(id, style)
@@ -162,7 +167,7 @@ fun WidgetContent(
                 WidgetCatalog.STYLE_DIAL_TOGETHER -> DialClockContent(showDate = false, showTogether = true, firstChatDate = firstChatDate)
             }
             WidgetCatalog.CALENDAR -> when (resolved) {
-                WidgetCatalog.STYLE_MONTH_GRID -> CalendarGridContent()
+                WidgetCatalog.STYLE_MONTH_GRID -> CalendarGridContent(todoDays)
                 else -> CalendarDateTextContent()
             }
             WidgetCatalog.LOCATION -> LocationContent(regionLabel)
@@ -429,8 +434,11 @@ private fun CalendarDateTextContent() {
     )
 }
 
+/** 待办标贴色（calendar-notes-linkage）：与 NotesPage.kt:387 黄字 0xFFFF9800 同色。 */
+private val TodoMarkColor = Color(0xFFFF9800)
+
 @Composable
-private fun CalendarGridContent() {
+private fun CalendarGridContent(todoDays: Set<LocalDate>?) {
     rememberNowMinute() // 借分钟心跳跨日翻新（日历只按日变化，分钟粒度足够）
     val today = LocalDate.now(ZoneId.systemDefault())
     val weeks = remember(today) { monthGrid(YearMonth.from(today), today) }
@@ -460,6 +468,8 @@ private fun CalendarGridContent() {
             Row(Modifier.fillMaxWidth()) {
                 for (day in week) {
                     val isToday = day != null && day == today
+                    // calendar-notes-linkage：noteStore 口径与 NotesPage.kt:215 一致（remindAt 落日、含已完成）。
+                    val hasTodo = day != null && todoDays?.contains(day) == true
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -468,27 +478,58 @@ private fun CalendarGridContent() {
                     ) {
                         if (isToday) {
                             Box(
-                                modifier = Modifier.size(16.dp).background(highlight.copy(alpha = 0.85f), CircleShape),
+                                modifier = Modifier.size(16.dp).background(
+                                    highlight.copy(alpha = 0.85f),
+                                    RoundedCornerShape(4.dp), // 人裁 2026-12-06：今日格底色圆→圆角方形
+                                ),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                if (hasTodo) {
+                                    // 今日格彩底上「待办」用 onPrimary（同 NotesPage 彩底换色先例）。
+                                    // 收紧两行行高（数字 8sp+待办 6sp=14sp < 16dp 底）以缩小间距，
+                                    // 仍留余量不裁字下缘（2026-11-09 教训）。
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center) {
+                                        Text(day!!.dayOfMonth.toString(), fontSize = 7.sp, lineHeight = 8.sp,
+                                            maxLines = 1, color = MaterialTheme.colorScheme.onPrimary, textAlign = TextAlign.Center)
+                                        Text("待办", fontSize = 6.sp, lineHeight = 6.sp,
+                                            color = MaterialTheme.colorScheme.onPrimary, textAlign = TextAlign.Center,
+                                            overflow = TextOverflow.Visible, // 取消裁剪：字形超出 lineHeight 盒也不裁下缘
+                                            modifier = Modifier.offset(y = (-2).dp)) // 上移紧贴数字，压缩两行视觉空隙
+                                    }
+                                } else {
+                                    Text(
+                                        text = day!!.dayOfMonth.toString(),
+                                        fontSize = 8.sp,
+                                        lineHeight = 10.sp,
+                                        maxLines = 1,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        } else if (day != null) {
+                            if (hasTodo) {
+                                // 收紧两行行高（8sp+6sp=14sp < 18dp 格高）缩小间距；无待办分支保持原样（逐字节一致）。
+                                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center) {
+                                    Text(day.dayOfMonth.toString(), fontSize = 8.sp, lineHeight = 8.sp,
+                                        maxLines = 1, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+                                    Text("待办", fontSize = 6.sp, lineHeight = 6.sp,
+                                        color = TodoMarkColor, textAlign = TextAlign.Center,
+                                        overflow = TextOverflow.Visible, // 取消裁剪：字形超出 lineHeight 盒也不裁下缘
+                                        modifier = Modifier.offset(y = (-2).dp)) // 上移紧贴数字，压缩两行视觉空隙
+                                }
+                            } else {
                                 Text(
-                                    text = day!!.dayOfMonth.toString(),
+                                    text = day.dayOfMonth.toString(),
                                     fontSize = 8.sp,
                                     lineHeight = 10.sp,
                                     maxLines = 1,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.Center,
                                 )
                             }
-                        } else if (day != null) {
-                            Text(
-                                text = day.dayOfMonth.toString(),
-                                fontSize = 8.sp,
-                                lineHeight = 10.sp,
-                                maxLines = 1,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                            )
                         }
                     }
                 }
