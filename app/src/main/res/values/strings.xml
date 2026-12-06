@@ -1090,7 +1090,10 @@
     <string name="diary_search_entry">搜索日记</string>
     <string name="diary_search_title">搜索日记</string>
     <string name="diary_search_hint">搜索正文、摘要、事件或日期（如 2026-11-20）</string>
-    <string name="diary_search_recent">最近搜索</string>
+    <string name="diary_search_recent">搜索历史</string>
+    <string name="diary_search_history_clear">清空</string>
+    <string name="diary_search_history_remove">删除这条搜索历史</string>
+    <string name="diary_search_history_sample">试试搜索「海边」或「2026-11-20」</string>
     <string name="diary_search_result_count">找到 %1$d 篇</string>
     <string name="diary_search_empty">没有找到相关日记</string>
     <string name="diary_search_empty_hint">试试更短的关键词，或换个日期</string>

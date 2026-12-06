@@ -1087,7 +1087,10 @@
     <string name="diary_search_entry">Search diary</string>
     <string name="diary_search_title">Search diary</string>
     <string name="diary_search_hint">Search notes, summaries, events or dates (e.g. 2026-11-20)</string>
-    <string name="diary_search_recent">Recent searches</string>
+    <string name="diary_search_recent">Search history</string>
+    <string name="diary_search_history_clear">Clear all</string>
+    <string name="diary_search_history_remove">Remove this search</string>
+    <string name="diary_search_history_sample">Try searching \"seaside\" or \"2026-11-20\"</string>
     <string name="diary_search_result_count">%1$d found</string>
     <string name="diary_search_empty">No matching diary entries</string>
     <string name="diary_search_empty_hint">Try a shorter keyword or a different date</string>

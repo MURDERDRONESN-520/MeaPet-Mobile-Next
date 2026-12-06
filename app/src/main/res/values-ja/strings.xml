@@ -1087,7 +1087,10 @@
     <string name="diary_search_entry">日記を検索</string>
     <string name="diary_search_title">日記を検索</string>
     <string name="diary_search_hint">本文・要約・イベント・日付で検索（例：2026-11-20）</string>
-    <string name="diary_search_recent">最近の検索</string>
+    <string name="diary_search_recent">検索履歴</string>
+    <string name="diary_search_history_clear">すべて削除</string>
+    <string name="diary_search_history_remove">この検索履歴を削除</string>
+    <string name="diary_search_history_sample">「海辺」や「2026-11-20」で検索してみてください</string>
     <string name="diary_search_result_count">%1$d 件</string>
     <string name="diary_search_empty">該当する日記がありません</string>
     <string name="diary_search_empty_hint">短いキーワードや別の日付をお試しください</string>
