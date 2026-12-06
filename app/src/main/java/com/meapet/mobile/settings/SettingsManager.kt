@@ -1745,6 +1745,27 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { it.clear() }
         Log.i(TAG, "All settings cleared")
     }
+
+    /**
+     * 数据管理用（data-category-clear）：只清凭证类别——主 LLM key、联网搜索 AnySearch key、
+     * 各 provider 的派生 key（`provider_key_*`）。provider 的定义本身（api_url/model 清单）
+     * 属设置类别，留在这里不动；「当前选择」的五键里只有 key 归凭证。
+     * @return 实际删掉的 key 数（含 provider 派生 key）。
+     */
+    suspend fun clearCredentials(): Int {
+        var removed = 0
+        cachedPrefs = dataStore.edit { prefs ->
+            for (name in BackupExportKeys.CREDENTIALS) {
+                if (prefs.remove(stringPreferencesKey(name)) != null) removed++
+            }
+            for (key in prefs.asMap().keys.filter { it.name.startsWith(ProviderStore.KEY_PREFIX) }) {
+                prefs.remove(key)
+                removed++
+            }
+        }
+        Log.i(TAG, "Credentials cleared ($removed keys)")
+        return removed
+    }
 }
 
 /**

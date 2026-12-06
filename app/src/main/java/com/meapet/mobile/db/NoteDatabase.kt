@@ -67,6 +67,9 @@ interface NoteDao {
     @Query("DELETE FROM notes")
     suspend fun deleteAllRows()
 
+    @Query("SELECT COUNT(*) FROM notes")
+    suspend fun countAll(): Int
+
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteById(id: String)
 

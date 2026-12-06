@@ -138,6 +138,14 @@ class WallpaperRenderer {
         val path = desiredPath
         if (path == null) {
             loadedPath = null
+            // 归零必须连纹理一起放掉：onFrame 的判据是 textureId != 0，只置 loadedPath
+            // 会让旧壁纸一直画到 GL 上下文重建（真机实测 2026-12-05：数据管理清壁纸后
+            // 主界面要杀进程才恢复默认纯色）。sprite/shader 留着复用（ensureSprite 幂等）。
+            if (textureId != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(textureId), 0)
+                textureId = 0
+            }
+            deleteBlurTarget()
             return
         }
         // A2：预热命中（IO 线程已解码到屏幕尺寸）则 GL 线程零解码。

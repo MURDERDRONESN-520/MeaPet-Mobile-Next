@@ -53,6 +53,12 @@ class MemoryToDiaryMigrationTest {
         override suspend fun touchEventHit(eventId: String, nowMs: Long) = Unit
         override suspend fun replaceWith(text: String) = null
         override suspend fun restoreAll(items: List<KnowledgeCard>) = Unit
+        override suspend fun clearAll(): Int {
+            val n = cards.size
+            cards.clear()
+            return n
+        }
+        override suspend fun clearedOn(): LocalDate? = null
         override suspend fun exportText() = null
         override suspend fun loadFromDisk() = Unit
         override fun hasCipherStoredData() = false

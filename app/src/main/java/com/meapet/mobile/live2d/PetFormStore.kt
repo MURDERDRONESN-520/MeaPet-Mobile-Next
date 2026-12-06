@@ -239,6 +239,15 @@ class PetFormStore(private val context: Context) {
     }
 
     /**
+     * 数据管理用（data-category-clear）：删掉全部已导入形象。@return 实际删掉的套数。
+     *
+     * 只认 [installed] 认得的目录（缺 meta 的一律不动——不是"目录都删掉"，
+     * 是"已导入的清掉"，半成品的处置不归这里）。选中键的回落与重载旗由调用侧负责
+     * （与逐条删除同口径：删掉选中的那套必须让它回落内置，否则立绘挂在一个已不存在的目录上）。
+     */
+    fun clearAll(): Int = installed().count { delete(it.id) }
+
+    /**
      * 导入一个 Live2D 模型 zip：**包里有几套就导成几套形象**。
      *
      * 判据从"恰好一个 `*.model3.json`"放宽成"每个 model3 各自一套"——

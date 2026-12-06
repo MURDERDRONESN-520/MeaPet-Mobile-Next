@@ -44,6 +44,9 @@ class ThresholdCalibrationTest {
         override suspend fun remove(eventIds: List<String>) {
             mutex.withLock { eventIds.forEach(map::remove) }
         }
+        override suspend fun clearAll() {
+            mutex.withLock { map.clear() }
+        }
     }
 
     private data class CalEvent(val id: String, val tags: List<String>, val text: String)

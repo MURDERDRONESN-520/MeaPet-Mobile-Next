@@ -103,6 +103,15 @@ class AttachmentStore(private val context: Context) {
     /** 备份导出用（ATTACHMENTS 类别）：全部落盘文件。 */
     fun allFiles(): List<File> = dir.listFiles()?.toList().orEmpty()
 
+    /**
+     * 数据管理用（data-category-clear）：直接清空落盘目录。@return 实际删掉的文件数。
+     *
+     * 与按引用删（[deleteAttachments]）的区别：按 kind 清文件时消息行**保留**（只剩文件名占位），
+     * 没有"引用清单"可用，只能扫目录。调用侧的口径：消息行还在、字节没了 → 气泡与组装回落
+     * 文件名占位/`[附件缺失: 名]`（attachment-input 既有降级），引用列原样不动。
+     */
+    fun clearAllFiles(): Int = dir.listFiles()?.count { runCatching { it.delete() }.getOrDefault(false) } ?: 0
+
     /** 备份导入用：确保目录在。 */
     fun prepareImportDir(): File = dir.apply { mkdirs() }
 

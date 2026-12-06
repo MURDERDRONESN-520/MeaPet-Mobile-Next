@@ -71,6 +71,10 @@ class EmbeddingRetrievalE2eTest {
         override suspend fun remove(eventIds: List<String>) {
             mutex.withLock { db.knowledgeDao().deleteVecs(eventIds) }
         }
+
+        override suspend fun clearAll() {
+            mutex.withLock { db.knowledgeDao().deleteAllVecs() }
+        }
     }
 
     private fun engine(): EmbeddingEngine =

@@ -21,6 +21,7 @@ import com.meapet.mobile.dataconv.dataConversionCauseMessage
 import com.meapet.mobile.dataconv.isDataConversionFailure
 import com.meapet.mobile.settings.SettingsKeys
 import java.io.File
+import java.util.EnumMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,18 @@ import kotlinx.coroutines.withContext
 
 /** 已选包的摘要行：类别、字节、包内路径（UI 只认这个，不认 zip4j 的条目头）。 */
 data class StagedEntryRow(val category: BackupCategory, val bytes: Long, val path: String)
+
+/**
+ * 数据管理节的种类（data-category-clear）。词表沿用 BackupCategory，
+ * 但 ATTACHMENTS 按 `AttachmentKind` 拆两行（IMAGE / TEXT_DOC——存储层本就分家，
+ * 图片落 `<id>.jpg`、文本落正文），比导出侧更细；两侧不强行对称。
+ */
+enum class ManagedKind { CHAT, ATTACH_IMAGE, ATTACH_FILE, SETTINGS, CREDENTIALS, MEMORY, NOTES, KNOWLEDGE, WALLPAPER, PET_FORM, AVATAR }
+
+/** 一种类的现存量：条数为主，文件类（壁纸/头像）带字节。`isEmpty` 决定清除按钮灰不灰。 */
+data class ManagedCount(val count: Int, val bytes: Long = 0L) {
+    val isEmpty: Boolean get() = count == 0 && bytes == 0L
+}
 
 data class BackupUiState(
     /** 导出默认全勾——来这一页的前提就是"我要备份"。 */
@@ -65,6 +78,11 @@ data class BackupUiState(
     val needProviderName: Boolean = false,
     /** 命名确认后的 provider id，runImport 成功后据此保存当前选择为 provider。 */
     val stagedProviderId: String? = null,
+    /**
+     * 数据管理节（按种类清除）的专用回执：与 [notice] 分开，因为数据管理与导出导入
+     * 是两张卡片——清除的回执必须长在清除那一节下面，不能串到另一张卡里。
+     */
+    val clearNotice: String? = null,
 )
 
 /**
@@ -85,6 +103,14 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _state = MutableStateFlow(BackupUiState())
     val state: StateFlow<BackupUiState> = _state.asStateFlow()
+
+    /**
+     * 数据管理节各行现存量（data-category-clear）。与 [BackupUiState.available] 分开：
+     * available 答「这一类可不可导」，这里答「清掉这一类会少多少」——同一份磁盘真值，
+     * 两把尺子（附件按 kind 分、聊天连归档片算），不共用一套计数免漂移。
+     */
+    private val _managedCounts = MutableStateFlow<Map<ManagedKind, ManagedCount>>(emptyMap())
+    val managedCounts: StateFlow<Map<ManagedKind, ManagedCount>> = _managedCounts.asStateFlow()
 
     /** 解析结果只在内存持有（暂存文件 + 校验后的内容）；导入成功或换文件即清。 */
     private var staged: Pair<File, BackupContents>? = null
@@ -112,7 +138,158 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             }
             _state.update { it.copy(available = available) }
         }
+        refreshManagedCounts()
     }
+
+    /**
+     * 刷新一遍「每一类现在有多少」。判据尽量复用导出侧同一份磁盘事实（`currentSources()`），
+     * 只有导出侧一把抓的附件在这里按 kind 拆开、聊天连归档片一起数（导出包不含归档段）。
+     * 会话库打不开按 0 处置——和可用性同一口径，真清不掉由 [clearCategory] 的回执交代。
+     */
+    fun refreshManagedCounts() {
+        viewModelScope.launch {
+            val counts = withContext(Dispatchers.IO) {
+                runCatching { computeManagedCounts() }.getOrDefault(emptyMap())
+            }
+            _managedCounts.update { counts }
+        }
+    }
+
+    private suspend fun computeManagedCounts(): Map<ManagedKind, ManagedCount> {
+        val settings = container.settingsManager
+        val out = EnumMap<ManagedKind, ManagedCount>(ManagedKind::class.java)
+        out[ManagedKind.CHAT] = ManagedCount(container.chatService.chatDataCount())
+        out[ManagedKind.ATTACH_IMAGE] =
+            ManagedCount(container.chatService.attachmentRefCount(com.meapet.mobile.chat.AttachmentKind.IMAGE))
+        out[ManagedKind.ATTACH_FILE] =
+            ManagedCount(container.chatService.attachmentRefCount(com.meapet.mobile.chat.AttachmentKind.TEXT_DOC))
+        // SETTINGS：DataStore 总有快照，这一行永不为空（清它就是恢复出厂）
+        out[ManagedKind.SETTINGS] = ManagedCount(settings.exportSnapshot().asMap().size)
+        // 凭证 = 白名单三键 + provider 派生键（provider_key_*）。数的是「这一类里存在的格」，
+        // 与 clearCredentials() 的删除口径逐字一致（它删的就是这些）。
+        out[ManagedKind.CREDENTIALS] = ManagedCount(
+            settings.exportSnapshot().asMap().count { (k, v) ->
+                v is String && (
+                    k.name in com.meapet.mobile.settings.BackupExportKeys.CREDENTIALS ||
+                        k.name.startsWith(com.meapet.mobile.settings.ProviderStore.KEY_PREFIX)
+                )
+            }
+        )
+        out[ManagedKind.MEMORY] = ManagedCount(container.memoryStore.getStats().totalCount)
+        out[ManagedKind.NOTES] = ManagedCount(container.noteStore.all().size)
+        out[ManagedKind.KNOWLEDGE] = ManagedCount(container.knowledgeStore.all().size)
+        out[ManagedKind.WALLPAPER] = run {
+            val f = container.wallpaperStore.backupFileFor(settings.getWallpaperPath())
+            ManagedCount(if (f != null) 1 else 0, f?.length() ?: 0L)
+        }
+        out[ManagedKind.AVATAR] = run {
+            val f = container.avatarStore.backupFileFor(
+                (com.meapet.mobile.avatar.AvatarSpec.decode(settings.getAvatar())
+                    as? com.meapet.mobile.avatar.AvatarSpec.Image)?.path
+            )
+            ManagedCount(if (f != null) 1 else 0, f?.length() ?: 0L)
+        }
+        out[ManagedKind.PET_FORM] = run {
+            val forms = petFormStore().installed()
+            ManagedCount(forms.size, forms.sumOf { it.bytes })
+        }
+        return out
+    }
+
+    /**
+     * 清除一个种类（data-category-clear）。**调用方（UI）必须先过确认闸**——
+     * 这里不再设第二道闸，但也不信 UI：空种类直接拒绝（按钮本就灰置，走到这里说明状态已旧）。
+     *
+     * 路由与语义逐类钉死（种类隔离是反证项）：
+     * - CHAT：走 [ChatService.clearAllChatData]——它先 drain inbox 给在途排队终态、
+     *   再清活动段+归档片+会话诊断日志（事件 payload 存着消息正文副本，人裁一并归零）、
+     *   最后**按引用级联删附件文件**。直连 conversationManager 会漏在途 turn 收尾并留孤儿字节。
+     * - ATTACH_IMAGE / ATTACH_FILE：按引用列的 kind 删落盘文件，**消息行保留**，
+     *   气泡与组装回落文件名占位 / `[附件缺失: 名]`（attachment-input 既有降级）。
+     * - PET_FORM：删全部已导入形象 + 选中键归默认 + 重载旗 + bump 列表订阅，
+     *   缺一环立绘就挂在一个已不存在的目录上。
+     * - SETTINGS：`clearAll()` 全清（等同恢复出厂，UI 文案已点名）+ 重载客户端。
+     * - KNOWLEDGE：清完派生向量一并归零（索引含内存缓存，只删表会让旧向量继续冒充现值）。
+     */
+    fun clearCategory(kind: ManagedKind) {
+        if (_state.value.busy) return
+        if (_managedCounts.value[kind]?.isEmpty == true) return
+        _state.update { it.copy(busy = true, clearNotice = null) }
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    // 清聊天前先等在途 turn 真正收尾（ChatViewModel.clearConversation 同口径）：
+                    // 否则旧轮的落库晚于清空，把刚清掉的内容又写回历史。只对 CHAT 有必要——
+                    // 其余种类不在聊天写路上，清它们不碰 turn。
+                    if (kind == ManagedKind.CHAT) container.chatService.cancelActiveTurnAndJoin()
+                    runClear(kind)
+                }
+            }
+            result.onSuccess { removed ->
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        clearNotice = text(R.string.settings_data_cleared_fmt, text(kind.labelRes()), removed),
+                    )
+                }
+                refreshAvailability()
+                refreshManagedCounts()
+            }.onFailure { t ->
+                _state.update { it.copy(busy = false, clearNotice = t.readableMessage()) }
+                refreshManagedCounts()
+            }
+        }
+    }
+
+    private suspend fun runClear(kind: ManagedKind): Int = when (kind) {
+        ManagedKind.CHAT -> container.chatService.clearAllChatData()
+        ManagedKind.ATTACH_IMAGE ->
+            container.chatService.clearAttachmentsByKind(com.meapet.mobile.chat.AttachmentKind.IMAGE)
+        ManagedKind.ATTACH_FILE ->
+            container.chatService.clearAttachmentsByKind(com.meapet.mobile.chat.AttachmentKind.TEXT_DOC)
+        ManagedKind.SETTINGS -> {
+            val n = container.settingsManager.exportSnapshot().asMap().size
+            container.settingsManager.clearAll()
+            container.reloadClient()
+            n
+        }
+        ManagedKind.CREDENTIALS -> container.settingsManager.clearCredentials()
+        ManagedKind.MEMORY -> {
+            val n = container.memoryStore.getStats().totalCount
+            container.memoryStore.clear()
+            n
+        }
+        ManagedKind.NOTES -> container.noteStore.clearAll()
+        ManagedKind.KNOWLEDGE -> {
+            val n = container.knowledgeStore.clearAll()
+            // 派生向量随正身归零：RoomEventVectorIndex 的内存缓存必须一并清
+            container.eventVectorIndex.clearAll()
+            n
+        }
+        ManagedKind.WALLPAPER -> {
+            container.wallpaperStore.clearAll()
+            container.settingsManager.setWallpaperPath("")
+            1
+        }
+        ManagedKind.AVATAR -> {
+            container.avatarStore.clearAll()
+            container.settingsManager.setAvatar("")
+            1
+        }
+        ManagedKind.PET_FORM -> {
+            val forms = petFormStore().installed()
+            val n = petFormStore().clearAll()
+            if (container.settingsManager.getPetForm().isNotBlank()) {
+                container.settingsManager.setPetForm(com.meapet.mobile.settings.SettingsKeys.Defaults.PET_FORM)
+            }
+            com.meapet.mobile.live2d.PetFormLoadFailure.clear()
+            com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), "")
+            com.meapet.mobile.live2d.PetFormsRevision.bump()
+            forms.size.coerceAtLeast(n)
+        }
+    }
+
+    private fun petFormStore() = com.meapet.mobile.live2d.PetFormStore(getApplication())
 
     /** 采集四路源（导出口径与可用性提示共用这一份，避免两处真值漂移）。 */
     private suspend fun currentSources(): BackupSources {
@@ -156,6 +333,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(importSelection = it.importSelection.with(category, on)) }
 
     fun dismissNotice() = _state.update { it.copy(notice = null) }
+
+    fun dismissClearNotice() = _state.update { it.copy(clearNotice = null) }
 
     /** 转换失败弹窗关闭（UI 只负责收格；数据与暂存原样保留）。 */
     fun dismissConversionFailed() = _state.update { it.copy(conversionFailed = null) }
@@ -371,3 +550,18 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
 private fun Set<BackupCategory>.with(category: BackupCategory, on: Boolean): Set<BackupCategory> =
     if (on) this + category else this - category
+
+/** 数据管理行的种类名（VM 回执与页内行共用这一份词表，两处不各写一遍）。 */
+internal fun ManagedKind.labelRes(): Int = when (this) {
+    ManagedKind.CHAT -> R.string.settings_data_mgmt_chat
+    ManagedKind.ATTACH_IMAGE -> R.string.settings_data_mgmt_attach_image
+    ManagedKind.ATTACH_FILE -> R.string.settings_data_mgmt_attach_file
+    ManagedKind.SETTINGS -> R.string.settings_data_mgmt_settings
+    ManagedKind.CREDENTIALS -> R.string.settings_data_mgmt_credentials
+    ManagedKind.MEMORY -> R.string.settings_data_mgmt_memory
+    ManagedKind.NOTES -> R.string.settings_data_mgmt_notes
+    ManagedKind.KNOWLEDGE -> R.string.settings_data_mgmt_knowledge
+    ManagedKind.WALLPAPER -> R.string.settings_data_mgmt_wallpaper
+    ManagedKind.PET_FORM -> R.string.settings_data_mgmt_pet_form
+    ManagedKind.AVATAR -> R.string.settings_data_mgmt_avatar
+}

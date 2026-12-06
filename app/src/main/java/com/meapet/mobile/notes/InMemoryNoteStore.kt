@@ -23,6 +23,12 @@ class InMemoryNoteStore : NoteStore {
 
     override suspend fun delete(id: String) { synchronized(lock) { items.remove(id) } }
 
+    override suspend fun clearAll(): Int = synchronized(lock) {
+        val n = items.size
+        items.clear()
+        n
+    }
+
     override suspend fun search(query: String): List<NoteItem> {
         val notes = all()
         val docs = notes.map { it.id to listOfNotNull(it.content, it.filled, it.category).joinToString(" ") }

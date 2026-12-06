@@ -391,6 +391,9 @@ internal fun SettingsScreen(
                         TourHole(TourStep.DATA_BACKUP) {
                             SettingsCard { DataSection(backupViewModel) }
                         }
+                        // 数据管理独立成卡（人 2026-12-05 裁）：清除与导出导入方向相反，
+                        // 同卡混排会被读成「导出的一部分」
+                        SettingsCard { DataManagementSection(backupViewModel) }
                     }
 
                     SettingsPage.LOCATION -> {

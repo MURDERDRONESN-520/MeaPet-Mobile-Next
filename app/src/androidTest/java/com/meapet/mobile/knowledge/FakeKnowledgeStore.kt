@@ -48,6 +48,14 @@ internal class FakeKnowledgeStore : KnowledgeStore {
 
     override suspend fun restoreAll(items: List<KnowledgeCard>) { items.forEach { byId[it.id] = it } }
 
+    override suspend fun clearAll(): Int {
+        val n = byId.size
+        byId.clear()
+        return n
+    }
+
+    override suspend fun clearedOn(): java.time.LocalDate? = null
+
     override suspend fun loadFromDisk() {}
 
     override suspend fun exportText(): String? = null

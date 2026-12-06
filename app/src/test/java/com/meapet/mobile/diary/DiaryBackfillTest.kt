@@ -387,4 +387,46 @@ class DiaryBackfillTest {
         assertEquals("补上了", repo.byDate("2026-11-16")?.content)
         assertEquals("补上了", repo.byDate("2026-11-17")?.content)
     }
+
+    /**
+     * 数据管理清除过的空库不是全新安装（真机实测 2026-12-05）：清除锚点之前不得回填。
+     * 真机形状 = 素材从更早开始、清除日记后补记把更早那天重新生成回来（还发了 API 请求），
+     * 管理行「清除后反复出现有 1 条」。钉死：起点收在清除日次日，清除前素材一天都不落。
+     */
+    @Test
+    fun clearedLibraryDoesNotRefillBeforeClearAnchor() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        // 素材横跨清除日前后：11-01（清除前）与 11-16（清除后一天）
+        val (backfill, engine) = backfill(
+            repo,
+            collectorWith(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 16)),
+            handler(mapOf("2026-11-16" to diaryJson("清除后聊的"))),
+        )
+        // 模拟「清除发生在 11-15」（clearAll 落的就是当天；这里注入固定日期）
+        repo.markClearedOn(LocalDate.of(2026, 11, 15))
+
+        val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
+        assertEquals(
+            listOf("2026-11-16", "2026-11-17"), done.days.map { it.toString() },
+            "起点必须收在清除日次日，不得从最早素材日回填",
+        )
+        assertEquals(1, engine.requests.size, "只有清除后那天发 API，已清除时段不得再花 API")
+        assertEquals("清除后聊的", repo.byDate("2026-11-16")?.content)
+        assertNull(repo.byDate("2026-11-01"), "已清除时段的最早素材不得复活")
+        assertNull(repo.byDate("2026-11-15"), "清除当天的素材也不得成日记")
+    }
+
+    /** 没清除过（锚点缺席）：空库引导行为不变（从最早素材日全窗补齐）。 */
+    @Test
+    fun clearedAnchorAbsentKeepsFreshInstallGuidance() = runTest {
+        val repo = KnowledgeRepository(tmp.newFolder())
+        assertNull(repo.clearedOn(), "从未清除 = 无锚点")
+        val (backfill, engine) = backfill(
+            repo, collectorWith(LocalDate.of(2026, 11, 10)),
+            handler(mapOf("2026-11-10" to diaryJson("没清除过的引导"))),
+        )
+        val done = assertIs<DiaryBackfillOutcome.Done>(backfill.run())
+        assertEquals(8, done.days.size, "11-10..11-17 全窗：锚点缺席时引导照旧")
+        assertEquals(1, engine.requests.size)
+    }
 }

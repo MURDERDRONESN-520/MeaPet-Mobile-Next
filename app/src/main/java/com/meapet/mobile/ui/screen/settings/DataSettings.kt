@@ -44,6 +44,8 @@ import com.meapet.mobile.backup.BackupService
 import com.meapet.mobile.backup.SettingsWhitelist
 import com.meapet.mobile.viewmodel.BackupUiState
 import com.meapet.mobile.viewmodel.BackupViewModel
+import com.meapet.mobile.viewmodel.ManagedKind
+import com.meapet.mobile.viewmodel.labelRes
 
 /** 短于这个长度只提示、不拦（人工口径：口令由用户定，弱口令的代价由用户承担）。 */
 internal const val WEAK_PASSWORD_CHARS = 8
@@ -51,9 +53,11 @@ internal const val WEAK_PASSWORD_CHARS = 8
 /**
  * 「数据与备份」页：导出（选类别 + 定口令 + SAF 创建文档）与导入（选包 → 校验 → 勾选 → 强制确认）。
  *
- * 两节各做成可展开栏（人工裁决 2026-10-20：满屏信息读不动）——导出是主路径所以默认展开，
- * 导入默认收起，但**校验一出结果就自动展开**：收起着看不见解析清单等于没有反馈。
+ * 两节各做成可展开栏（人工裁决 2026-10-20：满屏信息读不动），且都默认收起
+ * （人工裁决 2026-12-05：导出也默认关闭——进页先给一屏紧凑标题行，要看什么再点开），
+ * 但导入**校验一出结果就自动展开**：收起着看不见解析清单等于没有反馈。
  * 回执两节共用一格、常驻在折叠块之外，所以任何一侧的回执都不会被折叠藏起来。
+ * 数据管理（按种类清除）不在这张卡里——它是并列的另一张卡，见 [DataManagementSection]。
  *
  * 口令只活在本页的局部状态里，不进 ViewModel 的状态格、不落盘；两次输入用于防手滑，
  * 但**不提供任何找回途径**——忘了就是密文打不开，这句话在告知弹窗里写明。
@@ -73,7 +77,7 @@ internal fun DataSection(viewModel: BackupViewModel) {
     var showImportConfirm by remember { mutableStateOf(false) }
     /** 告知弹窗关掉的那一下才开系统保存面板（首次按导出不直接跳走）。 */
     var exportAfterNotice by remember { mutableStateOf(false) }
-    var exportExpanded by remember { mutableStateOf(true) }
+    var exportExpanded by remember { mutableStateOf(false) }
     var importExpanded by remember { mutableStateOf(false) }
     var providerNameInput by remember { mutableStateOf("") }
 
@@ -264,7 +268,7 @@ internal fun DataSection(viewModel: BackupViewModel) {
         }
     }
 
-    // ── 回执（两节共用，不随折叠隐藏）────────────────
+    // ── 回执（导出导入共用，不随折叠隐藏）────────────
     state.notice?.let { message ->
         Text(
             message,
@@ -370,6 +374,101 @@ internal fun DataSection(viewModel: BackupViewModel) {
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissConversionFailed() }) {
                     Text(stringResource(R.string.backup_convert_failed_ok))
+                }
+            }
+        )
+    }
+}
+
+/**
+ * 数据管理卡（data-category-clear）：按种类清本机数据，独立于导出导入那张卡——
+ * 清除与备份是相反方向的操作，同卡混排会被读成"导出的一部分"（人工裁决 2026-12-05）。
+ *
+ * 回执走 [BackupUiState.clearNotice] 专用格：管理与导出导入分卡后，清除的回执必须
+ * 长在清除这一节下面，不能串到另一张卡里。确认闸比导入覆盖更不可逆——清除只有
+ * 「事先导出」这一条退路，所以文案必须点名种类；SETTINGS 行额外点名"含摆位与全部设置=恢复出厂"。
+ */
+@Composable
+internal fun DataManagementSection(viewModel: BackupViewModel) {
+    val state by viewModel.state.collectAsState()
+    val managedCounts by viewModel.managedCounts.collectAsState()
+    var managementExpanded by remember { mutableStateOf(false) }
+    /** 待确认的清除项：确认框是真闸——清除比导入覆盖更不可逆，必须点名种类后确认。 */
+    var pendingClear: ManagedKind? by remember { mutableStateOf(null) }
+
+    // 现存量是磁盘派生快照：别处（外观删形象、关于页清对话）改过数据后，进这一页才重算。
+    LaunchedEffect(Unit) { viewModel.refreshManagedCounts() }
+
+    CollapsibleSection(
+        title = stringResource(R.string.settings_data_management),
+        summary = stringResource(R.string.settings_data_management_summary),
+        expanded = managementExpanded,
+        onToggle = { managementExpanded = !managementExpanded }
+    ) {
+        ManagedKind.values().forEach { kind ->
+            val count = managedCounts[kind]
+            val detail = when {
+                count == null || count.isEmpty -> stringResource(R.string.settings_data_no_content)
+                count.bytes > 0L ->
+                    stringResource(R.string.settings_data_mgmt_count_bytes_fmt, count.count, formatBytes(count.bytes))
+                else -> stringResource(R.string.settings_data_mgmt_count_fmt, count.count)
+            }
+            ManagementRow(
+                label = stringResource(kind.labelRes()),
+                detail = detail,
+                enabled = !state.busy && count != null && !count.isEmpty,
+                onClear = { pendingClear = kind },
+            )
+        }
+    }
+
+    // ── 回执（数据管理专用，不随折叠隐藏）────────────
+    state.clearNotice?.let { message ->
+        Text(
+            message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp)
+                .clickable { viewModel.dismissClearNotice() }
+        )
+    }
+
+    // ── 清除确认闸（data-category-clear）──────────────
+    pendingClear?.let { kind ->
+        AlertDialog(
+            onDismissRequest = { pendingClear = null },
+            title = { Text(stringResource(R.string.settings_data_confirm_clear_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            R.string.settings_data_confirm_clear_body,
+                            stringResource(kind.labelRes()),
+                        )
+                    )
+                    if (kind == ManagedKind.SETTINGS) {
+                        Text(
+                            stringResource(R.string.settings_data_confirm_clear_settings_extra),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingClear = null
+                    viewModel.clearCategory(kind)
+                }) {
+                    Text(stringResource(R.string.settings_data_confirm_clear_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingClear = null }) {
+                    Text(stringResource(R.string.settings_data_confirm_clear_cancel))
                 }
             }
         )
@@ -486,6 +585,43 @@ private fun CategoryRow(
             )
         }
         Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+/**
+ * 数据管理行（data-category-clear）：种类名 + 现存量 + 清除按钮。
+ * 没有东西的行按钮灰置——清一个本来就没有的东西只会得到一个没意义的回执。
+ * 按钮本身不直接清除，清除必须先过 [pendingClear] 那道确认闸（页内持有）。
+ */
+@Composable
+private fun ManagementRow(
+    label: String,
+    detail: String,
+    enabled: Boolean,
+    onClear: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+            )
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_MUTED_TEXT)
+            )
+        }
+        TextButton(onClick = onClear, enabled = enabled) {
+            Text(stringResource(R.string.settings_data_mgmt_clear_button))
+        }
     }
 }
 

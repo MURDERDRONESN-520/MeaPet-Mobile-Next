@@ -1372,6 +1372,83 @@ class ChatService(
     }
 
     /**
+     * 数据管理用（data-category-clear）：**彻底**清聊天——活动段 + 归档片 + 会话诊断日志 + 附件落盘文件。
+     *
+     * 与 [clearHistory] 是两件事，别混用：那是聊天页的「清屏」，历史保留、可撤销；
+     * 这里是设置页的归零，不留快照。级联删附件是这里的关键——`recall()` 的级联只护
+     * 逐条删除，整库清空若不走这一步，附件文件就成了没有主人、再也够不着的孤儿字节。
+     * 事件日志/请求快照一并归零是人裁（2026-12-04）：事件 payload 存着每轮消息正文副本，
+     * 清聊天若不动它，「聊天数据已清除」在盘上就是假的。
+     *
+     * 顺序：先收集引用（消息行还在）→ 清活动段 → 清归档片 → 清诊断日志 → 按引用删落盘文件。
+     * @return 实际删掉的附件文件数。
+     */
+    suspend fun clearAllChatData(): Int {
+        turnInbox.drainCleared().forEach {
+            it.deferred.complete(Result.failure(CancellationException("对话已清空，排队消息丢弃")))
+        }
+        // 空列表是合法输入（replaceAll 的清空语义，导入侧已实测走通），并 bump revision
+        // 让各 VM 的副本重读——数据管理页清完后聊天页不得还挂着旧消息。
+        conversationManager.replaceAll(emptyList())
+        conversationManager.clearArchivedShards()
+        conversationManager.clearSessionLogs()
+        // 扫目录归零而不是按引用删：真机实测（2026-12-05）存在**孤儿字节**——
+        // 旧发送路径（引用列未写通的时期）留下的 `chat_attachments/<id>.jpg`，消息行 attachment=None。
+        // 按引用删够不着它们，「已清除」在盘上就是假的。清聊天是目录级归零，孤儿一并带走。
+        val files = attachmentStore?.clearAllFiles() ?: 0
+        Log.i(TAG, "Chat data fully cleared ($files attachment files removed)")
+        return files
+    }
+
+    /**
+     * 数据管理用（data-category-clear）：按种类清聊天附件**文件**，消息行保留。
+     *
+     * kind 的真值源是消息行 `attachment` 引用列里的 `AttachmentRef.kind`——不是落盘扩展名：
+     * kind 由 MIME 判，一个叫 `photo.jpg` 的文本正文会落成 `<id>.jpg` 但 kind=TEXT_DOC，
+     * 按扩展名分家会把文本附件当图片删。**没有引用的孤儿文件**（旧发送路径残留）没有引用列可读，
+     * 扩展名是唯一信号，按它归类（真机实测 2026-12-05 存在这种字节）。
+     * 删完消息行还在、字节没了，气泡与组装回落文件名占位/`[附件缺失: 名]`（attachment-input 既有降级），引用列原样不动。
+     *
+     * 清活动段与归档片两头的引用都算（引用在哪、文件就在哪）。
+     * @return 实际删掉的落盘文件数。
+     */
+    suspend fun clearAttachmentsByKind(kind: AttachmentKind): Int {
+        val store = attachmentStore ?: return 0
+        val doomed = store.allFiles().filter { attachmentKindOfFile(it, attachmentRefsById()) == kind }
+        val files = doomed.count { runCatching { it.delete() }.getOrDefault(false) }
+        Log.i(TAG, "Chat attachments cleared by kind $kind ($files files removed)")
+        return files
+    }
+
+    /**
+     * 数据管理页的现存量读数（data-category-clear）：某 kind **落盘还在**的附件文件数（活动段+归档片的引用，加无引用的孤儿）。
+     *
+     * 必须按落盘事实数而不是数引用列：按 kind 清除删文件保消息行（反证钉死「清图片附件保消息且回落占位」），
+     * 引用列里的 kind 不会随之消失。只数引用会让清完的读数原样不动，看着像没清（真机实测 2026-12-05）。
+     */
+    suspend fun attachmentRefCount(kind: AttachmentKind): Int {
+        val store = attachmentStore ?: return 0
+        val refs = attachmentRefsById()
+        return store.allFiles().count { attachmentKindOfFile(it, refs) == kind }
+    }
+
+    private suspend fun attachmentRefsById(): Map<String, AttachmentRef> =
+        (conversationManager.getMessages() + conversationManager.loadArchivedPool())
+            .mapNotNull { it.attachment }
+            .associateBy { it.id }
+
+    /** 落盘文件的种类归属：有引用读引用列（真值），没引用（孤儿）退回扩展名——jpg 是唯一图片落盘形态。 */
+    private fun attachmentKindOfFile(file: java.io.File, refsById: Map<String, AttachmentRef>): AttachmentKind {
+        val ref = refsById[file.name.substringBefore('.')]
+        if (ref != null) return ref.kind
+        return if (file.extension.equals("jpg", ignoreCase = true)) AttachmentKind.IMAGE else AttachmentKind.TEXT_DOC
+    }
+
+    /** 数据管理页的现存量读数：聊天消息条数（活动段+归档片）。 */
+    suspend fun chatDataCount(): Int =
+        conversationManager.size + conversationManager.loadArchivedPool().size
+
+    /**
      * 清空对话的撤销快照：消息 + 压缩摘要游标。
      *
      * 两者必须一起取、一起还：只还原历史而不还原游标，那段被压缩过的内容对模型就

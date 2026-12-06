@@ -55,6 +55,17 @@ interface KnowledgeStore {
      */
     suspend fun replaceWith(text: String): List<KnowledgeCard>?
 
+    /**
+     * 数据管理用（data-category-clear）：清空全部天记录与空日区间。@return 实际删掉的卡片数。
+     * 与 [replaceWith] 的导入替换不同——这里不留回滚份，清完即终点。
+     * 实现必须同时落「已清除于哪一天」锚点（[clearedOn]）——否则日切补记把空库
+     * 误认成全新安装引导，从最早素材日把已清除的日记重新生成回来（真机实测 2026-12-05）。
+     */
+    suspend fun clearAll(): Int
+
+    /** [clearAll] 落下的锚点：最近一次数据管理清除发生在哪一天；从未清除过返回 null。 */
+    suspend fun clearedOn(): java.time.LocalDate?
+
     /** 回滚用：把 [replaceWith] 交还原样装回。 */
     suspend fun restoreAll(items: List<KnowledgeCard>)
 

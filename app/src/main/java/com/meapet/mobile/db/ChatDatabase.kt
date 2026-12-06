@@ -191,6 +191,15 @@ interface SessionEventDao {
 
     @Query("SELECT * FROM session_events WHERE kind = 'REQUEST_HEADER' ORDER BY seq DESC LIMIT 1")
     suspend fun latestRequestHeader(): SessionEventRow?
+
+    /**
+     * 整库清空（data-category-clear：聊天数据连带事件日志一并归零，人裁 2026-12-04）。
+     *
+     * append-only 是**写路**纪律，不是"永不删"——写路照旧只 append；这条是数据管理出口，
+     * 事件 payload 里存着每轮消息正文副本，清聊天若不动它，"聊天数据已清除"在盘上就假。
+     */
+    @Query("DELETE FROM session_events")
+    suspend fun deleteAllEvents(): Int
 }
 
 @Dao
@@ -239,6 +248,10 @@ interface ChatDao {
     @Query("UPDATE chat_messages SET content = :content, failed = 0 WHERE id = :id AND seq <= :watermark")
     suspend fun editArchived(id: String, content: String, watermark: Int): Int
 
+    /** 归档段整体清空（data-category-clear）：水位之前的行一次归零。 */
+    @Query("DELETE FROM chat_messages WHERE seq <= :watermark")
+    suspend fun deleteArchivedAll(watermark: Int): Int
+
     @Query("SELECT MAX(seq) FROM chat_messages")
     suspend fun maxSeq(): Int?
 
@@ -278,6 +291,14 @@ interface ChatDao {
 
     @Query("SELECT * FROM request_attempts WHERE turnId = :turnId ORDER BY createdAt ASC")
     suspend fun attemptsForTurn(turnId: String): List<RequestAttemptRow>
+
+    /** 整库清空（data-category-clear）：请求快照随聊天一并归零。 */
+    @Query("DELETE FROM request_snapshots")
+    suspend fun deleteAllRequestSnapshots(): Int
+
+    /** 整库清空（data-category-clear）：请求尝试随聊天一并归零。 */
+    @Query("DELETE FROM request_attempts")
+    suspend fun deleteAllRequestAttempts(): Int
 }
 
 @Database(

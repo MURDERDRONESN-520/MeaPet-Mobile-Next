@@ -29,4 +29,8 @@ class FakeEventVectorIndex(override val dim: Int = 1) : EventVectorIndex {
     override suspend fun remove(eventIds: List<String>) {
         eventIds.forEach { map.remove(it) }
     }
+
+    override suspend fun clearAll() {
+        map.clear()
+    }
 }

@@ -60,6 +60,14 @@ interface ConversationStore {
     /** 归档段的删除（多选）。@return 实际删掉的条数。 */
     suspend fun removeFromShards(ids: Set<String>): Int
 
+    /**
+     * 归档段整体清空（data-category-clear）。@return 实际删掉的条数。
+     *
+     * 与 [removeFromShards] 的区别：清空要连空片文件一起收掉——按 id 删完会把片留成
+     * 空壳，下次读取照旧枚举到它。「清屏」不走这里（那是 [ConversationManager.clear]，历史保留）。
+     */
+    suspend fun clearArchivedShards(): Int
+
     /** 归档段内改写某条的正文。@return 是否改到。 */
     suspend fun editInShard(id: String, content: String): Boolean
 

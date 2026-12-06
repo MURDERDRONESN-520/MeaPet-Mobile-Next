@@ -220,6 +220,11 @@ fun ChatScreenContent(
     // 切换页面时同步触摸分区开关（设置页内禁止穿透）——经 ViewModel 访问领域单例
     LaunchedEffect(currentPage) {
         chatViewModel.updateZoneTouchEnabled(currentPage == Page.CHAT)
+        // 记事/日记页 VM 都是 activity 级实例，只在 init 和自身写操作后重读；
+        // 数据管理页清除、备份导入等外部改动直接落库，它们不知情。进页即重读，
+        // 否则清完回页面还看见旧条目，像没清一样（真机实测 2026-12-04）。
+        if (currentPage == Page.NOTES) notesViewModel?.reload()
+        if (currentPage == Page.DIARY || currentPage == Page.DIARY_SEARCH) diaryViewModel.refresh()
     }
 
     // ── 新手引导：段1 第一次打开自动播；段2 起每次打开先问「要不要继续」──
@@ -325,12 +330,18 @@ fun ChatScreenContent(
     // 自测快捷键：按 N 直接进记事本页（避免截图+点击找入口）
     val notesShortcutFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { notesShortcutFocus.requestFocus() }
+    // 按 D 直接进设置页「数据与备份」子页（验证数据管理节用，退出设置即复位）
+    var dataShortcutLanding: com.meapet.mobile.ui.screen.settings.SettingsPage? by rememberSaveable { mutableStateOf(null) }
     Box(Modifier.fillMaxSize()
         .focusRequester(notesShortcutFocus)
         .focusable(true)
         .onKeyEvent { e ->
             if (e.type == KeyEventType.KeyDown && e.key == Key.N) {
                 if (notesViewModel != null) currentPage = Page.NOTES
+                true
+            } else if (e.type == KeyEventType.KeyDown && e.key == Key.D) {
+                dataShortcutLanding = com.meapet.mobile.ui.screen.settings.SettingsPage.DATA
+                currentPage = Page.SETTINGS
                 true
             } else false
         }) {
@@ -352,8 +363,8 @@ fun ChatScreenContent(
     ) { page ->
         when (page) {
             Page.SETTINGS -> SettingsScreen(
-                requestedPage = tourLanding,
-                onBack = { currentPage = Page.CHAT }
+                requestedPage = tourLanding ?: dataShortcutLanding,
+                onBack = { dataShortcutLanding = null; currentPage = Page.CHAT }
             )
 
             Page.DIARY -> DiaryPage(

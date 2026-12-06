@@ -36,6 +36,12 @@ class RoomNoteStore(
 
     override suspend fun delete(id: String) = dao.deleteById(id)
 
+    override suspend fun clearAll(): Int = db.withTransaction {
+        val n = dao.countAll()
+        dao.deleteAllRows()
+        n
+    }
+
     override suspend fun search(query: String): List<NoteItem> {
         val notes = all()
         val docs = notes.map { it.id to listOfNotNull(it.content, it.filled, it.category).joinToString(" ") }

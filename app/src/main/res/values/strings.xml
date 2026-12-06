@@ -347,6 +347,30 @@
     <string name="settings_data_cd_collapse_fmt">收起%1$s</string>
     <string name="settings_data_cd_expand_fmt">展开%1$s</string>
 
+    <!-- 数据管理节（按种类清除数据） -->
+    <string name="settings_data_management">数据管理</string>
+    <string name="settings_data_management_summary">按种类清除本机数据</string>
+    <string name="settings_data_mgmt_chat">聊天数据</string>
+    <string name="settings_data_mgmt_attach_image">聊天图片附件</string>
+    <string name="settings_data_mgmt_attach_file">聊天文件附件</string>
+    <string name="settings_data_mgmt_settings">设置数据</string>
+    <string name="settings_data_mgmt_credentials">凭证 Key</string>
+    <string name="settings_data_mgmt_memory">记忆</string>
+    <string name="settings_data_mgmt_notes">记事</string>
+    <string name="settings_data_mgmt_knowledge">日记与知识库</string>
+    <string name="settings_data_mgmt_wallpaper">壁纸</string>
+    <string name="settings_data_mgmt_pet_form">导入形象</string>
+    <string name="settings_data_mgmt_avatar">头像图片</string>
+    <string name="settings_data_mgmt_clear_button">清除</string>
+    <string name="settings_data_mgmt_count_fmt">%1$d 条</string>
+    <string name="settings_data_mgmt_count_bytes_fmt">%1$d 项 · %2$s</string>
+    <string name="settings_data_cleared_fmt">已清除%1$s（%2$d 项）</string>
+    <string name="settings_data_confirm_clear_title">确认清除</string>
+    <string name="settings_data_confirm_clear_body">接下来会清掉本机全部的「%1$s」。清除不可撤销：这台机器上没有回收站，也没有撤销窗口，清掉的内容只能靠事先导出的备份包找回来。</string>
+    <string name="settings_data_confirm_clear_settings_extra">设置数据这一行是整表清空：包含摆位、语言、主题、供应商配置在内的一切设置，等同于恢复出厂。密钥与授权标记也在其中。</string>
+    <string name="settings_data_confirm_clear_ok">确认清除</string>
+    <string name="settings_data_confirm_clear_cancel">先不清</string>
+
     <!-- DataProtectionSettings.kt（常驻加密） -->
     <string name="settings_protection_section">本机数据常驻加密</string>
     <string name="settings_protection_switch">常驻加密</string>

@@ -210,6 +210,26 @@ class JsonConversationStore(
     }
 
     /**
+     * 归档段整体清空（data-category-clear）：片名即索引，删文件就是清空。
+     *
+     * 坏片、打不开的密态片**照删**——数据管理的语义是"这类归零"，
+     * 读不动不是留下的理由；计数只在解得出时统计，删本身不依赖解析成功。
+     */
+    override suspend fun clearArchivedShards(): Int = mutex.withLock {
+        var removed = 0
+        ConversationShards.archivedMonths(dir).forEach { month ->
+            val target = File(dir, ConversationShards.shardName(month))
+            if (!target.isFile) return@forEach
+            val count = runCatching {
+                ConversationFormat.read(decodeTextLocked(target)).envelope.messages.size
+            }.getOrDefault(0)
+            if (target.delete()) removed += count
+            else Log.w(TAG, "Shard $month could not be removed")
+        }
+        removed
+    }
+
+    /**
      * 导入用：按**本类自己的**解析口径判定包内文本是不是合法会话快照。
      * 返回 null = 解不动，调用方必须拒绝这一类，不能让它进到回灌那一步。
      * 回灌走 ConversationManager.replaceAll → 常规落盘（重新序列化），不直接写原始字节：

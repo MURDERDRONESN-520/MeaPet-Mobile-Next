@@ -20,6 +20,12 @@ interface NoteStore {
     /** 删除。 */
     suspend fun delete(id: String)
 
+    /**
+     * 数据管理用（data-category-clear）：清空全部记事。@return 实际删掉的条数。
+     * 与 [replaceWith] 的导入替换不同——这里不留回滚份，清完即终点。
+     */
+    suspend fun clearAll(): Int
+
     /** 关键词检索（吃纯文本，不绑 KnowledgeCard——复用日记检索的前提）。 */
     suspend fun search(query: String): List<NoteItem>
 

@@ -21,4 +21,7 @@ interface EventVectorIndex {
 
     /** 批量删除（回填剪孤儿：内容已不在库里的事件）。 */
     suspend fun remove(eventIds: List<String>)
+
+    /** 整表清空（data-category-clear：知识库归零时派生向量一并归零）。 */
+    suspend fun clearAll()
 }

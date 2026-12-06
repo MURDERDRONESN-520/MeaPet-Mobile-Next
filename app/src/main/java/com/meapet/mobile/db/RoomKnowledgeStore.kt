@@ -62,6 +62,8 @@ class RoomKnowledgeStore(
         private const val META_IDLE_MIGRATED = "idle_ranges_migrated"
         /** 残留清理标记：区间已建立后，清掉补记又塞回来的空卡（一次性）。 */
         private const val META_IDLE_RESIDUE_CLEANED = "idle_residue_cleaned"
+        /** 数据管理清除锚点（data-category-clear）：最近一次 clearAll 发生在哪一天。 */
+        private const val META_CLEARED = "data_cleared_on"
     }
 
     private val mutex = Mutex()
@@ -228,6 +230,44 @@ class RoomKnowledgeStore(
             dao.deleteAllRows()
             dao.upsertRows(items.map { KnowledgeCardRow.of(it) })
         }
+    }
+
+    /**
+     * 数据管理用（data-category-clear）：天记录与空日区间一次归零。
+     *
+     * 先跑 `ensureMigrated`：还没迁进库的旧 JSON 也是「这类数据」，清空必须先把它并进来
+     * 再删（连同旧档退役），否则清完下次首访又把它捞回来。迁完置 migrated/idle 标记——
+     * 清空的库是**已被确认过的空库**，不是"还没盘查过"，否则旧档残留会复活。
+     * 派生向量不在这里动：那张表的写口归 [RoomEventVectorIndex]（含它的内存缓存），
+     * 调用侧清完正身要一并清索引，只删表会让缓存里的旧向量继续冒充现值。
+     */
+    override suspend fun clearAll(): Int = mutex.withLock {
+        try {
+            ensureMigrated()
+            openDatabase().withTransaction {
+                val n = dao.countAll()
+                dao.deleteAllRows()
+                dao.deleteAllIdleRanges()
+                val stamp = java.time.Instant.now().toString()
+                dao.putMeta(KnowledgeMetaRow(META_MIGRATED, stamp))
+                dao.putMeta(KnowledgeMetaRow(META_IDLE_MIGRATED, stamp))
+                // 清除锚点（真机实测 2026-12-05）：没有它，补记把空库误认成全新安装引导，
+                // 从最早素材日把刚清除的日记重新生成回来（12-03 那条还真发了 API 请求）。
+                dao.putMeta(KnowledgeMetaRow(META_CLEARED, java.time.LocalDate.now().toString()))
+                idleCompactDoneThisProcess = true
+                Log.i(TAG, "Knowledge cleared: $n day records")
+                n
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to clear knowledge DB (data untouched)", e)
+            0
+        }
+    }
+
+    override suspend fun clearedOn(): java.time.LocalDate? = read("clearedOn", null) {
+        dao.metaValue(META_CLEARED)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
     }
 
     /** 启动预热：提前触发同一套「首访迁移」。库打不开只报错，不毁库。 */

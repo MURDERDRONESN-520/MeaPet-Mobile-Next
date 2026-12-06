@@ -212,6 +212,16 @@ class ConversationManager(
     /** 归档段的删除与改写（人已裁：归档行支持修改 + 多选删除）。 */
     suspend fun removeFromShards(ids: Set<String>): Int = store?.removeFromShards(ids) ?: 0
 
+    /** 归档段整体清空（data-category-clear）。 */
+    suspend fun clearArchivedShards(): Int = store?.clearArchivedShards() ?: 0
+
+    /**
+     * 清空会话诊断数据（data-category-clear：事件日志与请求快照随聊天一并归零，人裁 2026-12-04）。
+     * 仅 Room 形态有这些表；JSON 形态不记事件日志，返回 0 即"无处可清"。
+     */
+    suspend fun clearSessionLogs(): Int =
+        (store as? com.meapet.mobile.db.RoomConversationStore)?.clearAllSessionLogs() ?: 0
+
     suspend fun editInShard(id: String, content: String): Boolean = store?.editInShard(id, content) ?: false
 
     /**

@@ -62,6 +62,13 @@ class RoomEventVectorIndex(
             cache?.let { c -> eventIds.forEach(c::remove) }
         }
     }
+
+    override suspend fun clearAll() {
+        mutex.withLock {
+            store.vecAccess { dao -> dao.deleteAllVecs() }
+            cache?.clear()
+        }
+    }
 }
 
 /** L2 归一化 float32 向量 ↔ BLOB（小端）。 */

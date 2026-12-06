@@ -79,7 +79,19 @@ class DiaryBackfill(
             // 空库 = 只此一次的初始化：从最早有素材的那天补起。
             // 素材最早是今天（首次安装当天就聊）→ 起点收在昨天，先立「无事」的锚；
             // 完全没有素材 → 也从昨天起一条，日切节奏从这条开始
-            else -> collector.firstMaterialDay()?.coerceAtMost(yesterday) ?: yesterday
+            //
+            // **数据管理清除过的空库不是全新安装**（真机实测 2026-12-05）：清除锚点之前
+            // 不得回填，否则清完日记下次打开就从最早素材日把刚清除的日记重新生成回来
+            // （12-03 那条还真发了 API 请求）。起点收在**清除日次日**——清除当天及其前的
+            // 素材属于已清除时段，不得再成日记；清除日之后新产生的素材照常被补。
+            else -> {
+                val guided = collector.firstMaterialDay()?.coerceAtMost(yesterday) ?: yesterday
+                val cleared = repository.clearedOn()
+                if (cleared != null && guided < cleared.plusDays(1)) {
+                    Log.i(TAG, "cleared anchor=$cleared: guided=$guided 不早于清除日次日回填")
+                    cleared.plusDays(1)
+                } else guided
+            }
         }
         if (start > yesterday) {
             Log.i(TAG, "idle: start=$start > yesterday=$yesterday")

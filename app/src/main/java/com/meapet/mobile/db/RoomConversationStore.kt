@@ -419,6 +419,65 @@ class RoomConversationStore(
         }
     }
 
+    /**
+     * 归档段整体清空（data-category-clear）。库形态的「归档」就是水位这条线，
+     * 所以清空 = 删掉水位之前的行 **并把水位归零**——只删行不动线，剩余活跃行的
+     * seq 仍在水位之上，后续差分写会按旧水位把它们当归档段漏掉。
+     */
+    override suspend fun clearArchivedShards(): Int {
+        return try {
+            mutex.withLock {
+                openDatabase().withTransaction {
+                    val watermark = currentWatermark()
+                    if (watermark == 0) 0 else {
+                        val removed = dao.deleteArchivedAll(watermark)
+                        val state = dao.state()
+                        dao.upsertState(
+                            ChatStateRow(
+                                contextStart = state?.contextStart ?: 0,
+                                compactSummaryId = state?.compactSummaryId,
+                                displayAfterId = state?.displayAfterId,
+                                archivedThroughSeq = 0,
+                            )
+                        )
+                        cachedWatermark = 0
+                        removed
+                    }
+                }
+            }.also { if (it > 0) cachedPeriods = null }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to clear archived messages", e)
+            0
+        }
+    }
+
+    /**
+     * 清空会话诊断数据（data-category-clear：聊天数据连带事件日志一并归零，人裁 2026-12-04）。
+     *
+     * 三张表随聊天归零：`session_events`（payload 存着每轮消息正文副本——清聊天不动它，
+     * 「已清除」在盘上就假）、`request_snapshots` / `request_attempts`（每轮请求的诊断副本）。
+     * 新一轮照旧 append；append-only 是写路纪律，不是「永不删」。
+     */
+    suspend fun clearAllSessionLogs(): Int {
+        return try {
+            mutex.withLock {
+                openDatabase().withTransaction {
+                    val events = openDatabase().sessionEventDao().deleteAllEvents()
+                    dao.deleteAllRequestSnapshots()
+                    dao.deleteAllRequestAttempts()
+                    events
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to clear session logs", e)
+            0
+        }
+    }
+
     // ── 导入导出与密态判断 ────────────────────────────
 
     override fun parseSnapshot(text: String): List<ChatMessage>? = try {

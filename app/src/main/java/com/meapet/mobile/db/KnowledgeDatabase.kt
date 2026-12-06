@@ -263,6 +263,9 @@ interface KnowledgeDao {
     @Query("DELETE FROM knowledge_vec WHERE event_id IN (:eventIds)")
     suspend fun deleteVecs(eventIds: List<String>): Int
 
+    @Query("DELETE FROM knowledge_vec")
+    suspend fun deleteAllVecs(): Int
+
     @Query("SELECT COUNT(*) FROM knowledge_vec")
     suspend fun countVecs(): Int
 }

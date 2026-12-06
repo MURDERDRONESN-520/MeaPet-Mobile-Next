@@ -381,4 +381,19 @@ class RoomKnowledgeStoreTest {
         store.quiescedForRekey { refusing = false }
         assertEquals(listOf("c1"), store.all().map { it.id })
     }
+
+    /**
+     * 清除锚点随 clearAll 落 meta（data-category-clear 真机修复 2026-12-05）：
+     * 补记靠它把「已清除的空库」与「全新安装的空库」分开，不得从最早素材日回填。
+     */
+    @Test
+    fun clearAllPersistsClearedAnchor() = runTest {
+        val store = buildStore()
+        store.save(card("c1"))
+        assertNull("从未清除 = 无锚点", store.clearedOn())
+
+        assertEquals(1, store.clearAll())
+        val today = java.time.LocalDate.now()
+        assertEquals("锚点必须落 meta 并随实例重开可读", today, store.clearedOn())
+    }
 }

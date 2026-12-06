@@ -48,6 +48,9 @@ class KnowledgeRepository(
 
     private val file: File get() = File(dir, FILE_NAME)
 
+    /** 数据管理清除锚点侧档（补记起点用；不是用户数据，不参与导出与加密）。 */
+    private val clearedMarkerFile: File get() = File(dir, CLEARED_FILE_NAME)
+
     // ── 读 ──────────────────────────────────────────
 
     /** 参与检索的天记录（`DRAFT` 永不出现）。 */
@@ -217,6 +220,38 @@ class KnowledgeRepository(
         }
     }
 
+    /**
+     * 数据管理用（data-category-clear）：清空全部天记录。
+     * 与 [replaceWith] 的导入替换不同——不留回滚份，清完即终点。
+     */
+    override suspend fun clearAll(): Int {
+        return mutex.withLock {
+            // 即使还没加载也要清：标记已加载，防止之后惰性加载又把旧数据捞回来（MemoryRepository.clear 同口径）
+            loaded = true
+            val n = cards.size
+            cards.clear()
+            persistLocked()
+            // 清除锚点（真机实测 2026-12-05）：没有它，日切补记把空库误认成全新安装引导，
+            // 从最早素材日把刚清除的日记重新生成回来。锚点不是用户数据，明文落侧档即可。
+            runCatching { clearedMarkerFile.writeText(java.time.LocalDate.now().toString()) }
+                .onFailure { Log.w(TAG, "Failed to persist knowledge cleared marker", it) }
+            n
+        }
+    }
+
+    override suspend fun clearedOn(): java.time.LocalDate? = mutex.withLock {
+        val raw = runCatching { clearedMarkerFile.takeIf { it.isFile }?.readText()?.trim() }.getOrNull()
+        raw?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+    }
+
+    /** 把清除锚点钉到指定日（[clearAll] 用今天落它；单测注入固定日期）。 */
+    internal suspend fun markClearedOn(day: java.time.LocalDate) {
+        mutex.withLock {
+            runCatching { clearedMarkerFile.writeText(day.toString()) }
+                .onFailure { Log.w(TAG, "Failed to persist knowledge cleared marker", it) }
+        }
+    }
+
     // ── 导出与密态判断 ───────────────────────────────
 
     /** 生成式导出：读盘上快照过一遍当前编码口径，与库形态产出的字节形状一致。
@@ -336,5 +371,6 @@ class KnowledgeRepository(
     private companion object {
         private const val TAG = "KnowledgeRepository"
         private const val FILE_NAME = "meapet_knowledge.json"
+        private const val CLEARED_FILE_NAME = "meapet_knowledge.cleared"
     }
 }

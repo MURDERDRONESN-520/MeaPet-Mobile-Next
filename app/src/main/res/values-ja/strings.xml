@@ -346,6 +346,30 @@
     <string name="settings_data_cd_collapse_fmt">折りたたむ%1$s</string>
     <string name="settings_data_cd_expand_fmt">展開%1$s</string>
 
+    <!-- 数据管理节（种类别データ削除） -->
+    <string name="settings_data_management">データ管理</string>
+    <string name="settings_data_management_summary">カテゴリごとにこの端末のデータを削除</string>
+    <string name="settings_data_mgmt_chat">チャットデータ</string>
+    <string name="settings_data_mgmt_attach_image">チャット画像添付</string>
+    <string name="settings_data_mgmt_attach_file">チャットファイル添付</string>
+    <string name="settings_data_mgmt_settings">設定データ</string>
+    <string name="settings_data_mgmt_credentials">API キー</string>
+    <string name="settings_data_mgmt_memory">記憶</string>
+    <string name="settings_data_mgmt_notes">メモ</string>
+    <string name="settings_data_mgmt_knowledge">日記と知識ベース</string>
+    <string name="settings_data_mgmt_wallpaper">壁紙</string>
+    <string name="settings_data_mgmt_pet_form">読み込んだ形象</string>
+    <string name="settings_data_mgmt_avatar">アバター画像</string>
+    <string name="settings_data_mgmt_clear_button">削除</string>
+    <string name="settings_data_mgmt_count_fmt">%1$d 件</string>
+    <string name="settings_data_mgmt_count_bytes_fmt">%1$d 件 · %2$s</string>
+    <string name="settings_data_cleared_fmt">%1$sを削除しました（%2$d 件）</string>
+    <string name="settings_data_confirm_clear_title">削除の確認</string>
+    <string name="settings_data_confirm_clear_body">この端末上の「%1$s」をすべて削除します。削除は取り消せません：ごみ箱も取り消しウィンドウもなく、削除された内容は事前にエクスポートしたバックアップからのみ復元できます。</string>
+    <string name="settings_data_confirm_clear_settings_extra">この行は設定テーブル全体を空にします：配置、言語、テーマ、プロバイダ設定を含むすべての設定が対象で、初期化と同等です。キーと同意フラグも含まれます。</string>
+    <string name="settings_data_confirm_clear_ok">削除する</string>
+    <string name="settings_data_confirm_clear_cancel">今は削除しない</string>
+
     <!-- DataProtectionSettings.kt（常駐暗号化） -->
     <string name="settings_protection_section">端末データの保存時暗号化</string>
     <string name="settings_protection_switch">保存時暗号化</string>
