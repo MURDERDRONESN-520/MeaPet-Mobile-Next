@@ -715,6 +715,14 @@
     <string name="custom_text_edit_title">メモを編集</string>
     <string name="custom_text_edit_hint">ホームに表示するテキスト</string>
     <string name="custom_text_edit_cd">このメモを編集</string>
+    <string name="custom_text_edit_font_label">文字サイズ</string>
+    <string name="custom_text_edit_font_sp_fmt">%1$d sp</string>
+    <string name="custom_text_edit_ratio_label">アスペクト比</string>
+    <string name="custom_text_edit_ratio_auto">自動</string>
+    <string name="custom_text_edit_ratio_1_2">1:2</string>
+    <string name="custom_text_edit_ratio_1_1">1:1</string>
+    <string name="custom_text_edit_ratio_2_1">2:1</string>
+    <string name="custom_text_edit_ratio_3_1">3:1</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">一緒に過ごして %1$d 日</string>

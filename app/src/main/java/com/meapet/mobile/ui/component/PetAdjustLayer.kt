@@ -4,13 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -52,6 +54,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -60,6 +63,7 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.widget.WidgetCatalog
 import com.meapet.mobile.widget.WidgetContent
 import com.meapet.mobile.widget.WidgetPlacement
+import com.meapet.mobile.widget.customTextPreviewSpec
 import com.meapet.mobile.widget.hitWidget
 import com.meapet.mobile.widget.previewScaleFor
 import com.meapet.mobile.widget.shelfRows
@@ -107,8 +111,8 @@ fun PetAdjustLayer(
     onZoomWidget: (key: String, factor: Float) -> Unit,
     onFork: () -> Unit,
     onRemoveHeld: () -> Unit,
-    /** 保存某条 custom_text 的文本（编辑框「保存」）。 */
-    onUpdateWidgetText: (key: String, text: String) -> Unit,
+    /** 保存某条 custom_text 的文本与个性化尺寸（编辑框「保存」；0/0f=未选哨兵）。 */
+    onUpdateWidgetText: (key: String, text: String, fontSp: Int, boxRatio: Float) -> Unit,
     /** 删除某条组件（编辑框里把文本清空即删——留一条空备忘没有意义）。 */
     onRemoveWidget: (key: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -131,24 +135,32 @@ fun PetAdjustLayer(
     // 这条是不是「点按新增」带出来的：取消时要连它一起删掉，
     // 否则用户点一下取消，主界面就凭空多一条空备忘。
     var editingIsNew by remember { mutableStateOf(false) }
+    // 编辑框里正选的字号与长宽比（0=未选哨兵，与存储口径一致；打开时从那条读回来）。
+    var editFontSp by remember { mutableStateOf(0) }
+    var editRatio by remember { mutableStateOf(0f) }
     // 持有的是不是 custom_text：只有它可以编辑文本（✎ 按钮出现的判据）。
     val heldIsCustomText = widgets.any { it.key == heldWidgetKey && it.id == WidgetCatalog.CUSTOM_TEXT }
 
     fun openEditor(key: String, isNew: Boolean) {
-        editText = widgets.firstOrNull { it.key == key }?.text.orEmpty()
+        val w = widgets.firstOrNull { it.key == key }
+        editText = w?.text.orEmpty()
+        // 新增那条不在表里（或刚落表），读回来就是 0/0f——正是「未选」哨兵，与存储口径一致。
+        editFontSp = w?.fontSizeSp ?: 0
+        editRatio = w?.boxRatio ?: 0f
         editingKey = key
         editingIsNew = isNew
     }
 
     /**
-     * 收口编辑框的四种结局：
-     * 保存有文本 → 写文本；保存空文本 → 删（留一条空备忘没有意义）；
+     * 收口编辑框的四种结局（保存与取消都走这里，口径只有一份）：
+     * 保存有文本 → 写文本+字号+比例；保存空文本 → 删（留一条空备忘没有意义）；
      * 取消新增 → 删（点按刚建的那条）；取消已有 → 原样不动。
      */
     fun closeEditor(save: Boolean) {
         val key = editingKey ?: return
         if (save) {
-            if (editText.isBlank()) onRemoveWidget(key) else onUpdateWidgetText(key, editText.trim())
+            if (editText.isBlank()) onRemoveWidget(key)
+            else onUpdateWidgetText(key, editText.trim(), editFontSp, editRatio)
         } else if (editingIsNew) {
             onRemoveWidget(key)
         }
@@ -316,10 +328,15 @@ fun PetAdjustLayer(
             if (heldWidgetKey != null) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.errorContainer,
+                    // 底色随主题（人裁 2026-12-06）：原本用 errorContainer，但本仓预设主题方案
+                    // （ui/theme/Color.kt 的 lightScheme/darkScheme）压根没定义 error 系列，
+                    // 于是它回退 Material3 基线的固定红——只有 Material You 动态取色下才跟主题走。
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.tapOnInitialPass(onRemoveHeld)
                 ) {
-                    Image(
+                    // Icon 而非 Image：drawable 的 fillColor 是硬编码黑，Image 不给 tint 通道，
+                    // 连主题前景都跟不了。Icon 默认 tint=onPrimaryContainer，与 ✎ 同一族。
+                    Icon(
                         painter = painterResource(R.drawable.ic_menu_clear),
                         contentDescription = stringResource(R.string.pet_adjust_cd_delete_widget),
                         modifier = Modifier
@@ -330,13 +347,14 @@ fun PetAdjustLayer(
             }
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.errorContainer,
+                // 同上：叉与垃圾桶、✎ 三键统一 primaryContainer，随预设主题与动态取色一起变。
+                color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.tapOnInitialPass(onFork)
             ) {
                 Text(
                     text = "✕",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(14.dp)
                 )
             }
@@ -484,9 +502,14 @@ fun PetAdjustLayer(
                                                     regionLabel = regionLabel,
                                                     weather = weather,
                                                     // custom_text 的货架预览给一句示例（不读任何一条实例的文本——
-                                                    // 货架上是「拿一条新的」，不是某一条的副本）。示例文案本地化（同其余变体名口径）。
-                                                    text = if (v.id == WidgetCatalog.CUSTOM_TEXT)
-                                                        stringResource(R.string.widget_v_custom_text_sample) else "",
+                                                    // 货架上是「拿一条新的」，不是某一条的副本）。示例文案本地化（同其余变体名口径）；
+                                                    // 字号与行数按「未选」算，正是新增那条的初始样子。
+                                                    customText = if (v.id == WidgetCatalog.CUSTOM_TEXT)
+                                                        customTextPreviewSpec(
+                                                            stringResource(R.string.widget_v_custom_text_sample),
+                                                            v,
+                                                            LocalDensity.current.fontScale,
+                                                        ) else null,
                                                 )
                                             }
                                         }
@@ -498,32 +521,87 @@ fun PetAdjustLayer(
                 }
             }
         }
-        // ── custom_text 编辑框（人裁 2026-12-06：点按新增后立即弹；持有态 ✎ 弹同一个） ──
+        // ── custom_text 编辑框（人裁 2026-12-06：点按新增后立即弹；持有态 ✎ 弹同一个）
+        //    同一批里加「字号四档 + 长宽比五档」（人裁 2026-12-06「固定大小会导致超出和过大」）──
         val editing = editingKey
         if (editing != null) {
             AlertDialog(
-                onDismissRequest = { editingKey = null },
+                // 三种出口（保存 / 取消 / 点弹窗外）全部汇到 closeEditor，口径只有一份。
+                // 原先取消与点外部只置 editingKey=null，绕过了 editingIsNew 那条清理——
+                // 于是「点按新增后立刻取消」会留下一条空备忘，与返回键的行为不一致。
+                onDismissRequest = { closeEditor(false) },
                 title = { Text(stringResource(R.string.custom_text_edit_title)) },
                 text = {
-                    OutlinedTextField(
-                        value = editText,
-                        onValueChange = { editText = it },
-                        label = { Text(stringResource(R.string.custom_text_edit_hint)) },
-                        maxLines = 4,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Column {
+                        OutlinedTextField(
+                            value = editText,
+                            onValueChange = { editText = it },
+                            label = { Text(stringResource(R.string.custom_text_edit_hint)) },
+                            maxLines = 4,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            stringResource(R.string.custom_text_edit_font_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        ChoiceChipRow(
+                            options = WidgetCatalog.CUSTOM_TEXT_FONT_PRESETS_SP.map {
+                                it to stringResource(R.string.custom_text_edit_font_sp_fmt, it)
+                            },
+                            selectedValue = if (editFontSp == 0)
+                                WidgetCatalog.CUSTOM_TEXT_DEFAULT_FONT_SP else editFontSp,
+                            onSelect = { editFontSp = it },
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            stringResource(R.string.custom_text_edit_ratio_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        ChoiceChipRow(
+                            options = WidgetCatalog.CUSTOM_TEXT_RATIO_PRESETS.map { (r, labelRes) ->
+                                r to stringResource(labelRes)
+                            },
+                            selectedValue = editRatio,
+                            onSelect = { editRatio = it },
+                        )
+                    }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        val key = editingKey ?: return@TextButton
-                        if (editText.isBlank()) onRemoveWidget(key)
-                        else onUpdateWidgetText(key, editText.trim())
-                        editingKey = null
-                    }) { Text(stringResource(R.string.common_save)) }
+                    TextButton(onClick = { closeEditor(save = true) }) { Text(stringResource(R.string.common_save)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { editingKey = null }) { Text(stringResource(R.string.common_cancel)) }
+                    TextButton(onClick = { closeEditor(save = false) }) { Text(stringResource(R.string.common_cancel)) }
                 },
+            )
+        }
+    }
+}
+
+/**
+ * 编辑弹窗里的单选 chip 行（字号四档 / 比例五档共用这一个）。
+ *
+ * 用 M3 FilterChip：本仓已有先例（记事本类型选择、日记筛选），选中态随主题走，
+ * 不另造一套视觉。`selectedValue` 是**类型化**的——字号 Int 与比例 Float 各比各的，
+ * 所以这里用泛型而不是把比例压成字符串再比。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ChoiceChipRow(
+    options: List<Pair<T, String>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((value, label) in options) {
+            FilterChip(
+                selected = value == selectedValue,
+                onClick = { onSelect(value) },
+                label = { Text(label) },
             )
         }
     }

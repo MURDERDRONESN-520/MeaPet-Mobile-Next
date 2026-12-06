@@ -10,6 +10,9 @@ import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.sqrt
 
 /**
  * 主界面内嵌小组件的摆位记录。
@@ -42,6 +45,17 @@ data class WidgetPlacement(
     val uid: String = "",
     /** 自定义文本内容（custom_text 专用，随摆位表一并持久化；其余类目恒空）。 */
     val text: String = "",
+    /**
+     * 字号（sp，custom_text 专用，人裁 2026-12-06「固定大小会导致超出和过大」）。
+     * **0 是「未选」哨兵**（旧 JSON 的解码形态）= [WidgetCatalog.CUSTOM_TEXT_DEFAULT_FONT_SP]；
+     * 非 0 时它是渲染字号的**上界**，autoSize 只准往小缩、不许往大撑。其余类目恒 0。
+     */
+    val fontSizeSp: Int = 0,
+    /**
+     * 长宽比（宽/高，custom_text 专用）。**0 同样是「未选」哨兵** = 变体默认比例（老摆位形状不变）；
+     * 非 0 时按**面积守恒**重排边长（见 [baseSizeDp]）。其余类目恒 0f。
+     */
+    val boxRatio: Float = 0f,
 ) {
     /**
      * 实例唯一键：命中/持有/去重全走它，不再走裸 id。
@@ -177,6 +191,51 @@ object WidgetCatalog {
     const val MAX_SCALE = 2.0f
     fun clampScale(v: Float): Float = v.coerceIn(MIN_SCALE, MAX_SCALE)
 
+    // ── custom_text 个性化轨（人裁 2026-12-06「固定大小会导致超出和过大，编辑弹窗加字号与长宽比」）──
+    /** 未选字号的哨兵 [fontSizeSp]=0 解析成的默认字号（与落地前的 14sp 口径逐字节一致）。 */
+    const val CUSTOM_TEXT_DEFAULT_FONT_SP = 14
+    const val CUSTOM_TEXT_MIN_FONT_SP = 8
+    const val CUSTOM_TEXT_MAX_FONT_SP = 40
+    /** 未选比例的哨兵 [boxRatio]=0 → 变体默认形状；非 0 时夹在这段内（0.5:1 到 4:1）。 */
+    const val CUSTOM_TEXT_MIN_RATIO = 0.5f
+    const val CUSTOM_TEXT_MAX_RATIO = 4f
+    /** 编辑弹窗的字号档（人裁四档 chip）：14 即默认档。 */
+    val CUSTOM_TEXT_FONT_PRESETS_SP = listOf(10, 14, 22, 32)
+    /**
+     * 编辑弹窗的比例档（0=自动即变体默认形状）与各自的文案资源。
+     * 值与标签同表登记：UI 不许另列一份字面量，否则档位一改标签就静默错位。
+     */
+    val CUSTOM_TEXT_RATIO_PRESETS: List<Pair<Float, Int>> = listOf(
+        0f to R.string.custom_text_edit_ratio_auto,
+        0.5f to R.string.custom_text_edit_ratio_1_2,
+        1f to R.string.custom_text_edit_ratio_1_1,
+        2f to R.string.custom_text_edit_ratio_2_1,
+        3f to R.string.custom_text_edit_ratio_3_1,
+    )
+    /** 备忘文本的内边距（dp，与 WidgetLayer 的 CustomTextContent 同一份口径）。 */
+    const val CUSTOM_TEXT_PADDING_HORIZONTAL_DP = 10f
+    const val CUSTOM_TEXT_PADDING_VERTICAL_DP = 6f
+    /** 行高对字号的倍率：文本框式行数算的就是它，Compose 侧 lineHeight 取同一个值。 */
+    const val CUSTOM_TEXT_LINE_HEIGHT_FACTOR = 1.4f
+
+    /**
+     * 消毒字号：**哨兵 0 原样保留**（存储口径），负数当未选也归 0，非零值夹进合法轨。
+     *
+     * 不在这一步把 0 展开成默认值——那会让「读盘即改写」：往返不再无损
+     * （`decode(encode(x)) == x` 这条既有测试钉的就是它），老摆位也无辜被写上一份显式值。
+     * 默认值只在渲染处解析（[resolvedFontSizeSp]）。
+     */
+    fun clampFontSizeStored(v: Int): Int =
+        if (v <= 0) 0 else v.coerceIn(CUSTOM_TEXT_MIN_FONT_SP, CUSTOM_TEXT_MAX_FONT_SP)
+
+    /** 渲染字号：哨兵 0 → 默认档；其余即上界（autoSize 只准往小缩）。 */
+    fun resolvedFontSizeSp(v: Int): Int =
+        if (v <= 0) CUSTOM_TEXT_DEFAULT_FONT_SP else v.coerceIn(CUSTOM_TEXT_MIN_FONT_SP, CUSTOM_TEXT_MAX_FONT_SP)
+
+    /** 消毒比例：0 与负数归「未选」（变体默认形状），非零夹轨。同样是存哨兵、渲染处展开。 */
+    fun clampRatioStored(v: Float): Float =
+        if (v <= 0f) 0f else v.coerceIn(CUSTOM_TEXT_MIN_RATIO, CUSTOM_TEXT_MAX_RATIO)
+
     /**
      * 旧表迁移：裸 id `together` 归入时钟的相处样式；缺 style 的补类目默认。
      * **幂等**——迁移一次后的表再迁一次逐字段不变（setWidgets 每次写都过 sanitize，
@@ -212,6 +271,9 @@ object WidgetCatalog {
                     // 「同 (id,style) 只容一条」这条既有不变量就不受 uid 影响。
                     uid = if (multiInstance) it.uid else "",
                     text = if (multiInstance) it.text else "",
+                    // 字号与比例同 uid/text 一样只有 custom_text 用得上：其余类目归零（未选哨兵）。
+                    fontSizeSp = if (multiInstance) clampFontSizeStored(it.fontSizeSp) else 0,
+                    boxRatio = if (multiInstance) clampRatioStored(it.boxRatio) else 0f,
                 )
             }
             .distinctBy { it.dedupeKey }
@@ -248,9 +310,86 @@ data class WidgetBounds(val left: Float, val top: Float, val right: Float, val b
     fun contains(x: Float, y: Float): Boolean = x >= left && x <= right && y >= top && y <= bottom
 }
 
+/**
+ * 变体基础尺寸经**面积守恒**按所选比例重排（dp，宽 to 高）。
+ *
+ * 面积守恒是人裁（2026-12-06「比例 chip + 面积守恒」）的落点：换比例只换形状，
+ * 不把组件凭空放大或缩小（放大/缩小是捏合 scale 的活，两条轨不互相代偿）。
+ * 未选比例（哨兵 0）就是变体默认形状——老摆位逐字节不变。
+ */
+fun baseSizeDpOf(variant: WidgetCatalog.Variant, boxRatio: Float): Pair<Float, Float> {
+    val ratio = WidgetCatalog.clampRatioStored(boxRatio)
+    if (ratio <= 0f) return Pair(variant.baseWidthDp, variant.baseHeightDp)
+    val h = sqrt(variant.baseWidthDp * variant.baseHeightDp / ratio)
+    return Pair(h * ratio, h)
+}
+
+/**
+ * 该实例的基础尺寸（dp）——见 [baseSizeDpOf]。
+ *
+ * 命中与绘制**必须共用它**：`boundsPx` 与 `WidgetLayer` 的 size 都从这里取，
+ * 谁也不许另算一次（步一 T 字浮层那条教训）。
+ */
+fun WidgetPlacement.baseSizeDp(variant: WidgetCatalog.Variant): Pair<Float, Float> =
+    baseSizeDpOf(variant, boxRatio)
+
+/**
+ * 给定变体、字号、比例、摆位缩放与系统字体缩放，能放几行文本。
+ *
+ * 行数由**该实例实际的盒高减内边距**除以**实际行高**得出：字号越大行越少、框越高行越多。
+ *
+ * 两个乘数都要进来，因为备忘的字只由 chip 定（人裁 2026-12-06「字号脱离 scale」）：
+ * - [scale] 乘在**盒子**上（捏合改的是框，不是字）——框捏大就该装更多行；
+ * - [fontScale] 乘在**行高**上（`1sp = fontScale dp`，系统「字体大小」设置）——
+ *   不把它算进来的话，用户把系统字体调到 1.3 倍，按 dp 算的行数会高估，
+ *   实际装不下却仍按原行数排，末尾被省略号吃掉。
+ *
+ * 注：字号本身跟着系统字体缩放走，这是全应用一致的行为（时钟/天气的字同样缩放），不特殊处理。
+ */
+fun customTextMaxLines(
+    variant: WidgetCatalog.Variant,
+    fontSp: Int,
+    boxRatio: Float,
+    scale: Float = 1f,
+    fontScale: Float = 1f,
+): Int {
+    val (_, baseH) = baseSizeDpOf(variant, boxRatio)
+    val usableH = baseH * scale - 2f * WidgetCatalog.CUSTOM_TEXT_PADDING_VERTICAL_DP
+    val lineH = WidgetCatalog.resolvedFontSizeSp(fontSp) *
+        WidgetCatalog.CUSTOM_TEXT_LINE_HEIGHT_FACTOR * fontScale
+    if (usableH <= 0f || lineH <= 0f) return 1
+    return max(1, floor(usableH / lineH).toInt())
+}
+
+/** 该实例的行数（见 [customTextMaxLines]；[fontScale] 由渲染层从 LocalDensity 供）。 */
+fun WidgetPlacement.customTextMaxLines(variant: WidgetCatalog.Variant, fontScale: Float = 1f): Int =
+    customTextMaxLines(variant, fontSizeSp, boxRatio, scale, fontScale)
+
+/**
+ * 备忘的渲染规格：文本、字号档、行数——一次由纯函数算全。
+ *
+ * 收成一个是本轮的教训：字号与行数当初分两个参数往渲染层传，
+ * 画布那处漏传 `fontSp`（实测 bug「字号选择后保存没有效果」）——
+ * 值好好地存在表里，渲染层根本没收到。现在渲染层只接这一个对象，漏传一半做不到。
+ */
+data class CustomTextSpec(val text: String, val fontSp: Int, val maxLines: Int)
+
+/** 该备忘的实际规格。 */
+fun WidgetPlacement.customTextSpec(variant: WidgetCatalog.Variant, fontScale: Float = 1f): CustomTextSpec =
+    CustomTextSpec(text, fontSizeSp, customTextMaxLines(variant, fontScale))
+
+/**
+ * 货架预览的规格：示例文本 + 未选字号 + 未选比例 + scale=1（拿一条新的就是那个样子）。
+ * 行数口径与画布同一条公式，连 fontScale 一起接——预览若按 1.0 算，
+ * 系统字体调大的用户会在货架里看到被裁的示例，与画布不一致。
+ */
+fun customTextPreviewSpec(sampleText: String, variant: WidgetCatalog.Variant, fontScale: Float = 1f): CustomTextSpec =
+    CustomTextSpec(sampleText, 0, customTextMaxLines(variant, 0, 0f, 1f, fontScale))
+
 fun WidgetPlacement.boundsPx(variant: WidgetCatalog.Variant, screenW: Float, screenH: Float, densityPxPerDp: Float): WidgetBounds {
-    val bw = variant.baseWidthDp * densityPxPerDp * scale
-    val bh = variant.baseHeightDp * densityPxPerDp * scale
+    val (baseW, baseH) = baseSizeDp(variant)
+    val bw = baseW * densityPxPerDp * scale
+    val bh = baseH * densityPxPerDp * scale
     val cx = x * screenW
     val cy = y * screenH
     return WidgetBounds(cx - bw / 2f, cy - bh / 2f, cx + bw / 2f, cy + bh / 2f)

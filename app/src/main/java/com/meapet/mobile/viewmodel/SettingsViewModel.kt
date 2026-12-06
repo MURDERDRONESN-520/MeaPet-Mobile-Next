@@ -1445,9 +1445,23 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         return n.toString()
     }
 
-    /** 编辑已有组件的自定义文本（custom_text 专用）：按实例键定位，改 text 后落盘。 */
-    fun updateWidgetText(key: String, text: String) {
-        val next = _state.value.widgets.map { if (it.key == key) it.copy(text = text) else it }
+    /**
+     * 编辑已有组件的自定义文本与个性化尺寸（custom_text 专用）：按实例键定位后落盘。
+     *
+     * [fontSp]/[boxRatio] 原样存（0=未选哨兵，渲染处解析成默认档/变体默认形状）——
+     * 不在这里展开默认值，免得「编辑一次就把老摆位写成显式值」，也让 JSON 往返保持无损。
+     * **故意不给默认值**：给了就等于允许某个调用方漏传，漏传即把该条已有的字号与比例静默清成未选。
+     */
+    fun updateWidgetText(key: String, text: String, fontSp: Int, boxRatio: Float) {
+        val next = _state.value.widgets.map {
+            if (it.key == key)
+                it.copy(
+                    text = text,
+                    fontSizeSp = com.meapet.mobile.widget.WidgetCatalog.clampFontSizeStored(fontSp),
+                    boxRatio = com.meapet.mobile.widget.WidgetCatalog.clampRatioStored(boxRatio),
+                )
+            else it
+        }
         _state.update { it.copy(widgets = next) }
         viewModelScope.launch { settingsManager.setWidgets(next) }
     }

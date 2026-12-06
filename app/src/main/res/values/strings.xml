@@ -716,6 +716,14 @@
     <string name="custom_text_edit_title">编辑备忘</string>
     <string name="custom_text_edit_hint">输入要显示在主界面的文本</string>
     <string name="custom_text_edit_cd">编辑该备忘文本</string>
+    <string name="custom_text_edit_font_label">字号</string>
+    <string name="custom_text_edit_font_sp_fmt">%1$d sp</string>
+    <string name="custom_text_edit_ratio_label">长宽比</string>
+    <string name="custom_text_edit_ratio_auto">自动</string>
+    <string name="custom_text_edit_ratio_1_2">1:2</string>
+    <string name="custom_text_edit_ratio_1_1">1:1</string>
+    <string name="custom_text_edit_ratio_2_1">2:1</string>
+    <string name="custom_text_edit_ratio_3_1">3:1</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">相处 %1$d 天</string>

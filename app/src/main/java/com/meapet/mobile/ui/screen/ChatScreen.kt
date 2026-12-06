@@ -1081,7 +1081,7 @@ private fun ChatPage(
                 onZoomWidget = { id, f -> settingsViewModel.zoomWidget(id, f) },
                 onFork = { settingsViewModel.pressPetAdjustFork() },
                 onRemoveHeld = { settingsViewModel.removeHeldWidget() },
-                onUpdateWidgetText = { k, t -> settingsViewModel.updateWidgetText(k, t) },
+                onUpdateWidgetText = { k, t, sp, ratio -> settingsViewModel.updateWidgetText(k, t, sp, ratio) },
                 onRemoveWidget = { k -> settingsViewModel.removeWidget(k) },
                 modifier = Modifier.align(Alignment.TopStart)
             )

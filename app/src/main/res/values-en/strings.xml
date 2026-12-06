@@ -715,6 +715,14 @@
     <string name="custom_text_edit_title">Edit note</string>
     <string name="custom_text_edit_hint">Text to show on the home screen</string>
     <string name="custom_text_edit_cd">Edit this note</string>
+    <string name="custom_text_edit_font_label">Font size</string>
+    <string name="custom_text_edit_font_sp_fmt">%1$d sp</string>
+    <string name="custom_text_edit_ratio_label">Aspect ratio</string>
+    <string name="custom_text_edit_ratio_auto">Auto</string>
+    <string name="custom_text_edit_ratio_1_2">1:2</string>
+    <string name="custom_text_edit_ratio_1_1">1:1</string>
+    <string name="custom_text_edit_ratio_2_1">2:1</string>
+    <string name="custom_text_edit_ratio_3_1">3:1</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">Together for %1$d days</string>

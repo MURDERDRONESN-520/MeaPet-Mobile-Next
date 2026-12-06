@@ -100,22 +100,39 @@ fun WidgetLayer(
         val screenW = constraints.maxWidth.toFloat()
         val screenH = constraints.maxHeight.toFloat()
         val density = LocalDensity.current
+        val fontScale = density.fontScale
         for (p in placements) {
             val variant = WidgetCatalog.variant(p.id, p.style) ?: continue
-            val baseW = with(density) { variant.baseWidthDp.dp.roundToPx() }
-            val baseH = with(density) { variant.baseHeightDp.dp.roundToPx() }
+            // 基础尺寸走 baseSizeDp：custom_text 选了长宽比就是重排后的那对，
+            // 其余类目原样返回变体默认。这条与 boundsPx/hitWidget 是同一份真值。
+            val (baseWDp, baseHDp) = p.baseSizeDp(variant)
+            // 备忘的字只由 chip 定（人裁 2026-12-06「字号脱离 scale」）：
+            // 它不走 graphicsLayer——那条把整层连字一起乘，同一个 chip 字号在不同备忘上
+            // 能差 3.3 倍（scale 轨 0.6..2.0），就是「字的显示大小非恒定」。
+            // 改成把 scale 乘进 dp 盒子：框随捏合变、字不变、行数按缩放后的盒现算。
+            // 其余类目维持 graphicsLayer 等比缩放（它们的字号是设计常量，跟着放大才是原语义）。
+            val isCustomText = p.id == WidgetCatalog.CUSTOM_TEXT
+            val boxWDp = if (isCustomText) baseWDp * p.scale else baseWDp
+            val boxHDp = if (isCustomText) baseHDp * p.scale else baseHDp
+            val boxW = with(density) { boxWDp.dp.roundToPx() }
+            val boxH = with(density) { boxHDp.dp.roundToPx() }
             val cx = (p.x * screenW).toInt()
             val cy = (p.y * screenH).toInt()
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .offset { IntOffset(cx - baseW / 2, cy - baseH / 2) }
-                    .size(width = variant.baseWidthDp.dp, height = variant.baseHeightDp.dp)
-                    .graphicsLayer {
-                        scaleX = p.scale
-                        scaleY = p.scale
-                        transformOrigin = TransformOrigin(0.5f, 0.5f)
-                    }
+                    // 偏移用的是实际盒尺寸：与 boundsPx（base×density×scale）同一份真值，
+                    // 谁也不许另算一次（步一 T 字浮层那条教训）。
+                    .offset { IntOffset(cx - boxW / 2, cy - boxH / 2) }
+                    .size(width = boxWDp.dp, height = boxHDp.dp)
+                    .then(
+                        if (isCustomText) Modifier
+                        else Modifier.graphicsLayer {
+                            scaleX = p.scale
+                            scaleY = p.scale
+                            transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        }
+                    )
             ) {
                 WidgetContent(
                     p.id,
@@ -125,7 +142,8 @@ fun WidgetLayer(
                     regionLabel = regionLabel,
                     weather = weather,
                     todoDays = todoDays,
-                    text = p.text,
+                    // 备忘规格整份转交（见 CustomTextSpec）；其余类目不消费。
+                    customText = if (isCustomText) p.customTextSpec(variant, fontScale) else null,
                     // 调位模式下点击让位给调位手势：
                     onGameClick = if (showFrames) null else onGameClick,
                     onWidgetOpen = if (showFrames) null else onWidgetOpen,
@@ -145,8 +163,14 @@ fun WidgetContent(
     regionLabel: String? = null,
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
     todoDays: Set<LocalDate>? = null,
-    /** 自定义文本内容（custom_text 专用；其余类目传空不消费）。 */
-    text: String = "",
+    /**
+     * 备忘的渲染规格（custom_text 专用，**无默认值**）。
+     *
+     * 不给默认值是故意的：字号与行数当初分两个参数传，画布那处漏传了字号，
+     * 值好好存在表里、渲染层根本没收到（人测「字号选择后保存没有效果」）。
+     * 合成一份且不带默认，漏传编译不过。非备忘类目传 null。
+     */
+    customText: CustomTextSpec?,
     onGameClick: ((String) -> Unit)? = null,
     onWidgetOpen: ((String) -> Unit)? = null,
 ) {
@@ -157,7 +181,9 @@ fun WidgetContent(
         tonalElevation = 1.dp,
         // 持有反馈=红虚线包围盒，与 Live2D 命中框同款（人 2026-11-08 裁：
         // 灰细框恒亮既像常驻 UI 又易被当成组件的一部分，废）。
-        // 画在 graphicsLayer 之内：框随 scale 缩放，与 hitWidget 的包围盒同一形状。
+        // 描边画在本组件的 Surface 上，外层的盒子尺寸就是它的尺寸——
+        // 走 graphicsLayer 的类目由那条把框连字一起放大，备忘则由外层 dp 盒直接放大（scale 已乘进盒），
+        // 两条路下描边都与 hitWidget 的包围盒同一形状。
         modifier = if (held) {
             Modifier.drawBehind {
                 drawRect(
@@ -195,7 +221,11 @@ fun WidgetContent(
             WidgetCatalog.GAMES -> GameTileContent(resolved, onGameClick)
             WidgetCatalog.DIARY, WidgetCatalog.NOTES, WidgetCatalog.AFFECTION ->
                 EntryTileContent(id, onWidgetOpen)
-            WidgetCatalog.CUSTOM_TEXT -> CustomTextContent(text)
+            // 非空是调用方的构造保证（customText 参数无默认值）：
+            // 这里炸比兜一个空规格更诚实——兜住就等于把接线错藏进渲染里。
+            WidgetCatalog.CUSTOM_TEXT -> CustomTextContent(requireNotNull(customText) {
+                "custom_text 必须带 CustomTextSpec（字号/行数由 WidgetPlacement.customTextSpec 现算）"
+            })
         }
     }
 }
@@ -261,24 +291,35 @@ private fun EntryTileContent(categoryId: String, onWidgetOpen: ((String) -> Unit
 }
 
 /**
- * 自定义文本（widget-variant-expansion，人裁 2026-12-04）：用户自填文本渲染在主界面。
- * 用户输入长度不可预测——照 TogetherLine 先例 autoSize 缩字，定字号必然溢出组件。
- * 空文本显占位不谎称（同相处行「未落首日」口径），也顺带告诉用户这里能点按编辑。
+ * 自定义文本（widget-variant-expansion，人裁 2026-12-04）。
+ *
+ * **文本框式**（人裁 2026-12-06「选择 1:2 之后依然是两行——显示设计不适配任意文本」）：
+ * 行数由该实例的盒高与字号现算（[WidgetPlacement.customTextMaxLines]），旧的 `maxLines = 2` 废除；
+ * **不做 autoSize 缩字**——字号是用户在编辑弹窗里选定的，系统不许擅自缩它，
+ * 装不下的部分走 Ellipsis，不谎称文本到此为止。
+ * 顶左对齐同文本框：行数自适应后若还居中，一行的备忘会飘在框正中，看着像占位不像内容。
+ * 空文本显占位不谎称（同相处行「未落首日」口径）。
  */
 @Composable
-private fun CustomTextContent(text: String) {
+private fun CustomTextContent(spec: CustomTextSpec) {
+    val text = spec.text
+    val font = WidgetCatalog.resolvedFontSizeSp(spec.fontSp).sp
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+            .padding(
+                horizontal = WidgetCatalog.CUSTOM_TEXT_PADDING_HORIZONTAL_DP.dp,
+                vertical = WidgetCatalog.CUSTOM_TEXT_PADDING_VERTICAL_DP.dp,
+            ),
+        contentAlignment = Alignment.TopStart,
     ) {
         Text(
             text = text.ifBlank { stringResource(R.string.custom_text_placeholder) },
-            fontSize = 14.sp,
-            maxLines = 2,
-            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
-            textAlign = TextAlign.Center,
+            fontSize = font,
+            lineHeight = (font.value * WidgetCatalog.CUSTOM_TEXT_LINE_HEIGHT_FACTOR).sp,
+            maxLines = spec.maxLines,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Start,
             color = if (text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.fillMaxWidth(),

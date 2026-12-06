@@ -206,6 +206,198 @@ class WidgetModelTest {
         assertEquals(list, WidgetJson.decode(WidgetJson.encode(list)))
     }
 
+    // ── 备忘字号与长宽比（widget-variant-expansion，人裁 2026-12-06「固定大小会导致超出和过大」）──
+
+    @Test
+    fun `字号与比例都往返无损：未选存哨兵 0，非零存原值`() {
+        val list = listOf(
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.3f, 0.4f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "1"),
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "2",
+                fontSizeSp = 22, boxRatio = 2f),
+        )
+        val back = WidgetJson.decode(WidgetJson.encode(list))
+        assertEquals(list, back)
+        // 哨兵就是哨兵：解码不把 0 展开成默认档（展开了就等于「读盘即改写老摆位」）
+        assertEquals(0, back[0].fontSizeSp)
+        assertEquals(0f, back[0].boxRatio)
+    }
+
+    @Test
+    fun `旧 JSON 升级：缺字号与比例字段解出来是哨兵，形状逐字节等于变体默认`() {
+        val old = """[{"id":"custom_text","x":0.3,"y":0.4,"scale":1.0,"style":"default","uid":"1","text":"买菜"}]"""
+        val clean = WidgetJson.decode(old)
+        assertEquals(1, clean.size)
+        assertEquals(0, clean[0].fontSizeSp)
+        assertEquals(0f, clean[0].boxRatio)
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        assertEquals(Pair(v.baseWidthDp, v.baseHeightDp), clean[0].baseSizeDp(v))
+    }
+
+    @Test
+    fun `比例重排面积守恒：换形状不放大不缩小`() {
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        val area0 = v.baseWidthDp * v.baseHeightDp
+        for (r in listOf(0.5f, 1f, 2f, 3f)) {
+            val (w, h) = WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_DEFAULT,
+                uid = "1", boxRatio = r).baseSizeDp(v)
+            assertEquals("比例 $r 的宽/高", r.toDouble(), (w / h).toDouble(), 1e-4)
+            assertEquals("比例 $r 面积不变", area0.toDouble(), (w * h).toDouble(), 1e-3)
+        }
+    }
+
+    @Test
+    fun `消毒夹轨：脏字号脏比例夹回合法轨，负值与 0 同归未选哨兵`() {
+        assertEquals(40, WidgetCatalog.clampFontSizeStored(999))
+        // 负数不是「一个小字号」，是脏数据：归未选（渲染走默认档），比夹到下限 8 更诚实
+        assertEquals(0, WidgetCatalog.clampFontSizeStored(-3))
+        assertEquals(0, WidgetCatalog.clampFontSizeStored(0))
+        assertEquals(22, WidgetCatalog.clampFontSizeStored(22))
+        assertEquals(4f, WidgetCatalog.clampRatioStored(99f), 0f)
+        assertEquals(0f, WidgetCatalog.clampRatioStored(-1f), 0f)
+        assertEquals(0f, WidgetCatalog.clampRatioStored(0f), 0f)
+        // 渲染口径：哨兵 → 默认档（与落地前的 14sp 一致）
+        assertEquals(WidgetCatalog.CUSTOM_TEXT_DEFAULT_FONT_SP, WidgetCatalog.resolvedFontSizeSp(0))
+        assertEquals(32, WidgetCatalog.resolvedFontSizeSp(32))
+    }
+
+    @Test
+    fun `非备忘类目带字号与比例：sanitize 归零，个性化只属于备忘`() {
+        val clean = WidgetCatalog.sanitize(listOf(
+            WidgetPlacement(WidgetCatalog.CLOCK, 0.2f, 0.2f, 1f, WidgetCatalog.STYLE_DIGITAL, fontSizeSp = 30, boxRatio = 3f),
+        ))
+        assertEquals(0, clean[0].fontSizeSp)
+        assertEquals(0f, clean[0].boxRatio)
+        val v = WidgetCatalog.variant(WidgetCatalog.CLOCK, WidgetCatalog.STYLE_DIGITAL)!!
+        assertEquals(Pair(v.baseWidthDp, v.baseHeightDp), clean[0].baseSizeDp(v))
+    }
+
+    @Test
+    fun `命中跟着所选比例走：选三比一后横向命中盒变宽纵向变窄`() {
+        // 变体默认 140×60（density 3 → 420×180px），中心 (540,960)：半宽 210、半高 90。
+        val plain = listOf(WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "1"))
+        assertEquals("custom_text:default:1", hitWidget(plain, 540f, 960f - 85f, 1080f, 1920f, 3f))
+        assertNull(hitWidget(plain, 540f + 220f, 960f, 1080f, 1920f, 3f))
+        // 选 3:1（面积守恒）：h=sqrt(8400/3)≈52.9dp→158.7px、w≈158.7dp→476px，
+        // 即半宽 ~238（220px 处由 miss 变 hit）、半高 ~79（85px 处由 hit 变 miss）。
+        val wide = listOf(WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_DEFAULT,
+            uid = "1", boxRatio = 3f))
+        assertEquals("custom_text:default:1", hitWidget(wide, 540f + 220f, 960f, 1080f, 1920f, 3f))
+        assertNull(hitWidget(wide, 540f, 960f - 85f, 1080f, 1920f, 3f))
+    }
+
+    // ── 文本框式行数（人裁 2026-12-06「选择 1:2 后依然两行——显示设计不适配任意文本」）──
+
+    @Test
+    fun `废除两行硬编码：默认盒加默认字号算出来仍是两行，老摆位观感不变`() {
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        // 140×60 盒，可用高 60-12=48；默认字号 14 → 行高 19.6 → floor(48/19.6)=2
+        assertEquals(2, customTextMaxLines(v, 0, 0f, 1f))
+        assertEquals(2, WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_DEFAULT,
+            uid = "1").customTextMaxLines(v))
+    }
+
+    @Test
+    fun `行数随盒高自适应：1 比 2 竖框行数多于两行，扁框少`() {
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        fun lines(ratio: Float, fontSp: Int) =
+            customTextMaxLines(v, fontSp, ratio)
+        // 面积守恒下 1:2 的盒高 = sqrt(8400/0.5) ≈ 129.6dp → 可用 117.6 → 14sp 行高 19.6 → 6 行
+        assertEquals(6, lines(0.5f, 14))
+        assertTrue("1:2 必须比默认两行装得多（这正是「选完比例依然两行」那条反馈的正解）", lines(0.5f, 14) > 2)
+        // 2:1 的盒高 ≈ 64.8dp → 可用 52.8 → 2 行
+        assertEquals(2, lines(2f, 14))
+        // 3:1 的盒高 ≈ 52.9dp → 可用 40.9 → 2 行
+        assertEquals(2, lines(3f, 14))
+    }
+
+    @Test
+    fun `行数随字号反向：字号越大行越少，10sp 在竖框里比 32sp 多`() {
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        val rows = WidgetCatalog.CUSTOM_TEXT_FONT_PRESETS_SP.map { customTextMaxLines(v, it, 0.5f) }
+        // 10/14/22/32 四档在 1:2 竖框里：8 / 6 / 3 / 2 行（盒高 129.6、可用 117.6，行高=字号×1.4）
+        assertEquals(listOf(8, 6, 3, 2), rows)
+        assertTrue("字号递增行数必须递减", rows.windowed(2).all { (a, b) -> a >= b })
+    }
+
+    // ── 字号脱离 scale（人裁 2026-12-06「字的显示大小非恒定，这是自定义文本独有的问题」）──
+
+    @Test
+    fun `行数随摆位缩放走：捏大框装更多行，捏小装更少`() {
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        // 1:2 竖框盒高 129.6dp：scale=1 → 117.6/19.6 = 6 行
+        assertEquals(6, customTextMaxLines(v, 14, 0.5f, scale = 1f))
+        // scale=2 → 可用 247.2 → 12 行（框翻倍、行高不变，所以行数翻倍）
+        assertEquals(12, customTextMaxLines(v, 14, 0.5f, scale = 2f))
+        // scale=0.6（下限）→ 可用 65.8 → 3 行
+        assertEquals(3, customTextMaxLines(v, 14, 0.5f, scale = 0.6f))
+    }
+
+    @Test
+    fun `行数随系统字体缩放反向：字体调大行数变少，否则按 dp 算会高估`() {
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        // 系统「字体大小」1.3 倍时 1sp = 1.3dp：行高 19.6 → 25.5，117.6/25.5 = 4 行（原 6 行会溢出）
+        assertEquals(4, customTextMaxLines(v, 14, 0.5f, scale = 1f, fontScale = 1.3f))
+        assertEquals(9, customTextMaxLines(v, 14, 0.5f, scale = 2f, fontScale = 1.3f))
+        assertTrue("字体调大行数必须变少", customTextMaxLines(v, 14, 0.5f, 1f, 1.3f) < customTextMaxLines(v, 14, 0.5f, 1f, 1f))
+    }
+
+    @Test
+    fun `同一 chip 字号在不同 scale 的备忘上行数不同但字号档相同：字不随 scale 变`() {
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        val small = WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.3f, 0.3f, 0.6f, WidgetCatalog.STYLE_DEFAULT,
+            uid = "1", text = "a", fontSizeSp = 22, boxRatio = 0.5f)
+        val big = WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.7f, 0.7f, 2f, WidgetCatalog.STYLE_DEFAULT,
+            uid = "2", text = "b", fontSizeSp = 22, boxRatio = 0.5f)
+        // 规格里的字号档就是 chip 选的那一个，与 scale 无关——渲染层 fontSize 直接取它，
+        // 不再被 graphicsLayer 乘掉（这正是「非恒定」的修点）。
+        assertEquals(22, small.customTextSpec(v).fontSp)
+        assertEquals(22, big.customTextSpec(v).fontSp)
+        // 行数则跟着实际盒高走（1:2 盒高 129.6dp，行高 22×1.4=30.8）：
+        // scale=0.6 → 可用 65.8 → 2 行；scale=2.0 → 可用 247.2 → 8 行
+        assertEquals(2, small.customTextSpec(v).maxLines)
+        assertEquals(8, big.customTextSpec(v).maxLines)
+    }
+
+    @Test
+    fun `摆位盒像素尺寸仍按 base×density×scale：命中与绘制口径不变`() {
+        // 备忘不走 graphicsLayer，但 boundsPx 这条既有真值不许变：
+        // 140×60 变体、scale=2、density=3 → 840×360px，中心 (540,960) → 半宽 420。
+        val solo = listOf(WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.5f, 0.5f, 2f, WidgetCatalog.STYLE_DEFAULT, uid = "1"))
+        assertEquals("custom_text:default:1", hitWidget(solo, 540f + 400f, 960f, 1080f, 1920f, 3f))
+        assertNull(hitWidget(solo, 540f + 430f, 960f, 1080f, 1920f, 3f))
+        // scale=1 时同一处不命中（对照：不是永远命中）
+        val plain = listOf(WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "1"))
+        assertNull(hitWidget(plain, 540f + 400f, 960f, 1080f, 1920f, 3f))
+    }
+
+    @Test
+    fun `规格对象把文本与字号与行数带全：字号不半路丢`() {
+        // 人测「字号选择后保存没有效果」的根因是画布那处漏传字号：值在表里、渲染层没收到。
+        // 这条钉住纯函数这一环——规格必须带全三样，且字号直接来自该条而不是默认。
+        val v = WidgetCatalog.variant(WidgetCatalog.CUSTOM_TEXT, WidgetCatalog.STYLE_DEFAULT)!!
+        val p = WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.4f, 0.4f, 1f, WidgetCatalog.STYLE_DEFAULT,
+            uid = "1", text = "买牛奶", fontSizeSp = 22, boxRatio = 0.5f)
+        val spec = p.customTextSpec(v)
+        assertEquals("买牛奶", spec.text)
+        assertEquals(22, spec.fontSp)
+        assertEquals(3, spec.maxLines)
+        // 预览规格用「未选」，与新增那条落表后的规格一致（新增落表时 fontSizeSp=0）
+        val fresh = WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.4f, 0.4f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "2")
+        val preview = customTextPreviewSpec("示例文本", v)
+        assertEquals(fresh.customTextSpec(v).maxLines, preview.maxLines)
+        assertEquals(0, preview.fontSp)
+        // 预览的 fontScale 也接住：系统字体调大时货架示例按同一口径出行数，
+        // 否则货架里看着完整、拿到画布上就被裁（两处不一致）。
+        assertEquals(
+            customTextMaxLines(v, 0, 0f, 1f, 1.3f),
+            customTextPreviewSpec("示例文本", v, fontScale = 1.3f).maxLines,
+        )
+        assertTrue(
+            "字体调大后预览行数必须变少",
+            customTextPreviewSpec("示例文本", v, fontScale = 1.3f).maxLines < preview.maxLines,
+        )
+    }
+
     // ── 命中 ──
 
     @Test
