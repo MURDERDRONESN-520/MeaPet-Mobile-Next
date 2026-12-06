@@ -15,6 +15,16 @@ import java.time.YearMonth
 class WidgetModelTest {
 
     @Test
+    fun `菜单移出的三类入口组件已注册`() {
+        // menu-to-widget-entry：日记/记事本/关系从三点菜单移出，改为桌宠可摆组件。
+        for (id in listOf(WidgetCatalog.DIARY, WidgetCatalog.NOTES, WidgetCatalog.AFFECTION)) {
+            assertTrue("$id 类目已注册", WidgetCatalog.category(id) != null)
+            assertEquals(WidgetCatalog.STYLE_DEFAULT, WidgetCatalog.defaultStyleOf(id))
+            assertTrue("$id 默认变体可命中", WidgetCatalog.variant(id, WidgetCatalog.STYLE_DEFAULT) != null)
+        }
+    }
+
+    @Test
     fun `JSON 往返无损`() {
         val list = listOf(
             WidgetPlacement(WidgetCatalog.CLOCK, 0.2f, 0.3f, 1.0f, WidgetCatalog.STYLE_DIGITAL),
@@ -234,7 +244,7 @@ class WidgetModelTest {
         )
         val rows = shelfRows(placed)
         assertEquals(
-            listOf("clock", "calendar", "weather", "games", "location"),
+            listOf("clock", "calendar", "weather", "games", "location", "diary", "notes", "affection"),
             rows.map { it.category.id }
         )
         // 时钟行 7 减 1；日历行 2 减 1；games 行 5 款全部可拿（#137 游戏本体已做）

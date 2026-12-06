@@ -486,6 +486,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             sc.isCompact(content) -> { compactContext(); true }
             sc.isBare(content, sc.CLEAR) -> { clearConversation(); true }
             sc.isBare(content, sc.DIARY) -> { openDiary(); true }
+            sc.isBare(content, sc.NOTES) -> { openNotes(); true }
             sc.isBare(content, sc.AFFECTION) -> { openAffection(); true }
             sc.isBare(content, sc.RETRY) -> { retryLatestInput(); true }
             sc.isBare(content, sc.CONTEXT) -> { showContextUsage(); true }
@@ -719,6 +720,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** /affection：计数器自增 → UI 切到关系页（同 openDiary 口径）。 */
     private fun openAffection() {
         _state.update { it.copy(affectionOpenRequest = it.affectionOpenRequest + 1) }
+    }
+
+    /** /notes：计数器自增 → UI 切到记事本页（同 openDiary 口径；menu-to-widget-entry 补的入口）。 */
+    private fun openNotes() {
+        _state.update { it.copy(notesOpenRequest = it.notesOpenRequest + 1) }
     }
 
     /**

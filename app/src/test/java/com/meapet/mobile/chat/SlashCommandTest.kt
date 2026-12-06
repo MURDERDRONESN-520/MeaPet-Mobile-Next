@@ -66,7 +66,7 @@ class SlashCommandTest {
         assertFalse("命令已选定（补出空格）后收起预览", SlashCommand.isPreviewShown("/clear "))
         assertFalse("普通消息里的斜杠不触发", SlashCommand.isPreviewShown("请 /compact"))
         assertTrue("前缀过滤命中 rewind", SlashCommand.previewEntries("/r").any { it.name == SlashCommand.REWIND })
-        assertTrue("命令表 16 条：10 条工具 + 5 款游戏 + /quit（/memory 随记忆系统废止，1.8.4）", SlashCommand.ENTRIES.size == 16)
+        assertTrue("命令表 17 条：11 条工具 + 5 款游戏 + /quit（/memory 随记忆系统废止，1.8.4；/notes 补于 menu-to-widget-entry）", SlashCommand.ENTRIES.size == 17)
     }
 
     /** 人 2026-11-15 裁：命令字面一律英文。中文写法不再当命令（照旧普通话发给模型，不静默吞）。 */
@@ -89,7 +89,19 @@ class SlashCommandTest {
         assertFalse("含空格就不是裸命令", SlashCommand.isKnownCommand("/diary 今天的"))
         assertFalse(SlashCommand.isKnownCommand("/diaries"))
         assertTrue("弹层该能按前缀列出", SlashCommand.previewEntries("/d").any { it.name == SlashCommand.DIARY })
-        assertEquals("命令表 16 条：10 条工具 + 5 款游戏 + /quit（/memory 已废止）", 16, SlashCommand.ENTRIES.size)
+        assertEquals("命令表 17 条：11 条工具 + 5 款游戏 + /quit（/memory 已废止；/notes 补于 menu-to-widget-entry）", 17, SlashCommand.ENTRIES.size)
+    }
+
+    /** /notes（menu-to-widget-entry 补）：与 /diary 同判据——精确匹配、大小写放宽、含空格不当命令、弹层可按前缀列出。 */
+    @Test
+    fun notesCommandIsBareLiteral() {
+        assertTrue(SlashCommand.isKnownCommand("/notes"))
+        assertTrue("手机键盘会首字母大写", SlashCommand.isKnownCommand("/Notes"))
+        assertTrue("首尾空白是输入框常态", SlashCommand.isBare("  /notes  ", SlashCommand.NOTES))
+        assertFalse("含空格就不是裸命令", SlashCommand.isKnownCommand("/notes 今天"))
+        assertFalse("不是精确匹配就不吞", SlashCommand.isKnownCommand("/note"))
+        assertTrue("弹层该能按前缀列出", SlashCommand.previewEntries("/n").any { it.name == SlashCommand.NOTES })
+        assertTrue("命令表该含 /notes", SlashCommand.ENTRIES.any { it.name == SlashCommand.NOTES })
     }
 
     /** /quit：应用内退出（逃生通道），精确匹配 + 大小写放宽 + 弹层可按前缀列出。 */

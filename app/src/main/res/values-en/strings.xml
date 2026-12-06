@@ -213,6 +213,7 @@
     <string name="common_diary">Diary</string>
     <string name="common_notes">Notes</string>
     <string name="slash_desc_diary">View and edit diary entries</string>
+    <string name="slash_desc_notes">View notes</string>
     <string name="diary_empty">No diary entries yet</string>
     <string name="diary_write_now">Write diary now</string>
     <string name="diary_write_now_uptodate">No missing days</string>
@@ -701,6 +702,9 @@
     <string name="widget_v_games_ludo">Ludo</string>
     <string name="widget_v_games_go">Go</string>
     <string name="widget_v_games_chess">Chess</string>
+    <string name="widget_v_diary">Diary shortcut</string>
+    <string name="widget_v_notes">Notes shortcut</string>
+    <string name="widget_v_affection">Bond shortcut</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">Together for %1$d days</string>

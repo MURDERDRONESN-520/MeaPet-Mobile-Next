@@ -279,6 +279,10 @@ fun ChatScreenContent(
     LaunchedEffect(chatState.affectionOpenRequest) {
         if (chatState.affectionOpenRequest > 0) currentPage = Page.AFFECTION
     }
+    // /notes 命令：计数器自增 → 切到记事本页（与「记事本入口」组件同开一页）。
+    LaunchedEffect(chatState.notesOpenRequest) {
+        if (chatState.notesOpenRequest > 0 && notesViewModel != null) currentPage = Page.NOTES
+    }
     // /model 命令：计数器自增 → 弹当前模型选择框（单开分组列表）
     var showModelPicker by remember { mutableStateOf(false) }
     LaunchedEffect(chatState.modelPickerRequest) {
@@ -770,6 +774,14 @@ private fun ChatPage(
                 weather = weatherState,
                 todoDays = todoDays,
                 onGameClick = { style -> chatViewModel.onEvent(ChatEvent.OpenGame(com.meapet.mobile.game.GameType.valueOf(style.uppercase()))) },
+                onWidgetOpen = { id ->
+                    // 入口组件点按开对应页（menu-to-widget-entry）；调位态 WidgetLayer 已让位（onWidgetOpen=null）。
+                    when (id) {
+                        com.meapet.mobile.widget.WidgetCatalog.DIARY -> onOpenDiary()
+                        com.meapet.mobile.widget.WidgetCatalog.NOTES -> onShowNotes()
+                        com.meapet.mobile.widget.WidgetCatalog.AFFECTION -> onOpenAffection()
+                    }
+                },
                 modifier = Modifier.align(Alignment.TopStart).fillMaxSize()
             )
         }
@@ -861,9 +873,6 @@ private fun ChatPage(
         if (!petAdjusting && effectiveTier != DisplayTier.TIER3) OverlayMenu(
             onToggleOverlay = onToggleOverlay,
             showOverlayEntry = com.meapet.mobile.live2d.Live2dSupport.isAvailable,
-            onShowDiary = onOpenDiary,
-            onShowNotes = onShowNotes,
-            onShowAffection = onOpenAffection,
             onCompact = {
                 chatViewModel.onEvent(ChatEvent.CompactContext)
             },

@@ -54,12 +54,6 @@ import com.meapet.mobile.tts.TtsManager
 @Composable
 fun OverlayMenu(
     onSettings: () -> Unit = {},
-    /** 进日记页（/diary 的菜单入口，两处同开一页）。 */
-    onShowDiary: () -> Unit = {},
-    /** 进记事本页（/notes 的菜单入口）。 */
-    onShowNotes: () -> Unit = {},
-    /** 进关系页（/affection 的菜单入口，两处同开一页）。 */
-    onShowAffection: () -> Unit = {},
     onToggleOverlay: () -> Unit = {},
     /** 是否提供「悬浮窗」入口（32 位 ARM 无 Live2D 原生核心时隐藏）。 */
     showOverlayEntry: Boolean = true,
@@ -166,12 +160,7 @@ fun OverlayMenu(
                                 MenuEntry(stringResource(R.string.settings_page_root), R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }
                             }
                             HorizontalDivider()
-                            MenuEntry(stringResource(R.string.common_diary), R.drawable.ic_menu_diary) { menuExpanded = false; onShowDiary() }
-                            HorizontalDivider()
-                            MenuEntry(stringResource(R.string.common_notes), R.drawable.ic_menu_memory) { menuExpanded = false; onShowNotes() }
-                            HorizontalDivider()
-                            MenuEntry(stringResource(R.string.menu_affection), R.drawable.ic_menu_affection) { menuExpanded = false; onShowAffection() }
-                            HorizontalDivider()
+                            // 日记/记事本/关系已移出三点菜单，改为桌宠可摆小组件入口（menu-to-widget-entry）。
                             // 名字就叫 compact：它是输入框里那条 /compact 的菜单入口，
                             // 翻成「压缩上下文」反而对不上用户已经记住的那条命令
                             MenuEntry(stringResource(R.string.menu_compact_context), R.drawable.ic_menu_compact) { menuExpanded = false; onCompact() }

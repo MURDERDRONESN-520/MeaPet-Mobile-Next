@@ -52,6 +52,8 @@ data class ChatUiState(
     val explicitEffort: String? = null,
     /** /affection 计数器：每次 +1 触发 UI 切到关系页（同 diaryOpenRequest 口径）。 */
     val affectionOpenRequest: Int = 0,
+    /** /notes 计数器：每次 +1 触发 UI 切到记事本页（同 diaryOpenRequest 口径；menu-to-widget-entry 补的入口）。 */
+    val notesOpenRequest: Int = 0,
     val exitRequest: Int = 0,
     val activeGame: GameType? = null,
     val gameTick: Int = 0,

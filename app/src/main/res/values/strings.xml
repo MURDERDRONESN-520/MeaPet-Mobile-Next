@@ -214,6 +214,7 @@
     <string name="common_diary">日记</string>
     <string name="common_notes">记事本</string>
     <string name="slash_desc_diary">查看与编辑日记</string>
+    <string name="slash_desc_notes">查看记事本</string>
     <string name="diary_empty">还没有日记</string>
     <string name="diary_write_now">现在写日记</string>
     <string name="diary_write_now_uptodate">没有缺的日记</string>
@@ -702,6 +703,9 @@
     <string name="widget_v_games_ludo">飞行棋</string>
     <string name="widget_v_games_go">围棋</string>
     <string name="widget_v_games_chess">国际象棋</string>
+    <string name="widget_v_diary">日记入口</string>
+    <string name="widget_v_notes">记事本入口</string>
+    <string name="widget_v_affection">关系入口</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">相处 %1$d 天</string>

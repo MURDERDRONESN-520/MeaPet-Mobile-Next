@@ -13,8 +13,9 @@ class CapabilityRegistryTest {
 
     @Test
     fun `核心项全部登记且锁定不可关`() {
-        // 三处核心入口：slash 16 条（/memory 已随记忆系统废止）+ widget games + overlay 8 项 = 25
-        assertTrue(CapabilityRegistry.coreEntries.size == 25)
+        // 三处核心入口：slash 17 条（/memory 已废止；/notes 补于 menu-to-widget-entry）+ widget games + overlay 5 项 = 23。
+        // menu-to-widget-entry：日记/记事本/关系移出三点菜单改小组件入口，删 overlay:diary/affection/memory 三个无消费方 id。
+        assertTrue(CapabilityRegistry.coreEntries.size == 23)
         assertTrue(CapabilityRegistry.coreEntries.all { it.locked })
         assertTrue(CapabilityRegistry.coreEntries.all { it.enabled && it.imported })
         assertTrue(CapabilityRegistry.coreEntries.all { it.visibleInUi })
@@ -26,6 +27,24 @@ class CapabilityRegistryTest {
         assertTrue(CapabilityRegistry.isVisible("widget:games"))
         assertFalse(CapabilityRegistry.setEnabled("overlay:settings", false))
         assertTrue(CapabilityRegistry.isVisible("overlay:settings"))
+    }
+
+    @Test
+    fun `菜单移出的三个overlay id已删且slash不受影响`() {
+        // menu-to-widget-entry：日记/记事本/关系从三点菜单移出，删三个无消费方 overlay id。
+        assertFalse("overlay:diary 已删", CapabilityRegistry.isVisible("overlay:diary"))
+        assertFalse("overlay:affection 已删", CapabilityRegistry.isVisible("overlay:affection"))
+        assertFalse("overlay:memory 已删", CapabilityRegistry.isVisible("overlay:memory"))
+        // 保留的 overlay id 不受影响
+        assertTrue(CapabilityRegistry.isVisible("overlay:settings"))
+        assertTrue(CapabilityRegistry.isVisible("overlay:compact"))
+        // slash 不在射程：/diary /affection 仍可见，ENTRIES 不丢；/notes 补于本次（记事本原本无斜杠入口）
+        assertTrue("slash /diary 保留", CapabilityRegistry.isVisible("/diary"))
+        assertTrue("slash /affection 保留", CapabilityRegistry.isVisible("/affection"))
+        assertTrue("slash /notes 已补", CapabilityRegistry.isVisible("/notes"))
+        assertTrue(com.meapet.mobile.chat.SlashCommand.ENTRIES.any { it.name == "/diary" })
+        assertTrue(com.meapet.mobile.chat.SlashCommand.ENTRIES.any { it.name == "/affection" })
+        assertTrue(com.meapet.mobile.chat.SlashCommand.ENTRIES.any { it.name == "/notes" })
     }
 
     @Test
@@ -86,7 +105,7 @@ class CapabilityRegistryTest {
     @Test
     fun `收编生效_改注册表 enable 同步到 SlashCommand ENTRIES`() {
         val before = com.meapet.mobile.chat.SlashCommand.ENTRIES.map { it.name }
-        assertEquals(16, before.size) // /memory 已废止（1.8.4），核心 slash 16 条
+        assertEquals(17, before.size) // /memory 已废止（1.8.4）；/notes 补于 menu-to-widget-entry，核心 slash 17 条
 
         // 注册一个 SLASH 类 DLC 项并启用：ENTRIES 应同步多一条。
         // DLC 项必须带真实文案 id：labelRes=0 在 SlashCommand.ENTRIES 被防御过滤

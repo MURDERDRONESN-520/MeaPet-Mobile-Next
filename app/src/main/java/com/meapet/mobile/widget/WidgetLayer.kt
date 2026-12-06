@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +81,8 @@ fun WidgetLayer(
     todoDays: Set<LocalDate>? = null,
     /** 游戏瓦片点按回调，参数=变体 style 名（与 GameType lowercase 名对应）；null=不响应点击。 */
     onGameClick: ((String) -> Unit)? = null,
+    /** 入口组件点按回调（menu-to-widget-entry），参数=类目 id（diary/notes/affection）；null=不响应。 */
+    onWidgetOpen: ((String) -> Unit)? = null,
 ) {
     if (placements.isEmpty()) return
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -112,6 +116,7 @@ fun WidgetLayer(
                     todoDays = todoDays,
                     // 调位模式下点击让位给调位手势：
                     onGameClick = if (showFrames) null else onGameClick,
+                    onWidgetOpen = if (showFrames) null else onWidgetOpen,
                 )
             }
         }
@@ -129,6 +134,7 @@ fun WidgetContent(
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
     todoDays: Set<LocalDate>? = null,
     onGameClick: ((String) -> Unit)? = null,
+    onWidgetOpen: ((String) -> Unit)? = null,
 ) {
     val resolved = WidgetCatalog.resolveStyle(id, style)
     Surface(
@@ -173,6 +179,8 @@ fun WidgetContent(
             WidgetCatalog.LOCATION -> LocationContent(regionLabel)
             WidgetCatalog.WEATHER -> WeatherContent(weather)
             WidgetCatalog.GAMES -> GameTileContent(resolved, onGameClick)
+            WidgetCatalog.DIARY, WidgetCatalog.NOTES, WidgetCatalog.AFFECTION ->
+                EntryTileContent(id, onWidgetOpen)
         }
     }
 }
@@ -194,6 +202,43 @@ private fun GameTileContent(style: String, onGameClick: ((String) -> Unit)?) {
     ) {
         Text(
             text = stringResource(label) + " ▶",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/**
+ * 入口瓦片（menu-to-widget-entry）：日记/记事本/关系从三点菜单移出后的桌宠可摆入口。
+ * 点按开对应页；调位模式下 onWidgetOpen=null（让位给调位手势），瓦片不吃点击。
+ */
+@Composable
+private fun EntryTileContent(categoryId: String, onWidgetOpen: ((String) -> Unit)?) {
+    // 图标与三点菜单被砍三项时用的同源（ic_menu_diary / ic_menu_memory / ic_menu_affection）——
+    // 出口搬到组件上，视觉身份跟着搬（人裁 2026-12-06「用它们原本的图标」）。
+    val label: Int
+    val icon: Int
+    when (categoryId) {
+        WidgetCatalog.DIARY -> { label = R.string.common_diary; icon = R.drawable.ic_menu_diary }
+        WidgetCatalog.NOTES -> { label = R.string.common_notes; icon = R.drawable.ic_menu_memory }
+        WidgetCatalog.AFFECTION -> { label = R.string.menu_affection; icon = R.drawable.ic_menu_affection }
+        else -> { label = R.string.widget_game_fallback; icon = R.drawable.ic_menu_more }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(enabled = onWidgetOpen != null, onClick = { onWidgetOpen?.invoke(categoryId) })
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = stringResource(label),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
         )

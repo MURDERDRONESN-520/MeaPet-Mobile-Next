@@ -60,14 +60,16 @@ object CapabilityRegistry {
         // Slash（与 SlashCommand.KNOWN 对齐；id 用命令字面）
         // /memory 已随记忆系统废止（1.8.4）从 SlashCommand.KNOWN/ALL 移除，此处必须同步删——
         // 否则它落进 SlashCommand.ENTRIES 的 dlc 分支拿到 labelRes=0 → getString(0) 崩溃。
-        "/provider", "/model", "/compact", "/clear", "/diary", "/affection", "/retry", "/rewind", "/export", "/context",
+        "/provider", "/model", "/compact", "/clear", "/diary", "/notes", "/affection", "/retry", "/rewind", "/export", "/context",
         "/gomoku", "/xiangqi", "/ludo", "/go", "/chess", "/quit",
     ).map { CapabilityEntry(id = it, kind = CapabilityKind.SLASH, labelRes = 0) } +
         // Widget GAMES 类目
         listOf(CapabilityEntry(id = "widget:games", kind = CapabilityKind.WIDGET, labelRes = 0)) +
-        // Overlay 菜单（7 项）
+        // Overlay 菜单（5 项）：日记/记事本/关系已移出三点菜单改小组件入口（menu-to-widget-entry），
+        // overlay:diary/affection/memory 三个 id 无消费方（isVisible 只被 slash 表消费），删除保持名实相符；
+        // slash id 不在射程、保留不动。
         listOf(
-            "overlay:settings", "overlay:clear", "overlay:memory", "overlay:diary", "overlay:affection",
+            "overlay:settings", "overlay:clear",
             "overlay:compact", "overlay:placement", "overlay:window",
         ).map { CapabilityEntry(id = it, kind = CapabilityKind.OVERLAY, labelRes = 0) }
 

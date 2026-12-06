@@ -51,6 +51,9 @@ object SlashCommand {
     /** 查看好感度关系曲线（与右上角菜单「关系」同一动作，同开一页）。 */
     const val AFFECTION = "/affection"
 
+    /** 查看记事本（menu-to-widget-entry：记事本此前没有斜杠入口，人裁 2026-12-06 补上，同 diaryOpenRequest 口径）。 */
+    const val NOTES = "/notes"
+
     /** 重发上一条提问（与失败气泡上的重试同路）。 */
     const val RETRY = "/retry"
 
@@ -79,7 +82,7 @@ object SlashCommand {
      */
     const val QUIT = "/quit"
 
-    private val KNOWN = listOf(PROVIDER, MODEL, COMPACT, CLEAR, DIARY, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
+    private val KNOWN = listOf(PROVIDER, MODEL, COMPACT, CLEAR, DIARY, NOTES, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
 
     /**
      * 预览列表：从统一能力注册表过滤出 SLASH 类且可见的命令，按下方 ALL 的顺序展示。
@@ -93,6 +96,7 @@ object SlashCommand {
         Entry(COMPACT, R.string.slash_desc_compact),
         Entry(CLEAR, R.string.slash_desc_clear),
         Entry(DIARY, R.string.slash_desc_diary),
+        Entry(NOTES, R.string.slash_desc_notes),
         Entry(AFFECTION, R.string.slash_desc_affection),
         Entry(RETRY, R.string.slash_desc_retry),
         Entry(REWIND, R.string.slash_desc_rewind, R.string.slash_hint_rewind),

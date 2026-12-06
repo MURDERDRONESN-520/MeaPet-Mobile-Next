@@ -213,6 +213,7 @@
     <string name="common_diary">日記</string>
     <string name="common_notes">メモ</string>
     <string name="slash_desc_diary">日記を見て編集する</string>
+    <string name="slash_desc_notes">メモを見る</string>
     <string name="diary_empty">日記はまだありません</string>
     <string name="diary_write_now">今すぐ日記を書く</string>
     <string name="diary_write_now_uptodate">欠けている日記はありません</string>
@@ -701,6 +702,9 @@
     <string name="widget_v_games_ludo">ルド</string>
     <string name="widget_v_games_go">囲碁</string>
     <string name="widget_v_games_chess">チェス</string>
+    <string name="widget_v_diary">日記ショートカット</string>
+    <string name="widget_v_notes">メモショートカット</string>
+    <string name="widget_v_affection">関係ショートカット</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">一緒に過ごして %1$d 日</string>

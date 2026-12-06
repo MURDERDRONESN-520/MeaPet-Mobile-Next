@@ -48,6 +48,10 @@ object WidgetCatalog {
     const val WEATHER = "weather"
     const val CALENDAR = "calendar"
     const val GAMES = "games"
+    // 菜单出口迁移（menu-to-widget-entry）：日记/记事本/关系从三点菜单移出，改为桌宠可摆组件入口。
+    const val DIARY = "diary"
+    const val NOTES = "notes"
+    const val AFFECTION = "affection"
 
     /** 旧 JSON 缺 style 字段的哨兵值——sanitize 后不会再出现。 */
     const val STYLE_UNSPECIFIED = ""
@@ -107,6 +111,10 @@ object WidgetCatalog {
             )
         ),
         Category(LOCATION, R.string.widget_cat_location, STYLE_DEFAULT, listOf(Variant(LOCATION, STYLE_DEFAULT, R.string.widget_cat_location, 120f, 40f))),
+        // 三个入口组件（menu-to-widget-entry）：每类目一个默认变体，点按开对应页。
+        Category(DIARY, R.string.common_diary, STYLE_DEFAULT, listOf(Variant(DIARY, STYLE_DEFAULT, R.string.widget_v_diary, 96f, 44f))),
+        Category(NOTES, R.string.common_notes, STYLE_DEFAULT, listOf(Variant(NOTES, STYLE_DEFAULT, R.string.widget_v_notes, 96f, 44f))),
+        Category(AFFECTION, R.string.menu_affection, STYLE_DEFAULT, listOf(Variant(AFFECTION, STYLE_DEFAULT, R.string.widget_v_affection, 96f, 44f))),
     )
 
     val VARIANTS: List<Variant> = CATEGORIES.flatMap { it.variants }
