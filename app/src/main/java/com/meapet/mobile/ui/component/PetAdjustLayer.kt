@@ -510,6 +510,8 @@ fun PetAdjustLayer(
                                                             v,
                                                             LocalDensity.current.fontScale,
                                                         ) else null,
+                                                    // 货架预览不响应日期点击：预览是「看形态」，弹待办属于主界面行为。
+                                                    onDateClick = null,
                                                 )
                                             }
                                         }

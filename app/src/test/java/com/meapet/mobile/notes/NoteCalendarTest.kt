@@ -50,4 +50,42 @@ class NoteCalendarTest {
     fun `空列表落空集合`() {
         assertTrue(NoteCalendar.todoDays(emptyList(), zone).isEmpty())
     }
+
+    // ── widget-calendar-todo-popup：dayNotes 与记事本待办区同口径（人裁「弹窗就是显示待办区」） ──
+    private fun noteAt(
+        id: String, createdAt: Long, remindAt: Long? = null, done: Boolean = false,
+        kind: NoteItem.Kind = NoteItem.Kind.BOOLEAN,
+    ) = NoteItem(id = id, content = "c", kind = kind, done = done, remindAt = remindAt, createdAt = createdAt)
+
+    @Test
+    fun `dayNotes有提醒按落日无提醒按createdAt落日`() {
+        val d = LocalDate.of(2026, 12, 6)
+        val withRemind = noteAt("a", createdAt = 0L, remindAt = Instant.parse("2026-12-06T02:00:00Z").toEpochMilli())
+        val noRemind = noteAt("b", createdAt = Instant.parse("2026-12-06T03:00:00Z").toEpochMilli())
+        assertEquals(
+            listOf(withRemind, noRemind),
+            NoteCalendar.dayNotes(listOf(withRemind, noRemind), d, today = LocalDate.of(2026, 12, 7), zone = zone),
+        )
+    }
+
+    @Test
+    fun `dayNotes今天额外收无提醒未完成但不收已完成`() {
+        val today = LocalDate.of(2026, 12, 6)
+        val older = Instant.parse("2026-12-01T02:00:00Z").toEpochMilli()
+        val pending = noteAt("pending", createdAt = older)
+        val done = noteAt("done", createdAt = older, done = true)
+        assertEquals(listOf(pending), NoteCalendar.dayNotes(listOf(pending, done), today, today = today, zone = zone))
+    }
+
+    @Test
+    fun `dayNotes与todoDays口径不同：无提醒条目不出黄字但进弹窗`() {
+        val d = LocalDate.of(2026, 12, 6)
+        val noRemind = noteAt("b", createdAt = Instant.parse("2026-12-06T03:00:00Z").toEpochMilli())
+        assertTrue("黄字标贴只认 remindAt", d !in NoteCalendar.todoDays(listOf(noRemind), zone))
+        assertEquals(
+            "弹窗按待办区口径把它显示出来",
+            listOf(noRemind),
+            NoteCalendar.dayNotes(listOf(noRemind), d, today = LocalDate.of(2026, 12, 7), zone = zone),
+        )
+    }
 }

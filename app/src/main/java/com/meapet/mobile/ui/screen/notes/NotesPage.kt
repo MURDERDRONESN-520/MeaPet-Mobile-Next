@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meapet.mobile.notes.NoteCalendar
 import com.meapet.mobile.notes.NoteItem
 import com.meapet.mobile.viewmodel.NotesViewModel
 import kotlinx.coroutines.launch
@@ -245,26 +246,16 @@ fun NotesPage(vm: NotesViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                 // 分界下方：档1（calFrac≈1）无列表，其余档显示当天待办
                 if (tier > 0) {
                     Spacer(Modifier.height(10.dp)) // 日历卡与列表卡之间的灰色间隙
-                    val dayNotes = notes.filter { n ->
-                        val d = n.remindAt?.let { dateOf(it) } ?: dateOf(n.createdAt)
-                        d == selected || (n.remindAt == null && selected == LocalDate.now() && !n.isDone)
-                    }
-                    if (dayNotes.isEmpty()) {
-                        Text("当天暂无记事", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center)
-                    }
-                    LazyColumn(
-                        Modifier.fillMaxWidth().weight(1f),
+                    // widget-calendar-todo-popup：口径与 widget 弹窗共用同一纯函数，避免两处漂移。
+                    val dayNotes = NoteCalendar.dayNotes(notes, selected)
+                    NoteDayList(
+                        notes = dayNotes,
+                        modifier = Modifier.fillMaxWidth().weight(1f),
                         userScrollEnabled = false,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(dayNotes, key = { it.id }) { n ->
-                            NoteRow(note = n, onToggle = { vm.toggleBool(n) },
-                                onEdit = { editing = n }, onFill = { text -> vm.fill(n, text) })
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) { Text("记一条") }
+                        onToggle = { vm.toggleBool(it) },
+                        onEdit = { editing = it },
+                        onAdd = { creating = true },
+                    )
                 }
             }
             // 底部两 tab（日历 / 三日）
@@ -507,16 +498,68 @@ private fun ThreeDayView(selected: LocalDate, notes: List<NoteItem>, dayOffset: 
     }
 }
 
+/**
+ * 某天的待办列表（widget-calendar-todo-popup 抽出的共享组件）：
+ * 记事本待办区与 widget 弹窗共用同一份 UI、空态文案与「记一条」按钮，避免两处漂移。
+ * 回调全给 = 完整交互（勾选/编辑/回填/新建，人裁 2026-12-07「完全照抄」）；
+ * 全 null = 只读预览（货架等场景）。所有编辑都在调用方的原地弹窗内完成，不跳页。
+ */
 @Composable
-private fun NoteRow(note: NoteItem, onToggle: () -> Unit, onEdit: () -> Unit, onFill: (String) -> Unit) {
+internal fun NoteDayList(
+    notes: List<NoteItem>,
+    modifier: Modifier = Modifier,
+    userScrollEnabled: Boolean = true,
+    onToggle: ((NoteItem) -> Unit)? = null,
+    onEdit: ((NoteItem) -> Unit)? = null,
+    onAdd: (() -> Unit)? = null,
+) {
+    if (notes.isEmpty()) {
+        Text("当天暂无记事", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center)
+    }
+    LazyColumn(
+        modifier,
+        userScrollEnabled = userScrollEnabled,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(notes, key = { it.id }) { n ->
+            NoteRow(
+                note = n,
+                onToggle = onToggle?.let { cb -> { cb(n) } },
+                onEdit = onEdit?.let { cb -> { cb(n) } },
+            )
+        }
+        if (onAdd != null) {
+            item {
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("记一条") }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NoteRow(
+    note: NoteItem,
+    onToggle: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
+) {
     // 小米日历的列表项：独立白色圆角卡片（与日历卡分开）
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
         .background(MaterialTheme.colorScheme.surface)
-        .clickable(onClick = onEdit).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        // 两种类型都用 Checkbox，视觉一致；FILL 的勾选态 = 已回填，点它打开回填编辑
+        .then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier)
+        .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 两种类型都用 Checkbox，视觉一致；FILL 的勾选态 = 已回填，点它打开回填编辑。
+        // 只读态（widget 弹窗）禁用勾选——不提供编辑入口。
         Checkbox(
             checked = note.isDone,
-            onCheckedChange = { if (note.kind == NoteItem.Kind.BOOLEAN) onToggle() else onEdit() },
+            onCheckedChange = if (note.kind == NoteItem.Kind.BOOLEAN) {
+                onToggle?.let { cb -> { _: Boolean -> cb() } }
+            } else {
+                onEdit?.let { edit -> { _: Boolean -> edit() } }
+            },
+            enabled = onToggle != null || onEdit != null,
         )
         Column(Modifier.weight(1f)) {
             Text(note.content, style = MaterialTheme.typography.bodyMedium,
@@ -528,7 +571,7 @@ private fun NoteRow(note: NoteItem, onToggle: () -> Unit, onEdit: () -> Unit, on
             }
             note.category?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        if (note.kind == NoteItem.Kind.FILL && !note.isDone) {
+        if (note.kind == NoteItem.Kind.FILL && !note.isDone && onEdit != null) {
             TextButton(onClick = onEdit) { Text("回填") }
         }
     }
@@ -565,7 +608,7 @@ private fun SearchDialog(vm: NotesViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun NoteEditor(note: NoteItem?, onCreate: (String, NoteItem.Kind, Long?, String?) -> Unit = { _, _, _, _ -> },
+internal fun NoteEditor(note: NoteItem?, onCreate: (String, NoteItem.Kind, Long?, String?) -> Unit = { _, _, _, _ -> },
     onUpdate: (NoteItem) -> Unit = {}, onDismiss: () -> Unit) {
     var content by remember { mutableStateOf(note?.content ?: "") }
     var kind by remember { mutableStateOf(note?.kind ?: NoteItem.Kind.BOOLEAN) }

@@ -94,6 +94,12 @@ fun WidgetLayer(
     onGameClick: ((String) -> Unit)? = null,
     /** 入口组件点按回调（menu-to-widget-entry），参数=类目 id（diary/notes/affection）；null=不响应。 */
     onWidgetOpen: ((String) -> Unit)? = null,
+    /**
+     * 月格日历日期点按回调（widget-calendar-todo-popup）：参数=点中的日期，原地弹待办区（不跳页）。
+     * null=不响应（调位模式、或无记事本入口）——与 onWidgetOpen 同一让位口径。
+     * 无默认值：漏传编译不过，杜绝「点了没反应」那类断链。
+     */
+    onDateClick: ((LocalDate) -> Unit)?,
 ) {
     if (placements.isEmpty()) return
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -147,6 +153,7 @@ fun WidgetLayer(
                     // 调位模式下点击让位给调位手势：
                     onGameClick = if (showFrames) null else onGameClick,
                     onWidgetOpen = if (showFrames) null else onWidgetOpen,
+                    onDateClick = if (showFrames) null else onDateClick,
                 )
             }
         }
@@ -173,6 +180,8 @@ fun WidgetContent(
     customText: CustomTextSpec?,
     onGameClick: ((String) -> Unit)? = null,
     onWidgetOpen: ((String) -> Unit)? = null,
+    /** 月格日期点按（widget-calendar-todo-popup）；无默认值，漏传编译不过。调位/预览传 null。 */
+    onDateClick: ((LocalDate) -> Unit)?,
 ) {
     val resolved = WidgetCatalog.resolveStyle(id, style)
     Surface(
@@ -213,7 +222,7 @@ fun WidgetContent(
                 WidgetCatalog.STYLE_DIAL_TOGETHER -> DialClockContent(showDate = false, showTogether = true, firstChatDate = firstChatDate)
             }
             WidgetCatalog.CALENDAR -> when (resolved) {
-                WidgetCatalog.STYLE_MONTH_GRID -> CalendarGridContent(todoDays)
+                WidgetCatalog.STYLE_MONTH_GRID -> CalendarGridContent(todoDays, onDateClick)
                 else -> CalendarDateTextContent()
             }
             WidgetCatalog.LOCATION -> LocationContent(regionLabel)
@@ -663,7 +672,7 @@ private fun CalendarDateTextContent() {
 private val TodoMarkColor = Color(0xFFFF9800)
 
 @Composable
-private fun CalendarGridContent(todoDays: Set<LocalDate>?) {
+private fun CalendarGridContent(todoDays: Set<LocalDate>?, onDateClick: ((LocalDate) -> Unit)?) {
     rememberNowMinute() // 借分钟心跳跨日翻新（日历只按日变化，分钟粒度足够）
     val today = LocalDate.now(ZoneId.systemDefault())
     val weeks = remember(today) { monthGrid(YearMonth.from(today), today) }
@@ -698,7 +707,10 @@ private fun CalendarGridContent(todoDays: Set<LocalDate>?) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(18.dp),
+                            .height(18.dp)
+                            // widget-calendar-todo-popup：任何日期都点得（含无待办），点击原地弹待办区；
+                            // 补位空格（day=null）与调位态（onDateClick=null）不响应。
+                            .then(if (day != null && onDateClick != null) Modifier.clickable { onDateClick(day) } else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isToday) {

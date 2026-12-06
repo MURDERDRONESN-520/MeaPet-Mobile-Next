@@ -423,6 +423,7 @@ fun ChatScreenContent(
                 onOpenAffection = { currentPage = Page.AFFECTION },
                 asrListening = asrListening,
                 notesFlow = notesViewModel?.notes,
+                notesViewModel = notesViewModel,
                 onVoiceStart = onVoiceStart,
                 onVoiceStop = onVoiceStop,
             )
@@ -505,6 +506,8 @@ private fun ChatPage(
     asrListening: kotlinx.coroutines.flow.StateFlow<Boolean>? = null,
     /** 记事本待办流（calendar-notes-linkage）：null=无记事本入口，日历不显示待办标贴。 */
     notesFlow: kotlinx.coroutines.flow.StateFlow<List<com.meapet.mobile.notes.NoteItem>>? = null,
+    /** 待办弹窗内完整交互（勾选/编辑/回填/新建）所需 VM（widget-calendar-todo-popup，人裁「完全照抄含编辑」）。 */
+    notesViewModel: com.meapet.mobile.viewmodel.NotesViewModel? = null,
     onVoiceStart: () -> Unit = {},
     onVoiceStop: () -> Unit = {},
 ) {
@@ -559,6 +562,13 @@ private fun ChatPage(
     val todoDays: Set<LocalDate>? = notesFlow?.let {
         com.meapet.mobile.notes.NoteCalendar.todoDays(notesForWidget).ifEmpty { null } // 无待办 → null，widget 零影响
     }
+    // widget-calendar-todo-popup：点月格日期就地弹待办区（不跳页，但人裁「完全照抄含编辑」——
+    // 勾选/编辑/回填/新建都在弹窗内原地完成）。状态放这层是因为数据与弹窗都在这层；
+    // 无记事本入口时 onDateClick=null，日历不响应点按。
+    var widgetDate by remember { mutableStateOf<LocalDate?>(null) }
+    // 弹窗内的原地编辑态：note=null 且 open=true 是「新建」，非 null 是「编辑某条」。
+    var widgetEditingNote by remember { mutableStateOf<com.meapet.mobile.notes.NoteItem?>(null) }
+    var widgetEditorOpen by remember { mutableStateOf(false) }
     // 地区真值变更 → 换查询串/名并立即重取（repo 内部地区未变时无感重装）。
     LaunchedEffect(petSettings.regionCode) {
         weatherRepo.updateQuery(
@@ -782,7 +792,44 @@ private fun ChatPage(
                         com.meapet.mobile.widget.WidgetCatalog.AFFECTION -> onOpenAffection()
                     }
                 },
+                // 调位态 WidgetLayer 内部会置 null 让位给手势；无记事本入口则根本不响应。
+                onDateClick = if (notesFlow != null) { d -> widgetDate = d } else null,
                 modifier = Modifier.align(Alignment.TopStart).fillMaxSize()
+            )
+        }
+
+        // widget-calendar-todo-popup：点日期原地弹待办区——照抄记事本待办区 UI（NoteDayList），
+        // 人裁「完全照抄含编辑」：勾选/编辑/回填/记一条全保留，都在弹窗内完成、不跳页。
+        // 任何日期都弹，无待办走同款「当天暂无记事」空态。
+        widgetDate?.let { d ->
+            AlertDialog(
+                onDismissRequest = { widgetDate = null },
+                title = { Text("${d.monthValue}月${d.dayOfMonth}日") },
+                text = {
+                    com.meapet.mobile.ui.screen.notes.NoteDayList(
+                        notes = com.meapet.mobile.notes.NoteCalendar.dayNotes(notesForWidget, d),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        onToggle = { n -> notesViewModel?.toggleBool(n) },
+                        onEdit = { n -> widgetEditingNote = n; widgetEditorOpen = true },
+                        onAdd = { widgetEditingNote = null; widgetEditorOpen = true },
+                    )
+                },
+                confirmButton = { TextButton(onClick = { widgetDate = null }) { Text("关闭") } },
+            )
+        }
+        // 编辑/新建同样原地弹（NoteEditor 从 NotesPage 提出来复用）；不跳记事本页。
+        if (widgetEditorOpen) {
+            com.meapet.mobile.ui.screen.notes.NoteEditor(
+                note = widgetEditingNote,
+                onCreate = { content, kind, remindAt, cat ->
+                    notesViewModel?.create(content, kind, remindAt, cat)
+                    widgetEditorOpen = false
+                },
+                onUpdate = { n ->
+                    notesViewModel?.update(n)
+                    widgetEditorOpen = false
+                },
+                onDismiss = { widgetEditorOpen = false },
             )
         }
 
