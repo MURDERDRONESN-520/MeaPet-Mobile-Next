@@ -20,6 +20,8 @@ enum class ManagedPermission(val manifestName: String?) {
     SYSTEM_ALERT_WINDOW(null),
     RECORD_AUDIO("android.permission.RECORD_AUDIO"),
     POST_NOTIFICATIONS("android.permission.POST_NOTIFICATIONS"),
+    /** 地点「自动定位」的 COARSE 运行时权限（人裁 2026-12-06：自动定位要走 Shizuku 主动获取，缺了先补）。 */
+    ACCESS_COARSE_LOCATION("android.permission.ACCESS_COARSE_LOCATION"),
 }
 
 /** 纯决策：缺 + 要用 + 有 Shizuku → TRY_GRANT。零 Android/Shizuku 依赖，JVM 单测直接喂事实。 */

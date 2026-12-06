@@ -26,6 +26,11 @@ class GrantCommandsTest {
             arrayOf("pm", "grant", pkg, "android.permission.POST_NOTIFICATIONS"),
             GrantCommands.grant(pkg, ManagedPermission.POST_NOTIFICATIONS),
         )
+        // 地点自动定位的 COARSE（人裁 2026-12-06：缺了先补）——走 pm grant，同 RECORD_AUDIO 一路
+        assertArrayEquals(
+            arrayOf("pm", "grant", pkg, "android.permission.ACCESS_COARSE_LOCATION"),
+            GrantCommands.grant(pkg, ManagedPermission.ACCESS_COARSE_LOCATION),
+        )
     }
 
     @Test

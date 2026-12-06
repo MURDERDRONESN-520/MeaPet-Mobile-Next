@@ -50,6 +50,10 @@ import com.meapet.mobile.R
 import com.meapet.mobile.region.DivisionNode
 import com.meapet.mobile.region.DivisionTable
 import com.meapet.mobile.region.DivisionTableData
+import com.meapet.mobile.region.CascadeKind
+import com.meapet.mobile.region.cascadeLevels
+import com.meapet.mobile.shizuku.ManagedPermission
+import com.meapet.mobile.shizuku.ShizukuAutoGrant
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 import android.location.Geocoder
@@ -111,8 +115,18 @@ internal fun LocationSection(
 }
 
 /**
- * 四级级联下拉。省/市/区县三个都直接选；街道档多一个「不选」——
- * 选中区县时立即落区县码，进街道档只为再细化。
+ * 级联下拉——**档位按真实链动态出**（人测 2026-12-06「街道/乡镇的选项形同虚设」）。
+ *
+ * 原本固定四档 + 对城市层 `filter{!dummy}`：pcas 数据里 dummy 假层级全落在城市层
+ * （实测 9 个：京津沪渝的「市辖区」/「县」与四省的「X直辖县级行政区划」），
+ * 京津沪渝省直接子级全是 dummy → cities 空 → 市/区县/街道三档一起不渲染，
+ * 在北京的连区县都选不到；河南等的真实直辖县级市（济源市）也被连带滤掉。
+ *
+ * 现走 [cascadeLevels]：穿透 dummy 后档数随真实链走（实测只有 `省→区县→街道` 2283 条
+ * 与 `省→市→区县→街道` 39069 条两种），档位名按 code 位数定（[cascadeKindOf]）。
+ * 每档选中即落该档 code——停在区县落区县码，进街道落街道码；街道档的「不选」回落区县码。
+ * 真值仍是单一的 selectedCode：picks 由它经 [DivisionTableData.realChainOf] 反推，
+ * 选中后 onPick 换它、picks 跟着重新对齐，不在 UI 侧另存一条摆位状态。
  */
 @Composable
 private fun DivisionCascadePicker(
@@ -120,77 +134,37 @@ private fun DivisionCascadePicker(
     selectedCode: String,
     onPick: (String) -> Unit,
 ) {
-    // 各级当前选中（code）。selectedCode 变了（从别处恢复/自动定位落值）就重新对齐。
-    var province by remember(selectedCode) { mutableStateOf(initial(table, selectedCode, 0)) }
-    var city by remember(selectedCode) { mutableStateOf(initial(table, selectedCode, 1)) }
-    var district by remember(selectedCode) { mutableStateOf(initial(table, selectedCode, 2)) }
-    var street by remember(selectedCode) { mutableStateOf(initial(table, selectedCode, 3)) }
-
-    val provinces = table.roots
-    val cities = province?.children.orEmpty().filter { it.name !in DivisionTableData.DUMMY_NAMES }
-    val districts = city?.children.orEmpty()
-    val streets = district?.children.orEmpty()
+    val picks = remember(table, selectedCode) { table.realChainOf(selectedCode).orEmpty() }
+    val levels = remember(table, picks) { cascadeLevels(table.roots, picks) }
+    val labels = mapOf(
+        CascadeKind.PROVINCE to stringResource(R.string.settings_location_province),
+        CascadeKind.CITY to stringResource(R.string.settings_location_city),
+        CascadeKind.DISTRICT to stringResource(R.string.settings_location_district),
+        CascadeKind.STREET to stringResource(R.string.settings_location_street),
+    )
+    // optionLabel 是普通 lambda（非 composable），串要先在组合期取好
+    val streetNoneLabel = stringResource(R.string.settings_location_street_none)
 
     Column(Modifier.fillMaxWidth()) {
-        DropdownRow(
-            label = stringResource(R.string.settings_location_province),
-            value = province,
-            options = provinces,
-            onSelect = { _, node ->
-                province = node; city = null; district = null; street = null
-            }
-        )
-        if (cities.isNotEmpty()) DropdownRow(
-            label = stringResource(R.string.settings_location_city),
-            value = city,
-            options = cities,
-            onSelect = { _, node -> city = node; district = null; street = null }
-        )
-        if (districts.isNotEmpty()) DropdownRow(
-            label = stringResource(R.string.settings_location_district),
-            value = district,
-            options = districts,
-            onSelect = { _, node -> district = node; street = null; node?.code?.let(onPick) }
-        )
-        if (streets.isNotEmpty()) {
-            // optionLabel 是普通 lambda（非 composable），串要先在组合期取好
-            val streetNoneLabel = stringResource(R.string.settings_location_street_none)
+        for ((at, level) in levels.withIndex()) {
+            val options: List<DivisionNode?> =
+                if (level.allowNone) level.options + listOf(null) else level.options
             DropdownRow(
-                label = stringResource(R.string.settings_location_street),
-                value = street,
-                options = List(streets.size + 1) { null as DivisionNode? },
+                label = labels.getValue(level.kind),
+                value = picks.getOrNull(at),
+                options = options,
                 optionLabel = { _, node -> node?.name ?: streetNoneLabel },
                 onSelect = { _, node ->
-                    street = node
-                    if (node == null) district?.code?.let(onPick) else onPick(node.code)
-                }
+                    if (node == null) {
+                        // 街道档「不选」：按已选上级（区县）落值
+                        picks.getOrNull(at - 1)?.code?.let(onPick)
+                    } else {
+                        onPick(node.code)
+                    }
+                },
             )
         }
     }
-}
-
-/** 从已存 code 反推第 depth 级选中项（0=省 1=市 2=区县 3=街道），对不上就 null。 */
-private fun initial(
-    table: com.meapet.mobile.region.DivisionTableData,
-    selectedCode: String,
-    depth: Int
-): DivisionNode? {
-    if (selectedCode.isBlank()) return null
-    val path = table.pathOf(selectedCode) ?: return null
-    if (path.size - 1 < depth) return null
-    // 逐级按实际数据走，跳过假层级所在的档
-    var node: DivisionNode? = null
-    var kids = table.roots
-    var walked = 0
-    for (name in path) {
-        if (name in DivisionTableData.DUMMY_NAMES) continue
-        val next = kids.firstOrNull { it.name == name } ?: return null
-        node = next
-        kids = next.children
-        if (walked == depth) return node
-        walked++
-    }
-    return null
 }
 
 /**
@@ -287,6 +261,10 @@ private fun DropdownRow(
 /**
  * 「自动定位」卡：COARSE 授权 → 单次定位 → 反解 → 配表。
  * 任何一步失败都以一句话报告，不允许挡住手选（人裁：定位是可选的自动选择）。
+ *
+ * 缺权限时先走 Shizuku 主动获取（人裁 2026-12-06「自动定位选项没有使用 Shizuku 自动获取授权」）：
+ * 缺 + 有 Shizuku → 补 → 补成则直接定位；Shizuku 不可用或补失败 → 回落系统权限框
+ * （[ShizukuAutoGrant.ensure] 在任何结果下都不弹 UI，调用方一律重放原检查点，同 MainActivity.ensureThen 口径）。
  */
 @Composable
 private fun AutoLocateCard(
@@ -297,12 +275,33 @@ private fun AutoLocateCard(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // 补权限在途的 job：防连点重复出网；结束一律置 null，不留 permanent-active job 吞后续点击。
+    var ensureJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+    /**
+     * 定位一次：置 busy 防连点，并在**任何结局**下复位（人测 2026-12-06「没开定位时点自动定位不会自动复位」）。
+     *
+     * 原来 `busy = true` 全文件只此一处赋值、没有复位点：`locateFlow` 任何提前返回
+     * （定位服务没开 / 无缓存位置 / 反解不上）都让 busy 永远停在 true，
+     * 按钮被 `enabled = !busy` 锁死、文案卡在「定位中…」，只能退出页面重来。
+     * 复位必须写在 finally 里——写在末尾就会被任何提前 return 跳过（同 initialApplied 那条坑）。
+     */
+    fun startLocate() {
+        busy = true
+        scope.launch(Dispatchers.Main) {
+            try {
+                locateFlow(context, table) { msg, code -> message = msg; if (code != null) onPick(code) }
+            } finally {
+                busy = false
+            }
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) scope.launch(Dispatchers.Main) { locateFlow(context, table) { msg, code -> message = msg; if (code != null) onPick(code) } }
-        else message = context.getString(R.string.settings_location_denied)
+        // 两条入口（已授权 / 系统框刚批）汇到同一个 startLocate，复位口径只有一份
+        if (granted) startLocate() else message = context.getString(R.string.settings_location_denied)
     }
 
     Column {
@@ -314,10 +313,30 @@ private fun AutoLocateCard(
                         context, Manifest.permission.ACCESS_COARSE_LOCATION
                     ) == PackageManager.PERMISSION_GRANTED
                     if (granted) {
-                        busy = true
-                        scope.launch(Dispatchers.Main) { locateFlow(context, table) { msg, code -> message = msg; if (code != null) onPick(code) } }
-                    } else {
-                        permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        startLocate()
+                        return@Button
+                    }
+                    if (ensureJob?.isActive == true) return@Button
+                    ensureJob = scope.launch {
+                        val result = try {
+                            withContext(Dispatchers.IO) {
+                                ShizukuAutoGrant.ensure(context, ManagedPermission.ACCESS_COARSE_LOCATION)
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            android.util.Log.w("AutoLocateCard", "定位权限 ensure 异常", e)
+                            ShizukuAutoGrant.Result.FAILED
+                        } finally {
+                            ensureJob = null
+                        }
+                        when (result) {
+                            // 补成（含本就已授权）→ 直接定位，不惊动系统框
+                            ShizukuAutoGrant.Result.GRANTED,
+                            ShizukuAutoGrant.Result.ALREADY_GRANTED -> startLocate()
+                            // 没有 Shizuku / ROM 拦截补不上 → 回落原检查点：系统权限框
+                            else -> permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
                     }
                 }
             ) {

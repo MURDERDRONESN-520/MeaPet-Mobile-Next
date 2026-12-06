@@ -48,6 +48,11 @@ class ShizukuAutoGrantTest {
             AutoGrantDecider.Plan.TRY_GRANT,
             AutoGrantDecider.plan(ManagedPermission.POST_NOTIFICATIONS, false, granted, 33),
         )
+        // 地点自动定位的 COARSE（人裁 2026-12-06：缺了先补，不走裸系统框）
+        assertEquals(
+            AutoGrantDecider.Plan.TRY_GRANT,
+            AutoGrantDecider.plan(ManagedPermission.ACCESS_COARSE_LOCATION, false, granted, 34),
+        )
     }
 
     @Test
