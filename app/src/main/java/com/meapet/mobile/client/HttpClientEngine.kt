@@ -10,16 +10,10 @@ interface HttpClientEngine {
     suspend fun execute(request: HttpRequest): HttpResponse
 
     /**
-     * 流式请求：每个 SSE 事件（已去掉 `event:` 行、只留 `data:` 载荷）回调一次 [onChunk]。
-     *
-     * 默认实现走 [execute] 并把整块正文作为一个 chunk——Fake 引擎与单测零改动；
-     * 生产 Ktor 实现覆盖为真正的逐事件读取（对齐 DSH `llm/stream` 增量帧）。
+     * 每收到一个完整 SSE 事件就回调；非 SSE 或非 2xx 只返回原始正文，不触发回调。
+     * 默认实现用于只实现普通 HTTP 的引擎（包括单测 Fake），返回 JSON 兼容回退。
      */
-    suspend fun stream(request: HttpRequest, onChunk: (String) -> Unit): HttpResponse {
-        val response = execute(request)
-        onChunk(response.bodyAsText())
-        return response
-    }
+    suspend fun stream(request: HttpRequest, onEvent: (SseEvent) -> Unit): HttpResponse = execute(request)
 
     fun close()
 }

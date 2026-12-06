@@ -895,6 +895,7 @@
     <string name="chat_send_failed_hint">发送失败，请检查网络和 API Key</string>
     <string name="chat_error_config_incomplete">尚未配置 API 地址或模型，请先在供应商页填好</string>
     <string name="chat_retry_failed">重试失败</string>
+    <string name="chat_retry_target_unavailable">无法确认这轮的原消息和附件。已保留历史，请重新输入或添加附件后发送。</string>
     <string name="chat_compact_done_fmt">已把 %1$d 条旧对话压成前情摘要，最近 %2$d 条原样留着</string>
     <string name="chat_compact_failed_hint">压缩失败，历史原样保留</string>
     <string name="chat_edit_done_question">已修改这条提问</string>
@@ -950,6 +951,8 @@
     <string name="api_error_403">API Key 无权限访问，请检查密钥权限</string>
     <string name="api_error_404">接口地址不存在，请检查 API 地址是否填写正确</string>
     <string name="api_error_429">请求过于频繁，请稍后再试</string>
+    <string name="api_error_stream_failed">服务端报告生成失败，未保存这次回复</string>
+    <string name="api_error_stream_incomplete">未收到完整回复，未保存这次回复</string>
     <string name="api_error_generic">API 请求失败（HTTP %1$d）</string>
     <string name="api_error_detail_fmt">%1$s\n（服务端返回：%2$s）</string>
     <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>

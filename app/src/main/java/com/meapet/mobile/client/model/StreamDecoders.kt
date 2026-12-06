@@ -4,33 +4,32 @@ import com.meapet.mobile.chat.tools.ToolCall
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
-/**
- * 四协议 SSE delta 解码器（对齐 DSH `llm-deepseek/translate.ts:111-179` 的 StreamChunk）。
- *
- * 每个 decoder 是有状态的：持有正文/思考的累积缓冲与工具按 index 拼装的中间态，
- * `decode(payload)` 返回**本次增量为单位**的 [StreamDelta]；末帧 [StreamDelta.done] 时
- * 带出完整 tool_calls 与 usage。transport 把每个 delta 转成一个 `ResponseFrame(isFinal=false)`，
- * 末尾补 `isFinal=true` 帧——底层即多帧 Flow（表层是否逐字上屏另议）。
- */
+/** 非 HTTP 错误：服务明确拒绝/失败，或者没有收到完整协议结束信号。 */
+internal enum class StreamProblem { FAILED, INCOMPLETE }
+
+/** 每次 decode 只返回本次增量；工具和 usage 由有状态的解码器另行聚合。 */
 data class StreamDelta(
     val content: String? = null,
     val reasoning: String? = null,
     val toolCalls: List<ToolCall> = emptyList(),
     val promptTokens: Int? = null,
     val done: Boolean = false,
+    // String code 使公开接口不暴露客户端内部的分类类型。
+    val failed: Boolean = false,
+    val incomplete: Boolean = false,
 )
 
 interface StreamDecoder {
-    fun decode(payload: String): StreamDelta
+    fun decode(payload: String, eventName: String? = null): StreamDelta
+    /** 不把 EOF 伪造成 [DONE]；仅取已经累积的元数据。 */
+    fun snapshot(): StreamDelta
 }
 
 object StreamDecoders {
-    fun forKind(kind: ProtocolKind): StreamDecoder? = when (kind) {
+    fun forKind(kind: ProtocolKind): StreamDecoder = when (kind) {
         ProtocolKind.OPENAI_COMPLETIONS -> OpenAiCompletionsStreamDecoder()
         ProtocolKind.OPENAI_RESPONSES -> OpenAiResponsesStreamDecoder()
         ProtocolKind.ANTHROPIC_MESSAGES -> AnthropicStreamDecoder()
@@ -39,169 +38,251 @@ object StreamDecoders {
 }
 
 private val streamJson = Json { ignoreUnknownKeys = true }
-private fun obj(s: String): JsonObject? = runCatching { streamJson.parseToJsonElement(s).jsonObject }.getOrNull()
-private fun JsonObject.str(k: String): String? = runCatching { this[k]?.jsonPrimitive?.contentOrNull }.getOrNull()
-private fun JsonObject.arr(k: String): JsonArray? = runCatching { this[k]?.jsonArray }.getOrNull()
-private fun JsonObject.obj(k: String): JsonObject? = runCatching { this[k]?.jsonObject }.getOrNull()
+internal fun streamObject(text: String): JsonObject? =
+    runCatching { streamJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
+private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.contentOrNull
+private fun JsonObject.arr(k: String): JsonArray? = this[k] as? JsonArray
+private fun JsonObject.obj(k: String): JsonObject? = this[k] as? JsonObject
 
-/** 工具按 index/item_id 拼装：id/name 取首次，arguments 逐片追加。 */
-private class ToolAccumulator {
-    private data class Slot(var id: String, var name: String, val args: StringBuilder)
-    private val slots = LinkedHashMap<Any, Slot>()
+/** 识别 SSE event 和 JSON 两处的失败声明；后者也适用于兼容端点的完整 JSON。 */
+internal fun streamProblem(kind: ProtocolKind, name: String?, root: JsonObject?): StreamProblem? {
+    val type = root?.str("type")
+    val status = root?.obj("response")?.str("status") ?: root?.str("status")
+    if (name in failureEvents || type in failureEvents || root?.get("error")?.let { it.toString() != "null" } == true ||
+        (kind == ProtocolKind.OPENAI_RESPONSES && status in failedStatuses)
+    ) return StreamProblem.FAILED
+    if (name == "response.incomplete" || type == "response.incomplete" ||
+        (kind == ProtocolKind.OPENAI_RESPONSES && status == "incomplete")
+    ) return StreamProblem.INCOMPLETE
 
-    fun start(key: Any, id: String, name: String) {
-        val slot = slots[key] ?: Slot(id, name, StringBuilder()).also { slots[key] = it }
-        if (slot.id.isBlank() && id.isNotBlank()) slot.id = id
-        if (slot.name.isBlank() && name.isNotBlank()) slot.name = name
+    val choice = root?.arr("choices")?.firstOrNull() as? JsonObject
+    val candidate = root?.arr("candidates")?.firstOrNull() as? JsonObject
+    return when (kind) {
+        ProtocolKind.OPENAI_COMPLETIONS -> when (choice?.str("finish_reason")) {
+            "content_filter", "error", "cancelled", "canceled" -> StreamProblem.FAILED
+            else -> null
+        }
+        ProtocolKind.ANTHROPIC_MESSAGES -> when (root?.obj("delta")?.str("stop_reason") ?: root?.str("stop_reason")) {
+            "refusal", "error" -> StreamProblem.FAILED
+            "pause_turn" -> StreamProblem.INCOMPLETE
+            else -> null
+        }
+        ProtocolKind.GOOGLE_GENERATIVE_AI -> {
+            val block = root?.obj("promptFeedback")?.str("blockReason")
+            val finish = candidate?.str("finishReason")
+            if ((!block.isNullOrBlank() && block != "BLOCK_REASON_UNSPECIFIED") ||
+                (!finish.isNullOrBlank() && finish !in googleSuccess && finish != "FINISH_REASON_UNSPECIFIED")
+            ) StreamProblem.FAILED else null
+        }
+        ProtocolKind.OPENAI_RESPONSES -> null
     }
-
-    fun appendArgs(key: Any, fragment: String) {
-        val slot = slots[key] ?: Slot("", "", StringBuilder()).also { slots[key] = it }
-        slot.args.append(fragment)
-    }
-
-    fun snapshot(): List<ToolCall> = slots.values.map { ToolCall(it.id, it.name, it.args.toString()) }
 }
 
-/** OpenAI Chat Completions：choices[0].delta + [DONE]。 */
-private class OpenAiCompletionsStreamDecoder : StreamDecoder {
-    private val tools = ToolAccumulator()
-    private var tokens: Int? = null
+private val failureEvents = setOf("error", "response.failed", "response.error", "response.cancelled", "response.canceled")
+private val failedStatuses = setOf("failed", "cancelled", "canceled")
+private val googleSuccess = setOf("STOP", "MAX_TOKENS")
 
-    override fun decode(payload: String): StreamDelta {
-        if (payload.trim() == "[DONE]") return StreamDelta(done = true, toolCalls = tools.snapshot(), promptTokens = tokens)
-        val root = obj(payload) ?: return StreamDelta()
-        root.arr("usage")?.let { /* 非数组，忽略 */ }
+/** 工具片段按 index/item_id 拼装；完整 arguments 快照覆盖增量，不重复追加。 */
+private class ToolAccumulator {
+    private data class Slot(var id: String, var name: String, val args: StringBuilder = StringBuilder())
+    private val slots = LinkedHashMap<Any, Slot>()
+    private fun slot(key: Any) = slots.getOrPut(key) { Slot("", "") }
+
+    fun start(key: Any, id: String?, name: String?) {
+        val slot = slot(key)
+        if (!id.isNullOrBlank()) slot.id = id
+        if (!name.isNullOrBlank()) slot.name = name
+    }
+
+    fun appendArgs(key: Any, fragment: String) { slot(key).args.append(fragment) }
+
+    fun setArgs(key: Any, arguments: String) {
+        slot(key).args.apply { clear(); append(arguments) }
+    }
+
+    fun snapshot(): List<ToolCall> = slots.values.map {
+        ToolCall(it.id, it.name, it.args.toString().ifBlank { "{}" })
+    }
+}
+
+private abstract class ProtocolStreamDecoder(private val kind: ProtocolKind) : StreamDecoder {
+    protected var tokens: Int? = null
+    protected val tools = ToolAccumulator()
+    protected var done = false
+    protected var hitOutputLimit = false
+
+    final override fun decode(payload: String, eventName: String?): StreamDelta {
+        val body = streamObject(payload)
+        when (streamProblem(kind, eventName, body)) {
+            StreamProblem.FAILED -> return StreamDelta(failed = true)
+            StreamProblem.INCOMPLETE -> return StreamDelta(incomplete = true)
+            null -> Unit
+        }
+        if (kind == ProtocolKind.OPENAI_COMPLETIONS && payload.trim() == "[DONE]") {
+            done = true
+            return snapshot()
+        }
+        return if (body == null) StreamDelta() else decodeJson(body, eventName)
+    }
+
+    protected abstract fun decodeJson(root: JsonObject, name: String?): StreamDelta
+
+    override fun snapshot(): StreamDelta {
+        val calls = tools.snapshot()
+        val incompleteTools = calls.isNotEmpty() && (hitOutputLimit || calls.any {
+            it.id.isBlank() || it.name.isBlank() || streamObject(it.argumentsJson) == null
+        } || calls.map { it.id }.distinct().size != calls.size)
+        return StreamDelta(toolCalls = calls, promptTokens = tokens, done = done, incomplete = incompleteTools)
+    }
+}
+
+/** OpenAI Chat Completions：标准 [DONE]，兼容只发送 choice.finish_reason 的端点。 */
+private class OpenAiCompletionsStreamDecoder : ProtocolStreamDecoder(ProtocolKind.OPENAI_COMPLETIONS) {
+    override fun decodeJson(root: JsonObject, name: String?): StreamDelta {
         root.obj("usage")?.str("prompt_tokens")?.toIntOrNull()?.let { tokens = it }
-        val choice = root.arr("choices")?.firstOrNull()?.jsonObject ?: return StreamDelta()
-        val delta = choice.obj("delta") ?: return StreamDelta()
-        val content = delta.str("content")
-        val reasoning = delta.str("reasoning_content") ?: delta.str("reasoning")
-        delta.arr("tool_calls")?.forEach { tc ->
-            val o = tc.jsonObject
-            val key = o.str("index")?.toIntOrNull() ?: o.str("id") ?: o.toString()
+        val choice = root.arr("choices")?.firstOrNull() as? JsonObject ?: return StreamDelta()
+        val delta = choice.obj("delta")
+        delta?.arr("tool_calls")?.forEach { tc ->
+            val o = tc as? JsonObject ?: return@forEach
+            val key = o.str("index")?.toIntOrNull() ?: o.str("id") ?: 0
             val fn = o.obj("function")
-            tools.start(key, o.str("id") ?: "", fn?.str("name") ?: "")
+            tools.start(key, o.str("id"), fn?.str("name"))
             fn?.str("arguments")?.let { tools.appendArgs(key, it) }
         }
-        return StreamDelta(content = content, reasoning = reasoning)
+        val finish = choice.str("finish_reason")
+        if (finish in setOf("stop", "length", "tool_calls", "function_call")) done = true
+        if (finish == "length") hitOutputLimit = true
+        val content = delta?.str("content")
+        val reasoning = delta?.str("reasoning_content") ?: delta?.str("reasoning")
+        return if (done) snapshot().copy(content = content, reasoning = reasoning)
+        else StreamDelta(content = content, reasoning = reasoning)
     }
 }
 
-/** OpenAI Responses：response.*.delta 事件流 + output_item.done 带完整 function_call。 */
-private class OpenAiResponsesStreamDecoder : StreamDecoder {
-    private val tools = ToolAccumulator()
-    private var tokens: Int? = null
+/** OpenAI Responses：response.completed 或兼容的 completed 快照才是正常终止。 */
+private class OpenAiResponsesStreamDecoder : ProtocolStreamDecoder(ProtocolKind.OPENAI_RESPONSES) {
+    private var seenText = false
+    private var seenReasoning = false
+    private val toolKeysByIndex = mutableMapOf<Int, String>()
 
-    override fun decode(payload: String): StreamDelta {
-        val root = obj(payload) ?: return StreamDelta()
-        when (root.str("type")) {
-            "response.output_text.delta" -> return StreamDelta(content = root.str("delta"))
-            "response.reasoning_summary_text.delta", "response.reasoning_delta" ->
-                return StreamDelta(reasoning = root.str("delta"))
-            "response.function_call_arguments.delta" -> {
-                tools.appendArgs(root.str("item_id") ?: "0", root.str("delta") ?: "")
+    private fun rememberItem(item: JsonObject, index: Int?, full: Boolean) {
+        if (item.str("type") != "function_call") return
+        val key = item.str("id") ?: index?.let(toolKeysByIndex::get) ?: item.str("call_id") ?: return
+        index?.let { toolKeysByIndex[it] = key }
+        tools.start(key, item.str("call_id") ?: item.str("id"), item.str("name"))
+        item.str("arguments")?.takeIf { full || it.isNotEmpty() }?.let { tools.setArgs(key, it) }
+    }
+
+    override fun decodeJson(root: JsonObject, name: String?): StreamDelta {
+        when (root.str("type") ?: name) {
+            "response.output_text.delta", "response.refusal.delta" -> {
+                val text = root.str("delta")
+                if (!text.isNullOrEmpty()) seenText = true
+                return StreamDelta(content = text)
+            }
+            "response.reasoning_summary_text.delta", "response.reasoning_delta" -> {
+                val thinking = root.str("delta")
+                if (!thinking.isNullOrEmpty()) seenReasoning = true
+                return StreamDelta(reasoning = thinking)
+            }
+            "response.function_call_arguments.delta", "response.function_call_arguments.done" -> {
+                val key = root.str("item_id") ?: root.str("output_index")?.toIntOrNull()?.let(toolKeysByIndex::get)
+                if (key != null) {
+                    root.str("delta")?.let { tools.appendArgs(key, it) }
+                    root.str("arguments")?.let { tools.setArgs(key, it) }
+                }
                 return StreamDelta()
             }
             "response.output_item.added", "response.output_item.done" -> {
-                val item = root.obj("item") ?: return StreamDelta()
-                if (item.str("type") == "function_call") {
-                    val id = item.str("id") ?: item.str("call_id") ?: ""
-                    tools.start(id, id, item.str("name") ?: "")
-                    item.str("arguments")?.takeIf { it.isNotBlank() }?.let { tools.appendArgs(id, it) }
-                }
+                root.obj("item")?.let { rememberItem(it, root.str("output_index")?.toIntOrNull(), root.str("type") == "response.output_item.done") }
                 return StreamDelta()
-            }
-            "response.completed" -> {
-                root.obj("response")?.obj("usage")?.str("input_tokens")?.toIntOrNull()?.let { tokens = it }
-                return StreamDelta(done = true, toolCalls = tools.snapshot(), promptTokens = tokens)
             }
         }
-        // 另一类形状：直接带 output[] 的终帧
-        root.arr("output")?.forEach { item ->
-            val o = item.jsonObject
-            if (o.str("type") == "function_call") {
-                val id = o.str("call_id") ?: o.str("id") ?: ""
-                tools.start(id, id, o.str("name") ?: "")
-                o.str("arguments")?.let { tools.appendArgs(id, it) }
-            }
-        }
-        if (root.str("status") == "completed") return StreamDelta(done = true, toolCalls = tools.snapshot())
-        return StreamDelta()
-    }
-}
-
-/** Anthropic Messages：content_block_delta + message_stop。 */
-private class AnthropicStreamDecoder : StreamDecoder {
-    private val tools = ToolAccumulator()
-    private var currentToolKey: Any = 0
-    private var tokens: Int? = null
-
-    override fun decode(payload: String): StreamDelta {
-        val root = obj(payload) ?: return StreamDelta()
-        when (root.str("type")) {
-            "message_start" -> {
-                root.obj("message")?.obj("usage")?.str("input_tokens")?.toIntOrNull()?.let { tokens = it }
-                return StreamDelta()
-            }
-            "content_block_start" -> {
-                val block = root.obj("content_block") ?: return StreamDelta()
-                if (block.str("type") == "tool_use") {
-                    currentToolKey = root.str("index")?.toIntOrNull() ?: currentToolKey
-                    tools.start(currentToolKey, block.str("id") ?: "", block.str("name") ?: "")
+        val completed = (root.str("type") ?: name) == "response.completed"
+        val response = root.obj("response") ?: root
+        if (completed || response.str("status") == "completed") {
+            if (!done) {
+                response.arr("output")?.forEachIndexed { index, item ->
+                    (item as? JsonObject)?.let { rememberItem(it, index, true) }
                 }
-                return StreamDelta()
+                done = true
+                tokens = response.obj("usage")?.str("input_tokens")?.toIntOrNull()
+                return snapshot().copy(
+                    content = if (seenText) null else OpenAiResponsesAdapter.parseContent(response.toString()),
+                    reasoning = if (seenReasoning) null else OpenAiResponsesAdapter.parseReasoning(response.toString()),
+                )
             }
-            "content_block_delta" -> {
-                val d = root.obj("delta") ?: return StreamDelta()
-                return when (d.str("type")) {
-                    "text_delta" -> StreamDelta(content = d.str("text"))
-                    "thinking_delta" -> StreamDelta(reasoning = d.str("thinking"))
-                    "input_json_delta" -> {
-                        tools.appendArgs(currentToolKey, d.str("partial_json") ?: "")
-                        StreamDelta()
-                    }
-                    else -> StreamDelta()
-                }
-            }
-            "message_delta" -> {
-                root.obj("delta")?.obj("usage")?.str("input_tokens")?.toIntOrNull()?.let { tokens = it }
-                return StreamDelta()
-            }
-            "message_stop" -> return StreamDelta(done = true, toolCalls = tools.snapshot(), promptTokens = tokens)
+            return snapshot()
         }
         return StreamDelta()
     }
 }
 
-/** Google Generative AI：candidates[].content.parts[] + finishReason。 */
-private class GoogleStreamDecoder : StreamDecoder {
-    private var tokens: Int? = null
+/** Anthropic Messages：只有真实 message_stop 才可结束；message_delta 仍是中间事件。 */
+private class AnthropicStreamDecoder : ProtocolStreamDecoder(ProtocolKind.ANTHROPIC_MESSAGES) {
+    override fun decodeJson(root: JsonObject, name: String?): StreamDelta = when (root.str("type") ?: name) {
+        "message_start" -> {
+            root.obj("message")?.obj("usage")?.str("input_tokens")?.toIntOrNull()?.let { tokens = it }
+            StreamDelta()
+        }
+        "content_block_start" -> {
+            val key = root.str("index")?.toIntOrNull() ?: 0
+            val block = root.obj("content_block")
+            if (block?.str("type") == "tool_use") {
+                tools.start(key, block.str("id"), block.str("name"))
+                block.obj("input")?.takeIf { it.isNotEmpty() }?.let { tools.setArgs(key, it.toString()) }
+            }
+            StreamDelta()
+        }
+        "content_block_delta" -> root.obj("delta")?.let { d ->
+            when (d.str("type")) {
+                "text_delta" -> StreamDelta(content = d.str("text"))
+                "thinking_delta" -> StreamDelta(reasoning = d.str("thinking"))
+                "input_json_delta" -> {
+                    d.str("partial_json")?.let { tools.appendArgs(root.str("index")?.toIntOrNull() ?: 0, it) }
+                    StreamDelta()
+                }
+                else -> StreamDelta()
+            }
+        } ?: StreamDelta()
+        "message_delta" -> {
+            (root.obj("usage") ?: root.obj("delta")?.obj("usage"))?.str("input_tokens")?.toIntOrNull()?.let { tokens = it }
+            if (root.obj("delta")?.str("stop_reason") == "max_tokens") hitOutputLimit = true
+            StreamDelta()
+        }
+        "message_stop" -> {
+            done = true
+            snapshot()
+        }
+        else -> StreamDelta()
+    }
+}
 
-    override fun decode(payload: String): StreamDelta {
-        val root = obj(payload) ?: return StreamDelta()
+/** Google alt=sse：候选正文和函数调用可能在结束帧之前分开到达。 */
+private class GoogleStreamDecoder : ProtocolStreamDecoder(ProtocolKind.GOOGLE_GENERATIVE_AI) {
+    private val idPrefix = java.util.UUID.randomUUID().toString()
+    private var nextTool = 0
+
+    override fun decodeJson(root: JsonObject, name: String?): StreamDelta {
         root.obj("usageMetadata")?.str("promptTokenCount")?.toIntOrNull()?.let { tokens = it }
-        var content: String? = null
-        var reasoning: String? = null
-        var done = false
-        val tools = ToolAccumulator()
-        root.arr("candidates")?.forEach { c ->
-            val candidate = c.jsonObject
-            if (candidate.str("finishReason") != null) done = true
-            candidate.obj("content")?.arr("parts")?.forEach { p ->
-                val part = p.jsonObject
-                if (part.str("thought") == "true") {
-                    reasoning = (reasoning.orEmpty() + (part.str("text") ?: ""))
-                } else {
-                    content = (content.orEmpty() + (part.str("text") ?: ""))
-                }
-                part.obj("functionCall")?.let { fn ->
-                    val id = fn.str("name") ?: "0"
-                    tools.start(id, id, fn.str("name") ?: "")
-                    fn.toString().takeIf { it.isNotBlank() }?.let { tools.appendArgs(id, it) }
-                }
+        val candidate = root.arr("candidates")?.firstOrNull() as? JsonObject ?: return StreamDelta()
+        val finish = candidate.str("finishReason")
+        if (finish in googleSuccess) done = true
+        if (finish == "MAX_TOKENS") hitOutputLimit = true
+        val content = StringBuilder()
+        val reasoning = StringBuilder()
+        candidate.obj("content")?.arr("parts")?.forEach { p ->
+            val part = p as? JsonObject ?: return@forEach
+            part.str("text")?.let { if (part.str("thought") == "true") reasoning.append(it) else content.append(it) }
+            part.obj("functionCall")?.let { fn ->
+                val id = fn.str("id") ?: "google-$idPrefix-${nextTool++}"
+                tools.start(id, id, fn.str("name"))
+                fn.obj("args")?.let { tools.setArgs(id, it.toString()) }
             }
         }
-        return StreamDelta(content, reasoning, tools.snapshot(), tokens, done)
+        return snapshot().copy(
+            content = content.toString().takeIf { it.isNotEmpty() },
+            reasoning = reasoning.toString().takeIf { it.isNotEmpty() },
+        )
     }
 }

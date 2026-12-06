@@ -29,21 +29,14 @@ class ClientBackedRequestTransport(
         request: FrozenRequest,
         onFrame: (ResponseFrame) -> Unit,
     ): HttpResponse {
-        val decoder = request.adapter.newStreamDecoder() ?: return super.stream(request, onFrame)
-        val collected = StringBuilder()
-        val response = try {
-            clientProvider().chatCompletionStream(request.body, request.model) { payload ->
-                collected.append(payload).append('\n')
-                val delta = decoder.decode(payload)
-                if (delta.content != null || delta.reasoning != null) {
-                    onFrame(ResponseFrame(text = delta.content, reasoning = delta.reasoning, isFinal = false))
-                }
+        if (request.adapter.newStreamDecoder() == null) return super.stream(request, onFrame)
+        return try {
+            StreamFrameSupport.stream(request, onFrame) { onEvent ->
+                clientProvider().chatCompletionStream(request.body, request.model, onEvent)
             }
         } catch (e: ApiException) {
             HttpResponse(e.statusCode, e.responseBody.encodeToByteArray(), null)
         }
-        onFrame(StreamFrameSupport.finalFrame(request, collected.toString(), decoder.decode("[DONE]")))
-        return response
     }
 
     override fun close() = Unit // client 生命周期由 VM 管，此处不关

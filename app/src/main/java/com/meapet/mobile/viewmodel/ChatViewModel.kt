@@ -12,6 +12,9 @@ import com.meapet.mobile.chat.ChatService
 import com.meapet.mobile.chat.ChatUiState
 import com.meapet.mobile.chat.ChatUndo
 import com.meapet.mobile.chat.HistoryPager
+import com.meapet.mobile.chat.RetryTargetUnavailableException
+import com.meapet.mobile.chat.UnstoredChatInputException
+import com.meapet.mobile.chat.selectRetryTurn
 import com.meapet.mobile.chat.SystemBubblePolicy
 import com.meapet.mobile.chat.UpdateNoticeUi
 import com.meapet.mobile.app.MeaPetApplication
@@ -71,6 +74,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
+    internal val streamingPreview get() = chatService.streamingPreview
 
     /** 在途发送任务；清空会话时取消，避免回复回写到已清空的会话。 */
     private var sendJob: Job? = null
@@ -81,6 +85,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * isLoading 收回 false，被新任务顶替时状态归新操作所有，不能重置。
      */
     private var sendGeneration = 0L
+    // Only explicit preflight failures may retry user input that never reached persistent history.
+    private val unstoredRetryTurns = mutableSetOf<String>()
 
     /**
      * 当前被 dispatcher 认领的 turn（inbox 真排队后，连发会有多条乐观 user 同时在屏上，
@@ -201,7 +207,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             container.conversationManager.snapshotRevision
                 .drop(1)
-                .collect { _state.update { it.copy(messages = chatService.getDisplayHistory()) } }
+                .collect {
+                    unstoredRetryTurns.clear()
+                    _state.update { it.copy(messages = chatService.getDisplayHistory(), error = null, errorRetryTargetId = null) }
+                }
         }
 
         // 续战：上局还没完就退出过 App，把存档摆回去
@@ -463,7 +472,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             sc.isBare(content, sc.CLEAR) -> { clearConversation(); true }
             sc.isBare(content, sc.DIARY) -> { openDiary(); true }
             sc.isBare(content, sc.AFFECTION) -> { openAffection(); true }
-            sc.isBare(content, sc.RETRY) -> { retryLastMessage(); true }
+            sc.isBare(content, sc.RETRY) -> { retryLatestInput(); true }
             sc.isBare(content, sc.CONTEXT) -> { showContextUsage(); true }
             sc.isBare(content, sc.EXPORT) -> { requestConversationExport(); true }
             sc.isBare(content, sc.GOMOKU) -> { openGame(com.meapet.mobile.game.GameType.GOMOKU); true }
@@ -783,6 +792,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 pendingAttachments = emptyList(),
                 isLoading = true,
                 error = null,
+                errorRetryTargetId = null,
                 inputText = ""
             )
         }
@@ -832,6 +842,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 },
                 onFailure = { error ->
                     if (sendGeneration != generation) return@fold
+                    if (error is UnstoredChatInputException) unstoredRetryTurns += userMessage.id
                     _state.update { current ->
                         current.copy(
                             // 乐观副本就地标失败，与 ChatService 那边同一口径（它标 failed、不回滚）。
@@ -844,7 +855,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 } else it
                             },
                             isLoading = false,
-                            error = error.message ?: text(R.string.chat_send_failed_hint)
+                            error = error.message ?: text(R.string.chat_send_failed_hint),
+                            errorRetryTargetId = userMessage.id,
                         )
                     }
                 }
@@ -852,117 +864,65 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** 错误卡只重试发生错误的轮次；/retry 仍显式重试当前最后一个用户输入。 */
     private fun retryLastMessage() {
-        val lastUserMsg = _state.value.messages.lastOrNull { it.isUser } ?: return
-        retryMessageById(lastUserMsg.id)
+        _state.value.errorRetryTargetId?.let(::retryMessageById)
     }
 
-    /**
-     * 重发指定 id 的用户消息（失败气泡上的「重试」与 ErrorBubble 共用这一条）。
-     *
-     * 原先只有"取最后一条 user"这一个入口，而失败的消息当时已被回滚出历史，
-     * 那句注释担心的"重发一条早已成功的消息"就是这么来的。失败消息现在留在历史里
-     * （标 failed，见 ChatMessage.failed），按 id 定位才是诚实的做法。
-     */
-    private fun retryMessageById(id: String) {
-        val target = _state.value.messages.firstOrNull { it.id == id } ?: return
-        val lastUserMsg = target.copy(failed = false)
-        // 重试会产生新的消息对，与「清除前快照」冲突，先作废旧窗口
-        discardPendingUndo()
-        // 新一代发送（llz 3adf7df）：旧协程迟到结果不回写
-        val generation = sendGeneration // inbox 排队：代次只在 clear 时自增，避免排队轮被误判为迟到
+    private fun retryLatestInput() {
+        _state.value.messages.lastOrNull { it.isUser }?.id?.let(::retryMessageById)
+    }
 
-        _state.update {
-            it.copy(
-                isLoading = true,
-                error = null
-            )
+    /** 附件气泡、错误卡、重新生成共享同一个轮次解析，不撤回任何后续轮次。 */
+    private fun retryMessageById(id: String) {
+        val state = _state.value
+        if (state.isLoading) return
+        val target = state.messages.firstOrNull { it.id == id } ?: return
+        val selection = state.messages.selectRetryTurn(id)
+        if (selection == null) {
+            _state.update { it.copy(error = text(R.string.chat_retry_target_unavailable), errorRetryTargetId = null) }
+            return
         }
+        val unstored = selection.turnId in unstoredRetryTurns
+        val originalIds = selection.members.mapTo(HashSet()) { it.id }
+        discardPendingUndo()
+        val generation = sendGeneration
+        _state.update { it.copy(isLoading = true, error = null, errorRetryTargetId = null) }
 
         sendJob = viewModelScope.launch {
-            val result = chatService.retryMessage(lastUserMsg)
+            val result = if (unstored) chatService.retryUnstoredMessage(target, selection.members)
+            else chatService.retryMessage(target)
             result.fold(
-                onSuccess = { (userMsg, assistantMsg) ->
+                onSuccess = { (user, assistant) ->
                     if (sendGeneration != generation) return@fold
+                    unstoredRetryTurns -= selection.turnId
+                    val replacement = chatService.getDisplayHistory().filter { it.id == user.id || it.turnId == user.id || it.id == assistant.id }
+                    val replacementIds = replacement.mapTo(HashSet()) { it.id }
                     _state.update { current ->
-                        // 分界一次性定位（原实现 indexOf 套 filterNot 为 O(n²)）：
-                        // 去掉该 user 消息本身，及其之后的所有 assistant 回复
-                        val cutIndex = current.messages.indexOfLast { it.id == lastUserMsg.id }
-                        val updated = current.messages.filterIndexed { index, msg ->
-                            when {
-                                // 目标消息一律剔除（下面重新追加），无论它在列表哪个位置——
-                                // 只按 index <= cutIndex 判断的话，重复副本会被漏掉，
-                                // 追加后 LazyColumn 就拿到两个相同 key 而崩溃
-                                msg.id == lastUserMsg.id -> false
-                                // cutIndex < 0（目标已不在列表，理论上不可达）时不删任何
-                                // assistant：此时全部下标都 > -1，否则等于清空界面所有回复
-                                cutIndex >= 0 && index > cutIndex -> !msg.isAssistant
-                                else -> true
-                            }
-                        }
-                        current.copy(
-                            messages = updated.map {
-                                // 重试成功：本轮乐观附件刚被服务侧重发入史（同 id、不标失败）——
-                                // UI 副本不能留着上一轮失败时的 failed 标记，否则"屏幕说失败、
-                                // 重启后它不带标记回来"（与发送失败那格的镜像问题）
-                                if (it.attachment != null && it.turnId == userMsg.id) it.copy(failed = false) else it
-                            } + listOf(userMsg, assistantMsg),
-                            isLoading = false
+                        if (assistant.id !in replacementIds) current.copy(isLoading = false)
+                        else current.copy(
+                            messages = current.messages.filterNot { it.id in originalIds || it.id in replacementIds } + replacement,
+                            isLoading = false,
                         )
                     }
                 },
                 onFailure = { error ->
                     if (sendGeneration != generation) return@fold
-                    _state.update { current ->
-                        current.copy(
-                            // 重试又失败：这条继续挂"未送达"，别让它看起来像送出去了
-                            // （本轮乐观附件一起标，与 ChatService 整轮口径一致）
-                            messages = current.messages.map {
-                                if (it.id == lastUserMsg.id || (it.attachment != null && it.turnId == lastUserMsg.id)) {
-                                    it.copy(failed = true)
-                                } else it
-                            },
+                    _state.update {
+                        if (error is kotlinx.coroutines.CancellationException) it.copy(isLoading = false)
+                        else it.copy(
                             isLoading = false,
-                            error = error.message ?: text(R.string.chat_retry_failed)
+                            error = error.message ?: text(R.string.chat_retry_failed),
+                            errorRetryTargetId = id.takeUnless { error is RetryTargetUnavailableException },
                         )
                     }
-                }
+                },
             )
         }
     }
 
-    /**
-     * 重新生成：撤掉这条助手回复**及其对应提问之后的整段**，按那句提问重发一次。
-     *
-     * 挂在最新一条回复下面（用户 2026-11-05 定的按键口径：只有「重新生成」与「复制」）。
-     * 对应提问按"该回复之前最近的一条 user 消息"找——中间可能夹着识屏注入那条，
-     * 它同样是 user 角色，但那正是这次回答所依据的输入，所以不特殊排除。
-     */
-    private fun regenerate(messageId: String) {
-        val current = _state.value.messages
-        val idx = current.indexOfFirst { it.id == messageId }
-        if (idx < 0) return
-        // 最新一条本身就是那句失败的提问时，"重新生成"= 重发这一句。
-        // 不往回找上一条提问——那会把另一句话重发一遍，用户按的是这一条。
-        if (current[idx].isUser) {
-            retryMessageById(messageId)
-            return
-        }
-        val userIdx = current.take(idx).indexOfLast { it.isUser }
-        if (userIdx < 0) return
-        val userMsg = current[userIdx]
-        // 只撤那句提问**之后**的内容（提问本身留着：retryMessageById 要从状态里按 id 找到它，
-        // 连它一起撤就会走到"目标不在历史、按新消息重发"那一支，id 语义反而丢了）
-        recallMessages(current.drop(userIdx + 1).map { it.id })
-        retryMessageById(userMsg.id)
-    }
+    private fun regenerate(messageId: String) = retryMessageById(messageId)
 
-    /**
-     * 撤回（单条或批量）。
-     *
-     * 撤一条 user 消息会把它**紧跟其后的那些 assistant 回复**一起撤掉：问题没了、"对你这句话的
-     * 回答"还留着，读起来比不撤更怪。逐条独立判断，不跨越下一条 user 去吞更早的回复。
-     */
     private fun recallMessages(ids: List<String>) {
         if (ids.isEmpty()) return
         val current = _state.value.messages

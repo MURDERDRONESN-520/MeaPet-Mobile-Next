@@ -287,7 +287,9 @@ class ChatViewModelTest {
         val vm = ChatViewModel(application)
         vm.advance()
 
-        vm.onEvent(ChatEvent.RetryLastMessage)
+        // 新语义（source-audit-fixes / MP-S01）：错误卡重试必须点名目标轮次，
+        // 无 target 的 RetryLastMessage 用于 /retry 命令（走 retryLatestInput）。
+        vm.onEvent(ChatEvent.RetryMessage(user.id))
         vm.advance()
 
         verify(chatService).retryMessage(argThat<ChatMessage> { id == user.id })

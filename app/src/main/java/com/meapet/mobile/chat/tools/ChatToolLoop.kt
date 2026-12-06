@@ -75,6 +75,8 @@ class ChatToolLoop(
         onTranscript: (com.meapet.mobile.chat.ChatMessage) -> Unit = {},
         /** 工具轮附带正文时即时上抛给 UI（连发气泡）；与 onTranscript 是同一条记录。 */
         onVisibleFragment: (com.meapet.mobile.chat.ChatMessage) -> Unit = {},
+        /** 流式临时预览（source-audit-fixes）：null=清预览，仅显示不落库。 */
+        onPreview: ((String?) -> Unit)? = null,
         onToolCall: (name: String, result: String) -> Unit = { _, _ -> },
         /** 每轮请求记一条快照（与主路径同口径）；tools 是该轮实际下发的 schema。 */
         onSnapshot: suspend (com.meapet.mobile.chat.RequestSnapshot) -> Unit = {},
@@ -123,6 +125,7 @@ class ChatToolLoop(
                 compat = compat,
                 turnId = turnId,
                 stream = true,
+                onPreview = onPreview,
             )
             if (outcome is com.meapet.mobile.chat.pipeline.RequestOutcome.Failure) {
                 return ToolLoopResult("", round, totalCalls, lastPromptTokens, lastReasoning, outcome, toolsUsed = true)

@@ -1,31 +1,72 @@
 package com.meapet.mobile.chat.pipeline
 
+import com.meapet.mobile.client.HttpResponse
+import com.meapet.mobile.client.SseEvent
+import com.meapet.mobile.client.isEventStream
 import com.meapet.mobile.client.model.ApiResponse
-import com.meapet.mobile.client.model.StreamDelta
+import com.meapet.mobile.client.model.ProtocolKind
+import com.meapet.mobile.client.model.StreamProblem
+import com.meapet.mobile.client.model.streamObject
+import com.meapet.mobile.client.model.streamProblem
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
-/**
- * 流式末帧的兼容判定。
- *
- * 引擎的 `stream()` 默认实现（Fake / 不支持流式的网关）会把整块 body 当一个 chunk 回调；
- * 这时载荷其实是**非流式完整响应**（choices[0].message），delta 解码器取不到任何正文。
- * 判定方法：把收集到的载荷当完整 JSON 解析一次，能拿到正文/工具就走原 rawBody 路径，
- * 否则按流式结构化末帧（tool_calls/usage 由 decoder 拼装）处理。
- */
+/** 协议事件不能当 HTTP 200 成功，也不要把 EOF 伪造成 [DONE]。 */
+internal class StreamProtocolException(val problem: StreamProblem) : Exception()
+
 internal object StreamFrameSupport {
-    fun finalFrame(request: FrozenRequest, collected: String, decoded: StreamDelta): ResponseFrame {
-        val body = collected.trim()
-        val fullResponse = body.startsWith("{") && (
-            !ApiResponse.chatContentFor(request.adapter.kind, body).isNullOrBlank() ||
-                ApiResponse.chatToolCallsFor(request.adapter.kind, body).isNotEmpty()
-            )
-        return if (fullResponse) {
-            ResponseFrame(isFinal = true, rawBody = body)
-        } else {
-            ResponseFrame(
-                isFinal = true,
-                toolCalls = decoded.toolCalls,
-                promptTokens = decoded.promptTokens,
-            )
+    suspend fun stream(
+        request: FrozenRequest,
+        onFrame: (ResponseFrame) -> Unit,
+        receive: suspend ((SseEvent) -> Unit) -> HttpResponse,
+    ): HttpResponse {
+        val decoder = requireNotNull(request.adapter.newStreamDecoder())
+        var receivedEvent = false
+        val response = receive { event ->
+            receivedEvent = true
+            val delta = decoder.decode(event.data, event.name)
+            if (delta.failed) throw StreamProtocolException(StreamProblem.FAILED)
+            if (delta.incomplete) throw StreamProtocolException(StreamProblem.INCOMPLETE)
+            if (delta.content != null || delta.reasoning != null) {
+                onFrame(ResponseFrame(text = delta.content, reasoning = delta.reasoning, isFinal = false))
+            }
         }
+        if (response.statusCode !in 200..299) return response
+
+        if (receivedEvent || response.contentType.isEventStream()) {
+            val final = decoder.snapshot()
+            if (!final.done || final.incomplete) throw StreamProtocolException(StreamProblem.INCOMPLETE)
+            onFrame(ResponseFrame(toolCalls = final.toolCalls, promptTokens = final.promptTokens))
+        } else {
+            // 合法的非 SSE JSON 回退，包括 tool-only 响应；不能把半截 SSE 当完整 JSON。
+            onFrame(completeJsonFrame(request, response.bodyAsText()))
+        }
+        return response
+    }
+
+    fun completeJsonFrame(request: FrozenRequest, raw: String): ResponseFrame {
+        val body = raw.trim().removePrefix("\uFEFF")
+        val root = streamObject(body) ?: throw StreamProtocolException(StreamProblem.INCOMPLETE)
+        val kind = request.adapter.kind
+        streamProblem(kind, null, root)?.let { throw StreamProtocolException(it) }
+        val status = (root["status"] as? JsonPrimitive)?.contentOrNull
+        if (kind == ProtocolKind.OPENAI_RESPONSES && status != null && status != "completed") {
+            throw StreamProtocolException(StreamProblem.INCOMPLETE)
+        }
+        // Parser 对空答复继续沿用原有错误文案；只允许协议形状正确的完整 JSON 到达它。
+        val shape = when (kind) {
+            ProtocolKind.OPENAI_COMPLETIONS -> "choices"
+            ProtocolKind.OPENAI_RESPONSES -> "output"
+            ProtocolKind.ANTHROPIC_MESSAGES -> "content"
+            ProtocolKind.GOOGLE_GENERATIVE_AI -> "candidates"
+        }
+        if (root[shape] !is kotlinx.serialization.json.JsonArray) {
+            throw StreamProtocolException(StreamProblem.INCOMPLETE)
+        }
+        val calls = ApiResponse.chatToolCallsFor(kind, body)
+        if (calls.any { it.id.isBlank() || it.name.isBlank() || streamObject(it.argumentsJson) == null }) {
+            throw StreamProtocolException(StreamProblem.INCOMPLETE)
+        }
+        return ResponseFrame(rawBody = body)
     }
 }

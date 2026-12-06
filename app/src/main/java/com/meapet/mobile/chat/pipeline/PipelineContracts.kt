@@ -62,6 +62,8 @@ enum class FailureKind {
     HTTP_5XX,
     NETWORK_TIMEOUT,
     NETWORK_CONNECT,
+    /** HTTP 已返回，但流内明确报错，或连接结束时尚无合法协议终止事件。 */
+    STREAM_PROTOCOL,
     UNKNOWN,
 }
 

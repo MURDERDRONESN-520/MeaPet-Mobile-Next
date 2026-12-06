@@ -85,4 +85,21 @@ class ConversationDisplayWindowTest {
         assertEquals("c", reopened.displayAnchorId)
         assertTrue(reopened.displayWindow().isEmpty())
     }
+
+    @Test
+    fun clearSurvivesRestartWithoutLeakingOldMessageIntoFirstRequest() {
+        // MP-S02（source-audit-fixes）：clear 把游标推到列表末尾（合法空上下文）；
+        // 旧实现 restore 用 size-1 钳制，重启后首轮请求会把清除前最后一条带回去。
+        val m = managerWith("a", "b", "c")
+        m.clear()
+        val envelope = m.snapshotEnvelope()
+        assertEquals(3, envelope.contextStart, "清除后的空游标必须等于列表长度")
+
+        val reopened = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        reopened.restore(envelope)
+        assertEquals(3, reopened.contextStartPosition, "restore 不得把 size 钳成 size-1")
+        val api = reopened.buildApiMessages(systemPrompt = "sys")
+        assertTrue(api.none { it.content.contains("c-c") }, "首轮请求不得带清除前的最后一条")
+        assertEquals(3, reopened.getMessages().size, "历史仍保留供人查看")
+    }
 }

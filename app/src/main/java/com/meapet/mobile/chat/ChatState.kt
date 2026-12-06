@@ -76,6 +76,8 @@ data class ChatUiState(
     val conversationEpoch: Long = 0,
     /** 手动压缩上下文进行中（状态条 MeaBusyBar 用它决定显示，见 ChatScreen）。 */
     val isCompacting: Boolean = false,
+    /** 只对这张错误卡对应的发送轮次重试；其他操作报错时无目标（source-audit-fixes / MP-S01）。 */
+    val errorRetryTargetId: String? = null,
     /**
      * 最近一次请求的上下文分段用量（聊天页输入框下侧横条用）。null = 还没发过请求。
      * 发送时由 ChatService 回传（apiMessages 构造那一刻最准），清空/读档后按同口径重算。

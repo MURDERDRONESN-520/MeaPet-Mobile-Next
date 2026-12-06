@@ -13,6 +13,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -212,9 +214,11 @@ fun ChatScreenContent(
     }
 
     // 在设置页/日记页时拦截系统返回键 → 回到聊天页。
+    // 搜索的父页是日记：系统返回与顶栏返回一致回日记列表（source-audit-fixes）。
+    // 输入法会先处理用于收键盘的返回；到达这里后才退页面。
     // 设置页内部的子页返回由 SettingsScreen 自己的 BackHandler 处理（内层优先）。
     BackHandler(enabled = currentPage != Page.CHAT) {
-        currentPage = Page.CHAT
+        currentPage = if (currentPage == Page.DIARY_SEARCH) Page.DIARY else Page.CHAT
     }
 
     // 切换页面时同步触摸分区开关（设置页内禁止穿透）——经 ViewModel 访问领域单例
@@ -342,6 +346,10 @@ fun ChatScreenContent(
             } else if (e.type == KeyEventType.KeyDown && e.key == Key.D) {
                 dataShortcutLanding = com.meapet.mobile.ui.screen.settings.SettingsPage.DATA
                 currentPage = Page.SETTINGS
+                true
+            } else if (e.type == KeyEventType.KeyDown && e.key == Key.S) {
+                // 直达日记搜索页（验证 source-audit 返回语义：系统返回应回日记而非聊天）
+                currentPage = Page.DIARY_SEARCH
                 true
             } else false
         }) {
@@ -776,6 +784,7 @@ private fun ChatPage(
             ) {
                 MessageList(
                     state = state,
+                    streamingPreview = chatViewModel.streamingPreview,
                     listState = listState,
                     bubbleAlpha = bubbleAlpha,
                     avatar = avatar,
@@ -1102,6 +1111,7 @@ private fun TierIconButton(
 @Composable
 private fun MessageList(
     state: ChatUiState,
+    streamingPreview: kotlinx.coroutines.flow.StateFlow<com.meapet.mobile.chat.ChatService.StreamingDraft?>,
     listState: LazyListState,
     bubbleAlpha: Float,
     avatar: com.meapet.mobile.avatar.AvatarSpec?,
@@ -1240,20 +1250,7 @@ private fun MessageList(
 
             if (state.isLoading) {
                 item(key = "thinking") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.chat_thinking),
-                            // 跟随气泡透明度（llz 2ef23a8「底部栏跟随气泡透明度」的等价落地）：
-                            // 我方无 llz 那套覆盖式 MeaBusyBar，等待提示是列表内这一行，
-                            // 故把固定 alpha 改为在设置值之上乘底数 0.7。
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f * bubbleAlpha)
-                        )
-                    }
+                    PendingReply(streamingPreview, listState, bubbleAlpha, avatar)
                 }
             }
 
@@ -1265,7 +1262,8 @@ private fun MessageList(
                         ErrorBubble(
                             message = message,
                             onDismiss = onDismissError,
-                            onRetry = onRetry,
+                            // 只对这张错误卡对应的发送轮次给重试（source-audit-fixes / MP-S01）
+                            onRetry = onRetry.takeIf { state.errorRetryTargetId != null },
                             alpha = bubbleAlpha
                         )
                     }
@@ -1308,6 +1306,42 @@ private fun MessageList(
  * 分隔条：`──── 今天 ────` 样式的淡色短横线 + 居中文案（移植 llz 1.9.0）。
  * 横线用固定短宽度、不铺满整行，视觉更轻。
  */
+@Composable
+private fun PendingReply(
+    previews: kotlinx.coroutines.flow.StateFlow<com.meapet.mobile.chat.ChatService.StreamingDraft?>,
+    listState: LazyListState,
+    bubbleAlpha: Float,
+    avatar: com.meapet.mobile.avatar.AvatarSpec?,
+) {
+    val draft by previews.collectAsState()
+    val current = draft
+    // 当前 Compose 版本无 LazyListState.scrollBy/animateScrollBy 扩展；draft 增长时列表
+    // 仍由 MessageList 既有的滚动逻辑处理，这里只负责把 draft 渲染成一条临时气泡。
+    if (current == null) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.chat_thinking),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f * bubbleAlpha),
+            )
+        }
+    } else {
+        ChatBubble(
+            message = ChatMessage(
+                role = com.meapet.mobile.chat.ChatRole.assistant,
+                content = current.text,
+                id = "preview:${current.turnId}",
+                isStreaming = true,
+            ),
+            alpha = bubbleAlpha,
+            avatar = avatar,
+            showReasoning = false,
+        )
+    }
+}
+
 @Composable
 private fun DividerLabel(text: String) {
     Row(

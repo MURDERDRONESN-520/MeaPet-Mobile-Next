@@ -894,6 +894,7 @@
     <string name="chat_send_failed_hint">Send failed — check the network and API key</string>
     <string name="chat_error_config_incomplete">API URL or model is not configured. Set it up in the provider page first.</string>
     <string name="chat_retry_failed">Retry failed</string>
+    <string name="chat_retry_target_unavailable">The original message and attachments could not be verified. History was kept; enter the message or attach the files again to send.</string>
     <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d kept as-is</string>
     <string name="chat_compact_failed_hint">Compact failed; history left unchanged</string>
     <string name="chat_edit_done_question">Edited this prompt</string>
@@ -949,6 +950,8 @@
     <string name="api_error_403">The API key has no access permission. Please check the key\'s permissions</string>
     <string name="api_error_404">The endpoint does not exist. Please check the API URL</string>
     <string name="api_error_429">Too many requests. Please try again later</string>
+    <string name="api_error_stream_failed">The server reported a generation failure. The reply was not saved.</string>
+    <string name="api_error_stream_incomplete">An incomplete reply was received and was not saved.</string>
     <string name="api_error_generic">API request failed (HTTP %1$d)</string>
     <string name="api_error_detail_fmt">%1$s\n(Server response: %2$s)</string>
     <string name="api_error_exception_fmt">%1$s\n(Cause: %2$s)</string>

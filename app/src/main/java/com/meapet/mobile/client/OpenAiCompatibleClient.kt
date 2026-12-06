@@ -90,7 +90,7 @@ class OpenAiCompatibleClient(
     suspend fun chatCompletionStream(
         requestBody: String,
         model: String,
-        onChunk: (String) -> Unit,
+        onEvent: (SseEvent) -> Unit,
     ): HttpResponse {
         val adapter = ProtocolAdapters.forKind(
             if (model.isBlank()) ProtocolKind.OPENAI_COMPLETIONS else protocol
@@ -101,7 +101,7 @@ class OpenAiCompatibleClient(
             headers = adapter.authHeaders(apiKey),
             body = RequestBody.Json(requestBody),
         )
-        return engine.stream(request, onChunk)
+        return engine.stream(request, onEvent)
     }
 
     /** `POST .../audio/transcriptions` */

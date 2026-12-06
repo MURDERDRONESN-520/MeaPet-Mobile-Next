@@ -41,7 +41,7 @@ import com.meapet.mobile.R
 fun ErrorBubble(
     message: String,
     onDismiss: () -> Unit,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
     alpha: Float = 1f,
     modifier: Modifier = Modifier
 ) {
@@ -115,19 +115,21 @@ fun ErrorBubble(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                TextButton(onClick = onRetry) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_refresh),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = alpha),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.settings_retry),
-                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = alpha),
-                        fontWeight = FontWeight.SemiBold
-                    )
+                if (onRetry != null) {
+                    TextButton(onClick = onRetry) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_refresh),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = alpha),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.settings_retry),
+                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = alpha),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }

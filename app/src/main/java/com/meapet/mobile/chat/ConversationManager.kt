@@ -140,7 +140,8 @@ class ConversationManager(
         synchronized(lock) {
             val existingIds = messages.map { it.id }.toSet()
             messages.addAll(0, persisted.messages.filter { it.id !in existingIds })
-            contextStart = persisted.contextStart.coerceIn(0, (messages.size - 1).coerceAtLeast(0))
+            // 合法空上下文游标 = 列表长度（/clear 后重启不要把清除前最后一条带回请求）。
+            contextStart = persisted.contextStart.coerceIn(0, messages.size)
             compactSummaryId = persisted.compactSummaryId
             displayAfterId = persisted.displayAfterId
             advanceContextCursor()
@@ -173,9 +174,15 @@ class ConversationManager(
             }
         }
         if (orphanIds.isEmpty()) return
+        // 游标/边界是**下标语义**：删消息必须同步平移，否则清屏后游标会越过新入史的提问
+        // （真机实测：clear 后 contextStart=9，prune 删 1 条变 8 条但游标仍 9，
+        //  重启后首轮请求只剩 tail 提醒、用户正文被跳过）。displayAfterId/compactSummaryId
+        //  存的是 id，不受下标平移影响。
+        val removedBeforeContext = messages.take(contextStart).count { it.id in orphanIds }
         val before = messages.size
         messages.removeAll { it.id in orphanIds }
         val removed = before - messages.size
+        contextStart = (contextStart - removedBeforeContext).coerceIn(0, messages.size)
         persistLocked()
         Log.w(TAG, "Pruned $removed orphan tool message(s) with no preceding assistant tool_calls")
     }
@@ -339,6 +346,17 @@ class ConversationManager(
         stableContext: String = "",
         tailContext: String = "",
         memoryOpsEchoTurns: Int = 0
+    ): List<ChatMessage> = buildApiMessagesFromWindow(
+        contextWindow(), systemPrompt, stableContext, tailContext, memoryOpsEchoTurns,
+    )
+
+    /** 重试候选只在请求视图里替换旧轮；失败/取消时磁盘历史不动（source-audit-fixes / MP-S01）。 */
+    internal fun buildApiMessagesFromWindow(
+        window: List<ChatMessage>,
+        systemPrompt: String,
+        stableContext: String = "",
+        tailContext: String = "",
+        memoryOpsEchoTurns: Int = 0,
     ): List<ChatMessage> {
         val systemContent = buildString {
             append(systemPrompt)
@@ -347,12 +365,9 @@ class ConversationManager(
             }
         }
 
-        val recentMessages = synchronized(lock) {
-            // failed 的那条留在历史里给用户看，但**不进请求**：没送达过的话不能冒充送达过，
-            // 否则下一轮模型会去"回答"一句它从没收到的提问（旧实现靠回滚挡这个，代价是用户的话蒸发）。
-            // 窗口取自上下文游标，不再在这里另套一层 takeLast：
-            // 两个各自取尾的窗口叠在一起，前缀就会每轮漂移，批量前进的意义也没了。
-            contextWindow().filter { it.role != ChatRole.system && !it.failed }
+        // failed 的不进请求；旧 Room 库未保存 turnId 的附件消息不当独立 user 发（归属不可确认）。
+        val recentMessages = window.filter {
+            it.role != ChatRole.system && !it.failed && (it.attachment == null || !it.turnId.isNullOrBlank())
         }
 
         val body = echoMemoryOps(recentMessages, memoryOpsEchoTurns).toMutableList()
@@ -416,6 +431,33 @@ class ConversationManager(
     }
 
     /** 按 id 移除消息。@return 是否有消息被移除 */
+    /**
+     * 原子提交一次重试：仅当原轮未被并发改动（revision + 显示锚点 + 原消息序列逐字相符）时，
+     * 用 replacement 替换原轮（source-audit-fixes / MP-S01）。任何一项漂移都不动历史，
+     * 调用方据此保留原轮、提示重试失败，而不是把成功轮标成 failed。
+     */
+    internal fun commitRetry(
+        original: List<ChatMessage>,
+        replacement: List<ChatMessage>,
+        revision: Long,
+        displayAnchor: String?,
+    ): Boolean = synchronized(lock) {
+        if (snapshotRevision.value != revision || displayAfterId != displayAnchor) return@synchronized false
+        val originalIds = original.mapTo(HashSet()) { it.id }
+        if (messages.filter { it.id in originalIds } != original) return@synchronized false
+        val replacementIds = replacement.mapTo(HashSet()) { it.id }
+        if (replacementIds.size != replacement.size || messages.any { it.id !in originalIds && it.id in replacementIds }) {
+            return@synchronized false
+        }
+        val removedBeforeContext = messages.take(contextStart).count { it.id in originalIds }
+        messages.removeAll { it.id in originalIds }
+        contextStart = (contextStart - removedBeforeContext).coerceIn(0, messages.size)
+        messages.addAll(replacement)
+        advanceContextCursor()
+        persistLocked()
+        true
+    }
+
     fun removeMessage(id: String): Boolean = synchronized(lock) {
         val removed = messages.removeAll { it.id == id }
         if (removed) persistLocked()

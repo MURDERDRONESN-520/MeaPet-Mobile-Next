@@ -57,7 +57,7 @@ class DefaultRetryPolicy(
             FailureKind.NETWORK_TIMEOUT,
             FailureKind.NETWORK_CONNECT,
             -> true
-            FailureKind.UNKNOWN -> false
+            FailureKind.STREAM_PROTOCOL, FailureKind.UNKNOWN -> false
         }
     }
 }

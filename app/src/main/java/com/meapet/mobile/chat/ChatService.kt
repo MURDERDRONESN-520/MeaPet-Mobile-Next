@@ -17,6 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.meapet.mobile.chat.pipeline.InMemoryTurnInbox
 import com.meapet.mobile.chat.pipeline.TurnInput
 import kotlinx.coroutines.withContext
@@ -170,7 +173,18 @@ class ChatService(
             model = currentTurnModel,
             turnId = turnId,
         )
-        conversationManager.addMessage(msg)
+        val retry = coroutineContext[RetryExecution]
+        if (retry == null) {
+            conversationManager.addMessage(msg)
+        } else if (!conversationManager.commitRetry(
+                retry.original,
+                retry.replacementInput + retry.transcript + msg,
+                retry.revision,
+                retry.displayAnchor,
+            )
+        ) {
+            throw retryTargetUnavailable()
+        }
         // durable 事件真相源：助手可见正文先落事件（DSH assistant/message）
         recordEvent(com.meapet.mobile.chat.pipeline.SessionEventKind.ASSISTANT_MESSAGE, turnId, msg)
         if (!reasoning.isNullOrBlank()) {
@@ -223,6 +237,18 @@ class ChatService(
     @Volatile
     var onVisibleFragment: ((ChatMessage) -> Unit)? = null
 
+    /** 工具轮后续失败时撤掉未提交的中间气泡（source-audit-fixes）。 */
+    @Volatile
+    internal var onDiscardedFragments: ((Set<String>) -> Unit)? = null
+
+    // 草稿不进入 messages、会话事件或备份；同一聊天队列同时只执行一个请求。
+    private val _streamingPreview = MutableStateFlow<StreamingDraft?>(null)
+    internal val streamingPreview = _streamingPreview.asStateFlow()
+    private fun showStreamingPreview(turnId: String, text: String?) {
+        _streamingPreview.value = text?.let { StreamingDraft(turnId, it) }
+    }
+    internal data class StreamingDraft(val turnId: String, val text: String)
+
     /**
      * 上下文用量回调：每次构造完 API 请求回传一次分段 token，聊天页输入框下方的横条据此着色。
      * 在请求构造那一刻取值最准（apiMessages 就是真要发出去的那份）；历史变化（AI 回复/清空/读档）
@@ -237,7 +263,24 @@ class ChatService(
         val userMessage: ChatMessage,
         val attachments: List<AttachmentRef> = emptyList(),
         val deferred: CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>,
+        val retry: Boolean = false,
+        val unstoredInput: List<ChatMessage>? = null,
     )
+
+    /** One prepare-and-commit transaction within the same dispatcher slot as normal sends. */
+    private class RetryExecution(
+        val selection: RetryTurnSelection,
+        val original: List<ChatMessage>,
+        val anchor: ChatMessage,
+        val prefix: List<ChatMessage>,
+        val revision: Long,
+        val displayAnchor: String?,
+    ) : AbstractCoroutineContextElement(RetryExecution) {
+        companion object Key : CoroutineContext.Key<RetryExecution>
+        lateinit var replacementInput: List<ChatMessage>
+        var transcript: List<ChatMessage> = emptyList()
+        val attachments: List<AttachmentRef> get() = selection.attachmentMessages.mapNotNull { it.attachment }
+    }
 
     /** inbox：新消息入队，由 dispatcher 依次认领执行（对齐 DSH next-turn）。 */
     private val turnInbox = InMemoryTurnInbox<QueuedTurn>()
@@ -392,22 +435,34 @@ class ChatService(
     private suspend fun drainInbox() {
         while (true) {
             val queued = turnInbox.claim()
-            if (!turnGuard.claim(queued.input)) {
+            var retry: RetryExecution? = null
+            val input = try {
+                if (queued.retry) {
+                    val prepared = prepareRetry(queued.userMessage, queued.unstoredInput)
+                    retry = prepared
+                    queued.input.copy(messageId = prepared.anchor.id, content = prepared.anchor.content)
+                } else queued.input
+            } catch (e: Exception) {
+                queued.deferred.complete(Result.failure(e))
+                continue
+            }
+            if (!turnGuard.claim(input)) {
                 // 理论不可达（dispatcher 单线程串行）；保守放行，避免队列卡死。
-                Log.w(TAG, "TurnGuard rejected claimed input ${queued.input.messageId}; proceeding")
+                Log.w(TAG, "TurnGuard rejected claimed input ${input.messageId}; proceeding")
             }
             agentEvents.emit(com.meapet.mobile.chat.pipeline.AgentEvent(
-                com.meapet.mobile.chat.pipeline.AgentEventKind.TURN_STARTED, queued.input.messageId,
+                com.meapet.mobile.chat.pipeline.AgentEventKind.TURN_STARTED, input.messageId,
             ))
             val turnResult = CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>()
-            val job = dispatcherScope.launch(Dispatchers.IO + TurnContext()) {
+            val retryContext = retry ?: kotlin.coroutines.EmptyCoroutineContext
+            val job = dispatcherScope.launch(Dispatchers.IO + TurnContext() + retryContext) {
                 try {
-                    turnResult.complete(executeTurn(queued.userMessage, queued.input.imageDataUrl, queued.attachments))
+                    turnResult.complete(executeTurn(retry?.anchor ?: queued.userMessage, input.imageDataUrl, retry?.attachments ?: queued.attachments))
                 } catch (e: Throwable) {
                     turnResult.complete(Result.failure(e))
                 } finally {
                     agentEvents.emit(com.meapet.mobile.chat.pipeline.AgentEvent(
-                        com.meapet.mobile.chat.pipeline.AgentEventKind.TURN_ENDED, queued.input.messageId,
+                        com.meapet.mobile.chat.pipeline.AgentEventKind.TURN_ENDED, input.messageId,
                     ))
                 }
             }
@@ -506,6 +561,14 @@ class ChatService(
         userMessage: ChatMessage,
         imageDataUrl: String? = null,
         attachments: List<AttachmentRef> = emptyList(),
+    ): Result<Pair<ChatMessage, ChatMessage>> = enqueueMessage(userMessage, imageDataUrl, attachments)
+
+    private suspend fun enqueueMessage(
+        userMessage: ChatMessage,
+        imageDataUrl: String? = null,
+        attachments: List<AttachmentRef> = emptyList(),
+        retry: Boolean = false,
+        unstoredInput: List<ChatMessage>? = null,
     ): Result<Pair<ChatMessage, ChatMessage>> {
         // inbox 排队（DSH）：入队即返回等待回执；dispatcher 按 FIFO 认领，不再取消在途。
         val deferred = CompletableDeferred<Result<Pair<ChatMessage, ChatMessage>>>()
@@ -521,6 +584,8 @@ class ChatService(
                 userMessage = userMessage,
                 attachments = attachments,
                 deferred = deferred,
+                retry = retry,
+                unstoredInput = unstoredInput,
             )
         )
         dispatcherJob // 触发 lazy 启动
@@ -534,12 +599,16 @@ class ChatService(
         attachments: List<AttachmentRef> = emptyList(),
     ): Result<Pair<ChatMessage, ChatMessage>> = withContext(Dispatchers.IO + TurnContext()) {
         val content = userMessage.content
+        val retry = coroutineContext[RetryExecution]
+        fun markUnsent() {
+            if (retry == null) conversationManager.markFailed(userMessage.id)
+        }
             val lang = language()
             // 发送前前置校验（HTTP0 根因）：URL / 模型名未填时不发请求、不入史，
             // 直接返回明确错误——否则底层拿到空 URL/模型名会得到无意义的 HTTP 0。
             if (settingsManager.getApiUrl().isBlank() || settingsManager.getModel().isBlank()) {
                 return@withContext Result.failure(
-                    IllegalStateException(errorText(R.string.chat_error_config_incomplete, emptyArray()))
+                    UnstoredChatInputException(errorText(R.string.chat_error_config_incomplete, emptyArray()))
                 )
             }
             try {
@@ -550,31 +619,24 @@ class ChatService(
                 // 会话归属：记发送时的 provider/model（已发消息保留自身模型，切换不影响在途）
                 val originModel = settingsManager.getModel()
                 val originProvider = providerStore?.providerForModel(originModel)?.id.orEmpty()
+                // 正常发送先入史；重试的候选输入仅用于请求，确认成功后才换掉旧轮。
                 val storedUser = userMessage.copy(provider = originProvider, model = originModel)
-                conversationManager.addMessage(storedUser)
-                // 模型可见输入先入事件日志（DSH user/message）
-                recordEvent(
-                    com.meapet.mobile.chat.pipeline.SessionEventKind.USER_MESSAGE,
-                    turnId = userMessage.id, message = storedUser,
-                )
-                // 附件消息（attachment-input，DSH 解耦）：每个附件一条独立 ChatMessage，
-                // 共用本轮 turnId——删除/显示/生命周期都是「这一条」的事。正文与字节在
-                // AttachmentStore 磁盘；发请求时按 turnId 投影合并进本轮 user 消息。
-                // id 直接取 ref.id：UI 乐观副本与入史消息认同一条（与 sendMessage 同一条规矩）。
+                val previousAttachments = retry?.selection?.attachmentMessages?.associateBy { it.id }.orEmpty()
                 val storedAttachments = attachments.map { ref ->
-                    ChatMessage(
-                        role = ChatRole.user,
-                        // 气泡正文 = 文件名（UI 侧按 attachment 渲染缩略/名；模型侧收真实内容）
-                        content = ref.fileName,
-                        id = ref.id,
+                    val old = previousAttachments[ref.id]
+                    val base = old ?: ChatMessage(role = ChatRole.user, content = ref.fileName, id = ref.id)
+                    base.copy(
+                        failed = false,
                         turnId = userMessage.id,
                         provider = originProvider,
                         model = originModel,
                         attachment = ref,
                     )
                 }
-                storedAttachments.forEach { msg ->
-                    conversationManager.addMessage(msg)
+                val storedInput = listOf(storedUser) + storedAttachments
+                if (retry == null) conversationManager.addMessages(storedInput)
+                else retry.replacementInput = storedInput
+                storedInput.forEach { msg ->
                     recordEvent(
                         com.meapet.mobile.chat.pipeline.SessionEventKind.USER_MESSAGE,
                         turnId = userMessage.id, message = msg,
@@ -647,11 +709,11 @@ class ChatService(
                 )
 
                 // durable log → 模型可见消息走 HistoryProjector（DSH deriveMessages 边界）。
-                val apiMessages = effectiveHistoryProjector.derive(
-                    systemPrompt = systemPrompt,
-                    stableContext = "",
-                    tailContext = tailContext,
-                )
+                val apiMessages = if (retry == null) {
+                    effectiveHistoryProjector.derive(systemPrompt = systemPrompt, stableContext = "", tailContext = tailContext)
+                } else {
+                    conversationManager.buildApiMessagesFromWindow(retry.prefix + storedInput, systemPrompt, tailContext = tailContext)
+                }
 
                 // 上下文用量：分段此刻算（apiMessages 就是真要发出去的那份），但总量要等响应回来
                 // 才有真实 usage.prompt_tokens（人裁 2026-11-26）。窗口/阈值走 ContextBudget 同口径。
@@ -821,6 +883,7 @@ class ChatService(
                                 recordEvent(kind, turnId = userMessage.id, payloadOverride = payload)
                             },
                             onSnapshot = { snap -> conversationManager.recordRequestSnapshot(snap) },
+                            onPreview = { showStreamingPreview(userMessage.id, it) },
                         )
                     } catch (e: CancellationException) {
                         registry.turnAbort()
@@ -840,16 +903,17 @@ class ChatService(
                             Log.w(TAG, "Endpoint rejected tools (HTTP ${failure.statusCode}), falling back to single request")
                         } else {
                             logReplayedFailure(userMessage.id)
-                            conversationManager.markFailed(userMessage.id)
+                            markUnsent()
                             return@withContext Result.failure(IllegalStateException(failure.message))
                         }
                     } else {
                         assistantContent = loopResult.finalContent.takeIf { it.isNotBlank() }
                         promptTokensActual = loopResult.promptTokens
                         assistantReasoning = loopResult.reasoning
-                        // 整轮成功：一次性落库工具记录 + 最终回复（user 已在开头入史）
+                        // 重试由 durableAssistant 一并提交工具记录，失败不改原轮。
+                        if (retry != null) retry.transcript = transcript.toList()
                         durableAssistant(loopResult.finalContent, loopResult.reasoning, userMessage.id)
-                        conversationManager.addMessages(transcript)
+                        if (retry == null) conversationManager.addMessages(transcript)
                         // 工具结果由执行管线的 onToolEvent 统一落事件；这里只补中间正文。
                         transcript.filter { it.role != ChatRole.tool }.forEach { fragmentMessage ->
                             recordEvent(
@@ -873,6 +937,7 @@ class ChatService(
                             tools = null, effort = fallbackEffort,
                             compat = providerStore?.compatFor(model), turnId = userMessage.id,
                             stream = true,
+                            onPreview = { showStreamingPreview(userMessage.id, it) },
                         )
                         val handled = resultHandler.handle(outcome, fallbackProtocol, fallbackEffort, userMessage.id)
                         when (handled) {
@@ -888,14 +953,14 @@ class ChatService(
                             is com.meapet.mobile.chat.pipeline.HandledResult.Error,
                             is com.meapet.mobile.chat.pipeline.HandledResult.Cancelled -> {
                                 logReplayedFailure(userMessage.id)
-                                conversationManager.markFailed(userMessage.id)
+                                markUnsent()
                                 val msg = (handled as? com.meapet.mobile.chat.pipeline.HandledResult.Error)?.message
                                     ?: errorText(R.string.chat_send_failed_hint, emptyArray())
                                 return@withContext Result.failure(IllegalStateException(msg))
                             }
                         }
                         if (assistantContent == null) {
-                            conversationManager.markFailed(userMessage.id)
+                            markUnsent()
                             return@withContext Result.failure(
                                 IllegalStateException(errorText(R.string.chat_error_empty_response, emptyArray()))
                             )
@@ -936,6 +1001,7 @@ class ChatService(
                         compat = providerStore?.compatFor(model),
                         turnId = userMessage.id,
                         stream = true,
+                            onPreview = { showStreamingPreview(userMessage.id, it) },
                     )
                     val handled = resultHandler.handle(outcome, protocol, effort, userMessage.id)
                     when (handled) {
@@ -951,7 +1017,7 @@ class ChatService(
                         }
                         is com.meapet.mobile.chat.pipeline.HandledResult.Error -> {
                             logReplayedFailure(userMessage.id)
-                            conversationManager.markFailed(userMessage.id)
+                            markUnsent()
                             // 管道直接返回失败（不抛），需补上原外层 catch 的云端识图记账
                             if (imageDataUrl != null) settingsManager.incrementScreenVisionFailCount()
                             val msg = (handled as? com.meapet.mobile.chat.pipeline.HandledResult.Error)?.message
@@ -959,14 +1025,14 @@ class ChatService(
                             return@withContext Result.failure(IllegalStateException(msg))
                         }
                         is com.meapet.mobile.chat.pipeline.HandledResult.Cancelled -> {
-                            conversationManager.markFailed(userMessage.id)
+                            markUnsent()
                             return@withContext Result.failure(
                                 IllegalStateException(errorText(R.string.chat_send_failed_hint, emptyArray()))
                             )
                         }
                     }
                     if (assistantContent == null) {
-                        conversationManager.markFailed(userMessage.id)
+                        markUnsent()
                         return@withContext Result.failure(
                             IllegalStateException(errorText(R.string.chat_error_empty_response, emptyArray()))
                         )
@@ -1014,12 +1080,12 @@ class ChatService(
             } catch (e: CancellationException) {
                 // 取消也标失败，不再回滚：这句话用户确实说过，只是这次没送到。
                 // 清空会话那条路随后会整体清掉历史，这里标了也不留残迹。
-                conversationManager.markFailed(userMessage.id)
+                markUnsent()
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send message", e)
                 logReplayedFailure(userMessage.id)
-                conversationManager.markFailed(userMessage.id)
+                markUnsent()
                 if (imageDataUrl != null) {
                     // 云端识图失败要记账：累计到阈值后路由彻底转本地，不再逐次试探。
                     val n = settingsManager.incrementScreenVisionFailCount()
@@ -1135,33 +1201,49 @@ class ChatService(
     private fun String.appendAttachmentNote(note: String): String =
         if (isBlank()) note else this + "\n\n" + note
 
-    /**
-     * 重发一条用户消息。带附件的轮**重发整批**（人裁 2026-12-03）：整轮清理后，
-     * 把该轮的附件 refs 一起交给 sendMessage 重组——只重发文本会让附件无声丢失。
-     * 清理走 [ConversationManager.removeMessage]（不是 [recall]），所以**不做级联删文件**：
-     * 重试要把图再发一遍，文件必须活着。
-     */
-    suspend fun retryMessage(userMessage: ChatMessage): Result<Pair<ChatMessage, ChatMessage>> {
-        val history = conversationManager.getMessages()
-        val userIdx = history.indexOfLast { it.id == userMessage.id }
-        val attachmentsToResend: List<AttachmentRef>
-        if (userIdx >= 0) {
-            // 重试按整轮处理（ec61c8b）：清掉该 turn 的 user + assistant 片段 + tool 结果
-            // （含本轮附件消息），不留无法配对的半轮。turnId 相等即同一轮；
-            // 老数据无 turnId 时退回按位置清理。
-            val targetTurnId = history[userIdx].turnId ?: userMessage.id
-            val wholeTurn = history.filterIndexed { idx, msg ->
-                idx >= userIdx && (msg.turnId == targetTurnId || msg.id == userMessage.id)
-            }
-            attachmentsToResend = wholeTurn.mapNotNull { it.attachment }
-            wholeTurn.forEach { conversationManager.removeMessage(it.id) }
-        } else {
-            // 历史里没有这条（被裁剪/清空过，或调用方给的是乐观副本的 id）。按新消息重发。
-            Log.d(TAG, "Retry target not in history, sending as a new message")
-            attachmentsToResend = emptyList()
-        }
+    /** 重发显式选中的轮；不凭位置猜旧记录的归属，也不先删除历史（source-audit-fixes / MP-S01）。 */
+    suspend fun retryMessage(userMessage: ChatMessage): Result<Pair<ChatMessage, ChatMessage>> =
+        enqueueMessage(userMessage, retry = true)
 
-        return sendMessage(userMessage, attachments = attachmentsToResend)
+    /** 仅限本次进程明确因配置预检未入史的乐观输入，不作已删除记录的兜底。 */
+    internal suspend fun retryUnstoredMessage(
+        target: ChatMessage,
+        input: List<ChatMessage>,
+    ): Result<Pair<ChatMessage, ChatMessage>> = enqueueMessage(target, retry = true, unstoredInput = input)
+
+    private fun retryTargetUnavailable() = RetryTargetUnavailableException(
+        errorText(R.string.chat_retry_target_unavailable, emptyArray()),
+    )
+
+    private fun prepareRetry(target: ChatMessage, unstoredInput: List<ChatMessage>?): RetryExecution {
+        val revision = conversationManager.snapshotRevision.value
+        val snapshot = conversationManager.snapshotEnvelope()
+        val history = snapshot.messages
+        val membersInHistory = history.any { it.id == target.id }
+        val selection = if (membersInHistory) {
+            if (snapshot.displayAfterId != null && conversationManager.displayWindow().none { it.id == target.id }) {
+                throw retryTargetUnavailable()
+            }
+            history.selectRetryTurn(target.id)
+        } else {
+            unstoredInput?.selectRetryTurn(target.id)?.takeIf { candidate ->
+                val candidateIds = candidate.members.mapTo(HashSet()) { it.id }
+                history.none { it.id in candidateIds || it.turnId == candidate.turnId }
+            }
+        } ?: throw retryTargetUnavailable()
+
+        val files = selection.attachmentMessages.mapNotNull { it.attachment }
+        if (files.any { attachmentStore?.exists(it) != true }) throw retryTargetUnavailable()
+        val firstIndex = if (membersInHistory) history.indexOf(selection.members.first()) else history.size
+        val prefix = history.subList(snapshot.contextStart.coerceIn(0, firstIndex), firstIndex)
+            .takeIf { firstIndex >= snapshot.contextStart }.orEmpty()
+        // 真正删除过的正文不能还原或挪用别轮；有明确附件归属时用新的空正文锚重发留下的附件。
+        val anchor = selection.anchor?.copy(failed = false, turnId = null)
+            ?: ChatMessage(role = ChatRole.user, content = "")
+        return RetryExecution(
+            selection, if (membersInHistory) selection.members else emptyList(), anchor, prefix,
+            revision, snapshot.displayAfterId,
+        )
     }
 
     /**

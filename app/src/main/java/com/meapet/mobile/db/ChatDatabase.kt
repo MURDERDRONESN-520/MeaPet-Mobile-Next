@@ -60,6 +60,8 @@ data class ChatMessageRow(
      * 必须与 tool 消息成对持久化，否则重建请求时 tool 找不到配对 assistant → 400。
      */
     val toolCalls: String? = null,
+    /** 同轮正文锚点（source-audit-fixes / MP-S01，8→9）：历史库升级后，无法确认归属的旧行保留 null。 */
+    val turnId: String? = null,
 ) {
     companion object {
         fun periodOf(ts: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -83,6 +85,7 @@ fun ChatMessage.toRow(seq: Int): ChatMessageRow = ChatMessageRow(
     model = model,
     attachment = attachment?.let { attachmentJson.encodeToString(AttachmentRef.serializer(), it) },
     toolCalls = toolCalls?.let { toolCallsJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(ToolCall.serializer()), it) },
+    turnId = turnId,
 )
 
 fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
@@ -103,6 +106,7 @@ fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
     toolCalls = toolCalls?.let { raw ->
         runCatching { toolCallsJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ToolCall.serializer()), raw) }.getOrNull()
     },
+    turnId = turnId,
 )
 
 /** 附件引用的 JSON 编解码：只存最小字段，坏数据当作缺席（不连累整条消息加载）。 */
@@ -402,6 +406,16 @@ abstract class ChatDatabase : RoomDatabase() {
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `toolCalls` TEXT")
+            }
+        }
+
+        /**
+         * 8→9：消息加 `turnId` 列（source-audit-fixes / MP-S01，附件按同轮正文锚点重试）。
+         * 纯加列、nullable——旧行归属无法可靠确认，留 null 不猜（selectRetryTurn 会拒）。
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `turnId` TEXT")
             }
         }
     }

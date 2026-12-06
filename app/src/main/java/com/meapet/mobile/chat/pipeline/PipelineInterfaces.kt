@@ -78,8 +78,10 @@ interface RequestExecutor {
         turnId: String,
         /** 重试复用上次冻结证据：非 null 时跳过 assemble，直接执行该 FrozenRequest。 */
         reuse: FrozenRequest? = null,
-        /** 流式请求：底层产多帧 Flow（表层是否逐字上屏另议）。 */
+        /** 流式传输：只有协议确认完成后才返回可提交的帧。 */
         stream: Boolean = false,
+        /** 仅用于临时显示；null 表示清空本次请求的预览，不是历史记录。 */
+        onPreview: ((String?) -> Unit)? = null,
     ): RequestOutcome
 }
 

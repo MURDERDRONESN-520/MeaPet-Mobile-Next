@@ -75,7 +75,7 @@ class StreamParserTest {
             body = "", model = "m", provider = "p",
         )
         val body = """{"choices":[{"message":{"content":"完整回复"}}]}"""
-        val frame = StreamFrameSupport.finalFrame(request, body, StreamDelta())
+        val frame = StreamFrameSupport.completeJsonFrame(request, body)
         assertEquals(body, frame.rawBody)
         assertTrue(frame.isFinal)
     }

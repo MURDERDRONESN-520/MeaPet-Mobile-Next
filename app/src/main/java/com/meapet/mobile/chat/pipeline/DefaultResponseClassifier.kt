@@ -2,6 +2,7 @@ package com.meapet.mobile.chat.pipeline
 
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
+import com.meapet.mobile.client.model.StreamProblem
 import kotlinx.coroutines.flow.flowOf
 
 /**
@@ -24,6 +25,17 @@ class DefaultResponseClassifier(
         )
         return RequestOutcome.Failure(kind, message, statusCode, detail)
     }
+
+    internal fun classifyStream(problem: StreamProblem): RequestOutcome.Failure = RequestOutcome.Failure(
+        FailureKind.STREAM_PROTOCOL,
+        text(
+            when (problem) {
+                StreamProblem.FAILED -> com.meapet.mobile.R.string.api_error_stream_failed
+                StreamProblem.INCOMPLETE -> com.meapet.mobile.R.string.api_error_stream_incomplete
+            },
+            emptyArray(),
+        ),
+    )
 
     /** 网络异常分类（超时/连接/其他）——与 HTTP 状态分开。 */
     fun classifyNetwork(error: Throwable): RequestOutcome.Failure {

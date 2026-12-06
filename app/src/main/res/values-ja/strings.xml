@@ -894,6 +894,7 @@
     <string name="chat_send_failed_hint">送信失敗。ネットワークと API キーを確認してください</string>
     <string name="chat_error_config_incomplete">API アドレスまたはモデルが未設定です。プロバイダー画面で設定してください。</string>
     <string name="chat_retry_failed">再試行失敗</string>
+    <string name="chat_retry_target_unavailable">元のメッセージと添付ファイルを確認できません。履歴は保持されています。もう一度入力するか、添付してから送信してください。</string>
     <string name="chat_compact_done_fmt">古い会話 %1$d 件を前情摘要に圧縮し、直近 %2$d 件はそのまま残しました</string>
     <string name="chat_compact_failed_hint">圧縮失敗。履歴は元のままです</string>
     <string name="chat_edit_done_question">この質問を修正しました</string>
@@ -949,6 +950,8 @@
     <string name="api_error_403">API キーにアクセス権がありません。キーの権限を確認してください</string>
     <string name="api_error_404">エンドポイントが存在しません。API アドレスを確認してください</string>
     <string name="api_error_429">リクエストが集中しています。しばらくしてからお試しください</string>
+    <string name="api_error_stream_failed">サーバーが生成の失敗を報告したため、返信を保存しませんでした。</string>
+    <string name="api_error_stream_incomplete">返信が途中で終了したため、保存しませんでした。</string>
     <string name="api_error_generic">API リクエストに失敗しました（HTTP %1$d）</string>
     <string name="api_error_detail_fmt">%1$s\n（サーバーの応答：%2$s）</string>
     <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>

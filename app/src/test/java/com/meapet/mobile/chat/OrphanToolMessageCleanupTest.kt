@@ -96,6 +96,28 @@ class OrphanToolMessageCleanupTest {
     }
 
     @Test
+    fun `restore清孤儿后游标同步平移不吞掉新入史的提问`() {
+        // 真机 bug（source-audit-fixes）：clear 后 contextStart=9，restore 时 prune 删 1 条孤儿
+        // 变 8 条但游标仍 9 → 发新消息后 contextWindow 跳过 user，请求只剩 tail 提醒。
+        val store = CapturingStore()
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE }, store = store)
+        val messages = listOf(
+            ChatMessage(role = ChatRole.user, content = "旧提问", turnId = "t1"),
+            tool("t1", "orphan-call"),  // 孤儿：无 assistant 声明
+        )
+        cm.restore(ConversationEnvelope(messages = messages, contextStart = 2, displayAfterId = "x"))
+        assertEquals(1, cm.getMessages().size)
+        assertEquals("删 1 条后游标必须从 2 平移到 1", 1, cm.contextStartPosition)
+
+        cm.addMessage(ChatMessage(role = ChatRole.user, content = "重启后第一句", turnId = "t2"))
+        val api = cm.buildApiMessages(systemPrompt = "sys")
+        assertTrue(
+            "新入史的提问必须出现在请求里: ${api.map { it.content }}",
+            api.any { it.content == "重启后第一句" },
+        )
+    }
+
+    @Test
     fun `没有孤儿时不触发持久化`() {
         val store = CapturingStore()
         val cm = ConversationManager(store = store)

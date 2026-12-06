@@ -46,6 +46,7 @@ class DefaultRequestExecutor(
         turnId: String,
         reuse: FrozenRequest?,
         stream: Boolean,
+        onPreview: ((String?) -> Unit)?,
     ): RequestOutcome {
         val frozen = reuse ?: assembler.assemble(protocol, model, provider, apiKey, baseUrl, messages,
             temperature, maxTokens, tools, effort, compat, stream).also { lastFrozen[turnId] = it }
@@ -54,15 +55,22 @@ class DefaultRequestExecutor(
         var attempt = 0
         while (true) {
             val start = System.currentTimeMillis()
+            val preview = if (stream) onPreview?.let { StreamingTextPreview(it) } else null
             var outcome = try {
                 if (stream && frozen.adapter.newStreamDecoder() != null) {
                     val frames = mutableListOf<ResponseFrame>()
                     val response = interceptorChain.interceptRequest(frozen) { req ->
-                        transport.stream(req) { frames.add(it) }
+                        transport.stream(req) { frame ->
+                            frames.add(frame)
+                            if (!frame.isFinal) frame.text?.let { preview?.append(it) }
+                        }
                     }
                     val body = response.bodyAsText()
-                    classifier.classify(response.statusCode, body)
-                        ?: RequestOutcome.Success(frames.asFlow())
+                    classifier.classify(response.statusCode, body) ?: if (frames.lastOrNull()?.isFinal == true) {
+                        RequestOutcome.Success(frames.asFlow())
+                    } else {
+                        classifier.classifyStream(com.meapet.mobile.client.model.StreamProblem.INCOMPLETE)
+                    }
                 } else {
                     val response = interceptorChain.interceptRequest(frozen) { req -> transport.send(req) }
                     val body = response.bodyAsText()
@@ -70,10 +78,15 @@ class DefaultRequestExecutor(
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 RequestOutcome.Cancelled(e.message)
+            } catch (e: StreamProtocolException) {
+                classifier.classifyStream(e.problem)
             } catch (e: Exception) {
                 // 错误一等公民：分类为 Failure 落 attempt 表，异常栈留日志供排错（不进 UI）
                 android.util.Log.w("RequestExecutor", "execute failed (stream=$stream)", e)
                 classifier.classifyNetwork(e)
+            } finally {
+                // 成功、失败及自动重试均不遗留上一段草稿；最终回复仍由结果处理器提交。
+                preview?.clear()
             }
 
             // post-classify waterfall：interceptor 可改写 outcome
