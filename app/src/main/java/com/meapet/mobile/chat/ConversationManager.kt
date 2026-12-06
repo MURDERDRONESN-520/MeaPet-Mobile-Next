@@ -144,8 +144,40 @@ class ConversationManager(
             compactSummaryId = persisted.compactSummaryId
             displayAfterId = persisted.displayAfterId
             advanceContextCursor()
+            pruneOrphanToolMessagesLocked()
         }
         Log.i(TAG, "Restored ${persisted.messages.size} messages from disk (total: $size, contextStart=$contextStartPosition)")
+    }
+
+    /**
+     * 清掉历史里"没有前置 assistant tool_calls"的孤立 tool 消息（tool-call-history-pairing）。
+     *
+     * 旧版本 ChatMessage 没存 assistant 的 tool_calls，只有 tool 消息落库；重建请求时
+     * OpenAI 兼容端点因 tool 无配对报 400。存量 arguments 已不可复原（只在 SessionEvent
+     * 裸 payload 里、事件投影会丢弃），人裁彻底清掉而非合成假参数。
+     *
+     * 判据：顺序扫描，"先 assistant 声明、后 tool 结果"且同一 callId 只认首条结果；
+     * 旧数据 assistant 无 toolCalls → 全部 tool 被清。删后持久化一次，避免每轮重复扫。
+     * 只扫活跃段——归档段消息不进请求（游标之后才发），不碰水位前数据。
+     */
+    private fun pruneOrphanToolMessagesLocked() {
+        val declared = HashSet<Pair<String?, String>>()
+        val orphanIds = HashSet<String>()
+        for (msg in messages) {
+            if (msg.role == ChatRole.assistant) {
+                msg.toolCalls?.forEach { call -> declared.add((msg.turnId ?: msg.id) to call.id) }
+            } else if (msg.isTool) {
+                val key = (msg.turnId ?: msg.id) to msg.toolCallId.orEmpty()
+                if (key !in declared) orphanIds.add(msg.id)
+                else declared.remove(key) // 同一 callId 只认首条结果，重复的后续结果当孤儿
+            }
+        }
+        if (orphanIds.isEmpty()) return
+        val before = messages.size
+        messages.removeAll { it.id in orphanIds }
+        val removed = before - messages.size
+        persistLocked()
+        Log.w(TAG, "Pruned $removed orphan tool message(s) with no preceding assistant tool_calls")
     }
 
     /** 获取所有消息（不可变快照）。这是**历史记录**，不是上下文视图，两者不要混用。 */

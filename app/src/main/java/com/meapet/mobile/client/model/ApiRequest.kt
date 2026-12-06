@@ -64,11 +64,18 @@ object ApiRequest {
         stream: Boolean = false,
     ): String = ProtocolAdapters.forKind(protocol).buildBody(model, messages, temperature, maxTokens, tools, toolChoice, effort, compat, stream)
 
-    /** assistant 的原始工具调用消息（回灌给模型，保留 tool_calls 字段）。 */
-    fun assistantToolCallsMessage(toolCalls: List<com.meapet.mobile.chat.tools.ToolCall>): JsonObject =
+    /**
+     * assistant 的原始工具调用消息（回灌给模型，保留 tool_calls 字段）。
+     * [content] 默认空——工具轮常无正文；历史回灌时若 assistant 同时带正文与 calls，
+     * 传实际正文让两者共存（正文被压缩/摘要后仍按历史里的现值回灌）。
+     */
+    fun assistantToolCallsMessage(
+        toolCalls: List<com.meapet.mobile.chat.tools.ToolCall>,
+        content: String = "",
+    ): JsonObject =
         buildJsonObject {
             put("role", "assistant")
-            put("content", "")
+            put("content", content)
             put("tool_calls", buildJsonArray {
                 toolCalls.forEach { call ->
                     add(buildJsonObject {

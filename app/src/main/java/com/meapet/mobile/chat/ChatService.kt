@@ -204,14 +204,17 @@ class ChatService(
     }
 
     /**
-     * 当前端点是否已被判定不支持 tools（会话内缓存，避免每轮都先失败一次）。
-     * 一旦置位，本进程内退回不带 tools 的单次请求（llz 44136d1 同款）。
+     * 已被判定「不支持 tools」的端点集合（键 = baseUrl|model；tool-call-history-pairing）。
+     * 按端点隔离：一个端点拒绝 tools 不该让换到别的端点后工具仍永久失效。
+     * 注意只有 [ToolsRejections] 判为 ENDPOINT_UNSUPPORTED 才置位——消息序列非法（我方拼错请求）
+     * 不置位，否则进程级污染、不自愈。
      */
-    @Volatile
-    private var toolsUnsupported = false
+    private val toolsUnsupportedEndpoints = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
-    /** 被视为「不支持 tools」的 HTTP 状态：端点拒绝 tools 字段/函数。 */
-    private val toolsUnsupportedStatus = setOf(400, 404, 422)
+    private fun toolsUnsupportedKey(baseUrl: String, model: String): String = "$baseUrl|$model"
+
+    private fun isToolsUnsupported(baseUrl: String, model: String): Boolean =
+        toolsUnsupportedEndpoints[toolsUnsupportedKey(baseUrl, model)] == true
 
     /**
      * 工具轮中间正文的即时上屏回调（llz ec61c8b 连发气泡）。
@@ -580,7 +583,7 @@ class ChatService(
 
                 // 工具模式是否真正生效（llz e165004）：注册表非空且端点未被判不支持。
                 // 生效时不注入文本记忆协议，避免「围栏块」与「工具调用」两套写记忆协议竞争。
-                val toolsOn = toolRegistry != null && !toolsUnsupported
+                val toolsOn = toolRegistry != null && !isToolsUnsupported(safeApiUrl(), originModel)
 
                 // 2) 获取记忆上下文（拆成稳定段与每轮都变的尾部段，见 MemoryContext）
                 // 2b) 知识库检索（voice 2026-11-16 裁「每条用户消息都跑检索」）。命中的只进
@@ -674,14 +677,52 @@ class ChatService(
                         attachmentsByTurn.getOrPut(msg.turnId ?: msg.id) { mutableListOf() }.add(ref)
                     }
                 }
+                // 工具轮配对表（tool-call-history-pairing）：键 = (turnId, callId)，来源仅 assistant 的
+                // toolCalls 字段。OpenAI 兼容端点要求 role=tool 前面有带 tool_calls 的 assistant，
+                // 否则 HTTP 400。配对键用字段自带的 id，不看正文（正文可能被压缩/摘要/编辑）。
+                val declaredToolCalls = HashSet<Pair<String?, String>>()
+                // 实际有 tool 结果消息的 call 集合：判断 assistant 的 calls 是否都有结果，
+                // 避免回灌「声明了却没有结果」的 calls 让端点报 "need immediate results"。
+                val declaredResultIds = HashSet<Pair<String?, String>>()
+                apiMessages.forEach { msg ->
+                    msg.toolCalls?.forEach { call ->
+                        declaredToolCalls.add((msg.turnId ?: msg.id) to call.id)
+                    }
+                    if (msg.isTool) {
+                        msg.toolCallId?.let { callId ->
+                            declaredResultIds.add((msg.turnId ?: msg.id) to callId)
+                        }
+                    }
+                }
                 val jsonMessages = buildList {
                     val emittedTurns = HashSet<String>()
                     for (msg in apiMessages) {
                         if (msg.isTool) {
+                            // 存量数据（assistant 没存 toolCalls）或用户删改造成的新孤儿：跳过，
+                            // 不合成假 tool 调用——存量 arguments 不可复原，合成会让模型看到假参数。
+                            // 启动时 ConversationManager.pruneOrphanToolMessages 会从历史里彻底清掉。
+                            if (((msg.turnId ?: msg.id) to msg.toolCallId.orEmpty()) !in declaredToolCalls) {
+                                Log.w(TAG, "Skip orphan tool message in request: turnId=${msg.turnId} callId=${msg.toolCallId}")
+                                continue
+                            }
                             add(ApiRequest.toolMessage(msg.toolCallId ?: "", msg.content, msg.toolName))
                             continue
                         }
                         val turnId = msg.turnId ?: msg.id
+                        // assistant 带 tool_calls：原样回灌 assistant 消息（正文可能非空），
+                        // 让紧随其后的 tool 消息有配对。有 calls 但结果被裁剪/删除时不合成假结果，
+                        // 正文非空则降级为普通文本，正文为空则整条跳过。
+                        if (!msg.toolCalls.isNullOrEmpty()) {
+                            val callsWithResult = msg.toolCalls.filter { call ->
+                                (turnId to call.id) in declaredResultIds
+                            }
+                            if (callsWithResult.isEmpty()) {
+                                if (msg.content.isNotBlank()) add(ApiRequest.textMessage(msg.role.name, msg.content))
+                            } else {
+                                add(ApiRequest.assistantToolCallsMessage(callsWithResult, msg.content))
+                            }
+                            continue
+                        }
                         if (msg.attachment != null) {
                             // 该轮有 user 文本消息 → 附件合并进它，这里跳过；
                             // 文本已被删 → 该轮第一条附件代表本轮发一条（仍只一条，不破 alternation）。
@@ -727,7 +768,7 @@ class ChatService(
                 // 5) 发送请求：有工具注册表走通用工具循环，否则单次请求（行为与引进前一致）。
                 //    ChatToolLoop 统一处理 web + 记忆工具，含轮次上限/拦截/turn 生命周期。
                 var assistantContent: String? = null
-                if (registry != null && !toolsUnsupported) {
+                if (registry != null && !isToolsUnsupported(safeApiUrl(), model)) {
                     Log.d(TAG, "pipeline path=tool-loop turn=${userMessage.id}")
                     registry.turnStart()
                     var needFallback = false
@@ -788,12 +829,13 @@ class ChatService(
                     val failure = loopResult.failure
                     if (failure != null) {
                         registry.turnAbort()
-                        // 错误一等公民：从 RequestOutcome.Failure 判断 tools 拒绝 vs 业务错误
-                        // GLM 余额不足/无效 key 也返回 400（code 1113），必须点名 tool 才 fallback
-                        val toolsRejected = failure.statusCode in toolsUnsupportedStatus &&
-                            failure.detail?.contains("tool", ignoreCase = true) == true
-                        if (toolsRejected && loopResult.toolsUsed) {
-                            toolsUnsupported = true
+                        // 错误一等公民：从 RequestOutcome.Failure 判断 tools 拒绝 vs 我方消息序列非法 vs 业务错误。
+                        // 旧判定 detail.contains("tool") 会把 "role tool must be a response to preceding tool_calls"
+                        // 这类**我方拼错请求**的 400 误判成端点不支持 tools → 进程级置位、永久无工具、不自愈。
+                        // GLM 余额不足/无效 key 也返回 400（code 1113），同样不置位。
+                        val rejection = com.meapet.mobile.chat.tools.ToolsRejections.classify(failure.statusCode, failure.detail)
+                        if (rejection == com.meapet.mobile.chat.tools.ToolsRejection.ENDPOINT_UNSUPPORTED && loopResult.toolsUsed) {
+                            toolsUnsupportedEndpoints[toolsUnsupportedKey(safeApiUrl(), model)] = true
                             needFallback = true
                             Log.w(TAG, "Endpoint rejected tools (HTTP ${failure.statusCode}), falling back to single request")
                         } else {

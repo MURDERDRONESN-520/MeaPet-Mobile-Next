@@ -14,6 +14,7 @@ import androidx.room.RoomDatabase
 import com.meapet.mobile.chat.AttachmentRef
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
+import com.meapet.mobile.chat.tools.ToolCall
 import com.meapet.mobile.dataconv.DataFormatRegistry
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -54,6 +55,11 @@ data class ChatMessageRow(
      * 否则重启后 ref 丢失、消息退化成纯文件名文字、图片成孤儿（2026-12-03 修）。
      */
     val attachment: String? = null,
+    /**
+     * assistant 的工具调用（7→8）：[ToolCall] 列表序列化成 JSON 存这一列。
+     * 必须与 tool 消息成对持久化，否则重建请求时 tool 找不到配对 assistant → 400。
+     */
+    val toolCalls: String? = null,
 ) {
     companion object {
         fun periodOf(ts: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -76,6 +82,7 @@ fun ChatMessage.toRow(seq: Int): ChatMessageRow = ChatMessageRow(
     provider = provider,
     model = model,
     attachment = attachment?.let { attachmentJson.encodeToString(AttachmentRef.serializer(), it) },
+    toolCalls = toolCalls?.let { toolCallsJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(ToolCall.serializer()), it) },
 )
 
 fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
@@ -93,10 +100,16 @@ fun ChatMessageRow.toMessage(): ChatMessage = ChatMessage(
     attachment = attachment?.let { raw ->
         runCatching { attachmentJson.decodeFromString(AttachmentRef.serializer(), raw) }.getOrNull()
     },
+    toolCalls = toolCalls?.let { raw ->
+        runCatching { toolCallsJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ToolCall.serializer()), raw) }.getOrNull()
+    },
 )
 
 /** 附件引用的 JSON 编解码：只存最小字段，坏数据当作缺席（不连累整条消息加载）。 */
 private val attachmentJson = Json { encodeDefaults = true }
+
+/** assistant 工具调用的 JSON 编解码：与附件同口径，坏单元格当缺席。 */
+private val toolCallsJson = Json { encodeDefaults = true }
 
 /**
  * 单行状态（id 恒 0）。信封四件套里除消息外的全部：
@@ -379,6 +392,16 @@ abstract class ChatDatabase : RoomDatabase() {
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `attachment` TEXT")
+            }
+        }
+
+        /**
+         * 7→8：消息加 `toolCalls` 列（assistant 的 tool_calls 随消息持久化，修请求 400）。
+         * 纯加列、nullable——旧行缺席即 null；旧历史的孤立 tool 消息由启动清理兜底。
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `toolCalls` TEXT")
             }
         }
     }

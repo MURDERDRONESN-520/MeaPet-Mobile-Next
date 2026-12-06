@@ -1,5 +1,6 @@
 package com.meapet.mobile.chat.tools
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -35,7 +36,9 @@ interface TurnScoped {
     fun onTurnAbort()
 }
 
-/** 模型返回的一次工具调用。 */
+/** 模型返回的一次工具调用。@Serializable 供历史落库——assistant 的 tool_calls 必须随消息一起持久化，
+ * 否则重建请求时 tool 消息找不到配对的 assistant，OpenAI 兼容端点报 400。 */
+@Serializable
 data class ToolCall(val id: String, val name: String, val argumentsJson: String)
 
 /** 工具注册表：顺序即下发的 schemas 顺序，必须稳定；同时扇出 turn 生命周期。 */

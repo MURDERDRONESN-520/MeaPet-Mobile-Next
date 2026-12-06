@@ -163,7 +163,10 @@ class ChatToolLoop(
             val assistantRecord = com.meapet.mobile.chat.ChatMessage(
                 role = com.meapet.mobile.chat.ChatRole.assistant,
                 content = fragment,
-                turnId = turnId
+                turnId = turnId,
+                // tool_calls 必须随消息落库：只靠内存 conversation 回灌，进程重启后历史里
+                // 只剩 tool 消息，下一轮请求因缺配对 assistant 报 400（tool-call-history-pairing）。
+                toolCalls = calls,
             )
             onTranscript(assistantRecord)
             // 连发气泡：工具轮附带正文时立即上屏（同一条记录，最终回复不会重复它）

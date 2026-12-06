@@ -83,6 +83,7 @@ class ToolMessagesInHistoryTest {
         call = 10 // 让后续请求都走最终回复分支
         svc.retryMessage(userMsg)
         assertFalse("重试后不应残留旧轮 tool 消息", cm.getMessages().any { it.role == ChatRole.tool })
+        assertFalse("重试后不应残留旧轮 assistant 的 toolCalls", cm.getMessages().any { !it.toolCalls.isNullOrEmpty() })
     }
 
     @Test
@@ -124,5 +125,87 @@ class ToolMessagesInHistoryTest {
 
         assertEquals("最终回复正确", "结果", result.finalContent)
         assertEquals("工具轮正文被上抛一次", listOf("正在查"), fragments)
+    }
+
+    @Test
+    fun `两轮请求中assistant的tool_calls与tool按id配对`() = runTest {
+        // 首轮工具调用 → 第二轮普通消息。第二轮请求体必须含带 tool_calls 的 assistant，
+        // 且 tool_call_id 匹配——否则端点报 400（tool-call-history-pairing）。
+        val toolCallResponse = response(
+            """{"choices":[{"message":{"role":"assistant","content":"我先查一下","tool_calls":[{"id":"call_1","type":"function","function":{"name":"probe","arguments":"{\"q\":\"x\"}"}}]}}]}"""
+        )
+        val finalResponse = response("""{"choices":[{"message":{"role":"assistant","content":"查完了"}}]}""")
+        var call = 0
+        val engine = FakeHttpClientEngine { if (call++ == 0) toolCallResponse else finalResponse }
+        val tool = object : Tool {
+            override val name = "probe"
+            override val schema = buildJsonObject { put("name", "probe") }
+            override suspend fun execute(argumentsJson: String) = "{\"ok\":true}"
+        }
+        val cm = ConversationManager()
+        val svc = ChatService(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
+                    text = { res, _ -> "«R$res»" }, engine = engine
+                )
+            },
+            conversationManager = cm, settingsManager = settings,
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = { res, _ -> "«R$res»" },
+            toolRegistry = ToolRegistry(listOf(tool))
+        )
+
+        assertTrue(svc.sendMessage(ChatMessage(role = ChatRole.user, content = "查一下")).isSuccess)
+        assertTrue(svc.sendMessage(ChatMessage(role = ChatRole.user, content = "再来一条")).isSuccess)
+
+        // 第二轮请求（engine.requests[1] 起，工具循环首轮已发多条）里必须出现配对的 assistant tool_calls
+        val allBodies = engine.requests.mapNotNull { (it.body as? RequestBody.Json)?.content }
+        val bodyWithToolCalls = allBodies.firstOrNull { it.contains("\"tool_calls\"") }
+        assertTrue("请求体必须含 assistant 的 tool_calls", bodyWithToolCalls != null)
+        assertTrue("请求体必须含配对的 tool_call_id", bodyWithToolCalls!!.contains("\"tool_call_id\":\"call_1\""))
+        // argumentsJson 作为 JSON 字符串嵌进请求体，里面的引号会被转义成 \"
+        assertTrue(
+            "请求体必须含真实 arguments",
+            bodyWithToolCalls.contains("""\"q\":\"x\"""") || bodyWithToolCalls.contains("q\\\":\\\"x"),
+        )
+    }
+
+    @Test
+    fun `落库的assistant带真实argumentsJson`() = runTest {
+        val toolCallResponse = response(
+            """{"choices":[{"message":{"role":"assistant","content":"查","tool_calls":[{"id":"call_x","type":"function","function":{"name":"probe","arguments":"{\"q\":\"test\"}"}}]}}]}"""
+        )
+        val finalResponse = response("""{"choices":[{"message":{"role":"assistant","content":"完成"}}]}""")
+        var call = 0
+        val engine = FakeHttpClientEngine { if (call++ == 0) toolCallResponse else finalResponse }
+        val tool = object : Tool {
+            override val name = "probe"
+            override val schema = buildJsonObject { put("name", "probe") }
+            override suspend fun execute(argumentsJson: String) = "{}"
+        }
+        val cm = ConversationManager()
+        val svc = ChatService(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
+                    text = { res, _ -> "«R$res»" }, engine = engine
+                )
+            },
+            conversationManager = cm, settingsManager = settings,
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = { res, _ -> "«R$res»" },
+            toolRegistry = ToolRegistry(listOf(tool))
+        )
+
+        svc.sendMessage(ChatMessage(role = ChatRole.user, content = "查一下"))
+
+        val assistantWithCalls = cm.getMessages().firstOrNull {
+            it.role == ChatRole.assistant && !it.toolCalls.isNullOrEmpty()
+        }
+        assertTrue("落库的 assistant 必须带 toolCalls", assistantWithCalls != null)
+        assertEquals("call_x", assistantWithCalls!!.toolCalls!!.first().id)
+        assertEquals("probe", assistantWithCalls.toolCalls!!.first().name)
+        assertEquals("{\"q\":\"test\"}", assistantWithCalls.toolCalls!!.first().argumentsJson)
     }
 }

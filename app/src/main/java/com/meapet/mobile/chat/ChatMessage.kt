@@ -1,6 +1,7 @@
 package com.meapet.mobile.chat
 
 import java.util.UUID
+import com.meapet.mobile.chat.tools.ToolCall
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -56,6 +57,13 @@ data class ChatMessage(
     val toolCallId: String? = null,
     /** 仅 role=tool：被调用的工具名（排查用，不参与请求）。 */
     val toolName: String? = null,
+    /**
+     * 仅 role=assistant：该轮模型声明的工具调用（含真实 argumentsJson）。必须与本轮 tool 消息
+     * 成对落库/回灌——OpenAI 兼容端点要求 role=tool 前面有带 tool_calls 的 assistant，否则 HTTP 400
+     * （"Messages with role 'tool' must be a response to a preceding message with 'tool_calls'"）。
+     * 旧历史/JSON 缺此字段读 null（ignoreUnknownKeys），由投影层与存量清理兜底。
+     */
+    val toolCalls: List<ToolCall>? = null,
     /** 助手消息：模型的思考内容（折叠展示用，不参与请求、不进预算裁剪）。 */
     val reasoning: String? = null,
     /** 发送这条消息时用的 provider/model（会话归属：已发消息保留自身模型，不随当前选择变）。 */

@@ -152,4 +152,17 @@ class ConversationUpgradeTest {
         }
     }
 
+    @Test
+    fun 旧JSON缺toolCalls字段读为null不炸() {
+        // v2 信封里 assistant 消息没有 toolCalls 字段（tool-call-history-pairing 之前的存量）
+        val legacy = """{"dataVersion":2,"messages":[{"role":"assistant","content":"旧回复","id":"m1"}]}"""
+
+        val parsed = ConversationFormat.read(legacy)
+        val msg = parsed.envelope.messages.first()
+
+        assertEquals(ChatRole.assistant, msg.role)
+        assertEquals("旧回复", msg.content)
+        assertNull(msg.toolCalls, "旧 JSON 缺字段必须读成 null，由投影层与存量清理兜底")
+    }
+
 }
