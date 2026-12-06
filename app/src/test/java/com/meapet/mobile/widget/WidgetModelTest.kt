@@ -141,6 +141,71 @@ class WidgetModelTest {
         assertEquals(0.2f, clean[0].x) // 同键重复留第一个
     }
 
+    // ── custom_text 多条并存（widget-variant-expansion，人裁 2026-12-04）──
+
+    @Test
+    fun `同 id 同 style 不同 uid 的备忘三条并存互不挤掉`() {
+        val list = listOf(
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.2f, 0.2f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "1", text = "买菜"),
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.4f, 0.4f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "2", text = "喝水"),
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.6f, 0.6f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "3", text = "跑步"),
+        )
+        val clean = WidgetCatalog.sanitize(list)
+        assertEquals("三条都在——uid 后缀没生效就会只剩一条", 3, clean.size)
+        assertEquals(listOf("custom_text:default:1", "custom_text:default:2", "custom_text:default:3"), clean.map { it.key })
+        assertEquals(listOf("买菜", "喝水", "跑步"), clean.map { it.text })
+    }
+
+    @Test
+    fun `同 uid 重复才去重，uid 带冒号整条判脏丢弃`() {
+        val list = listOf(
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.2f, 0.2f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "1", text = "a"),
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.9f, 0.9f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "1", text = "b"),
+            // uid 带 key 分隔符：key 与 variantByKey 的前缀口径会分家，留着比丢更糟
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "a:b", text = "脏"),
+        )
+        val clean = WidgetCatalog.sanitize(list)
+        assertEquals(1, clean.size)
+        assertEquals("a", clean[0].text) // 同 uid 留第一个
+    }
+
+    @Test
+    fun `旧 widgets JSON 升级无损：缺 uid 与 text 字段解出来 key 逐字节不变、非备忘两字段归零`() {
+        // 升级前落盘的形态：只有 id/x/y/scale/style
+        val legacyJson = """[{"id":"clock","x":0.2,"y":0.3,"scale":1.0,"style":"digital"},""" +
+            """{"id":"weather","x":0.8,"y":0.9,"scale":1.5,"style":"default"}]"""
+        val decoded = WidgetJson.decode(legacyJson)
+        assertEquals(2, decoded.size)
+        assertEquals("clock:digital", decoded[0].key)
+        assertEquals("weather:default", decoded[1].key)
+        assertEquals("", decoded[0].uid)
+        assertEquals("", decoded[0].text)
+        // 写盘往返同样不带 uid/text 值差异（encodeDefaults 恒写字段，但值就是空串）
+        val roundTripped = WidgetJson.decode(WidgetJson.encode(decoded))
+        assertEquals(decoded, roundTripped)
+    }
+
+    @Test
+    fun `非备忘类目带脏 uid 或 text：sanitize 归零，既有「同 (id,style) 只容一条」不变量不受影响`() {
+        val list = listOf(
+            WidgetPlacement(WidgetCatalog.CLOCK, 0.2f, 0.2f, 1f, WidgetCatalog.STYLE_DIGITAL, uid = "1", text = "偷渡"),
+            WidgetPlacement(WidgetCatalog.CLOCK, 0.8f, 0.8f, 1f, WidgetCatalog.STYLE_DIGITAL, uid = "2", text = "偷渡"),
+        )
+        val clean = WidgetCatalog.sanitize(list)
+        assertEquals("clock 仍只容一条：它的 uid 恒空，key 形态没变", 1, clean.size)
+        assertEquals("clock:digital", clean[0].key)
+        assertEquals("", clean[0].uid)
+        assertEquals("", clean[0].text)
+    }
+
+    @Test
+    fun `备忘 JSON 往返无损：uid 与 text 都带得回来`() {
+        val list = listOf(
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.3f, 0.4f, 1.2f, WidgetCatalog.STYLE_DEFAULT, uid = "7", text = "带冒号 : 也算普通字符"),
+        )
+        assertEquals(list, WidgetJson.decode(WidgetJson.encode(list)))
+    }
+
     // ── 命中 ──
 
     @Test
@@ -244,7 +309,7 @@ class WidgetModelTest {
         )
         val rows = shelfRows(placed)
         assertEquals(
-            listOf("clock", "calendar", "weather", "games", "location", "diary", "notes", "affection"),
+            listOf("clock", "calendar", "weather", "games", "location", "diary", "notes", "affection", "custom_text"),
             rows.map { it.category.id }
         )
         // 时钟行 7 减 1；日历行 2 减 1；games 行 5 款全部可拿（#137 游戏本体已做）
@@ -254,6 +319,58 @@ class WidgetModelTest {
         assertEquals(WidgetCatalog.STYLE_MONTH_GRID, rows[1].items[0].style)
         assertEquals(5, rows[3].items.size)
     }
+
+    /** custom_text 例外恒可拿起（人裁 2026-12-04「每次点按=新增一条」）：已摆 N 条，该行仍在。 */
+    @Test
+    fun `已摆三条备忘后货架该类目仍在且其余类目照旧消失`() {
+        val placed = listOf(
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.2f, 0.2f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "1", text = "买菜"),
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.4f, 0.4f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "2", text = "喝水"),
+            WidgetPlacement(WidgetCatalog.CUSTOM_TEXT, 0.6f, 0.6f, 1f, WidgetCatalog.STYLE_DEFAULT, uid = "3", text = "跑步"),
+            WidgetPlacement(WidgetCatalog.WEATHER, 0.8f, 0.8f, 1f, WidgetCatalog.STYLE_DEFAULT),
+        )
+        val rows = shelfRows(placed)
+        val customRow = rows.first { it.category.id == WidgetCatalog.CUSTOM_TEXT }
+        assertEquals("已摆三条仍要能再拿一条", 1, customRow.items.size)
+        // 天气已摆 default 一条：该样式从货架消失，另三个图标形态仍可拿（同类不同样式不互斥）
+        val weatherRow = rows.first { it.category.id == WidgetCatalog.WEATHER }
+        assertEquals(listOf(WidgetCatalog.STYLE_ICON, WidgetCatalog.STYLE_ICON_TEMP, WidgetCatalog.STYLE_ICON_TEMP_CONDITION),
+            weatherRow.items.map { it.style })
+    }
+
+    // ── 天气图标三形态（widget-variant-expansion）──
+
+    @Test
+    fun `天气类目四个变体且默认仍是文字`() {
+        val cat = WidgetCatalog.category(WidgetCatalog.WEATHER)!!
+        assertEquals(4, cat.variants.size)
+        // 类目默认仍是文字变体：升级前落盘的老摆位一条不动（sanitize 归位也不改它）
+        assertEquals(WidgetCatalog.STYLE_DEFAULT, cat.defaultStyle)
+        assertEquals(48f to 48f, cat.variants.first { it.style == WidgetCatalog.STYLE_ICON }.sizes())
+        assertEquals(96f to 48f, cat.variants.first { it.style == WidgetCatalog.STYLE_ICON_TEMP }.sizes())
+        assertEquals(150f to 48f, cat.variants.first { it.style == WidgetCatalog.STYLE_ICON_TEMP_CONDITION }.sizes())
+    }
+
+    @Test
+    fun `天气图标变体可命中且摆位互不挤掉`() {
+        val placed = listOf(
+            WidgetPlacement(WidgetCatalog.WEATHER, 0.2f, 0.2f, 1f, WidgetCatalog.STYLE_ICON),
+            WidgetPlacement(WidgetCatalog.WEATHER, 0.5f, 0.5f, 1f, WidgetCatalog.STYLE_ICON_TEMP),
+            WidgetPlacement(WidgetCatalog.WEATHER, 0.8f, 0.8f, 1f, WidgetCatalog.STYLE_ICON_TEMP_CONDITION),
+        )
+        val clean = WidgetCatalog.sanitize(placed)
+        assertEquals(3, clean.size)
+        assertEquals(
+            listOf("weather:icon", "weather:icon_temp", "weather:icon_temp_condition"),
+            clean.map { it.key },
+        )
+        // 变体键反向可查（拿起落点走 variantByKey）
+        assertEquals(WidgetCatalog.STYLE_ICON_TEMP, WidgetCatalog.variantByKey("weather:icon_temp")?.style)
+        // 未知样式仍归类目默认（文字），不会归到某个图标形态
+        assertEquals(WidgetCatalog.STYLE_DEFAULT, WidgetCatalog.resolveStyle(WidgetCatalog.WEATHER, "乱写的样式"))
+    }
+
+    private fun WidgetCatalog.Variant.sizes(): Pair<Float, Float> = baseWidthDp to baseHeightDp
 
     @Test
     fun `预览缩放：只按槽高收，小件不放大`() {

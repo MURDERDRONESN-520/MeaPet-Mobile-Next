@@ -23,10 +23,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
+import com.meapet.mobile.widget.WidgetCatalog
 import com.meapet.mobile.widget.WidgetContent
 import com.meapet.mobile.widget.WidgetPlacement
 import com.meapet.mobile.widget.hitWidget
@@ -93,13 +99,18 @@ fun PetAdjustLayer(
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
     onArm: () -> Unit,
     onHoldWidget: (String) -> Unit,
-    onAddWidget: (key: String, x: Float, y: Float) -> Unit,
+    /** 拿起/点按新增：返回落表那条的实例键（custom_text 点按后紧接着弹编辑框要用它）。 */
+    onAddWidget: (key: String, x: Float, y: Float) -> String?,
     onDragBy: (dxFraction: Float, dyFraction: Float) -> Unit,
     onScaleBy: (factor: Float) -> Unit,
     onDragWidget: (key: String, dxFraction: Float, dyFraction: Float) -> Unit,
     onZoomWidget: (key: String, factor: Float) -> Unit,
     onFork: () -> Unit,
     onRemoveHeld: () -> Unit,
+    /** 保存某条 custom_text 的文本（编辑框「保存」）。 */
+    onUpdateWidgetText: (key: String, text: String) -> Unit,
+    /** 删除某条组件（编辑框里把文本清空即删——留一条空备忘没有意义）。 */
+    onRemoveWidget: (key: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val held = armed || heldWidgetKey != null
@@ -114,7 +125,39 @@ fun PetAdjustLayer(
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
     val currentHeldWidget by rememberUpdatedState(heldWidgetKey)
     val currentOnDragWidget by rememberUpdatedState(onDragWidget)
+    // 正在编辑文本的那条 custom_text 实例键；null=没有编辑框。
+    var editingKey by remember { mutableStateOf<String?>(null) }
+    var editText by remember { mutableStateOf("") }
+    // 这条是不是「点按新增」带出来的：取消时要连它一起删掉，
+    // 否则用户点一下取消，主界面就凭空多一条空备忘。
+    var editingIsNew by remember { mutableStateOf(false) }
+    // 持有的是不是 custom_text：只有它可以编辑文本（✎ 按钮出现的判据）。
+    val heldIsCustomText = widgets.any { it.key == heldWidgetKey && it.id == WidgetCatalog.CUSTOM_TEXT }
 
+    fun openEditor(key: String, isNew: Boolean) {
+        editText = widgets.firstOrNull { it.key == key }?.text.orEmpty()
+        editingKey = key
+        editingIsNew = isNew
+    }
+
+    /**
+     * 收口编辑框的四种结局：
+     * 保存有文本 → 写文本；保存空文本 → 删（留一条空备忘没有意义）；
+     * 取消新增 → 删（点按刚建的那条）；取消已有 → 原样不动。
+     */
+    fun closeEditor(save: Boolean) {
+        val key = editingKey ?: return
+        if (save) {
+            if (editText.isBlank()) onRemoveWidget(key) else onUpdateWidgetText(key, editText.trim())
+        } else if (editingIsNew) {
+            onRemoveWidget(key)
+        }
+        editingKey = null
+        editingIsNew = false
+    }
+
+    // 返回键三级：编辑框 > 抽屉 > 外层（ChatScreen 的调位分流）。编辑框开着时返回只收它。
+    BackHandler(enabled = editingKey != null) { closeEditor(false) }
     // 抽屉开着时返回键先收抽屉；内层 BackHandler 优先于 ChatScreen 的调位分流。
     BackHandler(enabled = drawerOpen) { drawerOpen = false }
 
@@ -245,7 +288,7 @@ fun PetAdjustLayer(
             )
         }
 
-        // ── 右下按钮行：垃圾桶（仅持有组件时）+ ❎ ──
+        // ── 右下按钮行：✎（仅持有 custom_text 时）+ 垃圾桶（仅持有组件时）+ ❎ ──
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
@@ -253,6 +296,23 @@ fun PetAdjustLayer(
                 .safeDrawingPadding()
                 .padding(20.dp),
         ) {
+            // ✎：持有的是备忘才给编辑入口（人裁 2026-12-06「加持有态编辑按钮」）。
+            // 与垃圾桶同为 Initial-pass 自写点击——理由见文件头（普通 tap 会被激活态手势取消）。
+            if (heldWidgetKey != null && heldIsCustomText) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.tapOnInitialPass { openEditor(heldWidgetKey, isNew = false) }
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = stringResource(R.string.custom_text_edit_cd),
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .size(22.dp),
+                    )
+                }
+            }
             if (heldWidgetKey != null) {
                 Surface(
                     shape = CircleShape,
@@ -364,26 +424,40 @@ fun PetAdjustLayer(
                                                 .size(width = (v.baseWidthDp * s).dp, height = (v.baseHeightDp * s).dp)
                                                 .onGloballyPositioned { boundsInRoot = it.boundsInRoot() }
                                                 .pointerInput(v.key) {
-                                                    // 仅长按拿起；移动/被滚动消费/提前抬起都落空（点按空出铺路个性化）。
+                                                    // 仅长按拿起；移动/被滚动消费都落空（点按空出铺路个性化）。
+                                                    // custom_text 例外（人裁 2026-12-06）：点按=新增一条并立即弹编辑框。
                                                     awaitPointerEventScope {
                                                         while (true) {
                                                             val downEvt = awaitPointerEvent(PointerEventPass.Main)
                                                             val down = downEvt.changes.firstOrNull { it.pressed && !it.previousPressed }
                                                                 ?: continue
                                                             var cancelled = false
+                                                            var lifted = false
                                                             val resolved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                                                                 while (true) {
                                                                     val evt = awaitPointerEvent(PointerEventPass.Main)
                                                                     val c = evt.changes.firstOrNull { it.id == down.id }
-                                                                    if (c == null || c.isConsumed || !c.pressed) { cancelled = true; break }
+                                                                    if (c == null || c.isConsumed) { cancelled = true; break }
                                                                     val d = c.position - down.position
                                                                     val slop = viewConfiguration.touchSlop
                                                                     if (d.x * d.x + d.y * d.y > slop * slop) { cancelled = true; break }
+                                                                    // 抬起要在长按计时之内判出来：原来抬起与移动都归 cancelled，
+                                                                    // 于是点按与取消分不开——custom_text 那点按就没法用。
+                                                                    if (!c.pressed) { lifted = true; break }
                                                                 }
                                                             }
-                                                            if (resolved == null && !cancelled) {
+                                                            val center = boundsInRoot.topLeft + down.position - rootBounds.topLeft
+                                                            if (!cancelled && resolved != null && lifted &&
+                                                                v.id == WidgetCatalog.CUSTOM_TEXT
+                                                            ) {
+                                                                // 点按新增：落手指处（不接力拖拽，编辑框要紧跟着开）。
+                                                                val placedKey = onAddWidget(
+                                                                    v.key, center.x / rootBounds.width, center.y / rootBounds.height
+                                                                )
+                                                                drawerOpen = false
+                                                                if (placedKey != null) openEditor(placedKey, isNew = true)
+                                                            } else if (resolved == null && !cancelled) {
                                                                 // 拿起：组件中心放到手指处并持有，同一手指交棒根层接力。
-                                                                val center = boundsInRoot.topLeft + down.position - rootBounds.topLeft
                                                                 onAddWidget(v.key, center.x / rootBounds.width, center.y / rootBounds.height)
                                                                 pickup.value = down.id.value to center
                                                                 drawerOpen = false
@@ -409,6 +483,10 @@ fun PetAdjustLayer(
                                                     held = false,
                                                     regionLabel = regionLabel,
                                                     weather = weather,
+                                                    // custom_text 的货架预览给一句示例（不读任何一条实例的文本——
+                                                    // 货架上是「拿一条新的」，不是某一条的副本）。示例文案本地化（同其余变体名口径）。
+                                                    text = if (v.id == WidgetCatalog.CUSTOM_TEXT)
+                                                        stringResource(R.string.widget_v_custom_text_sample) else "",
                                                 )
                                             }
                                         }
@@ -419,6 +497,34 @@ fun PetAdjustLayer(
                     }
                 }
             }
+        }
+        // ── custom_text 编辑框（人裁 2026-12-06：点按新增后立即弹；持有态 ✎ 弹同一个） ──
+        val editing = editingKey
+        if (editing != null) {
+            AlertDialog(
+                onDismissRequest = { editingKey = null },
+                title = { Text(stringResource(R.string.custom_text_edit_title)) },
+                text = {
+                    OutlinedTextField(
+                        value = editText,
+                        onValueChange = { editText = it },
+                        label = { Text(stringResource(R.string.custom_text_edit_hint)) },
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val key = editingKey ?: return@TextButton
+                        if (editText.isBlank()) onRemoveWidget(key)
+                        else onUpdateWidgetText(key, editText.trim())
+                        editingKey = null
+                    }) { Text(stringResource(R.string.common_save)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editingKey = null }) { Text(stringResource(R.string.common_cancel)) }
+                },
+            )
         }
     }
 }

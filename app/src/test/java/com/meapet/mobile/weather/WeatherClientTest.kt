@@ -14,10 +14,11 @@ class WeatherClientTest {
     private fun response(status: Int, body: String) =
         HttpResponse(status, body.toByteArray(), "application/json")
 
-    /** 实测 2026-11-08 wttr.in 三里屯 j1 响应的裁剪形状（键即是真值）。 */
+    /** 实测 2026-11-08 wttr.in 三里屯 j1 响应的裁剪形状（键即是真值）。
+     *  weatherCode 266 与本夹具的现象文字（毛毛雨 / Light drizzle）同族，不是随手填的。 */
     private val body = """
         {"current_condition":[
-          {"temp_C":"3","lang_zh-cn":[{"value":"毛毛雨"}],"weatherDesc":[{"value":"Light drizzle"}]}
+          {"temp_C":"3","weatherCode":"266","lang_zh-cn":[{"value":"毛毛雨"}],"weatherDesc":[{"value":"Light drizzle"}]}
         ]}
     """.trimIndent()
 
@@ -37,6 +38,24 @@ class WeatherClientTest {
         val reading = WeatherClient(FakeHttpClientEngine { response(200, body) }).fetch("北京市")
         assertEquals("3", reading?.tempC)
         assertEquals("毛毛雨", reading?.condition)
+    }
+
+    // ── 图标锚：weatherCode（widget-variant-expansion）────────────────
+
+    @Test
+    fun `解出 weatherCode`() = runTest {
+        val reading = WeatherClient(FakeHttpClientEngine { response(200, body) }).fetch("北京市")
+        assertEquals("266", reading?.weatherCode)
+    }
+
+    /** 码缺失只是画不出图标（走兜底问号），不该把一条能用的读数判废。 */
+    @Test
+    fun `缺 weatherCode 仍有读数`() = runTest {
+        val noCode = """{"current_condition":[{"temp_C":"5","lang_zh-cn":[{"value":"晴"}]}]}"""
+        val reading = WeatherClient(FakeHttpClientEngine { response(200, noCode) }).fetch("北京市")
+        assertEquals("5", reading?.tempC)
+        assertEquals("晴", reading?.condition)
+        assertNull(reading?.weatherCode)
     }
 
     @Test

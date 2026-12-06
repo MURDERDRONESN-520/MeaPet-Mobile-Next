@@ -14,11 +14,17 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.net.URLEncoder
 
 /**
- * 一次天气读数：温度（℃）+ 现象中文名。
+ * 一次天气读数：温度（℃）+ 现象文字 + 天气码。
+ *
+ * [weatherCode] 是 WWO 码表的**稳定类型编码**（`current_condition[0].weatherCode`，
+ * 实测 2026-12-07 北京返回 `"176"` 伴 `weatherDesc="Patchy rain nearby"`）——
+ * 图标映射只认它，不认现象文字：文字随请求语种变（`lang_zh-cn`/`lang_en`/`lang_ja`），
+ * 拿它匹配图标等于把 UI 绑在译文措辞上。码缺失时为 null，图标走兜底。
  */
 data class WeatherReading(
     val tempC: String,
     val condition: String,
+    val weatherCode: String? = null,
 )
 
 /**
@@ -57,7 +63,8 @@ class WeatherClient(
             val current = obj["current_condition"]?.jsonArray?.firstOrNull()?.jsonObject ?: return null
             val temp = current.str("temp_C")?.takeIf { it.isNotBlank() } ?: return null
             val condition = current.localizedCondition(lang) ?: current.enCondition() ?: return null
-            WeatherReading(tempC = temp, condition = condition)
+            // 码可选：缺它只是画不出图标（走兜底），不该把一条能用的读数判废。
+            WeatherReading(tempC = temp, condition = condition, weatherCode = current.str("weatherCode"))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

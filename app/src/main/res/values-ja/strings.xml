@@ -697,6 +697,9 @@
     <string name="widget_v_clock_dial_together">文字盤・一緒に過ごした時間</string>
     <string name="widget_v_calendar_date_text">今日の日付</string>
     <string name="widget_v_calendar_month_grid">月間カレンダー</string>
+    <string name="widget_v_weather_icon">天気アイコン</string>
+    <string name="widget_v_weather_icon_temp">天気アイコン・気温</string>
+    <string name="widget_v_weather_icon_temp_condition">天気アイコン・気温・現象</string>
     <string name="widget_v_games_gomoku">五目並べ</string>
     <string name="widget_v_games_xiangqi">シャンチー（中国将棋）</string>
     <string name="widget_v_games_ludo">ルド</string>
@@ -705,6 +708,13 @@
     <string name="widget_v_diary">日記ショートカット</string>
     <string name="widget_v_notes">メモショートカット</string>
     <string name="widget_v_affection">関係ショートカット</string>
+    <string name="widget_cat_custom_text">カスタムテキスト</string>
+    <string name="widget_v_custom_text">メモ</string>
+    <string name="widget_v_custom_text_sample">サンプル</string>
+    <string name="custom_text_placeholder">（空）</string>
+    <string name="custom_text_edit_title">メモを編集</string>
+    <string name="custom_text_edit_hint">ホームに表示するテキスト</string>
+    <string name="custom_text_edit_cd">このメモを編集</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">一緒に過ごして %1$d 日</string>

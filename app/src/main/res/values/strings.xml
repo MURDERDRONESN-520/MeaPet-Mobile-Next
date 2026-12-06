@@ -698,6 +698,9 @@
     <string name="widget_v_clock_dial_together">表盘·相处时间</string>
     <string name="widget_v_calendar_date_text">今日日期</string>
     <string name="widget_v_calendar_month_grid">当月日历</string>
+    <string name="widget_v_weather_icon">天气图标</string>
+    <string name="widget_v_weather_icon_temp">天气图标·温度</string>
+    <string name="widget_v_weather_icon_temp_condition">天气图标·温度·现象</string>
     <string name="widget_v_games_gomoku">五子棋</string>
     <string name="widget_v_games_xiangqi">象棋</string>
     <string name="widget_v_games_ludo">飞行棋</string>
@@ -706,6 +709,13 @@
     <string name="widget_v_diary">日记入口</string>
     <string name="widget_v_notes">记事本入口</string>
     <string name="widget_v_affection">关系入口</string>
+    <string name="widget_cat_custom_text">自定义文本</string>
+    <string name="widget_v_custom_text">备忘</string>
+    <string name="widget_v_custom_text_sample">示例文本</string>
+    <string name="custom_text_placeholder">（空）</string>
+    <string name="custom_text_edit_title">编辑备忘</string>
+    <string name="custom_text_edit_hint">输入要显示在主界面的文本</string>
+    <string name="custom_text_edit_cd">编辑该备忘文本</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">相处 %1$d 天</string>

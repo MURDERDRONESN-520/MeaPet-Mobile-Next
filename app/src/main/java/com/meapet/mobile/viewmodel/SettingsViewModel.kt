@@ -1409,20 +1409,57 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      * [key] 是 "id:style" 实例键（人裁 2026-11-09 变体改革）：同 (id,style) 只摆一个，
      * 同类不同样式互不挡；已在表里的键忽略——重复调用只可能是陈旧 UI，
      * 与其合并摆位（会静默改掉用户调好的位置）不如原样返回。
+     *
+     * 返回值 = 落表那条的实例键（custom_text 点按新增后 UI 要拿它弹编辑框，人裁 2026-12-06）；
+     * 被忽略或变体不存在时返回 null——调用方据此决定要不要开编辑框。
      */
-    fun addWidget(key: String, x: Float, y: Float) {
-        val variant = com.meapet.mobile.widget.WidgetCatalog.variantByKey(key) ?: return
+    fun addWidget(key: String, x: Float, y: Float): String? {
+        val variant = com.meapet.mobile.widget.WidgetCatalog.variantByKey(key) ?: return null
         val s = _state.value
-        if (s.widgets.any { it.key == key }) return
-        val next = s.widgets + com.meapet.mobile.widget.WidgetPlacement(
+        val multiInstance = variant.id == com.meapet.mobile.widget.WidgetCatalog.CUSTOM_TEXT
+        // custom_text 恒可再加（每次拿起=新增一条，人裁 2026-12-04）；其余类目同 (id,style) 只容一条，
+        // 已在表里的键忽略——重复调用只可能是陈旧 UI，合并摆位会静默改掉用户调好的位置。
+        if (!multiInstance && s.widgets.any { it.key == key }) return null
+        val uid = if (multiInstance) nextCustomUid(s.widgets) else ""
+        val placed = com.meapet.mobile.widget.WidgetPlacement(
             variant.id,
             x = com.meapet.mobile.widget.WidgetCatalog.clampPos(x),
             y = com.meapet.mobile.widget.WidgetCatalog.clampPos(y),
             scale = 1f,
             style = variant.style,
+            uid = uid,
         )
-        _state.update { it.copy(widgets = next, heldWidgetKey = key, petAdjustArmed = false) }
+        val next = s.widgets + placed
+        _state.update { it.copy(widgets = next, heldWidgetKey = placed.key, petAdjustArmed = false) }
         com.meapet.mobile.live2d.PetPlacement.setAdjustArmed(false)
+        viewModelScope.launch { settingsManager.setWidgets(next) }
+        return placed.key
+    }
+
+    /** custom_text 的 uid：同类目里最小未用的正整数（词表守 `:`，纯数字最稳）。 */
+    private fun nextCustomUid(existing: List<com.meapet.mobile.widget.WidgetPlacement>): String {
+        val used = existing.filter { it.id == com.meapet.mobile.widget.WidgetCatalog.CUSTOM_TEXT }
+            .mapNotNull { it.uid.toIntOrNull() }.toSet()
+        var n = 1
+        while (n in used) n++
+        return n.toString()
+    }
+
+    /** 编辑已有组件的自定义文本（custom_text 专用）：按实例键定位，改 text 后落盘。 */
+    fun updateWidgetText(key: String, text: String) {
+        val next = _state.value.widgets.map { if (it.key == key) it.copy(text = text) else it }
+        _state.update { it.copy(widgets = next) }
+        viewModelScope.launch { settingsManager.setWidgets(next) }
+    }
+
+    /** 按实例键删除组件（编辑框「保存空文本」与「取消新增」都走它；垃圾桶仍走 removeHeldWidget）。 */
+    fun removeWidget(key: String) {
+        val before = _state.value.widgets
+        val next = before.filterNot { it.key == key }
+        if (next.size == before.size) return
+        _state.update {
+            it.copy(widgets = next, heldWidgetKey = if (it.heldWidgetKey == key) null else it.heldWidgetKey)
+        }
         viewModelScope.launch { settingsManager.setWidgets(next) }
     }
 

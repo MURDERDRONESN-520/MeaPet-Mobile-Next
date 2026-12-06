@@ -697,6 +697,9 @@
     <string name="widget_v_clock_dial_together">Dial · Together time</string>
     <string name="widget_v_calendar_date_text">Today\'s date</string>
     <string name="widget_v_calendar_month_grid">Month calendar</string>
+    <string name="widget_v_weather_icon">Weather icon</string>
+    <string name="widget_v_weather_icon_temp">Weather icon · temp</string>
+    <string name="widget_v_weather_icon_temp_condition">Weather icon · temp · condition</string>
     <string name="widget_v_games_gomoku">Gomoku</string>
     <string name="widget_v_games_xiangqi">Xiangqi (Chinese chess)</string>
     <string name="widget_v_games_ludo">Ludo</string>
@@ -705,6 +708,13 @@
     <string name="widget_v_diary">Diary shortcut</string>
     <string name="widget_v_notes">Notes shortcut</string>
     <string name="widget_v_affection">Bond shortcut</string>
+    <string name="widget_cat_custom_text">Custom text</string>
+    <string name="widget_v_custom_text">Note</string>
+    <string name="widget_v_custom_text_sample">Sample text</string>
+    <string name="custom_text_placeholder">(empty)</string>
+    <string name="custom_text_edit_title">Edit note</string>
+    <string name="custom_text_edit_hint">Text to show on the home screen</string>
+    <string name="custom_text_edit_cd">Edit this note</string>
 
     <!-- WidgetLayer.kt：显示占位与相处行 -->
     <string name="widget_together_days_fmt">Together for %1$d days</string>

@@ -1,0 +1,43 @@
+<!--
+  PartlyCloudy（晴间多云，wttr weatherCode 116）。
+  出处：用户自绘 SVG，Apache-2.0，Copyright 2026 FlexiAtom
+  （原文件 ~/svg/flexiatom-svg-icons/outputs/PartlyCloudy.svg，viewBox 0 0 128 128，
+   stroke #8B9199 / width 3 / round cap&join；此处只把描边色改成黑——
+   Compose 的 Icon 用 tint 重着色，描边原色不参与最终外观）。
+  Material Icons 1.7.8 的家族里没有 PartlyCloudy（实测 aar 2083 个 filled 图标中无此名），
+  这一枚补的正是那个缺口。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <!-- 后云：四分之一圆弧，半径 22，圆心 54,72 -->
+    <path
+        android:pathData="M32,72 A22,22 0 0 1 54,50"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 太阳：下弧按遮挡交点截断 -->
+    <path
+        android:pathData="M64.99,70.20 A20,20 0 1 1 100.65,75.07"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 太阳光芒短线段 -->
+    <path
+        android:pathData="M58,64 H52 M65.6,45.6 L61.4,41.4 M84,38 V32 M102.4,45.6 L106.6,41.4 M110,64 H116"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 前云：3 个弧 + 直线底，最上层 -->
+    <path
+        android:pathData="M20,92 A16,16 0 0 1 44.62,78.52 A22,22 0 0 1 77.50,76.39 A20,20 0 0 1 110,92 Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

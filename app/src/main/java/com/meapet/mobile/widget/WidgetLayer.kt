@@ -23,6 +23,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Dehaze
+import androidx.compose.material.icons.filled.QuestionMark
+import androidx.compose.material.icons.filled.Thunderstorm
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -49,6 +58,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meapet.mobile.R
+import com.meapet.mobile.weather.WeatherIconKind
+import com.meapet.mobile.weather.weatherIconOf
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
@@ -114,6 +125,7 @@ fun WidgetLayer(
                     regionLabel = regionLabel,
                     weather = weather,
                     todoDays = todoDays,
+                    text = p.text,
                     // 调位模式下点击让位给调位手势：
                     onGameClick = if (showFrames) null else onGameClick,
                     onWidgetOpen = if (showFrames) null else onWidgetOpen,
@@ -133,6 +145,8 @@ fun WidgetContent(
     regionLabel: String? = null,
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
     todoDays: Set<LocalDate>? = null,
+    /** 自定义文本内容（custom_text 专用；其余类目传空不消费）。 */
+    text: String = "",
     onGameClick: ((String) -> Unit)? = null,
     onWidgetOpen: ((String) -> Unit)? = null,
 ) {
@@ -177,10 +191,11 @@ fun WidgetContent(
                 else -> CalendarDateTextContent()
             }
             WidgetCatalog.LOCATION -> LocationContent(regionLabel)
-            WidgetCatalog.WEATHER -> WeatherContent(weather)
+            WidgetCatalog.WEATHER -> WeatherContent(resolved, weather)
             WidgetCatalog.GAMES -> GameTileContent(resolved, onGameClick)
             WidgetCatalog.DIARY, WidgetCatalog.NOTES, WidgetCatalog.AFFECTION ->
                 EntryTileContent(id, onWidgetOpen)
+            WidgetCatalog.CUSTOM_TEXT -> CustomTextContent(text)
         }
     }
 }
@@ -241,6 +256,32 @@ private fun EntryTileContent(categoryId: String, onWidgetOpen: ((String) -> Unit
             text = stringResource(label),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/**
+ * 自定义文本（widget-variant-expansion，人裁 2026-12-04）：用户自填文本渲染在主界面。
+ * 用户输入长度不可预测——照 TogetherLine 先例 autoSize 缩字，定字号必然溢出组件。
+ * 空文本显占位不谎称（同相处行「未落首日」口径），也顺带告诉用户这里能点按编辑。
+ */
+@Composable
+private fun CustomTextContent(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text.ifBlank { stringResource(R.string.custom_text_placeholder) },
+            fontSize = 14.sp,
+            maxLines = 2,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
+            textAlign = TextAlign.Center,
+            color = if (text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -362,17 +403,115 @@ private fun LocationContent(regionLabel: String?) {
     )
 }
 
-/** 天气：温度 + 现象一行；未设地区/没有读数占位，不拿别处天气装样子。 */
+/**
+ * 天气组件的四种形态（widget-variant-expansion）：
+ * `default`=温度+现象文字（老摆位，一条不动）；`icon` / `icon_temp` / `icon_temp_condition`
+ * 按 weatherCode 出图标（映射见 WeatherIcon.kt）。
+ *
+ * 占位口径与 [weatherDisplayText] 同源：未设地区、没有读数、读数过 TTL 都走占位——
+ * 图标变体同样不拿别处天、不猜个晴天装样子。
+ */
 @Composable
-private fun WeatherContent(snapshot: com.meapet.mobile.weather.WeatherSnapshot?) {
-    Text(
-        text = weatherDisplayText(snapshot, System.currentTimeMillis()),
-        fontSize = 16.sp,
-        maxLines = 1,
-        modifier = Modifier
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .fillMaxSize(),
-    )
+private fun WeatherContent(style: String, snapshot: com.meapet.mobile.weather.WeatherSnapshot?) {
+    if (style == WidgetCatalog.STYLE_DEFAULT) {
+        Text(
+            text = weatherDisplayText(snapshot, System.currentTimeMillis()),
+            fontSize = 16.sp,
+            maxLines = 1,
+            modifier = Modifier
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .fillMaxSize(),
+        )
+        return
+    }
+    val now = System.currentTimeMillis()
+    val snap = snapshot?.takeIf { it.query.isNotBlank() }
+    val stale = snap == null || snap.reading == null || now - snap.fetchedAtMillis > WEATHER_STALE_MILLIS
+    if (stale) {
+        // 占位落在图标位上仍是文字：图标只在真知道天是什么的时候才画
+        Text(
+            text = weatherDisplayText(snapshot, now),
+            fontSize = 14.sp,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .fillMaxSize(),
+        )
+        return
+    }
+    val reading = snap!!.reading!!
+    val kind = weatherIconOf(reading.weatherCode)
+    val temp = "${reading.tempC}°"
+    val a11y = "$temp ${reading.condition}"
+    when (style) {
+        WidgetCatalog.STYLE_ICON -> Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            WeatherIcon(kind, modifier = Modifier.size(32.dp), contentDescription = a11y)
+        }
+        WidgetCatalog.STYLE_ICON_TEMP -> Row(
+            modifier = Modifier
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            WeatherIcon(kind, modifier = Modifier.size(26.dp), contentDescription = null)
+            Text(
+                text = temp,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 20.sp),
+            )
+        }
+        else -> Row(
+            modifier = Modifier
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+        ) {
+            WeatherIcon(kind, modifier = Modifier.size(26.dp), contentDescription = null)
+            Text(
+                text = "$temp ${reading.condition}",
+                fontSize = 14.sp,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
+            )
+        }
+    }
+}
+
+/**
+ * 天气图标：现成 Material Icons 1.7.8（形状逐枚核对过 sources jar 的 pathData）——
+ * SUNNY=WbSunny（太阳+光芒）、CLOUDY=Cloud（整朵云，119 Cloudy 与 122 Overcast 共用）、
+ * FOG=Dehaze（三横纹，官方这一族图标本就是横纹视障带）、RAIN=WaterDrop（一滴水，
+ * Material 里唯一「在下雨」的单形）、SNOW=AcUnit（雪花）、THUNDER=Thunderstorm（云+两道闪电）、
+ * UNKNOWN=QuestionMark。唯一的例外是 PARTLY_CLOUDY：1.7.8 没有这一枚（aar 实测 filled 族无此名），
+ * 走 painterResource 用用户自绘的 VectorDrawable。
+ */
+@Composable
+private fun WeatherIcon(kind: WeatherIconKind, modifier: Modifier = Modifier, contentDescription: String? = null) {
+    if (kind == WeatherIconKind.PARTLY_CLOUDY) {
+        Icon(painter = painterResource(R.drawable.ic_weather_partly_cloudy), contentDescription = contentDescription, modifier = modifier)
+        return
+    }
+    Icon(imageVector = materialWeatherIcon(kind), contentDescription = contentDescription, modifier = modifier)
+}
+
+private fun materialWeatherIcon(kind: WeatherIconKind): ImageVector = when (kind) {
+    WeatherIconKind.SUNNY -> Icons.Filled.WbSunny
+    WeatherIconKind.CLOUDY -> Icons.Filled.Cloud
+    WeatherIconKind.FOG -> Icons.Filled.Dehaze
+    WeatherIconKind.RAIN -> Icons.Filled.WaterDrop
+    WeatherIconKind.SNOW -> Icons.Filled.AcUnit
+    WeatherIconKind.THUNDER -> Icons.Filled.Thunderstorm
+    // UNKNOWN 与 PARTLY_CLOUDY 都到不了这行（后者上面已 return），QuestionMark 作编译器兜底
+    else -> Icons.Filled.QuestionMark
 }
 
 private const val WEATHER_STALE_MILLIS = 30L * 60_000L

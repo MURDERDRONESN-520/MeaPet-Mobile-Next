@@ -30,9 +30,29 @@ data class WidgetPlacement(
     val y: Float,
     val scale: Float,
     val style: String = WidgetCatalog.STYLE_UNSPECIFIED,
+    /**
+     * 实例后缀（custom_text 多条并存，人裁 2026-12-04）。
+     *
+     * 只有 `custom_text` 用得上：它是同类目唯一允许多实例的类目（每条备忘各占一个位置），
+     * 而 key 的 "id:style" 形态按构造只能容一条。其余类目 uid 恒空串，key 逐字节不变——
+     * 所以 [key]/去重/命中这些走 key 的机制不需要按类目分支。
+     * 默认空串是旧 JSON 的解码形态：升级前的摆位表没这个字段，解出来就是空，不产生任何差异。
+     * 词表禁含 `:`（key 的分隔符）——[WidgetCatalog.sanitize] 会把带分隔符的值判脏丢弃。
+     */
+    val uid: String = "",
+    /** 自定义文本内容（custom_text 专用，随摆位表一并持久化；其余类目恒空）。 */
+    val text: String = "",
 ) {
-    /** 实例唯一键：命中/持有/去重全走它，不再走裸 id。 */
-    val key: String get() = "$id:$style"
+    /**
+     * 实例唯一键：命中/持有/去重全走它，不再走裸 id。
+     *
+     * 无 uid 时就是 "id:style"（与 custom_text 落地前逐字节一致）；有 uid 时追加第三段。
+     * 反过来 [WidgetCatalog.variantByKey] 按前缀认变体，所以 key 永远是变体键的前缀扩展。
+     */
+    val key: String get() = if (uid.isEmpty()) "$id:$style" else "$id:$style:$uid"
+
+    /** 去重键：与 [key] 同一条口径（同类不同样式互不挡，同一样式且同 uid 才算同一条）。 */
+    internal val dedupeKey: Triple<String, String, String> get() = Triple(id, style, uid)
 }
 
 /**
@@ -52,6 +72,8 @@ object WidgetCatalog {
     const val DIARY = "diary"
     const val NOTES = "notes"
     const val AFFECTION = "affection"
+    /** 自定义文本（多条并存，人裁 2026-12-04）：同类目唯一允许多实例的类目。 */
+    const val CUSTOM_TEXT = "custom_text"
 
     /** 旧 JSON 缺 style 字段的哨兵值——sanitize 后不会再出现。 */
     const val STYLE_UNSPECIFIED = ""
@@ -66,6 +88,11 @@ object WidgetCatalog {
     const val STYLE_DATE_TEXT = "date_text"
     const val STYLE_MONTH_GRID = "month_grid"
     const val STYLE_DEFAULT = "default"
+    // 天气图标三形态（widget-variant-expansion，人裁 2026-12-04）：图标只认 weatherCode，
+    // 文字变体（STYLE_DEFAULT）仍是类目默认——老摆位一条不动。
+    const val STYLE_ICON = "icon"
+    const val STYLE_ICON_TEMP = "icon_temp"
+    const val STYLE_ICON_TEMP_CONDITION = "icon_temp_condition"
 
     data class Variant(
         val id: String,
@@ -99,7 +126,15 @@ object WidgetCatalog {
                 Variant(CALENDAR, STYLE_MONTH_GRID, R.string.widget_v_calendar_month_grid, 150f, 144f),
             )
         ),
-        Category(WEATHER, R.string.widget_cat_weather, STYLE_DEFAULT, listOf(Variant(WEATHER, STYLE_DEFAULT, R.string.widget_cat_weather, 120f, 40f))),
+        // 天气：文字变体（默认，老摆位不动）+ 图标三形态（widget-variant-expansion）。
+        Category(
+            WEATHER, R.string.widget_cat_weather, STYLE_DEFAULT, listOf(
+                Variant(WEATHER, STYLE_DEFAULT, R.string.widget_cat_weather, 120f, 40f),
+                Variant(WEATHER, STYLE_ICON, R.string.widget_v_weather_icon, 48f, 48f),
+                Variant(WEATHER, STYLE_ICON_TEMP, R.string.widget_v_weather_icon_temp, 96f, 48f),
+                Variant(WEATHER, STYLE_ICON_TEMP_CONDITION, R.string.widget_v_weather_icon_temp_condition, 150f, 48f),
+            )
+        ),
         // style 名与 game.GameType 小写一一对应（点按进对局的映射就靠这条）。
         Category(
             GAMES, R.string.widget_cat_games, "gomoku", listOf(
@@ -115,6 +150,8 @@ object WidgetCatalog {
         Category(DIARY, R.string.common_diary, STYLE_DEFAULT, listOf(Variant(DIARY, STYLE_DEFAULT, R.string.widget_v_diary, 96f, 44f))),
         Category(NOTES, R.string.common_notes, STYLE_DEFAULT, listOf(Variant(NOTES, STYLE_DEFAULT, R.string.widget_v_notes, 96f, 44f))),
         Category(AFFECTION, R.string.menu_affection, STYLE_DEFAULT, listOf(Variant(AFFECTION, STYLE_DEFAULT, R.string.widget_v_affection, 96f, 44f))),
+        // 自定义文本（widget-variant-expansion）：类目只有默认变体，多条靠 uid 区分实例。
+        Category(CUSTOM_TEXT, R.string.widget_cat_custom_text, STYLE_DEFAULT, listOf(Variant(CUSTOM_TEXT, STYLE_DEFAULT, R.string.widget_v_custom_text, 140f, 60f))),
     )
 
     val VARIANTS: List<Variant> = CATEGORIES.flatMap { it.variants }
@@ -154,21 +191,30 @@ object WidgetCatalog {
     }
 
     /**
-     * 读盘后的整表消毒：先迁移旧表，再未知类目丢弃、样式归位、同 (id,style) 留第一个、坐标与缩放夹轨。
+     * 读盘后的整表消毒：先迁移旧表，再未知类目丢弃、uid 脏值丢弃、样式归位、
+     * 同实例留第一个、坐标与缩放夹轨。
      *
      * 目录是会长的，旧表里出现不认识 id 的唯一诚实处置是忽略——保留它只会让渲染层
-     * 多一个必须记得处理的分支。同类不同样式**不互斥**（人裁 2026-11-09），同一样式才去重。
+     * 多一个必须记得处理的分支。同类不同样式**不互斥**（人裁 2026-11-09），
+     * 同一样式且同 uid 才算同一条（custom_text 多条并存，人裁 2026-12-04）。
+     * uid 带 key 分隔符 `:` 时判脏整条丢弃——它会让 key 与 variantByKey 的前缀口径分家，
+     * 留着比丢更糟（命中/去重都按 key 走）。
      */
     fun sanitize(list: List<WidgetPlacement>): List<WidgetPlacement> =
         migrate(list)
-            .filter { category(it.id) != null }
+            .filter { category(it.id) != null && !it.uid.contains(':') }
             .map {
+                val multiInstance = it.id == CUSTOM_TEXT
                 it.copy(
                     style = resolveStyle(it.id, it.style),
                     x = clampPos(it.x), y = clampPos(it.y), scale = clampScale(it.scale),
+                    // uid/text 只有 custom_text 用得上：其余类目归零，
+                    // 「同 (id,style) 只容一条」这条既有不变量就不受 uid 影响。
+                    uid = if (multiInstance) it.uid else "",
+                    text = if (multiInstance) it.text else "",
                 )
             }
-            .distinctBy { it.id to it.style }
+            .distinctBy { it.dedupeKey }
 }
 
 /**
@@ -272,9 +318,18 @@ fun monthGrid(month: YearMonth, today: LocalDate): List<List<LocalDate?>> {
 /** 货架行：类目 + 该类目未摆上的变体；空行（含 games 未落地期）整行不出现。 */
 data class ShelfRow(val category: WidgetCatalog.Category, val items: List<WidgetCatalog.Variant>)
 
+/**
+ * custom_text 例外恒可拿起（人裁 2026-12-04「每次点按=新增一条」）：
+ * 已摆 N 条时抽屉仍显示该瓦片。这条写成显式判据，不靠「uid 后缀让 placement.key
+ * 天然不等于变体 key」来碰巧达成——那是巧合不是规则，日后 key 形态一变就静默失效。
+ */
 fun shelfRows(placed: List<WidgetPlacement>): List<ShelfRow> =
     WidgetCatalog.CATEGORIES
-        .map { cat -> cat to cat.variants.filter { v -> placed.none { it.key == v.key } } }
+        .map { cat ->
+            cat to cat.variants.filter { v ->
+                cat.id == WidgetCatalog.CUSTOM_TEXT || placed.none { it.key == v.key }
+            }
+        }
         .filter { it.second.isNotEmpty() }
         .map { ShelfRow(it.first, it.second) }
 
