@@ -334,6 +334,10 @@
     <string name="settings_data_exported_at_missing">パッケージ内に記録なし</string>
     <string name="settings_data_pkg_size_fmt">パッケージ内 %1$s</string>
     <string name="settings_data_import_button_fmt">チェックした %1$d カテゴリをインポート（上書き）</string>
+    <!-- 隠し要素＋ガイダンス（import-password-egg、2026-12-07 裁定）：パスフレーズを空にしてインポートを押すと
+         トーストにこの行、ボタンに次の行（5 秒で戻る）。どちらも意図的な言い回しです。 -->
+    <string name="backup_import_pwd_blank">テキストを入力してください</string>
+    <string name="settings_data_import_button_egg">転がる丸太のパスフレーズ？</string>
     <string name="settings_data_discard_pkg">このパッケージを破棄</string>
     <string name="settings_data_what_inside_title">エクスポートパッケージの中身</string>
     <string name="settings_data_what_inside_body">· 入るもの：チェックしたカテゴリ。設定カテゴリは %1$d 項目の設定のみ（API アドレス、モデル名、temperature、テーマ、音声スイッチなど）；\n· 入らないもの：API Key、各種プライバシー許可と同意マーク、開発者向けオプション——機種変更後は Key の再入力が必要で、これは意図的です；\n· 会話とメモリは当時のディスク上の原文のままパッケージ化し、形式変換はしません。壁紙は現在適用中の元画像のまま、元のファイル名を保持します；\n· 保護方式は AES-256 で、パスフレーズが唯一の鍵です：本アプリはいかなる復旧手段も提供しません。パスフレーズを書き間違えたり忘れたりすると、パッケージは永久に開けません；\n· ファイルは選んだ場所に書き込まれ、途中でネットワークを経由しません。</string>

@@ -334,6 +334,11 @@
     <string name="settings_data_exported_at_missing">Not recorded in the package</string>
     <string name="settings_data_pkg_size_fmt">In the package: %1$s</string>
     <string name="settings_data_import_button_fmt">Import the %1$d checked categories (overwrites current data)</string>
+    <!-- Easter egg + hint (import-password-egg, 2026-12-07): after the passphrase is cleared and
+         Import is tapped — a Toast shows this line, the button shows the next and reverts after 5s.
+         Both are deliberate. -->
+    <string name="backup_import_pwd_blank">Please enter text</string>
+    <string name="settings_data_import_button_egg">Rolling-log passphrase?</string>
     <string name="settings_data_discard_pkg">Discard this package</string>
     <string name="settings_data_what_inside_title">What\'s inside the export package</string>
     <string name="settings_data_what_inside_body">· What goes in: the categories you checked. The settings category carries only %1$d preferences (API URL, model name, temperature, theme, voice switches, etc.);\n· What stays out: the API Key, all privacy grants and consent marks, developer options — the Key must be re-entered after switching devices, and that is intentional;\n· Chats and memory go in verbatim as they were on disk, with no format conversion; the wallpaper goes in as the currently applied original image, keeping its original file name;\n· Protection is AES-256, and the passphrase is your only key: this app offers no recovery path whatsoever — a mistyped or forgotten passphrase means the package can never be opened;\n· The file is written to the location you choose; it never touches the network.</string>

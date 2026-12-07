@@ -1,5 +1,6 @@
 package com.meapet.mobile.ui.screen.settings
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -249,12 +250,26 @@ internal fun DataSection(viewModel: BackupViewModel) {
             }
             OutlinedButton(
                 enabled = !state.busy && state.importSelection.isNotEmpty(),
-                onClick = { showImportConfirm = true },
+                onClick = {
+                    // 口令清空后点导入（人裁 2026-12-07，同日纠正）：提示走 Toast——安卓那个
+                    // 不需要权限的提示——并点亮「滚木密码？」彩蛋；**不拦原本的流程**：
+                    // 覆盖确认照常弹，zip4j 的 `Password is null or empty` 报错照常进回执。
+                    if (importPwd.isEmpty()) {
+                        Toast.makeText(context, R.string.backup_import_pwd_blank, Toast.LENGTH_SHORT).show()
+                        viewModel.pingImportEgg()
+                    }
+                    showImportConfirm = true
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp)
             ) {
-                Text(stringResource(R.string.settings_data_import_button_fmt, state.importSelection.size))
+                // 旗标只在口令仍为空时生效——填回口令按钮即回常规读数；不放回也会 5s 自动落回。
+                Text(
+                    if (state.importEgg && importPwd.isEmpty())
+                        stringResource(R.string.settings_data_import_button_egg)
+                    else stringResource(R.string.settings_data_import_button_fmt, state.importSelection.size)
+                )
             }
             OutlinedButton(
                 enabled = !state.busy,

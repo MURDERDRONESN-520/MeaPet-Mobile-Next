@@ -23,6 +23,8 @@ import com.meapet.mobile.settings.SettingsKeys
 import java.io.File
 import java.util.EnumMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,6 +89,14 @@ data class BackupUiState(
      * 是两张卡片——清除的回执必须长在清除那一节下面，不能串到另一张卡里。
      */
     val clearNotice: String? = null,
+    /**
+     * 「滚木密码？」彩蛋的显示旗标（import-password-egg，人裁 2026-12-07，同日纠正）：
+     * 口令清空后点「导入勾选的 N 类」置 true —— 按钮文本换「滚木密码？」，**5 秒后自动落回**；
+     * 「请输入文本」走 Toast（安卓那个不需要权限的提示），**不写 [notice]**。
+     * 纯显示旗标：不解包、不进 busy、不动暂存，也**不拦原本的导入流程**——
+     * zip4j 的 `Password is null or empty` 报错照旧走原路径进回执。
+     */
+    val importEgg: Boolean = false,
 )
 
 /**
@@ -118,6 +128,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     /** 解析结果只在内存持有（暂存文件 + 校验后的内容）；导入成功或换文件即清。 */
     private var staged: Pair<File, BackupContents>? = null
+
+    /** 「滚木密码？」彩蛋的 5s 落回计时；连点时旧计时先 cancel，免旧任务提前收掉新彩蛋。 */
+    private var importEggJob: Job? = null
 
     init {
         // 进页清扫：上次崩溃/被杀留下的暂存料
@@ -437,6 +450,23 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /**
+     * 点亮「滚木密码？」彩蛋（import-password-egg，人裁 2026-12-07，同日纠正）。
+     *
+     * 载体口径（同日纠正）：「请输入文本」这条提示是 **Toast**（安卓那个不需要权限的提示），
+     * 由 UI 侧就地弹——本方法**不写 [BackupUiState.notice]**；原本的导入流程照走，
+     * zip4j 的 `Password is null or empty` 报错仍进回执，彩蛋不拦路、不吞报错。
+     * 旗标 5 秒后自动落回常规文案（人裁「加 5s 后变回去的逻辑」）；连点重置计时。
+     */
+    fun pingImportEgg() {
+        _state.update { it.copy(importEgg = true) }
+        importEggJob?.cancel()
+        importEggJob = viewModelScope.launch {
+            delay(IMPORT_EGG_VISIBLE_MS)
+            _state.update { it.copy(importEgg = false) }
+        }
+    }
+
     /** 执行导入（调用方必须先过强制确认弹窗；导哪些类别由勾选集决定）。 */
     fun runImport(password: String) {
         val file = staged?.first ?: run {
@@ -557,6 +587,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
 private fun Set<BackupCategory>.with(category: BackupCategory, on: Boolean): Set<BackupCategory> =
     if (on) this + category else this - category
+
+/** 「滚木密码？」彩蛋的可见时长（人裁 2026-12-07「加 5s 后变回去的逻辑」）。 */
+internal const val IMPORT_EGG_VISIBLE_MS = 5_000L
 
 /** 数据管理行的种类名（VM 回执与页内行共用这一份词表，两处不各写一遍）。 */
 internal fun ManagedKind.labelRes(): Int = when (this) {
