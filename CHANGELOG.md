@@ -12,7 +12,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [1.10.0] - 2026-12-07
+
+正式版（`versionCode = 23`）。本版把「打断」做成聊天的一等公民，桌面组件体系成型（菜单出口迁入可摆组件、日历与记事本联动、待办原地弹窗），落地 11 类数据按类清除，并按「不能从官方获取的都算用户数据」口径收紧备份白名单。
+
+### Added
+
+- **打断（cancel-interrupted-transcript）**：生成中点击转圈或按 Esc 打断当前轮次，半截 `interrupted` 气泡即时上屏；干净中断不标 failed、不弹错误卡。Room chat 9→10 新增 `interrupted` 列。
+- **组件入口迁移（menu-to-widget-entry）**：日记 / 记事本 / 关系从三点菜单迁出，改为桌宠上可摆的组件入口（WidgetCatalog 三类目，点按开对应页，调位态让位）；入口瓦片沿用三点菜单原图标，补 `/notes` 斜杠命令。
+- **日历↔记事本联动（calendar-notes-linkage）**：月格日历在 `remindAt` 落日的日期下显示黄字「待办」，口径抽 `NoteCalendar.todoDays` 与记事本页逐字一致（含已完成 / 系统时区）；今日格底色改圆角方形并换 `onPrimary`。
+- **日历待办弹窗（widget-calendar-todo-popup）**：点月格日历任意日期，就地弹出当日待办区——完全照抄记事本待办区，勾选 / 编辑 / 回填 / 「记一条」全保留且都在弹窗内原地完成、不跳页（人裁「不跳转 ≠ 不编辑」）；无待办日期也弹同款空态。
+- **组件变体扩展（widget-variant-expansion）**：调位按钮底色随主题；备忘变体——字号与长宽比档位值与文案同表登记、字号脱离摆位缩放、文本框式行数自适应。
+- **天气图标三变体（widget-variant-expansion）**：weatherCode 解析，官方 48 码 + wttr 另发 125/146/149 共 51 码收敛为 7 族纯映射；WEATHER 新增 icon / icon+温度 / icon+温度+天气条件三 style。
+- **11 类数据按类清除（data-category-clear）**：数据页新增管理节，聊天 / 聊天附件 / 记事本 / 日记 / 知识库 / 壁纸 / 形象 / 设置等可按类清除，带确认闸与进页重算的现存量读数；清除回执长在管理卡内。聊天附件读数与清除按落盘事实——孤儿字节（旧发送路径残留、消息行无引用）按扩展名归类可数可清，清聊天改目录级归零。
+- **日记搜索历史（diary-recent-search）**：预输入态显示最近 10 条搜索词气泡，点击回填即搜，支持单删 / 全清。
+
+### Changed
+
+- **推理档位对齐 DSH**：`ChatService.effectiveEffort` 按模型 wire 集合校验（非法档位归 off 不发）、切模型重算；ProtocolAdapter 按 `supportsReasoningEffort` 分流：支持写 `reasoning_effort`、不支持才写各家 `reasoning` 对象；off 时不写任何推理字段。
+- **退出即搜索**：日记搜索历史改在离页时统一记录（覆盖点结果 / 顶栏返回 / 系统返回键路径），不再依赖按 IME 搜索键。
+
+### Fixed
+
+- **工具轮历史配对与源码审查报告移植**：工具轮历史缺 assistant `tool_calls` 配对致 HTTP 400——`ChatMessage` 加 `toolCalls` 字段（Room 7→8），投影按 (turnId, callId) 回灌配对、孤立 tool 跳过，启动清存量孤立 tool 并持久化；`toolsUnsupported` 按端点键隔离（区分「序列非法」与「端点不支持」），不再进程级误置位永久无工具。移植源码检查报告修复（MP-S01 附件重试按 turnId 整轮解析 + Room 8→9 迁移 + commitRetry 原子提交；MP-S02 clear 后重启首轮不带旧消息，restore 清孤儿后游标同步平移不吞新提问；MP-S03 流内失败 / 提前断流不写成功历史 + SSE 增量解析）；流式预览边生成边显示；日记搜索系统返回回日记。
+- **立绘冷启动定源**：选了非内置立绘后冷启动仍加载内置——定源从 onCreate 主线程挪进 IO 协程，主界面 loadLoop / 悬浮窗建窗 / warmUp 三处 gate 等待定源完成再出首帧；定源抛异常也放行（不再首帧永久等待）。
+- **自动定位 busy 卡死**：locateFlow 提前返回路径让 busy 永停 true、按钮锁死「定位中…」——复位移进协程 finally，两条入口汇同一口径。
+- **数据管理读写**：清除壁纸后主界面残留旧图（归零连纹理一起释放）；清除过的空日记库不再被补记误认成全新安装（KnowledgeStore 清除锚点，补记起点不早于清除日次日）；清完回记事 / 日记页不再残留旧条目（进页即重读）。
+- **推理参数 HTTP 400**：nvidia 等不支持 `reasoning` 对象形的端点改走 `reasoning_effort`（真 key 实测：写 reasoning 对象→400、写 reasoning_effort→200）。
 
 ### Data compatibility
 

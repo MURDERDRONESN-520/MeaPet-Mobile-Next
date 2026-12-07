@@ -1,5 +1,7 @@
 #requires -Version 5.1
 # Regression check: both release wrappers must publish uppercase .APK files in dist/.
+# ⚠ 未在本维护线验证（维护机没有 PowerShell）。Linux/macOS 侧请用 tools/test-build-release-extension.sh
+#   （它只测 sh 包装器）；本文件需要 PowerShell 5.1 + Git Bash，可用性由使用者自行确认。
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $fixture = Join-Path ([System.IO.Path]::GetTempPath()) ("meapet-release-test-" + [guid]::NewGuid().ToString('N'))

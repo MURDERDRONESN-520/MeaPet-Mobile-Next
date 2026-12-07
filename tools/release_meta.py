@@ -21,12 +21,17 @@
     # 校验 tag（在 main 上、与 versionName 一致）并输出元信息（供脚本消费）
     python3 tools/release_meta.py --tag v1.7.2 --require-main --github-output "$OUTPUT"
 
+    # 构建期草稿：tag 还没打（tools/build-release.* 在产出 APK 后自动这样调用），
+    # 按 v<versionName> + HEAD 生成正文与三档 SHA-256；打 tag 后不带 --draft 复跑即正式正文
+    python3 tools/release_meta.py --draft --notes-file dist/RELEASE-NOTES-v1.7.2.md
+
 只依赖 Python 3.8+ 标准库与 git，不引入第三方依赖。
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import subprocess
@@ -230,9 +235,17 @@ def render_notes(
     prev_tag: Optional[str],
     prerelease: bool,
     dist_dir: Path,
+    draft: bool = False,
 ) -> str:
     base = f"{repo_base()}/{repo}"
     lines: List[str] = []
+
+    if draft:
+        lines += [
+            "> **草稿正文（tag 未打）**：日期、提交哈希与提交列表按当前 HEAD 计算；"
+            "打 tag 后不带 `--draft` 复跑生成正式正文。",
+            "",
+        ]
 
     if prerelease:
         lines += [
@@ -247,15 +260,20 @@ def render_notes(
         "",
         "## 下载",
         "",
-        "| APK | 架构 | 大小 |",
-        "| --- | --- | --- |",
+        "| APK | 架构 | 大小 | SHA-256 |",
+        "| --- | --- | --- | --- |",
     ]
 
     for abi, desc in ABI_ROWS:
         name = f"MeaPet-v{version_name}-{abi}.APK"
         apk = dist_dir / name
-        size = f"{apk.stat().st_size / (1024 * 1024):.1f} MB" if apk.is_file() else "—"
-        lines.append(f"| `{name}` | {desc} | {size} |")
+        if apk.is_file():
+            size = f"{apk.stat().st_size / (1024 * 1024):.1f} MB"
+            digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+        else:
+            size = "—"
+            digest = "—"
+        lines.append(f"| `{name}` | {desc} | {size} | `{digest}` |")
 
     lines += [
         "",
@@ -264,7 +282,8 @@ def render_notes(
         "",
     ]
 
-    range_spec = f"{prev_tag}..{tag}" if prev_tag else tag
+    # 提交区间用 sha 而非 tag 引用：草稿模式下 tag 还不存在，tag..HEAD 会查成空
+    range_spec = f"{prev_tag}..{sha}" if prev_tag else sha
     total, rows = commit_list(range_spec)
     if prev_tag:
         lines.append(f"## 本次提交（{prev_tag} → {tag}，共 {total} 个）")
@@ -297,7 +316,16 @@ def parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="生成 Release 的版本信息与正文（与 tools/build-release.* 同口径，发布线 Gitee）",
     )
-    parser.add_argument("--tag", required=True, help="要发布的 tag，例如 v1.7.2")
+    parser.add_argument(
+        "--tag",
+        default=None,
+        help="要发布的 tag，例如 v1.7.2；--draft 时可省略，按 v<versionName> 推导",
+    )
+    parser.add_argument(
+        "--draft",
+        action="store_true",
+        help="构建期草稿：tag 尚不存在时按 HEAD 出正文（build-release 脚本产出 APK 后自动调用）",
+    )
     parser.add_argument("--repo", default=None, help="owner/repo，缺省从 git remote origin 推断")
     parser.add_argument("--gradle", default="app/build.gradle.kts", help="版本号来源文件")
     parser.add_argument("--dist", default="dist", help="APK 产物目录（构建后才有内容）")
@@ -318,7 +346,15 @@ def parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
 
-    tag = args.tag.strip()
+    version_name, version_code = read_version(ROOT / args.gradle)
+
+    if args.tag:
+        tag = args.tag.strip()
+    elif args.draft:
+        # 构建期草稿：还没打 tag，按 v<versionName> 推导（build-release 脚本产完 APK 就调这条）
+        tag = f"v{version_name}"
+    else:
+        die("需要 --tag v1.7.2，或用 --draft 按 v<versionName> 出草稿")
     if not re.fullmatch(r"v\d+\.\d+\.\d+(?:[-.][0-9A-Za-z.]+)?", tag):
         die(f"tag 格式应为 v1.7.2（或预发布 v1.7.2-beta1），实际为 {tag!r}")
     tag_version = tag[1:]
@@ -327,16 +363,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     base_version = tag_version.split("-", 1)[0]
     prerelease = tag_version != base_version
 
-    if not git_ok("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"):
-        die(f"本地找不到 tag {tag}（请先 git fetch --tags）")
-    sha = git("rev-parse", f"{tag}^{{commit}}")
+    if args.draft:
+        # 草稿恒按 HEAD——draft 的语义就是 tag 还没打；tag 打好后用 --tag 复跑即正式正文
+        sha = git("rev-parse", "HEAD")
+    else:
+        if not git_ok("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"):
+            die(f"本地找不到 tag {tag}（请先 git fetch --tags，或构建期用 --draft）")
+        sha = git("rev-parse", f"{tag}^{{commit}}")
     # --short=7 在短 sha 冲突时会自动加长，直接用返回结果
     short_sha = git("rev-parse", "--short=7", sha)
 
     if args.require_main:
         ensure_on_main(sha)
 
-    version_name, version_code = read_version(ROOT / args.gradle)
     if base_version != version_name:
         die(
             f"tag {tag} 与 {args.gradle} 的 versionName {version_name} 不一致："
@@ -385,6 +424,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             prev_tag=prev_tag,
             prerelease=prerelease,
             dist_dir=ROOT / args.dist,
+            draft=args.draft,
         )
         if args.notes_file == "-":
             print(notes, end="")

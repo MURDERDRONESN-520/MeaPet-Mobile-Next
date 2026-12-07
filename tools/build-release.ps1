@@ -1,21 +1,31 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  构建并签名 v7a / v8a / both 三个 release APK → dist/MeaPet-v<版本>-<ABI>.APK
+  构建并签名 v7a / v8a / both 三个 release APK → dist/MeaPet-v<版本>-<ABI>.APK，
+  随后自动调用 tools\release_meta.py 生成 Release 文案草稿 dist\RELEASE-NOTES-v<版本>.md
+  （含三档大小与 SHA-256；打 tag 后不带 --draft 复跑即正式正文）
 
 .DESCRIPTION
   依次用 -PappAbi 过滤 ABI 跑 assembleRelease，把签名产物复制改名进 dist/。
   签名证书来自根目录 keystore.properties（或 4 个环境变量覆盖）：
     KEYSTORE_STORE_FILE / KEYSTORE_STORE_PASSWORD / KEYSTORE_KEY_ALIAS / KEYSTORE_KEY_PASSWORD
 
+  ⚠ 本脚本未在本维护线验证过：维护机没有 PowerShell，发布线实际使用的是 tools/build-release.sh。
+    本文件保留给自备 PowerShell 5.1+ 的 Windows 使用者参考，可用性由使用者自行确认；
+    两条路径的口径（产物名、签名来源、文案生成）保持同步，改动须两边一起改。
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File tools\build-release.ps1
   powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Abis v8a        # 只打 v8a
+  powershell -ExecutionPolicy Bypass -File tools\build-release.ps1 -Notes off      # 跳过文案生成
 #>
 [CmdletBinding()]
 param(
     # 要构建的 ABI，逗号分隔，可用的值：v7a / v8a / both
-    [string]$Abis = "v7a,v8a,both"
+    [string]$Abis = "v7a,v8a,both",
+
+    # Release 文案生成：auto = 产完 APK 自动调用 release_meta.py；off = 跳过
+    [string]$Notes = 'auto'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -117,3 +127,19 @@ try {
 
 Write-Host "`n产物已放入 $dist :"
 Get-ChildItem $dist -Filter 'MeaPet-*.APK' | ForEach-Object { Write-Host "  $($_.Name)" }
+
+# ── Release 文案（含三档大小 + SHA-256；与手动上传 Gitee 的正文同一格式）──
+if ($Notes -ne 'off') {
+    $metaScript = Join-Path $root 'tools\release_meta.py'
+    if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+        Write-Host "（找不到 python，跳过文案生成；可手动跑 tools\release_meta.py --draft）"
+    } elseif ((Test-Path $metaScript) -and (Test-Path (Join-Path $root '.git'))) {
+        Write-Host "`n── Release 文案草稿 ──"
+        $notesFile = Join-Path $dist "RELEASE-NOTES-v$ver.md"
+        & python $metaScript --draft --notes-file $notesFile
+        if ($LASTEXITCODE -ne 0) { Write-Error "release_meta.py 生成文案失败（退出码 $LASTEXITCODE）"; exit 1 }
+        Write-Host "✔ $notesFile（打 tag 后复跑不带 --draft 即正式正文）"
+    } else {
+        Write-Host "（无 tools\release_meta.py 或不在 git 仓库内，跳过文案生成）"
+    }
+}

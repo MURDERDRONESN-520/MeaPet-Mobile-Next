@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -247,6 +248,37 @@ def main() -> int:
         next_notes_text = read(next_notes)
         check("提交列表按上个 tag 起算", "v1.0.0 → v1.0.1" in next_notes_text, next_notes_text.splitlines()[0] if next_notes_text else "")
         check("含完整对比链接", "compare/v1.0.0...v1.0.1" in next_notes_text)
+
+        # 6) 下载表带 SHA-256 列（Gitee Release 文案口径，1.9.0 起实际在案）
+        check("下载表含 SHA-256 列", "| SHA-256 |" in next_notes_text)
+        dist_dir = fx / "dist"
+        dist_dir.mkdir(exist_ok=True)
+        for abi in ("both", "v8a", "v7a"):
+            (dist_dir / f"MeaPet-v1.0.1-{abi}.APK").write_bytes(f"apk-{abi}".encode())
+        code, _, err = meta(fx, "--tag", "v1.0.1", "--notes-file", str(next_notes))
+        sha_notes = read(next_notes)
+        expected = hashlib.sha256(b"apk-both").hexdigest()
+        check(
+            "产物在场时下载表填真实大小与 SHA-256",
+            code == 0 and expected in sha_notes and "0.0 MB" in sha_notes,
+            f"code={code} err={err.strip()}",
+        )
+
+        # 7) --draft：tag 不存在也出正文，提交列表按 HEAD 起算（build-release 产完 APK 即调它）
+        (fx / "next.txt").write_text("next commit\n", encoding="utf-8")
+        git(fx, "add", "-A")
+        commit(fx, "feat: 草稿可见的提交", "2026-02-04")
+        draft_notes = fx / "draft-notes.md"
+        code, _, err = meta(fx, "--draft", "--notes-file", str(draft_notes))
+        draft_text = read(draft_notes)
+        check("--draft 无 tag 也能生成正文", code == 0, f"code={code} err={err.strip()}")
+        check("草稿标注 draft", "草稿" in draft_text)
+        check(
+            "草稿提交列表按 HEAD 起算（含未打 tag 的提交）",
+            "草稿可见的提交" in draft_text,
+            draft_text[:200],
+        )
+        check("--draft 按 versionName 推导 tag", "v1.0.1" in draft_text)
 
     print()
     if FAILURES:

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# 构建并签名 v7a / v8a / both 三个 release APK → dist/MeaPet-v<版本>-<ABI>.APK
+# 构建并签名 v7a / v8a / both 三个 release APK → dist/MeaPet-v<版本>-<ABI>.APK，
+# 随后自动调用 tools/release_meta.py --draft 生成 Release 文案草稿
+# dist/RELEASE-NOTES-v<版本>.md（含三档大小与 SHA-256；打 tag 后不带 --draft 复跑即正式正文）。
 #
 # 用法:
 #   tools/build-release.sh                 # 三档全打
 #   ABIS="v8a" tools/build-release.sh      # 只打 v8a
+#   NOTES=off tools/build-release.sh       # 跳过文案生成
 #
 # 证书来自根目录 keystore.properties（复制 keystore.properties.example 填写），
 # 或预先导出环境变量覆盖：
@@ -62,3 +65,16 @@ done
 echo
 echo "产物已放入 $DIST ："
 for f in "$DIST"/MeaPet-*.APK; do echo "  $(basename "$f")"; done
+
+# ── Release 文案（含三档大小 + SHA-256；与手动上传 Gitee 的正文同一格式）──
+if [[ "${NOTES:-auto}" != "off" ]]; then
+  if [[ -f "$ROOT/tools/release_meta.py" && -d "$ROOT/.git" ]]; then
+    echo
+    echo "── Release 文案草稿 ──"
+    python3 "$ROOT/tools/release_meta.py" --draft --notes-file "$DIST/RELEASE-NOTES-v$VER.md" \
+      || die "release_meta.py 生成文案失败"
+    echo "✔ $DIST/RELEASE-NOTES-v$VER.md（打 tag 后复跑不带 --draft 即正式正文）"
+  else
+    echo "（无 tools/release_meta.py 或不在 git 仓库内，跳过文案生成）"
+  fi
+fi

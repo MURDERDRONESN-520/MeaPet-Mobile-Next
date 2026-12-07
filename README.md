@@ -4,6 +4,8 @@ Android 上的 Live2D AI 桌宠
 
 本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生，安卓端上游为 llz121517 的 mea-pet-mobile；本仓库是独立维护的社区分支，以 `main` 为发布线。两条线签名证书不同、不能互相覆盖安装。
 
+> **⚠️ 获取渠道声明：本软件仅能从 Gitee（[本仓库](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr)）与 GitHub（[上游安卓仓库](https://github.com/llz121517/mea-pet-mobile)）获取，其他任何渠道均非官方渠道，其所造成的后果我们（开发者、贡献者）概不负责。**
+
 Vibe Coding 项目
 
 ---
@@ -12,14 +14,19 @@ Vibe Coding 项目
 
 - **Live2D 模型** — Cubism SDK 渲染，支持触摸交互、视角跟随与分区语音反馈
 - **自带形象** — 「外观 → 形象」可换成你自己的：导入一张 PNG 立绘，或导入一个 Live2D 模型 zip（VTube Studio 的目录结构直接可用）。能存多套、随时切回内置，删掉当前这套自动回落；导入时纹理等比缩到所选画质档（**原画质 / 2048 默认 / 1024 / 512**，选原画质则不降、只受设备单张纹理上限约束，代价会在导入结果里按算术写给你看）。主界面与悬浮窗同步切换，悬浮窗尺寸按模型画布比例推导、不再裁切
-- **AI 聊天** — OpenAI 兼容 API（可自建中转），多轮对话、System Prompt、到期待办与日记检索上下文注入；助手回复支持 Markdown / LaTeX 渲染，长按气泡出操作菜单（复制 / 修改 / 撤回 / 多选）；`/compact` 可把较早的对话压成前情摘要；聊天记录本地持久化，重启不丢
+- **AI 聊天** — OpenAI 兼容 API（可自建中转），多轮对话、System Prompt、到期待办与日记检索上下文注入；助手回复支持 Markdown / LaTeX 渲染，长按气泡出操作菜单（复制 / 修改 / 撤回 / 多选）；`/compact` 可把较早的对话压成前情摘要；聊天记录本地持久化，重启不丢；生成中点击转圈或按 Esc 可**打断**当前轮次，半截回复即时上屏
+- **聊天附件** — 输入框侧边加号附图片（按模型视觉能力发送）或文本 / 文档（转文本），附件落盘随历史回放，多轮追问能回看
 - **多供应商与模型** — 并存多个供应商（内置预设 / 自定义端点），`/provider` 管理、`/model` 切换并按供应商分组；推理档位可显式选、未知模型自动探测默认档，思考内容与正文分离展示。支持四种协议（openai-completions / openai-responses / anthropic-messages / google-generative-ai）与流式输出
 - **记事本（待办）** — 独立的待办库，用户与 AI 都能记（同一入口）；到点把到期事项注入对话让 AI 主动提起；小米风格四档日历视图（整月 / 月+列表 / 紧凑月历 / 周条，上下拖曳切档），支持关键词 / 时间 / 分类 / 语义检索。旧版「记忆系统」已废止，原有记忆一次性转入日记
+- **日记与本地知识库** — 每日事件自动补记生成日记，日记页列表 / 详情 / 编辑三态；「现在写日记」手动补记；检索四路并行（关键词 / 时间 / 分类 / 端侧语义嵌入），空白日合并存储
+- **桌面组件** — 桌宠周围可摆可分别调位的小组件：天气（图标 / 图标+温度 / 图标+温度+天气条件三变体，51 个天气码收敛 7 族图标）、记事本（月格日历在待办落日出「待办」黄字，点任意日期就地弹当日待办弹窗，勾选 / 编辑 / 记一条全在弹窗内完成、不跳页）、备忘文字（字号与长宽比档位、行数自适应）、日记 / 记事本 / 关系入口瓦片
+- **小游戏** — 五子棋 / 中国象棋 / 围棋等五款棋，棋风与 AI 节奏可在对话页调整，围棋 9 / 13 / 19 路一键切换，带规则页、提示与终局摘要
+- **每日开场白** — 启动时的问候：注册式多源 + RSS 资讯源，无实质输入时走本地动态兜底响应（零 API 调用，随日期 / 节日 / 时段变化），独立设置页可开关与增删订阅源
 - **本地语音合成（TTS）** — 梅尔音色端侧离线朗读，完全不走云端；模型按需下载或从本地 zip 资源包导入，主界面 / 悬浮窗可独立开关，支持语速调节与喇叭快捷静音
 - **识屏** — 通过无障碍服务读当前屏幕（节点文字 / 本机 OCR / 整屏交给你配置的模型），总开关默认关、黑名单可逐应用排除；可关键词触发、悬浮菜单触发，也可开周期自动档
 - **新手引导** — 聚光式引导，首启自动播一次（不跨启动续播），指到真实控件上、不代点、可跳过；初始化页与升级备份门改独占全屏页
 - **单击取诗** — 单击桌宠按概率取一句诗（一言 Hitokoto），可配搜索通道与开发者选项里的概率档
-- **数据与备份** — 常驻加密（落盘数据整体加密，可开可关，逐路续传迁移）+ 加密导出包（设置 / 对话 / 记事本 / 记忆 / 壁纸 / 形象），换机可导入恢复；旧记忆导入时自动转入日记，数据格式统一登记并走单向向前转换链
+- **数据与备份** — 常驻加密（落盘数据整体加密，可开可关，逐路续传迁移）+ 加密导出包（设置 / 对话 / 记事本 / 日记 / 壁纸 / 形象 / 聊天附件 / 本地状态），换机可导入恢复；入包口径是「不能从官方重新获取的都算用户数据、都要进包」，API Key 等敏感凭证单列「凭证」类别、默认不勾选；旧记忆导入时自动转入日记，数据格式统一登记并走单向向前转换链；数据页管理节支持 11 类数据按类清除（确认闸 + 现存量读数）
 - **背景壁纸** — 主界面聊天背景支持相册选图与模糊调节（仅主界面生效，悬浮窗保持透明）
 - **聊天气泡透明度** — 主页气泡透明度可调（20%–100%）
 - **多主题配色** — Material You 动态取色 + 多套预设色板，支持浅色 / 深色 / 跟随系统；浅色配色已通过 WCAG 对比度校验
@@ -198,30 +205,29 @@ model.onnx  tokens.txt  lexicon.txt  fsts/phone.fst  fsts/date.fst  fsts/number.
 
 **1. 准备**：在根目录放好 `keystore.properties`（从 `keystore.properties.example` 复制填写）；确认 `app/build.gradle.kts` 的 `versionName` / `versionCode` 已递增到目标版本。
 
-**2. 本地构建签名**：
+**2. 本地构建签名 + 生成 Release 文案**：
 
 ```bash
 tools/build-release.sh                 # 三档全打（v7a / v8a / both）
 ABIS="v8a" tools/build-release.sh      # 只打一档
+NOTES=off tools/build-release.sh       # 跳过文案生成
 ```
 
-产物落到 `dist/MeaPet-v<版本>-<ABI>.APK`。脚本从 `versionName` 读版本号、用 `keystore.properties` 签名，未签名会直接报错。
+产物落到 `dist/MeaPet-v<版本>-<ABI>.APK`。脚本从 `versionName` 读版本号、用 `keystore.properties` 签名，未签名会直接报错。产完 APK 后脚本自动调用 `tools/release_meta.py --draft` 生成文案草稿 `dist/RELEASE-NOTES-v<版本>.md`（含三档大小与 SHA-256）。
 
-**3. 生成 Release 正文并自检**：
+`tools/build-release.ps1` 是 `build-release.sh` 的 Windows 镜像（口径相同：产物名、签名来源、文案生成，`-Notes off` 跳过），**但未在本维护线验证过**——维护线只跑过 sh 版，ps1 供自备 PowerShell 的 Windows 使用者参考、可用性自行确认；改动两个文件须同步。
 
-```bash
-python tools/release_meta.py --tag v1.8.4 --notes-file -   # 预览正文（stdout）
-python tools/test-release-meta.py                          # 自检
-```
-
-**4. 上传**：在 [Gitee Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 手动建 Release，标题形如 `v1.8.4 / 2026.12.2`，把 `dist/` 下三档 APK 作为附件上传。
-
-**5. 打 tag 并推送**：
+**3. 打 tag 后定稿文案并自检**：
 
 ```bash
 git tag -a v1.8.4 -m "v1.8.4 / 2026-12-02"
-git push origin main v1.8.4
+python tools/release_meta.py --tag v1.8.4 --notes-file dist/RELEASE-NOTES-v1.8.4.md   # 正式正文
+python tools/test-release-meta.py                          # 自检
 ```
+
+**4. 上传**：在 [Gitee Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 手动建 Release，标题形如 `v1.8.4 / 2026.12.2`，正文粘贴 `dist/RELEASE-NOTES-v1.8.4.md`，把 `dist/` 下三档 APK 作为附件上传。正文的 SHA-256 列应在上传后与附件复核（附件重传可能换包）。
+
+**5. 推送**：`git push origin main v1.8.4`（tag 已在步骤 3 打好）。
 
 tag 须在 `main` 上、与 `versionName` 一致；`versionCode` 须递增。带后缀的 tag（`v1.8.4-beta1`）标为预发布，不占 Latest，也不影响「检测更新」。
 

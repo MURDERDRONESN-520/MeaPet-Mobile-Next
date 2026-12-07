@@ -15,6 +15,7 @@
 | <img src="https://github.com/starmiaoa.png?s=48" style="width:48px;height:48px;border-radius:50%;" alt="starmiaoa"> | [@starmiaoa](https://github.com/starmiaoa) | 记忆 / 聊天 / 悬浮窗 / 设置链路关键缺陷修复，获取模型列表，`/v1` API 路径自动拼接（PR #5 等）                                              |
 | <img src="https://gitee.com/FlexiAtom.png" style="width:48px;height:48px;border-radius:50%;" alt="FlexiAtom"> | [@FlexiAtom](https://gitee.com/FlexiAtom) | System Prompt 恢复默认（PR #7）；**1.7.3 起本社区版维护者**：社区版接手与发布线迁移（署名、仓库地址、更新检查地址改为用户自填并吃 Gitee 返回形状、新签名证书），1.8.0 的识屏（三通道 + 端侧 OCR / 本地识图 + 隐私边界）、自带形象导入（PNG / Live2D zip、画质档、一包多套、GBK 条目名）、常驻加密与加密导出导入（含形象进备份、导入不再被体积闸挡住）、五段新手引导、主界面摆位、`/compact` 压缩上下文、消息级操作（撤回 / 修改 / 多选 / 复制）与发送失败保留、关于页可读 MIT 与第三方声明、移除友盟统计、构建可移植性（CJK 资源名、AGP 9 生成 assets 通路）与 476 项单元测试 |
 | <img src="https://github.com/furina315.png?s=48" style="width:48px;height:48px;border-radius:50%;" alt="furina315"> | [@furina315](https://github.com/furina315) | 助手消息 Markdown / LaTeX 渲染 + 气泡文字选择复制（PR #11）；设置界面二级导航重构、ErrorBubble 错误卡片、浅色配色 WCAG 对比度修复、21 个矢量图标（PR #12）；Temperature 参数说明气泡（PR #16）；48 项代码审查的问题复核与修复（PR #18、#20）：系统气泡寿命反向延长、失败消息回滚与重试重复、网关错误详情可见性、宽表格分段横向滚动等；代码审查进度与待办文档（PR #21） |
+| MuXue | MuXue &lt;3796760235@qq.com&gt; | 源码检查报告（MP-S01 附件重试按 turnId 整轮解析、MP-S02 clear 后重启首轮不带旧消息、MP-S03 流内失败不写成功历史 + SSE 增量解析）的产出，修复移植入 1.10.0（见 CHANGELOG，提交署名 Co-Authored-By） |
 
 ---
 

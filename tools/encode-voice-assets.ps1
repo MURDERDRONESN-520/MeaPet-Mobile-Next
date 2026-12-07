@@ -3,6 +3,9 @@
 .SYNOPSIS
   把 assets/voice/ 下的触摸语音原地重新编码为 Opus（.ogg）
 
+  ⚠ 本脚本未在本维护线验证过：维护机没有 PowerShell，同功能脚本是 tools/encode-voice-assets.sh。
+    保留给自备 PowerShell 5.1+ 的 Windows 使用者参考，可用性由使用者自行确认；改动须两边一起改。
+
 .DESCRIPTION
   1.7.x 及更早版本的触摸语音是 32kHz 单声道 WAV（21 个文件共 2.7MB）。
   1.8.0 起改为 Opus 48kHz 单声道 48kbps（共约 225KB，−92%），听感无明显损失。
