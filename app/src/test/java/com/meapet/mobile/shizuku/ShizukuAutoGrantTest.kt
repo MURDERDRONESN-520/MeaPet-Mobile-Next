@@ -53,6 +53,33 @@ class ShizukuAutoGrantTest {
             AutoGrantDecider.Plan.TRY_GRANT,
             AutoGrantDecider.plan(ManagedPermission.ACCESS_COARSE_LOCATION, false, granted, 34),
         )
+        // 「所有文件访问权限」也是主动获取项（人裁 2026-12-08：勾选即申请，不是跳设置）
+        assertEquals(
+            AutoGrantDecider.Plan.TRY_GRANT,
+            AutoGrantDecider.plan(ManagedPermission.MANAGE_EXTERNAL_STORAGE, false, granted, 34),
+        )
+    }
+
+    /** API 30 以下这条权限不存在——不该发 appops 命令（与 FilePickerMode 卡 API 同一口径）。 */
+    @Test
+    fun plan_manageExternalStorage_below30_isAlwaysAlready() {
+        for (sdk in listOf(26, 29)) {
+            assertEquals(
+                "API $sdk 没有这条权限，不该 TRY_GRANT",
+                AutoGrantDecider.Plan.ALREADY,
+                AutoGrantDecider.plan(ManagedPermission.MANAGE_EXTERNAL_STORAGE, false, granted, sdk),
+            )
+            assertEquals(
+                "API $sdk 且无 Shizuku 也不该 NO_SHIZUKU（没得可补）",
+                AutoGrantDecider.Plan.ALREADY,
+                AutoGrantDecider.plan(ManagedPermission.MANAGE_EXTERNAL_STORAGE, false, unavailable, sdk),
+            )
+        }
+        assertEquals(
+            "30 起恢复 TRY_GRANT",
+            AutoGrantDecider.Plan.TRY_GRANT,
+            AutoGrantDecider.plan(ManagedPermission.MANAGE_EXTERNAL_STORAGE, false, granted, 30),
+        )
     }
 
     @Test

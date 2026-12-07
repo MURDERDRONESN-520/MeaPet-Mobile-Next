@@ -27,6 +27,21 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!--
+        内置文件选择器（built-in-file-picker）用的「所有文件访问权限」。
+        为什么要有这条路：SAF 的选择器（DocumentsUI）是**厂商可替换组件**——vivo 用所谓「安全」
+        文件选择器替代它并改了语义，于是 9 处 OpenDocument/CreateDocument 入口在那类机器上一起失效。
+        逐厂商适配不可持续（每来一家就得弄一台真机），所以走行业通解：MANAGE_EXTERNAL_STORAGE 的语义
+        在 AOSP 权限层 + 直接路径 java.io，不经过任何厂商 UI；选择器在我们自己的 APK 里。
+
+        默认不走这条路：设置里那行开关出厂关闭，只有用户显式勾选才申请（与凭证类默认不勾选同一口径）。
+        权限在系统设置页由用户手动开（ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION），运行时对话框给不了。
+        官方渠道只有 Gitee / GitHub，Play/商店对该权限的审核限制不适用。
+    -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:targetApi="30" />
+
+    <!--
         识屏黑名单页要列出「已安装的可启动应用」供用户逐个排除。Android 11+ 包可见性
         限制下，仅声明 MAIN/LAUNCHER 意图即可让 queryIntentActivities 返回启动器应用，
         不需要 QUERY_ALL_PACKAGES 这种宽权限。

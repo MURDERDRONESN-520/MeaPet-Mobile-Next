@@ -97,6 +97,13 @@ data class BackupUiState(
      * zip4j 的 `Password is null or empty` 报错照旧走原路径进回执。
      */
     val importEgg: Boolean = false,
+
+    /**
+     * 内置文件选择器开关（built-in-file-picker，默认关）。
+     * 授权态不在这里缓存：`Environment.isExternalStorageManager()` 是运行时读数，
+     * 用户在系统设置里开/关不需要重启本页，UI 侧每次现读（`FilePickerAccess`）。
+     */
+    val builtinFilePickerEnabled: Boolean = SettingsKeys.Defaults.BUILTIN_FILE_PICKER_ENABLED,
 )
 
 /**
@@ -135,9 +142,33 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     init {
         // 进页清扫：上次崩溃/被杀留下的暂存料
         service.sweepStaleStaging()
-        _state.update { it.copy(backupNoticeAcked = container.settingsManager.isBackupNoticeAcked()) }
+        _state.update {
+            it.copy(
+                backupNoticeAcked = container.settingsManager.isBackupNoticeAcked(),
+                builtinFilePickerEnabled = container.settingsManager.isBuiltinFilePickerEnabled(),
+            )
+        }
         refreshAvailability()
     }
+
+    /**
+     * 开/关内置文件选择器（built-in-file-picker）。
+     * 开时只写偏好，**不申请权限**——这条权限只能由用户在系统设置页手动开（运行时对话框给不了）；
+     * 引导跳转归 UI 侧（那里有 context）。VM 只记用户的选择。
+     */
+    fun setBuiltinFilePickerEnabled(enabled: Boolean) {
+        _state.update { it.copy(builtinFilePickerEnabled = enabled) }
+        viewModelScope.launch { container.settingsManager.setBuiltinFilePickerEnabled(enabled) }
+    }
+
+    /**
+     * 这个入口这次该弹内置文件选择器还是走 SAF（built-in-file-picker）。点击处现读现判，
+     * 授权态不进快照（同 `builtinFilePickerEnabled` 注释那条口径）。
+     */
+    fun useBuiltinFilePicker(): Boolean =
+        com.meapet.mobile.storage.FilePickerGate.useBuiltin(
+            container.settingsManager.isBuiltinFilePickerEnabled()
+        )
 
     /**
      * 刷新一遍"本机哪些类别有东西"。

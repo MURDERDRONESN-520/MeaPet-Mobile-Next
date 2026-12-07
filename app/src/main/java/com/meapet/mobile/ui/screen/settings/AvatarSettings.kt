@@ -1,8 +1,6 @@
 package com.meapet.mobile.ui.screen.settings
 
 import android.graphics.Bitmap
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +58,7 @@ import com.meapet.mobile.R
 import com.meapet.mobile.avatar.AvatarCrop
 import com.meapet.mobile.avatar.AvatarSpec
 import com.meapet.mobile.ui.component.rememberAvatarBitmap
+import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 import kotlin.math.roundToInt
@@ -72,9 +71,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel, darkTheme: Boolean) {
-    val pickImage = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val pickImage = filePickerHost(viewModel.useBuiltinFilePicker()) { uri ->
         // ViewModel 自己起协程（解码在 IO），这里不再套一层 launch
         uri?.let { target -> viewModel.pickAvatarImage(target) }
     }
@@ -101,7 +98,7 @@ internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel,
                 RadioButton(
                     selected = isImage,
                     // 选「图片」必须先有一张图：没有图就没有可裁的东西，直接开选图器
-                    onClick = { pickImage.launch(arrayOf("image/*")) }
+                    onClick = { pickImage.open(listOf("image/*")) }
                 )
                 Text(stringResource(R.string.settings_avatar_image), style = MaterialTheme.typography.bodyMedium)
             }
@@ -110,7 +107,7 @@ internal fun AvatarSection(state: SettingsUiState, viewModel: SettingsViewModel,
 
     Spacer(modifier = Modifier.height(8.dp))
     if (isImage) {
-        OutlinedButton(onClick = { pickImage.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { pickImage.open(listOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_avatar_change_image))
         }
     } else {

@@ -302,6 +302,17 @@ object SettingsKeys {
     const val BACKUP_NOTICE_ACKED = "backup_notice_acked"
 
     /**
+     * 内置文件选择器开关（built-in-file-picker，人裁 2026-12-07，**默认关闭**）。
+     *
+     * 为什么默认关：SAF 本身设计足够优秀，问题只在「它的选择器是厂商可替换组件」——vivo 用所谓
+     * 「安全」文件选择器替掉它并改了语义，九处入口在那类机器上一起失效。所以不撤 SAF，
+     * 只给一条不经厂商 UI 的替代路，且**要不要走由用户点名**：勾选才申请
+     * `MANAGE_EXTERNAL_STORAGE`（Android 11+ 的「所有文件访问权限」，在系统设置页手动开）。
+     * 未勾选时现有 SAF 路径一字不改。
+     */
+    const val BUILTIN_FILE_PICKER_ENABLED = "builtin_file_picker_enabled"
+
+    /**
      * 上次打开时所在的应用版本号（versionCode）——**覆盖升级的判定锚**（覆盖升级＝版本
      * 升级后的首次开启）。启动时与当前值比较：小了就是刚升级，转换动手前先要求导出备份。
      * 不进导出白名单：它是设备自身的升级进度，不是要搬去别的设备的数据。
@@ -594,6 +605,8 @@ object SettingsKeys {
 
         // 数据与备份（告知出厂未确认，首次导出前必须看到一次）
         const val BACKUP_NOTICE_ACKED = false
+        /** 内置文件选择器出厂关闭：只有用户显式勾选才申请「所有文件访问权限」（见 SettingsKeys）。 */
+        const val BUILTIN_FILE_PICKER_ENABLED = false
         /** 0 = 没记录过（首次安装，或 1.8.0 时代装上的老机器——后者配合 first_launch 区分）。 */
         const val LAST_SEEN_VERSION_CODE = 0
 
@@ -695,6 +708,8 @@ object BackupExportKeys {
         SettingsKeys.ENABLE_DAILY_OPENING,
         SettingsKeys.ASR_ONLY_FILL, SettingsKeys.AT_REST_ENCRYPTION_ENABLED,
         SettingsKeys.BACKUP_NOTICE_ACKED, SettingsKeys.DAILY_OPENING_ACKED,
+        // 内置选择器开关（严格口径 2026-12-07：用户的偏好不能从官方重新获取，故随包走）
+        SettingsKeys.BUILTIN_FILE_PICKER_ENABLED,
         SettingsKeys.DEVELOPER_MODE_ENABLED, SettingsKeys.DLC_ASR_ENABLED,
         SettingsKeys.DLC_EMBEDDING_ENABLED, SettingsKeys.DLC_LOCAL_SCREEN_ENABLED,
         SettingsKeys.DLC_TOOLBOX_ENABLED, SettingsKeys.DLC_TOOLBOX_IMPORTED,

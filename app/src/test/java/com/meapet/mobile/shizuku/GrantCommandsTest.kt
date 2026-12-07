@@ -40,6 +40,10 @@ class GrantCommandsTest {
             GrantCommands.verify(pkg, ManagedPermission.SYSTEM_ALERT_WINDOW),
         )
         assertArrayEquals(
+            arrayOf("appops", "get", pkg, "MANAGE_EXTERNAL_STORAGE"),
+            GrantCommands.verify(pkg, ManagedPermission.MANAGE_EXTERNAL_STORAGE),
+        )
+        assertArrayEquals(
             arrayOf("dumpsys", "package", pkg),
             GrantCommands.verify(pkg, ManagedPermission.RECORD_AUDIO),
         )
@@ -47,6 +51,34 @@ class GrantCommandsTest {
             arrayOf("dumpsys", "package", pkg),
             GrantCommands.verify(pkg, ManagedPermission.POST_NOTIFICATIONS),
         )
+    }
+
+    /**
+     * 「所有文件访问权限」必须走 appops，不能被 pm grant 那一路顺走。
+     * 实测依据（2026-12-08，Redmi / Android 15）：
+     * `pm grant <pkg> android.permission.MANAGE_EXTERNAL_STORAGE` →
+     * `SecurityException: … is not a changeable permission type`（prot 是 signature|appop|preinstalled）。
+     */
+    @Test
+    fun manageExternalStorage走appops不走pmGrant() {
+        assertArrayEquals(
+            arrayOf("appops", "set", pkg, "MANAGE_EXTERNAL_STORAGE", "allow"),
+            GrantCommands.grant(pkg, ManagedPermission.MANAGE_EXTERNAL_STORAGE),
+        )
+        assertEquals("MANAGE_EXTERNAL_STORAGE", GrantCommands.appOpName(ManagedPermission.MANAGE_EXTERNAL_STORAGE))
+        // 没有 appop 通道的权限问它是错用——当场炸，不静默生成错误命令
+        runCatching { GrantCommands.appOpName(ManagedPermission.RECORD_AUDIO) }
+            .onSuccess { error("无 appop 通道的权限不该返回 op 名，返回了就会被拿去发 appops 命令") }
+    }
+
+    /** appops 回读解析对 MANAGE 这条同样成立（真机实际输出形状）。 */
+    @Test
+    fun parseAppOpMode_manageExternalStorage() {
+        val out = "MANAGE_EXTERNAL_STORAGE: allow; time=+2m3s ago\n  CAMERA: default; flags=[=1000]"
+        assertEquals("allow", GrantCommands.parseAppOpMode(out, "MANAGE_EXTERNAL_STORAGE"))
+        assertTrue(GrantCommands.isAllow(GrantCommands.parseAppOpMode(out, "MANAGE_EXTERNAL_STORAGE")))
+        assertFalse("未授予时是 default / No operations. —— 不能误判成已授权",
+            GrantCommands.isAllow(GrantCommands.parseAppOpMode("MANAGE_EXTERNAL_STORAGE: default", "MANAGE_EXTERNAL_STORAGE")))
     }
 
     @Test

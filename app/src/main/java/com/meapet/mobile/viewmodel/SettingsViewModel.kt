@@ -338,6 +338,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 供应商页保存 provider/key/模型后重建 API 客户端，让新配置下一次请求生效。 */
     fun reloadApiClient() = container.reloadClient()
 
+    /**
+     * 这个入口这次该弹内置文件选择器还是走 SAF（built-in-file-picker）。
+     *
+     * 点击处现读现判，不在页面打开时快照：那条权限用户在系统设置里随时可开关，
+     * 快照会让「刚从设置回来」的那一次点击用旧读数。UI 经 VM 摸设置，不直接碰 SettingsManager。
+     */
+    fun useBuiltinFilePicker(): Boolean =
+        com.meapet.mobile.storage.FilePickerGate.useBuiltin(settingsManager.isBuiltinFilePickerEnabled())
+
     /** 用户可见回执统一走 Application 的资源（per-app locale 在 AppLocales 里已接好）。 */
     private fun text(res: Int, vararg args: Any?): String =
         if (args.isEmpty()) getApplication<Application>().getString(res)

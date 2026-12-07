@@ -11,17 +11,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * 本次纳入 Shizuku 主动获取的三项运行时权限。
+ * 本次纳入 Shizuku 主动获取的运行时权限。
  * 权限字符串写字面量（不引 android.Manifest）——让 [AutoGrantDecider]/[GrantCommands] 保持纯 JVM，单测零 Android 依赖。
- * - [SYSTEM_ALERT_WINDOW] 走 appops（Settings.canDrawOverlays 读的就是它）；
- * - 另两项走 pm grant。
+ *
+ * 两条授予通道，按 [appOp] 有没有值分派：
+ * - 有 [appOp]：走 `appops set`（这条权限的授权态本来就是 appop）；
+ * - 无 [appOp]：走 `pm grant`（普通 runtime 权限）。
+ * 分派不能凭印象——`MANAGE_EXTERNAL_STORAGE` 的 prot 是 `signature|appop|preinstalled`，
+ * `pm grant` 会被系统拒：`SecurityException: … is not a changeable permission type`
+ * （2026-12-08 Redmi/Android 15 实测，见 evidence），所以它必须落在 appops 一路。
  */
-enum class ManagedPermission(val manifestName: String?) {
-    SYSTEM_ALERT_WINDOW(null),
+enum class ManagedPermission(val manifestName: String?, val appOp: String? = null) {
+    SYSTEM_ALERT_WINDOW(null, "SYSTEM_ALERT_WINDOW"),
     RECORD_AUDIO("android.permission.RECORD_AUDIO"),
     POST_NOTIFICATIONS("android.permission.POST_NOTIFICATIONS"),
     /** 地点「自动定位」的 COARSE 运行时权限（人裁 2026-12-06：自动定位要走 Shizuku 主动获取，缺了先补）。 */
     ACCESS_COARSE_LOCATION("android.permission.ACCESS_COARSE_LOCATION"),
+    /** 「所有文件访问权限」（built-in-file-picker）：只能 appops，见上面的通道说明。 */
+    MANAGE_EXTERNAL_STORAGE("android.permission.MANAGE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE"),
 }
 
 /** 纯决策：缺 + 要用 + 有 Shizuku → TRY_GRANT。零 Android/Shizuku 依赖，JVM 单测直接喂事实。 */
@@ -38,6 +45,9 @@ object AutoGrantDecider {
         // API 33（TIRAMISU）以下无 POST_NOTIFICATIONS 运行时权限，视作已授权、不该尝试授予。
         // 此处用字面量 33 而非 Build.VERSION_CODES.TIRAMISU，保持本对象纯 JVM、单测零 Android 依赖。
         permission == ManagedPermission.POST_NOTIFICATIONS && sdk < 33 -> Plan.ALREADY
+        // 同理：API 30 以下「所有文件访问权限」这条权限根本不存在，不该尝试 appops。
+        // 内置选择器能不能用另由 FilePickerMode 判（它自己也卡 API），这里只保证不误发命令。
+        permission == ManagedPermission.MANAGE_EXTERNAL_STORAGE && sdk < 30 -> Plan.ALREADY
         granted -> Plan.ALREADY
         shizuku == ShizukuAvailability.UNAVAILABLE -> Plan.NO_SHIZUKU
         else -> Plan.TRY_GRANT
@@ -46,15 +56,18 @@ object AutoGrantDecider {
 
 /** 命令构造 + 回读解析（纯函数，逐 token 可断言）。 */
 object GrantCommands {
-    private const val OP_ALERT_WINDOW = "SYSTEM_ALERT_WINDOW"
 
-    fun grant(pkg: String, permission: ManagedPermission): Array<String> = when (permission) {
-        ManagedPermission.SYSTEM_ALERT_WINDOW -> arrayOf("appops", "set", pkg, OP_ALERT_WINDOW, "allow")
+    /** appops 授权态的权限名（与 manifestName 同源：SYSTEM_ALERT_WINDOW 也是 MANAGE_EXTERNAL_STORAGE 的 op 名）。 */
+    fun appOpName(permission: ManagedPermission): String = permission.appOp
+        ?: error("$permission 没有 appop 通道，不该走 appops 命令")
+
+    fun grant(pkg: String, permission: ManagedPermission): Array<String> = when {
+        permission.appOp != null -> arrayOf("appops", "set", pkg, permission.appOp, "allow")
         else -> arrayOf("pm", "grant", pkg, permission.manifestName!!)
     }
 
-    fun verify(pkg: String, permission: ManagedPermission): Array<String> = when (permission) {
-        ManagedPermission.SYSTEM_ALERT_WINDOW -> arrayOf("appops", "get", pkg, OP_ALERT_WINDOW)
+    fun verify(pkg: String, permission: ManagedPermission): Array<String> = when {
+        permission.appOp != null -> arrayOf("appops", "get", pkg, permission.appOp)
         else -> arrayOf("dumpsys", "package", pkg)
     }
 
@@ -106,8 +119,13 @@ object ShizukuAutoGrant {
         private set
 
     /** 与各检查点同口径的"缺不缺"判定（薄封装）。 */
-    fun isGranted(context: Context, permission: ManagedPermission): Boolean = when (permission) {
-        ManagedPermission.SYSTEM_ALERT_WINDOW -> Settings.canDrawOverlays(context)
+    fun isGranted(context: Context, permission: ManagedPermission): Boolean = when {
+        permission == ManagedPermission.SYSTEM_ALERT_WINDOW -> Settings.canDrawOverlays(context)
+        // 「所有文件访问权限」的授权态不在 runtime permissions 里，checkSelfPermission 永远返回 DENIED
+        // （prot 是 signature|appop|preinstalled）——只能问 Environment 自己。API 档位与读态异常由
+        // FilePickerAccess 一处管（它同样是选路那边的判据），这里不另写一遍。
+        permission == ManagedPermission.MANAGE_EXTERNAL_STORAGE ->
+            com.meapet.mobile.storage.FilePickerAccess.hasAllFilesAccess()
         else -> ContextCompat.checkSelfPermission(context, permission.manifestName!!) == PackageManager.PERMISSION_GRANTED
     }
 
@@ -135,9 +153,10 @@ object ShizukuAutoGrant {
                 // pm grant 成功时 stdout 为空——只信退出码（exec 非零抛异常），不套"无输出即失败"。
                 ShizukuShell.exec(svc, GrantCommands.grant(pkg, permission))
                 val readback = ShizukuShell.exec(svc, GrantCommands.verify(pkg, permission))
-                val shellOk = when (permission) {
-                    ManagedPermission.SYSTEM_ALERT_WINDOW ->
-                        GrantCommands.isAllow(GrantCommands.parseAppOpMode(readback, "SYSTEM_ALERT_WINDOW"))
+                val shellOk = when {
+                    permission.appOp != null -> GrantCommands.isAllow(
+                        GrantCommands.parseAppOpMode(readback, GrantCommands.appOpName(permission))
+                    )
                     else -> GrantCommands.parseRuntimeGranted(permission, readback)
                 }
                 // PackageManager 缓存传播：shell 已 allow 但 App 侧可能还没刷新，重试 3 次 ×150ms。

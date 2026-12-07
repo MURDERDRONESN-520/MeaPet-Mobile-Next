@@ -1,7 +1,5 @@
 package com.meapet.mobile.ui.screen.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +20,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.meapet.mobile.settings.SettingsKeys
+import com.meapet.mobile.ui.component.filePickerHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -197,9 +196,7 @@ internal fun TtsSection(
 @Composable
 private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
     // 从本地 zip 资源包手动导入（绕过 GitHub 下载）
-    val pickZip = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val pickZip = filePickerHost(viewModel.useBuiltinFilePicker()) { uri ->
         uri?.let { viewModel.importTtsModelZip(it) }
     }
 
@@ -254,7 +251,7 @@ private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                         OutlinedButton(onClick = { viewModel.downloadTtsModel() }) {
                             Text(stringResource(R.string.settings_retry))
                         }
-                        OutlinedButton(onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }) {
+                        OutlinedButton(onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) }) {
                             Text(stringResource(R.string.settings_import_local))
                         }
                     }
@@ -276,7 +273,7 @@ private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                             enabled = state.ttsModelUrlConfigured
                         ) { Text(stringResource(R.string.settings_tts_download)) }
                         OutlinedButton(
-                            onClick = { pickZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                            onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) }
                         ) { Text(stringResource(R.string.settings_import_local)) }
                     }
                 }

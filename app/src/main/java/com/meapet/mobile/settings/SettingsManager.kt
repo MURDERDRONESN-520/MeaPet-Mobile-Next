@@ -189,6 +189,7 @@ class SettingsManager(
     private val KEY_PAGE_INTRO_SHOWN = stringSetPreferencesKey("page_intro_shown")
 
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
+    private val KEY_BUILTIN_FILE_PICKER_ENABLED = booleanPreferencesKey(SettingsKeys.BUILTIN_FILE_PICKER_ENABLED)
     private val KEY_LAST_SEEN_VERSION_CODE = intPreferencesKey(SettingsKeys.LAST_SEEN_VERSION_CODE)
     private val KEY_AT_REST_ENCRYPTION_ENABLED = booleanPreferencesKey(SettingsKeys.AT_REST_ENCRYPTION_ENABLED)
 
@@ -983,6 +984,14 @@ class SettingsManager(
     fun isBackupNoticeAcked(): Boolean =
         currentPrefs()[KEY_BACKUP_NOTICE_ACKED] ?: SettingsKeys.Defaults.BACKUP_NOTICE_ACKED
 
+    /** 内置文件选择器开关（built-in-file-picker；出厂默认关，用户显式勾选才申请宽权限）。 */
+    fun isBuiltinFilePickerEnabled(): Boolean =
+        currentPrefs()[KEY_BUILTIN_FILE_PICKER_ENABLED] ?: SettingsKeys.Defaults.BUILTIN_FILE_PICKER_ENABLED
+
+    val builtinFilePickerFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_BUILTIN_FILE_PICKER_ENABLED] ?: SettingsKeys.Defaults.BUILTIN_FILE_PICKER_ENABLED
+    }
+
     /** 上次打开时的 versionCode（0 = 没记录过）。覆盖升级＝当前值比它大，见 [SettingsKeys.LAST_SEEN_VERSION_CODE]。 */
     fun getLastSeenVersionCode(): Int =
         currentPrefs()[KEY_LAST_SEEN_VERSION_CODE] ?: SettingsKeys.Defaults.LAST_SEEN_VERSION_CODE
@@ -1738,6 +1747,11 @@ class SettingsManager(
     /** 记录导出告知已确认（只写 true，幂等）。 */
     suspend fun setBackupNoticeAcked() {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_BACKUP_NOTICE_ACKED] = true }
+    }
+
+    /** 开/关内置文件选择器（built-in-file-picker）。用户主动切换，两边都写。 */
+    suspend fun setBuiltinFilePickerEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_BUILTIN_FILE_PICKER_ENABLED] = enabled }
     }
 
     /** 清除所有设置（恢复出厂）。 */

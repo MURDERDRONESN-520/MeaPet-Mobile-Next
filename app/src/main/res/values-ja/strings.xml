@@ -339,6 +339,32 @@
     <string name="backup_import_pwd_blank">テキストを入力してください</string>
     <string name="settings_data_import_button_egg">転がる丸太のパスフレーズ？</string>
     <string name="settings_data_discard_pkg">このパッケージを破棄</string>
+
+    <!-- 内蔵ファイルピッカー（built-in-file-picker）：既定は SAF。チェックすると
+         「すべてのファイルへのアクセス」権限を要求し、内蔵ピッカーに切り替わります。説明行は現在の状態の表示です。 -->
+    <string name="settings_file_picker_switch">内蔵ファイルピッカー</string>
+    <string name="settings_file_picker_desc_saf">オフ：ファイルはシステムピッカーで選びます（既定）</string>
+    <string name="settings_file_picker_desc_api_unsupported">この Android バージョンはその権限に対応していません。システムピッカーのままです</string>
+    <string name="settings_file_picker_desc_need_permission">「すべてのファイルへのアクセス」がまだ許可されていません。システムピッカーのままです</string>
+    <string name="settings_file_picker_desc_builtin">オン：ファイルは内蔵ピッカーで選びます（システムピッカーを経由しません）</string>
+    <string name="settings_file_picker_open_permission">権限を取得</string>
+    <string name="settings_file_picker_requesting_permission">権限を取得中…</string>
+
+    <!-- 内蔵ファイルピッカー（built-in-file-picker）。操作意味は AOSP DocumentsUI に準拠
+         （Apache-2.0、NOTICE.md に登録）。 -->
+    <string name="file_picker_title_open">ファイルを選ぶ</string>
+    <string name="file_picker_title_save">保存先を選ぶ</string>
+    <string name="file_picker_up">親フォルダへ</string>
+    <string name="file_picker_search">ファイル名を検索</string>
+    <string name="file_picker_name_label">ファイル名</string>
+    <string name="file_picker_sort_name">名前</string>
+    <string name="file_picker_sort_size">サイズ</string>
+    <string name="file_picker_sort_date">更新日時</string>
+    <string name="file_picker_show_hidden">隠しファイル</string>
+    <string name="file_picker_empty">この階層に表示できる内容はありません</string>
+    <string name="file_picker_selected_fmt">選択中：%1$s</string>
+    <string name="file_picker_save">ここに保存</string>
+    <string name="file_picker_confirm">選択</string>
     <string name="settings_data_what_inside_title">エクスポートパッケージの中身</string>
     <string name="settings_data_what_inside_body">· 入るもの：チェックしたカテゴリ。設定カテゴリは %1$d 項目の設定のみ（API アドレス、モデル名、temperature、テーマ、音声スイッチなど）；\n· 入らないもの：API Key、各種プライバシー許可と同意マーク、開発者向けオプション——機種変更後は Key の再入力が必要で、これは意図的です；\n· 会話とメモリは当時のディスク上の原文のままパッケージ化し、形式変換はしません。壁紙は現在適用中の元画像のまま、元のファイル名を保持します；\n· 保護方式は AES-256 で、パスフレーズが唯一の鍵です：本アプリはいかなる復旧手段も提供しません。パスフレーズを書き間違えたり忘れたりすると、パッケージは永久に開けません；\n· ファイルは選んだ場所に書き込まれ、途中でネットワークを経由しません。</string>
     <string name="settings_data_confirm_overwrite_title">インポートと上書きを確認</string>

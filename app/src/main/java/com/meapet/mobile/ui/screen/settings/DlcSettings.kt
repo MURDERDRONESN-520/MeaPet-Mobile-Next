@@ -1,7 +1,5 @@
 package com.meapet.mobile.ui.screen.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -39,6 +37,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
+import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.asr.AsrModelState
 import com.meapet.mobile.tts.translation.TranslationLang
 import com.meapet.mobile.tts.translation.TranslationModelState
@@ -278,9 +277,7 @@ internal fun DlcImportFab(
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val pickPack = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val pickPack = filePickerHost(viewModel.useBuiltinFilePicker()) { uri ->
         uri?.let { viewModel.importDlcPack(it) }
     }
     val busy = state.dlcPackBusy ||
@@ -329,7 +326,7 @@ internal fun DlcImportFab(
                 .rotate(rotation)
                 .clickable(enabled = !busy) {
                     if (selecting) DlcFabState.onExitSelecting?.invoke()
-                    else pickPack.launch(arrayOf("application/zip", "application/octet-stream"))
+                    else pickPack.open(listOf("application/zip", "application/octet-stream"))
                 },
             contentAlignment = Alignment.Center
         ) {

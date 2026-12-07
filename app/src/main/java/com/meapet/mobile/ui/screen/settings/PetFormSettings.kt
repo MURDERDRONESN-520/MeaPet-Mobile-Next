@@ -1,7 +1,5 @@
 package com.meapet.mobile.ui.screen.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
+import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.live2d.PetFormStore
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -41,10 +40,8 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     // 而不是先让用户替系统回答"这是图片还是模型包"——答错的代价是一次失败导入。
     // 分派只看扩展名：猜错的代价是各自那句明确报错（zip 走图片解码会说"不是能解码的图片"，
     // 图片走模型包会说"包里没有 .model3.json"），不会静默导成别的东西。
-    val pickForm = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
+    val pickForm = filePickerHost(viewModel.useBuiltinFilePicker()) { uri ->
+        uri ?: return@filePickerHost
         val name = uri.lastPathSegment.orEmpty()
         if (name.endsWith(".zip", ignoreCase = true)) viewModel.importPetLive2d(uri)
         else viewModel.importPetPng(uri)
@@ -81,7 +78,7 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
 
     Spacer(Modifier.height(8.dp))
     OutlinedButton(
-        onClick = { pickForm.launch(arrayOf("image/*", "application/zip", "application/octet-stream")) },
+        onClick = { pickForm.open(listOf("image/*", "application/zip", "application/octet-stream")) },
         enabled = !state.petImportBusy,
         modifier = Modifier.fillMaxWidth()
     ) {

@@ -69,6 +69,12 @@ private data class BubbleLife(
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = MeaPetApplication.from(application)
+
+    /** 聊天页的两个入口（附件 / 导出）这次走内置选择器还是 SAF（built-in-file-picker，现读不快照）。 */
+    fun useBuiltinFilePicker(): Boolean =
+        com.meapet.mobile.storage.FilePickerGate.useBuiltin(
+            container.settingsManager.isBuiltinFilePickerEnabled()
+        )
     private val chatService: ChatService = container.chatService
     private val updateChecker: UpdateChecker = container.updateChecker
 

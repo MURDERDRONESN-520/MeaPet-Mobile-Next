@@ -340,6 +340,32 @@
     <string name="backup_import_pwd_blank">Please enter text</string>
     <string name="settings_data_import_button_egg">Rolling-log passphrase?</string>
     <string name="settings_data_discard_pkg">Discard this package</string>
+
+    <!-- Built-in file picker (built-in-file-picker): default is SAF; checking it requests
+         "All files access" and switches to the app's own picker. Description lines are live state hints. -->
+    <string name="settings_file_picker_switch">Built-in file picker</string>
+    <string name="settings_file_picker_desc_saf">Off: files are picked with the system picker (default)</string>
+    <string name="settings_file_picker_desc_api_unsupported">This Android version does not support that permission; the system picker is still used</string>
+    <string name="settings_file_picker_desc_need_permission">"All files access" is not granted yet; the system picker is still used</string>
+    <string name="settings_file_picker_desc_builtin">On: files are picked with the built-in picker, not the system picker</string>
+    <string name="settings_file_picker_open_permission">Grant permission</string>
+    <string name="settings_file_picker_requesting_permission">Requesting permission…</string>
+
+    <!-- Built-in file picker (built-in-file-picker). Interaction semantics follow AOSP DocumentsUI
+         (Apache-2.0, registered in NOTICE.md). -->
+    <string name="file_picker_title_open">Select files</string>
+    <string name="file_picker_title_save">Choose where to save</string>
+    <string name="file_picker_up">Up one level</string>
+    <string name="file_picker_search">Search file names</string>
+    <string name="file_picker_name_label">File name</string>
+    <string name="file_picker_sort_name">Name</string>
+    <string name="file_picker_sort_size">Size</string>
+    <string name="file_picker_sort_date">Modified</string>
+    <string name="file_picker_show_hidden">Show hidden</string>
+    <string name="file_picker_empty">Nothing to show in this folder</string>
+    <string name="file_picker_selected_fmt">Selected: %1$s</string>
+    <string name="file_picker_save">Save here</string>
+    <string name="file_picker_confirm">Select</string>
     <string name="settings_data_what_inside_title">What\'s inside the export package</string>
     <string name="settings_data_what_inside_body">· What goes in: the categories you checked. The settings category carries only %1$d preferences (API URL, model name, temperature, theme, voice switches, etc.);\n· What stays out: the API Key, all privacy grants and consent marks, developer options — the Key must be re-entered after switching devices, and that is intentional;\n· Chats and memory go in verbatim as they were on disk, with no format conversion; the wallpaper goes in as the currently applied original image, keeping its original file name;\n· Protection is AES-256, and the passphrase is your only key: this app offers no recovery path whatsoever — a mistyped or forgotten passphrase means the package can never be opened;\n· The file is written to the location you choose; it never touches the network.</string>
     <string name="settings_data_confirm_overwrite_title">Confirm import and overwrite</string>

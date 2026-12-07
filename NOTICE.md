@@ -101,6 +101,43 @@ Interface icons converted to `VectorDrawable`.
 
 ---
 
+## AOSP DocumentsUI (built-in file picker — design reference only)
+
+The built-in file picker's **interaction semantics** follow AOSP DocumentsUI.
+
+- **Source consulted:** `platform/frameworks/base` → `packages/DocumentsUI`
+  (mirror: `platform/packages/apps/DocumentsUI`)
+- **License of that source:** Apache License 2.0 — every `.java` file header is
+  Apache-2.0 and `Android.bp` records `Android-Apache-2.0`
+  (`res/drawable` carries a separate Public Domain entry)
+- **License text:** https://www.apache.org/licenses/LICENSE-2.0
+- **What was taken:** the interaction model only — roots (primary storage /
+  removable volumes), breadcrumb navigation, directory-first listing, hidden-file
+  filtering, search box, sort dimensions, single/multi selection, MIME-group
+  filtering, and the exclusion of `Android/data` + `Android/obb` (unreachable even
+  with all-files access).
+- **What was NOT taken:** no source code, resource file, or transliteration of
+  DocumentsUI code is distributed in this repository. DocumentsUI is a privileged
+  system app (`privileged: true`, `certificate: "platform"`,
+  `sdk_version: system_current`) built on the View toolkit, so it cannot be
+  compiled into an ordinary APK; this project's UI is Jetpack Compose material3.
+  The picker is implemented from scratch in:
+  - `app/src/main/java/com/meapet/mobile/storage/FileBrowser.kt`
+  - `app/src/main/java/com/meapet/mobile/storage/FilePickerRoots.kt`
+  - `app/src/main/java/com/meapet/mobile/ui/component/BuiltinFilePickerPage.kt`
+  Because no expression of the Apache-2.0 work is copied, no Apache-2.0 attribution
+  obligation is triggered by the current code. This entry is kept so the reference
+  is on record, and so the rule binds if a snippet is ever lifted later: **preserve
+  its file header and update this section with the source repo, commit, and files.**
+- **Rejected sources (license reasons, recorded so they are not re-tried):**
+  - Material Files (`zhanghai/MaterialFiles`) — GPL-3.0-or-later
+  - Amaze File Manager (`TeamAmaze/AmazeFileManager`) — GPL-3.0-or-later
+  Both would place copyleft obligations on this MIT-licensed release line.
+  Note: third-party comparison sites list Material Files as "Apache 2.0"; that is
+  wrong — its own LICENSE says "either version 3 … or (at your option) any later version".
+
+---
+
 ## Bundled runtime libraries
 
 All of the following ship inside the distributed APK. Every license name below

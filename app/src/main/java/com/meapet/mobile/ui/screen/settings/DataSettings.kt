@@ -1,14 +1,13 @@
 package com.meapet.mobile.ui.screen.settings
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,27 +22,37 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.meapet.mobile.R
 import com.meapet.mobile.backup.BackupCategory
 import com.meapet.mobile.backup.BackupExporter
 import com.meapet.mobile.backup.BackupService
 import com.meapet.mobile.backup.SettingsWhitelist
+import com.meapet.mobile.ui.component.filePickerHost
+import com.meapet.mobile.storage.FilePickerAccess
 import com.meapet.mobile.viewmodel.BackupUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.ManagedKind
 import com.meapet.mobile.viewmodel.labelRes
@@ -88,15 +97,15 @@ internal fun DataSection(viewModel: BackupViewModel) {
     // 在别处（外观删形象、关于页清对话）改动过数据后，只有进这一页时才重算一次。
     LaunchedEffect(Unit) { viewModel.refreshAvailability() }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument()
-    ) { uri ->
+    val useBuiltin = viewModel.useBuiltinFilePicker()
+
+    // 导出/导入各装一条双路宿主（built-in-file-picker）：内置关闭时出口仍是 SAF launcher，
+    // 打开时弹仓内选择器；两条出口同形（Uri?），下面 runExport / inspectPackage 一字不改。
+    val exportHost = filePickerHost(useBuiltin) { uri ->
         if (uri != null) viewModel.runExport(uri, exportPwd)
         else viewModel.report(context.getString(R.string.settings_data_cancelled_export))
     }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val importHost = filePickerHost(useBuiltin) { uri ->
         if (uri == null) viewModel.report(context.getString(R.string.settings_data_cancelled_import))
         else viewModel.inspectPackage(uri, importPwd)
     }
@@ -178,7 +187,7 @@ internal fun DataSection(viewModel: BackupViewModel) {
                         exportAfterNotice = true
                         showContentNotice = true
                     }
-                    else -> exportLauncher.launch(exportFileName)
+                    else -> exportHost.openSave(exportFileName)
                 }
             },
             modifier = Modifier
@@ -215,8 +224,8 @@ internal fun DataSection(viewModel: BackupViewModel) {
             onClick = {
                 // zip 的 MIME 各家 provider 报法不一，octet-stream 是通用兜底；
                 // 真选错了文件也不要紧——解析这一步按 manifest 与路径段拒。
-                importLauncher.launch(
-                    arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+                importHost.open(
+                    listOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
                 )
             },
             modifier = Modifier
@@ -283,6 +292,9 @@ internal fun DataSection(viewModel: BackupViewModel) {
         }
     }
 
+    // ── 内置文件选择器开关（built-in-file-picker，卡的最后一行）──
+    FilePickerModeRow(viewModel)
+
     // ── 回执（导出导入共用，不随折叠隐藏）────────────
     state.notice?.let { message ->
         Text(
@@ -304,7 +316,7 @@ internal fun DataSection(viewModel: BackupViewModel) {
             showContentNotice = false
             if (exportAfterNotice) {
                 exportAfterNotice = false
-                exportLauncher.launch(exportFileName)
+                exportHost.openSave(exportFileName)
             }
         }
     }
@@ -645,4 +657,97 @@ private fun formatBytes(bytes: Long): String = when {
     bytes >= 1024 * 1024 -> "${bytes / 1024 / 1024} MiB"
     bytes >= 1024 -> "${bytes / 1024} KiB"
     else -> "$bytes B"
+}
+
+/**
+ * 内置文件选择器开关行（built-in-file-picker，人裁 2026-12-07）。
+ *
+ * 为什么长在这张卡的最后一行：这条开关只改「选文件走哪条路」，与导出/导入是同一件事的两端，
+ * 放在主操作之后，不掺进导出导入那两节里。
+ *
+ * 三态文案（说明行现值，不是介绍）：
+ * - 开关关：走 SAF（默认，一字未改）；
+ * - 开关开 + 本机 API 不够（< 30）：说清这条路在这台机器上不存在，功能仍走 SAF；
+ * - 开关开 + 权限未授予：给「去开启」入口——`MANAGE_EXTERNAL_STORAGE` 只能在系统设置页由用户手动开，
+ *   运行时对话框给不了；
+ * - 开关开 + 已授予：说明行走内置。
+ *
+ * 授权态每次现读 + 从系统设置回来时刷新（ON_RESUME）：用户在设置里开了权限不需要重启本页就该看见。
+ */
+@Composable
+private fun FilePickerModeRow(viewModel: BackupViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state by viewModel.state.collectAsState()
+    var hasAccess by remember { mutableStateOf(FilePickerAccess.hasAllFilesAccess()) }
+    var apiSupported by remember { mutableStateOf(FilePickerAccess.supported()) }
+    var requesting by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) hasAccess = FilePickerAccess.hasAllFilesAccess()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    /** 申请这条权限：先经 Shizuku 主动补（同本仓其它宽权限的口径），补不上才跳系统设置页。 */
+    fun requestAllFilesAccess() {
+        if (requesting) return
+        requesting = true
+        scope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    com.meapet.mobile.shizuku.ShizukuAutoGrant.ensure(
+                        context, com.meapet.mobile.shizuku.ManagedPermission.MANAGE_EXTERNAL_STORAGE
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.meapet.mobile.shizuku.ShizukuAutoGrant.Result.FAILED
+            }
+            hasAccess = FilePickerAccess.hasAllFilesAccess()
+            if (!hasAccess) {
+                // Shizuku 不可用 / ROM 拦住了 appops → 回落用户手动开。
+                // 这条权限的 prot 是 signature|appop|preinstalled：运行时对话框申请不了，
+                // `pm grant` 也会被系统拒（实测），所以这里只有「跳设置」这一条非 Shizuku 出路。
+                val pkg = context.packageName
+                runCatching { context.startActivity(FilePickerAccess.allFilesAccessIntent(pkg)) }
+                    .onFailure { runCatching { context.startActivity(FilePickerAccess.appDetailsIntent(pkg)) } }
+            }
+            requesting = false
+        }
+    }
+
+    val descRes = when {
+        !state.builtinFilePickerEnabled -> R.string.settings_file_picker_desc_saf
+        !apiSupported -> R.string.settings_file_picker_desc_api_unsupported
+        !hasAccess -> R.string.settings_file_picker_desc_need_permission
+        else -> R.string.settings_file_picker_desc_builtin
+    }
+
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_file_picker_switch),
+        description = stringResource(descRes),
+        checked = state.builtinFilePickerEnabled,
+        darkTheme = isSystemInDarkTheme(),
+        onCheckedChange = { on ->
+            viewModel.setBuiltinFilePickerEnabled(on)
+            // 勾选即申请（人裁 2026-12-08：要的是请求权限，不是跳转设置）。
+            // 开开关时 Shizuku 通就直接拿到权限、页面自己刷新；不通才跳设置页由用户手动开。
+            if (on && FilePickerAccess.supported() && !FilePickerAccess.hasAllFilesAccess()) requestAllFilesAccess()
+        },
+    )
+    if (state.builtinFilePickerEnabled && apiSupported && !hasAccess) {
+        TextButton(enabled = !requesting, onClick = { requestAllFilesAccess() }) {
+            Text(
+                stringResource(
+                    if (requesting) R.string.settings_file_picker_requesting_permission
+                    else R.string.settings_file_picker_open_permission
+                )
+            )
+        }
+    }
 }

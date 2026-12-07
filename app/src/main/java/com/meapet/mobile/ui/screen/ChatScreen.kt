@@ -1,7 +1,5 @@
 package com.meapet.mobile.ui.screen
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -142,6 +140,7 @@ import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.ui.component.MessageRow
 import com.meapet.mobile.ui.component.BatchRecallBar
 import com.meapet.mobile.ui.component.EditMessageDialog
+import com.meapet.mobile.ui.component.filePickerHost
 
 /** 内部页面导航。 */
 private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, NOTES, AFFECTION }
@@ -586,22 +585,21 @@ private fun ChatPage(
         }
     }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri: android.net.Uri? ->
+    // 两个入口的双路宿主（built-in-file-picker）：开关关时出口仍是 SAF launcher，
+    // 打开时弹仓内选择器；两条出口同形（Uri?），ChatEvent 那一侧一字不改。
+    val useBuiltin = chatViewModel.useBuiltinFilePicker()
+    val exportHost = filePickerHost(useBuiltin, saveMime = "application/json") { uri ->
         if (uri != null) chatViewModel.onEvent(ChatEvent.Export(uri))
     }
 
-    // 附件选择器（attachment-input）：单一入口 OpenDocument，launch("*/*") 不限 MIME——
+    // 附件选择器（attachment-input）：单一入口，不限 MIME——
     // SAF 通吃（缩略图/顺路径/私有目录都能进），回来后由 AttachmentStore 按白名单过滤（人裁）。
-    val attachLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: android.net.Uri? ->
+    val attachHost = filePickerHost(useBuiltin) { uri ->
         if (uri != null) chatViewModel.onEvent(ChatEvent.AddAttachment(uri))
     }
     LaunchedEffect(state.exportRequest) {
         if (state.exportRequest > 0) {
-            exportLauncher.launch("meapet_conversation_${System.currentTimeMillis()}.json")
+            exportHost.openSave("meapet_conversation_${System.currentTimeMillis()}.json")
         }
     }
 
@@ -975,7 +973,7 @@ private fun ChatPage(
                 com.meapet.mobile.ui.component.AttachmentChipRow(
                     attachments = state.pendingAttachments,
                     visible = chatVisible,
-                    onAdd = { attachLauncher.launch(arrayOf("*/*")) },
+                    onAdd = { attachHost.open(listOf("*/*")) },
                     onRemove = { chatViewModel.onEvent(ChatEvent.RemoveAttachment(it)) },
                 )
                 ChatInputBar(

@@ -1,7 +1,5 @@
 package com.meapet.mobile.ui.component
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,8 +63,8 @@ fun UpgradeBackupDialog(
     var pwdAgain by remember { mutableStateOf("") }
     val exportFileName = BackupExporter.defaultFileName(BackupService.utcCompactNow())
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument()
+    val exportHost = filePickerHost(
+        useBuiltin = viewModel.useBuiltinFilePicker(),
     ) { uri ->
         if (uri != null) viewModel.runExport(uri, pwd)
         else viewModel.report(context.getString(R.string.settings_data_cancelled_export))
@@ -134,7 +132,7 @@ fun UpgradeBackupDialog(
                         when {
                             pwd.isEmpty() -> viewModel.report(context.getString(R.string.settings_data_need_pwd))
                             pwd != pwdAgain -> viewModel.report(context.getString(R.string.settings_data_pwd_mismatch_report))
-                            else -> exportLauncher.launch(exportFileName)
+                            else -> exportHost.openSave(exportFileName)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
