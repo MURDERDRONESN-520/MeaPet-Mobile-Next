@@ -19,6 +19,16 @@
 
 ---
 
+## 反馈致谢
+
+内置文件选择器（`built-in-file-picker`）这项功能来自一位 **vivo 机型反馈用户**：该 ROM 用自家「安全」
+选择器替换了 SAF，选文件功能整层失效。这位用户在真机上逐级排除了口令、包体、网络、权限等变量，
+并把厂商选择器改动 SAF 语义的实际读数提供给维护者，使根因得以确认——「SAF 的**选择器组件本身**是
+厂商可替换的」，而不是我方用法有误。据此才有了「所有文件访问权限 + 自建选择器」这条行业通解。
+未留署名，特此致谢。
+
+---
+
 ## 参考来源
 
 部分实现参考了社区公开的成熟做法，出处注明如下。
@@ -26,6 +36,7 @@
 | 来源 | 参考内容 |
 |------|----------|
 | [@atifmahmood29](https://github.com/atifmahmood29) — [`FloatingWindow.java`](https://github.com/atifmahmood29/overlays-floating-window-like-facebook-messenger/blob/master/app/src/main/java/innovativepocket/com/systemalertwindow/FloatingWindow.java)（[完整仓库](https://github.com/atifmahmood29/overlays-floating-window-like-facebook-messenger)） | 悬浮输入条「按需聚焦」的窗口 flag 组合：带 `FLAG_WATCH_OUTSIDE_TOUCH` 以收取窗外触摸的 `ACTION_OUTSIDE`，再按需切换 `FLAG_NOT_FOCUSABLE` 并 `updateViewLayout` —— 窗口既能弹软键盘，又不长期占着焦点挡住下层应用。本项目只借鉴该思路，代码为自行实现（`app/src/main/java/com/meapet/mobile/live2d/overlay/OverlayInputFocus.kt`） |
+| AOSP DocumentsUI（`platform/frameworks/base` → `packages/DocumentsUI`，Apache-2.0） | 内置文件选择器的交互语义标杆：roots、面包屑、目录优先列表、隐藏过滤、搜索、排序、MIME 组过滤、排除 `Android/data` 与 `Android/obb`。DocumentsUI 是 privileged 系统应用、编译不进普通 APK，本项目只抄语义、用 Compose material3 自行实现（`app/src/main/java/com/meapet/mobile/storage/`、`ui/component/BuiltinFilePickerPage.kt`）；详见 NOTICE.md |
 | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) | 请求/会话底层架构语义的标杆：流式 SSE 按空行切完整帧（照 `sse.ts` 的 `parseSse`）、session event append-only 日志与 `deriveMessages()` 投影、请求三路径的 setttle-then-commit、interceptor waterfall 与重试冻结证据复用、inbox 排队、core/tools 受保护执行与 outcome 归一化、agent events/scope、compaction 事务括号与孤儿锁检测。表层 UI 按手机端重设计，底层逐项对齐；代码均为本项目自行实现（`app/src/main/java/com/meapet/mobile/chat/pipeline/`、`chat/tools/`） |
 
 ---
