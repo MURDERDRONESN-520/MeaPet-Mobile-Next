@@ -20,6 +20,7 @@ package com.meapet.mobile.backup
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import org.junit.After
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import net.lingala.zip4j.ZipFile
@@ -39,6 +40,16 @@ import java.io.File
  */
 class BackupImportLlzCompatTest {
     private val pw = "1".toCharArray()
+
+    /** 每个用例造一个加密包；记录到列表，@After 统一删——断言失败时也清干净，不往 /tmp 堆积。 */
+    private val tempZips = mutableListOf<File>()
+
+    @After
+    fun cleanUp() {
+        tempZips.forEach { it.delete() }
+        tempZips.clear()
+    }
+
     private fun stubText(res: Int, args: Array<out Any?>): String = "«R$res»:" + args.joinToString(":")
 
     private val llzSettings = """{"values":{"api_url":"https://x","model":"m","api_key":"nvapi-SECRET","enable_auto_update_check":true}}"""
@@ -48,6 +59,7 @@ class BackupImportLlzCompatTest {
 
     private fun makeLlzZip(): File {
         val zip = File.createTempFile("llz-compat-", ".zip")
+        tempZips += zip
         val manifest = """
             {"format":1,"createdAt":"2026-11-26T14:57:52Z","appVersion":"1.9.0-468caef8c",
              "entries":[{"name":"settings","schema":1,"bytes":${llzSettings.toByteArray().size},"path":"files/settings"},
