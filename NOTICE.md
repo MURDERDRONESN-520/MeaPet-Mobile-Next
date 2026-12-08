@@ -2,25 +2,42 @@
 
 This project includes third-party components distributed under
 their respective licenses. These components are NOT covered by
-the MIT license of this project.
+the project licenses described below.
 
 ---
 
-## Project Copyright
+## Project Copyright（双许可证边界）
 
 This repository is the **community-maintained fork** of MeaPet
 (梅尔桌宠) and is the current release line.
 
-- Code written before the fork: **Copyright (c) 2026 llz121517** (original
-  MeaPet author).
-- Code written or changed on this release line: **Copyright (c) 2026 FlexiAtom**
-  (community edition maintainer).
+Starting from tag `pre-apache-2.0` (the MIT cut-off point), this repository uses
+a **per-file dual license**:
 
-Both notices are kept in `LICENSE` on purpose. The MIT license the project is
-under states that "the above copyright notice and this permission notice shall
-be included in all copies", so the fork's authorship is recorded **additively**
-rather than by erasing the original line — replacing it would remove a notice
-that the license itself requires to be preserved.
+- **Apache-2.0** — files whose only copyright holder is **FlexiAtom**
+  (community edition maintainer). Each such file carries an
+  `SPDX-License-Identifier: Apache-2.0` header.
+- **MIT** — files with contributions from anyone else (llz121517 — original
+  MeaPet author —, furina315, 白喵喵喵喵, MuXue, …). Each such file carries an
+  `SPDX-License-Identifier: MIT` header and lists its actual authors in the
+  header.
+
+The boundary is computed from `git log --follow` authors plus `Co-Authored-By`
+trailers: **any non-FlexiAtom author keeps the file under MIT**, so that no
+other copyright holder's work is relicensed without their consent. The SPDX
+line in each source file is the authoritative declaration for that file;
+the full text of both licenses is in `LICENSES/MIT.txt` and
+`LICENSES/Apache-2.0.txt`. The root `LICENSE` holds the Apache-2.0 text alone
+so license-detection tools can identify the project.
+
+Everything at and before `pre-apache-2.0` is MIT. The motivation for the
+Apache-2.0 side is its patent-termination and trademark non-grant clauses;
+other holders' work is unchanged under MIT.
+
+Authorship notices are recorded **additively** rather than by erasing earlier
+lines — both MIT and Apache-2.0 require existing copyright notices to be
+preserved in derived works. The same rule applies to the third-party
+components listed below, which keep their own licenses.
 
 ---
 

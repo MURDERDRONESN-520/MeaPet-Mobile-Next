@@ -1,3 +1,30 @@
+/*
+ * Copyright (c) 2026 llz121517
+ * Copyright (c) 2026 FlexiAtom
+ * Copyright (c) 2026 furina315
+ * Copyright (c) 2026 白喵喵喵喵
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+*/
+
 import java.util.Properties
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -71,14 +98,17 @@ val canSignRelease: Boolean =
         !releaseKeyAlias.isNullOrEmpty() &&
         !releaseKeyPassword.isNullOrEmpty()
 
-// 「关于 → 开源许可」要在应用里读到 LICENSE 与 NOTICE 全文。文本只有一份真值——仓库根那两个文件；
+// 「关于 → 开源许可」要在应用里读到许可证与 NOTICE 全文。文本只有一份真值——仓库里那几个文件；
 // 打包时原样复制进一个生成的 assets 目录，而不是往 src/main/assets 里手抄一份副本：
 // 手抄的那份改了根文件不会跟着改，用户在应用里读到的许可条款就成了过期文本（比没有更难堪）。
+// 双许可证：根目录 LICENSE 是 Apache-2.0 全文（给工具识别用），仓库里还有 192 个 MIT 文件编进 APK，
+// MIT 要求许可声明随副本分发——所以 LICENSES/ 两份全文都必须进包，不能只打根 LICENSE。
 val copyLegalDocs = tasks.register<LegalDocsTask>("copyLegalDocs") {
-    description = "把仓库根的 LICENSE / NOTICE.md 原样打进 assets/legal/"
+    description = "把仓库根的 LICENSE / LICENSES/ / NOTICE.md 原样打进 assets/legal/"
     outputDir.set(layout.buildDirectory.dir("generated/legalAssets"))
     into(outputDir)
     from(rootProject.file("LICENSE")) { into("legal") }
+    from(rootProject.file("LICENSES")) { into("legal/LICENSES") }
     from(rootProject.file("NOTICE.md")) { into("legal") }
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }

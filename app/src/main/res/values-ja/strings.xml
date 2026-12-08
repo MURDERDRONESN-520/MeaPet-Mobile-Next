@@ -1,3 +1,28 @@
+<!--
+Copyright (c) 2026 FlexiAtom
+Copyright (c) 2026 MuXue
+
+SPDX-License-Identifier: MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+
 <resources>
     <!-- app_name 不訳（ブランド名、全言語同値。既定側で translatable="false"） -->
 
@@ -51,7 +76,7 @@
     <string name="settings_dynamic_color_label">ダイナミックカラー</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">アシスタントアバター</string>
-    <string name="settings_license_intro">本アプリは MIT ライセンスでオープンソース化されています。以下は同梱の全文です（ビルド時にリポジトリルートからそのままコピー、リポジトリ内のものと同一）</string>
+    <string name="settings_license_intro">本アプリはファイルごとに MIT と Apache-2.0 のデュアルライセンスです。メンテナー単独のファイルは Apache-2.0、他のコントリビューターが含まれるファイルは MIT。以下は同梱の両全文です（ビルド時にそのままコピー、リポジトリ内と同一）</string>
     <string name="settings_notice_intro">サードパーティコンポーネントは上記の MIT ライセンスの適用外です。以下に 1 件ずつ表記します（同様にリポジトリルートからそのままコピー）</string>
 
     <!-- SettingsCommon.kt -->

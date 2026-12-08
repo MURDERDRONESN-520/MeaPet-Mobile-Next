@@ -1,3 +1,29 @@
+<!--
+Copyright (c) 2026 llz121517
+Copyright (c) 2026 FlexiAtom
+Copyright (c) 2026 MuXue
+
+SPDX-License-Identifier: MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+
 <resources>
     <!-- app_name 是品牌名不译：translatable="false" 让 lint 不再要求各语言档照抄 -->
     <string name="app_name" translatable="false">MeaPet</string>
@@ -52,7 +78,7 @@
     <string name="settings_dynamic_color_label">动态取色</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">助手头像</string>
-    <string name="settings_license_intro">本应用以 MIT 许可证开源，下面是随包全文（构建时从仓库根原样复制，与仓库里那份逐字节相同）</string>
+    <string name="settings_license_intro">本应用按文件采用 MIT 与 Apache-2.0 双许可证：仅维护者版权的文件是 Apache-2.0，含其他贡献者的是 MIT。下面两份都是随包全文（构建时从仓库原样复制，逐字节相同）</string>
     <string name="settings_notice_intro">第三方组件不受上面的 MIT 许可覆盖，逐条声明如下（同样从仓库根原样复制）</string>
 
     <!-- SettingsCommon.kt -->

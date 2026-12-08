@@ -266,6 +266,15 @@ sherpa-onnx  ·  Kotlin 2.2 / AGP 9.3 / minSdk 26
 
 ## 许可证
 
-本项目基于 [MIT](LICENSE) 许可证开源。版权按贡献分段持有：原版代码归 llz121517，本社区版发布线上的修改与新增归 FlexiAtom，两行版权声明都保留在 `LICENSE` 里（MIT 要求原版权声明随副本一起分发，所以是追加而不是替换）。
+本项目采用**逐文件双许可证**（per-file dual license），自 tag `pre-apache-2.0`（MIT 截止点）之后生效：
+
+| 文件头标注 | 适用文件 | 许可证全文 |
+|---|---|---|
+| `SPDX-License-Identifier: Apache-2.0` | 仅 FlexiAtom 持有版权的文件 | [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt) |
+| `SPDX-License-Identifier: MIT` | 含其它贡献者（llz121517、furina315、白喵喵喵喵、MuXue 等）贡献的文件 | [`LICENSES/MIT.txt`](LICENSES/MIT.txt) |
+
+每个源文件的头部 SPDX 行是该文件的权威许可声明；仓库根的 [`LICENSE`](LICENSE) 是 Apache-2.0 原文（给工具识别项目主许可证用），两份全文都在 `LICENSES/`。
+
+判定依据是 `git log --follow` 的作者与 `Co-Authored-By` 署名：只要出现非 FlexiAtom 的作者，该文件即保持 MIT——不经其他版权持有人同意不单方改变其作品的许可条款。`pre-apache-2.0` 及之前的所有提交一律为 MIT。边界与脚本见 [`tools/license_headers.py`](tools/license_headers.py) 与 [`NOTICE.md`](NOTICE.md) 的 Project Copyright 节。
 
 本项目包含 Live2D 等第三方组件，其许可证条款详见 [NOTICE.md](NOTICE.md)。使用 Live2D Cubism Core 需要单独下载并接受 Live2D 专有软件许可协议。应用内 Live2D 角色模型来源见上文「Live2D 模型来源」。
