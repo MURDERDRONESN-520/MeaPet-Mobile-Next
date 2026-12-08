@@ -20,6 +20,7 @@ package com.meapet.mobile.widget
 
 import androidx.annotation.StringRes
 import com.meapet.mobile.R
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -70,10 +71,28 @@ data class WidgetPlacement(
      */
     val fontSizeSp: Int = 0,
     /**
-     * 长宽比（宽/高，custom_text 专用）。**0 同样是「未选」哨兵** = 变体默认比例（老摆位形状不变）；
-     * 非 0 时按**面积守恒**重排边长（见 [baseSizeDp]）。其余类目恒 0f。
+     * 长宽比（宽/高）。**0 同样是「未选」哨兵** = 变体默认比例（老摆位形状不变）；
+     * 非 0 时按**面积守恒**重排边长（见 [baseSizeDp]）。【widget-appearance-tuning：泛化为通用外观，
+     * 只有类目声明 supportsAppearance 才保留，否则 by sanitize 归零。】
      */
     val boxRatio: Float = 0f,
+    /**
+     * 文字颜色 ARGB（widget-appearance-tuning，每组件各一份）。
+     * **0 是「未选」哨兵** = 跟随 `MaterialTheme.colorScheme.onSurface`（老外观逐字节不变）；
+     * 非 0 为 `androidx.compose.ui.graphics.Color.toArgb()` 的值，渲染处还原。
+     * 只有类目声明 supportsAppearance 才保留，否则 sanitize 归零。
+     */
+    val textColorArgb: Int = 0,
+    /**
+     * 背景透明度（widget-appearance-tuning，每组件各一份，合法轨 0..1）。
+     * **[WidgetCatalog.UNSET_BACKGROUND_ALPHA](-1f) 是「未选」哨兵** = 原写死的 0.82f（老外观逐字节不变）；
+     * 非哨兵由 [WidgetCatalog.clampBackgroundAlphaStored] 夹轨，0f 是合法的「全透明」档（人裁 2026-12-08）。
+     * 只有类目声明 supportsAppearance 才保留，否则 sanitize 归哨兵。
+     *
+     * 键名随 0f 归真档这件事换轨（[WidgetCatalog.UNSET_BACKGROUND_ALPHA] 的注释说清了为什么不能沿用旧键）。
+     */
+    @SerialName("backgroundOpacity")
+    val backgroundAlpha: Float = WidgetCatalog.UNSET_BACKGROUND_ALPHA,
 ) {
     /**
      * 实例唯一键：命中/持有/去重全走它，不再走裸 id。
@@ -137,7 +156,24 @@ object WidgetCatalog {
         val key: String get() = "$id:$style"
     }
 
-    data class Category(val id: String, @StringRes val label: Int, val defaultStyle: String, val variants: List<Variant>)
+    /**
+     * 组件类目（widget-appearance-tuning）：外观分两族、声明在类目自身，而不是 sanitize 里逐个判 id——
+     * 这是把「备忘专用」泛化成通用能力的关键：新类目要么显式声明吃、要么默认不吃，
+     * 不再每加一个类目就改一次 sanitize 门。默认 false（未知/将来类目不动外观，守旧表字节）。
+     *
+     * - [supportsAppearance] = 吃**文字颜色 / 背景透明度**：全类目（九类目全开）。
+     * - [supportsTextTuning] = 吃**字号 / 长宽比**：**只 custom_text**（人裁 2026-12-08）——
+     *   字号的目的是字的大小，靠摆位缩放即可达到（备忘字号已脱钩 scale 才需要独立档）；
+     *   长宽比应由内容决定（如天气），人手改容易超出盒子。
+     */
+    data class Category(
+        val id: String,
+        @StringRes val label: Int,
+        val defaultStyle: String,
+        val variants: List<Variant>,
+        val supportsAppearance: Boolean = false,
+        val supportsTextTuning: Boolean = false,
+    )
 
     /** 行序即货架序（人裁：时钟/日历/天气/小游戏/地点）；games 在 mini-games 落地前是空类目。 */
     val CATEGORIES = listOf(
@@ -150,13 +186,15 @@ object WidgetCatalog {
                 Variant(CLOCK, STYLE_DIAL, R.string.widget_v_clock_dial, 88f, 88f),
                 Variant(CLOCK, STYLE_DIAL_DATE, R.string.widget_v_clock_dial_date, 88f, 88f),
                 Variant(CLOCK, STYLE_DIAL_TOGETHER, R.string.widget_v_clock_dial_together, 88f, 88f),
-            )
+            ),
+            supportsAppearance = true,
         ),
         Category(
             CALENDAR, R.string.widget_cat_calendar, STYLE_DATE_TEXT, listOf(
                 Variant(CALENDAR, STYLE_DATE_TEXT, R.string.widget_v_calendar_date_text, 110f, 44f),
                 Variant(CALENDAR, STYLE_MONTH_GRID, R.string.widget_v_calendar_month_grid, 150f, 144f),
-            )
+            ),
+            supportsAppearance = true,
         ),
         // 天气：文字变体（默认，老摆位不动）+ 图标三形态（widget-variant-expansion）。
         Category(
@@ -165,7 +203,8 @@ object WidgetCatalog {
                 Variant(WEATHER, STYLE_ICON, R.string.widget_v_weather_icon, 48f, 48f),
                 Variant(WEATHER, STYLE_ICON_TEMP, R.string.widget_v_weather_icon_temp, 96f, 48f),
                 Variant(WEATHER, STYLE_ICON_TEMP_CONDITION, R.string.widget_v_weather_icon_temp_condition, 150f, 48f),
-            )
+            ),
+            supportsAppearance = true,
         ),
         // style 名与 game.GameType 小写一一对应（点按进对局的映射就靠这条）。
         Category(
@@ -175,15 +214,17 @@ object WidgetCatalog {
                 Variant(GAMES, "ludo", R.string.widget_v_games_ludo, 110f, 44f),
                 Variant(GAMES, "go", R.string.widget_v_games_go, 110f, 44f),
                 Variant(GAMES, "chess", R.string.widget_v_games_chess, 110f, 44f),
-            )
+            ),
+            supportsAppearance = true,
         ),
-        Category(LOCATION, R.string.widget_cat_location, STYLE_DEFAULT, listOf(Variant(LOCATION, STYLE_DEFAULT, R.string.widget_cat_location, 120f, 40f))),
+        Category(LOCATION, R.string.widget_cat_location, STYLE_DEFAULT, listOf(Variant(LOCATION, STYLE_DEFAULT, R.string.widget_cat_location, 120f, 40f)), supportsAppearance = true),
         // 三个入口组件（menu-to-widget-entry）：每类目一个默认变体，点按开对应页。
-        Category(DIARY, R.string.common_diary, STYLE_DEFAULT, listOf(Variant(DIARY, STYLE_DEFAULT, R.string.widget_v_diary, 96f, 44f))),
-        Category(NOTES, R.string.common_notes, STYLE_DEFAULT, listOf(Variant(NOTES, STYLE_DEFAULT, R.string.widget_v_notes, 96f, 44f))),
-        Category(AFFECTION, R.string.menu_affection, STYLE_DEFAULT, listOf(Variant(AFFECTION, STYLE_DEFAULT, R.string.widget_v_affection, 96f, 44f))),
+        Category(DIARY, R.string.common_diary, STYLE_DEFAULT, listOf(Variant(DIARY, STYLE_DEFAULT, R.string.widget_v_diary, 96f, 44f)), supportsAppearance = true),
+        Category(NOTES, R.string.common_notes, STYLE_DEFAULT, listOf(Variant(NOTES, STYLE_DEFAULT, R.string.widget_v_notes, 96f, 44f)), supportsAppearance = true),
+        Category(AFFECTION, R.string.menu_affection, STYLE_DEFAULT, listOf(Variant(AFFECTION, STYLE_DEFAULT, R.string.widget_v_affection, 96f, 44f)), supportsAppearance = true),
         // 自定义文本（widget-variant-expansion）：类目只有默认变体，多条靠 uid 区分实例。
-        Category(CUSTOM_TEXT, R.string.widget_cat_custom_text, STYLE_DEFAULT, listOf(Variant(CUSTOM_TEXT, STYLE_DEFAULT, R.string.widget_v_custom_text, 140f, 60f))),
+        // 两族外观全吃（人裁 2026-12-06 字号四档/比例五档 + 2026-12-08 收紧后仍保文本族）。
+        Category(CUSTOM_TEXT, R.string.widget_cat_custom_text, STYLE_DEFAULT, listOf(Variant(CUSTOM_TEXT, STYLE_DEFAULT, R.string.widget_v_custom_text, 140f, 60f)), supportsAppearance = true, supportsTextTuning = true),
     )
 
     val VARIANTS: List<Variant> = CATEGORIES.flatMap { it.variants }
@@ -254,6 +295,33 @@ object WidgetCatalog {
     fun clampRatioStored(v: Float): Float =
         if (v <= 0f) 0f else v.coerceIn(CUSTOM_TEXT_MIN_RATIO, CUSTOM_TEXT_MAX_RATIO)
 
+    // ── 通用外观轨（widget-appearance-tuning，每组件各一份）──
+    /** 默认背景透明度——落地前写死的 0.82f；「未选」哨兵解析成它，老外观逐字节不变。 */
+    const val DEFAULT_BACKGROUND_ALPHA = 0.82f
+    /** 合法轨下界（人裁 2026-12-08：加「百分之 0」全透明档，露出 Live2D/壁纸）。 */
+    const val MIN_BACKGROUND_ALPHA = 0f
+    const val MAX_BACKGROUND_ALPHA = 1f
+    /**
+     * 「未选」哨兵。合法轨是 0..1，负数在存储域里没有语义，所以哨兵取 **-1f 而不是 0f**——
+     * 0f 归给「全透明」这个真档（人裁 2026-12-08）。
+     *
+     * 序列化键随这次语义换轨改 [@SerialName]（见 WidgetPlacement.backgroundAlpha）：
+     * 旧键 `backgroundAlpha` 写的 `0.0` 意为「未选」，新域里 0 已是真档、二者不可共存；
+     * 该能力尚未发布过（只在验收构建里活过一天），旧键经 `ignoreUnknownKeys` 自然脱落 → 落哨兵 → 老外观不变。
+     */
+    const val UNSET_BACKGROUND_ALPHA = -1f
+    /** 颜色哨兵 0 = 跟随主题；非零为 ARGB 整数（Color.toArgb），无需夹轨——任意 32 位都是合法颜色。 */
+    fun clampTextColorStored(v: Int): Int = if (v == 0) 0 else v
+    /**
+     * 背景透明度存储夹轨：负数一律归「未选」哨兵（脏值与哨兵同族，合法域里没有负数）；
+     * 非负夹到 0..1，其中 0f 是合法的「全透明」档。同样是存哨兵、渲染处展开。
+     */
+    fun clampBackgroundAlphaStored(v: Float): Float =
+        if (v < 0f) UNSET_BACKGROUND_ALPHA else v.coerceIn(MIN_BACKGROUND_ALPHA, MAX_BACKGROUND_ALPHA)
+    /** 渲染背景透明度：哨兵（负数）→ 0.82f 老外观；0f → 全透明。 */
+    fun resolvedBackgroundAlpha(v: Float): Float =
+        if (v < 0f) DEFAULT_BACKGROUND_ALPHA else v.coerceIn(MIN_BACKGROUND_ALPHA, MAX_BACKGROUND_ALPHA)
+
     /**
      * 旧表迁移：裸 id `together` 归入时钟的相处样式；缺 style 的补类目默认。
      * **幂等**——迁移一次后的表再迁一次逐字段不变（setWidgets 每次写都过 sanitize，
@@ -282,6 +350,10 @@ object WidgetCatalog {
             .filter { category(it.id) != null && !it.uid.contains(':') }
             .map {
                 val multiInstance = it.id == CUSTOM_TEXT
+                // widget-appearance-tuning：外观吃不吃由**类目声明**决定，不再是 sanitize 里硬编码 id。
+                // 两族各自声明（人裁 2026-12-08）：字号/比例只 custom_text 吃，颜色/透明度全类目吃。
+                val supportsAppearance = category(it.id)?.supportsAppearance == true
+                val supportsTextTuning = category(it.id)?.supportsTextTuning == true
                 it.copy(
                     style = resolveStyle(it.id, it.style),
                     x = clampPos(it.x), y = clampPos(it.y), scale = clampScale(it.scale),
@@ -289,9 +361,12 @@ object WidgetCatalog {
                     // 「同 (id,style) 只容一条」这条既有不变量就不受 uid 影响。
                     uid = if (multiInstance) it.uid else "",
                     text = if (multiInstance) it.text else "",
-                    // 字号与比例同 uid/text 一样只有 custom_text 用得上：其余类目归零（未选哨兵）。
-                    fontSizeSp = if (multiInstance) clampFontSizeStored(it.fontSizeSp) else 0,
-                    boxRatio = if (multiInstance) clampRatioStored(it.boxRatio) else 0f,
+                    // 字号/比例走 supportsTextTuning，颜色/透明度走 supportsAppearance；
+                    // 不吃的一律归零（未选哨兵）——旧表升级与「没开这个能力」逐字节等价。
+                    fontSizeSp = if (supportsTextTuning) clampFontSizeStored(it.fontSizeSp) else 0,
+                    boxRatio = if (supportsTextTuning) clampRatioStored(it.boxRatio) else 0f,
+                    textColorArgb = if (supportsAppearance) clampTextColorStored(it.textColorArgb) else 0,
+                    backgroundAlpha = if (supportsAppearance) clampBackgroundAlphaStored(it.backgroundAlpha) else UNSET_BACKGROUND_ALPHA,
                 )
             }
             .distinctBy { it.dedupeKey }

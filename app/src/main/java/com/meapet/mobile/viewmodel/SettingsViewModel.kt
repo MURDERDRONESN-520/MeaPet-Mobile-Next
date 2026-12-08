@@ -1482,21 +1482,34 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * 编辑已有组件的自定义文本与个性化尺寸（custom_text 专用）：按实例键定位后落盘。
+     * 保存一条组件的文本与外观（✎ 弹窗统一入口，widget-appearance-tuning，每组件各一份）。
      *
-     * [fontSp]/[boxRatio] 原样存（0=未选哨兵，渲染处解析成默认档/变体默认形状）——
-     * 不在这里展开默认值，免得「编辑一次就把老摆位写成显式值」，也让 JSON 往返保持无损。
-     * **故意不给默认值**：给了就等于允许某个调用方漏传，漏传即把该条已有的字号与比例静默清成未选。
+     * 入参全部是**存储口径**（0/0f = 未选哨兵），不在这里展开默认值——保持 JSON 往返无损、
+     * 老摆位不被写成显式值。只有类目声明 supportsAppearance 的才落外观值，其余类目由 sanitize 归零。
+     * 外观字段不进 dedupeKey，改外观不会产生重复条目。[text] 只 custom_text 消费。
      */
-    fun updateWidgetText(key: String, text: String, fontSp: Int, boxRatio: Float) {
+    fun updateWidgetAppearance(
+        key: String,
+        text: String,
+        fontSp: Int,
+        colorArgb: Int,
+        backgroundAlpha: Float,
+        boxRatio: Float,
+    ) {
         val next = _state.value.widgets.map {
-            if (it.key == key)
+            if (it.key == key) {
+                // 两族各自按类目声明落值（人裁 2026-12-08）：字号/比例只 supportsTextTuning 的类目吃，
+                // 其余类目归零——与 sanitize 同口径，内存态与盘上态一致、渲染侧读回即基础字号/默认形状。
+                val canTuneText = com.meapet.mobile.widget.WidgetCatalog.category(it.id)?.supportsTextTuning == true
                 it.copy(
-                    text = text,
-                    fontSizeSp = com.meapet.mobile.widget.WidgetCatalog.clampFontSizeStored(fontSp),
-                    boxRatio = com.meapet.mobile.widget.WidgetCatalog.clampRatioStored(boxRatio),
+                    // 文本只 custom_text 消费（与 sanitize 同口径）：其余类目保留原值，不写脏字段。
+                    text = if (it.id == com.meapet.mobile.widget.WidgetCatalog.CUSTOM_TEXT) text else it.text,
+                    fontSizeSp = if (canTuneText) com.meapet.mobile.widget.WidgetCatalog.clampFontSizeStored(fontSp) else 0,
+                    boxRatio = if (canTuneText) com.meapet.mobile.widget.WidgetCatalog.clampRatioStored(boxRatio) else 0f,
+                    textColorArgb = com.meapet.mobile.widget.WidgetCatalog.clampTextColorStored(colorArgb),
+                    backgroundAlpha = com.meapet.mobile.widget.WidgetCatalog.clampBackgroundAlphaStored(backgroundAlpha),
                 )
-            else it
+            } else it
         }
         _state.update { it.copy(widgets = next) }
         viewModelScope.launch { settingsManager.setWidgets(next) }

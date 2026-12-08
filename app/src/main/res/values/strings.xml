@@ -1398,4 +1398,15 @@ SOFTWARE.
     <string name="provider_page_model_efforts_hint">推理档位（逗号分隔）</string>
     <string name="api_error_timeout">请求超时，请检查网络或稍后重试</string>
     <string name="api_error_network">网络连接失败，请检查网络设置</string>
+    <string name="widget_appearance_color_theme">跟随主题</string>
+    <string name="widget_appearance_color_white">白</string>
+    <string name="widget_appearance_color_black">黑</string>
+    <string name="widget_appearance_color_red">红</string>
+    <string name="widget_appearance_color_blue">蓝</string>
+    <string name="widget_appearance_color_green">绿</string>
+    <string name="widget_edit_appearance_title">调外观</string>
+    <string name="custom_text_edit_color_label">文字颜色</string>
+    <string name="custom_text_edit_alpha_label">背景透明度</string>
+    <string name="custom_text_edit_alpha_default">默认</string>
+    <string name="custom_text_edit_alpha_pct_fmt">%d%%</string>
 </resources>

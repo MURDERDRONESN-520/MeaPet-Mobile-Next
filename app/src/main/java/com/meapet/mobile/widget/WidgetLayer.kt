@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,16 +51,18 @@ import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -73,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meapet.mobile.R
@@ -96,7 +100,55 @@ import java.util.Locale
  *
  * **层级**：调用方把它放在白区层**之前**（z 序在下），档2 的白区与渐变
  * 自然盖住组件——「与 Live2D 同处理」（人 2026-11-08 裁）在渲染侧就是这一句话。
+ *
+ * **外观**（widget-appearance-tuning，每组件各一份）：字号/文字颜色/背景透明度/长宽比随
+ * 每条 `WidgetPlacement` 存，渲染时解析成 [WidgetAppearanceSpec] 经 [LocalWidgetAppearance] 下发。
+ * 未选哨兵（字号 0 / 颜色 0 / 透明度 -1f）展开成落地前的默认值，老用户外观逐字节不变。
  */
+
+/**
+ * 一条组件实例的**已解析**外观（渲染真值，哨兵已展开）。
+ *
+ * - [fontSp]：0 表示「跟随类目原设计字号」，非 0 是用户选的字号档（覆盖）。
+ *   备忘的哨兵 0 在 [WidgetPlacement.customTextSpec] 解析成 14sp，与这里口径一致。
+ * - [textColor]：null = 跟随主题 `onSurface`；非 null 是用户选的 ARGB 颜色。
+ * - [backgroundAlpha]：已解析的背景透明度（0..1，默认 0.82；0 = 全透明）。
+ */
+data class WidgetAppearanceSpec(
+    val fontSp: Int,
+    val textColor: Color?,
+    val backgroundAlpha: Float,
+)
+
+/** 无外观覆盖（货架预览/调位预览用；保持落地前的默认观感）。 */
+private val DefaultAppearance = WidgetAppearanceSpec(0, null, WidgetCatalog.DEFAULT_BACKGROUND_ALPHA)
+
+/** 各组件自己的外观经它下发，内部 Content 不必逐个加参数。 */
+private val LocalWidgetAppearance = staticCompositionLocalOf { DefaultAppearance }
+
+/** 该实例的外观规格：哨兵展开，颜色 ARGB→Color。 */
+private fun WidgetPlacement.appearanceSpec(): WidgetAppearanceSpec = WidgetAppearanceSpec(
+    fontSp = fontSizeSp,
+    textColor = if (textColorArgb == 0) null else Color(textColorArgb),
+    backgroundAlpha = WidgetCatalog.resolvedBackgroundAlpha(backgroundAlpha),
+)
+
+/**
+ * 基础 sp（类目设计字号）经用户档位覆盖：0=保持基础，非 0=用用户档。
+ *
+ * 这样备忘的 14sp 默认与「字号脱离 scale」口径不变，其余类目也只在用户显式选了字号时才变——
+ * 一条公式覆盖所有类目，不给每个 Text 另造开关。
+ */
+@Composable
+private fun Int.widgetFont(): TextUnit {
+    val override = LocalWidgetAppearance.current.fontSp
+    return if (override == 0) this.sp else override.sp
+}
+
+@Composable
+private fun widgetTextColor(): Color =
+    LocalWidgetAppearance.current.textColor ?: MaterialTheme.colorScheme.onSurface
+
 @Composable
 fun WidgetLayer(
     placements: List<WidgetPlacement>,
@@ -166,6 +218,9 @@ fun WidgetLayer(
                     regionLabel = regionLabel,
                     weather = weather,
                     todoDays = todoDays,
+                    // widget-appearance-tuning：每组件外观下发；调位态也显示真实外观（只是点击让位），
+                    // 只有货架预览（不传 appearance，走默认值）才是默认外观。
+                    appearance = p.appearanceSpec(),
                     // 备忘规格整份转交（见 CustomTextSpec）；其余类目不消费。
                     customText = if (isCustomText) p.customTextSpec(variant, fontScale) else null,
                     // 调位模式下点击让位给调位手势：
@@ -188,6 +243,8 @@ fun WidgetContent(
     regionLabel: String? = null,
     weather: com.meapet.mobile.weather.WeatherSnapshot? = null,
     todoDays: Set<LocalDate>? = null,
+    /** 该实例外观（widget-appearance-tuning）；默认=落地前观感，货架/调位预览不传。 */
+    appearance: WidgetAppearanceSpec = DefaultAppearance,
     /**
      * 备忘的渲染规格（custom_text 专用，**无默认值**）。
      *
@@ -202,9 +259,16 @@ fun WidgetContent(
     onDateClick: ((LocalDate) -> Unit)?,
 ) {
     val resolved = WidgetCatalog.resolveStyle(id, style)
+    CompositionLocalProvider(
+        LocalWidgetAppearance provides appearance,
+        // 颜色覆盖走 LocalContentColor：Compose 的 Text 默认就取它，故未显式给 color 的正文
+        // 全部跟随用户选色；显式给了 color 的（占位灰、黄字待办、onPrimary 反色）保持语义不变。
+        LocalContentColor provides (appearance.textColor ?: MaterialTheme.colorScheme.onSurface),
+    ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+        // widget-appearance-tuning：底色 alpha 由该实例外观决定（哨兵已展开成 0.82f）。
+        color = MaterialTheme.colorScheme.surface.copy(alpha = appearance.backgroundAlpha),
         tonalElevation = 1.dp,
         // 持有反馈=红虚线包围盒，与 Live2D 命中框同款（人 2026-11-08 裁：
         // 灰细框恒亮既像常驻 UI 又易被当成组件的一部分，废）。
@@ -255,6 +319,7 @@ fun WidgetContent(
             })
         }
     }
+    } // CompositionLocalProvider
 }
 
 /**
@@ -378,7 +443,7 @@ private val minuteFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH
 private fun ClockContent() {
     Text(
         text = rememberNowMinute().format(minuteFormatter),
-        fontSize = 20.sp,
+        fontSize = 20.widgetFont(),
         fontWeight = FontWeight.Medium,
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -397,7 +462,7 @@ private fun TwoLineClock(bottom: @Composable () -> Unit) {
     ) {
         Text(
             text = rememberNowMinute().format(minuteFormatter),
-            fontSize = 18.sp,
+            fontSize = 18.widgetFont(),
             fontWeight = FontWeight.Medium,
         )
         bottom()
@@ -415,11 +480,13 @@ private fun togetherText(firstChatDate: Long): String =
  *  autoSize 缩字：en/ja 文案比 zh 长一倍多，定字号会溢出组件（人测 2026-11-12）。 */
 @Composable
 private fun TogetherLine(firstChatDate: Long, fontSize: Int = 12) {
+    // widget-appearance-tuning：用户选了字号就覆盖设计档；autoSize 只准往小缩（口径不变）。
+    val effectiveSp = LocalWidgetAppearance.current.fontSp.takeIf { it != 0 } ?: fontSize
     Text(
         text = togetherText(firstChatDate),
-        fontSize = fontSize.sp,
+        fontSize = effectiveSp.sp,
         maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = fontSize.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = effectiveSp.sp),
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -429,7 +496,7 @@ private fun TogetherLine(firstChatDate: Long, fontSize: Int = 12) {
 private fun TogetherContent(firstChatDate: Long) {
     Text(
         text = togetherText(firstChatDate),
-        fontSize = 16.sp,
+        fontSize = 16.widgetFont(),
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 16.sp),
         modifier = Modifier
@@ -453,7 +520,7 @@ private fun RegionWeatherLine(regionLabel: String?, weather: com.meapet.mobile.w
     val region = regionLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.widget_location_placeholder)
     Text(
         text = "$region · ${weatherDisplayText(weather, System.currentTimeMillis())}",
-        fontSize = 12.sp,
+        fontSize = 12.widgetFont(),
         maxLines = 1,
     )
 }
@@ -463,7 +530,7 @@ private fun RegionWeatherLine(regionLabel: String?, weather: com.meapet.mobile.w
 private fun LocationContent(regionLabel: String?) {
     Text(
         text = regionLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.widget_location_placeholder),
-        fontSize = 16.sp,
+        fontSize = 16.widgetFont(),
         maxLines = 1,
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -484,7 +551,7 @@ private fun WeatherContent(style: String, snapshot: com.meapet.mobile.weather.We
     if (style == WidgetCatalog.STYLE_DEFAULT) {
         Text(
             text = weatherDisplayText(snapshot, System.currentTimeMillis()),
-            fontSize = 16.sp,
+            fontSize = 16.widgetFont(),
             maxLines = 1,
             modifier = Modifier
                 .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -499,7 +566,7 @@ private fun WeatherContent(style: String, snapshot: com.meapet.mobile.weather.We
         // 占位落在图标位上仍是文字：图标只在真知道天是什么的时候才画
         Text(
             text = weatherDisplayText(snapshot, now),
-            fontSize = 14.sp,
+            fontSize = 14.widgetFont(),
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -530,7 +597,7 @@ private fun WeatherContent(style: String, snapshot: com.meapet.mobile.weather.We
             WeatherIcon(kind, modifier = Modifier.size(26.dp), contentDescription = null)
             Text(
                 text = temp,
-                fontSize = 20.sp,
+                fontSize = 20.widgetFont(),
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 20.sp),
@@ -546,7 +613,7 @@ private fun WeatherContent(style: String, snapshot: com.meapet.mobile.weather.We
             WeatherIcon(kind, modifier = Modifier.size(26.dp), contentDescription = null)
             Text(
                 text = "$temp ${reading.condition}",
-                fontSize = 14.sp,
+                fontSize = 14.widgetFont(),
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
             )
@@ -639,7 +706,7 @@ private fun DialClockContent(showDate: Boolean, showTogether: Boolean, firstChat
         if (showTogether) {
             Text(
                 text = togetherText(firstChatDate),
-                fontSize = 9.sp,
+                fontSize = 9.widgetFont(),
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 9.sp),
                 modifier = Modifier.offset(y = (radiusDp / 2).dp),
@@ -660,7 +727,7 @@ private fun SquareDateCell(text: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = text,
-            fontSize = 9.sp,
+            fontSize = 9.widgetFont(),
             lineHeight = 12.sp,
             maxLines = 1,
             textAlign = TextAlign.Center,
@@ -677,7 +744,7 @@ private fun CalendarDateTextContent() {
     val formatter = remember(pattern) { DateTimeFormatter.ofPattern(pattern, Locale.CHINA) }
     Text(
         text = LocalDate.now(ZoneId.systemDefault()).format(formatter),
-        fontSize = 18.sp,
+        fontSize = 18.widgetFont(),
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         modifier = Modifier
@@ -707,7 +774,7 @@ private fun CalendarGridContent(todoDays: Set<LocalDate>?, onDateClick: ((LocalD
             for (w in weekdays) {
                 Text(
                     text = w,
-                    fontSize = 8.sp,
+                    fontSize = 8.widgetFont(),
                     lineHeight = 11.sp,
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
@@ -745,9 +812,9 @@ private fun CalendarGridContent(todoDays: Set<LocalDate>?, onDateClick: ((LocalD
                                     // 仍留余量不裁字下缘（2026-11-09 教训）。
                                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center) {
-                                        Text(day!!.dayOfMonth.toString(), fontSize = 7.sp, lineHeight = 8.sp,
+                                        Text(day!!.dayOfMonth.toString(), fontSize = 7.widgetFont(), lineHeight = 8.sp,
                                             maxLines = 1, color = MaterialTheme.colorScheme.onPrimary, textAlign = TextAlign.Center)
-                                        Text("待办", fontSize = 6.sp, lineHeight = 6.sp,
+                                        Text("待办", fontSize = 6.widgetFont(), lineHeight = 6.sp,
                                             color = MaterialTheme.colorScheme.onPrimary, textAlign = TextAlign.Center,
                                             overflow = TextOverflow.Visible, // 取消裁剪：字形超出 lineHeight 盒也不裁下缘
                                             modifier = Modifier.offset(y = (-2).dp)) // 上移紧贴数字，压缩两行视觉空隙
@@ -755,7 +822,7 @@ private fun CalendarGridContent(todoDays: Set<LocalDate>?, onDateClick: ((LocalD
                                 } else {
                                     Text(
                                         text = day!!.dayOfMonth.toString(),
-                                        fontSize = 8.sp,
+                                        fontSize = 8.widgetFont(),
                                         lineHeight = 10.sp,
                                         maxLines = 1,
                                         color = MaterialTheme.colorScheme.onPrimary,
@@ -768,9 +835,9 @@ private fun CalendarGridContent(todoDays: Set<LocalDate>?, onDateClick: ((LocalD
                                 // 收紧两行行高（8sp+6sp=14sp < 18dp 格高）缩小间距；无待办分支保持原样（逐字节一致）。
                                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center) {
-                                    Text(day.dayOfMonth.toString(), fontSize = 8.sp, lineHeight = 8.sp,
+                                    Text(day.dayOfMonth.toString(), fontSize = 8.widgetFont(), lineHeight = 8.sp,
                                         maxLines = 1, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
-                                    Text("待办", fontSize = 6.sp, lineHeight = 6.sp,
+                                    Text("待办", fontSize = 6.widgetFont(), lineHeight = 6.sp,
                                         color = TodoMarkColor, textAlign = TextAlign.Center,
                                         overflow = TextOverflow.Visible, // 取消裁剪：字形超出 lineHeight 盒也不裁下缘
                                         modifier = Modifier.offset(y = (-2).dp)) // 上移紧贴数字，压缩两行视觉空隙
@@ -778,7 +845,7 @@ private fun CalendarGridContent(todoDays: Set<LocalDate>?, onDateClick: ((LocalD
                             } else {
                                 Text(
                                     text = day.dayOfMonth.toString(),
-                                    fontSize = 8.sp,
+                                    fontSize = 8.widgetFont(),
                                     lineHeight = 10.sp,
                                     maxLines = 1,
                                     color = MaterialTheme.colorScheme.onSurface,

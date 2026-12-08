@@ -129,8 +129,13 @@ fun PetAdjustLayer(
     onZoomWidget: (key: String, factor: Float) -> Unit,
     onFork: () -> Unit,
     onRemoveHeld: () -> Unit,
-    /** 保存某条 custom_text 的文本与个性化尺寸（编辑框「保存」；0/0f=未选哨兵）。 */
-    onUpdateWidgetText: (key: String, text: String, fontSp: Int, boxRatio: Float) -> Unit,
+    /**
+     * 保存某条组件的文本与外观（✎ 弹窗「保存」；0/0f=未选哨兵）。
+     *
+     * widget-appearance-tuning：文本只 custom_text 吃，四项外观随类目声明吃不吃（人裁 2026-12-08
+     * 沿袭备忘 ✎ 入口，不另建设置页子页）。
+     */
+    onUpdateWidget: (key: String, text: String, fontSp: Int, colorArgb: Int, backgroundAlpha: Float, boxRatio: Float) -> Unit,
     /** 删除某条组件（编辑框里把文本清空即删——留一条空备忘没有意义）。 */
     onRemoveWidget: (key: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -156,15 +161,22 @@ fun PetAdjustLayer(
     // 编辑框里正选的字号与长宽比（0=未选哨兵，与存储口径一致；打开时从那条读回来）。
     var editFontSp by remember { mutableStateOf(0) }
     var editRatio by remember { mutableStateOf(0f) }
-    // 持有的是不是 custom_text：只有它可以编辑文本（✎ 按钮出现的判据）。
-    val heldIsCustomText = widgets.any { it.key == heldWidgetKey && it.id == WidgetCatalog.CUSTOM_TEXT }
+    // 文字颜色与背景透明度（widget-appearance-tuning）：哨兵 0=跟随主题、-1f=未选（渲染成默认 0.82）。
+    var editColorArgb by remember { mutableStateOf(0) }
+    var editAlpha by remember { mutableStateOf(WidgetCatalog.UNSET_BACKGROUND_ALPHA) }
+    val heldWidget = widgets.firstOrNull { it.key == heldWidgetKey }
+    // ✎ 按钮出现的判据：类目声明吃外观（supportsAppearance）——泛化后所有组件都可调外观（人裁 2026-12-08）。
+    // （文本框/字号/比例另按 supportsTextTuning 分档，见编辑框本体。）
+    val heldSupportsAppearance = WidgetCatalog.category(heldWidget?.id ?: "")?.supportsAppearance == true
 
     fun openEditor(key: String, isNew: Boolean) {
         val w = widgets.firstOrNull { it.key == key }
         editText = w?.text.orEmpty()
-        // 新增那条不在表里（或刚落表），读回来就是 0/0f——正是「未选」哨兵，与存储口径一致。
+        // 新增那条不在表里（或刚落表），读回来就是哨兵（字号 0 / 比例 0f / 透明度 -1f），与存储口径一致。
         editFontSp = w?.fontSizeSp ?: 0
         editRatio = w?.boxRatio ?: 0f
+        editColorArgb = w?.textColorArgb ?: 0
+        editAlpha = w?.backgroundAlpha ?: WidgetCatalog.UNSET_BACKGROUND_ALPHA
         editingKey = key
         editingIsNew = isNew
     }
@@ -176,9 +188,12 @@ fun PetAdjustLayer(
      */
     fun closeEditor(save: Boolean) {
         val key = editingKey ?: return
+        // 「空文本即删」只对 custom_text 成立（留一条空备忘没有意义）；其余类目不消费 text，
+        // 外观保存照常走，绝不因文本框为空而删组件。
+        val isTextWidget = widgets.firstOrNull { it.key == key }?.id == WidgetCatalog.CUSTOM_TEXT
         if (save) {
-            if (editText.isBlank()) onRemoveWidget(key)
-            else onUpdateWidgetText(key, editText.trim(), editFontSp, editRatio)
+            if (isTextWidget && editText.isBlank()) onRemoveWidget(key)
+            else onUpdateWidget(key, editText.trim(), editFontSp, editColorArgb, editAlpha, editRatio)
         } else if (editingIsNew) {
             onRemoveWidget(key)
         }
@@ -326,9 +341,10 @@ fun PetAdjustLayer(
                 .safeDrawingPadding()
                 .padding(20.dp),
         ) {
-            // ✎：持有的是备忘才给编辑入口（人裁 2026-12-06「加持有态编辑按钮」）。
+            // ✎：持有的是备忘才给编辑入口（人裁 2026-12-06「加持有态编辑按钮」）；
+            // widget-appearance-tuning 泛化后，所有吃外观的类目都给（人裁 2026-12-08「沿袭备忘的 ✎」）。
             // 与垃圾桶同为 Initial-pass 自写点击——理由见文件头（普通 tap 会被激活态手势取消）。
-            if (heldWidgetKey != null && heldIsCustomText) {
+            if (heldWidgetKey != null && heldSupportsAppearance) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -541,54 +557,105 @@ fun PetAdjustLayer(
                 }
             }
         }
-        // ── custom_text 编辑框（人裁 2026-12-06：点按新增后立即弹；持有态 ✎ 弹同一个）
-        //    同一批里加「字号四档 + 长宽比五档」（人裁 2026-12-06「固定大小会导致超出和过大」）──
+        // ── 组件编辑框（人裁 2026-12-06：点按新增后立即弹；持有态 ✎ 弹同一个）
+        //    同一批里加「字号四档 + 长宽比五档」（人裁 2026-12-06「固定大小会导致超出和过大」）；
+        //    widget-appearance-tuning 泛化后追加「文字颜色 + 背景透明度」两档（人 2026-12-08 裁
+        //    沿袭这个弹窗，不另建设置页子页）。
+        //    两族分档（人裁 2026-12-08 收紧）：文本框 + 字号 + 长宽比只 supportsTextTuning 的类目出
+        //    （字号靠缩放即可、比例该由内容自动调）；文字颜色 + 背景透明度全类目出。
         val editing = editingKey
         if (editing != null) {
+            val editingWidget = widgets.firstOrNull { it.key == editing }
+            val editingIsTextWidget = editingWidget?.id == WidgetCatalog.CUSTOM_TEXT
+            val editingSupportsTextTuning =
+                WidgetCatalog.category(editingWidget?.id ?: "")?.supportsTextTuning == true
             AlertDialog(
                 // 三种出口（保存 / 取消 / 点弹窗外）全部汇到 closeEditor，口径只有一份。
                 // 原先取消与点外部只置 editingKey=null，绕过了 editingIsNew 那条清理——
                 // 于是「点按新增后立刻取消」会留下一条空备忘，与返回键的行为不一致。
                 onDismissRequest = { closeEditor(false) },
-                title = { Text(stringResource(R.string.custom_text_edit_title)) },
+                title = {
+                    Text(stringResource(
+                        if (editingIsTextWidget) R.string.custom_text_edit_title
+                        else R.string.widget_edit_appearance_title
+                    ))
+                },
                 text = {
                     Column {
-                        OutlinedTextField(
-                            value = editText,
-                            onValueChange = { editText = it },
-                            label = { Text(stringResource(R.string.custom_text_edit_hint)) },
-                            maxLines = 4,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
+                        if (editingIsTextWidget) {
+                            OutlinedTextField(
+                                value = editText,
+                                onValueChange = { editText = it },
+                                label = { Text(stringResource(R.string.custom_text_edit_hint)) },
+                                maxLines = 4,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        // 字号 + 长宽比只给 supportsTextTuning 的类目（人裁 2026-12-08：
+                        // 字号的目的是字的大小、靠缩放即可达到；比例该由内容自动调，人手改易超出）。
+                        if (editingSupportsTextTuning) {
+                            Text(
+                                stringResource(R.string.custom_text_edit_font_label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            ChoiceChipRow(
+                                options = WidgetCatalog.CUSTOM_TEXT_FONT_PRESETS_SP.map {
+                                    it to stringResource(R.string.custom_text_edit_font_sp_fmt, it)
+                                },
+                                // 备忘哨兵 0 即默认档 14sp——高亮 14 而不是让它落空。
+                                selectedValue = if (editFontSp == 0)
+                                    WidgetCatalog.CUSTOM_TEXT_DEFAULT_FONT_SP else editFontSp,
+                                onSelect = { editFontSp = it },
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
                         Text(
-                            stringResource(R.string.custom_text_edit_font_label),
+                            stringResource(R.string.custom_text_edit_color_label),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
                         ChoiceChipRow(
-                            options = WidgetCatalog.CUSTOM_TEXT_FONT_PRESETS_SP.map {
-                                it to stringResource(R.string.custom_text_edit_font_sp_fmt, it)
+                            options = WIDGET_TEXT_COLOR_PRESETS.map { (argb, labelRes) ->
+                                argb to stringResource(labelRes)
                             },
-                            selectedValue = if (editFontSp == 0)
-                                WidgetCatalog.CUSTOM_TEXT_DEFAULT_FONT_SP else editFontSp,
-                            onSelect = { editFontSp = it },
+                            selectedValue = editColorArgb,
+                            onSelect = { editColorArgb = it },
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            stringResource(R.string.custom_text_edit_ratio_label),
+                            stringResource(R.string.custom_text_edit_alpha_label),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
                         ChoiceChipRow(
-                            options = WidgetCatalog.CUSTOM_TEXT_RATIO_PRESETS.map { (r, labelRes) ->
-                                r to stringResource(labelRes)
+                            options = WIDGET_ALPHA_PRESETS.map { v ->
+                                v to if (v < 0f) stringResource(R.string.custom_text_edit_alpha_default)
+                                else stringResource(R.string.custom_text_edit_alpha_pct_fmt, (v * 100).toInt())
                             },
-                            selectedValue = editRatio,
-                            onSelect = { editRatio = it },
+                            selectedValue = editAlpha,
+                            onSelect = { editAlpha = it },
                         )
+                        if (editingSupportsTextTuning) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                stringResource(R.string.custom_text_edit_ratio_label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            ChoiceChipRow(
+                                options = WidgetCatalog.CUSTOM_TEXT_RATIO_PRESETS.map { (r, labelRes) ->
+                                    r to stringResource(labelRes)
+                                },
+                                selectedValue = editRatio,
+                                onSelect = { editRatio = it },
+                            )
+                        }
                     }
                 },
                 confirmButton = {
@@ -601,6 +668,27 @@ fun PetAdjustLayer(
         }
     }
 }
+
+/**
+ * 编辑弹窗的文字颜色预设（widget-appearance-tuning）：首项 0 = 跟随主题（存储哨兵），
+ * 其余为固定 ARGB。颜色只影响组件正文，渲染侧走 LocalContentColor——
+ * 有语义的显式着色（占位灰、黄字待办、onPrimary 反色）不受影响。
+ */
+private val WIDGET_TEXT_COLOR_PRESETS: List<Pair<Int, Int>> = listOf(
+    0 to R.string.widget_appearance_color_theme,
+    -1 to R.string.widget_appearance_color_white,          // 0xFFFFFFFF（Int 下即 -1）
+    Int.MIN_VALUE to R.string.widget_appearance_color_black, // 0xFF000000（Int 下即 -16777216）
+    0xFFFF5252.toInt() to R.string.widget_appearance_color_red,
+    0xFF2196F3.toInt() to R.string.widget_appearance_color_blue,
+    0xFF4CAF50.toInt() to R.string.widget_appearance_color_green,
+)
+
+/**
+ * 编辑弹窗的背景透明度档：首项 [WidgetCatalog.UNSET_BACKGROUND_ALPHA] = 「默认」哨兵（渲染 0.82），
+ * 0f 是「百分之 0」全透明真档（人裁 2026-12-08，露出 Live2D/壁纸），其余为百分比档。
+ */
+private val WIDGET_ALPHA_PRESETS: List<Float> =
+    listOf(WidgetCatalog.UNSET_BACKGROUND_ALPHA, 0f, 0.2f, 0.5f, WidgetCatalog.DEFAULT_BACKGROUND_ALPHA, 1f)
 
 /**
  * 编辑弹窗里的单选 chip 行（字号四档 / 比例五档共用这一个）。

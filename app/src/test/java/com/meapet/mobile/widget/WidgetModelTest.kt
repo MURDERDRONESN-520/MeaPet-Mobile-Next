@@ -279,14 +279,21 @@ class WidgetModelTest {
     }
 
     @Test
-    fun `非备忘类目带字号与比例：sanitize 归零，个性化只属于备忘`() {
+    fun `非备忘类目吃颜色透明度但不吃字号比例（两族声明，人裁 2026-12-08 收紧）`() {
+        // 两族分立：supportsAppearance（颜色/透明度）全类目吃；
+        // supportsTextTuning（字号/比例）只 custom_text 吃——字号的目的靠缩放达到，比例该由内容自动调。
         val clean = WidgetCatalog.sanitize(listOf(
-            WidgetPlacement(WidgetCatalog.CLOCK, 0.2f, 0.2f, 1f, WidgetCatalog.STYLE_DIGITAL, fontSizeSp = 30, boxRatio = 3f),
+            WidgetPlacement(
+                WidgetCatalog.CLOCK, 0.2f, 0.2f, 1f, WidgetCatalog.STYLE_DIGITAL,
+                fontSizeSp = 30, boxRatio = 3f, textColorArgb = 0xFF00FF00.toInt(), backgroundAlpha = 0.5f,
+            ),
         ))
         assertEquals(0, clean[0].fontSizeSp)
-        assertEquals(0f, clean[0].boxRatio)
+        assertEquals(0f, clean[0].boxRatio, 0f)
+        assertEquals(0xFF00FF00.toInt(), clean[0].textColorArgb)
+        assertEquals(0.5f, clean[0].backgroundAlpha, 0f)
         val v = WidgetCatalog.variant(WidgetCatalog.CLOCK, WidgetCatalog.STYLE_DIGITAL)!!
-        assertEquals(Pair(v.baseWidthDp, v.baseHeightDp), clean[0].baseSizeDp(v))
+        assertEquals("比例归零=变体默认形状不变", Pair(v.baseWidthDp, v.baseHeightDp), clean[0].baseSizeDp(v))
     }
 
     @Test
