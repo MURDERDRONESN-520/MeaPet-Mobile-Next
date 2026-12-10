@@ -749,7 +749,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      * ② 用户还没定过的字段回填并落盘，让设置页一进去就有数（不是空框）；
      * ③ 交回 [applyOverlaySpec] 统一落窗——这里不自己算尺寸，免得两处口径分家。
      *
-     * 量测只该减面积：建议框比当前窗还大（pad 被污染、全透明误判）就当坏数据丢掉。
+     * 这里曾有一道「建议框比当前窗还大就当坏数据丢弃」的闸，已撤（overlay-pinch-zoom-gone，人裁 2026-12-11）。
+     * 它立时为「缩窗 = 削面积」服务（5e43bf3f，当时窗里有 68.5% 死区可削）；后端拿帧迁移后内容本就满幅，
+     * 前提消失，而它挡在 measuredUnits 赋值前，把 fixedScale 连同两指缩放一起废掉。
+     * 探针的 EMPTY 闸（samples<2）仍守着真坏数据。
      */
     private fun applyContentBox(
         boxWidth: Int,
@@ -759,12 +762,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         padPx: Int,
         units: OverlayContentFit.Units
     ) {
-        val lp = layoutParams ?: return
         if (boxWidth <= 0 || boxHeight <= 0) return
-        if (boxWidth >= lp.width && boxHeight >= lp.height && measuredRatio == 0f) {
-            Log.d(TAG, "内容框 $boxWidth x$boxHeight 不小于当前窗 ${lp.width}x${lp.height}，按坏数据丢弃")
-            return
-        }
         measuredUnits = units
         measuredRatio = boxWidth.toFloat() / boxHeight
         measuredBoxHDp = boxHeight / density
