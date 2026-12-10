@@ -41,45 +41,52 @@ components listed below, which keep their own licenses.
 
 ---
 
-## Live2D Cubism Framework (Java)
+## Ayagami — Live2D-compatible runtime (vendored)
 
-- **Location in this repo:** `app/src/main/java/com/live2d/`
-- **Copyright:** Copyright(c) Live2D Inc. All rights reserved.
-- **License:** Live2D Open Software License Agreement
-- **License text:** `app/src/main/java/com/live2d/LICENSE.md`
-- **URL:** https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html
+Model rendering no longer uses Live2D's official Cubism SDK. `tools/ayagami-android/`
+is a Rust + wgpu JNI bridge that parses and renders Live2D model files
+(`.moc3`, `.model3.json`, `.physics3.json`, `.motion3.json`) itself. It was adopted in the
+live2d-ayagami-migration commit (`git log --grep='官方 Cubism SDK 全删'`); nothing from
+Live2D Inc. is built, linked, or downloaded any more.
+
+- **Upstream:** [AyagamiDev/ayagami](https://github.com/AyagamiDev/ayagami)
+- **Vendored in this repo:** `tools/ayagami-android/vendor/ayagami/` and
+  `tools/ayagami-android/vendor/ayagami-render/`, version `0.2.0` (workspace
+  `version`), copied unmodified — verified 2026-12-10 with `diff -rq` against the
+  published `ayagami-0.2.0.crate` / `ayagami-render-0.2.0.crate` from crates.io: **no
+  differing files in either `src/`**. The one extra file in our copy,
+  `vendor/ayagami-render/index.html`, comes from the upstream git repository (the crate's
+  `include` list ships `*.rs`/`*.toml`/`*.wgsl` only); it is upstream's browser demo page,
+  not a local addition.
+- **Copyright:** Hoshino Lina «lina@lina.yt» — read out of each vendored crate's
+  `Cargo.toml` `authors` field
+- **License:** **MIT OR Apache-2.0** (upstream declares
+  `license = "MIT OR Apache-2.0"`; both full texts are kept with the vendor copy at
+  `tools/ayagami-android/vendor/LICENSE-APACHE` and `vendor/LICENSE-MIT`)
+- **Our choice:** this repository distributes Ayagami under the **Apache-2.0** side of
+  that dual license, matching the project's primary license. Choosing one side does not
+  remove the other side's obligations: Apache-2.0 §4 requires preserving the upstream
+  copyright notice and the license text, so the vendor directory and both license files
+  must travel with every distribution.
+- **Notes:** Ayagami is a community clean-room implementation and is **not** affiliated
+  with Live2D Inc. It does not link Cubism Core and it is not a substitute licensed by
+  Live2D; the previously required proprietary `Live2DCubismCore.aar` is gone from this
+  project entirely.
 
 ---
 
-## Live2D Cubism Framework Shader Resources
+## Live2D Cubism (removed — recorded so the history is not lost)
 
-- **Location in this repo:** `app/src/main/assets/com/live2d/`
-  (GLSL shader sources under `sdk/cubism/framework/shaders/`)
-- **Copyright:** Copyright(c) Live2D Inc. All rights reserved.
-- **License:** Live2D Open Software License Agreement
-- **License text:** `app/src/main/assets/com/live2d/LICENSE.md`
-- **URL:** https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html
-- **Notes:** These shader assets ship with the Cubism Java Framework,
-  which is part of Live2D Cubism Components and is available under the
-  Open Software License (same as the Framework code above). They are
-  **not** the sample character models listed under Live2D's Free
-  Material License. Only **Cubism Core** is under the Proprietary
-  Software License — see the next section.
+The Live2D Cubism Framework (Java), its GLSL shader resources, and the proprietary
+Cubism Core download were part of this project until live2d-ayagami-migration. They are
+**no longer present in the source tree, in the build graph, or in any APK built after it**.
+Verified 2026-12-10: no `io.live2d` import in app code, no Cubism dependency in
+`app/build.gradle.kts`, no `Live2DCubismCoreJNI.so` and no `com/live2d/` assets in the
+packaged APK, and no Cubism class reference in its dex.
 
----
-
-## Live2D Cubism Core (NOT included)
-
-Live2D Cubism Core is **not distributed** in this repository.
-It must be downloaded separately from the official Live2D website:
-
-  https://www.live2d.com/download/cubism-sdk/download-java/
-
-Cubism Core is subject to the **Live2D Proprietary Software License
-Agreement**, which you must accept directly with Live2D Inc.
-when downloading.
-
-  https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html
+The character model files the app ships and imports (`.moc3` and friends) are still
+Live2D-format **data**; the format itself is not a license obligation here. Copyright of
+the model assets is covered by the next section.
 
 ---
 
@@ -242,6 +249,48 @@ as literal LaTeX source in chat — a product trade-off, not a licensing one.
 
 **Decision (2026-11-05, maintainer): keep it.** With the Classpath exception in force there is
 nothing to fix, so formula rendering stays as it is.
+
+---
+
+## Runtime dependencies of the Rust rendering bridge
+
+`libayagami_android.so` statically links a Rust dependency tree that is not part of the
+Gradle set above, so it is recorded here. Evidence, not memory — the shipped set was
+resolved with:
+
+```
+cargo tree --locked -p ayagami-android --target aarch64-linux-android
+```
+
+→ **161 entries** (158 third-party crates + the 2 vendored `ayagami` crates + our own
+root crate), and each third-party license was read out of *that exact version's*
+`Cargo.toml` in the local crates.io registry (all 158 found; nothing guessed).
+
+- **116** declare plain MIT or Apache-2.0 — including the GPU layer itself
+  (`wgpu`, `wgpu-core`, `wgpu-hal`, `naga` 29.0.4: **MIT OR Apache-2.0**, the same dual
+  license Ayagami uses).
+- **37** declare a combination that includes MIT and/or Apache-2.0, and we distribute
+  each under that option. The BSD-flavoured ones are the ones worth naming:
+  `BSD-3-Clause OR Apache-2.0` — moxcms, pxfm ·
+  `BSD-3-Clause OR MIT OR Apache-2.0` — num_enum(+derive) ·
+  `BSD-2-Clause OR Apache-2.0 OR MIT` — zerocopy(+derive).
+  Also here: `Unlicense OR MIT` (aho-corasick, memchr, byteorder(+lite), jiff(+core),
+  termcolor), `MIT OR Apache-2.0 OR Zlib` (glow, raw-window-handle, cursor-icon, zune-*),
+  `Zlib OR Apache-2.0 OR MIT` (bytemuck + bytemuck_derive), `Apache-2.0/MIT` (cesu8,
+  pollster, rustc-hash), `MIT/Apache-2.0` (jni, json, khronos-egl), `0BSD OR …` (adler2),
+  and `dpi` 0.1.2 which is `Apache-2.0 AND MIT` (both apply, both permissive).
+- **4 crates carry a condition beyond MIT/Apache** (5 entries in the tree — `foldhash`
+  appears at two versions): `foldhash` (Zlib), `libloading` (ISC), `unicode-ident`
+  ((MIT OR Apache-2.0) **AND** Unicode-3.0) — keeping their copyright notices is all
+  that is required; and `hexf-parse` 0.2.1, which is CC0-1.0 (public domain, nothing owed).
+- **No copyleft (GPL / LGPL / MPL) appears anywhere in the Android tree**, so the `.so`
+  is compatible with this project's Apache-2.0 side.
+
+**Not shipped on Android:** `Cargo.lock` also pins crates the Android target does not build
+— `windows-sys`, `windows-targets`, `windows_*`, `anstyle-wincon`, `r-efi`,
+`wgpu-core-deps-apple`, `wgpu-core-deps-emscripten`, and the desktop-only `tiny-skia`
+(BSD-3-Clause, reached through wgpu's non-Android paths). They are absent from the 161-crate
+Android tree and ship in no APK from this repository.
 
 ---
 

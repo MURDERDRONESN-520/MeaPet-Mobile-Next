@@ -96,7 +96,7 @@ SOFTWARE.
     <string name="settings_about_link_model_source">Live2D モデル提供元</string>
     <string name="settings_about_link_repo">コードリポジトリ</string>
     <string name="settings_about_link_qq">交流 QQ グループ</string>
-    <string name="settings_about_tech_stack">技術スタック：Live2D Cubism · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
+    <string name="settings_about_tech_stack">技術スタック：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">更新</string>
     <string name="settings_update_auto_check">起動時に更新を自動チェック</string>
     <string name="settings_update_auto_check_desc">アプリ起動時に新バージョンを静かに確認し、更新があるときだけ通知します。オフにすると、ここでの手動チェックのみになります</string>

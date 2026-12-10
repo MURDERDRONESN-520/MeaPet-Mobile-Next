@@ -48,7 +48,7 @@ import com.meapet.mobile.chat.UpdateNoticeUi
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.core.undoWindowMs
 import com.meapet.mobile.live2d.Live2dDelegate
-import com.meapet.mobile.live2d.Live2dManager
+import com.meapet.mobile.live2d.PetTapMessages
 import com.meapet.mobile.screen.ScreenAskOutcome
 import com.meapet.mobile.screen.ScreenKeywordTrigger
 import com.meapet.mobile.update.UpdateCheckResult
@@ -283,7 +283,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // Mutex / actor 保护，否则会并发修改非线程安全 Map。
             val lifeMap = LinkedHashMap<String, BubbleLife>()
 
-            Live2dManager.tapMessageEvent.collect { text ->
+            PetTapMessages.tapMessageEvent.collect { text ->
                 val newMsg = ChatMessage(role = ChatRole.system, content = text)
                 _state.update { it.copy(messages = it.messages + newMsg) }
 

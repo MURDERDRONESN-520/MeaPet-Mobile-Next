@@ -260,8 +260,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.datastore.preferences)
 
-    // Live2D Cubism Core
-    implementation(files("libs/Live2DCubismCore.aar"))
 
     // Markwon：AI 回复 Markdown 渲染（代码块/公式/表格/删除线/链接）
     implementation(libs.markwon.core)

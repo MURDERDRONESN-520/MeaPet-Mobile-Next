@@ -67,13 +67,13 @@
 |---|---|
 | [`../README.md`](../README.md) | 项目介绍、功能、构建、配置、发布流程 |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | 发布记录（Keep a Changelog） |
-| [`../NOTICE.md`](../NOTICE.md) | 第三方组件许可与署名（Live2D、图标、友盟、TTS 组件等） |
+| [`../NOTICE.md`](../NOTICE.md) | 第三方组件许可与署名（Ayagami 渲染后端、图标、TTS 组件等） |
 | [`../tools/tts/README.md`](../tools/tts/README.md) | G2P / 词表生成管线：范围、复现命令、脚本职责、数据源 pin、产物断言、格式约定、排查 |
 | [`../tools/tts/build_model.md`](../tools/tts/build_model.md) | `model.onnx` 的来源、指纹与契约约束（不在管线内） |
 | [`../tools/icons.txt`](../tools/icons.txt) | 设置界面图标清单（MDI → VectorDrawable 的对应关系与生成方式） |
 | [`../app/src/main/java/com/meapet/mobile/client/README.md`](../app/src/main/java/com/meapet/mobile/client/README.md) | OpenAI 兼容客户端包（HTTP + JSON，无业务逻辑）的用法与设计原则 |
 | [`../app/src/main/java/com/meapet/mobile/legacy/README.md`](../app/src/main/java/com/meapet/mobile/legacy/README.md) | 版本迁移模块的纪律 |
-| [`../app/src/main/java/com/live2d/LICENSE.md`](../app/src/main/java/com/live2d/LICENSE.md)、[`../app/src/main/assets/com/live2d/LICENSE.md`](../app/src/main/assets/com/live2d/LICENSE.md) | Live2D Cubism 框架 / 着色器资源的许可原文 |
+| [`../tools/ayagami-android/README.md`](../tools/ayagami-android/README.md) | 渲染后端 JNI 桥：vendor 的 ayagami 版本与许可证、交叉编译与 .so 落库命令、JNI 接口与已验状态 |
 
 ## 5. 维护规则
 

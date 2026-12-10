@@ -288,7 +288,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // shuttingDown 是共享 StateFlow（全局），上次关闭时置位过；新 Service 必须重置，
         // 否则渲染器每帧开头的 shuttingDown 检查恒为 true → 模型永不加载（透明僵尸窗）
         Live2dRenderState.setShuttingDown(false)
-        Live2dRenderState.setWasActive(true)
         Live2dRenderState.setOverlayActive(true)
         Live2dRenderState.setRunning(true)
         // 提供 application context，Activity 已销毁时悬浮窗仍能加载模型资源
@@ -333,7 +332,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             settings?.awaitLoaded()
             // 形象定源要等 DataStore 快照就绪（pet-form-cold-start-fix）：overlay 首帧 loadModel
             // 读 PetFiles.modelDir，source 没定过时读到内置初值。建窗前先等定源完成，
-            // 首帧按真值加载——不闪内置再换。与主界面 GL 链（Live2dManager.loadLoop）同一信号对齐。
+            // 首帧按真值加载——不闪内置再换。与主界面共用统一后端（PetRenderBackend），同一信号。
             com.meapet.mobile.live2d.PetFormApplier.awaitInitialFormApplied()
             createFloatingWindow()
             initOverlayWindows()
@@ -545,8 +544,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     override fun onBind(intent: Intent?): IBinder? = null
 
     /**
-     * 返回 [START_NOT_STICKY]：进程被系统杀死后 CubismFramework 未 startUp、
-     * Live2dDelegate 也没有 Activity，自动重启只会得到一个模型加载失败、
+     * 返回 [START_NOT_STICKY]：进程被系统杀死后 PetRenderBackend 的 Ayagami
+     * 进程级单例随之消失，自动重启只会得到一个模型加载失败、
      * 只吞触摸的隐形窗口，因此不做自动重启，由用户手动重新打开。
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -596,10 +595,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 windowManager = null
             }
         }
-        // 必须在 GL 线程静止（上面的 onPause 返回）之后再置位 wasActive：
-        // MainActivity 的 GL 线程看到 wasActive 才会 deleteInstance 重建 shader 单例，
-        // 这个顺序保证两条 GL 线程不会并发操作 CubismShaderAndroid
-        Live2dRenderState.setWasActive(true)
+
         // MainActivity 已销毁且把共享单例的收尾托付给了本服务
         if (Live2dRenderState.pendingSharedDispose.value) {
             Live2dRenderState.setPendingSharedDispose(false)

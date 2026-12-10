@@ -31,14 +31,14 @@ import android.app.Activity
 import android.content.Context
 import android.opengl.GLES20
 import android.util.Log
-import com.live2d.sdk.cubism.framework.CubismFramework
-import com.live2d.sdk.cubism.framework.rendering.android.CubismShaderAndroid
 import com.meapet.mobile.live2d.audio.VoicePlayer
+import com.meapet.mobile.live2d.core.PetRenderBackend
+import com.meapet.mobile.live2d.core.PetTexturePresenter
 import java.security.SecureRandom
 
 /**
- * Singleton application delegate — manages Cubism SDK lifecycle,
- * OpenGL state, and owns the View + TextureManager.
+ * Singleton application delegate（主界面前端）— 管理 GL 状态、壁纸/立绘、
+ * 触摸分区；模型画面统一取自 [PetRenderBackend]（live2d-ayagmi-migration）。
  */
 @SuppressLint("StaticFieldLeak")
 class Live2dDelegate private constructor() {
@@ -56,7 +56,7 @@ class Live2dDelegate private constructor() {
         fun textFromFilename(name: String): String =
             name.substringAfter("_").substringBeforeLast(".")
 
-        @Volatile
+    @Volatile
         private var instance: Live2dDelegate? = null
 
         /**
@@ -98,9 +98,8 @@ class Live2dDelegate private constructor() {
     private var _appContext: Context? = null
     val appContext: Context? get() = _appContext
 
-    val textureManager = Live2dTextureManager()
-    var view = Live2dView()
-        private set
+    /** 模型帧的 GL 呈现器（本窗口的 EGL 上下文内资源，surface 重建即换）。 */
+    private var presenter = PetTexturePresenter()
 
     /** 主界面背景壁纸渲染器（GL 线程内绘制，无壁纸时 no-op）。 */
     val wallpaper = WallpaperRenderer()
@@ -184,30 +183,11 @@ class Live2dDelegate private constructor() {
     @Volatile
     var bgA = 1.0f
 
-    private val cubismOption = CubismFramework.Option()
-
     /**
-     * Cubism SDK 是否已成功启动（32 位 ARM 无原生核心时降级为壁纸/静态立绘模式）。
-     * 所有 native 调用入口都先看它，避免任何一处漏判走到 UnsatisfiedLinkError。
+     * 是否渲染 Live2D 模型。官方 SDK 已移除（live2d-ayagmi-migration），
+     * 模型由统一后端 PetRenderBackend（Ayagami JNI）渲染。
      */
-    private val cubismReady: Boolean
-
-    init {
-        // 探测必须最先：不可用时连 startUp 都不能调（它会加载 .so）。
-        val available = Live2dSupport.isAvailable
-        if (available) {
-            cubismOption.logFunction = Live2dPal.PrintLogFunction()
-            cubismOption.loggingLevel = Live2dDefine.CUBISM_LOGGING_LEVEL
-            cubismOption.loadFileFunction = Live2dPal.LoadFileFunction()
-
-            CubismFramework.cleanUp()
-            CubismFramework.startUp(cubismOption)
-            Log.d(TAG, "CubismFramework started")
-        } else {
-            Log.w(TAG, "Live2D unavailable on this ABI, running in wallpaper-only mode")
-        }
-        cubismReady = available
-    }
+    private val cubismReady: Boolean = true
 
     /** 本设备是否真的能渲染 Live2D 模型（false = 降级为壁纸/静态立绘背景）。 */
     val isModelAvailable: Boolean get() = cubismReady
@@ -236,19 +216,10 @@ class Live2dDelegate private constructor() {
     }
 
     fun onDestroy() {
-        if (cubismReady) {
-            // A4：解析已后台化，dispose 前等在途解析跑完——framework 不能对着
-            // 还在解析的线程析构（moc3/动作解析要读 framework 侧的 id 管理与日志钩子）。
-            try {
-                Live2dManager.getInstance().joinLoad()
-            } catch (_: Exception) { /* 单例已释放等边缘：不挡销毁 */ }
-            view.close()
-            CubismShaderAndroid.getInstance().releaseInvalidShaderProgram()
-            CubismShaderAndroid.deleteInstance()
-            Live2dManager.releaseInstance()
-            CubismFramework.dispose()
-            Log.d(TAG, "CubismFramework disposed")
-        }
+        try {
+            PetRenderBackend.joinLoad()
+        } catch (_: Exception) { /* 单例已释放等边缘：不挡销毁 */ }
+        runCatching { presenter.release() }
         instance = null
     }
 
@@ -258,7 +229,10 @@ class Live2dDelegate private constructor() {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        // premultiplied 混合：后端帧与 GLUtils 上传的 Bitmap 都是预乘 alpha，
+        // 用 ONE/ONE_MINUS_SRC_ALPHA（与 vendor 直绘 PREMULTIPLIED_ALPHA_BLENDING 同口径）。
+        // 旧 SRC_ALPHA 对预乘数据是二次乘 alpha，放大时半透明边出暗晕（画质主因，2026-12-10）。
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         // 只有这里能问设备"单张纹理最大多大"，导入侧在非 GL 线程问不到，只能缓存这一份
         PetGlLimits.readFromContext()
 
@@ -271,30 +245,17 @@ class Live2dDelegate private constructor() {
             return
         }
 
-        // 旧 GL 上下文已失效，彻底清理并重建（CSDN 文章指出的关键）
-        textureManager.releaseInvalidTextures()
-        view.close()
-        view = Live2dView()           // ← 创建新 View，官方示例就是这样做的
+        // 旧 GL 上下文已失效：presenters 的纹理/program 随之作废，重建一份
+        presenter = PetTexturePresenter().also { it.onContextCreated() }
+        // 模型加载在后端（IO 线程）进行；就绪前本帧只画壁纸/立绘（A3）
+        PetRenderBackend.requestLoad()
         Log.d(STARTUP_TAG, "surfaceCreated: gl-reset ${elapsed(tStart)} ms")
-
-        Live2dPal.updateTime()
-
-        if (!CubismFramework.isInitialized()) {
-            CubismFramework.initialize()
-        }
-        Log.d(STARTUP_TAG, "surfaceCreated: framework-init ${elapsed(tStart)} ms")
 
         // 旧实现 getInstance().releaseInvalidShaderProgram() + deleteInstance()：
         // getInstance 在冷启动会全量生成 494 个 shader program（实测 671 ms），下一行
         // deleteInstance 又立刻全部丢弃，首帧渲染再重编一遍（444 ms）——白扔一遍。
         // 只 deleteInstance：null 时安全 no-op（冷启动），上下文重建时释放旧句柄，
         // 首次渲染自行重建。实测见 evidence/startup-speed-optimization/startup-attribution-stubs-2026-11-10.md
-        CubismShaderAndroid.deleteInstance()
-        Log.d(STARTUP_TAG, "surfaceCreated: shader-delete-instance ${elapsed(tStart)} ms")
-
-        // 强制重新加载模型（A4：本行只做 GL 侧清理 + 后台解析排程，立即返回；
-        // 首帧起壁纸/清屏照常绘制，模型就绪后经 run() 里的 adoptPending 上屏——A3）
-        Live2dManager.getInstance().resetModel()
         Log.d(STARTUP_TAG, "surfaceCreated: resetModel ${elapsed(tStart)} ms")
 
         Log.d(STARTUP_TAG, "surfaceCreated: total ${elapsed(tStart)} ms")
@@ -307,37 +268,18 @@ class Live2dDelegate private constructor() {
         windowWidth = width
         windowHeight = height
 
-        if (!cubismReady) return
-
-        view.initialize()
-        view.initializeSprite()
-
-        Live2dManager.getInstance().setRenderTargetSize(width, height)
         Log.d(TAG, "onSurfaceChanged: ${width}x$height")
     }
 
     fun run() {
-        if (Live2dRenderState.consumeShaderResetRequest()) {
-            // 悬浮窗的 GL 上下文已销毁，它的 shader 在当前上下文无效。
-            // 跳过 releaseInvalidShaderProgram（跨上下文 GL 操作会崩溃），直接重建。
-            CubismShaderAndroid.deleteInstance()
-            Log.d(TAG, "Shader state reset after overlay closed")
-        }
-
         if (Live2dRenderState.overlayActive.value) return
 
         if (cubismReady) {
-            // 用户切换了形象：在本帧（GL 线程）重建模型 / 释放旧立绘纹理
+            // 用户切换了形象：后端按新来源重载（IO 线程），旧立绘纹理本帧释放
             if (PetFormReload.consumeMain()) {
-                Live2dManager.getInstance().resetModel()
+                PetRenderBackend.requestLoad()
                 portrait.reset()
             }
-
-            // A4：后台解析完成的模型在此认领（GL 线程建 renderer + 纹理上传后发布）。
-            // 未就绪时是零开销 volatile 读；就绪前本帧只画壁纸/立绘（A3 壁纸先于模型）。
-            Live2dManager.getInstance().adoptPending()
-
-            Live2dPal.updateTime()
         }
 
         GLES20.glClearColor(bgR, bgG, bgB, bgA)
@@ -371,10 +313,11 @@ class Live2dDelegate private constructor() {
         // 降级模式：壁纸/静态立绘已画完，没有 Live2D 模型可渲染。
         if (!cubismReady) return
 
+        // 模型层：统一后端出帧，presenters 上传 + 摆位绘制
         try {
-            view.render()
+            presenter.drawMainWindow(windowWidth, windowHeight)
         } catch (e: Exception) {
-            Log.e(TAG, "Render error: ${e.message}")
+            Log.e(TAG, "Pet render error: ${e.message}")
         }
     }
 
@@ -390,7 +333,7 @@ class Live2dDelegate private constructor() {
         touchDownX = x; touchDownY = y; touchDownTime = System.currentTimeMillis()
         isCaptured = true
         if (windowWidth > 0 && windowHeight > 0) {
-            Live2dManager.getInstance().onDrag(
+            PetRenderBackend.setLook(
                 ((x / windowWidth) * 2f - 1f).coerceIn(-1f, 1f),
                 (-((y / windowHeight) * 2f - 1f)).coerceIn(-1f, 1f)
             )
@@ -401,7 +344,7 @@ class Live2dDelegate private constructor() {
         if (touchBypassed || !cubismReady) return
         mouseX = x; mouseY = y
         if (isCaptured && windowWidth > 0 && windowHeight > 0) {
-            Live2dManager.getInstance().onDrag(
+            PetRenderBackend.setLook(
                 ((x / windowWidth) * 2f - 1f).coerceIn(-1f, 1f),
                 (-((y / windowHeight) * 2f - 1f)).coerceIn(-1f, 1f)
             )
@@ -474,11 +417,9 @@ class Live2dDelegate private constructor() {
      * 形象当前占屏的矩形——命中判定与分区 T 都从它推。
      *
      * **基准每种形态各一个**：PNG 是 `containRect`（贴底最大内接框）；
-     * Live2D 是 `PortraitFit.live2dBaseRect`，它近似的是 `Live2dManager` 的 Cubism 投影
-     * 把模型画到哪，根本不经过 containRect。
-     * 摆位变换只有一份：`PortraitFit.place(基准, 屏幕, Placement)`；
-     * Live2D 的绘制侧用 `PortraitFit.clipAffine` 把同一个变换表达成 clip 仿射喂给投影，
-     * 两边同源，所以画面与命中框不会分家（这条不变量有单测直接断言）。
+     * Live2D 是 `containRect(后端实测内容 aspect)`——与绘制侧同一个函数、同一个 aspect，
+     * 逐像素同源（pet-hitbox-debt 收口）。摆位变换只有一份：
+     * `PortraitFit.place(基准, 屏幕, Placement)`，画面与命中框不会分家。
      */
     private fun currentRect(): PortraitFit.Rect? = hitRect()
 
@@ -495,7 +436,7 @@ class Live2dDelegate private constructor() {
     /**
      * 当前形态的**基准**矩形（还没施加摆位）。
      *
-     * 调位的可达带要的是它：带随形态（PNG 的 contain 框 vs Live2D 的手调框）、
+     * 调位的可达带要的是它：带随形态（PNG 的 contain 框 vs Live2D 的实测内容 contain 框）、
      * 画布尺寸与当前缩放一起变，写死任何一个数都会在另一种形态上算错。
      */
     fun baseRect(): PortraitFit.Rect? {
@@ -504,7 +445,12 @@ class Live2dDelegate private constructor() {
             val aspect = portrait.imageAspect ?: return null
             PortraitFit.containRect(windowWidth, windowHeight, aspect)
         } else {
-            PortraitFit.live2dBaseRect(windowWidth, windowHeight)
+            // Live2D：正方形纹理整张贴进 contain 框，内容在中间占 contentAspect 宽；
+            // 命中框用同一 contentAspect 内缩，与绘制逐像素同源。
+            // 旧手调常量 live2dBaseRect 退役（画面/命中分家的根因，pet-hitbox-debt）。
+            PortraitFit.live2dContentRect(
+                windowWidth, windowHeight, com.meapet.mobile.live2d.core.PetRenderBackend.contentAspect ?: 1f
+            )
         }
     }
 
@@ -542,7 +488,7 @@ class Live2dDelegate private constructor() {
             stopAllVoices()
             ensureVoicePlayer(dir)?.play(file)
             // 广播消息到 ChatViewModel
-            Live2dManager.emitTapMessage(text)
+            PetTapMessages.emit(text)
         }
     }
 
@@ -556,7 +502,7 @@ class Live2dDelegate private constructor() {
         mouseX = x; mouseY = y
         isCaptured = false
         if (!cubismReady) return
-        Live2dManager.getInstance().onDrag(0.0f, 0.0f)
+        PetRenderBackend.setLook(0.0f, 0.0f)
 
         // 检测轻触 → 分区反馈（仅在聊天页启用，防止设置页穿透）
         if (zoneTouchEnabled && isTap(x, y) && isInsideModel(x, y)) {

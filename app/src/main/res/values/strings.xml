@@ -98,7 +98,7 @@ SOFTWARE.
     <string name="settings_about_link_model_source">Live2D 模型来源</string>
     <string name="settings_about_link_repo">代码仓库</string>
     <string name="settings_about_link_qq">交流 QQ 群</string>
-    <string name="settings_about_tech_stack">技术栈：Live2D Cubism · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
+    <string name="settings_about_tech_stack">技术栈：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">更新</string>
     <string name="settings_update_auto_check">启动时自动检查更新</string>
     <string name="settings_update_auto_check_desc">打开 App 时静默检测新版本，发现更新才会提示；关闭后仅可在此手动检查</string>

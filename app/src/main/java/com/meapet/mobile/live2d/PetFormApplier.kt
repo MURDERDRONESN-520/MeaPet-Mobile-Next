@@ -42,7 +42,7 @@ object PetFormApplier {
      * `PetFiles.source` 的初值是 Builtin，而定源（[applyInitialForm]）要等 DataStore 快照就绪、
      * 在 IO 协程里跑——GL 首帧若先于它排模型解析，读到的就是那个没定过的初值，
      * 症状正是「选了非内置立绘、冷启动加载的却是内置」。
-     * 两条 GL 链（主界面 `Live2dManager.kickLoad`、悬浮窗 `Live2dOverlayRenderer`）排解析前
+     * 两条消费链（主界面与悬浮窗都经统一后端 `PetRenderBackend.requestLoad`）排解析前
      * 先 [awaitInitialFormApplied]，把「GL 起来之前定好」这条时序从"靠 onCreate 抢跑"
      * 换成"靠信号显式对齐"。
      */
@@ -148,7 +148,7 @@ object PetFormsRevision {
  * 渲染侧加载成功时不清（回落内置正是一次成功加载，清了就是"一闪而逝"，2026-11-05 真机所见）；
  * 换形象、导入、删除、备份回灌这些**改变选中**的动作才清它。
  *
- * 这里只放**给用户看的一句话**，不放堆栈：堆栈进日志（`Live2dManager` 已经打了）。
+ * 这里只放**给用户看的一句话**，不放堆栈：堆栈进日志（`PetRenderBackend` 已经打了）。
  */
 object PetFormLoadFailure {
     private val _reason = MutableStateFlow<String?>(null)
@@ -158,7 +158,7 @@ object PetFormLoadFailure {
 
     /**
      * 文案解析出口（i18n L3 批 B3b）：对象单例不持 Context，由 AppContainer 启动时注入。
-     * 未注入（JVM 单测外的极端早调用）时静默不报——异常本身已由 Live2dManager 打进日志。
+     * 未注入（JVM 单测外的极端早调用）时静默不报——异常本身已由 PetRenderBackend 打进日志。
      */
     @Volatile
     var resolve: ((res: Int, args: Array<out Any?>) -> String)? = null
@@ -175,7 +175,7 @@ object PetFormLoadFailure {
         // （`getDrawableCount() on a null object reference`），而旧文案只给"换低一档重导"这一条建议，
         // 于是"文件坏了"被说成"显存不够"——换档重导一百次也还是坏的。
         // 异常原文留着（它是真有用的诊断信息，OOM 与坏文件在原文里分得开），但归因改成条件式两条。
-        // 堆栈另有一份在 logcat（Live2dManager 已经打了）。
+        // 堆栈另有一份在 logcat（PetRenderBackend 已经打了）。
         _reason.value = r(
             R.string.petform_fail_fmt,
             arrayOf(who, error.message ?: error.javaClass.simpleName)

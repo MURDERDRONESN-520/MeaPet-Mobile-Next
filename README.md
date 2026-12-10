@@ -12,7 +12,7 @@ Vibe Coding 项目
 
 ## 功能
 
-- **Live2D 模型** — Cubism SDK 渲染，支持触摸交互、视角跟随与分区语音反馈
+- **Live2D 模型** — 自研 Ayagami（Rust + wgpu）渲染 Live2D 模型文件，不依赖 Live2D 官方 SDK；支持触摸交互、视角跟随与分区语音反馈
 - **自带形象** — 「外观 → 形象」可换成你自己的：导入一张 PNG 立绘，或导入一个 Live2D 模型 zip（VTube Studio 的目录结构直接可用）。能存多套、随时切回内置，删掉当前这套自动回落；导入时纹理等比缩到所选画质档（**原画质 / 2048 默认 / 1024 / 512**，选原画质则不降、只受设备单张纹理上限约束，代价会在导入结果里按算术写给你看）。主界面与悬浮窗同步切换，悬浮窗尺寸按模型画布比例推导、不再裁切
 - **AI 聊天** — OpenAI 兼容 API（可自建中转），多轮对话、System Prompt、到期待办与日记检索上下文注入；助手回复支持 Markdown / LaTeX 渲染，长按气泡出操作菜单（复制 / 修改 / 撤回 / 多选）；`/compact` 可把较早的对话压成前情摘要；聊天记录本地持久化，重启不丢；生成中点击转圈或按 Esc 可**打断**当前轮次，半截回复即时上屏
 - **聊天附件** — 输入框侧边加号附图片（按模型视觉能力发送）或文本 / 文档（转文本），附件落盘随历史回放，多轮追问能回看
@@ -42,8 +42,7 @@ Vibe Coding 项目
 |------|------|
 | **Android 版本** | 8.0（API 26）或更高 |
 | **API 端点** | 一个 OpenAI 兼容的 API 端点（可自部署或使用第三方服务） |
-| **Live2D Cubism Core** | 需自行下载（见下方说明） |
-| **构建工具**（手动编译需要） | JDK 21+、Android SDK 36+、Gradle（可使用 wrapper） |
+| **构建工具**（手动编译需要） | JDK 21+、Android SDK 36+、Gradle（可使用 wrapper）；改渲染后端才额外需要 Rust + Android NDK 29 |
 
 ### 获取方式
 
@@ -60,28 +59,32 @@ git clone https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr.git
 cd mea-pet-mobile-fork-fo-pr
 ```
 
-**2. 下载 Live2D Cubism Core**
+**2. 编译 APK**
 
-MeaPet 依赖 Live2D Cubism Core 原生库，受 Live2D 专有软件许可协议保护，**不随仓库分发**。你需要手动下载并放入项目：
-
-1. 前往 [Live2D 官方下载页](https://www.live2d.com/download/cubism-sdk/download-java/) 下载 **Cubism 5 Java SDK**
-2. 解压后找到 `Core/android/Live2DCubismCore.aar`
-3. 将 `Live2DCubismCore.aar` 复制到本项目的 `app/libs/` 目录
-
-```
-MeaPet/
-└── app/
-    └── libs/
-        └── Live2DCubismCore.aar   ← 手动放入
-```
-
-**3. 编译 APK**
+模型渲染用的 Ayagami 原生库（`app/src/main/jniLibs/<abi>/libayagami_android.so`）**已随仓库提交**，克隆下来直接编译即可，不需要下载任何 Live2D 官方 SDK 或专有核心库。
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-**4. 安装**
+<details>
+<summary>只有改动渲染后端时才需要重新生成 .so（可选）</summary>
+
+渲染后端源码在 `tools/ayagami-android/`（Rust cdylib，vendored ayagami 0.2.0 + wgpu 29）。改过它才需要重新交叉编译：
+
+```bash
+cd tools/ayagami-android
+cargo build --release --target aarch64-linux-android
+cargo build --release --target armv7-linux-androideabi
+cp target/aarch64-linux-android/release/libayagami_android.so ../../app/src/main/jniLibs/arm64-v8a/
+cp target/armv7-linux-androideabi/release/libayagami_android.so ../../app/src/main/jniLibs/armeabi-v7a/
+```
+
+需要 Android NDK（linker 路径见 `tools/ayagami-android/.cargo/config.toml`）。
+
+</details>
+
+**3. 安装**
 
 ```bash
 adb install app/build/outputs/apk/debug/app-debug.apk
@@ -246,7 +249,7 @@ tag 须在 `main` 上、与 `versionName` 一致；`versionCode` 须递增。带
 ## 技术栈
 
 ```
-Live2D Cubism  ·  Jetpack Compose  ·  Ktor  ·  Markwon  ·  Coroutines  ·  GLSurfaceView
+Ayagami(Rust + wgpu)  ·  Jetpack Compose  ·  Ktor  ·  Markwon  ·  Coroutines  ·  GLSurfaceView
 sherpa-onnx  ·  Kotlin 2.2 / AGP 9.3 / minSdk 26
 ```
 
@@ -277,4 +280,4 @@ sherpa-onnx  ·  Kotlin 2.2 / AGP 9.3 / minSdk 26
 
 判定依据是 `git log --follow` 的作者与 `Co-Authored-By` 署名：只要出现非 FlexiAtom 的作者，该文件即保持 MIT——不经其他版权持有人同意不单方改变其作品的许可条款。`pre-apache-2.0` 及之前的所有提交一律为 MIT。边界与脚本见 [`tools/license_headers.py`](tools/license_headers.py) 与 [`NOTICE.md`](NOTICE.md) 的 Project Copyright 节。
 
-本项目包含 Live2D 等第三方组件，其许可证条款详见 [NOTICE.md](NOTICE.md)。使用 Live2D Cubism Core 需要单独下载并接受 Live2D 专有软件许可协议。应用内 Live2D 角色模型来源见上文「Live2D 模型来源」。
+本项目包含第三方组件，其许可证条款详见 [NOTICE.md](NOTICE.md)。模型渲染用的 Ayagami 已 vendored 进仓库（上游 MIT OR Apache-2.0，本仓库按 Apache-2.0 侧分发，署名与两份许可原文随 `tools/ayagami-android/vendor/` 一起带走）；不再需要单独下载 Live2D 官方 Cubism Core。应用内 Live2D 角色模型来源见上文「Live2D 模型来源」。

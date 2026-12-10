@@ -1,0 +1,545 @@
+/*
+ * Copyright 2026 FlexiAtom
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+//! Ayagami Android JNI bridge — B 方案：wgpu 离屏渲染 → CPU RGBA → GLES 纹理上传。
+//! 渲染通路与 upstream demo / headless probe 一致：set_pose + prepare（内部唯一 drive）。
+
+use std::sync::Mutex;
+
+use ayagami::{
+    core::{Item, ItemArray, Model},
+    file,
+    pose::{self, Pose},
+};
+use ayagami_render::{ModelRenderer, RenderColorspace, RenderOptions};
+use glam::f32::Affine2;
+use jni::{
+    objects::{JByteArray, JClass, JObject, JString},
+    sys::{jboolean, jbyteArray, jfloat, jint, jstring},
+    JNIEnv,
+};
+use pollster::FutureExt;
+use serde_json::Value;
+
+// ── motion3 求值（Cubism 官方格式）──
+// Segments 是扁平数组：先 1 个 point [time, value]，再反复：
+//   segment identifier (0=linear, 1=cubic bézier, 2=stepped, 3=inverse-stepped)
+//   + 1 个 point（linear/stepped/inverse）或 3 个 point（bezier 的 P1/P2/P3）
+// AreBeziersRestricted=true 时 P1.t=P0.t+(P3.t-P0.t)/3、P2.t=2/3 处，
+// 所以 x(t) 线性，y 直接按三次 bezier 在 [0,1] 参数上求值。
+fn curve_value(segs: &[f32], t: f64) -> f32 {
+    if segs.len() < 2 { return 0.0; }
+    let mut i = 0usize;
+    let mut p0t = segs[0] as f64;
+    let mut p0v = segs[1] as f64;
+    if t <= p0t { return p0v as f32; }
+    i += 2;
+    while i < segs.len() {
+        let ident = segs[i] as i32;
+        i += 1;
+        match ident {
+            1 => { // cubic bezier: 3 points (P1, P2, P3)
+                if i + 6 > segs.len() { break; }
+                let p1t = segs[i] as f64; let p1v = segs[i+1] as f64;
+                let p2t = segs[i+2] as f64; let p2v = segs[i+3] as f64;
+                let p3t = segs[i+4] as f64; let p3v = segs[i+5] as f64;
+                i += 6;
+                if t <= p3t {
+                    let span = p3t - p0t;
+                    if span <= 0.0 { return p3v as f32; }
+                    let u = ((t - p0t) / span).clamp(0.0, 1.0);
+                    // restricted bezier：控制点 t 固定在 1/3、2/3，x(u)=u，y 用 P1/P2/P3 的 value
+                    let om = 1.0 - u;
+                    let v = om*om*om*p0v + 3.0*om*om*u*p1v + 3.0*om*u*u*p2v + u*u*u*p3v;
+                    return v as f32;
+                }
+                p0t = p3t; p0v = p3v;
+            }
+            0 => { // linear: 1 point (end)
+                if i + 2 > segs.len() { break; }
+                let p3t = segs[i] as f64; let p3v = segs[i+1] as f64;
+                i += 2;
+                if t <= p3t {
+                    let span = p3t - p0t;
+                    if span <= 0.0 { return p3v as f32; }
+                    let u = ((t - p0t) / span).clamp(0.0, 1.0);
+                    return (p0v + (p3v - p0v) * u) as f32;
+                }
+                p0t = p3t; p0v = p3v;
+            }
+            2 | 3 => { // stepped / inverse-stepped: 1 point (end)
+                if i + 2 > segs.len() { break; }
+                let p3t = segs[i] as f64; let p3v = segs[i+1] as f64;
+                i += 2;
+                if t <= p3t {
+                    return (if ident == 2 { p0v } else { p3v }) as f32;
+                }
+                p0t = p3t; p0v = p3v;
+            }
+            _ => break,
+        }
+    }
+    p0v as f32
+}
+
+#[derive(Clone)]
+struct Curve {
+    id: String,
+    segs: Vec<f32>,
+}
+
+struct Instance {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    renderer: ModelRenderer<file::ParsedModel, std::sync::Arc<file::ParsedModel>>,
+    model: std::sync::Arc<file::ParsedModel>,
+    curves: Vec<Curve>,
+    duration: f64,
+    overrides: Vec<(String, f32)>,
+    /** SDK 同款 fadeWeight 混合：每条参数的 sourceValue 逐帧递推（CubismMotion.java:557）。 */
+    param_source: std::collections::HashMap<String, f32>,
+    motion_start: std::time::Instant,
+    /**
+     * 内容视图 (u0,v0,u1,v1)：loadModel 探针实测的模型内容 bbox（IDENTITY 渲染下的
+     * clip 坐标）外扩 8% 边距。每帧 transform 把这块映满离屏纹理——旧版 IDENTITY
+     * 让内容只占纹理 ~35% 像素（实测 41.8%宽×84%高），白付 65% 帧成本还被线性
+     * 放大导致模糊。None = 探针无内容，退回 IDENTITY 全 `[-1,1]²`。
+     */
+    view: Option<(f32, f32, f32, f32)>,
+}
+
+static INSTANCE: Mutex<Option<Instance>> = Mutex::new(None);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 探针换算：IDENTITY 512² 下内容像素 bbox → 模型坐标 m。
+    /// 物理顶行 → my 小（v0），底行 → my 大（v1）。
+    #[test]
+    fn bbox_to_clip_matches_identity_anchor() {
+        let (u0, v0, u1, v1) = bbox_to_clip((0, 511, 0, 511), 512, 512);
+        assert!((u0 + 1.0).abs() < 1e-6 && (u1 - 1.0).abs() < 1e-6);
+        assert!((v0 + 1.0).abs() < 1e-6 && (v1 - 1.0).abs() < 1e-6);
+        // 内置模型实测锚：x=[149,362] y=[36,465]
+        let (u0, v0, u1, v1) = bbox_to_clip((149, 362, 36, 465), 512, 512);
+        assert!((u0 - -0.4179).abs() < 0.01, "u0={u0}");
+        assert!((v0 - -0.8594).abs() < 0.01, "v0={v0}"); // 物理顶行 36 → my 小
+        assert!((v1 - 0.8203).abs() < 0.01, "v1={v1}"); // 物理底行 465 → my 大
+        assert!(v0 < v1);
+    }
+
+    /// 等比 contain：内容铺满离屏的**长边**、短边留透明，且形状不变（两轴同尺度）、
+    /// 中心对齐 NDC 原点。内置模型内容 aspect≈0.5 → 高方向贴满 [-1,1]，宽约 ±0.5。
+    #[test]
+    fn fit_transform_contains_view_isotropically() {
+        let view = (-0.4179f32, -0.8594, 0.4179, 0.8203); // 内置模型实测
+        let t = fit_transform(view);
+        // 复合：p = t * flip * m；flip(x,y)=(x,-y)
+        let map = |m: glam::Vec2| t.transform_point2(glam::vec2(m.x, -m.y));
+        let c0 = map(glam::vec2(view.0, view.1)); // 顶沿左（u0,v0）
+        let c1 = map(glam::vec2(view.2, view.1)); // 顶沿右（u1,v0）
+        let c2 = map(glam::vec2(view.0, view.3)); // 底沿左（u0,v1）
+        let c3 = map(glam::vec2(view.2, view.3)); // 底沿右（u1,v1）
+        // 等比：x 跨度 / y 跨度 == view 宽 / view 高（无变形）
+        let span_x = (c1.x - c0.x).abs();
+        let span_y = (c0.y - c2.y).abs();
+        let aspect = span_x / span_y;
+        let view_aspect = (view.2 - view.0) / (view.3 - view.1);
+        assert!((aspect - view_aspect).abs() < 1e-4, "aspect={aspect} view={view_aspect}");
+        // 长边（y）贴满 [-1,1]
+        assert!((span_y - 2.0).abs() < 1e-4, "span_y={span_y}");
+        // 中心对齐原点
+        assert!(c0.x + c3.x < 1e-4 && c0.y + c3.y < 1e-4);
+        // 退化：全 view → T=IDENTITY，m=(0.3,0.7) 经复合 flip → (0.3,-0.7)
+        let t = fit_transform((-1.0, -1.0, 1.0, 1.0));
+        let p = t.transform_point2(glam::vec2(0.3, -0.7));
+        assert!((p.x - 0.3).abs() < 1e-6 && (p.y + 0.7).abs() < 1e-6, "identity退化=({},{})", p.x, p.y);
+    }
+
+    /// alpha_bbox 空/满帧。
+    #[test]
+    fn alpha_bbox_empty_and_full() {
+        let w = 4u32; let h = 4u32;
+        let px = vec![0u8; (w * h * 4) as usize];
+        assert!(alpha_bbox(&px, w, h).is_none());
+        let mut px = vec![0u8; (w * h * 4) as usize];
+        px[(1 * 4 + 2) * 4 + 3] = 255; // (x=2,y=1)
+        assert_eq!(alpha_bbox(&px, w, h), Some((2, 2, 1, 1)));
+    }
+}
+
+fn with_err(env: &JNIEnv<'_>, msg: &str) -> jstring {
+    env.new_string(format!("FAIL: {}", msg))
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
+fn ok_string(env: &JNIEnv<'_>, msg: String) -> jstring {
+    env.new_string(format!("OK: {}", msg))
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
+/// 冒烟测试：创建 wgpu headless device 并报告 adapter/backend。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_smokeTest(
+    env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    let result = (|| -> anyhow::Result<String> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::PRIMARY,
+            flags: Default::default(),
+            memory_budget_thresholds: Default::default(),
+            backend_options: Default::default(),
+            display: None,
+        });
+        let adapters = instance.enumerate_adapters(wgpu::Backends::all()).block_on();
+        let a = adapters.into_iter().next().ok_or_else(|| anyhow::anyhow!("no adapter"))?;
+        let info = a.get_info();
+        let (_dev, _q) = a.request_device(&wgpu::DeviceDescriptor::default()).block_on()?;
+        Ok(format!("adapter={} backend={:?}", info.name, info.backend))
+    })();
+    match result {
+        Ok(s) => ok_string(&env, s),
+        Err(e) => with_err(&env, &e.to_string()),
+    }
+}
+
+/// 离屏渲染核心：set_pose 已完成后，按 transform 渲染 w×h 离屏 → straight-alpha RGBA。
+/// renderFrame 与 loadModel 探针共用这一份（探针用 IDENTITY 实测内容 bbox）。
+fn render_rgba(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    renderer: &mut ModelRenderer<file::ParsedModel, std::sync::Arc<file::ParsedModel>>,
+    transform: Affine2,
+    w: u32,
+    h: u32,
+) -> anyhow::Result<Vec<u8>> {
+    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    let opts = RenderOptions {
+        transform,
+        mask_dimensions: glam::UVec2::new(w, h),
+        colorspace: RenderColorspace::SRgb,
+    };
+    renderer.prepare(&mut enc, &opts);
+    let tex = ayagami_render::texture::Texture::new(
+        device,
+        glam::UVec2::new(w, h),
+        wgpu::TextureFormat::Rgba8Unorm,
+        Some(1),
+        Some("ayagami-offscreen"),
+    );
+    {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &tex.view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        renderer.render(&mut pass, wgpu::TextureFormat::Rgba8Unorm);
+    }
+    queue.submit([enc.finish()]);
+    let (tx, rx) = std::sync::mpsc::channel();
+    tex.download(device, queue, move |buf, bpr| {
+        tx.send((buf.to_vec(), bpr)).ok();
+    });
+    device.poll(wgpu::PollType::wait_indefinitely())?;
+    let (pixels, bpr) = rx.recv().map_err(|_| anyhow::anyhow!("download failed"))?;
+    // premultiplied 直通：wgpu 输出即 premultiplied，不再解包成 straight。
+    // 理由（2026-12-10 画质主因排查，evidence/live2d-display-quality-fix）：
+    // straight 数据在 GL_LINEAR 放大（离屏 1024 → 上屏 quad ~1654）时，
+    // 边缘 rgb 与 a 独立插值，再走 SRC_ALPHA 会把 alpha 平方 → 半透明边暗晕。
+    // premultiplied 数据插值 + ONE/ONE_MINUS_SRC_ALPHA 才是正确的 coverage 混合
+    // （vendor 直绘用的 PREMULTIPLIED_ALPHA_BLENDING 同口径）。
+    // 这里只处理 bpr 行对齐，不逐像素动通道。
+    let mut out = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h as usize {
+        let src = y * bpr as usize;
+        let len = w as usize * 4;
+        out[y * len..(y + 1) * len].copy_from_slice(&pixels[src..src + len]);
+    }
+    Ok(out)
+}
+
+/// RGBA 帧里 alpha>0 的包围盒（行 0 = 物理顶）。空内容返回 None。
+fn alpha_bbox(pixels: &[u8], w: u32, h: u32) -> Option<(u32, u32, u32, u32)> {
+    let (mut x0, mut x1) = (w, 0u32);
+    let (mut y0, mut y1) = (h, 0u32);
+    for y in 0..h as usize {
+        let row = y * w as usize * 4;
+        for x in 0..w as usize {
+            if pixels[row + x * 4 + 3] != 0 {
+                let (x, y) = (x as u32, y as u32);
+                if x < x0 { x0 = x; } if x > x1 { x1 = x; }
+                if y < y0 { y0 = y; } if y > y1 { y1 = y; }
+            }
+        }
+    }
+    if x1 < x0 || y1 < y0 { None } else { Some((x0, x1, y0, y1)) }
+}
+
+/// 像素 bbox → 模型坐标 m=(mx,my) 的包围盒 (u0,v0,u1,v1)，前提探针 transform=IDENTITY。
+/// prepare 内部把相机设为 `transform * scale(1,-1)`，即 IDENTITY 时 NDC=(mx,-my)。
+/// 纹理 row0（物理顶）↔ NDC y=+1 ↔ my 最小侧；故物理顶行 → v0（小）、物理底行 → v1（大）。
+/// 所以这里 v 轴是「向下为正」，与纹理行序一致；x 不变。
+fn bbox_to_clip(bb: (u32, u32, u32, u32), w: u32, h: u32) -> (f32, f32, f32, f32) {
+    let (x0, x1, y0, y1) = bb;
+    let u0 = 2.0 * x0 as f32 / w as f32 - 1.0;
+    let u1 = 2.0 * (x1 + 1) as f32 / w as f32 - 1.0;
+    let v0 = 2.0 * y0 as f32 / h as f32 - 1.0; // 物理顶行 → my 小
+    let v1 = 2.0 * (y1 + 1) as f32 / h as f32 - 1.0; // 物理底行 → my 大
+    (u0, v0, u1, v1)
+}
+
+/// 内容视图 → 离屏 transform（**等比 contain**，不变形）。
+/// 离屏是正方形；把内容 bbox 等比放大到长边贴满 NDC、短边留透明，形状不变：
+/// s = min(2/Δu, 2/Δv)，view 中心移到 NDC 原点。
+/// 对比旧 IDENTITY：内容只占 41.8%宽×84%高（65% 帧成本白付），等比 contain 后
+/// 内容高贴满离屏、有效像素 ×(768/430)²≈3.2 倍 → 修复模糊。
+/// 复合相机 T = transform * flip（flip=(x,-y)）：flip 后 y∈[-v1,-v0]，
+/// 故 tx = -s·(u0+u1)/2，ty = +s·(v0+v1)/2。
+/// view=全 [-1,1]² 时退化为 IDENTITY（与旧帧恒等）。
+fn fit_transform(view: (f32, f32, f32, f32)) -> Affine2 {
+    let (u0, v0, u1, v1) = view;
+    let s = (2.0 / (u1 - u0)).min(2.0 / (v1 - v0));
+    let tx = -s * (u0 + u1) * 0.5;
+    let ty = s * (v0 + v1) * 0.5;
+    Affine2::from_scale_angle_translation(glam::vec2(s, s), 0.0, glam::vec2(tx, ty))
+}
+
+/// 加载模型：moc3 字节 + 贴图字节数组（PNG/JPEG）。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    moc: JByteArray<'_>,
+    textures: JObject<'_>,
+) -> jstring {
+    let result = (|| -> anyhow::Result<String> {
+        let moc_bytes = env.convert_byte_array(moc)?;
+        let arr = jni::objects::JObjectArray::from(textures);
+        let len = env.get_array_length(&arr)?;
+        let mut tex_bytes = Vec::with_capacity(len as usize);
+        for i in 0..len {
+            let elem: JByteArray<'_> = env.get_object_array_element(&arr, i)?.into();
+            tex_bytes.push(env.convert_byte_array(elem)?);
+        }
+        let tex_refs: Vec<&[u8]> = tex_bytes.iter().map(|v| &v[..]).collect();
+
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::PRIMARY,
+            flags: Default::default(),
+            memory_budget_thresholds: Default::default(),
+            backend_options: Default::default(),
+            display: None,
+        });
+        let adapters = instance.enumerate_adapters(wgpu::Backends::all()).block_on();
+        let adapter = adapters
+            .into_iter()
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("no adapter"))?;
+        let (device, queue) = adapter.request_device(&wgpu::DeviceDescriptor::default()).block_on()?;
+
+        let mut rdr = std::io::BufReader::new(std::io::Cursor::new(moc_bytes));
+        let model = std::sync::Arc::new(file::ParsedModel::load(&mut rdr)?);
+        let mut renderer = ModelRenderer::new(device.clone(), queue.clone())?;
+        renderer.load_model(model.clone(), &tex_refs)?;
+        let canvas = model.canvas_properties().dimensions;
+
+        // 探针：IDENTITY 渲一帧 512²，alpha bbox → clip 内容区域（外扩 8%）。
+        // 旧版每帧 IDENTITY，内容只占纹理 ~35% 像素（实测 41.8%宽×84%高）：
+        // 白付 65% 帧成本，上屏还要被线性放大 → 模糊。探针给满幅 transform 定基准。
+        const PROBE: u32 = 512;
+        let probe_rgba = render_rgba(&device, &queue, &mut renderer, Affine2::IDENTITY, PROBE, PROBE)?;
+        let content = alpha_bbox(&probe_rgba, PROBE, PROBE)
+            .map(|bb| bbox_to_clip(bb, PROBE, PROBE));
+        let view = content.map(|(u0, v0, u1, v1)| {
+            let pad = 0.08f32;
+            let cu = (u0 + u1) * 0.5;
+            let cv = (v0 + v1) * 0.5;
+            let hu = (u1 - u0) * 0.5 * (1.0 + pad);
+            let hv = (v1 - v0) * 0.5 * (1.0 + pad);
+            (cu - hu, cv - hv, cu + hu, cv + hv)
+        });
+
+        let info = format!(
+            "artmeshes={} textures={} canvasW={} canvasH={} view={}",
+            model.artmeshes().count(),
+            tex_bytes.len(),
+            canvas.x,
+            canvas.y,
+            view.map_or("none".to_string(), |(u0, v0, u1, v1)|
+                format!("[{:.4},{:.4},{:.4},{:.4}]", u0, v0, u1, v1)),
+        );
+        *INSTANCE.lock().unwrap() = Some(Instance {
+            device,
+            queue,
+            renderer,
+            model,
+            curves: Vec::new(),
+            duration: 0.0,
+            overrides: Vec::new(),
+            param_source: std::collections::HashMap::new(),
+            motion_start: std::time::Instant::now(),
+            view,
+        });
+        Ok(info)
+    })();
+    match result {
+        Ok(s) => ok_string(&env, s),
+        Err(e) => with_err(&env, &e.to_string()),
+    }
+}
+
+/// 加载 motion3 JSON 的曲线（Id + Segments），供 renderFrame 求值。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadMotion(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    json: JString<'_>,
+) -> jstring {
+    let result = (|| -> anyhow::Result<String> {
+        let json_str: String = env.get_string(&json)?.into();
+        let v: Value = serde_json::from_str(&json_str)?;
+        let curves = v["Curves"]
+            .as_array()
+            .ok_or_else(|| anyhow::anyhow!("no Curves"))?
+            .iter()
+            .map(|c| Curve {
+                id: c["Id"].as_str().unwrap_or("").to_string(),
+                segs: c["Segments"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_f64().unwrap() as f32)
+                    .collect(),
+            })
+            .collect::<Vec<_>>();
+        let mut guard = INSTANCE.lock().unwrap();
+        let inst = guard.as_mut().ok_or_else(|| anyhow::anyhow!("no model loaded"))?;
+        let duration = v["Meta"]["Duration"].as_f64().unwrap_or(0.0);
+        inst.curves = curves;
+        inst.duration = duration;
+        inst.motion_start = std::time::Instant::now();
+        inst.param_source.clear();
+        Ok(format!("curves={} duration={}", inst.curves.len(), duration))
+    })();
+    match result {
+        Ok(s) => ok_string(&env, s),
+        Err(e) => with_err(&env, &e.to_string()),
+    }
+}
+
+/// 外部参数覆盖（点击/拖拽用），在 motion 曲线之上相加覆盖。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_setParam(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+    value: jfloat,
+) -> jboolean {
+    let id_str: String = match env.get_string(&id) {
+        Ok(s) => s.into(),
+        Err(_) => return 0,
+    };
+    let mut guard = INSTANCE.lock().unwrap();
+    if let Some(inst) = guard.as_mut() {
+        if let Some(existing) = inst.overrides.iter_mut().find(|(k, _)| k == &id_str) {
+            existing.1 = value;
+        } else {
+            inst.overrides.push((id_str, value));
+        }
+        1
+    } else {
+        0
+    }
+}
+
+/// 渲染一帧：按 timeSec 求值 motion 曲线 → pose → 离屏渲染 → 返回 RGBA 像素字节。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_renderFrame(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    time_sec: jfloat,
+    width: jint,
+    height: jint,
+) -> jbyteArray {
+    let result = (|| -> anyhow::Result<Vec<u8>> {
+        let mut guard = INSTANCE.lock().unwrap();
+        let inst = guard.as_mut().ok_or_else(|| anyhow::anyhow!("no model loaded"))?;
+        let mut pose = Pose::new(&*inst.model);
+        // 循环取模。motion3 首尾值本身连续（ParamAngleY t=0 与 t=dur 同为 0），
+        // 取模即可平滑循环。之前用错误 bezier 求值导致段边界跳变（抽搐），
+        // 并按错误结论加了首尾 fade——求值器修正后 fade 多余且会引入停顿，已移除。
+        let dur = inst.duration;
+        let t = if dur > 0.0 { (time_sec as f64) % dur } else { time_sec as f64 };
+        // 对齐官方 SDK（CubismMotion.java:460-465,557）：fadeWeight = easingSine(t/1s)，
+        // v = sourceValue + (value - sourceValue) * fadeWeight，sourceValue 逐帧递推。
+        // motion 启动后 1 秒内从模型默认姿态柔和淡入，而非瞬间顶格。
+        let elapsed = inst.motion_start.elapsed().as_secs_f64();
+        const FADE_IN: f64 = 1.0;
+        let fade_weight = if elapsed >= FADE_IN { 1.0 } else {
+            let x = (elapsed / FADE_IN).clamp(0.0, 1.0);
+            (1.0 - (std::f64::consts::PI * x).cos()) * 0.5 // easing sine
+        } as f32;
+        for c in &inst.curves {
+            let target = curve_value(&c.segs, t);
+            let key = pose::Key::param(c.id.as_str());
+            let default = pose.map().get(&key).map(|(_, d)| d.default).unwrap_or(0.0);
+            let source = *inst.param_source.entry(c.id.clone()).or_insert(default);
+            let v = source + (target - source) * fade_weight;
+            inst.param_source.insert(c.id.clone(), v);
+            pose.set(&key, v);
+        }
+        for (k, v) in &inst.overrides {
+            pose.set(&pose::Key::param(k.as_str()), *v);
+        }
+        // 关键：set_pose + 不手动 drive —— prepare 内部唯一的 drive 标记 updated，
+        // 避「双重 drive 清 updated → 帧间像素零差异」坑。
+        inst.renderer.driver().set_pose(&pose);
+
+        let w = width.max(1) as u32;
+        let h = height.max(1) as u32;
+        // 满幅 transform：把探针实测的内容视图映满离屏（见 Instance.view）。
+        // 探针缺失（异常）退回 IDENTITY 全 [-1,1]²，与旧行为一致。
+        let transform = inst.view.map_or(Affine2::IDENTITY, fit_transform);
+        render_rgba(&inst.device, &inst.queue, &mut inst.renderer, transform, w, h)
+    })();
+    match result {
+        Ok(bytes) => match env.byte_array_from_slice(&bytes) {
+            Ok(arr) => arr.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        },
+        Err(e) => {
+            let _ = env.throw_new("java/lang/RuntimeException", e.to_string());
+            std::ptr::null_mut()
+        }
+    }
+}

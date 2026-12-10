@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **内置文件选择器（built-in-file-picker）**：vivo 等 ROM 用自家「安全」选择器替换了 SAF，选文件功能整层失效。设置「数据与备份」新增「内置文件选择器」开关（默认关，关态现有 SAF 路径一字不改）；勾选后经 Shizuku 一键授予「所有文件访问权限」（无 Shizuku 时回落系统设置专页），九处选文件入口（备份导出/导入、聊天导出、聊天附件、语音包、DLC、形象、头像）改走内置选择器。选择器交互语义抄 AOSP DocumentsUI（Apache-2.0，仅语义、代码自行实现，登记见 NOTICE.md），形态为独立完整页面：顶栏返回/上一级、roots chips、面包屑、搜索、排序、目录优先列表、写侧文件名 +「保存到这里」。内置通道不拉起任何厂商组件（静态钉反证在测试里）。
 - **导入空口令彩蛋（import-password-egg）**：备份导入留空口令时回执「请输入文本」、按钮短暂变「滚木密码？」后自动变回；提示走 Toast、不拦原报错。
 
+### Changed
+
+- **渲染后端替换（live2d-ayagami-migration）**：Live2D 模型渲染不再走官方 Cubism SDK，改由自研 Ayagami（Rust + wgpu 的 Android JNI 桥，`tools/ayagami-android/`）直接解析渲染模型文件（`.moc3` / `.model3.json` / `.physics3.json` / `.motion3.json`）。主界面与悬浮窗共用进程级唯一后端（`PetRenderBackend`），每帧出 RGBA 像素由各自的 GL 上下文上传；motion3 求值器按官方格式重写（修掉此前的姿态抽搐），fadeWeight 1s 柔和淡入对齐原 SDK 混合语义。真机画质收口（`live2d-display-quality-fix`）：离屏按探针实测内容 bbox 满幅化，边长从 512 定为 1664（≥ 内容上屏高度，消掉 1.62× 放大 —— 这才是「看起来糊」的主因；中间实验 512→768→1024 与 straight→premultiplied 两组都提升清晰度指标但观感无变化，全部留档），并把每帧逐像素解包删成预乘直通、GLES blend 改 `ONE / ONE_MINUS_SRC_ALPHA`（与上游直绘同口径）。代价：离屏帧耗时约 56ms（1024² 时约 35ms）。
+
+### Removed
+
+- **Live2D 官方 Cubism SDK**：Java Framework（`app/src/main/java/com/live2d/`）、`Live2dManager` / `Live2dModel` / `Live2dView` / `Live2dTextureManager` 与 assets 下的 37 个 Cubism GLSL shader 全部删除，APK 内无任何 Cubism 残留（核验记录见 `NOTICE.md`）。手动编译不再需要下载专有的 `Live2DCubismCore.aar`；渲染后端的 `.so` 已随仓库提交。设置「关于」页与 README 的技术栈文案同步改为 Ayagami。
+
 ---
 
 ## [1.10.0] - 2026-12-07

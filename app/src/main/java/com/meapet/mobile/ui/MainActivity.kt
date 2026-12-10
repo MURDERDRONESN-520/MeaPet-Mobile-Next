@@ -827,9 +827,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         hideSystemBars()
         // 从悬浮窗返回时，Service 的 onDestroy（含其 GL 线程暂停）是异步的。
-        // 若此刻立即恢复本 Activity 的 GL 线程，两条 GL 线程会并发使用共享的
-        // CubismShaderAndroid 单例（Service 侧曾在其上下文里重建过 shader），
-        // 导致本 Activity 用到无效 program → 黑屏/GL 报错。
+        // 若此刻立即恢复本 Activity 的 GL 线程，两条 GL 线程会并发访问共享的
+        // PetRenderBackend（Ayagami 进程级 JNI 单例），Service 侧的销毁与
+        // 本 Activity 的绘制交错 → 黑屏/GL 报错。
         // 因此等 Service 完全停止（isRunning=false）后再恢复渲染。
         resumeJob?.cancel()
         resumeJob = null
@@ -898,9 +898,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         try {
             if (Live2dRenderState.isRunning.value) {
-                // 悬浮窗 Service 的 GL 线程还在使用共享的静态单例
-                // （CubismShaderAndroid / Live2dManager / CubismFramework），
-                // 此处不能 dispose，置位标记交给 Service onDestroy 收尾。
+                // 悬浮窗 Service 的 GL 线程还在使用共享的 PetRenderBackend
+                // （Ayagami 进程级 JNI 单例），此处不能释放，置位标记交给 Service onDestroy 收尾。
                 // 但必须清除单例对本 Activity 的强引用，否则悬浮窗存活期间
                 // 已销毁的 Activity 及其视图树会被长期持有（内存泄漏）。
                 Live2dRenderState.setPendingSharedDispose(true)
@@ -1094,8 +1093,8 @@ class MainActivity : ComponentActivity() {
     private fun startOverlayAndGoBack() {
         // 先让本 Activity 的 GL 线程静止：GLSurfaceView.onPause 会阻塞到
         // GL 线程完成当前帧并暂停。之后 Service 的 GL 线程在 onSurfaceCreated
-        // 里 deleteInstance 重建 CubismShaderAndroid 时，不会有另一条 GL 线程
-        // 在并发遍历同一份 shader 列表。Activity 侧要到 onResume 才会恢复渲染，
+        // 里新建自己的 PetTexturePresenter（每上下文独立的纹理/shader），
+        // 不会与这条仍在跑的 GL 线程并发。Activity 侧要到 onResume 才会恢复渲染，
         // 而 moveTaskToBack 之后不会发生 onResume。
         if (::glSurfaceView.isInitialized) {
             try { glSurfaceView.onPause() } catch (_: Exception) {}

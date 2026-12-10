@@ -28,15 +28,11 @@ package com.meapet.mobile.live2d.overlay
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.util.Log
-import com.live2d.sdk.cubism.framework.CubismFramework
-import com.live2d.sdk.cubism.framework.math.CubismMatrix44
-import com.live2d.sdk.cubism.framework.rendering.android.CubismOffscreenManagerAndroid
-import com.live2d.sdk.cubism.framework.rendering.android.CubismShaderAndroid
-import com.meapet.mobile.live2d.Live2dModel
-import com.meapet.mobile.live2d.Live2dPal
-import com.meapet.mobile.live2d.Live2dTextureManager
 import com.meapet.mobile.live2d.PetFiles
 import com.meapet.mobile.live2d.PetFormReload
+import com.meapet.mobile.live2d.PortraitFit
+import com.meapet.mobile.live2d.core.PetRenderBackend
+import com.meapet.mobile.live2d.core.PetTexturePresenter
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -44,6 +40,8 @@ import javax.microedition.khronos.opengles.GL10
  * 悬浮窗 GLSurfaceView 渲染器（Live2D 模型 + 透明背景）。
  *
  * 从 [FloatingLive2dService] 抽出独立，避免 Service 类膨胀。
+ * 统一后端（live2d-ayagmi-migration）：模型帧取自 [PetRenderBackend]（与主界面同一个
+ * 进程级后端），本类只做悬浮窗自己的事——内容框适配、覆盖探针、alpha 合成、窗口边框。
  * 通过回调解耦：
  * - [isShuttingDown]：GL 线程每帧检查，服务关闭时立刻停止绘制（防竞态崩溃）；
  * - [onLoadFailed]：模型加载失败后由 Service 停掉自身（主线程回调）。
@@ -67,12 +65,10 @@ class Live2dOverlayRenderer(
         { _, _, _, _, _, _ -> }
 ) : GLSurfaceView.Renderer {
 
-    private var model: Live2dModel? = null
-    private var textureManager: Live2dTextureManager? = null
-    private val projection = CubismMatrix44.create()
+    /** 后端帧的 GL 呈现器（本窗口的 EGL 上下文内资源，surface 重建即换）。 */
+    private var presenter = PetTexturePresenter()
     private var winWidth = 0
     private var winHeight = 0
-    private var modelLoaded = false
     private val portrait = com.meapet.mobile.live2d.PortraitRenderer()
     private var reportedAspect: Float? = null
 
@@ -90,6 +86,9 @@ class Live2dOverlayRenderer(
     private var artPxPerUnit = 0f
 
     private var probe = OverlayCoverageProbe(onResult = ::applyMeasurement)
+
+    /** 首帧请求过后端加载；此后只等终态（成功上屏 / 失败报给 Service）。GL 线程读写。 */
+    private var loadRequested = false
 
     /**
      * 捏合期间画出窗口边框（GL 线程读，主线程经 queueEvent 写）。
@@ -174,14 +173,12 @@ class Live2dOverlayRenderer(
     }
 
     /**
-     * 释放模型持有的 native 内存（moc/model）与 renderer。
+     * 释放本窗口的模型帧资源（纹理/program）。
      * 必须在 GL 线程调用（经 GLSurfaceView.queueEvent），且需在 onPause
-     * 释放 EGL 上下文之前入队，保证 renderer 的 GL 删除操作仍有有效上下文。
+     * 释放 EGL 上下文之前入队，保证 GL 删除操作仍有有效上下文。
      */
     fun releaseModel() {
-        model?.deleteModel()
-        model = null
-        modelLoaded = false
+        presenter.release()
     }
 
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {
@@ -190,26 +187,16 @@ class Live2dOverlayRenderer(
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        // premultiplied 混合（口径同 Live2dDelegate.onSurfaceCreated，后端帧已预乘）
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
 
-        // Re-initialize shader manager for THIS GL context
-        CubismShaderAndroid.getInstance().releaseInvalidShaderProgram()
-        CubismShaderAndroid.deleteInstance()
-
-        if (!CubismFramework.isInitialized()) {
-            CubismFramework.initialize()
-            Log.d(TAG, "CubismFramework initialized for overlay")
-        }
-
-        textureManager = Live2dTextureManager()
+        // surface 重建时旧 GL 上下文已销毁（纹理/shader 随之作废），换一份 presenter
+        presenter = PetTexturePresenter().also { it.onContextCreated() }
         // 这里**不**重置探针与内容框：EGL 上下文重建（如切后台）时窗口尺寸没变，
         // 内容框是 clip 单位的量、与 surface 无关，重测反而会在已缩小的窗里量到 frac≈1，
         // 把角色留在缩小后的尺度上。只有换形象才作废（见 onDrawFrame 的 PetFormReload 分支）。
         portrait.reset()
         alphaCompositor.onContextCreated()
-        // surface 重建时旧 GL 上下文已销毁（GL 资源随之释放），
-        // 但 moc/model 的 native 内存仍需显式释放后再重新加载
-        releaseModel()
     }
 
     override fun onSurfaceChanged(unused: GL10?, width: Int, height: Int) {
@@ -224,7 +211,7 @@ class Live2dOverlayRenderer(
             // 服务正在关闭时不执行任何 GL 操作，防止竞态崩溃
             if (isShuttingDown()) return
 
-            // 用户切换了形象：释放旧模型/旧立绘纹理，下一帧按新来源重新加载
+            // 用户切换了形象：释放旧立绘纹理、后端按新来源重载，探针重新量一遍
             if (PetFormReload.consumeOverlay()) {
                 releaseModel()
                 portrait.reset()
@@ -233,9 +220,10 @@ class Live2dOverlayRenderer(
                 fitRect = null
                 lastProjection = null
                 probe = OverlayCoverageProbe(onResult = ::applyMeasurement)
+                loadRequested = false
             }
 
-            // 静态立绘形象：不加载 Cubism，画一张图并把比例报给窗口
+            // 静态立绘形象：不取后端模型，画一张图并把比例报给窗口
             PetFiles.imageFile()?.let { imagePath ->
                 portrait.desiredPath = imagePath
                 portrait.onFrame(winWidth, winHeight)
@@ -253,17 +241,31 @@ class Live2dOverlayRenderer(
                 return
             }
 
-            if (!modelLoaded) {
-                loadModel()
-                modelLoaded = true
-                if (isShuttingDown()) return
+            // 后端加载只在 IO 线程跑一次（两个前端共享同一后端，旧语义保持）：
+            // 首帧请求，就绪前本帧只画壁纸/清屏；终态失败报给 Service 停窗。
+            if (!PetRenderBackend.isReady) {
+                if (PetRenderBackend.isLoadInFlight()) return
+                if (!loadRequested) {
+                    loadRequested = true
+                    PetRenderBackend.requestLoad()
+                    return
+                }
+                Log.e(TAG, "Backend model not loadable, stopping overlay")
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    onLoadFailed()
+                }
+                return
             }
 
-            val m = model ?: return
+            // 窗形按后端探针实测的内容 aspect（含 pad），与离屏纹理形状一致；
+            // 旧版用 canvasW/H（3500/6000）会带空白，内容在窗里偏窄。
+            val contentAspect = PetRenderBackend.contentAspect ?: 1f
+            if (contentAspect != reportedAspect) {
+                reportedAspect = contentAspect
+                Log.d(TAG, "Overlay content aspect=$contentAspect")
+                onModelAspect(contentAspect)
+            }
             if (winWidth <= 0 || winHeight <= 0) return
-            // 先做空值判断再进离屏，避免中途 return 把离屏目标留在绑定状态
-            val core = m.model ?: return
-            val mm = m.modelMatrix ?: return
 
             val currentOpacity = opacity
             // 需要透明度时才按需分配离屏目标（全不透明不占显存）；离屏不可用时保持原路径
@@ -277,14 +279,12 @@ class Live2dOverlayRenderer(
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             }
 
-            Live2dPal.updateTime()
-
             // contain 的目标是「内容框」而不是整张画布：画布四周的空白实测占窗面积 68.5%，
             // 窗口已按内容框缩下来了（Service.applyContentBox），这里必须同步换目标，
             // 否则 contain 会把角色跟着窗口一起缩小。
-            // 未量测时目标退回整张画布，与改动前的两分支写法逐元素等价（OverlayContentFitTest 钉住）。
-            val canvasAspect = if (core.canvasHeight > 0f) core.canvasWidth / core.canvasHeight else 1f
-            val rect = fitRect ?: OverlayContentFit.fullCanvas(canvasAspect)
+            // 后端离屏纹理是正方形模型视图（与主界面 containRect(…,1f) 画的是同一张），
+            // 未量测时目标退回这张正方视图，主界面与悬浮窗对同一纹理的解释一致。
+            val rect = fitRect ?: OverlayContentFit.squareCanvas()
             val absScale = artPxPerUnit
             // proj 计算可能 `?: return`：必须放在 begin() 之前，绑定离屏后不许再提前退出
             val proj = (if (absScale > 0f) OverlayContentFit.fixedScale(winWidth, winHeight, fitRect, absScale)
@@ -293,22 +293,10 @@ class Live2dOverlayRenderer(
 
             if (composite) alphaCompositor.begin()
 
-            CubismOffscreenManagerAndroid.getInstance().beginFrameProcess()
-            projection.loadIdentity()
+            // 模型层：后端出一帧 → quad 铺满窗口，UV 沿 proj 裁出窗口覆盖的纹理区域
+            // （与旧「Cubism 投影画模型」等价；探针读回的仍是模型实际落点）
+            presenter.renderToWindow(winWidth, winHeight, OverlayContentFit.windowUv(proj))
 
-            // 统一走 setWidth：CubismModelMatrix.setWidth/scale 都是绝对赋值，
-            // 不再按分支换 setHeight，单位约定只有一套，px↔clip 反解才不会错。
-            mm.setWidth(2.0f)
-            projection.scale(proj.a, proj.b)
-            projection.translate(proj.tx, proj.ty)
-
-            m.update()
-            // 整幅合成时模型按不透明画进离屏目标，alpha 只在合成那一步乘一次
-            m.setRenderingOpacity(if (composite) 1f else currentOpacity)
-            m.draw(projection)
-
-            CubismOffscreenManagerAndroid.getInstance().endFrameProcess()
-            CubismOffscreenManagerAndroid.getInstance().releaseStaleRenderTextures()
             if (composite) alphaCompositor.end(currentOpacity)
             probe.step(winWidth, winHeight)
             if (showBounds) drawWindowBounds(boundsThicknessPx)
@@ -321,7 +309,7 @@ class Live2dOverlayRenderer(
      * 探针出结果（GL 线程）：像素框 → clip 内容框 + 建议窗尺寸，报给 Service 去缩窗。
      *
      * 这里**不**直接改 fitRect：绘制目标与窗口尺寸必须一起生效，
-     * 由 Service 缩完窗后经 [setContentRect] 投回 GL 线程，免得出现「窗已小、目标还大」的中间帧。
+     * 由 Service 缩完窗后经 [setDrawTarget] 投回 GL 线程，免得出现「窗已小、目标还大」的中间帧。
      */
     private fun applyMeasurement(m: OverlayCoverageProbe.Measurement) {
         val proj = lastProjection ?: return
@@ -346,31 +334,6 @@ class Live2dOverlayRenderer(
     fun setDrawTarget(units: OverlayContentFit.Units?, pxPerUnit: Float) {
         if (units != null) fitRect = units
         artPxPerUnit = pxPerUnit.coerceAtLeast(0f)
-    }
-
-    private fun loadModel() {
-        try {
-            val dir = PetFiles.modelDir("live2d/mea_live2d/")
-            val fileName = "mea.model3.json"
-            val m = Live2dModel(dir)
-            val tm = textureManager ?: return
-            m.loadAssets(dir, fileName)
-            m.bindTextures(tm)
-            model = m
-            m.canvasAspect?.let { canvas ->
-                Log.d(TAG, "Overlay model aspect=${canvas}")
-                onModelAspect(canvas)
-            }
-            Log.d(TAG, "Overlay model loaded successfully")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load overlay model", e)
-            // 释放可能已部分构建的模型，并停掉服务——
-            // 留着空窗口只会吞触摸且无法关闭
-            releaseModel()
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                onLoadFailed()
-            }
-        }
     }
 
     private companion object {

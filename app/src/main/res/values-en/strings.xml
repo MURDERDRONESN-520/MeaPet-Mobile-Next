@@ -96,7 +96,7 @@ SOFTWARE.
     <string name="settings_about_link_model_source">Live2D model source</string>
     <string name="settings_about_link_repo">Code repository</string>
     <string name="settings_about_link_qq">QQ chat group</string>
-    <string name="settings_about_tech_stack">Tech stack: Live2D Cubism · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
+    <string name="settings_about_tech_stack">Tech stack: Ayagami (Rust + wgpu) · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">Updates</string>
     <string name="settings_update_auto_check">Check for updates on launch</string>
     <string name="settings_update_auto_check_desc">Silently checks for a new version when the app opens and only prompts when one is found; when off, updates can only be checked manually here</string>
