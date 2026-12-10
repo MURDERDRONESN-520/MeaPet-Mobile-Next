@@ -71,11 +71,27 @@ SOFTWARE.
         识屏黑名单页要列出「已安装的可启动应用」供用户逐个排除。Android 11+ 包可见性
         限制下，仅声明 MAIN/LAUNCHER 意图即可让 queryIntentActivities 返回启动器应用，
         不需要 QUERY_ALL_PACKAGES 这种宽权限。
+
+        SAF 那两条（saf-picker-openable）不影响九处入口本身——startActivityForResult 的解析
+        不需要包可见性。补它只为 resolveActivity 能拿到**真读数**：不声明时它对外部
+        DocumentsUI 恒为 null（这个假掉线误报早记过一次，见状态根
+        evidence/screen-recognition/probe-AndroidManifest.xml）。有了真读数才谈得上
+        「本机 SAF 到底靠不靠谱」这类判定，也才可能在判定不成立时提示用户改用内置选择器。
     -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.CREATE_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="*/*" />
         </intent>
     </queries>
 

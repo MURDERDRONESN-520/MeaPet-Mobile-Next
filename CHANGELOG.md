@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **渲染后端替换（live2d-ayagami-migration）**：Live2D 模型渲染不再走官方 Cubism SDK，改由自研 Ayagami（Rust + wgpu 的 Android JNI 桥，`tools/ayagami-android/`）直接解析渲染模型文件（`.moc3` / `.model3.json` / `.physics3.json` / `.motion3.json`）。主界面与悬浮窗共用进程级唯一后端（`PetRenderBackend`），每帧出 RGBA 像素由各自的 GL 上下文上传；motion3 求值器按官方格式重写（修掉此前的姿态抽搐），fadeWeight 1s 柔和淡入对齐原 SDK 混合语义。真机画质收口（`live2d-display-quality-fix`）：离屏按探针实测内容 bbox 满幅化，边长从 512 定为 1664（≥ 内容上屏高度，消掉 1.62× 放大 —— 这才是「看起来糊」的主因；中间实验 512→768→1024 与 straight→premultiplied 两组都提升清晰度指标但观感无变化，全部留档），并把每帧逐像素解包删成预乘直通、GLES blend 改 `ONE / ONE_MINUS_SRC_ALPHA`（与上游直绘同口径）。代价：离屏帧耗时约 56ms（1024² 时约 35ms）。
+- **SAF 选择器形状修正（saf-picker-openable）**：有用户反馈同一份 APK 在小米上调到原生 `documentsui`，在 OPPO（ColorOS）上被厂商组件接走。取证（`evidence/built-in-file-picker/2026-12-10-openable-missing-static.md`）：APK 内零厂商 UI 代码，但 androidx `ActivityResultContracts.OpenDocument/CreateDocument` 构造的 intent **不带** `CATEGORY_OPENABLE`，而 AOSP DocumentsUI 按 `OPENABLE` 注册——形状不同形，隐式解析在部分 ROM 上改落厂商 picker。现九处入口改走仓内契约子类（补 `CATEGORY_OPENABLE`，形状与上游 filter 同形），每次 launch 带一条与补前逐字同形的 `ActivityNotFoundException` 回落（带 category 在个别机型反而没有 resolver，公开报告在案）；manifest `<queries>` 顺带补 SAF 两个 action，使 `resolveActivity` 探测不再恒 null。反证钉在 `SafPickerContractsTest`（上游不带 / 我方带，四条）。真机对照（OPPO 机上 resolve-activity 两条）仍待反馈机执行。
 
 ### Removed
 
