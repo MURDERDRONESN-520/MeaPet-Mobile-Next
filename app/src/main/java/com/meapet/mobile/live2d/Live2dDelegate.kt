@@ -438,10 +438,13 @@ class Live2dDelegate private constructor() {
      *
      * 调位的可达带要的是它：带随形态（PNG 的 contain 框 vs Live2D 的实测内容 contain 框）、
      * 画布尺寸与当前缩放一起变，写死任何一个数都会在另一种形态上算错。
+     *
+     * 最后套一层每形象校准（pet-hitbox-debt）：可替换立绘不一定居中，基准框、分区交点、
+     * 可达带一起补同一个平移。绘制侧不吃它——这里只决定"哪儿算点到"。
      */
     fun baseRect(): PortraitFit.Rect? {
         if (windowWidth <= 0 || windowHeight <= 0) return null
-        return if (PetFiles.imageFile() != null) {
+        val raw = if (PetFiles.imageFile() != null) {
             val aspect = portrait.imageAspect ?: return null
             PortraitFit.containRect(windowWidth, windowHeight, aspect)
         } else {
@@ -452,6 +455,9 @@ class Live2dDelegate private constructor() {
                 windowWidth, windowHeight, com.meapet.mobile.live2d.core.PetRenderBackend.contentAspect ?: 1f
             )
         }
+        return PortraitFit.calibrate(
+            raw, windowWidth, windowHeight, PetPlacement.calibX, PetPlacement.calibY
+        )
     }
 
     /**

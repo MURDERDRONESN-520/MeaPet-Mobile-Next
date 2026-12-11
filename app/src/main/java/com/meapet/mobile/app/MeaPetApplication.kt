@@ -88,6 +88,12 @@ class MeaPetApplication : Application() {
                 com.meapet.mobile.live2d.PetPlacement.applyFromSettings(
                     sm.getPetOffsetX(), sm.getPetOffsetY(), sm.getPetScale()
                 )
+                // 每形象校准（pet-hitbox-debt）按当前选中的那套装配。放在定源之后读同一个
+                // getPetForm()，与切形象/备份恢复走的是同一口径（SettingsViewModel.applyPetCalib）。
+                val form = sm.getPetForm()
+                com.meapet.mobile.live2d.PetPlacement.setCalib(
+                    sm.getPetCalibX(form), sm.getPetCalibY(form)
+                )
             }.onFailure { Log.w(TAG, "摆位定源失败（回落当前默认）", it) }
             // 形象定源跑在最后：applyInitialForm 内部 finally 保证 initialApplied 必 complete，
             // 两条 GL 链不会因这条协程出意外而永久等待立绘（那比原来「定成内置」更糟）。

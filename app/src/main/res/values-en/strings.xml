@@ -574,6 +574,15 @@ SOFTWARE.
     <string name="pet_adjust_add_widgets">Add widgets</string>
     <string name="pet_adjust_shelf_hint">Long-press to pick up and place · swipe horizontally within a row to see variants</string>
     <string name="pet_adjust_shelf_empty">Everything is already placed</string>
+    <!-- Pet artwork hit-box calibration (pet-hitbox-debt: pencil dialog with two numeric fields) -->
+    <string name="pet_adjust_calib_cd">Calibrate this artwork\'s hit box</string>
+    <string name="pet_adjust_calib_title">Artwork hit-box calibration</string>
+    <string name="pet_adjust_calib_hint">An artwork may not be centered in the picture the way its tappable area assumes. Enter two numbers to align the hit box with the character (affects touch zones only, the picture does not move).</string>
+    <string name="pet_adjust_calib_x_label">Horizontal offset (% of screen width)</string>
+    <string name="pet_adjust_calib_y_label">Vertical offset (% of screen height)</string>
+    <string name="pet_adjust_calib_x_hint">Positive = right</string>
+    <string name="pet_adjust_calib_y_hint">Positive = down</string>
+    <string name="pet_adjust_calib_invalid">Enter a number (a minus sign is fine, e.g. -5)</string>
 
     <!-- AutoUpdateOptInDialog.kt：first-launch update opt-in dialog -->
     <string name="auto_update_opt_in_title">Check for updates</string>

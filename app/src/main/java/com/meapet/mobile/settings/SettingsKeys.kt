@@ -267,6 +267,31 @@ object SettingsKeys {
     const val PET_SCALE = "pet_scale"
 
     /**
+     * 每形象基准校准偏移的派生键前缀（pet-hitbox-debt，人裁 2026-12-11：DataStore 派生键）。
+     *
+     * 完整键 = 前缀 + 选中值（[PET_FORM] 的原样：`live2d:<id>` / `png:<id>`）；内置没有
+     * 选中值，用固定伪 id（[PET_CALIB_BUILTIN_ID]）。值仍是**屏幕宽/高的比例**（与
+     * [PET_OFFSET_X]/[PET_OFFSET_Y] 同口径，换机后同一个值成立），UI 侧按百分数收。
+     *
+     * 它校准的是主界面基准矩形（命中/分区/可达带），不是全局摆位：contain 把图像
+     * 水平居中、Live2D 纹理按构造居中，这两个"居中"对可替换立绘里的角色不一定成立
+     * （不对称的透明边距），每形象各补一个平移。绘制侧与悬浮窗投影不吃它。
+     * 备份按前缀收发（先例：凭证的 `PROVIDER_KEY_PREFIX`），不进 [BackupExportKeys.FLOAT]
+     * 固定清单——哨兵键数不变。
+     */
+    const val PET_CALIB_KEY_PREFIX = "pet_calib_"
+
+    /** 内置形象的固定伪 id（它没有 `<id>` 目录，派生键需要一个占位）。 */
+    const val PET_CALIB_BUILTIN_ID = "builtin"
+
+    /** 选中值 → 派生键名（内置/空值归一为伪 id）。 */
+    fun petCalibXKeyOf(form: String): String =
+        PET_CALIB_KEY_PREFIX + (if (form.isBlank()) PET_CALIB_BUILTIN_ID else form) + "_x"
+
+    fun petCalibYKeyOf(form: String): String =
+        PET_CALIB_KEY_PREFIX + (if (form.isBlank()) PET_CALIB_BUILTIN_ID else form) + "_y"
+
+    /**
      * 主界面内嵌小组件的摆位表（JSON 列表，形状见 `widget.WidgetPlacement`）。
      * 默认 "[]" = 出厂无组件；读盘坏串回空表（消毒口径见 `widget.WidgetJson`）。
      */

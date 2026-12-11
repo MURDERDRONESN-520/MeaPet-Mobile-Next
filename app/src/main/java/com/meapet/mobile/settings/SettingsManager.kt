@@ -1499,6 +1499,44 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_SCALE] = clamped }
     }
 
+    // ── 每形象基准校准偏移（pet-hitbox-debt，人裁 2026-12-11：DataStore 派生键）──
+    //
+    // 键是动态的（SettingsKeys.petCalibXKeyOf/YKeyOf），所以这里不走成员 Key 常量，
+    // 每次按选中值现算——与 ProviderStore 的 provider_key_<id> 同一形态。
+    // 语义与全局摆位不同：这不是"把形象挪到哪"，是"这套立绘的居中基准该往哪补"，
+    // 只喂基准矩形（命中/分区/可达带），不进 PetPlacement 的 Placement、不改画面。
+
+    /** 某套形象的基准校准 X（屏幕宽比例）；没校准过 = 0（内置偏移实测为零，未配置即恒等）。 */
+    fun getPetCalibX(form: String): Float = com.meapet.mobile.live2d.PetPlacement.clampOffset(
+        currentPrefs()[floatPreferencesKey(SettingsKeys.petCalibXKeyOf(form))] ?: 0f
+    )
+
+    fun getPetCalibY(form: String): Float = com.meapet.mobile.live2d.PetPlacement.clampOffset(
+        currentPrefs()[floatPreferencesKey(SettingsKeys.petCalibYKeyOf(form))] ?: 0f
+    )
+
+    suspend fun setPetCalibX(form: String, v: Float) {
+        val clamped = com.meapet.mobile.live2d.PetPlacement.clampOffset(v)
+        val key = floatPreferencesKey(SettingsKeys.petCalibXKeyOf(form))
+        cachedPrefs = dataStore.edit { prefs -> prefs[key] = clamped }
+    }
+
+    suspend fun setPetCalibY(form: String, v: Float) {
+        val clamped = com.meapet.mobile.live2d.PetPlacement.clampOffset(v)
+        val key = floatPreferencesKey(SettingsKeys.petCalibYKeyOf(form))
+        cachedPrefs = dataStore.edit { prefs -> prefs[key] = clamped }
+    }
+
+    /**
+     * 删掉某套形象的两条校准键。派生键不随形象目录走（目录删了键还留在 DataStore），
+     * 所以形象删除时必须显式清——孤儿键不会显示在任何 UI，但会随备份往返漂在各机上。
+     */
+    suspend fun removePetCalib(form: String) {
+        val kx = floatPreferencesKey(SettingsKeys.petCalibXKeyOf(form))
+        val ky = floatPreferencesKey(SettingsKeys.petCalibYKeyOf(form))
+        cachedPrefs = dataStore.edit { prefs -> prefs.remove(kx); prefs.remove(ky) }
+    }
+
     /** 组件摆位表整表写。写前消毒（同读盘口径），表短、整存整取比逐键诚实。 */
     suspend fun setWidgets(list: List<com.meapet.mobile.widget.WidgetPlacement>) {
         val clean = com.meapet.mobile.widget.WidgetCatalog.sanitize(list)

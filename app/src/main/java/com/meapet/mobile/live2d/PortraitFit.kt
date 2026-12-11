@@ -110,23 +110,20 @@ object PortraitFit {
     enum class TapZone { UPPER, LOWER_LEFT, LOWER_RIGHT }
 
     /**
-     * Live2D 的**基准**命中矩形（px）：手调常量，近似旧 Cubism 投影把模型画到哪的位置。
+     * 基准矩形的**每形象校准**：整张图按 contain 水平居中（PNG）或按构造居中（Live2D），
+     * 但"图里的角色"对可替换立绘不一定居中——不对称的透明边距会让基准框中心落在
+     * 角色身体的偏移位置上（pet-hitbox-debt）。dx/dy 是**屏幕宽/高的比例**（正=右/下，
+     * 与 [Placement] 同口径、换机后同一个值成立），每形象一份、人工调（人裁 2026-12-10：
+     * 基本无法自动计算）。
      *
-     * 统一后端（live2d-ayagmi-migration）下绘制走 containRect，这条手调框与绘制框
-     * 的同源收口见提案 `pet-hitbox-debt`。
+     * 只作用于基准矩形：命中、分区交点（恒为矩形中心）、可达带都跟着它走；
+     * 绘制侧与悬浮窗投影不吃它——校准补的是"哪儿算点到"，不是"画面挪到哪"。
      */
-    private const val LIVE2D_NX_HALF = 0.45f
-    private const val LIVE2D_NY_TOP = 0.66f
-    private const val LIVE2D_NY_BOTTOM = -0.44f
-
-    fun live2dBaseRect(w: Int, h: Int): Rect {
-        if (w <= 0 || h <= 0) return Rect(0f, 0f, 0f, 0f)
-        return Rect(
-            left = (1f - LIVE2D_NX_HALF) * 0.5f * w,
-            top = (1f - LIVE2D_NY_TOP) * 0.5f * h,
-            right = (1f + LIVE2D_NX_HALF) * 0.5f * w,
-            bottom = (1f - LIVE2D_NY_BOTTOM) * 0.5f * h,
-        )
+    fun calibrate(base: Rect, w: Int, h: Int, dx: Float, dy: Float): Rect {
+        if (w <= 0 || h <= 0 || (dx == 0f && dy == 0f)) return base
+        val ox = dx * w
+        val oy = dy * h
+        return Rect(base.left + ox, base.top + oy, base.right + ox, base.bottom + oy)
     }
 
     /**

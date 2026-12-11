@@ -199,6 +199,12 @@ data class SettingsUiState(
     val petOffsetY: Float = 0f,
     /** **当前形象自己**的缩放。分区 T 的交点恒为矩形中点，没有独立存储（用户 2026-11-03 裁 A）。 */
     val petScale: Float = 1f,
+    /**
+     * 当前形象的基准校准偏移（屏幕宽/高的比例，pet-hitbox-debt，每形象一份）。
+     * 调的是基准矩形（命中/分区/可达带），不是画面——与上面两个全局摆位值是两回事。
+     */
+    val petCalibX: Float = 0f,
+    val petCalibY: Float = 0f,
     /** 主界面内嵌小组件摆位表（消毒后；空 = 没摆任何组件）。 */
     val widgets: List<com.meapet.mobile.widget.WidgetPlacement> = emptyList(),
     /** 首日时间戳（epoch 毫秒；0 = 还没落）。相处组件的唯一数据源。 */
@@ -484,6 +490,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             petOffsetX = settingsManager.getPetOffsetX(),
             petOffsetY = settingsManager.getPetOffsetY(),
             petScale = settingsManager.getPetScale(),
+            petCalibX = settingsManager.getPetCalibX(settingsManager.getPetForm()),
+            petCalibY = settingsManager.getPetCalibY(settingsManager.getPetForm()),
             updateCheckUrl = settingsManager.getUpdateCheckUrl(),
             regionCode = settingsManager.getRegion(),
             screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
@@ -1370,6 +1378,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             val currentId = if (current.contains(':')) current.substringAfter(':') else ""
             if (currentId == id) switchPetForm("")
             petFormStore.delete(id)
+            // 派生校准键不随形象目录走，删目录时必须显式清，否则孤儿键随备份漂在各机上
+            // （pet-hitbox-debt）。id 不会跨类型撞，两把都清最诚实、本来没有的清掉也无害。
+            settingsManager.removePetCalib("png:$id")
+            settingsManager.removePetCalib("live2d:$id")
             _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
         }
     }
@@ -1386,6 +1398,21 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         com.meapet.mobile.live2d.PetFormLoadFailure.clear()
         settingsManager.setPetForm(form)
         com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+        // 每形象校准跟着形象走（pet-hitbox-debt）：切过去之后基准矩形用的必须是**那套**的补偿值。
+        applyPetCalib(form)
+    }
+
+    /**
+     * 把某套形象的校准值装配进渲染侧运行时对象并同步进 UI state（pet-hitbox-debt）。
+     *
+     * 切形象、启动定源、备份恢复都走这里——GL 线程读 `PetPlacement`、读不了 DataStore，
+     * 与全局摆位的装配是同一口径。
+     */
+    private fun applyPetCalib(form: String) {
+        val x = settingsManager.getPetCalibX(form)
+        val y = settingsManager.getPetCalibY(form)
+        com.meapet.mobile.live2d.PetPlacement.setCalib(x, y)
+        _state.update { it.copy(petCalibX = x, petCalibY = y) }
     }
 
     /** 画质档：只影响之后的导入；写入口在 SettingsManager 里夹到 [512, 2048]。 */
@@ -1697,6 +1724,40 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             settingsManager.setPetOffsetY(s.petOffsetY)
             settingsManager.setPetScale(s.petScale)
         }
+    }
+
+    /**
+     * 保存当前形象的基准校准（立绘 ✎ 弹窗「保存」，pet-hitbox-debt，人裁 2026-12-11）。
+     *
+     * 入参是 UI 口径的**屏占比百分数**（正=向右/向下；-5 = 基准往左补半成屏宽）。
+     * 存储口径仍是屏幕宽/高的比例 fraction（与全局摆位同口径，换机后同一个值成立）。
+     *
+     * 保存即落盘 + 立即生效（与组件 ✎ 弹窗同一口径，不吃调位草稿）：
+     * 基准矩形当场跟着动，开着「显示触摸 T 字」能直接看见补偿落点。
+     * 解析失败（空串/非数字）返回 false，UI 侧保留输入框给用户改。
+     */
+    fun savePetCalib(xPercentText: String, yPercentText: String): Boolean {
+        val x = parsePercentOrNull(xPercentText) ?: return false
+        val y = parsePercentOrNull(yPercentText) ?: return false
+        // 存储真值而不是 state 里的订阅副本：派生键必须落在"当前选中的那套"上，
+        // state 的 petForm 要等订阅流排下来才更新，读它会让人有机会抓到半新半旧。
+        val form = settingsManager.getPetForm()
+        val fx = com.meapet.mobile.live2d.PetPlacement.clampOffset(x / 100f)
+        val fy = com.meapet.mobile.live2d.PetPlacement.clampOffset(y / 100f)
+        com.meapet.mobile.live2d.PetPlacement.setCalib(fx, fy)
+        _state.update { it.copy(petCalibX = fx, petCalibY = fy) }
+        viewModelScope.launch {
+            settingsManager.setPetCalibX(form, fx)
+            settingsManager.setPetCalibY(form, fy)
+        }
+        return true
+    }
+
+    private fun parsePercentOrNull(raw: String): Float? {
+        val t = raw.trim()
+        if (t.isEmpty()) return null
+        // 容忍用户手滑带 %（"5%" 与 "5" 同义），其余非数字一律拒。
+        return t.removeSuffix("%").trim().toFloatOrNull()
     }
 
     /**

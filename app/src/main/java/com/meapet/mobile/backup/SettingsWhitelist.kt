@@ -135,6 +135,16 @@ object SettingsWhitelist {
                 Kind.Bool -> JsonPrimitive(value as Boolean)
             }
         }
+        // 每形象校准偏移 pet_calib_<选中值> 是动态派生键（pet-hitbox-debt），不进固定清单
+        // （KEY_COUNT 不动），按前缀收进设置包——先例：凭证侧的 PROVIDER_KEY_PREFIX。
+        // 用户产生且不能从官方重新获取，按 2026-12-07 口径必须随包走。
+        // 走文本再回 Float（与 Kind.Flt 同口径）：primitive.double 会把 0.1f 展成
+        // 0.10000000149011612，来回一趟未必落回原值。
+        for ((key, value) in prefs.asMap()) {
+            if (key.name.startsWith(SettingsKeys.PET_CALIB_KEY_PREFIX) && value is Float) {
+                properties[key.name] = JsonPrimitive(value.toString())
+            }
+        }
         return json.encodeToString(JsonObject.serializer(), JsonObject(properties))
     }
 
@@ -144,6 +154,11 @@ object SettingsWhitelist {
         val obj = json.decodeFromString(JsonObject.serializer(), text)
         val out = emptyPreferences().toMutablePreferences()
         for ((name, element) in obj) {
+            // 派生键与固定清单同包收发（pet-calib，见 encodeFrom）；类型仍严格——不是数字即整包拒。
+            if (name.startsWith(SettingsKeys.PET_CALIB_KEY_PREFIX)) {
+                out[floatPreferencesKey(name)] = element.jsonPrimitive.content.toFloat()
+                continue
+            }
             val typed = TYPED.firstOrNull { it.first.name == name }
                 ?: throw ManifestRejectException("设置包含非白名单键: $name")
             val key = typed.first as Preferences.Key<Any>

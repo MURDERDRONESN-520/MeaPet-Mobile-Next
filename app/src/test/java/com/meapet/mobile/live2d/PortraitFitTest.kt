@@ -25,6 +25,16 @@ import org.junit.Test
 /** 立绘 contain 几何：绘制与命中共用，钉住"底部对齐、水平居中、长边铺满"。 */
 class PortraitFitTest {
 
+    /**
+     * 可达带那几条测试共用的基准框样本：一套**身子较高**的立绘（高 880、不贴屏幕底）。
+     *
+     * 值取自退役的手调框 `live2dBaseRect(720,1600)`（pet-hitbox-debt 收口时退役），
+     * 但这里要的只是"一个具体基准矩形"——offsetBand/place 的判据与基准从哪来无关。
+     * 之所以非要身子高的：`shrinkingAtTheBottomEndReclampsToKeepAHandle` 那条要构造出
+     * "缩小把上缘整个收掉"的场景，需要基准框高 > 800（见那条的推导）。
+     */
+    private fun tallBase() = PortraitFit.Rect(198f, 272f, 522f, 1152f)
+
     @Test
     fun tallImageFillsWidthAndSitsOnBottom() {
         // 1200x1800（0.667）铺进 720x1600：按宽度算 720 宽、1080 高，贴底
@@ -152,7 +162,7 @@ class PortraitFitTest {
      */
     @Test
     fun bandLetsASmallFormReachTheTop() {
-        val base = PortraitFit.live2dBaseRect(720, 1600)          // y[272,1152]，身子基准 880px
+        val base = tallBase()                                      // y[272,1152]，身子基准 880px
         val band = PortraitFit.offsetBand(base, 720, 1600, 0.3f)  // 缩放后 264px
         val needToSitAtTop = (264f - 1152f) / 1600f               // ≈ -0.555
         assertTrue("带应覆盖 $needToSitAtTop，实际 yMin=${band.yMin}", band.yMin <= needToSitAtTop)
@@ -164,7 +174,7 @@ class PortraitFitTest {
     /** 带的判据是"至少留一成屏当把手"，所以带端点上摆出来的矩形必须正好剩一成。 */
     @Test
     fun bandEndsKeepOneTenthOfTheScreenAsHandle() {
-        val base = PortraitFit.live2dBaseRect(720, 1600)
+        val base = tallBase()
         val scale = 0.3f
         val band = PortraitFit.offsetBand(base, 720, 1600, scale)
 
@@ -184,7 +194,7 @@ class PortraitFitTest {
         val sizes = listOf(720 to 1600, 1080 to 2400, 540 to 1200)
         for ((w, h) in sizes) {
             for (scale in listOf(0.3f, 1f, 3f)) {
-                val band = PortraitFit.offsetBand(PortraitFit.live2dBaseRect(w, h), w, h, scale)
+                val band = PortraitFit.offsetBand(tallBase(), w, h, scale)
                 assertTrue("Live2D ${w}x$h s=$scale 应含 0", band.xMin <= 0f && 0f <= band.xMax)
                 assertTrue("Live2D ${w}x$h s=$scale 应含 0", band.yMin <= 0f && 0f <= band.yMax)
                 val png = PortraitFit.offsetBand(
@@ -215,7 +225,7 @@ class PortraitFitTest {
      */
     @Test
     fun shrinkingAtTheBottomEndReclampsToKeepAHandle() {
-        val base = PortraitFit.live2dBaseRect(720, 1600)
+        val base = tallBase()
         val wide = PortraitFit.offsetBand(base, 720, 1600, 0.3f)
         val small = PortraitFit.offsetBand(base, 720, 1600, 0.1f)
 
@@ -236,14 +246,26 @@ class PortraitFitTest {
         assertTrue("且底边还在屏内：bottom=${kept.bottom}", kept.bottom < 1600f)
     }
 
-    /** 基准矩形与 containRect 是两套东西，别混：Live2D 的框不贴底、也不铺满宽。 */
+    /**
+     * 校准（pet-hitbox-debt）：基准矩形按屏幕比例平移，尺寸不变、没配置就是恒等。
+     *
+     * 退役的手调框 `live2dBaseRect` 与钉它的测试一同退场（它正是"画面/命中分家"的根因）；
+     * 这条接手的是"每形象补偿"这一新机制的几何判据。
+     */
     @Test
-    fun live2dBaseRectIsTheCalibratedOneNotContain() {
-        val r = PortraitFit.live2dBaseRect(720, 1600)
-        assertEquals(198f, r.left, 1f)     // (1-0.45)/2 × 720
-        assertEquals(522f, r.right, 1f)
-        assertEquals(272f, r.top, 1f)      // ny=0.66
-        assertEquals(1152f, r.bottom, 1f)  // ny=-0.44
-        assertTrue(r.bottom < 1600f)       // 不贴屏幕底，与 PNG 的 contain 不同
+    fun calibrationTranslatesByScreenProportionWithoutResizing() {
+        val base = tallBase()
+        val c = PortraitFit.calibrate(base, 720, 1600, 0.1f, -0.05f)
+        assertEquals(72f, c.left - base.left, 0.5f)     // 0.1 × 720
+        assertEquals(-80f, c.top - base.top, 0.5f)      // -0.05 × 1600
+        assertEquals(0f, (c.right - c.left) - (base.right - base.left), 0.5f)  // 尺寸不变
+        assertEquals(0f, (c.bottom - c.top) - (base.bottom - base.top), 0.5f)
+        // 恒等：未配置即原样返回（内置偏移实测为零，未配置即取 (0,0)）
+        assertEquals(base, PortraitFit.calibrate(base, 720, 1600, 0f, 0f))
+        // 交点跟着校准后的矩形走（它恒为矩形中心）
+        val (jx, jy) = PortraitFit.junctionPoint(c)
+        val (bjx, bjy) = PortraitFit.junctionPoint(base)
+        assertEquals(72f, jx - bjx, 0.5f)
+        assertEquals(-80f, jy - bjy, 0.5f)
     }
 }

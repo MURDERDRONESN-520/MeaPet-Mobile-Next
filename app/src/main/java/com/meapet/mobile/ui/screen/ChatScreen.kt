@@ -1155,6 +1155,9 @@ private fun ChatPage(
                 onRemoveHeld = { settingsViewModel.removeHeldWidget() },
                 onUpdateWidget = { k, t, sp, c, a, r -> settingsViewModel.updateWidgetAppearance(k, t, sp, c, a, r) },
                 onRemoveWidget = { k -> settingsViewModel.removeWidget(k) },
+                petCalibX = petSettings.petCalibX,
+                petCalibY = petSettings.petCalibY,
+                onSavePetCalib = { x, y -> settingsViewModel.savePetCalib(x, y) },
                 modifier = Modifier.align(Alignment.TopStart)
             )
         }

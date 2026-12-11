@@ -60,6 +60,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -437,7 +438,9 @@ class SettingsViewModelTest {
     fun `拖拽被可达带夹住而不是硬轨`() = runTest(dispatcher.scheduler) {
         val vm = newVm()
         dispatcher.scheduler.advanceUntilIdle()
-        vm.geometry = com.meapet.mobile.live2d.PortraitFit.live2dBaseRect(720, 1600) to (720 to 1600)
+        // 基准框样本取自退役的手调框（pet-hitbox-debt 收口时退役）：可达带的判据只认
+        // "一个身子高的基准矩形"，与它从哪个函数算出来无关。
+        vm.geometry = com.meapet.mobile.live2d.PortraitFit.Rect(198f, 272f, 522f, 1152f) to (720 to 1600)
         vm.beginPetAdjust()
 
         vm.dragPetOffset(0f, -2f)
@@ -638,5 +641,70 @@ class SettingsViewModelTest {
         dispatcher.scheduler.advanceTimeBy(UNDO_WINDOW_MS + 1)
         dispatcher.scheduler.runCurrent()
         verify(wallpaperStore, never()).clearAll()
+    }
+
+    /**
+     * 立绘 ✎ 弹窗保存校准（pet-hitbox-debt，人裁 2026-12-11：两个输入框填数字）。
+     *
+     * UI 口径是**屏占比百分数**、存储口径是 fraction；保存必须同时
+     * ① 换算后推给运行时对象（命中框当场跟着动）② 落进**当前那套形象**的派生键。
+     */
+    @Test
+    fun `立绘校准保存_百分数换成分_并落到当前形象的派生键`() = runTest(dispatcher.scheduler) {
+        whenever(settingsManager.getPetForm()).thenReturn("png:png-123")
+        val vm = newVm(dispatcher)
+
+        assertTrue(vm.savePetCalib("5", "-6.2"))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0.05f, vm.state.value.petCalibX, 1e-6f)
+        assertEquals(-0.062f, vm.state.value.petCalibY, 1e-5f)
+        assertEquals(0.05f, com.meapet.mobile.live2d.PetPlacement.calibX, 1e-6f)
+        assertEquals(-0.062f, com.meapet.mobile.live2d.PetPlacement.calibY, 1e-5f)
+        verifyBlocking(settingsManager) { setPetCalibX("png:png-123", 0.05f) }
+        verifyBlocking(settingsManager) { setPetCalibY("png:png-123", -0.062f) }
+
+        // 复位运行时对象，别把校准尾巴留给同 JVM 的下一条用例
+        com.meapet.mobile.live2d.PetPlacement.setCalib(0f, 0f)
+    }
+
+    /** 非数字一律拒、不落盘、运行时对象不动——UI 靠返回值把弹窗留着给用户改。 */
+    @Test
+    fun `立绘校准拒绝非数字输入`() = runTest(dispatcher.scheduler) {
+        whenever(settingsManager.getPetForm()).thenReturn("")
+        val vm = newVm(dispatcher)
+
+        assertFalse(vm.savePetCalib("", "5"))
+        assertFalse(vm.savePetCalib("五", "5"))
+        assertFalse(vm.savePetCalib("5", "abc"))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        verifyBlocking(settingsManager, never()) { setPetCalibX(any(), any()) }
+        verifyBlocking(settingsManager, never()) { setPetCalibY(any(), any()) }
+        assertEquals(0f, com.meapet.mobile.live2d.PetPlacement.calibX, 0f)
+    }
+
+    /** 带 % 手滑（"5%"）与负号（"-5"）都收；越界值按既有硬轨夹住而不是拒。 */
+    @Test
+    fun `立绘校准容忍负号与百分号并夹住越界`() = runTest(dispatcher.scheduler) {
+        whenever(settingsManager.getPetForm()).thenReturn("live2d:live2d-1")
+        val vm = newVm(dispatcher)
+
+        // 百分号与负号：5% → 0.05、-5 → -0.05
+        assertTrue(vm.savePetCalib("5%", "-5"))
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0.05f, vm.state.value.petCalibX, 1e-6f)
+        assertEquals(-0.05f, vm.state.value.petCalibY, 1e-6f)
+        verifyBlocking(settingsManager) { setPetCalibX("live2d:live2d-1", 0.05f) }
+        verifyBlocking(settingsManager) { setPetCalibY("live2d:live2d-1", -0.05f) }
+
+        // 越界：夹进 ±1.0 硬轨（与全局摆位同一条 clampOffset），不是拒收
+        assertTrue(vm.savePetCalib("999", "-999"))
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1f, vm.state.value.petCalibX, 0f)
+        assertEquals(-1f, vm.state.value.petCalibY, 0f)
+        verifyBlocking(settingsManager) { setPetCalibX("live2d:live2d-1", 1f) }
+        verifyBlocking(settingsManager) { setPetCalibY("live2d:live2d-1", -1f) }
+        com.meapet.mobile.live2d.PetPlacement.setCalib(0f, 0f)
     }
 }

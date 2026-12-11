@@ -103,6 +103,27 @@ object PetPlacement {
         set(clampOffset(offsetX), clampOffset(offsetY), scale)
     }
 
+    /**
+     * 当前形象的**基准校准**（每形象一份，pet-hitbox-debt，人裁 2026-12-11 落 DataStore 派生键）。
+     *
+     * 与上面的 offsetX/offsetY 是两回事：那两个是用户把形象"挪到哪"（全局一份、参与绘制），
+     * 这两个是"这套立绘的居中基准该往哪补"（只喂基准矩形 = 命中/分区/可达带，不改画面）。
+     * 装配时机与全局摆位一致（启动定源、切形象、备份恢复），GL 线程读这里、读不了 DataStore。
+     */
+    @Volatile
+    var calibX = 0f
+        private set
+
+    @Volatile
+    var calibY = 0f
+        private set
+
+    fun setCalib(x: Float, y: Float) {
+        calibX = clampOffset(x)
+        calibY = clampOffset(y)
+        _tick.update { it + 1 }
+    }
+
     fun setShowTapZones(enabled: Boolean) {
         showTapZones = enabled
         _tick.update { it + 1 }

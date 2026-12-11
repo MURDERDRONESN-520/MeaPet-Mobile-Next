@@ -576,6 +576,15 @@ SOFTWARE.
     <string name="pet_adjust_add_widgets">添加组件</string>
     <string name="pet_adjust_shelf_hint">长按拿起摆位 · 行内左右滑看变体</string>
     <string name="pet_adjust_shelf_empty">都已摆上</string>
+    <!-- 立绘基准校准（pet-hitbox-debt：立绘 ✎ 弹窗，两个数字输入框） -->
+    <string name="pet_adjust_calib_cd">校准该立绘的命中基准</string>
+    <string name="pet_adjust_calib_title">立绘基准校准</string>
+    <string name="pet_adjust_calib_hint">立绘在画面里的居中位置与可点区域未必一致。填两个数字，把「哪儿算点到」往角色身上对齐（只影响触摸区与分区，不挪画面）。</string>
+    <string name="pet_adjust_calib_x_label">水平偏移（占屏宽 %）</string>
+    <string name="pet_adjust_calib_y_label">垂直偏移（占屏高 %）</string>
+    <string name="pet_adjust_calib_x_hint">正=向右</string>
+    <string name="pet_adjust_calib_y_hint">正=向下</string>
+    <string name="pet_adjust_calib_invalid">请填写数字（可带负号，如 -5）</string>
 
     <!-- AutoUpdateOptInDialog.kt：首次启动的更新确认弹窗 -->
     <string name="auto_update_opt_in_title">检查更新</string>

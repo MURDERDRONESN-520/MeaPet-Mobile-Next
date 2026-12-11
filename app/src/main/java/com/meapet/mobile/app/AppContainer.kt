@@ -1006,6 +1006,12 @@ class AppContainer(
             // 备份换掉的正是「选中的那套」，上一套的加载失败说明到此到期（见 PetFormLoadFailure）。
             com.meapet.mobile.live2d.PetFormLoadFailure.clear()
             com.meapet.mobile.live2d.PetFormApplier.apply(context, settingsManager.getPetForm())
+            // 校准跟着形象走（pet-hitbox-debt）：包里的 pet_calib_<选中值> 已随设置导入落盘，
+            // 这里按新选中的那套装配进运行时对象，否则新形象用的还是上一套的补偿值。
+            val form = settingsManager.getPetForm()
+            com.meapet.mobile.live2d.PetPlacement.setCalib(
+                settingsManager.getPetCalibX(form), settingsManager.getPetCalibY(form)
+            )
             com.meapet.mobile.live2d.PetFormsRevision.bump()
         },
         onSettingsChanged = {

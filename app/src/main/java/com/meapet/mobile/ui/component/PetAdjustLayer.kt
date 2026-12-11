@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -75,6 +76,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
@@ -138,6 +140,14 @@ fun PetAdjustLayer(
     onUpdateWidget: (key: String, text: String, fontSp: Int, colorArgb: Int, backgroundAlpha: Float, boxRatio: Float) -> Unit,
     /** 删除某条组件（编辑框里把文本清空即删——留一条空备忘没有意义）。 */
     onRemoveWidget: (key: String) -> Unit,
+    /** 当前形象的基准校准（fraction，pet-hitbox-debt）：✎ 弹窗打开时按它预填。 */
+    petCalibX: Float = 0f,
+    petCalibY: Float = 0f,
+    /**
+     * 保存立绘校准（✎ 弹窗「保存」）。入参是输入框的原文（屏占比百分数，可带负号）；
+     * 返回 false = 解析失败，弹窗留着给用户改。
+     */
+    onSavePetCalib: (String, String) -> Boolean = { _, _ -> false },
     modifier: Modifier = Modifier,
 ) {
     val held = armed || heldWidgetKey != null
@@ -168,6 +178,25 @@ fun PetAdjustLayer(
     // ✎ 按钮出现的判据：类目声明吃外观（supportsAppearance）——泛化后所有组件都可调外观（人裁 2026-12-08）。
     // （文本框/字号/比例另按 supportsTextTuning 分档，见编辑框本体。）
     val heldSupportsAppearance = WidgetCatalog.category(heldWidget?.id ?: "")?.supportsAppearance == true
+
+    // 立绘基准校准弹窗（pet-hitbox-debt，人裁 2026-12-11：「给立绘也加持有态的笔按钮，
+    // 也是弹窗，然后有两个输入框填数字」）。输入框是**屏占比百分数**的文本，
+    // 打开时从 fraction 现算成百分数预填；保存失败（非数字）时弹窗留着不关。
+    var calibOpen by remember { mutableStateOf(false) }
+    var calibXText by remember { mutableStateOf("") }
+    var calibYText by remember { mutableStateOf("") }
+    var calibInvalid by remember { mutableStateOf(false) }
+
+    fun openCalib() {
+        calibXText = formatPercent(petCalibX)
+        calibYText = formatPercent(petCalibY)
+        calibInvalid = false
+        calibOpen = true
+    }
+
+    fun saveCalib() {
+        if (onSavePetCalib(calibXText, calibYText)) calibOpen = false else calibInvalid = true
+    }
 
     fun openEditor(key: String, isNew: Boolean) {
         val w = widgets.firstOrNull { it.key == key }
@@ -353,6 +382,24 @@ fun PetAdjustLayer(
                     Icon(
                         imageVector = Icons.Filled.Edit,
                         contentDescription = stringResource(R.string.custom_text_edit_cd),
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .size(22.dp),
+                    )
+                }
+            }
+            // ✎（立绘）：持有的是形象本身时给基准校准入口（人裁 2026-12-11「给立绘也加持有态的
+            // 笔按钮，也是弹窗，两个输入框填数字」）。与组件的 ✎ 同一族视觉、同一个按钮行，
+            // 同为 Initial-pass 自写点击。
+            if (armed) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.tapOnInitialPass(::openCalib)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = stringResource(R.string.pet_adjust_calib_cd),
                         modifier = Modifier
                             .padding(16.dp)
                             .size(22.dp),
@@ -666,7 +713,64 @@ fun PetAdjustLayer(
                 },
             )
         }
+        // ── 立绘基准校准弹窗（pet-hitbox-debt，人裁 2026-12-11）──
+        // 只有两个数字输入框（屏占比百分数），不加别的档。返回键已在顶部 BackHandler 收它。
+        if (calibOpen) {
+            AlertDialog(
+                onDismissRequest = { calibOpen = false },
+                title = { Text(stringResource(R.string.pet_adjust_calib_title)) },
+                text = {
+                    Column {
+                        Text(
+                            stringResource(R.string.pet_adjust_calib_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = calibXText,
+                            onValueChange = { calibXText = it },
+                            label = { Text(stringResource(R.string.pet_adjust_calib_x_label)) },
+                            supportingText = { Text(stringResource(R.string.pet_adjust_calib_x_hint)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = calibYText,
+                            onValueChange = { calibYText = it },
+                            label = { Text(stringResource(R.string.pet_adjust_calib_y_label)) },
+                            supportingText = { Text(stringResource(R.string.pet_adjust_calib_y_hint)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (calibInvalid) {
+                            Text(
+                                stringResource(R.string.pet_adjust_calib_invalid),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = ::saveCalib) { Text(stringResource(R.string.common_save)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { calibOpen = false }) { Text(stringResource(R.string.common_cancel)) }
+                },
+            )
+        }
     }
+}
+
+/** fraction → 百分数字符串（弹窗预填用）：0.05→"5"、-0.062→"-6.2"，整数值不带多余的 .0。 */
+private fun formatPercent(fraction: Float): String {
+    val pct = Math.round(fraction * 100f * 100f) / 100.0   // 最多留两位小数
+    return if (pct % 1.0 == 0.0) pct.toInt().toString() else pct.toString()
 }
 
 /**
