@@ -52,6 +52,8 @@ import javax.microedition.khronos.opengles.GL10
  * @param contentPadPx 内容框四周留白基数（px，由 8dp 换算）；实际 pad 取 `max(基数, 2×实测振幅)`
  * @param onContentBox 内容框量测完成后的回调（**GL 线程**发出，接收方须自己回主线程）：
  *   建议窗口尺寸（内容框 + 2×pad）、内容中心在旧窗口里的像素位置、换算好的 clip 内容框
+ * @param probeEnabled 内容框探针是否启用（overlay-pinch-zoom-gone）：仅首次初始化为 true，
+ *   之后三件已回填 spec、窗口/立绘归落盘值与手势，探针不再跑（避免每次开窗 8s 采样期）。
  */
 class Live2dOverlayRenderer(
     private val isShuttingDown: () -> Boolean,
@@ -60,6 +62,7 @@ class Live2dOverlayRenderer(
     private val contentPadPx: Int = 0,
     /** 边框线宽（px，由服务按密度换算）。 */
     private val boundsThicknessPx: Int = 4,
+    private val probeEnabled: Boolean = true,
     private val onContentBox:
         (w: Int, h: Int, centerX: Int, centerY: Int, padPx: Int, units: OverlayContentFit.Units) -> Unit =
         { _, _, _, _, _, _ -> }
@@ -298,7 +301,9 @@ class Live2dOverlayRenderer(
             presenter.renderToWindow(winWidth, winHeight, OverlayContentFit.windowUv(proj))
 
             if (composite) alphaCompositor.end(currentOpacity)
-            probe.step(winWidth, winHeight)
+            // overlay-pinch-zoom-gone：三件已回填 spec 后不再采样（省掉每次开窗 8s 的采样期），
+            // measuredUnits 由服务开机即置为满幅离屏框，两指缩放第一帧就能用。
+            if (probeEnabled) probe.step(winWidth, winHeight)
             if (showBounds) drawWindowBounds(boundsThicknessPx)
         } catch (e: Exception) {
             Log.e(TAG, "Render error: ${e.message}")

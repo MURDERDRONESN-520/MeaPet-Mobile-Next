@@ -398,6 +398,12 @@ object SettingsKeys {
     const val OVERLAY_ART_H_DP = "overlay_art_h_dp"
     /** 启用自动：比例跟随量测到的立绘长宽比；关掉就用用户填的比例。取消勾选不清任何数据。 */
     const val OVERLAY_WIN_AUTO = "overlay_win_auto"
+    /**
+     * 悬浮窗内容框探针是否已初始化过（overlay-pinch-zoom-gone）。首次开窗跑一次探针把
+     * measured* 三件回填进 spec；之后跳过——窗口/立绘大小归落盘 spec 与用户手势。
+     * 不能从官方获取，随备份走。
+     */
+    const val OVERLAY_CONTENT_PROBE_DONE = "overlay_content_probe_done"
 
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
@@ -612,6 +618,7 @@ object SettingsKeys {
         const val OVERLAY_WIN_H_DP = 0f
         const val OVERLAY_ART_H_DP = 0f
         const val OVERLAY_WIN_AUTO = true
+        const val OVERLAY_CONTENT_PROBE_DONE = false
         const val AVATAR = ""
         const val SHOW_AVATAR = true
         const val PET_TEXTURE_MAX_EDGE = 2048
@@ -742,6 +749,7 @@ object BackupExportKeys {
         SettingsKeys.DLC_TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
         SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,
+        SettingsKeys.OVERLAY_CONTENT_PROBE_DONE,
         SettingsKeys.SCREEN_A11Y_EVER_ENABLED, SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED,
         SettingsKeys.SCREEN_LOCAL_VISION_ENABLED, SettingsKeys.SCREEN_OCR_ENABLED,
         SettingsKeys.SCREEN_RECOGNITION_ENABLED, SettingsKeys.SCREEN_VISION_CHAT_MODEL,

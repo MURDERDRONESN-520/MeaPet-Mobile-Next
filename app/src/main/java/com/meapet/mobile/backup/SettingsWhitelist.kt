@@ -88,8 +88,9 @@ object SettingsWhitelist {
      * 防漂移哨兵。2026-12-07 严格口径全面执行后由 38 升至 97（新增 59 键：原 G4 封版排除的用户数据
      * 全部收进表）。清单在 BackupExportKeys；此处只锁数量。凭证 key 与敏感确认态单列独立类别，不计入。
      * 同日再加 1 键（内置选择器开关：用户偏好不能从官方重新获取，随包走）→ 98。
+     * 2026-12-11 再加 1 键（OVERLAY_CONTENT_PROBE_DONE：探针初始化标记，换机后不重跑采样）→ 99。
      */
-    const val KEY_COUNT = 98
+    const val KEY_COUNT = 99
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"

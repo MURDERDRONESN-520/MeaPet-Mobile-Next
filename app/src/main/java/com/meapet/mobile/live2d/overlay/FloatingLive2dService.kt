@@ -132,8 +132,14 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      */
     private var spec = SettingsManager.OverlayWinSpec(0f, 0f, 0f, 0f, true)
 
-    /** 内容框量测结果：clip 单位框 + 出厂尺度下的三个读数（dp）。 */
-    private var measuredUnits: OverlayContentFit.Units? = null
+    /**
+     * 内容框 clip 单位（overlay-pinch-zoom-gone）。后端已用 fit_transform 把内容 bbox 映满离屏纹理，
+     * 所以满幅离屏框 [OverlayContentFit.squareCanvas] 就是"模型本身"，与主界面同口径——
+     * **开窗即有**，不再等 GL 采样（旧实现靠探针量测才有值，导致每次开窗 8s 内两指缩放空转）。
+     * 首次量测只回填三件到 spec，不再覆盖本框；相对旧采样框口径变化使立绘尺寸一次性缩小约 10%
+     * （人裁：算初始化，可接受）。
+     */
+    private var measuredUnits: OverlayContentFit.Units? = OverlayContentFit.squareCanvas()
     private var measuredBoxHDp = 0f
     private var measuredArtHDp = 0f
     private var measuredRatio = 0f
@@ -632,8 +638,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun createFloatingWindow() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        spec = (applicationContext as? MeaPetApplication)?.container
-            ?.settingsManager?.getOverlayWinSpec() ?: spec
+        val settings = (applicationContext as? MeaPetApplication)?.container?.settingsManager
+        spec = settings?.getOverlayWinSpec() ?: spec
+        // overlay-pinch-zoom-gone：探针只在首次初始化跑一次，之后三件已回填 spec、窗口/立绘归手势。
+        val probeDone = settings?.isOverlayContentProbeDone() ?: false
         val (winWidth, winHeight) = windowSizePx()
 
         renderer = Live2dOverlayRenderer(
@@ -642,6 +650,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onModelAspect = { aspect -> mainHandler.post { applyModelAspect(aspect) } },
             contentPadPx = (CONTENT_PAD_DP * density).toInt(),
             boundsThicknessPx = (2 * density).toInt(),
+            probeEnabled = !probeDone,
             onContentBox = { w, h, cx, cy, padPx, units ->
                 mainHandler.post { applyContentBox(w, h, cx, cy, padPx, units) }
             },
@@ -753,6 +762,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      * 它立时为「缩窗 = 削面积」服务（5e43bf3f，当时窗里有 68.5% 死区可削）；后端拿帧迁移后内容本就满幅，
      * 前提消失，而它挡在 measuredUnits 赋值前，把 fixedScale 连同两指缩放一起废掉。
      * 探针的 EMPTY 闸（samples<2）仍守着真坏数据。
+     *
+     * overlay-pinch-zoom-gone（2026-12-11）：本回调只在**首次**发生（探针之后不再 step）。
+     * measuredUnits 恒为满幅离屏框，不再用这里的采样框覆盖——采样框的 hhy≈0.9 与满幅框 hhy=1
+     * 口径不同，换用满幅框是和主界面统一口径，立绘尺寸一次性缩小约 10%（人裁：算初始化，可接受）。
      */
     private fun applyContentBox(
         boxWidth: Int,
@@ -763,7 +776,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         units: OverlayContentFit.Units
     ) {
         if (boxWidth <= 0 || boxHeight <= 0) return
-        measuredUnits = units
+        // measuredUnits 保持开窗即置的满幅离屏框（与主界面同口径、第一帧就能捏）；不用 units 覆盖。
         measuredRatio = boxWidth.toFloat() / boxHeight
         measuredBoxHDp = boxHeight / density
         // 立绘高 = 内容框高去掉 pad（pad 是留给动作振幅的余量，不是立绘本身）
@@ -777,6 +790,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             dirty = true
         }
         if (dirty) persistSpec()
+        // 首次量测完成：标记探针已初始化，下次开窗跳过探针（三件已在 spec 里）。
+        (applicationContext as? MeaPetApplication)?.container?.settingsManager?.let { sm ->
+            serviceScope.launch { runCatching { sm.setOverlayContentProbeDone() } }
+        }
         applyOverlaySpec(keepCenterX = contentCenterX, keepCenterY = contentCenterY)
     }
 

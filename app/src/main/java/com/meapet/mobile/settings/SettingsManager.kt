@@ -169,6 +169,7 @@ class SettingsManager(
     private val KEY_OVERLAY_WIN_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_WIN_H_DP)
     private val KEY_OVERLAY_ART_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_ART_H_DP)
     private val KEY_OVERLAY_WIN_AUTO = booleanPreferencesKey(SettingsKeys.OVERLAY_WIN_AUTO)
+    private val KEY_OVERLAY_CONTENT_PROBE_DONE = booleanPreferencesKey(SettingsKeys.OVERLAY_CONTENT_PROBE_DONE)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_SHOW_AVATAR = booleanPreferencesKey(SettingsKeys.SHOW_AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
@@ -944,6 +945,18 @@ class SettingsManager(
 
     /** 同步读，供服务建窗用。 */
     fun getOverlayWinSpec(): OverlayWinSpec = overlayWinSpecFrom(currentPrefs())
+
+    /**
+     * 悬浮窗内容框探针是否已完成过初始化（overlay-pinch-zoom-gone）。
+     * true = 三件已回填 spec 落盘，之后开窗跳过探针、measuredUnits 直接取满幅离屏框。
+     */
+    fun isOverlayContentProbeDone(): Boolean =
+        currentPrefs()[KEY_OVERLAY_CONTENT_PROBE_DONE] ?: SettingsKeys.Defaults.OVERLAY_CONTENT_PROBE_DONE
+
+    /** 标记探针初始化完成（首次量测回填后调用一次）。 */
+    suspend fun setOverlayContentProbeDone() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_CONTENT_PROBE_DONE] = true }
+    }
 
     /**
      * 局部写入：只动传进来的字段，其余原样留着。
