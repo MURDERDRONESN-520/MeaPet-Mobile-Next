@@ -74,7 +74,8 @@ class PetTexturePresenter {
     fun drawMainWindow(winW: Int, winH: Int): Boolean {
         if (winW <= 0 || winH <= 0) return false
         val pixels = PetRenderBackend.renderFrame() ?: return false
-        upload(pixels)
+        // 主界面 fullUv 恰 [0,1]、永不触发 clamp，像素逐像素保持原样
+        upload(pixels, 0)
         // 离屏是正方形纹理（等比 contain 后内容占中间 aspect 宽、满高），整张贴进正方形
         // contain 框才不变形；命中框（Live2dDelegate.baseRect）用 contentAspect 从同一
         // 正方形框内缩出内容子矩形，逐像素同源（pet-hitbox-debt 收口）。
@@ -87,14 +88,14 @@ class PetTexturePresenter {
     }
 
     /**
-     * 悬浮窗：取后端一帧 → 上传 → 铺满窗口的 quad，UV 裁出窗口覆盖的画布区域
-     * （UV 数学见 OverlayContentFit.windowUv）。
+     * 悬浮窗：取后端一帧 → 上传（外圈清零，overlay-stray-line，见 [upload]）→
+     * 铺满窗口的 quad，UV 裁出窗口覆盖的画布区域（UV 数学见 OverlayContentFit.windowUv）。
      * @return 本帧是否画了模型（后端未就绪时 false）
      */
     fun renderToWindow(winW: Int, winH: Int, uv: FloatArray): Boolean {
         if (winW <= 0 || winH <= 0) return false
         val pixels = PetRenderBackend.renderFrame() ?: return false
-        upload(pixels)
+        upload(pixels, OVERLAY_EDGE_TRANSPARENT_MARGIN)
         drawQuad(winW, winH, uv, winW * 0.5f, winH * 0.5f, winW.toFloat(), winH.toFloat())
         return true
     }
@@ -115,7 +116,16 @@ class PetTexturePresenter {
         sp.renderImmediate(textureId, uv)
     }
 
-    private fun upload(pixels: ByteArray) {
+    private fun upload(pixels: ByteArray, edgeMargin: Int) {
+        if (edgeMargin > 0) {
+            // overlay-stray-line：悬浮窗的 windowUv 会把窗口透明带（fit 的 letterbox /
+            // fixedScale 的留白）沿 v 反解到纹理 [0,1] 之外，纹理 WRAP 是 CLAMP_TO_EDGE，
+            // 贴边行（头顶动画峰值贴顶，实测纹理 row0 列 622..635 不透明）的颜色会被
+            // 钉满整条带 → 窗里一条不属于立绘的垂直亮线。主界面 fullUv 恰 [0,1]
+            // 永不越界，看不到这条带——两前端对同一纹理的唯一差异（evidence 2026-12-11）。
+            // 外圈恒透明后 clamp 只会拉伸透明：letterbox 回归「应当是空的」本意。
+            zeroTransparentEdge(pixels, PetRenderBackend.frameWidth, PetRenderBackend.frameHeight, edgeMargin)
+        }
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
         pixelsBuf.clear(); pixelsBuf.put(pixels); pixelsBuf.position(0)
@@ -124,6 +134,33 @@ class PetTexturePresenter {
             PetRenderBackend.frameWidth, PetRenderBackend.frameHeight, 0,
             GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixelsBuf,
         )
+    }
+
+    internal companion object {
+        /** 悬浮窗上传前清零的外圈宽度（px）。覆盖动画贴边，使 CLAMP_TO_EDGE 只拉伸透明。 */
+        const val OVERLAY_EDGE_TRANSPARENT_MARGIN = 4
+
+        /**
+         * 把 RGBA 缓冲四边各 [margin] 行/列原地清零（overlay-stray-line）。
+         * 语义 = 「离屏内容四周恒有一圈透明安全边」：悬浮窗 windowUv 落在纹理 [0,1] 之外的
+         * 越界带因此永远 clamp 到透明，而不是把贴边行的颜色钉满整条带。
+         * 内部测试用（验证「边缘清零、中心不动」的不变量）。
+         */
+        internal fun zeroTransparentEdge(pixels: ByteArray, w: Int, h: Int, margin: Int) {
+            require(pixels.size == w * h * 4) { "frame size ${pixels.size} != ${w * h * 4}" }
+            val m = margin.coerceAtMost((minOf(w, h) - 1) / 2) // 至少留 1 行/列中心不被清
+            // 上、下 m 行整行清零
+            for (y in 0 until m) {
+                java.util.Arrays.fill(pixels, y * w * 4, (y + 1) * w * 4, 0.toByte())
+                java.util.Arrays.fill(pixels, (h - 1 - y) * w * 4, (h - y) * w * 4, 0.toByte())
+            }
+            // 左、右 m 列逐行清零（上下行区已清，从 m 到 h-m）
+            for (y in m until h - m) {
+                val row = y * w * 4
+                java.util.Arrays.fill(pixels, row, row + m * 4, 0.toByte())
+                java.util.Arrays.fill(pixels, row + (w - m) * 4, row + w * 4, 0.toByte())
+            }
+        }
     }
 
     /** GL 线程：上下文销毁前释放纹理（经 queueEvent 入队）。 */
