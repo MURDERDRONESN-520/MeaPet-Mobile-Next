@@ -470,19 +470,6 @@ object SettingsKeys {
      */
     const val SCREEN_AUTO_TRIGGER_ENABLED = "screen_auto_trigger_enabled"
 
-    // ── 新手引导 ──────────────────────────────────────
-    /**
-     * 引导阶段（**分段引导**，跨启动推进，值域见 `ui/onboarding/OnboardingTour.kt` 的常量）：
-     * 0 = 还没开始；1 = 段1（供应商·介绍）完；2 = 段2（供应商·教设置 + 语音·介绍）完；
-     * 3 = 段3（语音·教设置 + 识屏·介绍）完；4 = 全部完成（或用户跳过/拒绝，不再打扰）。
-     * 段1 只在**第一次打开**自动播；之后每段都要等**下一次打开**先问「要不要继续」。
-     */
-    const val ONBOARDING_STAGE = "onboarding_stage"
-    /**
-     * 打开 App 的次数（每次进程启动 +1）。用来决定"继续引导"从第几次打开开始提示——
-     * 首次打开是完整引导，跳过/中断的用户从第二次打开起才给续播入口，避免首屏同时出现两个入口。
-     */
-    const val ONBOARDING_OPEN_COUNT = "onboarding_open_count"
     /**
      * 本地识图子开关（片 6）——端侧 SmolVLM2 给"这一屏长什么样"补一句描述。
      * 与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
@@ -605,8 +592,6 @@ object SettingsKeys {
         const val TRANSLATION_TARGET_LANG = "en"
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
-        const val ONBOARDING_STAGE = 0
-        const val ONBOARDING_OPEN_COUNT = 0
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0
@@ -689,7 +674,7 @@ object SettingsKeys {
  *    故各有专名、不能并成通用 key。
  *
  * 设备绑定 / 运行态 / 开发者选项（first_launch、exchange_count、wallpaper_path、
- * developer_mode_*、隐私确认态、引导进度等）不是用户数据，不入表。
+ * developer_mode_*、隐私确认态等）不是用户数据，不入表。
  *
  * 未登记的键一律不导出（白名单语义）。[com.meapet.mobile.backup.SettingsWhitelist] 以本表为
  * 唯一真值派生编解码，不再自持另一份清单——改动只需动这里。
@@ -733,7 +718,6 @@ object BackupExportKeys {
         SettingsKeys.GAME_AI_PACE, SettingsKeys.GO_BOARD_SIZE, SettingsKeys.AFFECTION,
         SettingsKeys.CLICK_POETRY_PROBABILITY, SettingsKeys.CLICK_POETRY_SEARCH_PROBABILITY,
         SettingsKeys.EXCHANGE_COUNT, SettingsKeys.LAST_SEEN_VERSION_CODE,
-        SettingsKeys.ONBOARDING_OPEN_COUNT, SettingsKeys.ONBOARDING_STAGE,
         SettingsKeys.PET_TEXTURE_MAX_EDGE, SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC,
         SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC, SettingsKeys.SCREEN_VISION_FAIL_COUNT,
     )

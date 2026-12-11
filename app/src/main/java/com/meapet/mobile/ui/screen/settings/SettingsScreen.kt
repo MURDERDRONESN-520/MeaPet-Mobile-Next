@@ -75,11 +75,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import com.meapet.mobile.ui.onboarding.OnboardingTour
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_DATA_INTRO_DONE
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
-import com.meapet.mobile.ui.onboarding.TourStep
-import com.meapet.mobile.ui.onboarding.tourHole
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -157,7 +152,7 @@ private val SettingsPage.parent: SettingsPage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
-    /** 引导指定要直接打开的二级页（null = 正常从根页进）。 */
+    /** 指定要直接打开的二级页（null = 正常从根页进）。 */
     requestedPage: SettingsPage? = null,
     onBack: () -> Unit,
     settingsViewModel: SettingsViewModel = viewModel(),
@@ -169,58 +164,15 @@ internal fun SettingsScreen(
     // 深色与否跟随应用内主题设置（与页面整体配色取值一致），仅"跟随系统"时看系统
     val darkTheme = isDarkTheme(state.themeMode)
 
-    // 引导指定落地页时**直接从那页起手**：否则要先闪一下根页再滑进目标页，看着像卡了一下
+    // 指定落地页时**直接从那页起手**：否则要先闪一下根页再滑进目标页，看着像卡了一下
     // rememberSaveable：语言切换（<33 的 recreate）等配置重建后留在原子页
     var page by rememberSaveable { mutableStateOf(requestedPage ?: SettingsPage.ROOT) }
 
-    // 引导中途改要落地页（如已经在设置里）
+    // 中途改要落地页（如已经在设置里）
     LaunchedEffect(requestedPage) {
         if (requestedPage != null) page = requestedPage
     }
 
-    // 引导靠"用户真的换了页"推进：每一步只认自己那一步等的那次跳转
-    LaunchedEffect(page) {
-        if (!OnboardingTour.active) return@LaunchedEffect
-        val waitingFor = when (OnboardingTour.step) {
-            TourStep.SETTINGS_PROVIDER -> SettingsPage.PROVIDER
-            TourStep.SETTINGS_VOICE -> SettingsPage.VOICE
-            TourStep.SETTINGS_SCREEN -> SettingsPage.SCREEN_RECOGNITION
-            TourStep.SETTINGS_CHAT -> SettingsPage.CHAT
-            TourStep.SETTINGS_APPEARANCE -> SettingsPage.APPEARANCE
-            TourStep.SETTINGS_DATA -> SettingsPage.DATA
-            TourStep.BACK_TO_ROOT -> SettingsPage.ROOT
-            else -> null
-        }
-        if (waitingFor != null && page == waitingFor) OnboardingTour.advance()
-    }
-
-    // 教设置那几步靠"设置真的改了"推进，并把现值喂给文案（模型装好了/服务开了，话要说实话）
-    LaunchedEffect(
-        OnboardingTour.active,
-        state.ttsModelState,
-        state.ttsMainEnabled,
-        state.ttsOverlayEnabled,
-        state.screenRecEnabled,
-        state.screenRecServiceEnabled,
-    ) {
-        OnboardingTour.reportReadiness(
-            ttsReady = state.ttsModelState is com.meapet.mobile.tts.model.TtsModelState.Ready,
-            screenOn = state.screenRecEnabled,
-            serviceOn = state.screenRecServiceEnabled,
-        )
-        // 只有**教设置段**才"做了就自动往下走"；介绍段照旧点「下一步」，
-        // 否则老用户一进来整段就被自己的现值推平了。
-        val teachingVoice = OnboardingTour.endStage == TOUR_STAGE_SCREEN_INTRO_DONE
-        val teachingScreen = OnboardingTour.endStage == TOUR_STAGE_DATA_INTRO_DONE
-        if (teachingVoice) {
-            if (state.ttsMainEnabled) OnboardingTour.advanceIfAt(TourStep.VOICE_MAIN_SWITCH)
-            if (state.ttsOverlayEnabled) OnboardingTour.advanceIfAt(TourStep.VOICE_OVERLAY_SWITCH)
-        }
-        if (teachingScreen) {
-            if (state.screenRecEnabled) OnboardingTour.advanceIfAt(TourStep.SCREEN_MASTER)
-            if (state.screenRecServiceEnabled) OnboardingTour.advanceIfAt(TourStep.SCREEN_SERVICE)
-        }
-    }
     // 设置页的 Snackbar 宿主：供「可撤销操作」的撤销条使用。
     // 提到 Scaffold 层，子页切换（AnimatedContent 重建）时撤销条不会丢。
     val snackbarHostState = remember { SnackbarHostState() }
@@ -228,10 +180,6 @@ internal fun SettingsScreen(
     // 本地编辑状态（进入设置时取一次已存值，失焦/离开设置时才写回）。
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。
     val local = rememberSettingsLocalState(state, settingsViewModel)
-
-    // 按页介绍：从 DataStore Flow 读完成标记——写入后自动重组，杜绝局部状态与落盘竞态
-    val pageIntroDone by settingsViewModel.pageIntroShownFlow.collectAsState(initial = emptySet())
-    val introShown = page.name in pageIntroDone
 
     // ── 可撤销操作的撤销条 ──
     // 快照与到期定时器都在 SettingsViewModel 里：转屏、切子页都不影响窗口，
@@ -277,7 +225,7 @@ internal fun SettingsScreen(
         page = page.parent
     }
 
-    // 外层全屏 Box：Spotlight 挂在这里才能盖住 TopBar（content Box 盖不到 topBar slot）
+    // 外层全屏 Box：供全屏层（FAB 等）使用
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         // 让整页躲开软键盘：内容区与 snackbar 槽位都会随之收窄，
@@ -289,7 +237,7 @@ internal fun SettingsScreen(
                 title = { Text(stringResource(page.titleRes)) },
                 navigationIcon = {
                     IconButton(
-                        modifier = Modifier.tourHole(TourStep.BACK_TO_ROOT),
+                        modifier = Modifier,
                         onClick = {
                             if (page == SettingsPage.ROOT) {
                                 onBack()
@@ -350,7 +298,7 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.CHAT -> {
-                        TourHole(TourStep.CHAT_PROMPT) {
+                        Box(Modifier.fillMaxWidth()) {
                             SettingsCard { SystemPromptSection(settingsViewModel, local) }
                         }
                         // 日记生成开关（unified-ack-gates：AckGate.DIARY 的 enabled 真值）
@@ -369,12 +317,12 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.APPEARANCE -> {
-                        TourHole(TourStep.APPEARANCE_MAIN) {
+                        Box(Modifier.fillMaxWidth()) {
                             SettingsCard(title = stringResource(R.string.settings_section_wallpaper)) {
                                 BackgroundWallpaperSection(state, settingsViewModel, darkTheme)
                             }
                         }
-                        TourHole(TourStep.APPEARANCE_PETFORM) {
+                        Box(Modifier.fillMaxWidth()) {
                             SettingsCard(title = stringResource(R.string.settings_section_form)) {
                                 PetFormSection(state, settingsViewModel)
                             }
@@ -399,10 +347,10 @@ internal fun SettingsScreen(
 
                     SettingsPage.VOICE -> {
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
-                        // 取诗两张卡一起框：引导讲的就是"这两格是一件事的两条线"。
-                        // 必须套 Column——TourHole 内部是 Box，Box 会把两个子节点叠在同一处画，
+                        // 取诗两张卡放一起：这两格是一件事的两条线。
+                        // 必须套 Column——Box 会把两个子节点叠在同一处画，
                         // 于是「任意关键词」压在「古诗词」上、两行标签互相穿字（2026-11-05 真机截屏所见）。
-                        TourHole(TourStep.VOICE_POETRY) {
+                        Box(Modifier.fillMaxWidth()) {
                             Column {
                                 SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
                                 SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
@@ -411,10 +359,10 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.DATA -> {
-                        TourHole(TourStep.DATA_SECURITY) {
+                        Box(Modifier.fillMaxWidth()) {
                             SettingsCard { AtRestSecuritySection(securityViewModel, darkTheme) }
                         }
-                        TourHole(TourStep.DATA_BACKUP) {
+                        Box(Modifier.fillMaxWidth()) {
                             SettingsCard { DataSection(backupViewModel) }
                         }
                         // 数据管理独立成卡（人 2026-12-05 裁）：清除与导出导入方向相反，
@@ -508,28 +456,9 @@ internal fun SettingsScreen(
             )
         }
 
-        // 按页介绍覆盖层（app-onboarding-debt）：仅介绍，不承载开启/同意
-        com.meapet.mobile.ui.onboarding.PageIntro(
-            page = page,
-            shown = introShown,
-            onComplete = { settingsViewModel.markPageIntroShown(page.name) },
-        )
-
         }
     }
 
-    // 按页逐控件介绍：Spotlight 在 Scaffold 外层，覆盖 TopBar + 内容（顶层无漏遮）
-    if (com.meapet.mobile.ui.onboarding.OnboardingTour.active &&
-        com.meapet.mobile.ui.onboarding.OnboardingTour.surface ==
-            com.meapet.mobile.ui.onboarding.TourSurface.SETTINGS &&
-        com.meapet.mobile.ui.onboarding.OnboardingTour.step != com.meapet.mobile.ui.onboarding.TourStep.STAGE_END
-    ) {
-        com.meapet.mobile.ui.onboarding.OnboardingSpotlight(
-            step = com.meapet.mobile.ui.onboarding.OnboardingTour.step,
-            onNext = { com.meapet.mobile.ui.onboarding.OnboardingTour.advance() },
-            onSkip = { com.meapet.mobile.ui.onboarding.OnboardingTour.stop() },
-        )
-    }
     }
 }
 
@@ -641,21 +570,7 @@ private fun RootPage(
     ) {
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
-                // 引导要抠这些入口（坐标在主窗口里，可靠）
-                val tourAt = when (entry.page) {
-                    SettingsPage.PROVIDER -> TourStep.SETTINGS_PROVIDER
-                    SettingsPage.VOICE -> TourStep.SETTINGS_VOICE
-                    SettingsPage.SCREEN_RECOGNITION -> TourStep.SETTINGS_SCREEN
-                    SettingsPage.CHAT -> TourStep.SETTINGS_CHAT
-                    SettingsPage.APPEARANCE -> TourStep.SETTINGS_APPEARANCE
-                    SettingsPage.DATA -> TourStep.SETTINGS_DATA
-                    else -> null
-                }
-                Box(
-                    modifier = tourAt?.let { Modifier.tourHole(it) } ?: Modifier
-                ) {
-                    SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
-                }
+                SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
                 if (index != entries.lastIndex) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 56.dp),
@@ -666,20 +581,6 @@ private fun RootPage(
             }
         }
     }
-}
-
-/**
- * 引导的「洞」：把这块内容登记成某一步要抠出来的目标控件。
- *
- * 引导没激活时 [OnboardingTour.register] 直接返回，这里只是多一层 Box，布局不变。
- */
-@Composable
-internal fun TourHole(at: TourStep, content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .tourHole(at)
-    ) { content() }
 }
 
 /** 入口列表的一行数据。 */

@@ -116,7 +116,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -134,15 +133,6 @@ import com.meapet.mobile.R
 import com.meapet.mobile.app.MeaPetApplication
 import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
-import com.meapet.mobile.ui.onboarding.OnboardingSpotlight
-import com.meapet.mobile.ui.onboarding.OnboardingTour
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_DATA_INTRO_DONE
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_PROVIDER_INTRO_DONE
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_SCREEN_INTRO_DONE
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_VOICE_INTRO_DONE
-import com.meapet.mobile.ui.onboarding.TourStep
-import com.meapet.mobile.ui.onboarding.tourHole
 import com.meapet.mobile.ui.screen.settings.SettingsPage
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.meapet.mobile.settings.SettingsKeys
@@ -162,7 +152,6 @@ import com.meapet.mobile.ui.screen.diary.DiaryPage
 import com.meapet.mobile.viewmodel.ChatViewModel
 import com.meapet.mobile.viewmodel.SettingsViewModel
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.foundation.layout.imePadding
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.ui.component.MessageRow
 import com.meapet.mobile.ui.component.BatchRecallBar
@@ -173,18 +162,6 @@ import com.meapet.mobile.ui.component.filePickerHost
 private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, NOTES, AFFECTION }
 
 /**
- * 「继续引导」按上次走到的阶段决定**落地页**：段2 起在供应商页、段3 起在语音页、段4 起在识屏页。
- * 段5 讲的是聊天页自己的三点菜单，**不离开聊天页**——所以返回 null，调用方保持 Page.CHAT。
- * 入口步不用给——每段都从自己那条链的链首起步（见 [OnboardingTour.startAt]）。
- */
-private fun resumeLandingPage(stage: Int): SettingsPage? = when (stage) {
-    TOUR_STAGE_PROVIDER_INTRO_DONE -> SettingsPage.PROVIDER
-    TOUR_STAGE_VOICE_INTRO_DONE -> SettingsPage.VOICE
-    TOUR_STAGE_SCREEN_INTRO_DONE -> SettingsPage.SCREEN_RECOGNITION
-    else -> null
-}
-
-/**
  * 聊天界面入口。
  *
  * 内部管理 CHAT / SETTINGS 页面切换，带滑动过渡动画。设置页内部的二级子页
@@ -193,18 +170,14 @@ private fun resumeLandingPage(stage: Int): SettingsPage? = when (stage) {
 @Composable
 fun ChatScreenContent(
     onToggleOverlay: () -> Unit = {},
-    /** 走完一段：参数是这一段对应的阶段值（段1→1、段2→2…）。下一段等下次打开再问。 */
-    onStageFinished: (Int) -> Unit = {},
-    onTourFinished: () -> Unit = {},
     /** 日记页「现在写日记」（人裁 2026-11-22）：纯复用主界面的补记路（确认闸+强等待照走）。 */
     onDiaryWriteNow: () -> Unit = {},
-    /** 本次是第几次打开 App（1 = 首次）。 */
     chatViewModel: ChatViewModel = viewModel(),
     /**
      * 与设置页共用 activity-scoped 的同一个实例（同一个 ViewModelStoreOwner）。
      *
      * 调位态必须由主界面发起、又要把值写进形象那套设置，两边拿同一个 VM 比再造一个
-     * 全局状态对象干净：`OnboardingTour` 那种全局件是因为要跨 Activity 生命周期，这里不需要。
+     * 全局状态对象干净：跨 Activity 生命周期的全局件这里不需要。
      */
     settingsViewModel: SettingsViewModel = viewModel(),
     /** 记事本页 VM（notes-todo）；null=不提供入口。 */
@@ -259,7 +232,6 @@ fun ChatScreenContent(
         if (currentPage == Page.DIARY || currentPage == Page.DIARY_SEARCH) diaryViewModel.refresh()
     }
 
-    // ── 新手引导：段1 第一次打开自动播；段2 起每次打开先问「要不要继续」──
     val chatState = chatViewModel.state.collectAsState().value
 
     // 系统文本气泡「和 MeaPet 说说」：文字进输入框但不发送；已有草稿则写剪贴板，两头都保住。
@@ -316,51 +288,12 @@ fun ChatScreenContent(
     }
     val appContext = LocalContext.current.applicationContext as MeaPetApplication
     val settingsManager = remember(appContext) { appContext.container.settingsManager }
-    /** 续播的落地页：只在启动那一次生效，之后由用户自己点，不把页面钉死。 */
-    var tourLanding by remember { mutableStateOf<SettingsPage?>(null) }
 
     // /provider 命令：计数器自增 → 跳设置→供应商页（无子命令，流程树承载在供应商页）
     LaunchedEffect(chatState.providerOpenRequest) {
         if (chatState.providerOpenRequest > 0) {
-            tourLanding = com.meapet.mobile.ui.screen.settings.SettingsPage.PROVIDER
             currentPage = Page.SETTINGS
         }
-    }
-
-    // 续播那几段全程在设置页里走（洞都在设置页），走完这一段才放人出去；
-    // 段1 只在供应商那三步兜一下（那时是用户自己从菜单点进来的）。
-    // currentPage 也在 key 里：系统返回键把人带回聊天页时，这一段要立刻把人带回设置页——
-    // 不然洞留在已经不存在的控件坐标上，遮罩盖着一张对不上号的框。
-    LaunchedEffect(OnboardingTour.active, OnboardingTour.step, OnboardingTour.endStage, currentPage) {
-        if (!OnboardingTour.active) return@LaunchedEffect
-        // 段5 是个例外：它全程讲聊天页自己的三点菜单，洞登记在聊天页上。
-        // 上面那条"续播段一律钉在设置页"的规则按段号判断，会把段5 也拽进设置页——
-        // 那正是这段兜底当初要防的反面：洞在聊天页、人却被送进设置页，框对不上任何东西。
-        val stageStaysOnChat = OnboardingTour.endStage == TOUR_STAGE_ALL_DONE
-        val inSettings = !stageStaysOnChat && (
-            OnboardingTour.endStage > TOUR_STAGE_PROVIDER_INTRO_DONE ||
-                OnboardingTour.step in setOf(
-                    TourStep.PROVIDER_ADD, TourStep.PROVIDER_PRESET, TourStep.PROVIDER_CREATE,
-                    TourStep.PROVIDER_CARD, TourStep.PROVIDER_KEY
-                )
-            )
-        if (inSettings) currentPage = Page.SETTINGS
-    }
-    // 输入框有字 → 进入"点发送"这一步
-    LaunchedEffect(chatState.inputText, OnboardingTour.step) {
-        if (OnboardingTour.active && OnboardingTour.step == TourStep.INPUT && chatState.inputText.isNotBlank()) {
-            OnboardingTour.advance()
-        }
-    }
-    // 发出去（加载中）→ 等真实报错
-    LaunchedEffect(chatState.isLoading, OnboardingTour.step) {
-        if (OnboardingTour.active && OnboardingTour.step == TourStep.SEND && chatState.isLoading) {
-            OnboardingTour.advance()
-        }
-    }
-    // 报错出现 → 进入解释步
-    LaunchedEffect(chatState.error, OnboardingTour.step) {
-        if (chatState.error != null) OnboardingTour.onErrorShown()
     }
 
     // 自测快捷键：按 N 直接进记事本页（避免截图+点击找入口）
@@ -407,7 +340,7 @@ fun ChatScreenContent(
     ) { page ->
         when (page) {
             Page.SETTINGS -> SettingsScreen(
-                requestedPage = tourLanding ?: dataShortcutLanding,
+                requestedPage = dataShortcutLanding,
                 onBack = { dataShortcutLanding = null; currentPage = Page.CHAT }
             )
 
@@ -441,7 +374,6 @@ fun ChatScreenContent(
                 settingsViewModel = settingsViewModel,
                 onToggleOverlay = onToggleOverlay,
                 onOpenSettings = {
-                    OnboardingTour.advanceIfAt(TourStep.MENU_SETTINGS)
                     currentPage = Page.SETTINGS
                 },
                 onOpenDiary = { currentPage = Page.DIARY },
@@ -470,33 +402,6 @@ fun ChatScreenContent(
                 chatViewModel.selectEffort(providerId, modelId, level)
             },
             onDismiss = { showModelPicker = false },
-        )
-    }
-
-    if (OnboardingTour.active && OnboardingTour.step == TourStep.STAGE_END) {
-        com.meapet.mobile.ui.onboarding.StageEndCard(
-            onDone = {
-                // 段号退休：默认 API 引导走完即结束，不再递进
-                onStageFinished(com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE)
-                tourLanding = null
-                OnboardingTour.stop()
-            }
-        )
-    }
-
-    if (OnboardingTour.active &&
-        OnboardingTour.surface == com.meapet.mobile.ui.onboarding.TourSurface.CHAT &&
-        OnboardingTour.step != TourStep.STAGE_END
-    ) {
-        OnboardingSpotlight(
-            step = OnboardingTour.step,
-            onNext = {
-                OnboardingTour.advance()
-            },
-            onSkip = {
-                onTourFinished()
-                OnboardingTour.stop()
-            },
         )
     }
     }
@@ -667,10 +572,8 @@ private fun ChatPage(
     LaunchedEffect(state.talkTier2Request) {
         if (state.talkTier2Request > 0) tier = DisplayTier.TIER2
     }
-    // 引导期间强制浮现档（输入框 + 3 点都要在，洞才对得上号）；调位态让位回纯净档。
     val effectiveTier = when {
         petAdjusting -> DisplayTier.TIER1
-        OnboardingTour.active -> DisplayTier.TIER2
         else -> tier
     }
 
@@ -951,13 +854,6 @@ private fun ChatPage(
             onSettings = onOpenSettings,
             onAdjustPlacement = { settingsViewModel.beginPetAdjust() },
             modifier = Modifier.align(Alignment.TopEnd),
-            onMenuButtonBounds = { OnboardingTour.register(TourStep.MENU_BUTTON, it) },
-
-            onExpandedChange = { expanded ->
-                if (OnboardingTour.active && expanded && OnboardingTour.step == TourStep.MENU_BUTTON) {
-                    OnboardingTour.advance()
-                }
-            },
         )
 
         // ── Layer 3: 底部输入区统一控件（发送键为锚，输入区相对它，人裁 2026-11-26）──
@@ -1008,7 +904,6 @@ private fun ChatPage(
                     onInputChange = { chatViewModel.onEvent(ChatEvent.UpdateInput(it)) },
                     onSend = { chatViewModel.onEvent(ChatEvent.SendMessage(state.inputText)) },
                     isLoading = state.isLoading,
-                    onInputBounds = { OnboardingTour.register(TourStep.INPUT, it) },
                     petName = petSettings.petName,
                     barVisible = chatVisible,
                     voiceSlot = {
@@ -1045,7 +940,7 @@ private fun ChatPage(
                     sendSlot = {
                         // 发送键本体：档1 点进档2；档2/3 点发送。与文本同 Row、CenterVertically。
                         Box(
-                            Modifier.size(48.dp).onGloballyPositioned { OnboardingTour.register(TourStep.SEND, it.boundsInRoot()) },
+                            Modifier.size(48.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             if (state.isLoading) {
@@ -1373,7 +1268,7 @@ private fun MessageList(
             // 只从 state.error 渲染，不进 messages，因此不会被写入会话历史。
             state.error?.let { message ->
                 item(key = "error-bubble") {
-                    Box(modifier = Modifier.tourHole(TourStep.ERROR)) {
+                    Box {
                         ErrorBubble(
                             message = message,
                             onDismiss = onDismissError,

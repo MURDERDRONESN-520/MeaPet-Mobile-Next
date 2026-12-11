@@ -42,8 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
@@ -80,8 +78,6 @@ fun ChatInputBar(
     placeholder: String? = null,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
-    /** 输入框在 root 坐标系里的位置（引导遮罩用）。 */
-    onInputBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
     /** 占位文案里的桌宠名；只影响默认占位（placeholder 非空时不用它）。 */
     petName: String = "",
     /**
@@ -135,8 +131,7 @@ fun ChatInputBar(
                 onValueChange = onInputChange,
                 modifier = Modifier
                     .weight(1f)
-                    .graphicsLayer { alpha = if (barVisible) 1f else 0f }
-                    .onGloballyPositioned { onInputBounds(it.boundsInRoot()) },
+                    .graphicsLayer { alpha = if (barVisible) 1f else 0f },
                 enabled = enabled && barVisible,
                 // 多行只由**长句自动折行**产生：imeAction 仍是 Send，回车照旧发送，
                 // 不把换行符塞进消息正文。

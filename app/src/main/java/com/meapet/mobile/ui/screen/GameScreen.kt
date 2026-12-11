@@ -104,7 +104,7 @@ fun GameScreen(
             .fillMaxSize()
             // 吞掉棋盘与按钮之外的点按：ComposeView 上没有手势节点接的触摸会穿到底下的
             // Live2D 视图，对局页里点一下背景就变成「摸宠物」——装机实证。
-            // 棋盘自己的手势在 Main pass 先到先吃，这里只收剩饭（同 OnboardingTour 遮罩那一招）。
+            // 棋盘自己的手势在 Main pass 先到先吃，这里只收剩饭（同全屏遮罩那一招）。
             .pointerInput(Unit) { detectTapGestures { } },
         color = MaterialTheme.colorScheme.surface,
     ) {

@@ -87,6 +87,9 @@ class PetFormStore(private val context: Context) {
         /** 单个模型解码后纹理总量预算（含 mipmap 约 1/3 开销）。 */
         private const val TEXTURE_BUDGET_BYTES = 120L * 1024 * 1024
 
+        /** 单个模型解压后的硬上限：防 zip 炸弹/畸形包写满存储（1 GiB，正常模型包远小于此）。 */
+        private const val MAX_UNCOMPRESSED_BYTES = 1L * 1024 * 1024 * 1024
+
         /** 每像素 RGBA 4 字节 + mipmap 约 1/3。 */
         private const val BYTES_PER_PIXEL_WITH_MIP = 5.32
 
@@ -525,6 +528,7 @@ class PetFormStore(private val context: Context) {
             ?: throw IOException(context.getString(R.string.petform_error_read_file))
         openZipStream(stream).use { zis ->
             val buf = ByteArray(64 * 1024)
+            var totalOut = 0L
             while (true) {
                 val e = zis.nextEntry ?: break
                 if (e.isDirectory) { zis.closeEntry(); continue }
@@ -543,6 +547,10 @@ class PetFormStore(private val context: Context) {
                     while (true) {
                         val n = zis.read(buf)
                         if (n <= 0) break
+                        totalOut += n
+                        if (totalOut > MAX_UNCOMPRESSED_BYTES) {
+                            throw IOException(context.getString(R.string.petform_error_zip_too_large))
+                        }
                         out.write(buf, 0, n)
                     }
                 }

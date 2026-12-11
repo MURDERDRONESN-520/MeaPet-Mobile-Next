@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
  * 手机初始化的告知/确认从 AlertDialog 改为独占屏的页面：全屏背景、内容居中、
  * 底部按钮区。各具体页只提供标题/正文/底部按钮，触发与副作用逻辑仍在 MainActivity。
  *
- * 与 OnboardingTour 分工：本页是"独占流程"；引导是"遮罩指控件"，二者不混。
+ * 本页是"独占流程"，不与主界面的教学遮罩叠加。
  */
 @Composable
 internal fun InitPageScaffold(

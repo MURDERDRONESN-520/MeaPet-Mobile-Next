@@ -35,6 +35,8 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.meapet.mobile.R
+import com.meapet.mobile.live2d.PetImportInspector
+import com.meapet.mobile.live2d.PetImportKind
 import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
@@ -845,17 +847,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /** 各页引导完成标记流（供 UI collect，避免局部状态竞态）。 */
-    val pageIntroShownFlow get() = settingsManager.pageIntroShownFlow
-
-    /** 按页介绍（app-onboarding-debt）：该页是否已介绍过。 */
-    fun isPageIntroShown(page: String): Boolean = settingsManager.isPageIntroShown(page)
-
-    /** 标记某页介绍已显示。 */
-    fun markPageIntroShown(page: String) {
-        viewModelScope.launch { settingsManager.markPageIntroShown(page) }
-    }
-
     fun updateEnableMemory(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setEnableMemory(enabled) }
     }
@@ -1239,46 +1230,86 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     // ── 形象（立绘线）──────────────────────────────
 
     /**
-     * 导入一个 Live2D 模型 zip：解压 → 按当前画质档降采样纹理 → 落地。
-     * 包里几套就导成几套（用户 2026-11-04 裁 A），**默认切到第一套**，其余进列表随时可切。
+     * 形象导入的**唯一入口**：先按内容识别文件真实类型，再分派到落地路径。
+     *
+     * 旧实现让 UI 按 `endsWith(".zip")` 分派，两个方向都会说错话：
+     * 改名成 `.bin` / 没有扩展名的模型包掉进图片分支（报"这不是能解码的图片"），
+     * 恰好叫 `xxx.zip` 的图片掉进解压器（报"包里没有 .model3.json"）。
+     * 现在类型判定只有这一处：识别 [PetImportKind] 之后才决定走哪条路；
+     * 识别不出来也**不静默**——busy 一定落回来，并给出识别结论作为说明。
      */
-    fun importPetLive2d(uri: android.net.Uri) {
+    fun importPetForm(uri: android.net.Uri) {
         if (_state.value.petImportBusy) return
         viewModelScope.launch {
-            _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
-            val edge = settingsManager.getPetTextureMaxEdge()
-            val result = petFormStore.importLive2dZip(uri, edge)
-            result.onSuccess { reports ->
-                val first = reports.first()
-                switchPetForm("live2d:${first.id}")
-                val names = reports
-                    .joinToString(text(R.string.common_list_separator)) { text(R.string.settings_pet_import_name_fmt, it.displayName) }
-                val detail = if (reports.size == 1) {
+            _state.update {
+                it.copy(petImportBusy = true, petImportMessage = text(R.string.settings_pet_detecting))
+            }
+            try {
+                val verdict = PetImportInspector.inspect(getApplication<Application>(), uri)
+                when (verdict.kind) {
+                    PetImportKind.LIVE2D_ZIP ->
+                        groundLive2d(uri, text(R.string.settings_pet_detect_live2d_fmt, verdict.modelCount))
+
+                    PetImportKind.IMAGE ->
+                        groundPng(uri, text(R.string.settings_pet_detect_image))
+
+                    PetImportKind.EMPTY ->
+                        finishPetImport(null, text(R.string.settings_pet_detect_empty))
+
+                    // 是 zip 但里面没有 .model3.json：verdict.reason 已经是那句准话
+                    // UNKNOWN：既不像图片也不像 zip，或根本没读到（原因在 verdict.reason）
+                    PetImportKind.ZIP_WITHOUT_MODEL, PetImportKind.UNKNOWN ->
+                        finishPetImport(null, verdict.reason ?: text(R.string.settings_pet_detect_unknown))
+                }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                // 识别/分派意外抛错（OOM、Provider 崩溃等）也必须把 busy 落回来，
+                // 否则下一次点击导入会被 petImportBusy 永久挡住
+                finishPetImport(null, text(R.string.settings_pet_import_failed_fmt, petErrorText(t)))
+            }
+        }
+    }
+
+    /**
+     * 导入一个 Live2D 模型 zip：解压 → 按当前画质档降采样纹理 → 落地。
+     * 包里几套就导成几套（用户 2026-11-04 裁 A），**默认切到第一套**，其余进列表随时可切。
+     *
+     * @param detected 识别结论文案（"识别为 Live2D 包（N 套模型）"），随结果一起回显，
+     *   让用户看到这次是被当成什么导进去的
+     */
+    private suspend fun groundLive2d(uri: android.net.Uri, detected: String) {
+        val edge = settingsManager.getPetTextureMaxEdge()
+        petFormStore.importLive2dZip(uri, edge).onSuccess { reports ->
+            val first = reports.first()
+            switchPetForm("live2d:${first.id}")
+            val names = reports
+                .joinToString(text(R.string.common_list_separator)) { text(R.string.settings_pet_import_name_fmt, it.displayName) }
+            val detail = if (reports.size == 1) {
+                text(
+                    R.string.settings_pet_import_detail_one_fmt,
+                    first.textureCount, first.textureEdge, first.estimatedVramBytes / 1024 / 1024
+                )
+            } else {
+                // 每套自己的张数与边长不同（实测同一包里有 8192×2 与 4096×2 两套），不能合并成一个数
+                reports.joinToString(text(R.string.common_clause_separator)) {
                     text(
-                        R.string.settings_pet_import_detail_one_fmt,
-                        first.textureCount, first.textureEdge, first.estimatedVramBytes / 1024 / 1024
+                        R.string.settings_pet_import_detail_row_fmt,
+                        it.displayName, it.textureCount, it.textureEdge, it.estimatedVramBytes / 1024 / 1024
                     )
-                } else {
-                    // 每套自己的张数与边长不同（实测同一包里有 8192×2 与 4096×2 两套），不能合并成一个数
-                    reports.joinToString(text(R.string.common_clause_separator)) {
-                        text(
-                            R.string.settings_pet_import_detail_row_fmt,
-                            it.displayName, it.textureCount, it.textureEdge, it.estimatedVramBytes / 1024 / 1024
-                        )
-                    }
-                }
-                _state.update {
-                    it.copy(
-                        petImportBusy = false,
-                        petForms = petFormStore.installed(),
-                        petImportMessage = text(R.string.settings_pet_import_done_fmt, reports.size, names, detail),
-                    )
-                }
-            }.onFailure { e ->
-                _state.update {
-                    it.copy(petImportBusy = false, petImportMessage = text(R.string.settings_pet_import_failed_fmt, e.message ?: e.javaClass.simpleName))
                 }
             }
+            _state.update {
+                it.copy(
+                    petImportBusy = false,
+                    petForms = petFormStore.installed(),
+                    petImportMessage = composePetMessage(
+                        detected,
+                        text(R.string.settings_pet_import_done_fmt, reports.size, names, detail)
+                    ),
+                )
+            }
+        }.onFailure { e ->
+            finishPetImport(detected, text(R.string.settings_pet_import_failed_fmt, petErrorText(e)))
         }
     }
 
@@ -1305,30 +1336,47 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * 导入一张静态立绘（PNG）：按画质档把长边缩到上限后落地，成功即切过去。
+     * 导入一张静态立绘：按画质档把长边缩到上限后落地，成功即切过去。
      * 与 Live2D 包共用同一套目录约定与清点路径。
      */
-    fun importPetPng(uri: android.net.Uri) {
-        if (_state.value.petImportBusy) return
-        viewModelScope.launch {
-            _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
-            val edge = settingsManager.getPetTextureMaxEdge()
-            petFormStore.importPng(uri, edge).onSuccess { report ->
-                switchPetForm("png:${report.id}")
-                _state.update {
-                    it.copy(
-                        petImportBusy = false,
-                        petForms = petFormStore.installed(),
-                        petImportMessage = text(R.string.settings_pet_png_done_fmt, report.displayName, report.textureEdge),
-                    )
-                }
-            }.onFailure { e ->
-                _state.update {
-                    it.copy(petImportBusy = false, petImportMessage = text(R.string.settings_pet_import_failed_fmt, e.message ?: e.javaClass.simpleName))
-                }
+    private suspend fun groundPng(uri: android.net.Uri, detected: String) {
+        val edge = settingsManager.getPetTextureMaxEdge()
+        petFormStore.importPng(uri, edge).onSuccess { report ->
+            switchPetForm("png:${report.id}")
+            _state.update {
+                it.copy(
+                    petImportBusy = false,
+                    petForms = petFormStore.installed(),
+                    petImportMessage = composePetMessage(
+                        detected,
+                        text(R.string.settings_pet_png_done_fmt, report.displayName, report.textureEdge)
+                    ),
+                )
             }
+        }.onFailure { e ->
+            finishPetImport(detected, text(R.string.settings_pet_import_failed_fmt, petErrorText(e)))
         }
     }
+
+    /** 收尾：busy 落回来，结果文案按"识别结论 ； 结果"拼。 */
+    private fun finishPetImport(detected: String?, body: String) {
+        _state.update {
+            it.copy(petImportBusy = false, petImportMessage = composePetMessage(detected, body))
+        }
+    }
+
+    /**
+     * 识别结论 + 结果拼成一行。
+     *
+     * 分隔符走 `common_clause_separator`（中文"；"、英文 "; "、日文"；"），
+     * 不在这里写死标点——三套 strings.xml 已经各有一套约定。
+     */
+    private fun composePetMessage(detected: String?, body: String): String =
+        if (detected.isNullOrBlank()) body else detected + text(R.string.common_clause_separator) + body
+
+    /** 例外文案：优先 message，空则退类名（与旧实现在失败分支上的口径一致）。 */
+    private fun petErrorText(e: Throwable): String =
+        e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
 
     /**
      * 丢弃未到期的撤销窗口，**不做**延迟清理。
@@ -1783,11 +1831,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
             publishPlacement()
         }
-    }
-
-    /** 开发者选项：次数与进度段一起清 0，下一次打开从头重放整段引导。 */
-    fun resetOnboardingProgress() {
-        viewModelScope.launch { settingsManager.resetOnboardingProgress() }
     }
 
     /**

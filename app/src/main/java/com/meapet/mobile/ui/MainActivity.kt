@@ -85,11 +85,7 @@ import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.shizuku.ManagedPermission
 import com.meapet.mobile.shizuku.ShizukuAutoGrant
 import com.meapet.mobile.ui.component.UpgradeBackupDialog
-import com.meapet.mobile.ui.component.UpgradeBackupDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
-import com.meapet.mobile.ui.onboarding.OnboardingTour
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_ALL_DONE
-import com.meapet.mobile.ui.onboarding.TOUR_STAGE_NOT_STARTED
 import com.meapet.mobile.ui.theme.MeaPetTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -350,11 +346,11 @@ class MainActivity : ComponentActivity() {
                 var showAckPage by remember { mutableStateOf(false) }
 
                 // 老单份配置 → 多 provider 迁移（multi-provider）：检测出老配置必须先起名迁移，
-                // 迁移完成前不放行引导/升级门/补记——它们都依赖 provider 配置存在。
+                // 迁移完成前不放行升级门/补记——它们都依赖 provider 配置存在。
                 var showProviderMigration by remember { mutableStateOf(false) }
                 var providerMigrationChecked by remember { mutableStateOf(false) }
 
-                // 覆盖升级备份门状态：声明提前——老配置迁移检测/引导都依赖它，必须先用后引。
+                // 覆盖升级备份门状态：声明提前——老配置迁移检测依赖它，必须先用后引。
                 val backupViewModel: BackupViewModel = viewModel()
                 var showUpgradeBackupGate by remember { mutableStateOf(false) }
                 var upgradeGateResolved by remember { mutableStateOf(false) }
@@ -366,8 +362,6 @@ class MainActivity : ComponentActivity() {
                 // 首次启动（first_launch）：落 first_launch=false；更新检查 opt-in 不再在这弹，
                 // 由统一知情页承载（CHOICE 闸，见下）。
                 var startupChecked by remember { mutableStateOf(false) }
-                // 打开次数先落成 Compose 状态：引导要按"第几次打开"分流（第 1 次自动播，第 2 次起先问）
-                var openCount by remember { mutableStateOf(0) }
                 // 首装判定要给备份门复用（markFirstLaunchDone 消费掉 first_launch 前先拍下来）
                 var wasFirstLaunch by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
@@ -375,7 +369,6 @@ class MainActivity : ComponentActivity() {
                     // 误判首启会 markFirstLaunchDone() 并写持久化状态、无法自愈，
                     // 计数自增则会把真实打开次数清掉——都必须先等预热完成。
                     settingsManager.awaitLoaded()
-                    openCount = settingsManager.incrementOnboardingOpenCount()
                     val firstLaunch = settingsManager.isFirstLaunch()
                     wasFirstLaunch = firstLaunch
                     if (firstLaunch) {
@@ -401,7 +394,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // ── 统一知情页（unified-ack-gates，人裁 2026-12-02「第一次启动时统一展示」）──
-                // 插在升级备份门、老配置迁移之后、引导/补记之前：启动链独占序不变，
+                // 插在升级备份门、老配置迁移之后、补记之前：启动链独占序不变，
                 // 全部未确认的告知一屏看全。没有 pending 就直接放行（老用户零打扰——
                 // acked 读各自 DataStore 键，确认过的不进 pending）。
                 LaunchedEffect(startupChecked, upgradeGateResolved, providerMigrationChecked) {
@@ -410,22 +403,6 @@ class MainActivity : ComponentActivity() {
                         ackChecked = true
                     } else {
                         showAckPage = true
-                    }
-                }
-
-                // ── 首次引导（第一段：输入框→发送→报错→供应商页）──
-                // 只对"没配过 Key 的新用户"播一次；弹窗都关掉之后再起，避免两层遮罩叠在一起。
-                var tourChecked by remember { mutableStateOf(false) }
-                // 必须等启动判定跑完、且统一知情页收场，才起引导——用户实测过"引导和弹窗叠在一起"。
-                LaunchedEffect(startupChecked, ackChecked, showAckPage, upgradeGateResolved) {
-                    if (!startupChecked || !ackChecked || showAckPage || !upgradeGateResolved || tourChecked) return@LaunchedEffect
-                    tourChecked = true
-                    // 只有**第一次打开**自动播完整引导；之后（第 2 次起）由聊天页问"要不要继续"
-                    // 前段：阶段仍为 0（没开始/上次没走完）就自动播；走完会记成 1，不再重复
-                    if (settingsManager.getApiKey().isBlank() &&
-                        settingsManager.getOnboardingStage() == TOUR_STAGE_NOT_STARTED
-                    ) {
-                        OnboardingTour.start()
                     }
                 }
 
@@ -475,7 +452,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // ── 日切补记（diary④）：当天首次打开，把「上一次总结到现在」的日记补齐 ──
-                // 与引导同款门控：等启动判定与更新弹窗收场再起，避免遮罩叠着遮罩。
+                // 等启动判定与更新弹窗收场再起，避免遮罩叠着遮罩。
                 // 备份门（上面）未放行前不起——升级首开的转换动手在导出之后。
                 // 跑批放 applicationScope：不随重组取消；Idle/Done/Failed 都静默——
                 // 失败不记账，下次打开缺日区间还在，从断点接着补。
@@ -515,11 +492,9 @@ class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(
                     startupChecked, ackChecked, showAckPage, upgradeGateResolved,
-                    OnboardingTour.active, diaryWriteRunning,
+                    diaryWriteRunning,
                 ) {
                     if (!startupChecked || !ackChecked || showAckPage || !upgradeGateResolved) return@LaunchedEffect
-                    // 引导遮罩在屏时不发起：引导期间弹开场白面板就是两层压在一起（装机实测过的老问题）
-                    if (OnboardingTour.active) return@LaunchedEffect
                     // 统一页里刚选「开启」日记的路径已经带着强等待开跑（onGateDecision），在飞旗挡住双跑
                     if (diaryWriteRunning) return@LaunchedEffect
                     container.applicationScope.launch {
@@ -582,7 +557,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (showAckPage) {
                         // 统一知情页：每条闸「不开启/开启」选一，全部处理完才放行后续启动链
-                        // （引导、补记）。选「开启」日记闸后立刻重跑补记（同一协程串行写再读，
+                        // 选「开启」日记闸后立刻重跑补记（同一协程串行写再读，
                         // 用户不该再等一次「下次打开」才见到第一篇日记）；选「不开启」不跑——
                         // 功能布尔关着，运行时闸（diaryGenerator）本就不发请求。
                         UnifiedAckPage(
@@ -686,12 +661,6 @@ class MainActivity : ComponentActivity() {
                     ChatScreenContent(
                         notesViewModel = notesViewModel,
                         onToggleOverlay = { toggleOverlay() },
-                        onStageFinished = { stage ->
-                            scope.launch { settingsManager.setOnboardingStage(stage) }
-                        },
-                        onTourFinished = {
-                            scope.launch { settingsManager.setOnboardingStage(TOUR_STAGE_ALL_DONE) }
-                        },
                         onDiaryWriteNow = {
                             // 「现在写日记」（人裁 2026-11-22）：纯复用同一条补记路，
                             // 确认闸与强等待弹窗全套照走；在飞旗防双击双跑（双跑=同日双花 API）

@@ -57,7 +57,9 @@ import kotlinx.serialization.json.long
  * LONG 走 JSON 数字不丢精度；STRING_SET 走 JSON 数组。
  *
  * 加键的代价如实记着：`decodeTo` 对非白名单键**整包拒绝**，所以这个版本导出的包
- * 拿到旧版本上导入会失败。方向反过来（旧包进新代码）没事，因为编码侧本来就允许缺键。
+ * 拿到旧版本上导入会失败。方向反过来（旧包进新代码）本来没事——编码侧允许缺键；
+ * 但**删键**不是"缺键"而是"旧包多出一个已不认识的键"，所以删键须进 [RETIRED_KEYS]，
+ * 否则 1.10.0 及更早的包在新版本上会被整包拒收。
  */
 object SettingsWhitelist {
 
@@ -89,8 +91,17 @@ object SettingsWhitelist {
      * 全部收进表）。清单在 BackupExportKeys；此处只锁数量。凭证 key 与敏感确认态单列独立类别，不计入。
      * 同日再加 1 键（内置选择器开关：用户偏好不能从官方重新获取，随包走）→ 98。
      * 2026-12-11 再加 1 键（OVERLAY_CONTENT_PROBE_DONE：探针初始化标记，换机后不重跑采样）→ 99。
+     * 2026-12-11 新手引导整套删除（merge-mea-pet-mobile-n），两个引导进度键退出表 → 97。
      */
-    const val KEY_COUNT = 99
+    const val KEY_COUNT = 97
+
+    /**
+     * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。
+     *
+     * 导入侧**静默跳过**：不写回 DataStore，也不整包拒收。没有它们运行如常——
+     * 引导已连根删，那份进度无处可去；但拒收会让 1.10.0 及更早的真实备份包在新版本上导不进来。
+     */
+    private val RETIRED_KEYS = setOf("onboarding_stage", "onboarding_open_count")
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"
@@ -154,6 +165,8 @@ object SettingsWhitelist {
         val obj = json.decodeFromString(JsonObject.serializer(), text)
         val out = emptyPreferences().toMutablePreferences()
         for ((name, element) in obj) {
+            // 退役键静默跳过（见 RETIRED_KEYS）：旧包带得动，新代码不认，但也不因此拒收整包。
+            if (name in RETIRED_KEYS) continue
             // 派生键与固定清单同包收发（pet-calib，见 encodeFrom）；类型仍严格——不是数字即整包拒。
             if (name.startsWith(SettingsKeys.PET_CALIB_KEY_PREFIX)) {
                 out[floatPreferencesKey(name)] = element.jsonPrimitive.content.toFloat()

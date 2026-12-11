@@ -55,14 +55,12 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 @Composable
 internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     // 两个导入入口合并成一个（用户 2026-11-04）：选文件那一步本来就该由系统挑，
-    // 而不是先让用户替系统回答"这是图片还是模型包"——答错的代价是一次失败导入。
-    // 分派只看扩展名：猜错的代价是各自那句明确报错（zip 走图片解码会说"不是能解码的图片"，
-    // 图片走模型包会说"包里没有 .model3.json"），不会静默导成别的东西。
+    // 而不是先让用户替系统回答"这是图片还是模型包"。
+    // 分派不再看扩展名——类型判定改由 VM 侧按内容嗅探
+    // （com.meapet.mobile.live2d.PetImportInspector）：被微信存成 .bin 的模型包与
+    // 恰好叫 xxx.zip 的图片都能判对，UI 只负责把 Uri 交出去。
     val pickForm = filePickerHost(viewModel.useBuiltinFilePicker()) { uri ->
-        uri ?: return@filePickerHost
-        val name = uri.lastPathSegment.orEmpty()
-        if (name.endsWith(".zip", ignoreCase = true)) viewModel.importPetLive2d(uri)
-        else viewModel.importPetPng(uri)
+        if (uri != null) viewModel.importPetForm(uri)
     }
 
     Text(
@@ -96,7 +94,12 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
 
     Spacer(Modifier.height(8.dp))
     OutlinedButton(
-        onClick = { pickForm.open(listOf("image/*", "application/zip", "application/octet-stream")) },
+        // 过滤放宽到 */*：类型判定已由内容嗅探负责（见 com.meapet.mobile.live2d.PetImportInspector），
+        // 按 MIME 过滤等于让提供方的猜测决定用户能不能看到自己的文件——同一个 zip 在不同 ROM 上会分别报
+        // application/zip / application/x-zip-compressed / application/octet-stream 甚至空，
+        // 被微信存成 .bin 的模型包则根本不在 image/* 与 application/zip 两档里。
+        // 选错也不会导错：分派之前先识别，识别不出就给一句明话。
+        onClick = { pickForm.open(PICK_MIMES) },
         enabled = !state.petImportBusy,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -179,6 +182,17 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
 
 private fun readableSize(bytes: Long): String =
     if (bytes >= 1024 * 1024) "${bytes / 1024 / 1024} MB" else "${(bytes / 1024).coerceAtLeast(1)} KB"
+
+/**
+ * 形象导入入口的 MIME 组：放宽成「星号斜杠星号」。
+ *
+ * 类型判定已改由内容嗅探（[com.meapet.mobile.live2d.PetImportInspector]）负责，选择器再按 MIME
+ * 过滤就等于让提供方的猜测决定用户能不能看到自己的文件：同一个 zip 在不同 ROM 上会分别报
+ * `application/zip`、`application/x-zip-compressed`、`application/octet-stream` 甚至空；
+ * 被微信/QQ 存成 `.bin` 或无扩展名的模型包则两档都不在。内置选择器侧的 `extensionsFor`
+ * 认这组为「不按扩展名卡」，两侧同口径。
+ */
+internal val PICK_MIMES = listOf("*/*")
 
 @Composable
 private fun PetFormRow(

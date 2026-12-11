@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **内置文件选择器（built-in-file-picker）**：vivo 等 ROM 用自家「安全」选择器替换了 SAF，选文件功能整层失效。设置「数据与备份」新增「内置文件选择器」开关（默认关，关态现有 SAF 路径一字不改）；勾选后经 Shizuku 一键授予「所有文件访问权限」（无 Shizuku 时回落系统设置专页），九处选文件入口（备份导出/导入、聊天导出、聊天附件、语音包、DLC、形象、头像）改走内置选择器。选择器交互语义抄 AOSP DocumentsUI（Apache-2.0，仅语义、代码自行实现，登记见 NOTICE.md），形态为独立完整页面：顶栏返回/上一级、roots chips、面包屑、搜索、排序、目录优先列表、写侧文件名 +「保存到这里」。内置通道不拉起任何厂商组件（静态钉反证在测试里）。
 - **导入空口令彩蛋（import-password-egg）**：备份导入留空口令时回执「请输入文本」、按钮短暂变「滚木密码？」后自动变回；提示走 Toast、不拦原报错。
+- **形象导入按内容识别（merge-mea-pet-mobile-n）**：导入立绘/模型包不再看扩展名。新增 `PetImportInspector`：读 16 字节文件头嗅探（PNG / JPEG / GIF / BMP / WebP / HEIF-AVIF / zip 三种本地头），zip 再扫条目数 `.model3.json` 套数，认不出时再给 `BitmapFactory` 一次机会（OEM 的 HEIF 变体、被 ContentProvider 包一层的图）。VM 侧 `importPetLive2d` / `importPetPng` 合并成唯一入口 `importPetForm(uri)`，UI 只交 Uri。修的是三个日常误判：被微信/QQ 存成 `.bin` 或无扩展名的模型包掉进图片分支（报「这不是能解码的图片」）、恰好叫 `xxx.zip` 的图片进解压器（报「包里没有 .model3.json」，说错话）、`.zip.1` 这类后缀变体救不了。识别结论随结果一起回显（「识别为 Live2D 包（2 套模型）」），识别失败不静默——busy 一定落回来。纯 Kotlin 的头嗅探判据钉在 `PetImportMagicTest`。入口的 MIME 组同时放宽为 `*/*`（1.10.0 那三组在导入前就把文件筛掉了，改名样本在选择器里根本选不到——嗅探永远碰不到它最该救的那两类）；内置选择器侧 `extensionsFor` 对 `*/*` 返回「不按扩展名卡」，两侧同口径，钉在 `PetFormPickerMimesTest`。
+- **模型包 zip 炸弹防护（merge-mea-pet-mobile-n）**：`PetFormStore` 解压侧加累计字节闸 `MAX_UNCOMPRESSED_BYTES = 1 GiB`，超限即以「这个包解压后体积过大，已中止导入」中止，防畸形包/zip 炸弹写满存储。正常模型包远小于此。
+
 - **立绘基准校准（pet-hitbox-debt）**：调位态长按持有立绘时，右下按钮行新增 ✎（与组件的 ✎ 同一族），点开是一个只有两个数字输入框的弹窗（水平/垂直偏移，单位=占屏宽/高的百分数，正=右/下）。它补的是「contain 把整张图居中」这个假定对可替换立绘不成立的部分——带不对称透明边距的立绘，其角色身体中心与基准框中心错位，命中区、分区 T 交点、可达带带端会跟着错。存储每形象一份（DataStore 派生键 `pet_calib_<选中形象>`，内置形象用固定伪 id），按前缀随备份往返，删形象时连带清派生键；未配置即 (0,0)。校准只作用于基准矩形（哪儿算点到），不挪画面、不进全局摆位、不吃悬浮窗投影。内置手调基准常量 `live2dBaseRect` 与其测试一并退役（它正是「画面/命中分家」的根因）。
 
 ### Changed
@@ -32,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **悬浮窗立绘旁的垂直亮线（overlay-stray-line）**：真机确诊——悬浮窗把正方形纹理 contain 进非正方窗（实测窗 521×889），上下各留一条透明带；`windowUv` 把带内像素反解到纹理 `[0,1]` 之外，纹理 WRAP 是 `CLAMP_TO_EDGE`，而头顶动画峰值会贴到纹理顶行（实测纹理 row0 列 622..635 不透明、颜色正是那条线的 (247,223,216) 族），clamp 把贴边行的颜色钉满整条带 → 一条不属于立绘、从窗顶垂下来的 1–3px 亮线，随呼吸律动。主界面 `fullUv` 恰 `[0,1]` 永不越界，故只有悬浮窗有此现象（两前端对同一纹理的唯一差异）。修法：悬浮窗上传前把离屏外圈 4px 清零（`zeroTransparentEdge`），clamp 只会拉伸透明，透明带回归「应当是空的」本意；主界面路径逐像素不变。机制由「当帧纹理 dump + 当帧几何 meta + 离线重采样复现」钉死（`evidence/overlay-stray-line/2026-12-11-root-cause-clamp.md`），不变量钉在 `PetTexturePresenterEdgeMarginTest`。
 
 ### Removed
+
+- **新手引导整套（merge-mea-pet-mobile-n）**：人裁 2026-12-11 连根删——遮罩式引导 `OnboardingTour`（含按步标题/正文/续播卡/段末卡与「按真实控件抠洞」的推进链）、按页介绍 `PageIntro`、`SettingsManager` 的七个引导读写方法、`SettingsKeys.ONBOARDING_STAGE` / `ONBOARDING_OPEN_COUNT` 两键（并退出备份白名单）、开发者选项里的「重放引导」入口、三语各 121 条引导文案、README 的「新手引导」一节。本裁定取代此前 2026-11-24「引导大改（只保留配置 API 段，其余按页仅介绍）」、2026-11-25「人测后三项修正（恢复真实报错段与旧式聚光逐控件介绍）」、2026-12-05「OnboardingTour 遮罩引导保持不变」三条既有裁决。备份兼容：`SettingsWhitelist` 加 `RETIRED_KEYS`，1.10.0 及更早的导出包带着这两个引导键进新版本时**静默跳过**而非整包拒收（否则用户手上的真实备份导不进来）；未登记的未知键仍然整包拒，宽容只给登记过的退役键（钉在 `RetiredSettingsKeysImportTest`）。
 
 - **Live2D 官方 Cubism SDK**：Java Framework（`app/src/main/java/com/live2d/`）、`Live2dManager` / `Live2dModel` / `Live2dView` / `Live2dTextureManager` 与 assets 下的 37 个 Cubism GLSL shader 全部删除，APK 内无任何 Cubism 残留（核验记录见 `NOTICE.md`）。手动编译不再需要下载专有的 `Live2DCubismCore.aar`；渲染后端的 `.so` 已随仓库提交。设置「关于」页与 README 的技术栈文案同步改为 Ayagami。
 

@@ -47,7 +47,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.ui.component.filePickerHost
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,9 +59,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
-import com.meapet.mobile.ui.onboarding.OnboardingTour
-import com.meapet.mobile.ui.onboarding.TourStep
-import com.meapet.mobile.ui.onboarding.tourHole
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -80,7 +76,7 @@ internal fun TtsSection(
     val modelReady = state.ttsModelState is com.meapet.mobile.tts.model.TtsModelState.Ready
 
     // ── 语音模型管理 ──
-    Box(Modifier.tourHole(TourStep.VOICE_MODEL)) {
+    Box {
         TtsModelCard(state, viewModel)
     }
 
@@ -88,9 +84,9 @@ internal fun TtsSection(
     SectionTitle(stringResource(R.string.settings_section_voice))
 
     // ── 发声开关（模型未就绪时置灰）──
-    Box(Modifier.tourHole(TourStep.VOICE_SWITCH)) {
+    Box {
         Column {
-            Box(Modifier.tourHole(TourStep.VOICE_MAIN_SWITCH)) {
+            Box {
                 SettingsSwitchRow(
                     label = stringResource(R.string.settings_tts_main),
                     description = if (modelReady) stringResource(R.string.settings_tts_main_desc_ready)
@@ -101,7 +97,7 @@ internal fun TtsSection(
                     enabled = modelReady
                 )
             }
-            Box(Modifier.tourHole(TourStep.VOICE_OVERLAY_SWITCH)) {
+            Box {
                 SettingsSwitchRow(
                     label = stringResource(R.string.settings_tts_overlay),
                     description = if (modelReady) stringResource(R.string.settings_tts_overlay_desc_ready)
@@ -157,7 +153,7 @@ internal fun TtsSection(
         mutableStateOf((1f / lengthScale).coerceIn(0.5f, 2.0f))
     }
     Spacer(Modifier.height(8.dp))
-    Box(Modifier.tourHole(TourStep.VOICE_SPEED)) {
+    Box {
         Column {
             Text(
                 text = stringResource(R.string.settings_tts_speed_fmt, speed),

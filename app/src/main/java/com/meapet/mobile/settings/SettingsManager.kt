@@ -211,10 +211,6 @@ class SettingsManager(
     private val KEY_TRANSLATION_TARGET_LANG = stringPreferencesKey(SettingsKeys.TRANSLATION_TARGET_LANG)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
-    private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
-    private val KEY_ONBOARDING_OPEN_COUNT = intPreferencesKey(SettingsKeys.ONBOARDING_OPEN_COUNT)
-    /** 按页介绍已显示标记（app-onboarding-debt 改革：介绍与页面就近绑定，各页一次）。 */
-    private val KEY_PAGE_INTRO_SHOWN = stringSetPreferencesKey("page_intro_shown")
 
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
     private val KEY_BUILTIN_FILE_PICKER_ENABLED = booleanPreferencesKey(SettingsKeys.BUILTIN_FILE_PICKER_ENABLED)
@@ -1096,14 +1092,6 @@ class SettingsManager(
     fun isScreenVisionTwoModel(): Boolean =
         currentPrefs()[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
 
-    /** 引导阶段（0..4，一段一个值，见 [SettingsKeys.ONBOARDING_STAGE]）。 */
-    fun getOnboardingStage(): Int =
-        currentPrefs()[KEY_ONBOARDING_STAGE] ?: SettingsKeys.Defaults.ONBOARDING_STAGE
-
-    /** 打开次数（每次进程启动 +1）。 */
-    fun getOnboardingOpenCount(): Int =
-        currentPrefs()[KEY_ONBOARDING_OPEN_COUNT] ?: SettingsKeys.Defaults.ONBOARDING_OPEN_COUNT
-
     /** 周期自动触发开关（同步读取；默认关）。 */
     fun isScreenAutoTriggerEnabled(): Boolean =
         currentPrefs()[KEY_SCREEN_AUTO_TRIGGER_ENABLED] ?: SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED
@@ -1727,51 +1715,6 @@ class SettingsManager(
             prefs[KEY_SCREEN_VISION_TWO_MODEL] = enabled
             prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
         }
-    }
-
-    suspend fun setOnboardingStage(stage: Int) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_STAGE] = stage }
-    }
-
-    /** 各页引导完成标记流（写入后自动重组，避免局部状态与落盘竞态）。 */
-    val pageIntroShownFlow: Flow<Set<String>> = dataStore.data.map { prefs ->
-        prefs[KEY_PAGE_INTRO_SHOWN] ?: emptySet()
-    }
-
-    /** 该页介绍是否已显示过。 */
-    fun isPageIntroShown(page: String): Boolean =
-        (currentPrefs()[KEY_PAGE_INTRO_SHOWN] ?: emptySet()).contains(page)
-
-    /** 标记某页介绍已显示（仅出现一次红线）。 */
-    suspend fun markPageIntroShown(page: String) {
-        cachedPrefs = dataStore.edit { prefs ->
-            prefs[KEY_PAGE_INTRO_SHOWN] = (prefs[KEY_PAGE_INTRO_SHOWN] ?: emptySet()) + page
-        }
-    }
-
-    /**
-     * 打开次数与进度段一起清 0（开发者选项用，用户 2026-11-05 裁「要连 stage 一起清」）。
-     *
-     * 只清次数不够：分流看次数，**播到哪一段看 stage**——走完过整段的人 stage 停在终点，
-     * 光清次数下次打开会"按第一次走"却从链尾起步，看起来像没生效。
-     * 两个一起清才是用户要的那件事：下一次打开从头重放整段引导。
-     */
-    suspend fun resetOnboardingProgress() {
-        cachedPrefs = dataStore.edit { prefs ->
-            prefs[KEY_ONBOARDING_OPEN_COUNT] = 0
-            prefs[KEY_ONBOARDING_STAGE] = 0
-            prefs.remove(KEY_PAGE_INTRO_SHOWN)
-        }
-    }
-
-    /** 打开次数 +1，返回累计值。 */
-    suspend fun incrementOnboardingOpenCount(): Int {
-        var next = 0
-        cachedPrefs = dataStore.edit { prefs ->
-            next = (prefs[KEY_ONBOARDING_OPEN_COUNT] ?: 0) + 1
-            prefs[KEY_ONBOARDING_OPEN_COUNT] = next
-        }
-        return next
     }
 
     suspend fun setScreenAutoTriggerEnabled(enabled: Boolean) {
