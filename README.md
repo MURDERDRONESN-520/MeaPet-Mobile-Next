@@ -4,7 +4,9 @@ Android 上的 Live2D AI 桌宠
 
 本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生，安卓端上游为 llz121517 的 mea-pet-mobile；本仓库是独立维护的官方分支，以 `main` 为发布线。两条线签名证书不同、不能互相覆盖安装。
 
-> **⚠️ 获取渠道声明：本软件仅能从 Gitee（[本仓库](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr)）与 GitHub（[上游安卓仓库](https://github.com/llz121517/mea-pet-mobile)）获取，其他任何渠道均非官方渠道，其所造成的后果我们（开发者、贡献者）概不负责。**
+**Next 发布线**：主线仓库为 Gitee [flexiatom/MeaPet-Mobile-Next](https://gitee.com/flexiatom/MeaPet-Mobile-Next) 与 GitHub [MURDERDRONESN-520/MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next)，由 @MURDERDRONESN-520 与 @FlexiAtom 共同维护。本仓库保留作历史发布线——`v1.10.0` 及以前的 Release 与全部历史提交都在这里，既有外部引用不失效。
+
+> **⚠️ 获取渠道声明：本软件仅能从以下官方渠道获取：Gitee（[MeaPet-Mobile-Next](https://gitee.com/flexiatom/MeaPet-Mobile-Next)、历史发布线 [mea-pet-mobile-fork-fo-pr](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr)）与 GitHub（[MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next)、[上游安卓仓库](https://github.com/llz121517/mea-pet-mobile)）。其他任何渠道均非官方渠道，其所造成的后果我们（开发者、贡献者）概不负责。**
 
 Vibe Coding 项目
 
@@ -47,16 +49,18 @@ Vibe Coding 项目
 
 #### 方式一：下载发行版（推荐）
 
-从 [Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 页面下载最新的 APK 直接安装，无需自行编译。
+从 [Gitee Releases](https://gitee.com/flexiatom/MeaPet-Mobile-Next/releases) 或 [GitHub Releases](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next/releases) 下载最新的 APK 直接安装，无需自行编译；`v1.10.0` 及以前的历史版本在[旧发布线 Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases)。
 
 #### 方式二：手动编译
 
 **1. 克隆仓库**
 
 ```bash
-git clone https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr.git
-cd mea-pet-mobile-fork-fo-pr
+git clone https://gitee.com/flexiatom/MeaPet-Mobile-Next.git
+cd MeaPet-Mobile-Next
 ```
+
+（Next Gitee 仓建立初期，也可克隆历史发布线 [mea-pet-mobile-fork-fo-pr](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr.git)，`v1.10.0` 及以前的全部历史与 tag 都在那里。）
 
 **2. 编译 APK**
 
@@ -219,7 +223,7 @@ python tools/release_meta.py --tag v1.8.4 --notes-file dist/RELEASE-NOTES-v1.8.4
 python tools/test-release-meta.py                          # 自检
 ```
 
-**4. 上传**：在 [Gitee Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 手动建 Release，标题形如 `v1.8.4 / 2026.12.2`，正文粘贴 `dist/RELEASE-NOTES-v1.8.4.md`，把 `dist/` 下三档 APK 作为附件上传。正文的 SHA-256 列应在上传后与附件复核（附件重传可能换包）。
+**4. 上传**：在 [Gitee MeaPet-Mobile-Next Releases](https://gitee.com/flexiatom/MeaPet-Mobile-Next/releases) 手动建 Release（GitHub [MURDERDRONESN-520/MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next/releases) 同步一份），标题形如 `v1.11.0 / 2026.12.x`，正文粘贴 `dist/RELEASE-NOTES-v1.11.0.md`，把 `dist/` 下三档 APK 作为附件上传。正文的 SHA-256 列应在上传后与附件复核（附件重传可能换包）。
 
 **5. 推送**：`git push origin main v1.8.4`（tag 已在步骤 3 打好）。
 
@@ -256,7 +260,7 @@ sherpa-onnx  ·  Kotlin 2.2 / AGP 9.3 / minSdk 26
 
 ## 贡献
 
-感谢所有为 MeaPet 做出贡献的开发者，名单见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。欢迎通过 [Issues](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/issues) 或 [Pull Request](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/pulls) 参与贡献。
+感谢所有为 MeaPet 做出贡献的开发者，名单见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。Next 线的 Issues / Pull Request 走 [GitHub MURDERDRONESN-520/MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next/issues) 或 [Gitee flexiatom/MeaPet-Mobile-Next](https://gitee.com/flexiatom/MeaPet-Mobile-Next/issues)；旧发布线的既有 Issue 编号留在原仓库不迁。
 
 ## 许可证
 
