@@ -55,6 +55,7 @@ SOFTWARE.
     <string name="settings_page_license_doc">开源许可证</string>
     <string name="settings_page_notice_doc">第三方组件声明</string>
     <string name="settings_page_developer">开发者选项</string>
+    <string name="settings_page_extension">扩展</string>
 
     <!-- SettingsScreen.kt：入口列表摘要、导航与许可页引言 -->
     <string name="settings_cd_back">返回</string>
@@ -68,6 +69,7 @@ SOFTWARE.
     <string name="settings_summary_screen_on">识屏已开启</string>
     <string name="settings_summary_screen_off">识屏已关闭</string>
     <string name="settings_summary_data">加密导出与导入：设置、对话、记忆、壁纸</string>
+    <string name="settings_summary_extension">模型体检与修复（Live2D .moc3）</string>
     <string name="settings_summary_location_unset">未设置——供地点与天气组件</string>
     <string name="settings_summary_location">供地点与天气组件</string>
     <string name="settings_summary_about_no_version">版本信息、隐私策略</string>
@@ -1304,4 +1306,55 @@ SOFTWARE.
     <string name="custom_text_edit_alpha_label">背景透明度</string>
     <string name="custom_text_edit_alpha_default">默认</string>
     <string name="custom_text_edit_alpha_pct_fmt">%d%%</string>
+
+    <!-- ═══ 扩展 → 模型体检 / 修复（moc3tool 图形化版）═══ -->
+    <string name="moc3_section_file">选择模型文件</string>
+    <string name="moc3_intro">选中一个 Live2D 模型文件（.moc3），先做体检，再决定是否清除可疑网格。</string>
+    <string name="moc3_pick">选择 .moc3 文件</string>
+    <string name="moc3_picked_fmt">已选择：%1$s（%2$s）</string>
+    <string name="moc3_analyzing">正在解析文件…</string>
+    <string name="moc3_fixing">正在清除…</string>
+    <string name="moc3_section_report">体检结论</string>
+    <string name="moc3_row_scale">规模</string>
+    <string name="moc3_scale_fmt">%1$d 网格 / %2$d part / %3$d 形变器 / %4$d 张贴图 / %5$d 参数</string>
+    <string name="moc3_row_canvas">画布</string>
+    <string name="moc3_canvas_fmt">%1$d × %2$d</string>
+    <string name="moc3_row_result">判定</string>
+    <string name="moc3_clean">未发现注入网格，文件干净</string>
+    <string name="moc3_counts_fmt">主犯 %1$d 个 / 连带 %2$d 个 / 低分候选 %3$d 个</string>
+    <string name="moc3_row_hidden">已有隐藏</string>
+    <string name="moc3_hidden_fmt">%1$d 个网格处于隐藏状态（像是处理过的文件）</string>
+    <string name="moc3_finding_fmt">#%1$d %2$s（%3$d 分）：%4$s</string>
+    <string name="moc3_more_fmt">…另有 %1$d 个未列出</string>
+    <string name="moc3_section_mode">清除模式</string>
+    <string name="moc3_mode_normal">a) 普通清除</string>
+    <string name="moc3_mode_normal_desc">只清主犯与连带，共 %1$d 个。改动最小，清除后角色不会缺件。</string>
+    <string name="moc3_mode_deep">b) 深度清除</string>
+    <string name="moc3_mode_deep_desc">再清低分候选，共 %1$d 个。更彻底。</string>
+    <string name="moc3_mode_deep_warn">可能误伤背景、特效等正常网格</string>
+    <string name="moc3_deep_confirm">已选深度清除：若清完发现少了部件，请用原文件重来。</string>
+    <string name="moc3_apply">开始清除</string>
+    <string name="moc3_nothing_to_fix">当前模式下没有可清除的目标</string>
+    <string name="moc3_section_done">修复结果</string>
+    <string name="moc3_done_fmt">已隐藏 %1$d 个网格，改动 %2$d 处</string>
+    <string name="moc3_row_changed">改动处数</string>
+    <string name="moc3_row_verify">回读校验</string>
+    <string name="moc3_verify_ok">通过</string>
+    <string name="moc3_verify_failed">未通过，请勿使用该文件</string>
+    <string name="moc3_row_size">文件长度</string>
+    <string name="moc3_size_same">与原文件一致（等长修补）</string>
+    <string name="moc3_size_diff">与原文件不一致，请勿使用</string>
+    <string name="moc3_rescan">重新体检</string>
+    <string name="moc3_another">换一个文件</string>
+    <string name="moc3_risk_note">清除只把网格设为不可见，不删数据、不改文件长度。修复前会先把源文件备份到 Download/MeaPet-moc3/，修复成功后直接替换源文件；深度清除可能误伤正常网格，建议先用普通清除。</string>
+    <string name="moc3_err_read_fmt">读不到所选文件：%1$s</string>
+    <string name="moc3_err_parse">文件解析失败，可能不是有效的 .moc3</string>
+    <string name="moc3_err_parse_fmt">文件解析失败：%1$s</string>
+    <string name="moc3_err_fix_fmt">清除失败：%1$s</string>
+    <string name="moc3_backing_up">正在备份源文件到下载目录…</string>
+    <string name="moc3_backup_fmt">源文件备份：%1$s</string>
+    <string name="moc3_replaced_note">已就地替换所选文件；原始版本在下载目录里，需要时可换回。</string>
+    <string name="moc3_not_replaced_note">校验未通过，源文件未被改动；下载目录里那份是本次的备份。</string>
+    <string name="moc3_done_backup_only_fmt">仅完成备份（%1$s），源文件保持原样</string>
+    <string name="moc3_err_write_back_fmt">写回源文件失败：%1$s</string>
 </resources>

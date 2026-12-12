@@ -69,6 +69,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,7 +89,9 @@ import com.meapet.mobile.ui.component.PrivacyPolicyContent
 import com.meapet.mobile.ui.theme.findPreset
 import com.meapet.mobile.ui.theme.isDarkTheme
 import com.meapet.mobile.viewmodel.BackupViewModel
+import com.meapet.mobile.live2d.moc3.Moc3ToolController
 import com.meapet.mobile.viewmodel.SettingsUiState
+import kotlinx.coroutines.launch
 import com.meapet.mobile.viewmodel.SettingsUndo
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -120,6 +123,8 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     LICENSE_DOC(R.string.settings_page_license_doc),
     NOTICE_DOC(R.string.settings_page_notice_doc),
     DEVELOPER(R.string.settings_page_developer),
+    // 「扩展」：额外能力入口（当前只有 moc3tool 图形化版：模型体检 / 修复）
+    EXTENSION(R.string.settings_page_extension),
 }
 
 /**
@@ -180,6 +185,13 @@ internal fun SettingsScreen(
     // 本地编辑状态（进入设置时取一次已存值，失焦/离开设置时才写回）。
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。
     val local = rememberSettingsLocalState(state, settingsViewModel)
+
+    // ── 扩展页：moc3tool 图形化版（模型体检 / 修复）──
+    // 状态与协程域提到根页：切到别的子页再回来，分析结果还在，不需要重选文件重扫。
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val moc3Controller = remember { Moc3ToolController(appContext) }
+    val moc3State by moc3Controller.state.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // ── 可撤销操作的撤销条 ──
     // 快照与到期定时器都在 SettingsViewModel 里：转屏、切子页都不影响窗口，
@@ -438,6 +450,25 @@ internal fun SettingsScreen(
                     SettingsPage.DEVELOPER -> {
                         SettingsCard { DeveloperSection(state, settingsViewModel) }
                     }
+
+                    SettingsPage.EXTENSION -> {
+                        SettingsCard {
+                            Moc3ToolSection(
+                                state = moc3State,
+                                viewModel = settingsViewModel,
+                                onPick = { uri -> uri?.let { scope.launch { moc3Controller.pick(it) } } },
+                                onSelectMode = { moc3Controller.selectMode(it) },
+                                onApply = {
+                                    scope.launch { moc3Controller.applyFix() }
+                                },
+                                onReset = { moc3Controller.reset() },
+                                onRefresh = {
+                                    // 重扫：清结果但保留已选文件，让用户看到"修后再检一次"
+                                    scope.launch { moc3Controller.rescan() }
+                                },
+                            )
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(24.dp))
@@ -547,6 +578,16 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_about,
                 summary = if (state.appVersion.isBlank()) stringResource(R.string.settings_summary_about_no_version)
                           else stringResource(R.string.settings_summary_about_version, state.appVersion)
+            )
+        )
+        // 「扩展」：额外能力入口（模型体检 / 修复）。与功能域并列，不藏在开发者选项后面——
+        // 它是给普通用户排查"模型显示异常"用的，不是调试工具。
+        add(
+            SettingsEntry(
+                page = SettingsPage.EXTENSION,
+                // 图标借「参数」那枚：仓里没有扩展/拼图形状资源，DLC 与开发者选项也是这么借的
+                iconRes = R.drawable.ic_settings_params,
+                summary = stringResource(R.string.settings_summary_extension)
             )
         )
         // 开发者选项：关于页连点 5 下版本号解锁后才出现在入口列表
