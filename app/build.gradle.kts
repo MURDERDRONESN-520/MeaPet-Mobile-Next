@@ -136,6 +136,9 @@ android {
     }
 
     namespace = "com.meapet.mobile"
+    // AGP 默认要 NDK 28.2.13676358，本机（及 Ayagami 的 .cargo/config.toml linker）装的是 29.0.14206865。
+    // 不声明时 stripDebugDebugSymbols 找不到 strip 工具，.so 原样进包（apk-size-trim，人裁 2026-12-12）。
+    ndkVersion = "29.0.14206865"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
