@@ -1,0 +1,14 @@
+[package]
+name = "moc3-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# 我方补的探针 crate：只读分析 .moc3，不参与 app 构建。
+# 权威解析器直接复用 vendored ayagami（MIT OR Apache-2.0，源文件未改动）。
+[dependencies]
+ayagami = { path = "../ayagami-android/vendor/ayagami" }
+
+[[bin]]
+name = "washmark-report"
+path = "src/main.rs"
