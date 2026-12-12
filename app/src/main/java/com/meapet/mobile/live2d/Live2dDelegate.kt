@@ -122,6 +122,13 @@ class Live2dDelegate private constructor() {
     var windowHeight = 0
         private set
 
+    /**
+     * 已发过重绘信号的内容 aspect。T 字覆盖层按它算框宽（baseRect 的 contentAspect），
+     * 模型加载完 aspect 从默认 1f 变成实测值时必须 bump 一次，否则覆盖层停在首帧过宽的框。
+     * GL 线程单线程读写，无需 volatile。
+     */
+    private var notifiedContentAspect: Float? = null
+
     private var isCaptured = false
 
     /** 触摸分区是否启用（设置页内禁用，防止穿透触发语音）。 */
@@ -267,12 +274,24 @@ class Live2dDelegate private constructor() {
         GLES20.glViewport(0, 0, width, height)
         windowWidth = width
         windowHeight = height
+        // surface 尺寸变了 → 命中框几何变了 →让 T 字覆盖层重画（pet-hitbox-debt 过宽框 bug）。
+        com.meapet.mobile.live2d.PetPlacement.bumpGeometry()
 
         Log.d(TAG, "onSurfaceChanged: ${width}x$height")
     }
 
     fun run() {
         if (Live2dRenderState.overlayActive.value) return
+
+        // 内容 aspect 在模型加载完才从默认 1f 变成实测值（日志里 onSurfaceChanged 与
+        // "content view=... aspect=..." 相差半秒）。这段窗口里 T 字覆盖层若已画过，框按 aspect=1
+        // 算出（比屏宽/不实大小），而 aspect 变化不发 tick、覆盖层不会重画——正是用户报的现象。
+        // 这里一检测到变化就 bump，旋转/调位那两条旧路径仍保留（它们本就会 bump，无害）。
+        val aspect = com.meapet.mobile.live2d.core.PetRenderBackend.contentAspect
+        if (aspect != notifiedContentAspect) {
+            notifiedContentAspect = aspect
+            com.meapet.mobile.live2d.PetPlacement.bumpGeometry()
+        }
 
         if (cubismReady) {
             // 用户切换了形象：后端按新来源重载（IO 线程），旧立绘纹理本帧释放

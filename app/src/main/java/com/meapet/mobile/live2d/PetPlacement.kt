@@ -124,6 +124,18 @@ object PetPlacement {
         _tick.update { it + 1 }
     }
 
+    /**
+     * 几何真值（surface 尺寸 / 内容 aspect）变了、但摆位真值没变时，单独发一次重绘信号。
+     *
+     * 开发者选项的 T 字覆盖层只在 tick 变化时重绘（TapZoneOverlayView），而它的框读的是
+     * Live2dDelegate.hitRect()——后者依赖 windowWidth/Height 与 contentAspect。这两者就绪/变化时
+     * 若不发 tick，覆盖层会停在首帧按默认 aspect=1 画出的过宽框（"不实大小"），直到用户旋转
+     * 或调一次位置大小（那些会走 set()/setCalib() 顺带 bump）才重画变正常。这里补上这一跳。
+     */
+    fun bumpGeometry() {
+        _tick.update { it + 1 }
+    }
+
     fun setShowTapZones(enabled: Boolean) {
         showTapZones = enabled
         _tick.update { it + 1 }
