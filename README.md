@@ -2,7 +2,7 @@
 
 Android 上的 Live2D AI 桌宠
 
-本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生，安卓端上游为 llz121517 的 mea-pet-mobile；本仓库是独立维护的社区分支，以 `main` 为发布线。两条线签名证书不同、不能互相覆盖安装。
+本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生，安卓端上游为 llz121517 的 mea-pet-mobile；本仓库是独立维护的官方分支，以 `main` 为发布线。两条线签名证书不同、不能互相覆盖安装。
 
 > **⚠️ 获取渠道声明：本软件仅能从 Gitee（[本仓库](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr)）与 GitHub（[上游安卓仓库](https://github.com/llz121517/mea-pet-mobile)）获取，其他任何渠道均非官方渠道，其所造成的后果我们（开发者、贡献者）概不负责。**
 
