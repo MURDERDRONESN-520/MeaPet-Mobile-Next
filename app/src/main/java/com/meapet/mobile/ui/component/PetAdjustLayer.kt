@@ -153,6 +153,12 @@ fun PetAdjustLayer(
     val held = armed || heldWidgetKey != null
     // 长按命中读最新组件表（抽屉刚加的组件要立刻可抓）；pointerInput 不会自己重读。
     val currentWidgets by rememberUpdatedState(widgets)
+    // ✎ 弹窗预填必须读当前校准值：openCalib 被 tapOnInitialPass(::openCalib) 捕获，
+    // 而 pointerInput(Unit) 的 lambda 不随重组更新——直接读参数会永远拿到首次组合的 stale 值。
+    // 症状：点"保存"写入新值后再点 ✎，弹窗仍显示旧值，像是"保存没生效、退持有态才生效"。
+    // 与 currentHeldWidget / currentOnDragWidget 同款修法。
+    val currentPetCalibX by rememberUpdatedState(petCalibX)
+    val currentPetCalibY by rememberUpdatedState(petCalibY)
     // 持有目标进 key：切换目标时重装检测器，断掉旧手势序列。
     val holdKey = if (armed) "pet" else heldWidgetKey ?: "none"
     var drawerOpen by remember { mutableStateOf(false) }
@@ -188,8 +194,9 @@ fun PetAdjustLayer(
     var calibInvalid by remember { mutableStateOf(false) }
 
     fun openCalib() {
-        calibXText = formatPercent(petCalibX)
-        calibYText = formatPercent(petCalibY)
+        // 读 rememberUpdatedState 的当前值，不读捕获时的参数（否则保存后再开是旧值）。
+        calibXText = formatPercent(currentPetCalibX)
+        calibYText = formatPercent(currentPetCalibY)
         calibInvalid = false
         calibOpen = true
     }

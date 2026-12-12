@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **立绘校准 ✎ 弹窗再打开显示旧值（pet-hitbox-debt）**：点 ✎ 打开弹窗时预填的校准值来自 `openCalib()`，而它被 `tapOnInitialPass(::openCalib)` 的 `pointerInput(Unit)` lambda 捕获——该 lambda 不随重组更新，于是读到的参数永远是首次组合时的 stale 值。症状：点「保存」写入新值后再点 ✎，弹窗仍显示旧值，看起来像「保存时机是取消持有态而非确定」。修法：`petCalibX/Y` 用 `rememberUpdatedState` 包一层、`openCalib` 读 `.value`（与同文件 `currentHeldWidget` 同款）。
 - **原生库 strip 从未生效（apk-size-trim）**：`app/build.gradle.kts` 未声明 `ndkVersion`，AGP 默认要的 NDK 28.2.13676358 本机不存在，`stripDebugDebugSymbols` 一直打「Packaging it as is」——七个 ABI 目录的 `.so` 带着符号表原样进包。补 `ndkVersion = "29.0.14206865"`（本机实装、与 Ayagami linker 同版）后每个 `.so` 真正过 `llvm-strip --strip-unneeded`。实测收益（以 release 为准）：release v8a 物理字节数 52,203,805 → 48,791,837，**实省 3,411,968**（条目省 3,437,456，主要是 ayagami 的 3,410,128）；debug 物理字节数不变，因为它的大 dex 给 STORED `.so` 的页对齐 padding 留了空间把收益吃掉——「strip 是否让包变小」必须按 release 判。证据 `evidence/apk-size-trim/2026-12-12-ndkversion-strip.md`。
 - **悬浮窗立绘旁的垂直亮线（overlay-stray-line）**：真机确诊——悬浮窗把正方形纹理 contain 进非正方窗（实测窗 521×889），上下各留一条透明带；`windowUv` 把带内像素反解到纹理 `[0,1]` 之外，纹理 WRAP 是 `CLAMP_TO_EDGE`，而头顶动画峰值会贴到纹理顶行（实测纹理 row0 列 622..635 不透明、颜色正是那条线的 (247,223,216) 族），clamp 把贴边行的颜色钉满整条带 → 一条不属于立绘、从窗顶垂下来的 1–3px 亮线，随呼吸律动。主界面 `fullUv` 恰 `[0,1]` 永不越界，故只有悬浮窗有此现象（两前端对同一纹理的唯一差异）。修法：悬浮窗上传前把离屏外圈 4px 清零（`zeroTransparentEdge`），clamp 只会拉伸透明，透明带回归「应当是空的」本意；主界面路径逐像素不变。机制由「当帧纹理 dump + 当帧几何 meta + 离线重采样复现」钉死（`evidence/overlay-stray-line/2026-12-11-root-cause-clamp.md`），不变量钉在 `PetTexturePresenterEdgeMarginTest`。
 
