@@ -78,4 +78,53 @@ class SafPickerContractsTest {
         assertEquals("application/json", i.type)
         assertEquals("chat.json", i.getStringExtra(Intent.EXTRA_TITLE))
     }
+
+    /**
+     * 定点层（人裁 2026-12-12，测试员给出的方法）：读侧请求带 `setPackage(DOCUMENTS_UI_PACKAGE)`，
+     * 其余形状与不点名的 OPENABLE 层逐字同形（action、OPENABLE、通配 MIME、EXTRA_MIME_TYPES）。
+     *
+     * 断的是 `Intent.getPackage()` 而不是 `getComponent()`：`setPackage` 只填 mPackage 这个**解析约束**，
+     * mComponent 仍为 null——请求仍是隐式解析，只是候选范围收窄到这一个包。
+     * （这条钉错过一次：先写成断 component，Robolectric 实测 `expected:<com.android.documentsui> but was:<null>`。）
+     *
+     * 正因为保留隐式解析，它解释得通测试员真机反馈「仍然会调用到厂商选择器」：
+     * filter/category 仍是硬条件，厂商只要在**同名包内**注册自己的组件，解析就选到它。
+     * 我方这条钉的仍然只是发出的形状，不证明落到原生 picker。
+     */
+    @Test
+    fun `定点读侧约束到 documentsui 且其余形状同形`() {
+        val i = OpenDocumentInDocumentsUi().createIntent(ctx, arrayOf("application/zip", "image/png"))
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, i.action)
+        assertEquals(setOf(Intent.CATEGORY_OPENABLE), i.categories)
+        assertEquals("*/*", i.type)
+        assertEquals(listOf("application/zip", "image/png"), i.getStringArrayExtra(Intent.EXTRA_MIME_TYPES).orEmpty().toList())
+        assertEquals(DOCUMENTS_UI_PACKAGE, i.`package`)
+        assertEquals("定点层用的是解析约束，不是显式 component", null, i.component)
+    }
+
+    /** 定点层写侧：同样带包约束，建议名透传。 */
+    @Test
+    fun `定点写侧约束到 documentsui 且建议名透传`() {
+        val i = CreateDocumentInDocumentsUi("application/json").createIntent(ctx, "chat.json")
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, i.action)
+        assertEquals(setOf(Intent.CATEGORY_OPENABLE), i.categories)
+        assertEquals("application/json", i.type)
+        assertEquals("chat.json", i.getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals(DOCUMENTS_UI_PACKAGE, i.`package`)
+        assertEquals(null, i.component)
+    }
+
+    /**
+     * 对照钉：不点名的 OPENABLE 层 mPackage 与 mComponent 都为 null——
+     * 它和定点层的差别只有 setPackage 这一条；哪天这里非 null，三层链的"回落"就名存实亡。
+     */
+    @Test
+    fun `不点名的 OPENABLE 层既无包约束也无 component`() {
+        val open = OpenDocumentOpenable().createIntent(ctx, arrayOf("*/*"))
+        assertEquals(null, open.`package`)
+        assertEquals(null, open.component)
+        val save = CreateDocumentOpenable("*/*").createIntent(ctx, "backup.bin")
+        assertEquals(null, save.`package`)
+        assertEquals(null, save.component)
+    }
 }
