@@ -19,10 +19,12 @@ cp target/armv7-linux-androideabi/release/libayagami_android.so ../../app/src/ma
 
 ## JNI 接口（AyagamiBridge）
 - `smokeTest()`：wgpu device 冒烟，返回 adapter/backend。
-- `loadModel(moc3, textures)`：加载模型 + 贴图。
+- `loadModel(moc3, textures)`：加载模型 + 贴图。返回串含 `params=N`（模型真实参数个数）。
 - `loadMotion(json)`：加载 motion3 的 Curves。
-- `setParam(id, value)`：外部参数覆盖（点击/拖拽）。
-- `renderFrame(timeSec, w, h) -> ByteArray`：按时间求值 pose → 离屏渲染 → RGBA 像素。
+- `loadPhysics(json)`：加载 physics3 配置（衣服 / 头发 / 裙摆摆动）；必须在 `loadModel` 之后调用。
+- `setParam(id, value)`：外部参数覆盖（点击/拖拽）。**模型没有该参数时返回 0**（旧实现一律返回 1，
+  Kotlin 侧的"参数被拒"诊断因此永远是死的）。
+- `renderFrame(timeSec, w, h) -> ByteArray`：按时间求值 pose → 物理 → 离屏渲染 → RGBA 像素。
 
 **关键**：渲染用 `set_pose` + 不手动 drive（`prepare` 内部唯一 drive），避「双重 drive 清 updated → 帧间像素零差异」坑。
 

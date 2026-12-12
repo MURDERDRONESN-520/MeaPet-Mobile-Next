@@ -23,7 +23,7 @@ use std::sync::Mutex;
 
 use ayagami::{
     core::{Item, ItemArray, Model},
-    file,
+    file, meta, physics,
     pose::{self, Pose},
 };
 use ayagami_render::{ModelRenderer, RenderColorspace, RenderOptions};
@@ -114,6 +114,14 @@ struct Instance {
     /** SDK 同款 fadeWeight 混合：每条参数的 sourceValue 逐帧递推（CubismMotion.java:557）。 */
     param_source: std::collections::HashMap<String, f32>,
     motion_start: std::time::Instant,
+    /// 物理引擎（physics3.json）。None = 模型没带物理、或 loadPhysics 未调用/失败，
+    /// 此时衣服头发完全不摆（旧版本一直如此：物理从来没接过线）。
+    physics: Option<physics::PhysicsEngine>,
+    /// 上一帧时刻，供物理按真实 dt 积分。
+    last_frame: std::time::Instant,
+    /// 模型真实拥有的参数名。setParam 用它区分「参数存在」与「模型压根没这个参数」——
+    /// 旧实现无条件返回 1，于是 Kotlin 侧"参数被拒"的诊断日志永远不会打出来。
+    param_keys: std::collections::HashSet<String>,
     /**
      * 内容视图 (u0,v0,u1,v1)：loadModel 探针实测的模型内容 bbox（IDENTITY 渲染下的
      * clip 坐标）外扩 8% 边距。每帧 transform 把这块映满离屏纹理——旧版 IDENTITY
@@ -373,6 +381,17 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
         renderer.load_model(model.clone(), &tex_refs)?;
         let canvas = model.canvas_properties().dimensions;
 
+        // 收集参数名表：setParam 要靠它回答"这个参数存在吗"
+        let probe_pose = Pose::new(&*model);
+        let param_keys: std::collections::HashSet<String> = probe_pose
+            .map()
+            .iter()
+            .filter_map(|(k, _)| match k {
+                pose::Key::Param(name) => Some(name.to_string()),
+                pose::Key::Part(_) => None,
+            })
+            .collect();
+
         // 探针：IDENTITY 渲一帧 512²，alpha bbox → clip 内容区域（外扩 8%）。
         // 旧版每帧 IDENTITY，内容只占纹理 ~35% 像素（实测 41.8%宽×84%高）：
         // 白付 65% 帧成本，上屏还要被线性放大 → 模糊。探针给满幅 transform 定基准。
@@ -390,11 +409,12 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
         });
 
         let info = format!(
-            "artmeshes={} textures={} canvasW={} canvasH={} view={}",
+            "artmeshes={} textures={} canvasW={} canvasH={} params={} view={}",
             model.artmeshes().count(),
             tex_bytes.len(),
             canvas.x,
             canvas.y,
+            param_keys.len(),
             view.map_or("none".to_string(), |(u0, v0, u1, v1)|
                 format!("[{:.4},{:.4},{:.4},{:.4}]", u0, v0, u1, v1)),
         );
@@ -408,6 +428,9 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
             overrides: Vec::new(),
             param_source: std::collections::HashMap::new(),
             motion_start: std::time::Instant::now(),
+            physics: None,
+            last_frame: std::time::Instant::now(),
+            param_keys,
             view,
         });
         Ok(info)
@@ -457,6 +480,34 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadMotion(
     }
 }
 
+/// 加载 physics3.json（衣服/头发摆动的唯一来源）。
+///
+/// ayagami 自带物理引擎（`physics::PhysicsEngine`），只要把 physics3 配置喂进去并每帧
+/// `update` 即可——**不需要改 vendored 的 ayagami 本体**，本函数只做配置反序列化与生命周期管理。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadPhysics(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    json: JString<'_>,
+) -> jstring {
+    let result = (|| -> anyhow::Result<String> {
+        let json_str: String = env.get_string(&json)?.into();
+        let config: meta::Physics3 = serde_json::from_str(&json_str)?;
+        let settings = config.physics_settings.len();
+        // compatible(None) = 用配置里声明的 Fps（缺省 60），与原实现口径一致
+        let engine = physics::PhysicsEngine::new(config, physics::PhysicsOptions::compatible(None));
+        let mut guard = INSTANCE.lock().unwrap();
+        let inst = guard.as_mut().ok_or_else(|| anyhow::anyhow!("no model loaded"))?;
+        inst.physics = Some(engine);
+        inst.last_frame = std::time::Instant::now();
+        Ok(format!("settings={}", settings))
+    })();
+    match result {
+        Ok(s) => ok_string(&env, s),
+        Err(e) => with_err(&env, &e.to_string()),
+    }
+}
+
 /// 外部参数覆盖（点击/拖拽用），在 motion 曲线之上相加覆盖。
 #[no_mangle]
 pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_setParam(
@@ -471,6 +522,10 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_setParam(
     };
     let mut guard = INSTANCE.lock().unwrap();
     if let Some(inst) = guard.as_mut() {
+        // 参数不存在就明确回 0：旧实现一律回 1，Kotlin 侧那条"参数被拒"诊断日志于是永远是死的
+        if !inst.param_keys.is_empty() && !inst.param_keys.contains(&id_str) {
+            return 0;
+        }
         if let Some(existing) = inst.overrides.iter_mut().find(|(k, _)| k == &id_str) {
             existing.1 = value;
         } else {
@@ -520,6 +575,21 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_renderFrame(
         }
         for (k, v) in &inst.overrides {
             pose.set(&pose::Key::param(k.as_str()), *v);
+        }
+
+        // ── 物理 ──
+        // 语义对齐 CubismPhysics：在 motion 与 override **之后**求值，输出覆盖同名参数。
+        // 顺序必须是这个——作者常把物理结果烘进 motion 曲线（内置模型的 idle 就在动
+        // Param18/33/37 这些物理输出参数），真物理接管后才不会与烘死的曲线打架。
+        // dt 取真实帧间隔并钳在 1/240..1/15：掉帧时不让摆幅一步跳飞。
+        let dt = {
+            let now = std::time::Instant::now();
+            let dt = (now - inst.last_frame).as_secs_f32().clamp(1.0 / 240.0, 1.0 / 15.0);
+            inst.last_frame = now;
+            dt
+        };
+        if let Some(engine) = inst.physics.as_mut() {
+            engine.update(&mut pose, dt);
         }
         // 关键：set_pose + 不手动 drive —— prepare 内部唯一的 drive 标记 updated，
         // 避「双重 drive 清 updated → 帧间像素零差异」坑。

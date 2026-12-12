@@ -32,6 +32,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * 统一渲染后端（live2d-ayagmi-migration，2026-12-09 裁决）：
@@ -51,6 +53,20 @@ import kotlinx.coroutines.runBlocking
  */
 object PetRenderBackend {
     private const val TAG = "PetRenderBackend"
+
+    /**
+     * 呼吸周期（秒）。取 Cubism SDK `CubismBreath` 的默认值 3.234s —— 内置模型的
+     * `idle_motion.motion3.json` 也是这个量级，视觉上两条线的呼吸节奏一致。
+     */
+    private const val BREATH_PERIOD = 3.234f
+
+    /** 程序化眨眼：固定周期内挑一个起点合眼，起点随低频正弦漂移，避免秒表式机械感。 */
+    private const val BLINK_PERIOD = 4.0f
+    private const val BLINK_START_MIN = 1.0f
+    private const val BLINK_START_MAX = 2.4f
+    private const val BLINK_DURATION = 0.18f
+
+    private const val TAU = 2f * PI.toFloat()
 
     private const val MODEL_DIR_NAME = "live2d/mea_live2d"
     private const val MODEL_JSON_NAME = "mea.model3.json"
@@ -107,6 +123,23 @@ object PetRenderBackend {
     /** 模型加载起始时刻，renderFrame 的 relative 秒从这里起算。 */
     @Volatile
     private var startTimeNanos = 0L
+
+    /**
+     * 待机兜底开关：由 [parseAndLoad] 按「选中动作的曲线实际驱动了哪些参数」决定。
+     *
+     * 默认两条都开 —— 没有待机动作时必须自己驱动，宁可多驱动一次也不要静默不动。
+     */
+    @Volatile
+    private var needBreathFallback = true
+
+    @Volatile
+    private var needBlinkFallback = true
+
+    /**
+     * `setParam` 被拒的参数 id（模型没有该参数时 JNI 返回 false）。
+     * 只记一次，避免 60fps 刷屏；换模型后重开一轮（[parseAndLoad] 清空）。
+     */
+    private val warnedParams = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** 画布宽高比（w/h），加载 model3.json 时记录；未加载为 null。悬浮窗定窗形用。 */
     @Volatile
@@ -214,18 +247,77 @@ object PetRenderBackend {
         }
         Log.i(TAG, "content view=${view?.contentToString()} aspect=$contentAspect frame=${frameWidth}x${frameHeight}")
 
-        // 第一条 motion：优先 FileReferences.Motions.Idle，否则目录里第一个 *.motion3.json
-        val motionName = run {
-            val motions = refs.optJSONObject("Motions")
-            val idle = motions?.optJSONArray("Idle")?.optJSONObject(0)?.optString("File")
-            if (!idle.isNullOrEmpty()) idle else {
-                Live2dPal.listFiles(normalized).firstOrNull { it.endsWith(".motion3.json") }
-                    ?.removePrefix(normalized)
-            }
+        // ── 待机动作：只认 Motions.Idle ──
+        // 旧实现是「Idle 组优先，否则取目录里第一个 *.motion3.json」。后者对 VTube Studio
+        // 导出的模型是灾难：VTS 的 model3.json 只有 Groups、没有 Motions（呼吸/眨眼由 VTS
+        // 运行时自己算），于是随手抓到的「第一个文件」被当成待机动作。实测樱花miku 抓到的是
+        // Scene1.motion3.json —— 7 条曲线，目标是 Param16/45/63/70/89/90/126 这种无名参数，
+        // 既不含 ParamBreath 也不含 ParamEyeLOpen，于是「不呼吸、不眨眼」，而日志只显示
+        // motion=Scene1，看不出是哪一步错了。
+        // 现在：非 Idle 组一律不加载，缺什么由 [applyIdleFallback] 用程序补齐。
+        warnedParams.clear()
+        val motionsObj = refs.optJSONObject("Motions")
+        val idleGroup = motionsObj?.keys()?.asSequence()?.firstOrNull { it.equals("Idle", ignoreCase = true) }
+        val motionName = idleGroup?.let { group ->
+            motionsObj.optJSONArray(group)?.optJSONObject(0)?.optString("File")?.takeIf { it.isNotBlank() }
         }
+
+        var breathFromMotion = false
+        var blinkFromMotion = false
         if (motionName != null) {
-            val r = AyagamiBridge.loadMotion(read(motionName).decodeToString())
-            check(r.startsWith("OK:")) { "loadMotion: $r" }
+            val text = read(motionName).decodeToString()
+            // 曲线真正驱动了哪些参数 —— 有 motion 不等于它管呼吸
+            val curveIds: Set<String> = runCatching {
+                val curves = org.json.JSONObject(text).optJSONArray("Curves")
+                if (curves == null) emptySet() else buildSet {
+                    for (i in 0 until curves.length()) {
+                        curves.optJSONObject(i)?.optString("Id")?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    }
+                }
+            }.getOrDefault(emptySet())
+            breathFromMotion = "ParamBreath" in curveIds
+            blinkFromMotion = "ParamEyeLOpen" in curveIds || "ParamEyeROpen" in curveIds
+
+            // 动作加载失败**不**连坐模型：一条坏 motion3 不该把形象一起拖死（旧实现用 check 抛错，
+            // 结果整模型退回内置）
+            val r = runCatching { AyagamiBridge.loadMotion(text) }
+                .getOrElse { "FAIL: ${it.message ?: it.javaClass.simpleName}" }
+            if (r.startsWith("OK:")) {
+                Log.i(
+                    TAG,
+                    "motion=$motionName group=$idleGroup curves=${curveIds.size} " +
+                        "breath=$breathFromMotion blink=$blinkFromMotion"
+                )
+            } else {
+                Log.w(TAG, "loadMotion 失败，改用程序化待机：$r")
+                breathFromMotion = false
+                blinkFromMotion = false
+            }
+        } else {
+            val groups = motionsObj?.keys()?.asSequence()?.toList()
+            Log.w(
+                TAG,
+                "model3.json 无 Motions.Idle" +
+                    (if (groups == null) "（无 Motions 段）" else "（现有组：$groups）") +
+                    "；改用程序化呼吸 + 眨眼"
+            )
+        }
+        needBreathFallback = !breathFromMotion
+        needBlinkFallback = !blinkFromMotion
+
+        // ── 物理（physics3.json）──
+        // 衣服、头发、裙摆、尾巴的摆动全靠它。旧实现从不读 FileReferences.Physics，
+        // 模型自带物理也没用，静态得像木偶。顺带解释一个容易误判的现象：内置模型"看着会晃"，
+        // 那份晃动其实是 idle_motion 里烘死的曲线（91 条曲线里就有 Param18/33/37 这些物理输出
+        // 参数），不是物理在跑。
+        val physicsName = refs.optString("Physics").takeIf { it.isNotBlank() }
+        if (physicsName != null) {
+            val r = runCatching { AyagamiBridge.loadPhysics(read(physicsName).decodeToString()) }
+                .getOrElse { "FAIL: ${it.message ?: it.javaClass.simpleName}" }
+            if (r.startsWith("OK:")) Log.i(TAG, "physics=$physicsName $r")
+            else Log.w(TAG, "loadPhysics 失败，模型将无物理摆动：$r")
+        } else {
+            Log.w(TAG, "model3.json 无 FileReferences.Physics，模型无物理摆动")
         }
         Log.i(TAG, "loadModel $loadResult motion=$motionName")
     }
@@ -237,6 +329,8 @@ object PetRenderBackend {
     fun renderFrame(): ByteArray? {
         if (!loaded) return null
         val relative = (System.nanoTime() - startTimeNanos) / 1_000_000_000f
+        // 待机兜底必须在取帧之前写参数，否则这一帧用的还是上一帧的姿态
+        applyIdleFallback(relative)
         val w = frameWidth; val h = frameHeight
         return try {
             AyagamiBridge.renderFrame(relative, w, h).also {
@@ -248,9 +342,66 @@ object PetRenderBackend {
         }
     }
 
-    /** 视线连带（透传 JNI，语义见 AyagamiBridge.setLook）。任意线程可调。 */
+    /**
+     * 视线连带（语义见 [AyagamiBridge.setLook]）。任意线程可调。
+     *
+     * 失败要可见：模型缺 `ParamAngleX/Y` 或 `ParamEyeBallX/Y` 时 JNI 返回 false，
+     * 旧实现这里套着 runCatching 静默吞掉，"不跟手"就只剩人工试模型一条排查路。
+     */
     fun setLook(dx: Float, dy: Float) {
-        runCatching { AyagamiBridge.setLook(dx, dy) }
+        val ok = runCatching { AyagamiBridge.setLook(dx, dy) }.getOrDefault(false)
+        if (!ok && warnedParams.add("setLook")) {
+            Log.w(TAG, "setLook 部分参数被拒——该模型可能缺 ParamAngleX/Y 或 ParamEyeBallX/Y")
+        }
+    }
+
+    // ── 程序化待机 ──────────────────────────────────────
+
+    /**
+     * 每帧补写待机参数（渲染前调用，GL 线程）。
+     *
+     * 只写 motion **没有**驱动的参数：带 Idle 的模型（如内置梅尔，其曲线含 `ParamBreath`
+     * 与 `ParamEyeLOpen`）完全不受影响，因此不会与 motion 抢同一参数——也就不依赖 JNI 侧
+     * 「外部 override 与 motion 求值谁先谁后」这个尚未确认的顺序。
+     *
+     * 主界面与悬浮窗各有一个 GL 线程，可能并发进来；写入值只取决于 t，重复写同值无害。
+     */
+    private fun applyIdleFallback(t: Float) {
+        if (needBreathFallback) {
+            setParamLogged("ParamBreath", 0.5f + 0.5f * sin(TAU * t / BREATH_PERIOD))
+        }
+        if (needBlinkFallback) {
+            val v = blinkValue(t)
+            setParamLogged("ParamEyeLOpen", v)
+            setParamLogged("ParamEyeROpen", v)
+        }
+    }
+
+    /**
+     * 无状态眨眼曲线：1 = 睁眼，0 = 闭眼。
+     *
+     * 每 [BLINK_PERIOD] 秒眨一次，起点在 [BLINK_START_MIN]..[BLINK_START_MAX] 之间随低频
+     * 正弦缓慢漂移。不用随机数是为了免掉可变状态（两个 GL 线程共享），观感上也看不出死节拍。
+     */
+    private fun blinkValue(t: Float): Float {
+        val phase = t % BLINK_PERIOD
+        val drift = 0.5f + 0.5f * sin(t * 0.37f)
+        val start = BLINK_START_MIN + (BLINK_START_MAX - BLINK_START_MIN) * drift
+        val half = BLINK_DURATION / 2f
+        return when {
+            phase < start -> 1f
+            phase < start + half -> 1f - (phase - start) / half
+            phase < start + BLINK_DURATION -> (phase - start - half) / half
+            else -> 1f
+        }
+    }
+
+    /** `setParam` 失败按 id 只记一次（模型缺该参数时 JNI 返回 false）。 */
+    private fun setParamLogged(id: String, value: Float) {
+        val ok = runCatching { AyagamiBridge.setParam(id, value) }.getOrDefault(false)
+        if (!ok && warnedParams.add(id)) {
+            Log.w(TAG, "setParam 被拒，模型无此参数：$id")
+        }
     }
 
     /** 预热模型文件到内存缓存（IO 线程；语义同旧 prewarmModel）。 */
