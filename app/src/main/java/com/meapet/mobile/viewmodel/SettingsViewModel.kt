@@ -1447,10 +1447,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                     // 加载本体在渲染线程上排（`PetFormReload` 只置旗标），所以这一下不阻塞本次协程；
                     // 空窗的可见性归 `pet-form-switch-feedback` 那一格治。
                     switchPetForm("live2d:${r.id}")
-                    text(
-                        R.string.petform_wash_done_switched_fmt,
-                        r.displayName, r.hiddenMeshes, r.changedSlots, readableMb(r.bytes),
-                    )
+                    if (r.reused) {
+                        // 幂等复用：没新建，只说"已存在、已切到"（人裁，不带数字免误导）
+                        text(R.string.petform_wash_reused_switched_fmt, r.displayName)
+                    } else {
+                        text(
+                            R.string.petform_wash_done_switched_fmt,
+                            r.displayName, r.hiddenMeshes, r.changedSlots, readableMb(r.bytes),
+                        )
+                    }
                 }
 
                 com.meapet.mobile.live2d.PetFormStore.WashOutcome.NothingToWash ->
@@ -1506,20 +1511,46 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private fun readableMb(bytes: Long): String =
         if (bytes >= 1024 * 1024) "${bytes / 1024 / 1024} MB" else "${(bytes / 1024).coerceAtLeast(1)} KB"
 
-    /** 删除一个已导入的形象；删的是当前形象就退回内置。 */
+    /**
+     * 删除一个已导入的形象（人裁 2026-12-13：删源先把派生补完为完全体再真删）。
+     * 删的是当前选中的源 → 补完成功后自动切到补完的派生；删派生（无子）→ 维持退回内置。
+     */
     fun deletePetForm(id: String) {
         viewModelScope.launch {
             val current = _state.value.petForm
             val currentId = if (current.contains(':')) current.substringAfter(':') else ""
-            if (currentId == id) switchPetForm("")
-            petFormStore.delete(id)
+            val message: String
+            when (val outcome = deleteSourceWithDerivative(id)) {
+                is com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.Deleted -> {
+                    val completedId = outcome.completedDerivedId
+                    if (currentId == id) {
+                        switchPetForm(if (completedId != null) "live2d:$completedId" else "")
+                    }
+                    message = ""
+                }
+                is com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.CompletionFailed -> {
+                    // 源与派生都没动，不切；只给回执（技术串进日志）
+                    android.util.Log.w("SettingsViewModel", "删源补完失败：$id ${outcome.detail}")
+                    message = text(R.string.petform_delete_complete_failed_fmt)
+                }
+                com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.NotFound -> {
+                    message = ""
+                }
+            }
             // 派生校准键不随形象目录走，删目录时必须显式清，否则孤儿键随备份漂在各机上
             // （pet-hitbox-debt）。id 不会跨类型撞，两把都清最诚实、本来没有的清掉也无害。
             settingsManager.removePetCalib("png:$id")
             settingsManager.removePetCalib("live2d:$id")
-            _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
+            _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = message.ifBlank { null }) }
         }
     }
+
+    /**
+     * 删源本体。做成 protected open 测试缝（口径同 [washSource]）：测试钉的是"删源后选中态切到
+     * 补完派生"这条接线，不是补完怎么落盘（那归 PetFormWashTest）。无派生时走裸删。
+     */
+    protected open suspend fun deleteSourceWithDerivative(id: String): com.meapet.mobile.live2d.PetFormStore.DeleteOutcome =
+        petFormStore.deleteSourceWithDerivative(id)
 
     /**
      * 改变选中的形象：先撤掉上一套的加载失败说明，再落盘并让渲染侧切过去。

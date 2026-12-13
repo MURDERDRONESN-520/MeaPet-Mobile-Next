@@ -779,6 +779,8 @@ SOFTWARE.
     <string name="petform_wash_err_verify">Patch read-back check failed; nothing was saved. Source form untouched.</string>
     <string name="petform_wash_err_failed">Save failed: %1$s (source form untouched)</string>
     <string name="petform_wash_done_switched_fmt">Saved and switched to \"%1$s\": hid %2$d meshes, changed %3$d slots, takes %4$s. Source form is unchanged — delete this one to revert.</string>
+    <string name="petform_wash_reused_switched_fmt">\"%1$s\" already exists — switched to it (textures reuse the source; nothing new was created)</string>
+    <string name="petform_delete_complete_failed_fmt">Delete incomplete: failed to complete the washed form. Source and derivative are unchanged — please retry.</string>
     <string name="petform_wash_nothing">No suspicious meshes detected in this form; nothing to save</string>
     <string name="petform_wash_refused_fmt">%1$d meshes flagged, which exceeds the limit of %2$d — save refused. When so many meshes are flagged, the heuristics are usually hitting legitimate parts (background, effects).</string>
 

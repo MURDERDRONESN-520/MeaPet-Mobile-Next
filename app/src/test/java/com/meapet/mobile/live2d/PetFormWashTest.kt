@@ -482,29 +482,66 @@ class PetFormWashTest {
     }
 
     /**
-     * 仅存差异后，派生目录用 `../源id/` 引用源的贴图——裸删源会让这些引用悬空。
-     * 真正的删源走 [PetFormStore.deleteSourceWithDerivative]（步 3 加入）：先把派生补完为完全体再删源。
-     * 本格当前钉的是：即使裸删，派生行仍在、目录/meta/model3 齐全、可过 `resolve` 切过去
-     * （`applyInitialForm` 只校验 model3.json 存在、不实际渲染贴图）；补完机制的验证在步 3 改本格。
+     * 仅存差异后，派生靠 `../源id/` 引用源贴图——删源必须先 [PetFormStore.deleteSourceWithDerivative]
+     * 把派生补完为完全体：复制被引用文件进派生、引用改回本地名、清 derivedFrom，再真删源。
      */
     @Test
-    fun `删掉源形象后派生那套仍在且可切`() {
+    fun `删源时派生被补完为完全体且可切`() {
         runBlocking {
             PetFormApplier.resetForTest()
             materializeSource("live2d-del", p1Bytes)
+            val srcModelBytes = File(store.root(), "live2d-del/mea.model3.json").readBytes()
             val done = store.washMark("live2d-del", derivedName = washName()) as PetFormStore.WashOutcome.Done
-            val derivedDir = store.dirOf(done.report.id)
+            val derivedId = done.report.id
+            val derivedDir = store.dirOf(derivedId)
 
-            assertTrue("删源", store.delete("live2d-del"))
-            assertTrue("派生目录不依赖源，仍在", derivedDir.isDirectory)
-            assertTrue("派生目录里 moc3 还在", File(derivedDir, "mea.moc3").isFile)
-            assertEquals("installed() 里只剩派生这一套", listOf(done.report.id),
-                store.installed().map { it.id })
+            // 派生前是仅存差异：目录里只有三件、贴图引用 ../live2d-del/
+            val beforeNames = derivedDir.walkTopDown().filter { it.isFile }.map { it.name }.sorted().toList()
+            assertEquals("补完前派生只三件", listOf("mea.moc3", "mea.model3.json", "meta.json"), beforeNames)
 
-            PetFormApplier.applyInitialForm(context, "live2d:${done.report.id}")
-            assertTrue("源没了也能切到派生形象", PetFiles.hasOverride())
+            val outcome = store.deleteSourceWithDerivative("live2d-del")
+            assertTrue("删源成功", outcome is PetFormStore.DeleteOutcome.Deleted)
+            assertEquals("返回被补完的派生 id", derivedId,
+                (outcome as PetFormStore.DeleteOutcome.Deleted).completedDerivedId)
+
+            assertFalse("源已删", File(store.root(), "live2d-del").exists())
+            assertTrue("派生目录仍在", derivedDir.isDirectory)
+            // 补完 = 贴图回本地、model3.json 引用回到本地相对名（与源逐字节同）
+            assertTrue("贴图已复制进派生", File(derivedDir, "texture_00.png").isFile)
+            assertArrayEqualsCompat(
+                "补完后 model3.json 引用改回本地（与源同）",
+                srcModelBytes, File(derivedDir, PetFormStore.MODEL_JSON).readBytes(),
+            )
+            val meta = JSONObjectOf(File(derivedDir, PetFormStore.META))
+            assertFalse("完全体不再带 derivedFrom", meta.has("derivedFrom"))
+            assertEquals("installed() 里只剩派生这一套、且 derivedFrom=null", 1, store.installed().size)
+            assertNull(store.installed().single().derivedFrom)
+
+            // 补丁 moc3 没被源的覆盖（仍是隐藏态）
+            assertEquals("补丁版没被源覆盖", listOf(139 to "ArtMesh152"),
+                Moc3Analyzer.hiddenMeshes(File(derivedDir, "mea.moc3").readBytes()))
+
+            PetFormApplier.applyInitialForm(context, "live2d:$derivedId")
+            assertTrue("补完后可切到派生", PetFiles.hasOverride())
             assertEquals(derivedDir.absolutePath + "/", PetFiles.modelDir("assets/live2d/mea_live2d/"))
         }
+    }
+
+    @Test
+    fun `补完失败时源不删派生不动`() = runBlocking {
+        materializeSource("live2d-fail", p1Bytes)
+        val done = store.washMark("live2d-fail", derivedName = washName()) as PetFormStore.WashOutcome.Done
+        val derivedDir = store.dirOf(done.report.id)
+        val childMetaBefore = File(derivedDir, PetFormStore.META).readBytes()
+        // 破坏源里被引用的贴图 → 补完校验失败
+        File(store.root(), "live2d-fail/texture_00.png").delete()
+
+        val outcome = store.deleteSourceWithDerivative("live2d-fail")
+        assertTrue("补完失败", outcome is PetFormStore.DeleteOutcome.CompletionFailed)
+        assertTrue("源保留", File(store.root(), "live2d-fail").isDirectory)
+        assertArrayEqualsCompat("派生 meta 未动", childMetaBefore, File(derivedDir, PetFormStore.META).readBytes())
+        assertEquals("没有留下 .tmp/.bak 残骸", 0,
+            PetFiles.root(context).listFiles { f -> f.name.startsWith(".tmp") || f.name.startsWith(".bak") }?.size ?: 0)
     }
 
     private fun assertArrayEqualsCompat(message: String, expected: ByteArray, actual: ByteArray) {

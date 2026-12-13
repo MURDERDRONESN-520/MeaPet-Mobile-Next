@@ -778,6 +778,8 @@ SOFTWARE.
     <string name="petform_wash_err_verify">パッチの読み戻し検証に失敗したため保存しませんでした。元フォームは無変更です。</string>
     <string name="petform_wash_err_failed">保存に失敗：%1$s（元フォームは無変更）</string>
     <string name="petform_wash_done_switched_fmt">「%1$s」を保存して切り替えました：メッシュ %2$d 個を非表示、%3$d 箇所を変更、%4$s を占有。元フォームは無変更です。戻すにはこれを削除してください。</string>
+    <string name="petform_wash_reused_switched_fmt">「%1$s」は既に存在するため、そちらに切り替えました（テクスチャ等は元フォームを再利用、新規作成なし）</string>
+    <string name="petform_delete_complete_failed_fmt">削除が完了しませんでした：去水印フォームの補完に失敗。元フォームと派生はそのままです。再試行してください。</string>
     <string name="petform_wash_nothing">このフォームでは怪しいメッシュが検出されませんでした。保存は不要です</string>
     <string name="petform_wash_refused_fmt">判定対象 %1$d 個は上限 %2$d 個を超えたため保存を拒否しました。これほど多い場合は、判定が背景やエフェクトなど正常な要素に当たっていることが多く、削除によるリスクが利益を上回ります。</string>
 

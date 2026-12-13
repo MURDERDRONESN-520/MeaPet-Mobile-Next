@@ -239,6 +239,18 @@ class PetFormStore(private val context: Context) {
         val estimatedVramBytes: Long,
     )
 
+    /** 删源结果的三种形态（人裁 2026-12-13：删源先把派生补完为完全体，再真删）。 */
+    sealed class DeleteOutcome {
+        /** 源已删。[completedDerivedId] = 被补完为独立形象的派生 id（没有派生则 null）。 */
+        data class Deleted(val completedDerivedId: String?) : DeleteOutcome()
+
+        /** 补完失败：源保留、派生不动，[detail] 只进日志/括注，不给用户看。 */
+        data class CompletionFailed(val detail: String) : DeleteOutcome()
+
+        /** 源目录不在 pet 根内或已不存在。 */
+        object NotFound : DeleteOutcome()
+    }
+
     fun root(): File = PetFiles.root(context)
 
     /**
@@ -360,6 +372,126 @@ class PetFormStore(private val context: Context) {
         val dir = dirOf(id)
         if (!insideRoot(dir)) return false
         return dir.deleteRecursively()
+    }
+
+    /**
+     * 删源形象（人裁 2026-12-13）：派生靠 `../源id/` 引用源的贴图，直接删会让派生悬空。
+     * 所以先把每个 `derivedFrom == sourceId` 的派生**补完为完全体**（复制被引用文件进派生、
+     * 引用改回本地名、清 derivedFrom），全部成功后才真删源。不做"删 A 实际替换成 B"的偷换。
+     *
+     * 补完失败时源保留、派生不动（[DeleteOutcome.CompletionFailed]）；取消是一等公民，原样抛。
+     * 批量清（[clearAll]）不走这里——它没有"保留派生"意图，裸删即可。
+     */
+    suspend fun deleteSourceWithDerivative(sourceId: String): DeleteOutcome = withContext(Dispatchers.IO) {
+        val src = dirOf(sourceId)
+        if (!insideRoot(src) || !src.isDirectory) return@withContext DeleteOutcome.NotFound
+
+        val children = installed().filter { it.derivedFrom == sourceId }
+        val completedIds = mutableListOf<String>()
+        for (child in children) {
+            when (val r = completeDerivative(sourceId, child.id)) {
+                is CompletionResult.Ok -> completedIds.add(r.id)
+                is CompletionResult.Fail -> return@withContext DeleteOutcome.CompletionFailed(r.detail)
+            }
+        }
+        src.deleteRecursively()
+        DeleteOutcome.Deleted(completedIds.firstOrNull())
+    }
+
+    private sealed class CompletionResult {
+        data class Ok(val id: String) : CompletionResult()
+        data class Fail(val detail: String) : CompletionResult()
+    }
+
+    /**
+     * 把一套派生补完为完整独立形象：先把源的全套文件 + 派生的补丁 moc3 落进临时目录，
+     * 再原子换入。绝不原地 copyTree(src, childDir) —— 那会让源的 moc3 覆盖掉补丁版。
+     */
+    private suspend fun completeDerivative(sourceId: String, childId: String): CompletionResult {
+        val src = dirOf(sourceId)
+        val childDir = dirOf(childId)
+        val stamp = System.currentTimeMillis()
+        val tmp = File(root(), ".tmp-$stamp-complete-$childId")
+        val backup = File(root(), ".bak-$stamp-complete-$childId")
+        // 所有失败出口统一清 tmp（含 early return），不留半截目录。成功路径 tmp 已 rename 走、不调。
+        fun fail(detail: String): CompletionResult {
+            runCatching { tmp.deleteRecursively() }
+            return CompletionResult.Fail(detail)
+        }
+        try {
+            if (tmp.exists()) tmp.deleteRecursively()
+            if (!tmp.mkdirs()) return fail("mkdir 失败：${tmp.path}")
+
+            val modelFile = File(src, MODEL_JSON)
+            if (!modelFile.isFile) return fail("源缺 $MODEL_JSON")
+            val mocRel = runCatching {
+                JSONObject(modelFile.readText()).getJSONObject("FileReferences").getString("Moc")
+            }.getOrNull().orEmpty()
+            if (mocRel.isBlank()) return fail("源 model3.json 缺 Moc")
+
+            // 源的全套文件（含源 model3.json 的本地相对引用）复制进 tmp，排除 meta 与源 moc3。
+            // 派生补丁 moc3 随后单独写入 —— 补丁版胜出，绝不被源版覆盖。
+            copyTree(src, tmp, excludes = setOf(META, mocRel))
+            val patchedMoc = File(childDir, mocRel)
+            if (!patchedMoc.isFile) return fail("派生缺补丁 moc3：$mocRel")
+            val dstMoc = File(tmp, mocRel)
+            dstMoc.parentFile?.mkdirs()
+            patchedMoc.inputStream().use { input -> dstMoc.outputStream().use { input.copyTo(it) } }
+
+            // meta 删 derivedFrom（完全体 = 普通独立形象；源已删，不留悬空指针）。
+            val meta = runCatching { JSONObject(File(childDir, META).readText()) }
+                .getOrElse { return fail("派生 meta 解析失败") }
+            meta.remove("derivedFrom")
+            File(tmp, META).writeText(meta.toString())
+
+            // 校验：model3.json 的所有相对引用都在 tmp 内可读；补丁 moc3 与源 moc3 不同字节。
+            val bad = referencedFiles(File(tmp, MODEL_JSON).readText()).firstOrNull { !File(tmp, it).isFile }
+            if (bad != null) return fail("补完后引用文件缺失：$bad")
+            if (srcMocBytes(src, mocRel).contentEquals(dstMoc.readBytes())) {
+                return fail("补完写入的是源 moc3 而非补丁版")
+            }
+
+            // 原子换入：child → backup，tmp → child；第二步失败则回滚。
+            if (backup.exists()) backup.deleteRecursively()
+            if (!childDir.renameTo(backup)) return fail("备份派生目录失败")
+            if (!tmp.renameTo(childDir)) {
+                backup.renameTo(childDir)
+                return fail("补完目录换入失败（已回滚）")
+            }
+            backup.deleteRecursively()
+            return CompletionResult.Ok(childId)
+        } catch (t: CancellationException) {
+            runCatching { tmp.deleteRecursively() }
+            throw t
+        } catch (t: Throwable) {
+            Log.e(TAG, "补完派生失败：$childId", t)
+            return fail(describe(t))
+        }
+    }
+
+    private fun srcMocBytes(src: File, mocRel: String): ByteArray = File(src, mocRel).readBytes()
+
+    /** 列出 model3.json 里所有指向目录内文件的相对引用（Moc + Textures/Physics/DisplayInfo/Pose/Motions/Expressions）。 */
+    private fun referencedFiles(modelText: String): List<String> {
+        val result = mutableListOf<String>()
+        val refs = runCatching { JSONObject(modelText).optJSONObject("FileReferences") }.getOrNull() ?: return result
+        refs.optString("Moc").takeIf { it.isNotBlank() }?.let { result.add(it) }
+        refs.optJSONArray("Textures")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { result.add(it) }
+        }
+        for (key in arrayOf("Physics", "DisplayInfo", "Pose")) {
+            refs.optString(key).takeIf { it.isNotBlank() }?.let { result.add(it) }
+        }
+        for (groupKey in arrayOf("Motions", "Expressions")) {
+            val groups = refs.optJSONObject(groupKey) ?: continue
+            for (name in groups.keys()) {
+                val arr = groups.optJSONArray(name) ?: continue
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.optString("File")?.takeIf { it.isNotBlank() }?.let { result.add(it) }
+                }
+            }
+        }
+        return result
     }
 
     /**
@@ -519,14 +651,14 @@ class PetFormStore(private val context: Context) {
             }
         }
 
-    /** 目录整棵复制（跳过指定相对名）。派生形象用它保住贴图/motion/physics/cdi3 全套。 */
-    private fun copyTree(from: File, to: File, exclude: String? = null) {
+    /** 目录整棵复制（跳过一组指定相对名）。删源补完时用它把源的全套文件搬进派生的临时完全体。 */
+    private fun copyTree(from: File, to: File, excludes: Set<String> = emptySet()) {
         val limit = MAX_UNCOMPRESSED_BYTES
         var copied = 0L
         from.walkTopDown().forEach { f ->
             if (!f.isFile) return@forEach
-            val rel = f.relativeTo(from).path
-            if (exclude != null && rel == exclude) return@forEach
+            val rel = f.relativeTo(from).path.replace(File.separatorChar, '/')
+            if (rel in excludes) return@forEach
             val dst = File(to, rel)
             dst.parentFile?.mkdirs()
             f.inputStream().use { input ->
