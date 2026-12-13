@@ -19,18 +19,26 @@
 package com.meapet.mobile.tts.translation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
 /**
  * Hy-MT3 tokenizer 与 PC 对拍（~/rust/hymt3-onnx 与 Python genai 0.20 已逐 id 一致）。
  * token id 不匹配 → 整个翻译错，这是 fa-screen-translate 的地基断言。
+ *
+ * tokenizer.json 不进仓，默认取 ~/models/tencent/Hy-MT3-1.8B-ONNX/tokenizer.json，
+ * 可用系统属性 meapet.test.hyMtTokenizerPath 覆盖；文件不在时跳过不失败。
  */
 class HyMtTokenizerTest {
 
+    private val tokenizerPath: String =
+        System.getProperty("meapet.test.hyMtTokenizerPath")
+            ?: (System.getProperty("user.home") + "/models/tencent/Hy-MT3-1.8B-ONNX/tokenizer.json")
+
     private val tok: HyMtTokenizer by lazy {
-        val p = File("/home/flexiatom/models/tencent/Hy-MT3-1.8B-ONNX/tokenizer.json")
-        if (!p.exists()) throw IllegalStateException("本机模型不存在，跳过对拍：${p.path}")
+        val p = File(tokenizerPath)
+        assumeTrue("本地无 tokenizer.json（$tokenizerPath）——对拍装置缺失，跳过", p.isFile)
         HyMtTokenizer.fromJson(p.readBytes())
     }
 
