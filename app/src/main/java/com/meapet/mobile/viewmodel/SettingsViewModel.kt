@@ -1425,7 +1425,10 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
      * 把一套已导入的 Live2D 形象**另存成「去水印」派生形象**（人裁 2026-12-13）。
      *
      * 派生形象是列表里的新行（与普通形象同样可选、可删），源形象不动。
-     * 所以这里不切选中态：派生出来的那套是否要立刻换上，是用户下一步的选择，不是本动作的后果。
+     * 派生成功后**自动切过去**（人裁 2026-12-13 16:2x：「应当自动切，理由是用户期望为自动切」）。
+     * 此前刻意不切，配合 7 秒级的形象加载空窗（`pet-form-switch-feedback`：切换信号到
+     * `Model ready` 实测 7.468 秒）会让人误读成「去水印失败」——屏幕上仍是带水印的源形象，
+     * 而用户不知道自己还得再点一次。
      *
      * 校准键（pet-hitbox-debt 那套 `pet_calib_*`）按源形象的值复制过来——派生件与源件
      * 只有"少了几块注入网格"的差别，基准矩形不该要求用户重调一次位。
@@ -1435,13 +1438,17 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             _state.update { it.copy(petWashBusy = true, petImportMessage = null) }
             val sourceName = _state.value.petForms.firstOrNull { it.id == id }?.displayName ?: id
-            val outcome = petFormStore.washMark(id, text(R.string.petform_wash_name_fmt, sourceName))
+            val outcome = washSource(id, text(R.string.petform_wash_name_fmt, sourceName))
             val message = when (outcome) {
                 is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Done -> {
                     val r = outcome.report
                     copyPetCalib("live2d:${outcome.report.sourceId}", "live2d:${r.id}")
+                    // 自动切过去：切完再给回执，回执里的"已切到"才是当时界面上的事实。
+                    // 加载本体在渲染线程上排（`PetFormReload` 只置旗标），所以这一下不阻塞本次协程；
+                    // 空窗的可见性归 `pet-form-switch-feedback` 那一格治。
+                    switchPetForm("live2d:${r.id}")
                     text(
-                        R.string.petform_wash_done_fmt,
+                        R.string.petform_wash_done_switched_fmt,
                         r.displayName, r.hiddenMeshes, r.changedSlots, readableMb(r.bytes),
                     )
                 }
@@ -1475,6 +1482,17 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             com.meapet.mobile.live2d.PetFormStore.WashFailure.INTERNAL -> text(R.string.petform_wash_err_failed, failed.detail.orEmpty())
         }
     }
+
+    /**
+     * 派生本体。做成 protected open 的口径与 [ioDispatcher] 那几条一样：
+     * 测试要钉的是「派生成功后切不切过去」这条接线，不是派生怎么落盘（那归
+     * [com.meapet.mobile.live2d.PetFormWashTest] 钉），而真跑派生要一套脏的 moc3 夹具。
+     */
+    protected open suspend fun washSource(
+        id: String,
+        derivedName: String,
+    ): com.meapet.mobile.live2d.PetFormStore.WashOutcome =
+        petFormStore.washMark(id, derivedName)
 
     /** 把一套形象的基准校准复制给另一套（派生形象继承源形象的位）。 */
     private suspend fun copyPetCalib(from: String, to: String) {

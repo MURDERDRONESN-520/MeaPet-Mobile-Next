@@ -782,7 +782,7 @@ SOFTWARE.
     <string name="petform_wash_err_parse">moc3 解析失败：%1$s</string>
     <string name="petform_wash_err_verify">补丁回读校验未通过，未另存；源形象未改动</string>
     <string name="petform_wash_err_failed">另存失败：%1$s（源形象未改动）</string>
-    <string name="petform_wash_done_fmt">已另存「%1$s」：隐藏 %2$d 个网格、改动 %3$d 处，占 %4$s。源形象保持原样，要还原就删掉这套。</string>
+    <string name="petform_wash_done_switched_fmt">已另存并切到「%1$s」：隐藏 %2$d 个网格、改动 %3$d 处，占 %4$s。源形象保持原样，要还原就删掉这套。</string>
     <string name="petform_wash_nothing">这套没有判出可疑网格，无需另存</string>
     <string name="petform_wash_refused_fmt">判定目标 %1$d 个，超过上限 %2$d 个，已拒绝另存。目标多到这个数，通常说明判据撞上的是背景、特效等正常元素。</string>
 
