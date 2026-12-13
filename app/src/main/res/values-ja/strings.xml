@@ -284,6 +284,8 @@ SOFTWARE.
     <string name="settings_petform_builtin_sub">アプリ同梱</string>
     <string name="settings_petform_prefix_png">"画像 · "</string>
     <string name="settings_petform_prefix_live2d">"Live2D · "</string>
+    <string name="settings_petform_wash_action">水印除去</string>
+    <string name="settings_petform_wash_from_fmt">"水印除去 · 元は %1$s"</string>
     <string name="settings_petform_import">フォームをインポート（PNG / Live2D）</string>
     <string name="settings_petform_importing">インポート中…</string>
     <string name="settings_petform_reset_placement">位置とサイズをリセット</string>
@@ -764,6 +766,20 @@ SOFTWARE.
     <string name="petform_error_entry_escape">不正なエントリ（パス越え）：%1$s</string>
     <string name="petform_error_zip_too_large">このアーカイブは展開後のサイズが大きすぎるため、インポートを中止しました</string>
     <string name="petform_default_name">立ち絵 %1$d</string>
+
+    <!-- ウォーターマーク除去の派生フォーム（moc3-washmark-per-form） -->
+    <string name="petform_wash_name_fmt">%1$s（水印除去）</string>
+    <string name="petform_wash_err_source_missing">このフォームが見つかりません（削除された可能性）</string>
+    <string name="petform_wash_err_not_live2d">水印除去は Live2D フォームのみ、画像は対象外です</string>
+    <string name="petform_wash_busy">水印除去フォームを保存中…</string>
+    <string name="petform_wash_err_model_json_missing">このフォームのフォルダに mea.model3.json がないため moc3 を特定できません</string>
+    <string name="petform_wash_err_moc_missing">model3.json が指す moc3 がフォルダにありません：%1$s</string>
+    <string name="petform_wash_err_parse">moc3 の解析に失敗：%1$s</string>
+    <string name="petform_wash_err_verify">パッチの読み戻し検証に失敗したため保存しませんでした。元フォームは無変更です。</string>
+    <string name="petform_wash_err_failed">保存に失敗：%1$s（元フォームは無変更）</string>
+    <string name="petform_wash_done_fmt">「%1$s」を保存しました：メッシュ %2$d 個を非表示、%3$d 箇所を変更、%4$s を占有。元フォームは無変更です。戻すにはこれを削除してください。</string>
+    <string name="petform_wash_nothing">このフォームでは怪しいメッシュが検出されませんでした。保存は不要です</string>
+    <string name="petform_wash_refused_fmt">判定対象 %1$d 個は上限 %2$d 個を超えたため保存を拒否しました。これほど多い場合は、判定が背景やエフェクトなど正常な要素に当たっていることが多く、削除によるリスクが利益を上回ります。</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内蔵モデル</string>

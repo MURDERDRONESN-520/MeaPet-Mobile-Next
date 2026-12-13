@@ -288,6 +288,8 @@ SOFTWARE.
     <string name="settings_petform_builtin_sub">随应用分发</string>
     <string name="settings_petform_prefix_png">"图片 · "</string>
     <string name="settings_petform_prefix_live2d">"Live2D · "</string>
+    <string name="settings_petform_wash_action">去水印</string>
+    <string name="settings_petform_wash_from_fmt">"去水印 · 来自 %1$s"</string>
     <string name="settings_petform_import">导入形象（PNG / Live2D）</string>
     <string name="settings_petform_importing">导入中…</string>
     <string name="settings_petform_reset_placement">复位位置与大小</string>
@@ -769,6 +771,20 @@ SOFTWARE.
     <string name="petform_error_entry_escape">非法条目（越界）：%1$s</string>
     <string name="petform_error_zip_too_large">这个包解压后体积过大，已中止导入</string>
     <string name="petform_default_name">立绘 %1$d</string>
+
+    <!-- 去水印派生形象（moc3-washmark-per-form） -->
+    <string name="petform_wash_name_fmt">%1$s（去水印）</string>
+    <string name="petform_wash_err_source_missing">找不到这套形象（可能已被删除）</string>
+    <string name="petform_wash_err_not_live2d">只有 Live2D 形象能去水印，图片不行</string>
+    <string name="petform_wash_busy">正在另存去水印形象…</string>
+    <string name="petform_wash_err_model_json_missing">这套形象目录里没有 mea.model3.json，无法定位 moc3</string>
+    <string name="petform_wash_err_moc_missing">model3.json 指向的 moc3 不在目录里：%1$s</string>
+    <string name="petform_wash_err_parse">moc3 解析失败：%1$s</string>
+    <string name="petform_wash_err_verify">补丁回读校验未通过，未另存；源形象未改动</string>
+    <string name="petform_wash_err_failed">另存失败：%1$s（源形象未改动）</string>
+    <string name="petform_wash_done_fmt">已另存「%1$s」：隐藏 %2$d 个网格、改动 %3$d 处，占 %4$s。源形象保持原样，要还原就删掉这套。</string>
+    <string name="petform_wash_nothing">这套没有判出可疑网格，无需另存</string>
+    <string name="petform_wash_refused_fmt">判定目标 %1$d 个，超过上限 %2$d 个，已拒绝另存。目标多到这个数，通常说明判据撞上的是背景、特效等正常元素。</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内置模型</string>

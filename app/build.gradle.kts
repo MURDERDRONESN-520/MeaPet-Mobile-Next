@@ -238,6 +238,14 @@ android {
         unitTests {
             // JVM 单测中 android.util.Log 等桩方法返回默认值而非抛异常
             isReturnDefaultValues = true
+            // 这里**不开** isIncludeAndroidResources，实测依据（2026-12-13）：开了之后
+            // Robolectric 改读真 manifest，于是 MeaPetApplication.onCreate 在单测里也真跑
+            // （warmUp 先把 KnowledgeDatabase 建到 v6、定源协程提前 complete initialApplied），
+            // 当场把 4 条既有测试变红：3 条 Knowledge*MigrationTest 报
+            // "Can't downgrade database from version 6 to 1/2/3"，
+            // PetFormApplierTimingTest「定源未完成前首帧信号挂起」报 await 没挂起。
+            // 结论：给业务层文案留资源开关代价太大；PetFormStore.washMark 的失败原因改成
+            // 结构化类别（WashFailure），用户文案由 SettingsViewModel 组装。
         }
     }
 }

@@ -284,6 +284,8 @@ SOFTWARE.
     <string name="settings_petform_builtin_sub">Shipped with the app</string>
     <string name="settings_petform_prefix_png">"Image · "</string>
     <string name="settings_petform_prefix_live2d">"Live2D · "</string>
+    <string name="settings_petform_wash_action">Wash mark</string>
+    <string name="settings_petform_wash_from_fmt">"washed · from %1$s"</string>
     <string name="settings_petform_import">Import a form (PNG / Live2D)</string>
     <string name="settings_petform_importing">Importing…</string>
     <string name="settings_petform_reset_placement">Reset position &amp; size</string>
@@ -765,6 +767,20 @@ SOFTWARE.
     <string name="petform_error_entry_escape">Illegal entry (path traversal): %1$s</string>
     <string name="petform_error_zip_too_large">This archive is too large after extraction; import aborted</string>
     <string name="petform_default_name">Artwork %1$d</string>
+
+    <!-- Wash-mark derived forms (moc3-washmark-per-form) -->
+    <string name="petform_wash_name_fmt">%1$s (washed)</string>
+    <string name="petform_wash_err_source_missing">Can\'t find this form (it may have been deleted)</string>
+    <string name="petform_wash_err_not_live2d">Only Live2D forms can be washed, not images</string>
+    <string name="petform_wash_busy">Saving the washed form…</string>
+    <string name="petform_wash_err_model_json_missing">mea.model3.json is missing from this form, so its moc3 can\'t be located</string>
+    <string name="petform_wash_err_moc_missing">The moc3 referenced by model3.json is not in the directory: %1$s</string>
+    <string name="petform_wash_err_parse">moc3 parse failed: %1$s</string>
+    <string name="petform_wash_err_verify">Patch read-back check failed; nothing was saved. Source form untouched.</string>
+    <string name="petform_wash_err_failed">Save failed: %1$s (source form untouched)</string>
+    <string name="petform_wash_done_fmt">Saved \"%1$s\": hid %2$d meshes, changed %3$d slots, takes %4$s. Source form is unchanged — delete this one to revert.</string>
+    <string name="petform_wash_nothing">No suspicious meshes detected in this form; nothing to save</string>
+    <string name="petform_wash_refused_fmt">%1$d meshes flagged, which exceeds the limit of %2$d — save refused. When so many meshes are flagged, the heuristics are usually hitting legitimate parts (background, effects).</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">built-in model</string>

@@ -1,0 +1,347 @@
+/*
+ * Copyright 2026 FlexiAtom
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.meapet.mobile.live2d
+
+import com.meapet.mobile.live2d.moc3.Moc3Analyzer
+import com.meapet.mobile.live2d.moc3.Moc3File
+import com.meapet.mobile.live2d.moc3.Moc3Patcher
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/**
+ * 「去水印派生形象」的存储契约（人裁 2026-12-13：底层采纳脚本的另存、表层是新形象）。
+ *
+ * 钉四条，全是这条路线成立的前提：
+ * ① 源形象逐字节不被改写 ——「还原 = 删派生」的依据；
+ * ② 派生目录里 `mea.model3.json` 的相对引用不变、moc3 与独立走 [Moc3Patcher.hide] 的输出逐字节同
+ *    ——加载端（PetRenderBackend）只在目录内解析引用，派生整套照旧可加载；
+ * ③ `derivedFrom` 是唯一可信的「修过没有」判据——扫描判不出来（[Moc3CaliberTest] 已钉「修后主犯 0」）；
+ * ④ 清除闸在派生路径上真的生效：9 个目标 → Refused，不落地、不留临时目录。
+ *
+ * 判分数字不靠推演：两个变体（p1 一个主犯 / p9 九个主犯）在脚本侧的读数——
+ * p1「主犯 1 … -> 隐藏 1 个 ['ArtMesh152']，改动 2 处」、p9「主犯 9 … ! 目标 9 个 > --max-hide 8，已跳过」——
+ * 与 `athena … /evidence/moc3-washmark-per-form` 的探针同源；构造自检的 diff 数（5 / 45）也是脚本 cmp 的实测值。
+ * 变体沿用 [Moc3CaliberTest] 的策略：内置字节 + 现场改 parent_part / parent_deformer 槽，不落二进制进仓。
+ */
+@RunWith(RobolectricTestRunner::class)
+class PetFormWashTest {
+
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val store get() = PetFormStore(context)
+
+    @Before
+    fun cleanRoot() {
+        PetFiles.root(context).deleteRecursively()
+    }
+
+    // ── 夹具：内置字节 + 变体构造（与 Moc3CaliberTest 同一策略） ──
+
+    /** 从测试工作目录向上找出厂资产（AGP 单测的 cwd 可能是 `app/` 或仓库根）。 */
+    private fun builtinBytes(): ByteArray {
+        var dir: File? = File("").absoluteFile
+        var hops = 0
+        while (dir != null && hops < 6) {
+            for (rel in listOf(
+                "src/main/assets/live2d/mea_live2d/mea.moc3",
+                "app/src/main/assets/live2d/mea_live2d/mea.moc3",
+            )) {
+                val f = File(dir, rel)
+                if (f.isFile) return f.readBytes()
+            }
+            dir = dir.parentFile; hops++
+        }
+        throw IllegalStateException("找不到内置 mea.moc3（cwd=${File("").absolutePath}）")
+    }
+
+    /**
+     * 造判分变体：改指定网格的 parent_part / parent_deformer 槽（偏移取自 [Moc3File.sectionOffset]）。
+     *
+     * - p1：网格 139 → part 244（原 0 成员）+ pd -1 ⇒ 脚本实测「主犯 1，改动 2 处」，与内置差 5 字节
+     * - p9：网格 139..147 → part 244..252 各不同 + pd -1 ⇒ 脚本实测「主犯 9 … 已跳过」，与内置差 45 字节
+     * （part 244..252 内置里成员数为 0，所以谁也不会触发 I 连带——判分数才干净。）
+     */
+    private fun variant(partOf: Map<Int, Int>, pdOf: Map<Int, Int>): ByteArray {
+        val base = builtinBytes()
+        val moc = Moc3File(base)
+        val out = base.copyOf()
+        val buf = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
+        val offPart = moc.sectionOffset("art_mesh.parent_part_indices")
+        val offPd = moc.sectionOffset("art_mesh.parent_deformer_indices")
+        for ((i, p) in partOf) buf.putInt(offPart + i * 4, p)
+        for ((i, d) in pdOf) buf.putInt(offPd + i * 4, d)
+        return out
+    }
+
+    private val p1Bytes get() = variant(mapOf(139 to 244), mapOf(139 to -1))
+    private val p9Bytes get() = variant(
+        (139..147).map { it to (244 + (it - 139)) }.toMap(),
+        (139..147).associateWith { -1 },
+    )
+
+    private fun diffBytes(a: ByteArray, b: ByteArray): Int =
+        a.zip(b.toList()).count { (x, y) -> x != y }
+
+    @Test
+    fun `变体只动被改的那几处（构造自检，diff 数为脚本 cmp 实测）`() {
+        assertEquals(5, diffBytes(builtinBytes(), p1Bytes))
+        assertEquals(45, diffBytes(builtinBytes(), p9Bytes))
+        // 判分本身也在 Kotlin 侧复现一遍（口径测试在 Moc3CaliberTest，这里只钉"夹具确实是脏的"）
+        assertEquals(1, Moc3Analyzer.analyze(p1Bytes).primary.size)
+        assertEquals(9, Moc3Analyzer.analyze(p9Bytes).primary.size)
+    }
+
+    /** 造一套已导入的 Live2D 形象：meta + mea.model3.json + moc3 + 一张贴图 + 一个子目录文件。 */
+    private fun materializeSource(id: String, mocBytes: ByteArray, type: String = "live2d") {
+        val dir = File(store.root(), id)
+        dir.mkdirs()
+        File(dir, PetFormStore.META).writeText(
+            """{"name":"测试形象","type":"$type","edge":1024,"original":true}"""
+        )
+        File(dir, PetFormStore.MODEL_JSON).writeText(
+            """{"FileReferences":{"Moc":"mea.moc3","Motions":[],"Physics":""}}"""
+        )
+        File(dir, "mea.moc3").writeBytes(mocBytes)
+        File(dir, "texture_00.png").writeBytes(byteArrayOf(1, 2, 3, 4))
+        val sub = File(dir, "motions"); sub.mkdirs()
+        File(sub, "idle.motion3.json").writeText("{}")
+    }
+
+    private fun sourceMoc(id: String) = File(store.root(), "$id/mea.moc3")
+
+    /**
+     * 派生显示名由调用侧传入（后缀是本地化串，归 SettingsViewModel 从 strings.xml 取）。
+     * 这里给一个字面串——存储层只负责把它原样写进 meta.json，不猜 locale。
+     */
+    private fun washName() = "测试形象（去水印）"
+
+    // ── 1. Done：派生落地，且源逐字节不动 ──
+
+    @Test
+    fun `派生形象落地且源形象逐字节不变`() = runBlocking {
+        materializeSource("live2d-src", p1Bytes)
+        val srcMocBefore = sourceMoc("live2d-src").readBytes()
+
+        val outcome = store.washMark("live2d-src", derivedName = washName())
+        val done = outcome as? PetFormStore.WashOutcome.Done
+        assertNotNull("p1 源应产出派生形象", done)
+        val report = done!!.report
+
+        // 脚本 dry-run 读数：隐藏 1 个、改动 2 处
+        assertEquals(1, report.hiddenMeshes)
+        assertEquals(2, report.changedSlots)
+        assertEquals("live2d-src", report.sourceId)
+
+        val derivedDir = store.dirOf(report.id)
+        assertTrue("派生目录存在", derivedDir.isDirectory)
+        assertTrue("源目录还在（还原=删派生，源本体不被动）", File(store.root(), "live2d-src").isDirectory)
+        assertArrayEqualsCompat("源 moc3 逐字节未被改写", srcMocBefore, sourceMoc("live2d-src").readBytes())
+
+        // 派生里的 moc3 = 独立走补丁的那份输出（逐字节同），且确实隐藏了 139
+        val refSrc = File.createTempFile("wash-ref-src", ".moc3")
+        val refOut = File.createTempFile("wash-ref-out", ".moc3")
+        try {
+            refSrc.writeBytes(p1Bytes)
+            val ref = Moc3Patcher.hide(refSrc, refOut, listOf(139))
+            assertTrue("独立补丁的回读校验", ref.verified)
+            assertEquals("独立补丁的改动处数", 2, ref.changedSlots)
+            assertArrayEqualsCompat(
+                "派生目录里的 moc3 必须与独立补丁输出逐字节同",
+                refOut.readBytes(),
+                File(derivedDir, "mea.moc3").readBytes(),
+            )
+        } finally { refSrc.delete(); refOut.delete() }
+        assertEquals(listOf(139 to "ArtMesh152"), Moc3Analyzer.hiddenMeshes(File(derivedDir, "mea.moc3").readBytes()))
+
+        // model3 引用不变（moc3 名字不变、内容变 ⇒ 派生整套照旧可加载）
+        assertArrayEqualsCompat(
+            "mea.model3.json 不得被改写",
+            File(store.root(), "live2d-src/mea.model3.json").readBytes(),
+            File(derivedDir, PetFormStore.MODEL_JSON).readBytes(),
+        )
+        // 引用指向的文件真在目录里（PetFiles.resolveInside 的最低可加载性检查）
+        assertNotNull(
+            PetFiles.resolveInside(store.root(), File(derivedDir, "mea.moc3").canonicalPath),
+        )
+
+        // 贴图与子目录随行复制（派生不是"只有 moc3 的壳"）
+        assertArrayEqualsCompat(
+            "贴图逐字节同",
+            File(store.root(), "live2d-src/texture_00.png").readBytes(),
+            File(derivedDir, "texture_00.png").readBytes(),
+        )
+        assertTrue("motion 子目录也复制", File(derivedDir, "motions/idle.motion3.json").isFile)
+
+        // report.bytes = 派生目录全部文件字节和
+        assertEquals(derivedDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }, report.bytes)
+
+        // 没有 .tmp 残留
+        assertTrue(
+            "落地后不留临时目录",
+            (PetFiles.root(context).listFiles { f -> f.name.startsWith(".tmp") }?.toList() ?: emptyList()).isEmpty(),
+        )
+    }
+
+    // ── 2. derivedFrom 是唯一判据，installed() 读得出 ──
+
+    @Test
+    fun `派生的 meta 记 derivedFrom，源的不记`() {
+        runBlocking {
+            materializeSource("live2d-src2", p1Bytes)
+            val done = store.washMark("live2d-src2", derivedName = washName()) as PetFormStore.WashOutcome.Done
+            val meta = File(store.dirOf(done.report.id), PetFormStore.META).readText()
+            assertTrue("meta.json 必须带 derivedFrom：$meta", meta.contains("\"derivedFrom\":\"live2d-src2\""))
+
+            val byId = store.installed().associateBy { it.id }
+            assertEquals("派生行的 derivedFrom", "live2d-src2", byId.getValue(done.report.id).derivedFrom)
+            assertNull("源行没有 derivedFrom（修过没有 = 看有没有派生行，不是扫描）", byId.getValue("live2d-src2").derivedFrom)
+            // 显示名就是调用侧传入的那串（存储层不改写、不加后缀）；edge/original 沿用源
+            assertEquals("派生显示名 = 调用侧传入值", washName(), byId.getValue(done.report.id).displayName)
+            val derivedMeta = JSONObjectOf(File(store.dirOf(done.report.id), PetFormStore.META))
+            assertEquals(1024, derivedMeta.optInt("edge"))
+            assertTrue("原画质旗沿用源", derivedMeta.optBoolean("original"))
+        }
+    }
+
+    private fun JSONObjectOf(f: File) = org.json.JSONObject(f.readText())
+
+    // ── 3. NothingToWash：干净源不派生、不留残骸 ──
+
+    @Test
+    fun `干净源返回 NothingToWash 且不落地`() {
+        runBlocking {
+            materializeSource("live2d-clean", builtinBytes())
+            val outcome = store.washMark("live2d-clean", derivedName = washName())
+            assertTrue("内置字节判干净", outcome is PetFormStore.WashOutcome.NothingToWash)
+            assertEquals("目录里只有源这一套", listOf("live2d-clean"),
+                PetFiles.root(context).listFiles()?.map { it.name }?.sorted())
+        }
+    }
+
+    /** 派生形象自身是"修过的"：再洗它判不出目标（这就是为什么 UI 不给派生行入口）。 */
+    @Test
+    fun `派生形象再派生判无目标（修后召回不了）`() {
+        runBlocking {
+            materializeSource("live2d-src3", p1Bytes)
+            val done = store.washMark("live2d-src3", derivedName = washName()) as PetFormStore.WashOutcome.Done
+            val again = store.washMark(done.report.id, derivedName = washName())
+            assertTrue("对派生调 washMark 应 NothingToWash：$again",
+                again is PetFormStore.WashOutcome.NothingToWash)
+        }
+    }
+
+    // ── 4. 清除闸：9 个目标硬拒，脚本立场是"跳过不修"，App 不得更宽 ──
+
+    @Test
+    fun `9 个目标被清除闸拒绝且源不动不落地`() {
+        runBlocking {
+            materializeSource("live2d-many", p9Bytes)
+            val before = sourceMoc("live2d-many").readBytes()
+            val outcome = store.washMark("live2d-many", derivedName = washName())
+            val refused = outcome as? PetFormStore.WashOutcome.Refused
+            assertNotNull("p9 源必须被拒（脚本侧同样 skipped）", refused)
+            assertEquals(9, refused!!.targets)
+            assertEquals("不得出现派生目录", listOf("live2d-many"),
+                PetFiles.root(context).listFiles()?.map { it.name }?.sorted())
+            assertArrayEqualsCompat("被拒时源 moc3 逐字节不动", before, sourceMoc("live2d-many").readBytes())
+            assertFalse(store.installed().any { it.derivedFrom != null })
+        }
+    }
+
+    // ── 5. 非 Live2D / 缺失件 / 不存在的源：Failed 且类别分得清，目录不动 ──
+
+    @Test
+    fun `PNG 形象与不存在的 id 都 Failed 且类别正确`() {
+        runBlocking {
+            materializeSource("png-form", ByteArray(8), type = "png")
+            val png = store.washMark("png-form", derivedName = washName()) as PetFormStore.WashOutcome.Failed
+            assertEquals("PNG 归 NOT_LIVE2D", PetFormStore.WashFailure.NOT_LIVE2D, png.failure)
+
+            val ghost = store.washMark("live2d-不存在", derivedName = washName()) as PetFormStore.WashOutcome.Failed
+            assertEquals("目录不在归 SOURCE_MISSING", PetFormStore.WashFailure.SOURCE_MISSING, ghost.failure)
+
+            assertEquals("Failed 分支不落地任何东西", listOf("png-form"),
+                PetFiles.root(context).listFiles()?.map { it.name }?.sorted())
+        }
+    }
+
+    @Test
+    fun `model3 缺 FileReferences 与 moc3 不在目录都 Failed 且源不动`() {
+        runBlocking {
+            // 没有 mea.model3.json
+            materializeSource("live2d-nojson", p1Bytes)
+            File(store.root(), "live2d-nojson/${PetFormStore.MODEL_JSON}").delete()
+            val noJson = store.washMark("live2d-nojson", derivedName = washName()) as PetFormStore.WashOutcome.Failed
+            assertEquals(PetFormStore.WashFailure.MODEL_JSON_MISSING, noJson.failure)
+
+            // model3 指的 moc3 名字不对（MOC_MISSING 的 detail 就是那个相对路径）
+            materializeSource("live2d-badmoc", p1Bytes)
+            File(store.root(), "live2d-badmoc/mea.moc3").delete()
+            val badMoc = store.washMark("live2d-badmoc", derivedName = washName()) as PetFormStore.WashOutcome.Failed
+            assertEquals(PetFormStore.WashFailure.MOC_MISSING, badMoc.failure)
+            assertEquals("detail 是给日志用的相对路径", "mea.moc3", badMoc.detail)
+
+            // 坏字节：解析失败归 PARSE（不是抛出来让用户看到崩溃）
+            materializeSource("live2d-corrupt", byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
+            val corrupt = store.washMark("live2d-corrupt", derivedName = washName()) as PetFormStore.WashOutcome.Failed
+            assertEquals(PetFormStore.WashFailure.PARSE, corrupt.failure)
+            assertTrue("PARSE 必须带诊断串（给用户的是类别文案，这条进日志）：${corrupt.detail}",
+                !corrupt.detail.isNullOrBlank())
+
+            assertEquals("三种失败都不落地", listOf("live2d-badmoc", "live2d-corrupt", "live2d-nojson"),
+                PetFiles.root(context).listFiles()?.map { it.name }?.sorted())
+        }
+    }
+
+    // ── 6. 同一源反复派生：并存、不嵌套、源始终原样（§7 第 6 格的 store 侧事实） ──
+
+    @Test
+    fun `同一源派生两次得到两行并存`() {
+        runBlocking {
+            materializeSource("live2d-src4", p1Bytes)
+            val before = sourceMoc("live2d-src4").readBytes()
+            val a = store.washMark("live2d-src4", derivedName = washName()) as PetFormStore.WashOutcome.Done
+            val b = store.washMark("live2d-src4", derivedName = washName()) as PetFormStore.WashOutcome.Done
+            assertTrue("两次派生是两个独立 id", a.report.id != b.report.id)
+            assertEquals("live2d-src4", a.report.sourceId)
+            assertEquals("live2d-src4", b.report.sourceId)
+            assertArrayEqualsCompat("派生多少次源都不动", before, sourceMoc("live2d-src4").readBytes())
+            val washRows = store.installed().filter { it.derivedFrom == "live2d-src4" }
+            assertEquals(2, washRows.size)
+        }
+    }
+
+    private fun assertArrayEqualsCompat(message: String, expected: ByteArray, actual: ByteArray) {
+        if (!expected.contentEquals(actual)) {
+            val firstDiff = expected.zip(actual.toList()).indexOfFirst { (x, y) -> x != y }
+            throw AssertionError("$message（首个差异字节 @$firstDiff，expected ${expected.size}B actual ${actual.size}B）")
+        }
+    }
+}

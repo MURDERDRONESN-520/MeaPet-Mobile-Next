@@ -192,6 +192,8 @@ data class SettingsUiState(
     /** 已导入的形象清单。 */
     val petForms: List<com.meapet.mobile.live2d.PetFormStore.Installed> = emptyList(),
     val petImportBusy: Boolean = false,
+    /** 去水印派生进行中（与导入分开：两者都要写 `pet/`，但进度文案不同）。 */
+    val petWashBusy: Boolean = false,
     /** 导入结果/失败原因（一次性文案，切页后清空）。 */
     val petImportMessage: String? = null,
     /** 渲染侧加载不动当前形象时的说法；null = 一切正常。持续存在直到下次加载成功。 */
@@ -1418,6 +1420,73 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             _state.update { it.copy(petImportMessage = null) }
         }
     }
+
+    /**
+     * 把一套已导入的 Live2D 形象**另存成「去水印」派生形象**（人裁 2026-12-13）。
+     *
+     * 派生形象是列表里的新行（与普通形象同样可选、可删），源形象不动。
+     * 所以这里不切选中态：派生出来的那套是否要立刻换上，是用户下一步的选择，不是本动作的后果。
+     *
+     * 校准键（pet-hitbox-debt 那套 `pet_calib_*`）按源形象的值复制过来——派生件与源件
+     * 只有"少了几块注入网格"的差别，基准矩形不该要求用户重调一次位。
+     */
+    fun washPetForm(id: String) {
+        if (_state.value.petWashBusy) return
+        viewModelScope.launch {
+            _state.update { it.copy(petWashBusy = true, petImportMessage = null) }
+            val sourceName = _state.value.petForms.firstOrNull { it.id == id }?.displayName ?: id
+            val outcome = petFormStore.washMark(id, text(R.string.petform_wash_name_fmt, sourceName))
+            val message = when (outcome) {
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Done -> {
+                    val r = outcome.report
+                    copyPetCalib("live2d:${outcome.report.sourceId}", "live2d:${r.id}")
+                    text(
+                        R.string.petform_wash_done_fmt,
+                        r.displayName, r.hiddenMeshes, r.changedSlots, readableMb(r.bytes),
+                    )
+                }
+
+                com.meapet.mobile.live2d.PetFormStore.WashOutcome.NothingToWash ->
+                    text(R.string.petform_wash_nothing)
+
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Refused ->
+                    text(R.string.petform_wash_refused_fmt, outcome.targets, com.meapet.mobile.live2d.moc3.Moc3FixGate.MAX_HIDE)
+
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Failed -> washFailureText(outcome)
+            }
+            _state.update {
+                it.copy(petWashBusy = false, petForms = petFormStore.installed(), petImportMessage = message)
+            }
+        }
+    }
+
+    /** 派生失败的类别 → 给用户的那句话；[detail] 只进日志括注，不给用户看技术串。 */
+    private fun washFailureText(failed: com.meapet.mobile.live2d.PetFormStore.WashOutcome.Failed): String {
+        if (failed.detail != null) android.util.Log.w("SettingsViewModel", "派生去水印失败：${failed.failure} ${failed.detail}")
+        return when (failed.failure) {
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.SOURCE_MISSING -> text(R.string.petform_wash_err_source_missing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.NOT_LIVE2D -> text(R.string.petform_wash_err_not_live2d)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MODEL_JSON_MISSING -> text(R.string.petform_wash_err_model_json_missing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MOC_MISSING -> text(R.string.petform_wash_err_moc_missing, failed.detail.orEmpty())
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.PARSE -> text(R.string.petform_wash_err_parse, failed.detail.orEmpty())
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.VERIFY -> text(R.string.petform_wash_err_verify)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MKDIR -> text(R.string.petform_error_mkdir_tmp)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.LANDING -> text(R.string.petform_error_rename_landing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.INTERNAL -> text(R.string.petform_wash_err_failed, failed.detail.orEmpty())
+        }
+    }
+
+    /** 把一套形象的基准校准复制给另一套（派生形象继承源形象的位）。 */
+    private suspend fun copyPetCalib(from: String, to: String) {
+        val x = settingsManager.getPetCalibX(from)
+        val y = settingsManager.getPetCalibY(from)
+        if (x == 0f && y == 0f) return
+        settingsManager.setPetCalibX(to, x)
+        settingsManager.setPetCalibY(to, y)
+    }
+
+    private fun readableMb(bytes: Long): String =
+        if (bytes >= 1024 * 1024) "${bytes / 1024 / 1024} MB" else "${(bytes / 1024).coerceAtLeast(1)} KB"
 
     /** 删除一个已导入的形象；删的是当前形象就退回内置。 */
     fun deletePetForm(id: String) {
