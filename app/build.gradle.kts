@@ -280,6 +280,8 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.client.logging)
+    // MCP 官方 Kotlin SDK（客户端 + Streamable HTTP transport；Ktor 引擎复用上面的 OkHttp）
+    implementation(libs.mcp.kotlin.sdk.client)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
 

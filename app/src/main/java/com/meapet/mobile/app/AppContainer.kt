@@ -797,7 +797,27 @@ class AppContainer(
         tools += com.meapet.mobile.notes.tools.NoteToolExecutor(noteStore).asTools()
 
         if (tools.isEmpty()) return null
-        return com.meapet.mobile.chat.tools.ToolRegistry(tools, hooks)
+        // MCP 工具是动态快照：注册表每轮现取，服务器刷新/断开不影响 ChatService 单例。
+        return com.meapet.mobile.chat.tools.ToolRegistry(
+            tools = tools,
+            turnHooks = hooks,
+            dynamicTools = { mcpManager.currentTools() },
+        )
+    }
+
+    /**
+     * MCP（Model Context Protocol）服务器管理器：设置页里配的远程工具服务器，
+     * 握手后把 `tools/list` 包成模型可调用的工具。
+     *
+     * 与 web/记事本工具不同，MCP 工具是**运行时**发现的，所以不进 [buildToolRegistry]
+     * 的固定列表，而是作为动态来源挂进同一个注册表。
+     */
+    val mcpManager: com.meapet.mobile.mcp.McpManager by lazy {
+        com.meapet.mobile.mcp.McpManager(
+            settings = settingsManager,
+            scope = applicationScope,
+            clientVersion = readAppVersion(),
+        )
     }
 
     /** 应用级协程作用域（用于非 UI 的后台任务）。 */
@@ -1280,6 +1300,8 @@ class AppContainer(
             // 且容量探测的 401 会被负缓存。丢弃可能用空 Key 建好的客户端，保证首次请求正确。
             settingsManager.awaitLoaded()
             reloadClient()
+            // MCP 服务器连接与工具发现：配置为空时只是订阅一次空列表，不产生网络请求。
+            mcpManager.start()
             // 首次启动后台探测上下文容量（失败降级兜底；手填值优先，不覆盖）
             contextCapacity.refreshIfNeeded()
             listOf(

@@ -107,6 +107,8 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 internal enum class SettingsPage(@StringRes val titleRes: Int) {
     ROOT(R.string.settings_page_root),
     PROVIDER(R.string.settings_page_provider),
+    // MCP（远程工具服务器）：配置 + 状态（2026-12-13）
+    MCP(R.string.settings_page_mcp),
     CHAT(R.string.settings_page_chat),
     // 开场白独立成页（daily-opening-story，人裁 2026-12-03）：开关 + RSS 订阅源增删
     DAILY_OPENING(R.string.settings_page_daily_opening),
@@ -162,7 +164,8 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     settingsViewModel: SettingsViewModel = viewModel(),
     backupViewModel: BackupViewModel = viewModel(),
-    securityViewModel: com.meapet.mobile.viewmodel.AtRestSecurityViewModel = viewModel()
+    securityViewModel: com.meapet.mobile.viewmodel.AtRestSecurityViewModel = viewModel(),
+    mcpViewModel: com.meapet.mobile.viewmodel.McpViewModel = viewModel()
 ) {
     val state by settingsViewModel.state.collectAsState()
 
@@ -307,6 +310,11 @@ internal fun SettingsScreen(
                                 state, settingsViewModel, local, darkTheme
                             )
                         }
+                    }
+
+                    SettingsPage.MCP -> {
+                        val mcpState by mcpViewModel.state.collectAsState()
+                        SettingsCard { McpSection(mcpState, mcpViewModel) }
                     }
 
                     SettingsPage.CHAT -> {
@@ -506,6 +514,15 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_provider,
                 summary = if (state.model.isBlank()) stringResource(R.string.settings_summary_model_unset)
                           else state.model
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.MCP,
+                // 图标借「工具箱」：MCP 是外部工具服务器，与 DLC 小工具同属工具面
+                iconRes = R.drawable.ic_toolbox,
+                summary = if (state.mcpServerCount == 0) stringResource(R.string.settings_summary_mcp_none)
+                          else stringResource(R.string.settings_summary_mcp_count, state.mcpServerCount)
             )
         )
         add(

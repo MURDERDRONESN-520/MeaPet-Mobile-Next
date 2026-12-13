@@ -40,6 +40,7 @@ SOFTWARE.
     <!-- SettingsScreen.kt：二级页标题 -->
     <string name="settings_page_root">Settings</string>
     <string name="settings_page_provider">Provider</string>
+    <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_chat">Chat</string>
     <string name="settings_page_appearance">Appearance</string>
     <string name="settings_page_avatar">Avatar</string>
@@ -53,6 +54,36 @@ SOFTWARE.
     <string name="settings_page_license_doc">Open-source licenses</string>
     <string name="settings_page_notice_doc">Third-party components</string>
     <string name="settings_page_developer">Developer options</string>
+
+    <!-- McpSettings.kt: MCP remote tool servers -->
+    <string name="settings_summary_mcp_none">Connect external tool servers</string>
+    <string name="settings_summary_mcp_count">%1$d servers</string>
+    <string name="settings_mcp_intro">Connect remote MCP (Model Context Protocol) servers; their tools become callable by the chat model. Only Streamable HTTP is supported. Tokens stay on this device and are not included in the settings backup by default.</string>
+    <string name="settings_mcp_empty">No server configured yet.</string>
+    <string name="settings_mcp_add">Add server</string>
+    <string name="settings_mcp_add_title">Add MCP server</string>
+    <string name="settings_mcp_edit_title">Edit MCP server</string>
+    <string name="settings_mcp_refresh">Refresh all</string>
+    <string name="settings_mcp_refreshing">Refreshing…</string>
+    <string name="settings_mcp_edit">Edit</string>
+    <string name="settings_mcp_confirm_delete_title">Delete MCP server?</string>
+    <string name="settings_mcp_confirm_delete_body">Deleting “%1$s” removes its tools from the model and deletes the saved token.</string>
+    <string name="settings_mcp_name">Name</string>
+    <string name="settings_mcp_url">Endpoint URL (https://…/mcp)</string>
+    <string name="settings_mcp_auth_header">Auth header</string>
+    <string name="settings_mcp_token">Token (leave blank to keep current)</string>
+    <string name="settings_mcp_token_saved">Token saved</string>
+    <string name="settings_mcp_clear_token">Clear saved token</string>
+    <string name="settings_mcp_enabled">Enabled</string>
+    <string name="settings_mcp_status_disabled">Disabled</string>
+    <string name="settings_mcp_status_connecting">Connecting…</string>
+    <string name="settings_mcp_status_ready">Connected · %1$d tools</string>
+    <string name="settings_mcp_no_tools">Connected, but this server exposes no tools</string>
+    <string name="settings_mcp_status_error">Connection failed: %1$s</string>
+    <string name="settings_mcp_tools_fmt">Tools: %1$s</string>
+    <string name="settings_mcp_total_tools">%1$d MCP tools available to the model</string>
+    <string name="settings_mcp_invalid_name">Name cannot be empty</string>
+    <string name="settings_mcp_invalid_url">URL must start with http:// or https://</string>
 
     <!-- SettingsScreen.kt：入口摘要、导航、许可页引言 -->
     <string name="settings_cd_back">Back</string>
