@@ -145,24 +145,4 @@ internal fun DeveloperSection(
         )
     }
 
-    Spacer(Modifier.height(16.dp))
-    SectionTitle(stringResource(R.string.settings_dev_section_onboarding))
-    var openCountReset by remember { mutableStateOf(false) }
-    Text(
-        stringResource(R.string.settings_dev_onboarding_desc),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(Modifier.height(8.dp))
-    OutlinedButton(onClick = { viewModel.resetOnboardingProgress(); openCountReset = true }) {
-        Text(stringResource(R.string.settings_dev_onboarding_reset))
-    }
-    if (openCountReset) {
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(R.string.settings_dev_onboarding_reset_done),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
 }

@@ -1,4 +1,4 @@
-﻿# 设置界面图标清单
+# 设置界面图标清单
 #
 # 图标源：Material Design Icons (MDI) by Pictogrammers —— Apache License 2.0
 #   https://pictogrammers.com/library/mdi/

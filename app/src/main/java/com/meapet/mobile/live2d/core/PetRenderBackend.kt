@@ -1,0 +1,411 @@
+/*
+ * Copyright 2026 FlexiAtom
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+package com.meapet.mobile.live2d.core
+
+import android.content.Context
+import android.util.Log
+import com.meapet.mobile.live2d.AyagamiBridge
+import com.meapet.mobile.live2d.Live2dPal
+import com.meapet.mobile.live2d.PetFiles
+import com.meapet.mobile.live2d.PetFormApplier
+import com.meapet.mobile.live2d.PetFormLoadFailure
+import com.meapet.mobile.live2d.PetFormReload
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlin.math.PI
+import kotlin.math.sin
+
+/**
+ * 统一渲染后端（live2d-ayagmi-migration，2026-12-09 裁决）：
+ * 主界面与悬浮窗都只从这一个模块拿画面。
+ *
+ * 为什么要收成一个：
+ * - JNI 侧的模型实例是进程级单例（tools/ayagami-android/src/lib.rs 的 `INSTANCE`），
+ *   两处各自加载会互相覆盖同一份模型——共享后端是硬约束；
+ * - 「拓展新渲染能力（表情/多动作/新后端）」只需要改这一处，两个前端不动。
+ *
+ * 后端负责：模型来源解析（内置 assets / 用户导入）、后台加载与失败回落（沿用
+ * Live2dManager 的 A4 语义）、每帧向消费方吐 RGBA。
+ * 前端各自负责：GL 纹理上传（[PetTexturePresenter]）、窗口布局、摆位、探针。
+ *
+ * 线程口径：加载在 IO 线程（JNI loadModel 是 CPU/解析活，与 EGL 无关）；
+ * [renderFrame] 在各自的 GL 线程调用，JNI 内部由 Rust Mutex 串行化。
+ */
+object PetRenderBackend {
+    private const val TAG = "PetRenderBackend"
+
+    /**
+     * 呼吸周期（秒）。取 Cubism SDK `CubismBreath` 的默认值 3.234s —— 内置模型的
+     * `idle_motion.motion3.json` 也是这个量级，视觉上两条线的呼吸节奏一致。
+     */
+    private const val BREATH_PERIOD = 3.234f
+
+    /** 程序化眨眼：固定周期内挑一个起点合眼，起点随低频正弦漂移，避免秒表式机械感。 */
+    private const val BLINK_PERIOD = 4.0f
+    private const val BLINK_START_MIN = 1.0f
+    private const val BLINK_START_MAX = 2.4f
+    private const val BLINK_DURATION = 0.18f
+
+    private const val TAU = 2f * PI.toFloat()
+
+    private const val MODEL_DIR_NAME = "live2d/mea_live2d"
+    private const val MODEL_JSON_NAME = "mea.model3.json"
+
+    /**
+     * 离屏边长。**必须 ≥ 内容上屏高度**，否则糊（画质主因，用户 2026-12-10 装机确认）。
+     *
+     * 几何：内容 aspect 0.4977（探针 view=[-0.4514,-0.9266,0.4514,0.8875]），
+     * `fit_transform` 取 s=min(2/Δu,2/Δv)=1.1024 → 内容在离屏里满高、宽占 49.8%
+     * （1664 里 ≈ 828×1664）。主界面 720×1600 当前摆位（scale 3）quad=1654、内容 823×1654：
+     * - 1024² → 内容 510×1024 被 **1.62× 放大**上屏 → 糊（改像素 alpha 语义救不了，
+     *   糊来自「把小位图放大」这一步本身，不是位图里的像素）；
+     * - 1664² → 内容 828×1664 ≈ 上屏 823×1654 **1:1** → 清晰。
+     * 代价：帧 56ms（1024 时 35ms）+ 每 clip set 一份 1664² mask。旧选型「768→720 近 1:1」
+     * 只看了离屏→屏幕的宽，漏了内容满高与放大比，是错的。详见 evidence/live2d-display-quality-fix。
+     *
+     * **已知限制**：1664 按当前机型（720×1600）与当前摆位定；换机型或用户调小 scale 时
+     * 偏大（白付帧成本），调大 scale 时偏小（重新出现放大）。通用解应算 window×placement
+     * 的实际内容高，待另议。
+     */
+    const val FRAME_EDGE = 1664
+
+    /** Rust 侧内容视图外扩比例（与 lib.rs pad=0.08 必须一致）。 */
+    const val CONTENT_PAD = 0.08f
+
+    /**
+     * 离屏渲染尺寸（正方形时代的遗留名已废，真尺寸 = [frameW]×[frameH]）。
+     * 未加载时退回 512×512。
+     */
+    @Volatile
+    var frameWidth = 512
+        private set
+
+    @Volatile
+    var frameHeight = 512
+        private set
+
+    /** 内容 aspect（content bbox 的 w/h）；未加载为 null。 */
+    @Volatile
+    var contentAspect: Float? = null
+        private set
+
+    private val loadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val loadLock = Any()
+    private var loadInFlight = false
+    private var loadQueued = false
+    private var loadJob: Job? = null
+
+    /** 模型是否已在 JNI 侧就绪（IO 写、GL 读）。 */
+    @Volatile
+    private var loaded = false
+
+    /** 模型加载起始时刻，renderFrame 的 relative 秒从这里起算。 */
+    @Volatile
+    private var startTimeNanos = 0L
+
+    /**
+     * 待机兜底开关：由 [parseAndLoad] 按「选中动作的曲线实际驱动了哪些参数」决定。
+     *
+     * 默认两条都开 —— 没有待机动作时必须自己驱动，宁可多驱动一次也不要静默不动。
+     */
+    @Volatile
+    private var needBreathFallback = true
+
+    @Volatile
+    private var needBlinkFallback = true
+
+    /**
+     * `setParam` 被拒的参数 id（模型没有该参数时 JNI 返回 false）。
+     * 只记一次，避免 60fps 刷屏；换模型后重开一轮（[parseAndLoad] 清空）。
+     */
+    private val warnedParams = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** 画布宽高比（w/h），加载 model3.json 时记录；未加载为 null。悬浮窗定窗形用。 */
+    @Volatile
+    var canvasAspect: Float? = null
+        private set
+
+    /** 当前帧像素是否就绪可渲染。 */
+    val isReady: Boolean get() = loaded
+
+    /** 是否正在加载（含排队重载）。前端据此决定"等一等"还是"判失败"。 */
+    fun isLoadInFlight(): Boolean = synchronized(loadLock) { loadInFlight }
+
+    /**
+     * 排一次模型加载（GL 线程或主线程都可调）。
+     * 在途时再来请求：当轮结果作废，完成后按**当前**来源重跑（切形象/回落内置）。
+     */
+    fun requestLoad() {
+        synchronized(loadLock) {
+            if (loadInFlight) {
+                loadQueued = true
+                return
+            }
+            loadInFlight = true
+            loadJob = loadScope.launch { loadLoop() }
+        }
+    }
+
+    /** 等在途加载结束（销毁路径用，语义同旧 Live2dManager.joinLoad）。 */
+    fun joinLoad() {
+        val job = synchronized(loadLock) { loadJob } ?: return
+        runBlocking { job.join() }
+    }
+
+    private suspend fun loadLoop() {
+        // 排加载前先等本进程定源完成（pet-form-cold-start-fix）：
+        // PetFiles.source 初值是内置，定源要等 DataStore 快照就绪。
+        // 抢在定源前读 source 会闪内置再换。
+        PetFormApplier.awaitInitialFormApplied()
+        while (true) {
+            val dir = PetFiles.modelDir(MODEL_DIR_NAME)
+            Log.d(TAG, "Loading model from: $dir")
+            val parsed = runCatching { parseAndLoad(dir) }
+            val retry: Boolean
+            synchronized(loadLock) {
+                retry = loadQueued
+                loadQueued = false
+                if (!retry) loadInFlight = false
+            }
+            if (parsed.isSuccess && !retry) {
+                loaded = true
+                startTimeNanos = System.nanoTime()
+                Log.i(TAG, "Model ready: dir=$dir")
+                return
+            }
+            if (parsed.isFailure) {
+                val e = parsed.exceptionOrNull()!!
+                Log.e(TAG, "Failed to load model", e)
+                // retry 轮的失败已过期（来源已被换掉），不报不落
+                if (!retry) {
+                    PetFormLoadFailure.report(dir, e)
+                    // 导入的形象加载不动时退回内置，但**不改用户设置的键**（同旧 Manager 语义）
+                    if (PetFiles.hasOverride()) {
+                        PetFiles.setSource(PetFiles.Source.Builtin)
+                        PetFormReload.requestForMain()
+                        PetFormReload.requestForOverlay()
+                    }
+                }
+            }
+            if (!retry) return
+        }
+    }
+
+    /** 读 model3.json → FileReferences 解析 moc/贴图 → JNI loadModel/loadMotion。 */
+    private fun parseAndLoad(dir: String) {
+        val normalized = if (dir.endsWith("/")) dir else "$dir/"
+        fun read(rel: String): ByteArray = Live2dPal.loadFileAsBytes(normalized + rel)
+
+        val json = org.json.JSONObject(read(MODEL_JSON_NAME).decodeToString())
+        val refs = json.getJSONObject("FileReferences")
+        val mocName = refs.getString("Moc")
+        val texNames = refs.getJSONArray("Textures").let { arr ->
+            (0 until arr.length()).map { arr.getString(it) }
+        }
+        val loadResult = AyagamiBridge.loadModel(read(mocName), texNames.map { read(it) }.toTypedArray())
+        check(loadResult.startsWith("OK:")) { "loadModel: $loadResult" }
+        canvasAspect = Regex("canvasW=([0-9.]+)").find(loadResult)?.groupValues?.get(1)?.toFloatOrNull()
+            ?.let { w -> Regex("canvasH=([0-9.]+)").find(loadResult)?.groupValues?.get(1)?.toFloatOrNull()?.let { w / it } }
+
+        // 后端探针实测的内容视图（clip 坐标，已含 8% 边距）：决定离屏形状与主界面/悬浮窗的
+        // 绘制基准。旧版离屏是 512² 正方形 + IDENTITY，内容只占 41.8%宽×84%高（实测），
+        // 65% 像素白付帧成本还被放大 → 模糊。现在按内容 aspect 定制非正方离屏、内容满幅。
+        val view = Regex("view=\\[([-\\d.]+),([-\\d.]+),([-\\d.]+),([-\\d.]+)\\]")
+            .find(loadResult)?.groupValues?.let { g ->
+                floatArrayOf(g[1].toFloat(), g[2].toFloat(), g[3].toFloat(), g[4].toFloat())
+            }
+        // 离屏仍是正方形（Rust 等比 contain 让内容长边贴满、短边透明），只是边长从
+        // 512 提到 768：实测 512²≈22-35ms、768²≈35ms、1024²≈40ms 掉帧，768 是
+        // 帧预算内可用的最大分辨率。旧版 512² 里内容只占 35% 像素（41.8%宽×84%高），
+        // 768² + 等比 contain 让内容有效像素 ×(768/430)²≈3.2 倍 → 消除模糊。
+        frameWidth = FRAME_EDGE; frameHeight = FRAME_EDGE
+        if (view != null && view[2] > view[0] && view[3] > view[1]) {
+            contentAspect = (view[2] - view[0]) / (view[3] - view[1])
+        } else {
+            contentAspect = 1f
+        }
+        Log.i(TAG, "content view=${view?.contentToString()} aspect=$contentAspect frame=${frameWidth}x${frameHeight}")
+
+        // ── 待机动作：只认 Motions.Idle ──
+        // 旧实现是「Idle 组优先，否则取目录里第一个 *.motion3.json」。后者对 VTube Studio
+        // 导出的模型是灾难：VTS 的 model3.json 只有 Groups、没有 Motions（呼吸/眨眼由 VTS
+        // 运行时自己算），于是随手抓到的「第一个文件」被当成待机动作。实测樱花miku 抓到的是
+        // Scene1.motion3.json —— 7 条曲线，目标是 Param16/45/63/70/89/90/126 这种无名参数，
+        // 既不含 ParamBreath 也不含 ParamEyeLOpen，于是「不呼吸、不眨眼」，而日志只显示
+        // motion=Scene1，看不出是哪一步错了。
+        // 现在：非 Idle 组一律不加载，缺什么由 [applyIdleFallback] 用程序补齐。
+        warnedParams.clear()
+        val motionsObj = refs.optJSONObject("Motions")
+        val idleGroup = motionsObj?.keys()?.asSequence()?.firstOrNull { it.equals("Idle", ignoreCase = true) }
+        val motionName = idleGroup?.let { group ->
+            motionsObj.optJSONArray(group)?.optJSONObject(0)?.optString("File")?.takeIf { it.isNotBlank() }
+        }
+
+        var breathFromMotion = false
+        var blinkFromMotion = false
+        if (motionName != null) {
+            val text = read(motionName).decodeToString()
+            // 曲线真正驱动了哪些参数 —— 有 motion 不等于它管呼吸
+            val curveIds: Set<String> = runCatching {
+                val curves = org.json.JSONObject(text).optJSONArray("Curves")
+                if (curves == null) emptySet() else buildSet {
+                    for (i in 0 until curves.length()) {
+                        curves.optJSONObject(i)?.optString("Id")?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    }
+                }
+            }.getOrDefault(emptySet())
+            breathFromMotion = "ParamBreath" in curveIds
+            blinkFromMotion = "ParamEyeLOpen" in curveIds || "ParamEyeROpen" in curveIds
+
+            // 动作加载失败**不**连坐模型：一条坏 motion3 不该把形象一起拖死（旧实现用 check 抛错，
+            // 结果整模型退回内置）
+            val r = runCatching { AyagamiBridge.loadMotion(text) }
+                .getOrElse { "FAIL: ${it.message ?: it.javaClass.simpleName}" }
+            if (r.startsWith("OK:")) {
+                Log.i(
+                    TAG,
+                    "motion=$motionName group=$idleGroup curves=${curveIds.size} " +
+                        "breath=$breathFromMotion blink=$blinkFromMotion"
+                )
+            } else {
+                Log.w(TAG, "loadMotion 失败，改用程序化待机：$r")
+                breathFromMotion = false
+                blinkFromMotion = false
+            }
+        } else {
+            val groups = motionsObj?.keys()?.asSequence()?.toList()
+            Log.w(
+                TAG,
+                "model3.json 无 Motions.Idle" +
+                    (if (groups == null) "（无 Motions 段）" else "（现有组：$groups）") +
+                    "；改用程序化呼吸 + 眨眼"
+            )
+        }
+        needBreathFallback = !breathFromMotion
+        needBlinkFallback = !blinkFromMotion
+
+        // ── 物理（physics3.json）──
+        // 衣服、头发、裙摆、尾巴的摆动全靠它。旧实现从不读 FileReferences.Physics，
+        // 模型自带物理也没用，静态得像木偶。顺带解释一个容易误判的现象：内置模型"看着会晃"，
+        // 那份晃动其实是 idle_motion 里烘死的曲线（91 条曲线里就有 Param18/33/37 这些物理输出
+        // 参数），不是物理在跑。
+        val physicsName = refs.optString("Physics").takeIf { it.isNotBlank() }
+        if (physicsName != null) {
+            val r = runCatching { AyagamiBridge.loadPhysics(read(physicsName).decodeToString()) }
+                .getOrElse { "FAIL: ${it.message ?: it.javaClass.simpleName}" }
+            if (r.startsWith("OK:")) Log.i(TAG, "physics=$physicsName $r")
+            else Log.w(TAG, "loadPhysics 失败，模型将无物理摆动：$r")
+        } else {
+            Log.w(TAG, "model3.json 无 FileReferences.Physics，模型无物理摆动")
+        }
+        Log.i(TAG, "loadModel $loadResult motion=$motionName")
+    }
+
+    /**
+     * 渲染一帧 RGBA（[frameWidth]×[frameHeight]，内容满幅）。GL 线程调用。
+     * @return 像素（frameWidth*frameHeight*4），模型未就绪时 null。
+     */
+    fun renderFrame(): ByteArray? {
+        if (!loaded) return null
+        val relative = (System.nanoTime() - startTimeNanos) / 1_000_000_000f
+        // 待机兜底必须在取帧之前写参数，否则这一帧用的还是上一帧的姿态
+        applyIdleFallback(relative)
+        val w = frameWidth; val h = frameHeight
+        return try {
+            AyagamiBridge.renderFrame(relative, w, h).also {
+                check(it.size == w * h * 4) { "frame size ${it.size} expected ${w * h * 4}" }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "renderFrame failed", t)
+            null
+        }
+    }
+
+    /**
+     * 视线连带（语义见 [AyagamiBridge.setLook]）。任意线程可调。
+     *
+     * 失败要可见：模型缺 `ParamAngleX/Y` 或 `ParamEyeBallX/Y` 时 JNI 返回 false，
+     * 旧实现这里套着 runCatching 静默吞掉，"不跟手"就只剩人工试模型一条排查路。
+     */
+    fun setLook(dx: Float, dy: Float) {
+        val ok = runCatching { AyagamiBridge.setLook(dx, dy) }.getOrDefault(false)
+        if (!ok && warnedParams.add("setLook")) {
+            Log.w(TAG, "setLook 部分参数被拒——该模型可能缺 ParamAngleX/Y 或 ParamEyeBallX/Y")
+        }
+    }
+
+    // ── 程序化待机 ──────────────────────────────────────
+
+    /**
+     * 每帧补写待机参数（渲染前调用，GL 线程）。
+     *
+     * 只写 motion **没有**驱动的参数：带 Idle 的模型（如内置梅尔，其曲线含 `ParamBreath`
+     * 与 `ParamEyeLOpen`）完全不受影响，因此不会与 motion 抢同一参数——也就不依赖 JNI 侧
+     * 「外部 override 与 motion 求值谁先谁后」这个尚未确认的顺序。
+     *
+     * 主界面与悬浮窗各有一个 GL 线程，可能并发进来；写入值只取决于 t，重复写同值无害。
+     */
+    private fun applyIdleFallback(t: Float) {
+        if (needBreathFallback) {
+            setParamLogged("ParamBreath", 0.5f + 0.5f * sin(TAU * t / BREATH_PERIOD))
+        }
+        if (needBlinkFallback) {
+            val v = blinkValue(t)
+            setParamLogged("ParamEyeLOpen", v)
+            setParamLogged("ParamEyeROpen", v)
+        }
+    }
+
+    /**
+     * 无状态眨眼曲线：1 = 睁眼，0 = 闭眼。
+     *
+     * 每 [BLINK_PERIOD] 秒眨一次，起点在 [BLINK_START_MIN]..[BLINK_START_MAX] 之间随低频
+     * 正弦缓慢漂移。不用随机数是为了免掉可变状态（两个 GL 线程共享），观感上也看不出死节拍。
+     */
+    private fun blinkValue(t: Float): Float {
+        val phase = t % BLINK_PERIOD
+        val drift = 0.5f + 0.5f * sin(t * 0.37f)
+        val start = BLINK_START_MIN + (BLINK_START_MAX - BLINK_START_MIN) * drift
+        val half = BLINK_DURATION / 2f
+        return when {
+            phase < start -> 1f
+            phase < start + half -> 1f - (phase - start) / half
+            phase < start + BLINK_DURATION -> (phase - start - half) / half
+            else -> 1f
+        }
+    }
+
+    /** `setParam` 失败按 id 只记一次（模型缺该参数时 JNI 返回 false）。 */
+    private fun setParamLogged(id: String, value: Float) {
+        val ok = runCatching { AyagamiBridge.setParam(id, value) }.getOrDefault(false)
+        if (!ok && warnedParams.add(id)) {
+            Log.w(TAG, "setParam 被拒，模型无此参数：$id")
+        }
+    }
+
+    /** 预热模型文件到内存缓存（IO 线程；语义同旧 prewarmModel）。 */
+    fun prewarm(context: Context) {
+        if (!PetFiles.hasOverride()) Live2dPal.prewarmDirectory(context, MODEL_DIR_NAME)
+    }
+}

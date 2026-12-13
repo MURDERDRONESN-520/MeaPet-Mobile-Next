@@ -64,9 +64,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import com.meapet.mobile.R
-import com.meapet.mobile.ui.onboarding.OnboardingTour
-import com.meapet.mobile.ui.onboarding.TourStep
-import com.meapet.mobile.ui.onboarding.tourHole
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation

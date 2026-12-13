@@ -24,46 +24,11 @@
 
 package com.meapet.mobile.live2d
 
-import com.live2d.sdk.cubism.framework.CubismFrameworkConfig.LogLevel
-
+/**
+ * 渲染常量。官方 SDK 移除后（live2d-ayagmi-migration），这里只留我方自己的：
+ * 壁纸模糊曲线、sprite shader 源码。
+ */
 object Live2dDefine {
-    object Scale {
-        const val DEFAULT = 1.0f
-        const val MAX = 2.0f
-        const val MIN = 0.8f
-    }
-
-    object LogicalView {
-        const val LEFT = -1.0f
-        const val RIGHT = 1.0f
-        const val BOTTOM = -1.0f
-        const val TOP = 1.0f
-    }
-
-    object MaxLogicalView {
-        const val LEFT = -2.0f
-        const val RIGHT = 2.0f
-        const val BOTTOM = -2.0f
-        const val TOP = 2.0f
-    }
-
-    object MotionGroup {
-        const val IDLE = "Idle"
-        const val TAP_BODY = "TapBody"
-    }
-
-    object Priority {
-        const val NONE = 0
-        const val IDLE = 1
-        const val NORMAL = 2
-        const val FORCE = 3
-    }
-
-    const val MOC_CONSISTENCY_VALIDATION_ENABLE = true
-    const val DEBUG_LOG_ENABLE = true
-    const val PREMULTIPLIED_ALPHA_ENABLE = true
-    val CUBISM_LOGGING_LEVEL = LogLevel.VERBOSE
-
     /** 壁纸背景模糊：blur=1 时的屏幕像素 σ（全分辨率下）。 */
     const val MAX_BLUR_SIGMA_PX = 12f
 

@@ -1006,6 +1006,12 @@ class AppContainer(
             // 备份换掉的正是「选中的那套」，上一套的加载失败说明到此到期（见 PetFormLoadFailure）。
             com.meapet.mobile.live2d.PetFormLoadFailure.clear()
             com.meapet.mobile.live2d.PetFormApplier.apply(context, settingsManager.getPetForm())
+            // 校准跟着形象走（pet-hitbox-debt）：包里的 pet_calib_<选中值> 已随设置导入落盘，
+            // 这里按新选中的那套装配进运行时对象，否则新形象用的还是上一套的补偿值。
+            val form = settingsManager.getPetForm()
+            com.meapet.mobile.live2d.PetPlacement.setCalib(
+                settingsManager.getPetCalibX(form), settingsManager.getPetCalibY(form)
+            )
             com.meapet.mobile.live2d.PetFormsRevision.bump()
         },
         onSettingsChanged = {
@@ -1139,7 +1145,7 @@ class AppContainer(
 
     /**
      * 接线主界面单击取诗（对齐悬浮窗/桌面语义）：点一下桌宠，命中门控即异步出网取诗，
-     * 诗句经 [Live2dManager.emitTapMessage] 走既有 tap 消息通路（聊天页系统气泡），
+     * 诗句经 [PetTapMessages.emit] 走既有 tap 消息通路（聊天页系统气泡），
      * 并按主界面语音开关朗读。命中时本次轻触不再触发分区语音。
      *
      * 失败档统一（人工裁决 2026-10-18）：检索线出网/超时/检索没有可用文本，或命中后
@@ -1154,7 +1160,7 @@ class AppContainer(
                 ClickPoetryLine.RANDOM -> {
                     applicationScope.launch {
                         val line = clickPoetryFetcher.fetch() ?: return@launch
-                        com.meapet.mobile.live2d.Live2dManager.emitTapMessage(line)
+                        com.meapet.mobile.live2d.PetTapMessages.emit(line)
                         ttsManager.speak(
                             ChatMessage(role = ChatRole.assistant, content = line),
                             TtsManager.Source.MAIN
@@ -1174,7 +1180,7 @@ class AppContainer(
                         }
                         val line = outcome.line
                         if (line != null) {
-                            com.meapet.mobile.live2d.Live2dManager.emitTapMessage(line)
+                            com.meapet.mobile.live2d.PetTapMessages.emit(line)
                             ttsManager.speak(
                                 ChatMessage(role = ChatRole.assistant, content = line),
                                 TtsManager.Source.MAIN
@@ -1182,7 +1188,7 @@ class AppContainer(
                         } else {
                             com.meapet.mobile.live2d.Live2dDelegate.getInstance()
                                 .triggerZoneFeedback(x, y)
-                            com.meapet.mobile.live2d.Live2dManager.emitTapMessage(
+                            com.meapet.mobile.live2d.PetTapMessages.emit(
                                 context.getString(
                                     R.string.poetry_search_line_failed,
                                     outcome.failureReason?.take(ERROR_REASON_MAX_CHARS).orEmpty()
@@ -1301,8 +1307,7 @@ class AppContainer(
                     // 等定源完成再判（pet-form-cold-start-fix 同一信号）。
                     com.meapet.mobile.live2d.PetFormApplier.awaitInitialFormApplied()
                     runCatching {
-                        com.meapet.mobile.live2d.Live2dManager.getInstance()
-                            .prewarmModel(context)
+                        com.meapet.mobile.live2d.core.PetRenderBackend.prewarm(context)
                     }.onFailure { Log.w(TAG, "Live2D 模型预热失败", it) }
                 },
                 // 壁纸解码预热（A2）：IO 线程按目标尺寸解码+裁剪+缩放，

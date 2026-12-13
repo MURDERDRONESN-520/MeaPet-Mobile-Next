@@ -73,8 +73,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.meapet.mobile.R
-import com.meapet.mobile.ui.onboarding.TourStep
-import com.meapet.mobile.ui.onboarding.tourHole
 import com.meapet.mobile.settings.ProviderConfig
 import com.meapet.mobile.settings.ProviderModel
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -127,14 +125,7 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
             providers.forEach { provider ->
                 ProviderCard(
                     provider = provider,
-                    tourTarget = provider.id.equals("nvidia", ignoreCase = true),
                     onEdit = {
-                        // 新手引导：用户真的点开了英伟达的卡才推进到填 Key
-                        if (provider.id.equals("nvidia", ignoreCase = true)) {
-                            com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
-                                com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_CARD
-                            )
-                        }
                         editingId = provider.id
                     },
                     onDelete = {
@@ -149,19 +140,8 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
         }
 
         OutlinedButton(
-            onClick = {
-                // 新手引导：用户真的点了「添加服务」才推进到选预设
-                com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
-                    com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_ADD
-                )
-                showAddDialog = true
-            },
-            // 新引导：点「添加服务」进弹窗选英伟达 → 创建 → 开卡 → 填 Key。
-            // 弹窗内的选预设/创建两步坐标不可靠，锚点沿用本按钮；开卡/填 Key 锚点在卡片上。
-            modifier = Modifier.fillMaxWidth()
-                .tourHole(TourStep.PROVIDER_ADD)
-                .tourHole(TourStep.PROVIDER_PRESET)
-                .tourHole(TourStep.PROVIDER_CREATE),
+            onClick = { showAddDialog = true },
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Spacer(Modifier.width(4.dp))
@@ -247,11 +227,8 @@ private fun ProviderCard(
     provider: ProviderConfig,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    /** 引导「打开英伟达的卡」只框住这一张（新引导锚点）。 */
-    tourTarget: Boolean = false,
 ) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit)
-        .then(if (tourTarget) Modifier.tourHole(TourStep.PROVIDER_CARD) else Modifier)) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -323,14 +300,6 @@ private fun AddProviderDialog(
             } ?: emptyList()
         )
     }
-    // 新手引导：用户真的选了英伟达预设才推进（选别的预设不推进）
-    androidx.compose.runtime.LaunchedEffect(presetId) {
-        if (presetId.equals("nvidia", ignoreCase = true)) {
-            com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
-                com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_PRESET
-            )
-        }
-    }
     // 获取可用模型（对齐 DSH ModelListEditor 的 fetchModels）
     var fetchBusy by remember { mutableStateOf(false) }
     var fetchError by remember { mutableStateOf<String?>(null) }
@@ -364,7 +333,7 @@ private fun AddProviderDialog(
                 if (usePreset) {
                     Text(stringResource(R.string.provider_page_preset_list),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    // 列表本体是一个独立块；引导提示放在块外、其下侧，视觉上不属于列表项。
+                    // 列表本体是一个独立块；说明文字放在块外、其下侧，视觉上不属于列表项。
                     Column {
                         catalog.presets().forEach { p ->
                             // 照抄模型卡「输入类型勾选」的写法：onCheckedChange 直接挂在 Checkbox 上。
@@ -478,10 +447,6 @@ private fun AddProviderDialog(
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_page_cancel)) }
                     Spacer(Modifier.width(8.dp))
                     TextButton(onClick = {
-                        // 新手引导：创建成功才推进到「打开英伟达的卡」
-                        com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
-                            com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_CREATE
-                        )
                         if (usePreset && selectedPreset != null) {
                             onAdd(ProviderConfig(id = selectedPreset.id, displayName = selectedPreset.id,
                                 apiUrl = selectedPreset.baseUrl,
@@ -553,12 +518,6 @@ private fun EditProviderDialog(
                 OutlinedTextField(
                     key, { v ->
                         key = v
-                        // 新手引导：用户真的填了 Key 才推进（空输入不推进）
-                        if (v.isNotBlank() && provider.id.equals("nvidia", ignoreCase = true)) {
-                            com.meapet.mobile.ui.onboarding.OnboardingTour.advanceIfAt(
-                                com.meapet.mobile.ui.onboarding.TourStep.PROVIDER_KEY
-                            )
-                        }
                     },
                     label = { Text(stringResource(R.string.provider_page_key)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),

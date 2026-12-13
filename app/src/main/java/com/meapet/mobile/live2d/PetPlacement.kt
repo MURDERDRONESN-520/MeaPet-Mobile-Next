@@ -103,6 +103,39 @@ object PetPlacement {
         set(clampOffset(offsetX), clampOffset(offsetY), scale)
     }
 
+    /**
+     * 当前形象的**基准校准**（每形象一份，pet-hitbox-debt，人裁 2026-12-11 落 DataStore 派生键）。
+     *
+     * 与上面的 offsetX/offsetY 是两回事：那两个是用户把形象"挪到哪"（全局一份、参与绘制），
+     * 这两个是"这套立绘的居中基准该往哪补"（只喂基准矩形 = 命中/分区/可达带，不改画面）。
+     * 装配时机与全局摆位一致（启动定源、切形象、备份恢复），GL 线程读这里、读不了 DataStore。
+     */
+    @Volatile
+    var calibX = 0f
+        private set
+
+    @Volatile
+    var calibY = 0f
+        private set
+
+    fun setCalib(x: Float, y: Float) {
+        calibX = clampOffset(x)
+        calibY = clampOffset(y)
+        _tick.update { it + 1 }
+    }
+
+    /**
+     * 几何真值（surface 尺寸 / 内容 aspect）变了、但摆位真值没变时，单独发一次重绘信号。
+     *
+     * 开发者选项的 T 字覆盖层只在 tick 变化时重绘（TapZoneOverlayView），而它的框读的是
+     * Live2dDelegate.hitRect()——后者依赖 windowWidth/Height 与 contentAspect。这两者就绪/变化时
+     * 若不发 tick，覆盖层会停在首帧按默认 aspect=1 画出的过宽框（"不实大小"），直到用户旋转
+     * 或调一次位置大小（那些会走 set()/setCalib() 顺带 bump）才重画变正常。这里补上这一跳。
+     */
+    fun bumpGeometry() {
+        _tick.update { it + 1 }
+    }
+
     fun setShowTapZones(enabled: Boolean) {
         showTapZones = enabled
         _tick.update { it + 1 }

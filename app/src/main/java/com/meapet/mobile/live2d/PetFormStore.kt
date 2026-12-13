@@ -24,6 +24,11 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import com.meapet.mobile.R
+import com.meapet.mobile.live2d.moc3.Moc3Analyzer
+import com.meapet.mobile.live2d.moc3.Moc3FixGate
+import com.meapet.mobile.live2d.moc3.Moc3Format
+import com.meapet.mobile.live2d.moc3.Moc3Patcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -77,6 +82,9 @@ class PetFormStore(private val context: Context) {
         /** 目录内元信息文件名。 */
         const val META = "meta.json"
 
+        /** 导入时统一改名后的 model3 文件名（加载端只认这个，见 PetRenderBackend）。 */
+        const val MODEL_JSON = "mea.model3.json"
+
         /** PNG 立绘在目录内的文件名。 */
         const val IMAGE = "image.png"
         const val MIN_MAX_EDGE = 512
@@ -86,6 +94,9 @@ class PetFormStore(private val context: Context) {
 
         /** 单个模型解码后纹理总量预算（含 mipmap 约 1/3 开销）。 */
         private const val TEXTURE_BUDGET_BYTES = 120L * 1024 * 1024
+
+        /** 单个模型解压后的硬上限：防 zip 炸弹/畸形包写满存储（1 GiB，正常模型包远小于此）。 */
+        private const val MAX_UNCOMPRESSED_BYTES = 1L * 1024 * 1024 * 1024
 
         /** 每像素 RGBA 4 字节 + mipmap 约 1/3。 */
         private const val BYTES_PER_PIXEL_WITH_MIP = 5.32
@@ -197,6 +208,27 @@ class PetFormStore(private val context: Context) {
         val displayName: String,
         val bytes: Long,
         val type: String,
+        /**
+         * 这套是不是"去水印派生"出来的、从哪套派生的（人裁 2026-12-13）。
+         * 派生形象本身就是"修过的文件"，源形象就是"原值"，所以这里只记父子关系，
+         * 不记被改动槽位的原值（那条路线已被同一条裁撤销）。
+         */
+        val derivedFrom: String? = null,
+    )
+
+    /** 一次"另存成去水印形象"的结果。 */
+    data class WashedReport(
+        val id: String,
+        val displayName: String,
+        val sourceId: String,
+        val hiddenMeshes: Int,
+        val changedSlots: Int,
+        val bytes: Long,
+        /**
+         * true = 幂等复用：该源此前已有派生，本次没有新建，直接返回那一份（人裁 2026-12-13 禁止同母多派生）。
+         * 复用时 [hiddenMeshes]/[changedSlots] 无新补丁可报，UI 走"已存在、已切到"文案而非"隐藏 N 个网格"。
+         */
+        val reused: Boolean = false,
     )
 
     data class ImportReport(
@@ -207,6 +239,18 @@ class PetFormStore(private val context: Context) {
         val estimatedVramBytes: Long,
     )
 
+    /** 删源结果的三种形态（人裁 2026-12-13：删源先把派生补完为完全体，再真删）。 */
+    sealed class DeleteOutcome {
+        /** 源已删。[completedDerivedId] = 被补完为独立形象的派生 id（没有派生则 null）。 */
+        data class Deleted(val completedDerivedId: String?) : DeleteOutcome()
+
+        /** 补完失败：源保留、派生不动，[detail] 只进日志/括注，不给用户看。 */
+        data class CompletionFailed(val detail: String) : DeleteOutcome()
+
+        /** 源目录不在 pet 根内或已不存在。 */
+        object NotFound : DeleteOutcome()
+    }
+
     fun root(): File = PetFiles.root(context)
 
     /**
@@ -216,16 +260,89 @@ class PetFormStore(private val context: Context) {
      * "2048 档没动" 和 "原画质被设备夹到 16383"。后者另记一笔 `original: true`，
      * 将来要按原档重导时读那个字段，别去猜 edge。
      */
-    private fun metaJson(name: String, type: String, edge: Int, original: Boolean): String {
+    private fun metaJson(
+        name: String,
+        type: String,
+        edge: Int,
+        original: Boolean,
+        derivedFrom: String? = null,
+    ): String {
         val o = JSONObject()
             .put("name", name)
             .put("type", type)
             .put("edge", edge)
         if (original) o.put("original", true)
+        if (derivedFrom != null) o.put("derivedFrom", derivedFrom)
         return o.put("importedAt", System.currentTimeMillis()).toString()
     }
 
     fun dirOf(id: String): File = File(root(), id)
+
+    /**
+     * 「去水印」派生的结果分支（人裁 2026-12-13：底层采纳脚本的另存、表层是新形象）。
+     *
+     * 用分支类型而不是"失败字符串"，是因为 UI 对这三种情况说的话完全不同：
+     * 拒绝要解释为什么不敢修，无目标要说"这套本来就干净"。
+     */
+    sealed class WashOutcome {
+        /** 已另存出一套去水印形象。 */
+        data class Done(val report: WashedReport) : WashOutcome()
+
+        /** 判定目标超过清除闸（[com.meapet.mobile.live2d.moc3.Moc3FixGate.MAX_HIDE]），未另存。 */
+        data class Refused(val targets: Int) : WashOutcome()
+
+        /** 这套判不出可疑网格，没有可另存的东西。 */
+        object NothingToWash : WashOutcome()
+
+        /**
+         * 没能另存。[failure] 是给用户挑文案用的类别，[detail] 是给日志/括注用的技术诊断串
+         * （不是本地化文案）——本类不读 strings.xml，用户的话由调用侧（SettingsViewModel）组装。
+         *
+         * 为什么不在这里 getString：实测（2026-12-13）开了 `isIncludeAndroidResources` 让
+         * Robolectric 改读真 manifest，`MeaPetApplication.onCreate` 就在单测里真跑起来，
+         * 连带把 3 条 Knowledge*MigrationTest 与 PetFormApplierTimingTest 变红。
+         * 存储层只报事实、不组文案，JVM 单测才能钉住它而不必付那笔全局代价。
+         */
+        data class Failed(val failure: WashFailure, val detail: String? = null) : WashOutcome()
+    }
+
+    /** [WashOutcome.Failed] 的类别。每一个都对应一句给用户的话，映射在 SettingsViewModel。 */
+    enum class WashFailure {
+        /** 目录不在 pet 根内或已不存在（可能被删过）。 */
+        SOURCE_MISSING,
+
+        /** PNG 形象没有 moc3，谈不上注入网格。 */
+        NOT_LIVE2D,
+
+        /** 目录里没有 [MODEL_JSON]，定位不到 moc3（半成品的处置不归这一格）。 */
+        MODEL_JSON_MISSING,
+
+        /** model3.json 指的 moc3 不在目录里。detail = 那个相对路径。 */
+        MOC_MISSING,
+
+        /** moc3 解析失败（文件损坏或不是 moc3）。detail = 解析器给的原因。 */
+        PARSE,
+
+        /** 补丁回读校验未通过，因此不落盘。 */
+        VERIFY,
+
+        /** 临时目录建不出来。 */
+        MKDIR,
+
+        /** 临时目录改名成正式形象失败（目标已存在？）。 */
+        LANDING,
+
+        /** 其余 IO 错误。detail = 异常消息。 */
+        INTERNAL,
+    }
+
+    /**
+     * 落地过程中某一步的失败——类别在**抛出点**就定好。
+     *
+     * 不这么写的话 catch 只能按异常类型猜，而 `mkdirs()` 返回 false、`renameTo()` 返回 false、
+     * 校验不过这三处抛的都是普通 [IOException]，猜不出来，三个类别会变成不可达的装饰。
+     */
+    private class WashStepException(val failure: WashFailure, message: String) : IOException(message)
 
     /** 已导入（清点 meta.json；缺 meta 的目录一律不认，避免半成品被切过去）。 */
     fun installed(): List<Installed> = runCatching {
@@ -237,6 +354,7 @@ class PetFormStore(private val context: Context) {
                     displayName = meta?.optString("name").orEmpty().ifBlank { dir.name },
                     bytes = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() },
                     type = meta?.optString("type").orEmpty().ifBlank { "live2d" },
+                    derivedFrom = meta?.optString("derivedFrom").orEmpty().ifBlank { null },
                 )
             }
             ?.sortedByDescending { it.id }
@@ -257,6 +375,132 @@ class PetFormStore(private val context: Context) {
     }
 
     /**
+     * 删源形象（人裁 2026-12-13）：派生靠 `../源id/` 引用源的贴图，直接删会让派生悬空。
+     * 所以先把每个 `derivedFrom == sourceId` 的派生**补完为完全体**（复制被引用文件进派生、
+     * 引用改回本地名、清 derivedFrom），全部成功后才真删源。不做"删 A 实际替换成 B"的偷换。
+     *
+     * 补完失败时源保留、派生不动（[DeleteOutcome.CompletionFailed]）；取消是一等公民，原样抛。
+     * 批量清（[clearAll]）不走这里——它没有"保留派生"意图，裸删即可。
+     */
+    suspend fun deleteSourceWithDerivative(sourceId: String): DeleteOutcome = withContext(Dispatchers.IO) {
+        val src = dirOf(sourceId)
+        if (!insideRoot(src) || !src.isDirectory) return@withContext DeleteOutcome.NotFound
+
+        val children = installed().filter { it.derivedFrom == sourceId }
+        val completedIds = mutableListOf<String>()
+        for (child in children) {
+            when (val r = completeDerivative(sourceId, child.id)) {
+                is CompletionResult.Ok -> completedIds.add(r.id)
+                is CompletionResult.Fail -> return@withContext DeleteOutcome.CompletionFailed(r.detail)
+            }
+        }
+        src.deleteRecursively()
+        DeleteOutcome.Deleted(completedIds.firstOrNull())
+    }
+
+    private sealed class CompletionResult {
+        data class Ok(val id: String) : CompletionResult()
+        data class Fail(val detail: String) : CompletionResult()
+    }
+
+    /**
+     * 把一套派生补完为完整独立形象：先把源的全套文件 + 派生的补丁 moc3 落进临时目录，
+     * 再原子换入。绝不原地 copyTree(src, childDir) —— 那会让源的 moc3 覆盖掉补丁版。
+     */
+    private suspend fun completeDerivative(sourceId: String, childId: String): CompletionResult {
+        val src = dirOf(sourceId)
+        val childDir = dirOf(childId)
+        val stamp = System.currentTimeMillis()
+        val tmp = File(root(), ".tmp-$stamp-complete-$childId")
+        val backup = File(root(), ".bak-$stamp-complete-$childId")
+        // 所有失败出口统一清 tmp（含 early return），不留半截目录。成功路径 tmp 已 rename 走、不调。
+        fun fail(detail: String): CompletionResult {
+            runCatching { tmp.deleteRecursively() }
+            return CompletionResult.Fail(detail)
+        }
+        try {
+            if (tmp.exists()) tmp.deleteRecursively()
+            if (!tmp.mkdirs()) return fail("mkdir 失败：${tmp.path}")
+
+            val modelFile = File(src, MODEL_JSON)
+            if (!modelFile.isFile) return fail("源缺 $MODEL_JSON")
+            val mocRel = runCatching {
+                JSONObject(modelFile.readText()).getJSONObject("FileReferences").getString("Moc")
+            }.getOrNull().orEmpty()
+            if (mocRel.isBlank()) return fail("源 model3.json 缺 Moc")
+
+            // 源的全套文件（含源 model3.json 的本地相对引用）复制进 tmp，排除 meta 与源 moc3。
+            // 派生补丁 moc3 随后单独写入 —— 补丁版胜出，绝不被源版覆盖。
+            copyTree(src, tmp, excludes = setOf(META, mocRel))
+            val patchedMoc = File(childDir, mocRel)
+            if (!patchedMoc.isFile) return fail("派生缺补丁 moc3：$mocRel")
+            val dstMoc = File(tmp, mocRel)
+            dstMoc.parentFile?.mkdirs()
+            patchedMoc.inputStream().use { input -> dstMoc.outputStream().use { input.copyTo(it) } }
+
+            // meta 删 derivedFrom（完全体 = 普通独立形象；源已删，不留悬空指针）。
+            val meta = runCatching { JSONObject(File(childDir, META).readText()) }
+                .getOrElse { return fail("派生 meta 解析失败") }
+            meta.remove("derivedFrom")
+            File(tmp, META).writeText(meta.toString())
+
+            // 校验：model3.json 的所有相对引用都在 tmp 内可读；补丁 moc3 与源 moc3 不同字节。
+            val bad = referencedFiles(File(tmp, MODEL_JSON).readText()).firstOrNull { !File(tmp, it).isFile }
+            if (bad != null) return fail("补完后引用文件缺失：$bad")
+            if (srcMocBytes(src, mocRel).contentEquals(dstMoc.readBytes())) {
+                return fail("补完写入的是源 moc3 而非补丁版")
+            }
+
+            // 原子换入：child → backup，tmp → child；第二步失败则回滚 backup → child。
+            if (backup.exists()) backup.deleteRecursively()
+            if (!childDir.renameTo(backup)) return fail("备份派生目录失败")
+            if (!tmp.renameTo(childDir)) {
+                // 双 rename 皆败时 child 会滞留在 .bak-*（数据仍在，只是目录名变了）。
+                // 回滚必须查返回值：若回滚也失败，明确报错（源不删、派生留 backup），不让调用方误以为已恢复。
+                val rolledBack = backup.renameTo(childDir)
+                return if (rolledBack) fail("补完目录换入失败（已回滚）")
+                       else fail("补完目录换入失败且回滚失败：派生留在 ${backup.name}")
+            }
+            backup.deleteRecursively()
+            return CompletionResult.Ok(childId)
+        } catch (t: CancellationException) {
+            runCatching { tmp.deleteRecursively() }
+            throw t
+        } catch (t: Throwable) {
+            Log.e(TAG, "补完派生失败：$childId", t)
+            return fail(describe(t))
+        }
+    }
+
+    private fun srcMocBytes(src: File, mocRel: String): ByteArray = File(src, mocRel).readBytes()
+
+    /**
+     * 补完校验只列**运行时实读**的相对引用（见 `PetRenderBackend.parseAndLoad`）：
+     * Moc / Textures / Physics / Motions.<组>[].File。
+     * 不列 DisplayInfo(cdi3)/Pose/Expressions(exp3)——运行时不读它们，源里即使有缺失引用也不影响加载，
+     * 收进校验只会让"含可选悬空引用的源"永远删不掉（审查 2026-12-13 修正）。
+     * 注意：这些引用在补完后的 tmp 里是**本地相对名**（copyTree 复制的是源 model3.json 原文），不是 ../。
+     */
+    private fun referencedFiles(modelText: String): List<String> {
+        val result = mutableListOf<String>()
+        val refs = runCatching { JSONObject(modelText).optJSONObject("FileReferences") }.getOrNull() ?: return result
+        refs.optString("Moc").takeIf { it.isNotBlank() }?.let { result.add(it) }
+        refs.optJSONArray("Textures")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { result.add(it) }
+        }
+        refs.optString("Physics").takeIf { it.isNotBlank() }?.let { result.add(it) }
+        refs.optJSONObject("Motions")?.let { groups ->
+            for (name in groups.keys()) {
+                val arr = groups.optJSONArray(name) ?: continue
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.optString("File")?.takeIf { it.isNotBlank() }?.let { result.add(it) }
+                }
+            }
+        }
+        return result
+    }
+
+    /**
      * 数据管理用（data-category-clear）：删掉全部已导入形象。@return 实际删掉的套数。
      *
      * 只认 [installed] 认得的目录（缺 meta 的一律不动——不是"目录都删掉"，
@@ -264,6 +508,231 @@ class PetFormStore(private val context: Context) {
      * （与逐条删除同口径：删掉选中的那套必须让它回落内置，否则立绘挂在一个已不存在的目录上）。
      */
     fun clearAll(): Int = installed().count { delete(it.id) }
+
+    /**
+     * 把一套已导入的 Live2D 形象**另存成"去水印"派生形象**（人裁 2026-12-13）。
+     *
+     * 形状（2026-12-13 人裁改为**仅存差异**）：派生目录只放三样——打了补丁的 moc3（相对路径与源
+     * `FileReferences.Moc` 一致）、改写过引用的 `mea.model3.json`、`meta.json`（记 `derivedFrom`）。
+     * 贴图 / physics / motion 等未改文件**不复制**，model3.json 里对应引用改写成 `../<源id>/xxx`
+     * 指回源目录；加载时 `parseAndLoad` 纯字符串拼路径 → `PetFiles.resolveInside` 用 canonicalFile
+     * 消解 `..`，仍在 pet 根内即放行（前提正例见 `PetFilesTest.acceptsSiblingDirReferenceInsideRoot`）。
+     * `Moc` 引用不动（补丁 moc3 就在派生目录内）。好处：平时省磁盘、备份包不再翻倍。
+     * 配套义务：删源前须先把派生补完为完全体（[deleteSourceWithDerivative]），否则派生悬空。
+     *
+     * 为什么这样比"原地改写 + 记录原值"好（那两条实测）：
+     * - 源形象永不被改写 ⇒ 反证 ② 那条坏掉的 `restore` 与 `writeBack()` 的 SAF 流重写都不需要存在；
+     *   "还原"退化成删掉派生形象（[delete]，已有能力）。
+     * - "修过没有"的答案变成"有没有对应的派生形象"，由 `meta.json` 的 `derivedFrom` 承载；
+     *   扫描判不出来（反证 ⑦：修后 主犯 0 / 候选 0 / 已隐藏 1），名字带「（去水印）」也只是显示层猜测。
+     *
+     * **幂等**（人裁 2026-12-13 禁止同母多派生）：同一源第二次调用不再新建，直接返回第一次的派生
+     * （[WashedReport.reused] = true）；理由=脚本跑几次没区别。对派生自身再派生仍判 [WashOutcome.NothingToWash]。
+     *
+     * 只走普通清除（主犯 + 连带）：派生出来的东西是要当立绘显示的，候选那一档的误伤代价
+     * 在这里比在"给个文件就修"的扩展页更实在。深度清除仍只在扩展页对单个文件提供。
+     *
+     * 原子性：补丁校验不过或落地失败就删掉临时目录，源形象与已导入列表都不动。
+     */
+    suspend fun washMark(sourceId: String, derivedName: String): WashOutcome =
+        withContext(Dispatchers.IO) {
+            val src = dirOf(sourceId)
+            if (!insideRoot(src) || !src.isDirectory) {
+                return@withContext WashOutcome.Failed(WashFailure.SOURCE_MISSING)
+            }
+
+            // 幂等门（人裁 2026-12-13 禁止同母多派生）：该源此前已有派生就直接返回那一份，
+            // 不新建、不再跑 analyze（脚本跑几次没区别）。installed() 已按 id 降序，重复行取最新。
+            val existing = installed().firstOrNull { it.derivedFrom == sourceId }
+            if (existing != null) {
+                val existingDir = dirOf(existing.id)
+                val bytes = existingDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                Log.i(TAG, "派生幂等复用：$sourceId → ${existing.id}（已存在，不新建）")
+                return@withContext WashOutcome.Done(
+                    WashedReport(
+                        id = existing.id,
+                        displayName = existing.displayName,
+                        sourceId = sourceId,
+                        hiddenMeshes = 0,
+                        changedSlots = 0,
+                        bytes = bytes,
+                        reused = true,
+                    )
+                )
+            }
+
+            val srcMeta = runCatching { JSONObject(File(src, META).readText()) }.getOrNull()
+                ?: return@withContext WashOutcome.Failed(WashFailure.SOURCE_MISSING)
+            if (srcMeta.optString("type").ifBlank { "live2d" } != "live2d") {
+                return@withContext WashOutcome.Failed(WashFailure.NOT_LIVE2D)
+            }
+
+            // 落地约定：导入时统一改名 mea.model3.json（importOneModel），派生沿用同一条
+            val modelFile = File(src, MODEL_JSON)
+            if (!modelFile.isFile) {
+                return@withContext WashOutcome.Failed(WashFailure.MODEL_JSON_MISSING)
+            }
+            val mocRel = runCatching {
+                JSONObject(modelFile.readText()).getJSONObject("FileReferences").getString("Moc")
+            }.getOrNull().orEmpty()
+            val srcMoc = if (mocRel.isNotBlank()) File(src, mocRel) else null
+            if (srcMoc == null || !srcMoc.isFile) {
+                return@withContext WashOutcome.Failed(WashFailure.MOC_MISSING, mocRel)
+            }
+
+            val report = try {
+                Moc3Analyzer.analyze(srcMoc.readBytes())
+            } catch (e: Moc3Format.Error) {
+                return@withContext WashOutcome.Failed(WashFailure.PARSE, e.message.orEmpty())
+            } catch (t: Throwable) {
+                Log.e(TAG, "派生前分析失败", t)
+                return@withContext WashOutcome.Failed(WashFailure.PARSE, describe(t))
+            }
+            val targets = report.normalTargets
+            if (targets.isEmpty()) return@withContext WashOutcome.NothingToWash
+            when (val gate = Moc3FixGate.decide(targets.size)) {
+                is Moc3FixGate.Decision.Refused -> return@withContext WashOutcome.Refused(gate.targets)
+                is Moc3FixGate.Decision.Allowed -> Unit
+            }
+
+            val stamp = System.currentTimeMillis()
+            val tmp = File(root(), ".tmp-$stamp-wash")
+            try {
+                if (tmp.exists()) tmp.deleteRecursively()
+                if (!tmp.mkdirs()) throw WashStepException(WashFailure.MKDIR, "mkdir 失败：${tmp.path}")
+
+                // 仅存差异：补丁 moc3 从【源】直接写到 tmp（源永不改写），不整棵复制贴图/motion 等。
+                // hide 内部会为 output 建父目录，所以 moc3 在子目录（mocRel 含 /）也安全。
+                val patched = Moc3Patcher.hide(srcMoc, File(tmp, mocRel), targets.map { it.index })
+                if (!patched.verified || !patched.sameSize) {
+                    Log.w(TAG, "派生补丁校验未通过，不落地：verified=${patched.verified} sameSize=${patched.sameSize}")
+                    throw WashStepException(
+                        WashFailure.VERIFY,
+                        "回读校验未通过（verified=${patched.verified} sameSize=${patched.sameSize}）",
+                    )
+                }
+
+                // 贴图/physics/motion/displayInfo 等未改文件不复制，引用改写成 ../<源id>/xxx 指回源。
+                File(tmp, MODEL_JSON).writeText(rewriteReferencesToSource(modelFile.readText(), sourceId))
+
+                val id = "live2d-$stamp"
+                val sourceName = srcMeta.optString("name").orEmpty().ifBlank { sourceId }
+                File(tmp, META).writeText(
+                    metaJson(
+                        name = derivedName,
+                        type = "live2d",
+                        edge = srcMeta.optInt("edge", DEFAULT_MAX_EDGE),
+                        original = srcMeta.optBoolean("original", false),
+                        derivedFrom = sourceId,
+                    )
+                )
+
+                val target = dirOf(id)
+                if (tmp.exists() && !tmp.renameTo(target)) {
+                    throw WashStepException(WashFailure.LANDING, "rename 失败：${tmp.name} → ${target.name}（目标已存在？）")
+                }
+                val bytes = target.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                Log.i(TAG, "派生去水印形象：$sourceName($sourceId) → $id，隐藏 ${targets.size} 个网格，改动 ${patched.changedSlots} 处，落地 ${bytes / 1024 / 1024}MB")
+                WashOutcome.Done(
+                    WashedReport(
+                        id = id,
+                        displayName = derivedName,
+                        sourceId = sourceId,
+                        hiddenMeshes = targets.size,
+                        changedSlots = patched.changedSlots,
+                        bytes = bytes,
+                    )
+                )
+            } catch (t: Throwable) {
+                // 取消是一等公民：不吞成 Failed，也不让调用侧看见"另存失败"这种用户可读到的假结论
+                // （与 Moc3ToolController.applyFix 同一口径）。临时目录仍要清掉。
+                if (t is CancellationException) {
+                    runCatching { tmp.deleteRecursively() }
+                    throw t
+                }
+                Log.e(TAG, "派生去水印失败", t)
+                runCatching { tmp.deleteRecursively() }
+                val kind = (t as? WashStepException)?.failure ?: WashFailure.INTERNAL
+                WashOutcome.Failed(kind, describe(t))
+            }
+        }
+
+    /** 目录整棵复制（跳过一组指定相对名）。删源补完时用它把源的全套文件搬进派生的临时完全体。 */
+    private fun copyTree(from: File, to: File, excludes: Set<String> = emptySet()) {
+        val limit = MAX_UNCOMPRESSED_BYTES
+        var copied = 0L
+        from.walkTopDown().forEach { f ->
+            if (!f.isFile) return@forEach
+            val rel = f.relativeTo(from).path.replace(File.separatorChar, '/')
+            if (rel in excludes) return@forEach
+            val dst = File(to, rel)
+            dst.parentFile?.mkdirs()
+            f.inputStream().use { input ->
+                dst.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        copied += n
+                        if (copied > limit) throw IOException("复制超过 ${limit} 字节上限")
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 把 model3.json 里指向【派生目录内未落地文件】的相对引用改写成 `../<源id>/xxx`，
+     * 让它们指回源形象目录。`Moc` 不动——补丁 moc3 就在派生目录内、名字与源一致。
+     *
+     * 权威字段参照 vendored ayagami `meta.rs` 的 FileReferences（moc/textures/physics/display_info），
+     * 再加本仓运行时实际读的 `Motions.*[].File`（`PetRenderBackend.parseAndLoad`）与常见 `Pose`/`Expressions`。
+     * 用 org.json 逐字段改而非字符串替换：字符串替换会踩空白/转义/贴图名里含 `moc3` 等情形。
+     * 加载端只 getJSONObject/getJSONArray，不比对字节，故重序列化的空白/键序变化无碍。
+     *
+     * @param sourceId 必须是 pet 根下的目录名（来自 installed()/dir.name，不含 `/`）；防御性校验一次。
+     */
+    private fun rewriteReferencesToSource(modelText: String, sourceId: String): String {
+        require(!sourceId.contains('/') && sourceId != ".." && sourceId.isNotBlank()) {
+            "非法 sourceId（不能含路径分隔符）：$sourceId"
+        }
+        val json = JSONObject(modelText)
+        val refs = json.optJSONObject("FileReferences") ?: return json.toString()
+        val prefix = "../$sourceId/"
+
+        fun rewrite(v: String?): String? = when {
+            v.isNullOrBlank() -> v
+            v.startsWith("/") || v.startsWith("..") -> v // 已是绝对路径/上层引用，不二次加前缀
+            else -> prefix + v
+        }
+
+        // Textures[]：贴图全部指回源
+        refs.optJSONArray("Textures")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optString(i).takeIf { it.isNotBlank() }?.let { arr.put(i, rewrite(it)) }
+            }
+        }
+        // 单字符串引用字段
+        for (key in arrayOf("Physics", "DisplayInfo", "Pose")) {
+            refs.optString(key).takeIf { it.isNotBlank() }?.let { refs.put(key, rewrite(it)) }
+        }
+        // Motions / Expressions：Map<组名, Array<{File:...}>>
+        for (groupKey in arrayOf("Motions", "Expressions")) {
+            val groups = refs.optJSONObject(groupKey) ?: continue
+            for (name in groups.keys()) {
+                val arr = groups.optJSONArray(name) ?: continue
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    item.optString("File").takeIf { it.isNotBlank() }?.let { item.put("File", rewrite(it)) }
+                }
+            }
+        }
+        return json.toString()
+    }
+
+    private fun describe(t: Throwable): String =
+        t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
 
     /**
      * 导入一个 Live2D 模型 zip：**包里有几套就导成几套形象**。
@@ -525,6 +994,7 @@ class PetFormStore(private val context: Context) {
             ?: throw IOException(context.getString(R.string.petform_error_read_file))
         openZipStream(stream).use { zis ->
             val buf = ByteArray(64 * 1024)
+            var totalOut = 0L
             while (true) {
                 val e = zis.nextEntry ?: break
                 if (e.isDirectory) { zis.closeEntry(); continue }
@@ -543,6 +1013,10 @@ class PetFormStore(private val context: Context) {
                     while (true) {
                         val n = zis.read(buf)
                         if (n <= 0) break
+                        totalOut += n
+                        if (totalOut > MAX_UNCOMPRESSED_BYTES) {
+                            throw IOException(context.getString(R.string.petform_error_zip_too_large))
+                        }
                         out.write(buf, 0, n)
                     }
                 }

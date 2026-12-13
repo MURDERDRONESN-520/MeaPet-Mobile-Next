@@ -55,14 +55,12 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 @Composable
 internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     // 两个导入入口合并成一个（用户 2026-11-04）：选文件那一步本来就该由系统挑，
-    // 而不是先让用户替系统回答"这是图片还是模型包"——答错的代价是一次失败导入。
-    // 分派只看扩展名：猜错的代价是各自那句明确报错（zip 走图片解码会说"不是能解码的图片"，
-    // 图片走模型包会说"包里没有 .model3.json"），不会静默导成别的东西。
+    // 而不是先让用户替系统回答"这是图片还是模型包"。
+    // 分派不再看扩展名——类型判定改由 VM 侧按内容嗅探
+    // （com.meapet.mobile.live2d.PetImportInspector）：被微信存成 .bin 的模型包与
+    // 恰好叫 xxx.zip 的图片都能判对，UI 只负责把 Uri 交出去。
     val pickForm = filePickerHost(viewModel.useBuiltinFilePicker()) { uri ->
-        uri ?: return@filePickerHost
-        val name = uri.lastPathSegment.orEmpty()
-        if (name.endsWith(".zip", ignoreCase = true)) viewModel.importPetLive2d(uri)
-        else viewModel.importPetPng(uri)
+        if (uri != null) viewModel.importPetForm(uri)
     }
 
     Text(
@@ -85,19 +83,36 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         val formKey = (if (form.type == "png") "png:" else "live2d:") + form.id
         val typePrefix = if (form.type == "png") stringResource(R.string.settings_petform_prefix_png)
         else stringResource(R.string.settings_petform_prefix_live2d)
+        // 派生出来的那套不再给「去水印」：派生的派生要不要允许属未决（提案 §7 第 6 格），先不给入口
+        val washable = form.type == "live2d" && form.derivedFrom == null
+        // 副标题里写的是源形象的名字而不是 id：id 长得像 live2d-1734052800000，
+        // 用户在列表里认不出那是哪一套。源已被删掉时退回 id（至少能看出"来自一个已不在的形象"）。
+        val sourceLabel = form.derivedFrom?.let { srcId ->
+            state.petForms.firstOrNull { it.id == srcId }?.displayName ?: srcId
+        }
         PetFormRow(
             title = form.displayName,
-            subtitle = typePrefix + readableSize(form.bytes),
+            subtitle = typePrefix +
+                (if (sourceLabel != null)
+                    stringResource(R.string.settings_petform_wash_from_fmt, sourceLabel) + " · "
+                else "") +
+                readableSize(form.bytes),
             selected = state.petForm == formKey,
             onClick = { viewModel.selectPetForm(formKey) },
             onDelete = { viewModel.deletePetForm(form.id) },
+            onWash = if (washable && !state.petWashBusy) { { viewModel.washPetForm(form.id) } } else null,
         )
     }
 
     Spacer(Modifier.height(8.dp))
     OutlinedButton(
-        onClick = { pickForm.open(listOf("image/*", "application/zip", "application/octet-stream")) },
-        enabled = !state.petImportBusy,
+        // 过滤放宽到 */*：类型判定已由内容嗅探负责（见 com.meapet.mobile.live2d.PetImportInspector），
+        // 按 MIME 过滤等于让提供方的猜测决定用户能不能看到自己的文件——同一个 zip 在不同 ROM 上会分别报
+        // application/zip / application/x-zip-compressed / application/octet-stream 甚至空，
+        // 被微信存成 .bin 的模型包则根本不在 image/* 与 application/zip 两档里。
+        // 选错也不会导错：分派之前先识别，识别不出就给一句明话。
+        onClick = { pickForm.open(PICK_MIMES) },
+        enabled = !state.petImportBusy && !state.petWashBusy,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
@@ -113,11 +128,12 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         onClick = { viewModel.resetPetPlacement() },
         modifier = Modifier.fillMaxWidth()
     ) { Text(stringResource(R.string.settings_petform_reset_placement)) }
-    if (state.petImportBusy) {
+    if (state.petImportBusy || state.petWashBusy) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(
-                stringResource(R.string.settings_petform_unzipping),
+                if (state.petWashBusy) stringResource(R.string.petform_wash_busy)
+                else stringResource(R.string.settings_petform_unzipping),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -180,6 +196,17 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
 private fun readableSize(bytes: Long): String =
     if (bytes >= 1024 * 1024) "${bytes / 1024 / 1024} MB" else "${(bytes / 1024).coerceAtLeast(1)} KB"
 
+/**
+ * 形象导入入口的 MIME 组：放宽成「星号斜杠星号」。
+ *
+ * 类型判定已改由内容嗅探（[com.meapet.mobile.live2d.PetImportInspector]）负责，选择器再按 MIME
+ * 过滤就等于让提供方的猜测决定用户能不能看到自己的文件：同一个 zip 在不同 ROM 上会分别报
+ * `application/zip`、`application/x-zip-compressed`、`application/octet-stream` 甚至空；
+ * 被微信/QQ 存成 `.bin` 或无扩展名的模型包则两档都不在。内置选择器侧的 `extensionsFor`
+ * 认这组为「不按扩展名卡」，两侧同口径。
+ */
+internal val PICK_MIMES = listOf("*/*")
+
 @Composable
 private fun PetFormRow(
     title: String,
@@ -187,6 +214,7 @@ private fun PetFormRow(
     selected: Boolean,
     onClick: () -> Unit,
     onDelete: (() -> Unit)?,
+    onWash: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -203,6 +231,11 @@ private fun PetFormRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        // 「去水印」与删除同在这一行（人裁 2026-12-13：入口好放——产出就是列表里多一行，
+        // 不需要在"修/不修"之间做状态切换）。两个都是 TextButton，不用图标所以不给 contentDescription。
+        if (onWash != null) {
+            TextButton(onClick = onWash) { Text(stringResource(R.string.settings_petform_wash_action)) }
         }
         if (onDelete != null) {
             TextButton(onClick = onDelete) { Text(stringResource(R.string.settings_delete)) }

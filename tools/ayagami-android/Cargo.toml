@@ -1,0 +1,33 @@
+[package]
+name = "ayagami-android"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = "1"
+wgpu = { version = "29.0", default-features = false, features = ["std", "gles", "vulkan", "wgsl", "parking_lot"] }
+jni = "0.21"
+log = "0.4"
+pollster = "0.3"
+ayagami = { path = "vendor/ayagami" }
+ayagami-render = { path = "vendor/ayagami-render" }
+glam = "0.33"
+serde_json = "1"
+
+[workspace]
+members = ["vendor/ayagami", "vendor/ayagami-render"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+rust-version = "1.97"
+repository = "https://github.com/AyagamiDev/ayagami"
+
+[workspace.dependencies]
+ayagami = { version = "0.2.0", path = "vendor/ayagami" }
+ayagami-render = { version = "0.2.0", path = "vendor/ayagami-render" }
+glam = "0.33"

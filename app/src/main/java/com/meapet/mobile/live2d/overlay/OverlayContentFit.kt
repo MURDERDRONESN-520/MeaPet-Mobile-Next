@@ -27,12 +27,16 @@ import kotlin.math.min
  * contain 的目标从「画布」换成「内容框」——只缩窗不换目标，contain 会让角色跟着窗口
  * 一起变小（视觉尺寸回归）。
  *
- * 坐标链（本仓 overlay 的约定）：
- * 1. `modelMatrix`（每帧 `setWidth(2f)`，绝对赋值）把模型映到 clip：画布 x∈[-1,1]、
- *    y∈[-cr, cr]，cr = canvasHeight/canvasWidth，**clip y 向上**、两轴同单位；
- *    layout 若带平移，就体现在 clip 里，下面的换算不需要知道它（量的是像素实际落点）。
+ * 坐标链（统一后端 live2d-ayagmi-migration 后的约定）：
+ * 1. 后端离屏纹理 = **内容满幅视图**：Rust 侧探针实测模型内容 bbox，每帧 transform
+ *    把这块映满离屏（旧 IDENTITY 让内容只占 41.8%宽×84%高、白付 65% 帧成本还被放大）。
+ *    纹理形状按内容 aspect 定制（非正方），与主界面 `containRect(…, contentAspect)`
+ *    画的是同一张。clip **y 向上**、两轴同单位。
  * 2. `projection` 把 clip 映到 NDC：`p_ndc = (a·u + tx, b·v + ty)`。
  * 3. NDC → 窗口像素：`x_px = (x_ndc + 1)/2·W`，`y_px = (1 - y_ndc)/2·H`（屏幕 y 向下）。
+ *
+ * `windowUv` 是第 2 步的反向：给定 `projection`，把窗口 NDC 反解回 clip、再恒等映进
+ * 这张满幅纹理（`texU=(u+1)/2, texV=(1−v)/2`，行 0 = 物理顶），取代旧的 Cubism 投影。
  */
 object OverlayContentFit {
 
@@ -42,18 +46,16 @@ object OverlayContentFit {
     /** projection 的四个分量。 */
     data class Projection(val a: Float, val b: Float, val tx: Float, val ty: Float)
 
-    /** 全画布（未量测时的退化目标）：`setWidth(2f)` 之后画布就是它。 */
-    fun fullCanvas(canvasAspect: Float): Units {
-        val cr = if (canvasAspect > 0f) 1f / canvasAspect else 1f
-        return Units(0f, 0f, 1f, cr)
-    }
+    /**
+     * clip 单位下的「未量测」退化目标 = 整张后端离屏纹理（内容满幅视图，`[-1,1]²`）。
+     * 名字沿用历史；满幅化后它就是「模型本身」——主界面 `containRect(…, contentAspect)`
+     * 与悬浮窗对同一纹理给同一解释，未量测时退回到这张满幅视图。
+     */
+    fun squareCanvas(): Units = Units(0f, 0f, 1f, 1f)
 
     /**
      * 把 [rect] 铺进 winW×winH：contain（长边贴边、短边留白，任何像素都不裁）、矩形居中。
-     *
-     * `rect = fullCanvas` 时与旧的 `if (canvasRatio < displayRatio) setWidth+scale(1, aspect)
-     * else setHeight+scale(1/aspect, 1)` 两分支**逐元素等价**（有单测钉住），
-     * 所以未量测/量测失败时画面与改动前一致。
+     * `rect = [squareCanvas]` 时即「正方形模型视图 contain 进窗口」，与主界面 `drawMainWindow` 同口径。
      */
     fun fit(winW: Int, winH: Int, rect: Units): Projection? {
         if (winW <= 0 || winH <= 0 || rect.hhx <= 0f || rect.hhy <= 0f) return null
@@ -124,6 +126,31 @@ object OverlayContentFit {
         val a = 2f * pxPerUnit / winW
         val b = 2f * pxPerUnit / winH
         return Projection(a, b, -a * (center?.cx ?: 0f), -b * (center?.cy ?: 0f))
+    }
+
+    /**
+     * 「quad 铺满窗口」时该 quad 的 UV——沿 [proj] 把窗口 NDC[-1,1] 反解回 clip，
+     * 再映到后端离屏纹理空间。纹理是内容满幅视图，可视 clip 就是 `[-1,1]²`（与主界面
+     * `containRect(…, contentAspect)` 画的是同一张），所以 clip→纹理恒为 `((u+1)/2, (1−v)/2)`、
+     * 行 0 = 物理顶。窗口超出这张纹理的部分 clamp 成透明边缘（等价主界面 contain 的留白）。
+     *
+     * 与旧的「Cubism 投影画模型」等价：旧法把 clip 映进窗口，这里把窗口覆盖的 clip 裁进纹理。
+     * quad 铺满窗口，探针读回的仍是模型实际落点。
+     * 顶点顺序：右上、左上、左下、右下（与 Live2dSprite.renderImmediate 一致）。
+     */
+    fun windowUv(proj: Projection): FloatArray {
+        val uL = (-1f - proj.tx) / proj.a
+        val uR = (1f - proj.tx) / proj.a
+        val vT = (1f - proj.ty) / proj.b
+        val vB = (-1f - proj.ty) / proj.b
+        fun texU(u: Float) = (u + 1f) * 0.5f
+        fun texV(v: Float) = (1f - v) * 0.5f
+        return floatArrayOf(
+            texU(uR), texV(vT),
+            texU(uL), texV(vT),
+            texU(uL), texV(vB),
+            texU(uR), texV(vB),
+        )
     }
 
 }

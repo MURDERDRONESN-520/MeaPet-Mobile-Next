@@ -27,54 +27,28 @@
 package com.meapet.mobile.live2d
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.util.Log
-import com.live2d.sdk.cubism.core.ICubismLogger
-import com.live2d.sdk.cubism.framework.ICubismLoadFileFunction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.IOException
 
 /**
- * Platform abstraction layer — file loading, timing, logging.
+ * 模型文件读取层（统一后端 live2d-ayagmi-migration 后）：
+ * 目录预热 + 按路径读字节，供 [com.meapet.mobile.live2d.core.PetRenderBackend] 解析模型。
+ *
+ * 官方 SDK 移除后这里不再有计时/日志钩子（那是 Cubism 的），只剩文件 IO。
  */
 object Live2dPal {
     private const val TAG = "Live2d"
 
-    class PrintLogFunction : ICubismLogger {
-        override fun print(message: String) {
-            Log.d(TAG, message)
-        }
-    }
-
-    class LoadFileFunction : ICubismLoadFileFunction {
-        override fun load(path: String): ByteArray {
-            return loadFileAsBytes(path)
-        }
-    }
-
-    fun updateTime() {
-        val now = System.nanoTime()
-        deltaNanoTime = now - lastNanoTime
-        lastNanoTime = now
-    }
-
     // ── 文件字节缓存（异步预热）─────────────────────────
-    // Live2D 模型（moc3 / 贴图 / 动作 / 物理等）启动时在 GL 线程同步加载，
-    // asset 读取是最大耗时来源，会拖住 GL 线程 → 主线程 onPause 被阻塞数秒。
-    // 这里缓存整目录字节，预热在 IO 线程完成，GL 线程只做解析 + GL 上传。
+    // 模型（moc3 / 贴图 / 动作）加载时 asset 读取是最大耗时来源。
+    // 这里在 IO 线程预热整目录字节，加载时经 [loadFileAsBytes] 直接命中缓存。
 
     /** 模型目录字节缓存：asset 相对路径 → 字节。 */
     private val byteCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
-
-    /**
-     * 模型贴图位图缓存：asset 相对路径 → 已解码 Bitmap（仅预热的 .png）。
-     * 解码搬出 GL 线程（A2），GL 侧经 [takePrewarmedBitmap] 取走即焚，不留双份内存。
-     */
-    private val bitmapCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
 
     /** 预读缓存里的路径集合（当前预热的是哪批）。 */
     @Volatile
@@ -99,22 +73,14 @@ object Live2dPal {
                 }
                 for (path in files) {
                     try {
-                        val bytes = assets.open(path).use { input ->
-                            input.readBytes()
-                        }
-                        byteCache[path] = bytes
-                        // 贴图在 GL 线程同步解码是大头（实测 2×2048² 各 42–88ms），一并搬出关键路径
-                        if (path.endsWith(".png")) {
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bitmapDecodeOptions())
-                                ?.let { bitmapCache[path] = it }
-                        }
+                        byteCache[path] = assets.open(path).use { it.readBytes() }
                     } catch (e: Exception) {
                         Log.w(TAG, "预热读取失败: $path", e)
                     }
                 }
                 Log.i(
                     TAG,
-                    "Live2D 模型目录预热完成：${files.size} 个文件、位图 ${bitmapCache.size} 张，" +
+                    "Live2D 模型目录预热完成：${files.size} 个文件，" +
                         "${SystemClock.uptimeMillis() - startedAt}ms（IO 线程）"
                 )
             } catch (e: Exception) {
@@ -123,13 +89,6 @@ object Live2dPal {
             }
         }
     }
-
-    private fun bitmapDecodeOptions() = BitmapFactory.Options().apply {
-        inPremultiplied = Live2dDefine.PREMULTIPLIED_ALPHA_ENABLE
-    }
-
-    /** GL 线程取预热位图：命中即从缓存移除（消费方上传后 recycle），未命中返回 null 走同步解码。 */
-    fun takePrewarmedBitmap(path: String): Bitmap? = bitmapCache.remove(path)
 
     /**
      * 列出一个模型目录下的全部文件，返回值可直接喂给 [loadFileAsBytes]：
@@ -168,15 +127,8 @@ object Live2dPal {
         return result
     }
 
-    /** 清除字节缓存（模型更新/重建时）。 */
-    fun clearByteCache() {
-        byteCache.clear()
-        bitmapCache.clear()
-        cachedRoot = null
-    }
-
     fun loadFileAsBytes(path: String): ByteArray {
-        // 命中预热缓存：免 asset 读取，GL 线程只做解析
+        // 命中预热缓存：免 asset 读取
         byteCache[path]?.let { return it }
 
         // 绝对路径 = 用户导入的形象；只放行 filesDir/pet 下（越界一律当读取失败）
@@ -194,22 +146,11 @@ object Live2dPal {
                 ?: Live2dDelegate.getInstance().activity
                 ?: return ByteArray(0)
             // readBytes() 循环读满：单次 read() 不保证填满，AAPT 压缩/特殊 ROM 下可能短读，
-            // 导致 moc3/motion 数据静默截断、下游 Cubism 解析崩溃
+            // 导致 moc3/motion 数据静默截断、下游解析崩溃
             ctx.assets.open(path).use { it.readBytes() }
         } catch (e: IOException) {
             Log.e(TAG, "Failed to load file: $path", e)
             ByteArray(0)
         }
     }
-
-    fun getDeltaTime(): Float {
-        return (deltaNanoTime / 1_000_000_000.0).toFloat()
-    }
-
-    fun printLog(message: String) {
-        Log.d(TAG, message)
-    }
-
-    private var lastNanoTime = System.nanoTime()
-    private var deltaNanoTime = 0L
 }

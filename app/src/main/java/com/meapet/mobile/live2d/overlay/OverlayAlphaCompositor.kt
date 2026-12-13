@@ -47,11 +47,11 @@ import java.nio.FloatBuffer
  *
  * ## 实现要点
  *
- * - 模型贴图与渲染器都开 premultiplied alpha（`Live2dDefine.PREMULTIPLIED_ALPHA_ENABLE`），
- *   所以离屏结果本身就带预乘 RGB，合成时用 `GL_ONE / GL_ONE_MINUS_SRC_ALPHA` 并同时
- *   乘 alpha 即可，不会出现二次乘 alpha 的边缘发黑。
+ * - 后端（live2d-ayagmi-migration）出的是预乘 alpha 纹理（lib.rs 直通 wgpu 输出），
+ *   窗口按 `GL_ONE / GL_ONE_MINUS_SRC_ALPHA` 画进透明离屏后结果仍是预乘的，
+ *   合成时按 `GL_ONE / GL_ONE_MINUS_SRC_ALPHA` 再整体乘一次 alpha 即可。
  * - 离屏只用于 `opacity < 1`，全不透明时零额外开销（调用方直接走原路径）。
- * - 不加深度附件：Cubism 渲染器绘制时会 `glDisable(GL_DEPTH_TEST)`。
+ * - 不加深度附件：presenters 绘制不开 `GL_DEPTH_TEST`。
  * - GL 资源随 EGL 上下文销毁而释放；`onContextCreated()` 只重置句柄，不做删除。
  */
 internal class OverlayAlphaCompositor(private val tag: String) {

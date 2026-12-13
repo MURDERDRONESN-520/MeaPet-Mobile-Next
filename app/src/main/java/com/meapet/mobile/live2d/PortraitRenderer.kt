@@ -126,6 +126,11 @@ class PortraitRenderer {
 
         // 与命中判定共用同一份几何：先 contain 出基准框，再套用户摆位（PortraitFit）。
         // 两边必须同进同退，否则一进调位态就变成"点得到、画不动"。
+        //
+        // 唯一的例外是每形象基准校准（pet-hitbox-debt）：它**只加在命中侧**
+        // （`Live2dDelegate.baseRect()` 套 `PortraitFit.calibrate`），这里故意不套——
+        // 校准的定义是"把可点区域挪去贴角色"，画面里这张图该居中还是居中。
+        // 所以这张图与命中框的相对位置会随校准改变，而绝对位置只由全局摆位管。
         val base = PortraitFit.containRect(w, h, a)
         val r = PortraitFit.place(base, w, h, PetPlacement.placement())
         val targetW = r.right - r.left

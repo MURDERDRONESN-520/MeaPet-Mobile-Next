@@ -169,6 +169,7 @@ class SettingsManager(
     private val KEY_OVERLAY_WIN_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_WIN_H_DP)
     private val KEY_OVERLAY_ART_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_ART_H_DP)
     private val KEY_OVERLAY_WIN_AUTO = booleanPreferencesKey(SettingsKeys.OVERLAY_WIN_AUTO)
+    private val KEY_OVERLAY_CONTENT_PROBE_DONE = booleanPreferencesKey(SettingsKeys.OVERLAY_CONTENT_PROBE_DONE)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_SHOW_AVATAR = booleanPreferencesKey(SettingsKeys.SHOW_AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
@@ -210,10 +211,6 @@ class SettingsManager(
     private val KEY_TRANSLATION_TARGET_LANG = stringPreferencesKey(SettingsKeys.TRANSLATION_TARGET_LANG)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
-    private val KEY_ONBOARDING_STAGE = intPreferencesKey(SettingsKeys.ONBOARDING_STAGE)
-    private val KEY_ONBOARDING_OPEN_COUNT = intPreferencesKey(SettingsKeys.ONBOARDING_OPEN_COUNT)
-    /** 按页介绍已显示标记（app-onboarding-debt 改革：介绍与页面就近绑定，各页一次）。 */
-    private val KEY_PAGE_INTRO_SHOWN = stringSetPreferencesKey("page_intro_shown")
 
     private val KEY_BACKUP_NOTICE_ACKED = booleanPreferencesKey(SettingsKeys.BACKUP_NOTICE_ACKED)
     private val KEY_BUILTIN_FILE_PICKER_ENABLED = booleanPreferencesKey(SettingsKeys.BUILTIN_FILE_PICKER_ENABLED)
@@ -946,6 +943,18 @@ class SettingsManager(
     fun getOverlayWinSpec(): OverlayWinSpec = overlayWinSpecFrom(currentPrefs())
 
     /**
+     * 悬浮窗内容框探针是否已完成过初始化（overlay-pinch-zoom-gone）。
+     * true = 三件已回填 spec 落盘，之后开窗跳过探针、measuredUnits 直接取满幅离屏框。
+     */
+    fun isOverlayContentProbeDone(): Boolean =
+        currentPrefs()[KEY_OVERLAY_CONTENT_PROBE_DONE] ?: SettingsKeys.Defaults.OVERLAY_CONTENT_PROBE_DONE
+
+    /** 标记探针初始化完成（首次量测回填后调用一次）。 */
+    suspend fun setOverlayContentProbeDone() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_CONTENT_PROBE_DONE] = true }
+    }
+
+    /**
      * 局部写入：只动传进来的字段，其余原样留着。
      *
      * 这四格是同一个规格的不同面（比例由量测回填、高由三指写、立绘高由两指写、开关由人拨），
@@ -1082,14 +1091,6 @@ class SettingsManager(
     /** 是否勾选「用单独的识图模型」（两模型支的唯一开关）。 */
     fun isScreenVisionTwoModel(): Boolean =
         currentPrefs()[KEY_SCREEN_VISION_TWO_MODEL] ?: SettingsKeys.Defaults.SCREEN_VISION_TWO_MODEL
-
-    /** 引导阶段（0..4，一段一个值，见 [SettingsKeys.ONBOARDING_STAGE]）。 */
-    fun getOnboardingStage(): Int =
-        currentPrefs()[KEY_ONBOARDING_STAGE] ?: SettingsKeys.Defaults.ONBOARDING_STAGE
-
-    /** 打开次数（每次进程启动 +1）。 */
-    fun getOnboardingOpenCount(): Int =
-        currentPrefs()[KEY_ONBOARDING_OPEN_COUNT] ?: SettingsKeys.Defaults.ONBOARDING_OPEN_COUNT
 
     /** 周期自动触发开关（同步读取；默认关）。 */
     fun isScreenAutoTriggerEnabled(): Boolean =
@@ -1486,6 +1487,44 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_PET_SCALE] = clamped }
     }
 
+    // ── 每形象基准校准偏移（pet-hitbox-debt，人裁 2026-12-11：DataStore 派生键）──
+    //
+    // 键是动态的（SettingsKeys.petCalibXKeyOf/YKeyOf），所以这里不走成员 Key 常量，
+    // 每次按选中值现算——与 ProviderStore 的 provider_key_<id> 同一形态。
+    // 语义与全局摆位不同：这不是"把形象挪到哪"，是"这套立绘的居中基准该往哪补"，
+    // 只喂基准矩形（命中/分区/可达带），不进 PetPlacement 的 Placement、不改画面。
+
+    /** 某套形象的基准校准 X（屏幕宽比例）；没校准过 = 0（内置偏移实测为零，未配置即恒等）。 */
+    fun getPetCalibX(form: String): Float = com.meapet.mobile.live2d.PetPlacement.clampOffset(
+        currentPrefs()[floatPreferencesKey(SettingsKeys.petCalibXKeyOf(form))] ?: 0f
+    )
+
+    fun getPetCalibY(form: String): Float = com.meapet.mobile.live2d.PetPlacement.clampOffset(
+        currentPrefs()[floatPreferencesKey(SettingsKeys.petCalibYKeyOf(form))] ?: 0f
+    )
+
+    suspend fun setPetCalibX(form: String, v: Float) {
+        val clamped = com.meapet.mobile.live2d.PetPlacement.clampOffset(v)
+        val key = floatPreferencesKey(SettingsKeys.petCalibXKeyOf(form))
+        cachedPrefs = dataStore.edit { prefs -> prefs[key] = clamped }
+    }
+
+    suspend fun setPetCalibY(form: String, v: Float) {
+        val clamped = com.meapet.mobile.live2d.PetPlacement.clampOffset(v)
+        val key = floatPreferencesKey(SettingsKeys.petCalibYKeyOf(form))
+        cachedPrefs = dataStore.edit { prefs -> prefs[key] = clamped }
+    }
+
+    /**
+     * 删掉某套形象的两条校准键。派生键不随形象目录走（目录删了键还留在 DataStore），
+     * 所以形象删除时必须显式清——孤儿键不会显示在任何 UI，但会随备份往返漂在各机上。
+     */
+    suspend fun removePetCalib(form: String) {
+        val kx = floatPreferencesKey(SettingsKeys.petCalibXKeyOf(form))
+        val ky = floatPreferencesKey(SettingsKeys.petCalibYKeyOf(form))
+        cachedPrefs = dataStore.edit { prefs -> prefs.remove(kx); prefs.remove(ky) }
+    }
+
     /** 组件摆位表整表写。写前消毒（同读盘口径），表短、整存整取比逐键诚实。 */
     suspend fun setWidgets(list: List<com.meapet.mobile.widget.WidgetPlacement>) {
         val clean = com.meapet.mobile.widget.WidgetCatalog.sanitize(list)
@@ -1676,51 +1715,6 @@ class SettingsManager(
             prefs[KEY_SCREEN_VISION_TWO_MODEL] = enabled
             prefs.remove(KEY_SCREEN_VISION_FAIL_COUNT)
         }
-    }
-
-    suspend fun setOnboardingStage(stage: Int) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ONBOARDING_STAGE] = stage }
-    }
-
-    /** 各页引导完成标记流（写入后自动重组，避免局部状态与落盘竞态）。 */
-    val pageIntroShownFlow: Flow<Set<String>> = dataStore.data.map { prefs ->
-        prefs[KEY_PAGE_INTRO_SHOWN] ?: emptySet()
-    }
-
-    /** 该页介绍是否已显示过。 */
-    fun isPageIntroShown(page: String): Boolean =
-        (currentPrefs()[KEY_PAGE_INTRO_SHOWN] ?: emptySet()).contains(page)
-
-    /** 标记某页介绍已显示（仅出现一次红线）。 */
-    suspend fun markPageIntroShown(page: String) {
-        cachedPrefs = dataStore.edit { prefs ->
-            prefs[KEY_PAGE_INTRO_SHOWN] = (prefs[KEY_PAGE_INTRO_SHOWN] ?: emptySet()) + page
-        }
-    }
-
-    /**
-     * 打开次数与进度段一起清 0（开发者选项用，用户 2026-11-05 裁「要连 stage 一起清」）。
-     *
-     * 只清次数不够：分流看次数，**播到哪一段看 stage**——走完过整段的人 stage 停在终点，
-     * 光清次数下次打开会"按第一次走"却从链尾起步，看起来像没生效。
-     * 两个一起清才是用户要的那件事：下一次打开从头重放整段引导。
-     */
-    suspend fun resetOnboardingProgress() {
-        cachedPrefs = dataStore.edit { prefs ->
-            prefs[KEY_ONBOARDING_OPEN_COUNT] = 0
-            prefs[KEY_ONBOARDING_STAGE] = 0
-            prefs.remove(KEY_PAGE_INTRO_SHOWN)
-        }
-    }
-
-    /** 打开次数 +1，返回累计值。 */
-    suspend fun incrementOnboardingOpenCount(): Int {
-        var next = 0
-        cachedPrefs = dataStore.edit { prefs ->
-            next = (prefs[KEY_ONBOARDING_OPEN_COUNT] ?: 0) + 1
-            prefs[KEY_ONBOARDING_OPEN_COUNT] = next
-        }
-        return next
     }
 
     suspend fun setScreenAutoTriggerEnabled(enabled: Boolean) {

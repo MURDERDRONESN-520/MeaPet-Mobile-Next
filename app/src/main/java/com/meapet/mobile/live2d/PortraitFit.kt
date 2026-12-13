@@ -53,6 +53,19 @@ object PortraitFit {
      * @param h 表面高（px）
      * @param aspect 图片宽高比（w/h）
      */
+    /**
+     * Live2D 内容的命中/布局基准：后端离屏是**正方形**纹理，等比 contain 后内容
+     * 在纹理里占 [aspect] 的宽、满高；主界面把它整张贴进正方形 contain 框后，
+     * 内容实际占屏就是这个框按 aspect 水平内缩居中的子矩形。
+     * 与 [PetTexturePresenter.drawMainWindow] 的绘制逐像素同源（pet-hitbox-debt）。
+     */
+    fun live2dContentRect(w: Int, h: Int, aspect: Float): Rect {
+        val canvas = containRect(w, h, 1f) // 正方形贴底框（整张纹理的绘制区）
+        val cw = (canvas.right - canvas.left) * aspect.coerceIn(0.05f, 1f)
+        val cx = (canvas.left + canvas.right) * 0.5f
+        return Rect(cx - cw * 0.5f, canvas.top, cx + cw * 0.5f, canvas.bottom)
+    }
+
     fun containRect(w: Int, h: Int, aspect: Float): Rect {
         if (w <= 0 || h <= 0 || aspect <= 0f) return Rect(0f, 0f, 0f, 0f)
         var targetH = h.toFloat()
@@ -97,43 +110,20 @@ object PortraitFit {
     enum class TapZone { UPPER, LOWER_LEFT, LOWER_RIGHT }
 
     /**
-     * Live2D 的**基准**命中矩形（px）：手调出来近似"Cubism 投影把模型画到哪"的，
-     * 不是 containRect 的结果——`Live2dManager` 用自己的 `CubismMatrix44` 画，不经过 contain。
+     * 基准矩形的**每形象校准**：整张图按 contain 水平居中（PNG）或按构造居中（Live2D），
+     * 但"图里的角色"对可替换立绘不一定居中——不对称的透明边距会让基准框中心落在
+     * 角色身体的偏移位置上（pet-hitbox-debt）。dx/dy 是**屏幕宽/高的比例**（正=右/下，
+     * 与 [Placement] 同口径、换机后同一个值成立），每形象一份、人工调（人裁 2026-12-10：
+     * 基本无法自动计算）。
      *
-     * 挪到这里来是为了让像素矩形与 clip 仿射**共用同一份定义**（见 [clipAffine]）：
-     * 两处各写一份常量的话，摆位就会从"一份变换"退化成"两套近似"，那正是要防的分家。
+     * 只作用于基准矩形：命中、分区交点（恒为矩形中心）、可达带都跟着它走；
+     * 绘制侧与悬浮窗投影不吃它——校准补的是"哪儿算点到"，不是"画面挪到哪"。
      */
-    private const val LIVE2D_NX_HALF = 0.45f
-    private const val LIVE2D_NY_TOP = 0.66f
-    private const val LIVE2D_NY_BOTTOM = -0.44f
-
-    fun live2dBaseRect(w: Int, h: Int): Rect {
-        if (w <= 0 || h <= 0) return Rect(0f, 0f, 0f, 0f)
-        return Rect(
-            left = (1f - LIVE2D_NX_HALF) * 0.5f * w,
-            top = (1f - LIVE2D_NY_TOP) * 0.5f * h,
-            right = (1f + LIVE2D_NX_HALF) * 0.5f * w,
-            bottom = (1f - LIVE2D_NY_BOTTOM) * 0.5f * h,
-        )
-    }
-
-    /**
-     * [place] 那个像素空间变换在 **clip 空间**的等价仿射：`p' = scale·p + translate`。
-     *
-     * 推导（x 向；y 向同理，注意 screen y 向下而 clip y 向上）：
-     *   x' = (x-cx)·s + cx + dx·w   ⇒   nx' = s·nx + [(1-s)·ncx + 2·dx]
-     *   y' = (y-by)·s + by + dy·h   ⇒   ny' = s·ny + [(1-s)·nby - 2·dy]
-     * 其中 cx/nx 是基准矩形**中心**、by/ny 是基准矩形**底边**——与 [place] 的缩放锚点一致。
-     *
-     * 存在的理由：Live2D 的绘制走 Cubism 投影，命中走像素矩形。两边必须能证明是同一个变换，
-     * 否则就是"画面不动、只有命中框在动"。这条不变量由测试直接断言 `transformX/transformY`。
-     */
-    fun clipAffine(base: Rect, w: Int, h: Int, p: Placement): Triple<Float, Float, Float> {
-        val ncx = ((base.left + base.right) * 0.5f / w) * 2f - 1f
-        val nby = 1f - 2f * (base.bottom / h)
-        val tx = (1f - p.scale) * ncx + 2f * p.dx
-        val ty = (1f - p.scale) * nby - 2f * p.dy
-        return Triple(p.scale, tx, ty)
+    fun calibrate(base: Rect, w: Int, h: Int, dx: Float, dy: Float): Rect {
+        if (w <= 0 || h <= 0 || (dx == 0f && dy == 0f)) return base
+        val ox = dx * w
+        val oy = dy * h
+        return Rect(base.left + ox, base.top + oy, base.right + ox, base.bottom + oy)
     }
 
     /**

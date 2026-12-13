@@ -81,8 +81,6 @@ import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.shizuku.ShizukuAuth
 import com.meapet.mobile.screen.vision.SmolVlmModelState
 import com.meapet.mobile.screen.ocr.PpOcrModelState
-import com.meapet.mobile.ui.onboarding.OnboardingTour
-import com.meapet.mobile.ui.onboarding.TourStep
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -121,7 +119,7 @@ internal fun ScreenRecognitionMasterCard(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    TourHole(TourStep.SCREEN_MASTER) {
+    Box(Modifier.fillMaxWidth()) {
         SettingsSwitchRow(
             label = stringResource(R.string.settings_screen_master),
             description = stringResource(
@@ -154,7 +152,7 @@ internal fun ScreenRecognitionMasterCard(
 
     Spacer(Modifier.height(8.dp))
     Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
-        TourHole(TourStep.SCREEN_SERVICE) {
+        Box(Modifier.fillMaxWidth()) {
             ServiceStatusCard(
                 state = state.screenServiceState,
                 onOpenAccessibilitySettings = {
@@ -209,15 +207,13 @@ internal fun ScreenImageChannelCard(
     // 锁的方向不对称，理由见 visionBranchLocks 的注释
     val (cloudLocked, localLocked) = visionBranchLocks(cloudPicked, localPicked)
 
-    // 引导指到哪儿就展开到哪儿：小节默认折起，不替用户展开，洞会指在一个收起的标题上
-    val tourWants: (TourStep) -> Boolean = { step -> OnboardingTour.active && OnboardingTour.step == step }
     var channelOpen by rememberSaveable { mutableStateOf(false) }
 
-    TourHole(TourStep.SCREEN_OCR) {
+    Box(Modifier.fillMaxWidth()) {
         CollapsibleSection(
             title = stringResource(R.string.settings_screen_section_channel),
             summary = imageChannelSummary(state),
-            expanded = channelOpen || tourWants(TourStep.SCREEN_OCR),
+            expanded = channelOpen,
             onToggle = { channelOpen = !channelOpen }
         ) {
             if (state.dlcLocalScreenEnabled) {
@@ -238,12 +234,12 @@ internal fun ScreenImageChannelCard(
                 )
                 // 导入面不在这页了（人 2026-11-15 定：DLC 页右下角的 ＋ 才是包级导入口）。
                 // 这里只留开关；资源没进来时上面那句描述会实话写明"需先导入"。
-                // 也不放指路文字：引导属于新手引导的活，设置页不越界（人 2026-11-15 裁）
+                // 不放指路文字：设置页只承担设置，不承担教学（人 2026-11-15 裁）
             }
 
             Spacer(Modifier.height(12.dp))
             // 洞框在伞开关这一行：云端/本地两枝要伞拨开才存在，洞框不住不存在的节点
-            TourHole(TourStep.SCREEN_CLOUD) {
+            Box(Modifier.fillMaxWidth()) {
                 SettingsSwitchRow(
                     label = stringResource(R.string.settings_screen_vision_enable),
                     // 伞开关不给说明（人 2026-11-15 裁：状态提示可以，介绍不行）——
@@ -378,14 +374,13 @@ internal fun ScreenAutoTriggerCard(
     darkTheme: Boolean,
 ) {
     var autoOpen by rememberSaveable { mutableStateOf(false) }
-    val tourWants = OnboardingTour.active && OnboardingTour.step == TourStep.SCREEN_AUTO
 
     Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
-        TourHole(TourStep.SCREEN_AUTO) {
+        Box(Modifier.fillMaxWidth()) {
             CollapsibleSection(
                 title = stringResource(R.string.settings_screen_section_auto),
                 summary = autoTriggerSummary(state),
-                expanded = autoOpen || tourWants,
+                expanded = autoOpen,
                 onToggle = { autoOpen = !autoOpen }
             ) {
                 SettingsSwitchRow(
@@ -446,7 +441,7 @@ internal fun ScreenAutoTriggerCard(
 @Composable
 internal fun ScreenBlacklistCard(state: SettingsUiState, onOpenBlacklist: () -> Unit) {
     Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
-        TourHole(TourStep.SCREEN_BLACKLIST) {
+        Box(Modifier.fillMaxWidth()) {
             Surface(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBlacklist),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
@@ -522,7 +517,7 @@ internal fun screenMasterNoticeRes(enabled: Boolean, service: ScreenRecognitionA
 internal fun accessibilityBoundNoticeRes(): Int = R.string.settings_screen_service_bound_notice
 
 // 未启用态的长介绍（含 Android 13+ 受限设置那步）已整体撤出设置页（人 2026-11-15 裁：
-// 前台检测的大长串介绍去除）；受限设置的走法归新手引导讲，设置页只留「去系统设置」按钮。
+// 前台检测的大长串介绍去除）；受限设置只留「去系统设置」按钮，不在此展开教学。
 
 // ── 折叠小节的现值摘要：收起时也要读得出"这一节现在是什么情形"，且只报现值不报许诺 ──
 // 选支是纯函数（单测钉住分支映射），组合期再 stringResource 解析成串。
@@ -782,7 +777,7 @@ internal fun ScreenBlacklistPage(
         )
 
         // 枚举跑完却拿不到列表：多半是 ROM（如 MIUI）未授予「查看应用列表」权限，
-        // 给引导 + 重试 + 跳转，而不是无限转圈。
+        // 给重试 + 跳转，而不是无限转圈。
         visible.isEmpty() -> BlacklistEmptyState(
             onRetry = { viewModel.loadLaunchableApps() },
             onOpenAppSettings = {
@@ -812,7 +807,7 @@ internal fun ScreenBlacklistPage(
     }
 }
 
-/** 拿不到应用列表时的引导态：说明 + 「去权限设置」+「重新加载」。 */
+/** 拿不到应用列表时的提示态：说明 + 「去权限设置」+「重新加载」。 */
 @Composable
 private fun BlacklistEmptyState(onRetry: () -> Unit, onOpenAppSettings: () -> Unit) {
     Surface(

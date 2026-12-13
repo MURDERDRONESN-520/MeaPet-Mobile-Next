@@ -35,6 +35,8 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.meapet.mobile.R
+import com.meapet.mobile.live2d.PetImportInspector
+import com.meapet.mobile.live2d.PetImportKind
 import com.meapet.mobile.client.OpenAiCompatibleClient
 import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiResponse
@@ -190,6 +192,8 @@ data class SettingsUiState(
     /** 已导入的形象清单。 */
     val petForms: List<com.meapet.mobile.live2d.PetFormStore.Installed> = emptyList(),
     val petImportBusy: Boolean = false,
+    /** 去水印派生进行中（与导入分开：两者都要写 `pet/`，但进度文案不同）。 */
+    val petWashBusy: Boolean = false,
     /** 导入结果/失败原因（一次性文案，切页后清空）。 */
     val petImportMessage: String? = null,
     /** 渲染侧加载不动当前形象时的说法；null = 一切正常。持续存在直到下次加载成功。 */
@@ -199,6 +203,12 @@ data class SettingsUiState(
     val petOffsetY: Float = 0f,
     /** **当前形象自己**的缩放。分区 T 的交点恒为矩形中点，没有独立存储（用户 2026-11-03 裁 A）。 */
     val petScale: Float = 1f,
+    /**
+     * 当前形象的基准校准偏移（屏幕宽/高的比例，pet-hitbox-debt，每形象一份）。
+     * 调的是基准矩形（命中/分区/可达带），不是画面——与上面两个全局摆位值是两回事。
+     */
+    val petCalibX: Float = 0f,
+    val petCalibY: Float = 0f,
     /** 主界面内嵌小组件摆位表（消毒后；空 = 没摆任何组件）。 */
     val widgets: List<com.meapet.mobile.widget.WidgetPlacement> = emptyList(),
     /** 首日时间戳（epoch 毫秒；0 = 还没落）。相处组件的唯一数据源。 */
@@ -484,6 +494,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             petOffsetX = settingsManager.getPetOffsetX(),
             petOffsetY = settingsManager.getPetOffsetY(),
             petScale = settingsManager.getPetScale(),
+            petCalibX = settingsManager.getPetCalibX(settingsManager.getPetForm()),
+            petCalibY = settingsManager.getPetCalibY(settingsManager.getPetForm()),
             updateCheckUrl = settingsManager.getUpdateCheckUrl(),
             regionCode = settingsManager.getRegion(),
             screenRecEnabled = settingsManager.isScreenRecognitionEnabled(),
@@ -835,17 +847,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             settingsManager.setGameAiPace(pace)
             _state.update { it.copy(gameAiPace = pace) }
         }
-    }
-
-    /** 各页引导完成标记流（供 UI collect，避免局部状态竞态）。 */
-    val pageIntroShownFlow get() = settingsManager.pageIntroShownFlow
-
-    /** 按页介绍（app-onboarding-debt）：该页是否已介绍过。 */
-    fun isPageIntroShown(page: String): Boolean = settingsManager.isPageIntroShown(page)
-
-    /** 标记某页介绍已显示。 */
-    fun markPageIntroShown(page: String) {
-        viewModelScope.launch { settingsManager.markPageIntroShown(page) }
     }
 
     fun updateEnableMemory(enabled: Boolean) {
@@ -1231,46 +1232,86 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     // ── 形象（立绘线）──────────────────────────────
 
     /**
-     * 导入一个 Live2D 模型 zip：解压 → 按当前画质档降采样纹理 → 落地。
-     * 包里几套就导成几套（用户 2026-11-04 裁 A），**默认切到第一套**，其余进列表随时可切。
+     * 形象导入的**唯一入口**：先按内容识别文件真实类型，再分派到落地路径。
+     *
+     * 旧实现让 UI 按 `endsWith(".zip")` 分派，两个方向都会说错话：
+     * 改名成 `.bin` / 没有扩展名的模型包掉进图片分支（报"这不是能解码的图片"），
+     * 恰好叫 `xxx.zip` 的图片掉进解压器（报"包里没有 .model3.json"）。
+     * 现在类型判定只有这一处：识别 [PetImportKind] 之后才决定走哪条路；
+     * 识别不出来也**不静默**——busy 一定落回来，并给出识别结论作为说明。
      */
-    fun importPetLive2d(uri: android.net.Uri) {
+    fun importPetForm(uri: android.net.Uri) {
         if (_state.value.petImportBusy) return
         viewModelScope.launch {
-            _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
-            val edge = settingsManager.getPetTextureMaxEdge()
-            val result = petFormStore.importLive2dZip(uri, edge)
-            result.onSuccess { reports ->
-                val first = reports.first()
-                switchPetForm("live2d:${first.id}")
-                val names = reports
-                    .joinToString(text(R.string.common_list_separator)) { text(R.string.settings_pet_import_name_fmt, it.displayName) }
-                val detail = if (reports.size == 1) {
+            _state.update {
+                it.copy(petImportBusy = true, petImportMessage = text(R.string.settings_pet_detecting))
+            }
+            try {
+                val verdict = PetImportInspector.inspect(getApplication<Application>(), uri)
+                when (verdict.kind) {
+                    PetImportKind.LIVE2D_ZIP ->
+                        groundLive2d(uri, text(R.string.settings_pet_detect_live2d_fmt, verdict.modelCount))
+
+                    PetImportKind.IMAGE ->
+                        groundPng(uri, text(R.string.settings_pet_detect_image))
+
+                    PetImportKind.EMPTY ->
+                        finishPetImport(null, text(R.string.settings_pet_detect_empty))
+
+                    // 是 zip 但里面没有 .model3.json：verdict.reason 已经是那句准话
+                    // UNKNOWN：既不像图片也不像 zip，或根本没读到（原因在 verdict.reason）
+                    PetImportKind.ZIP_WITHOUT_MODEL, PetImportKind.UNKNOWN ->
+                        finishPetImport(null, verdict.reason ?: text(R.string.settings_pet_detect_unknown))
+                }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                // 识别/分派意外抛错（OOM、Provider 崩溃等）也必须把 busy 落回来，
+                // 否则下一次点击导入会被 petImportBusy 永久挡住
+                finishPetImport(null, text(R.string.settings_pet_import_failed_fmt, petErrorText(t)))
+            }
+        }
+    }
+
+    /**
+     * 导入一个 Live2D 模型 zip：解压 → 按当前画质档降采样纹理 → 落地。
+     * 包里几套就导成几套（用户 2026-11-04 裁 A），**默认切到第一套**，其余进列表随时可切。
+     *
+     * @param detected 识别结论文案（"识别为 Live2D 包（N 套模型）"），随结果一起回显，
+     *   让用户看到这次是被当成什么导进去的
+     */
+    private suspend fun groundLive2d(uri: android.net.Uri, detected: String) {
+        val edge = settingsManager.getPetTextureMaxEdge()
+        petFormStore.importLive2dZip(uri, edge).onSuccess { reports ->
+            val first = reports.first()
+            switchPetForm("live2d:${first.id}")
+            val names = reports
+                .joinToString(text(R.string.common_list_separator)) { text(R.string.settings_pet_import_name_fmt, it.displayName) }
+            val detail = if (reports.size == 1) {
+                text(
+                    R.string.settings_pet_import_detail_one_fmt,
+                    first.textureCount, first.textureEdge, first.estimatedVramBytes / 1024 / 1024
+                )
+            } else {
+                // 每套自己的张数与边长不同（实测同一包里有 8192×2 与 4096×2 两套），不能合并成一个数
+                reports.joinToString(text(R.string.common_clause_separator)) {
                     text(
-                        R.string.settings_pet_import_detail_one_fmt,
-                        first.textureCount, first.textureEdge, first.estimatedVramBytes / 1024 / 1024
+                        R.string.settings_pet_import_detail_row_fmt,
+                        it.displayName, it.textureCount, it.textureEdge, it.estimatedVramBytes / 1024 / 1024
                     )
-                } else {
-                    // 每套自己的张数与边长不同（实测同一包里有 8192×2 与 4096×2 两套），不能合并成一个数
-                    reports.joinToString(text(R.string.common_clause_separator)) {
-                        text(
-                            R.string.settings_pet_import_detail_row_fmt,
-                            it.displayName, it.textureCount, it.textureEdge, it.estimatedVramBytes / 1024 / 1024
-                        )
-                    }
-                }
-                _state.update {
-                    it.copy(
-                        petImportBusy = false,
-                        petForms = petFormStore.installed(),
-                        petImportMessage = text(R.string.settings_pet_import_done_fmt, reports.size, names, detail),
-                    )
-                }
-            }.onFailure { e ->
-                _state.update {
-                    it.copy(petImportBusy = false, petImportMessage = text(R.string.settings_pet_import_failed_fmt, e.message ?: e.javaClass.simpleName))
                 }
             }
+            _state.update {
+                it.copy(
+                    petImportBusy = false,
+                    petForms = petFormStore.installed(),
+                    petImportMessage = composePetMessage(
+                        detected,
+                        text(R.string.settings_pet_import_done_fmt, reports.size, names, detail)
+                    ),
+                )
+            }
+        }.onFailure { e ->
+            finishPetImport(detected, text(R.string.settings_pet_import_failed_fmt, petErrorText(e)))
         }
     }
 
@@ -1297,30 +1338,47 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
-     * 导入一张静态立绘（PNG）：按画质档把长边缩到上限后落地，成功即切过去。
+     * 导入一张静态立绘：按画质档把长边缩到上限后落地，成功即切过去。
      * 与 Live2D 包共用同一套目录约定与清点路径。
      */
-    fun importPetPng(uri: android.net.Uri) {
-        if (_state.value.petImportBusy) return
-        viewModelScope.launch {
-            _state.update { it.copy(petImportBusy = true, petImportMessage = null) }
-            val edge = settingsManager.getPetTextureMaxEdge()
-            petFormStore.importPng(uri, edge).onSuccess { report ->
-                switchPetForm("png:${report.id}")
-                _state.update {
-                    it.copy(
-                        petImportBusy = false,
-                        petForms = petFormStore.installed(),
-                        petImportMessage = text(R.string.settings_pet_png_done_fmt, report.displayName, report.textureEdge),
-                    )
-                }
-            }.onFailure { e ->
-                _state.update {
-                    it.copy(petImportBusy = false, petImportMessage = text(R.string.settings_pet_import_failed_fmt, e.message ?: e.javaClass.simpleName))
-                }
+    private suspend fun groundPng(uri: android.net.Uri, detected: String) {
+        val edge = settingsManager.getPetTextureMaxEdge()
+        petFormStore.importPng(uri, edge).onSuccess { report ->
+            switchPetForm("png:${report.id}")
+            _state.update {
+                it.copy(
+                    petImportBusy = false,
+                    petForms = petFormStore.installed(),
+                    petImportMessage = composePetMessage(
+                        detected,
+                        text(R.string.settings_pet_png_done_fmt, report.displayName, report.textureEdge)
+                    ),
+                )
             }
+        }.onFailure { e ->
+            finishPetImport(detected, text(R.string.settings_pet_import_failed_fmt, petErrorText(e)))
         }
     }
+
+    /** 收尾：busy 落回来，结果文案按"识别结论 ； 结果"拼。 */
+    private fun finishPetImport(detected: String?, body: String) {
+        _state.update {
+            it.copy(petImportBusy = false, petImportMessage = composePetMessage(detected, body))
+        }
+    }
+
+    /**
+     * 识别结论 + 结果拼成一行。
+     *
+     * 分隔符走 `common_clause_separator`（中文"；"、英文 "; "、日文"；"），
+     * 不在这里写死标点——三套 strings.xml 已经各有一套约定。
+     */
+    private fun composePetMessage(detected: String?, body: String): String =
+        if (detected.isNullOrBlank()) body else detected + text(R.string.common_clause_separator) + body
+
+    /** 例外文案：优先 message，空则退类名（与旧实现在失败分支上的口径一致）。 */
+    private fun petErrorText(e: Throwable): String =
+        e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
 
     /**
      * 丢弃未到期的撤销窗口，**不做**延迟清理。
@@ -1363,16 +1421,136 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /** 删除一个已导入的形象；删的是当前形象就退回内置。 */
+    /**
+     * 把一套已导入的 Live2D 形象**另存成「去水印」派生形象**（人裁 2026-12-13）。
+     *
+     * 派生形象是列表里的新行（与普通形象同样可选、可删），源形象不动。
+     * 派生成功后**自动切过去**（人裁 2026-12-13 16:2x：「应当自动切，理由是用户期望为自动切」）。
+     * 此前刻意不切，配合 7 秒级的形象加载空窗（`pet-form-switch-feedback`：切换信号到
+     * `Model ready` 实测 7.468 秒）会让人误读成「去水印失败」——屏幕上仍是带水印的源形象，
+     * 而用户不知道自己还得再点一次。
+     *
+     * 校准键（pet-hitbox-debt 那套 `pet_calib_*`）按源形象的值复制过来——派生件与源件
+     * 只有"少了几块注入网格"的差别，基准矩形不该要求用户重调一次位。
+     */
+    fun washPetForm(id: String) {
+        if (_state.value.petWashBusy) return
+        viewModelScope.launch {
+            _state.update { it.copy(petWashBusy = true, petImportMessage = null) }
+            val sourceName = _state.value.petForms.firstOrNull { it.id == id }?.displayName ?: id
+            val outcome = washSource(id, text(R.string.petform_wash_name_fmt, sourceName))
+            val message = when (outcome) {
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Done -> {
+                    val r = outcome.report
+                    copyPetCalib("live2d:${outcome.report.sourceId}", "live2d:${r.id}")
+                    // 自动切过去：切完再给回执，回执里的"已切到"才是当时界面上的事实。
+                    // 加载本体在渲染线程上排（`PetFormReload` 只置旗标），所以这一下不阻塞本次协程；
+                    // 空窗的可见性归 `pet-form-switch-feedback` 那一格治。
+                    switchPetForm("live2d:${r.id}")
+                    if (r.reused) {
+                        // 幂等复用：没新建，只说"已存在、已切到"（人裁，不带数字免误导）
+                        text(R.string.petform_wash_reused_switched_fmt, r.displayName)
+                    } else {
+                        text(
+                            R.string.petform_wash_done_switched_fmt,
+                            r.displayName, r.hiddenMeshes, r.changedSlots, readableMb(r.bytes),
+                        )
+                    }
+                }
+
+                com.meapet.mobile.live2d.PetFormStore.WashOutcome.NothingToWash ->
+                    text(R.string.petform_wash_nothing)
+
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Refused ->
+                    text(R.string.petform_wash_refused_fmt, outcome.targets, com.meapet.mobile.live2d.moc3.Moc3FixGate.MAX_HIDE)
+
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Failed -> washFailureText(outcome)
+            }
+            _state.update {
+                it.copy(petWashBusy = false, petForms = petFormStore.installed(), petImportMessage = message)
+            }
+        }
+    }
+
+    /** 派生失败的类别 → 给用户的那句话；[detail] 只进日志括注，不给用户看技术串。 */
+    private fun washFailureText(failed: com.meapet.mobile.live2d.PetFormStore.WashOutcome.Failed): String {
+        if (failed.detail != null) android.util.Log.w("SettingsViewModel", "派生去水印失败：${failed.failure} ${failed.detail}")
+        return when (failed.failure) {
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.SOURCE_MISSING -> text(R.string.petform_wash_err_source_missing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.NOT_LIVE2D -> text(R.string.petform_wash_err_not_live2d)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MODEL_JSON_MISSING -> text(R.string.petform_wash_err_model_json_missing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MOC_MISSING -> text(R.string.petform_wash_err_moc_missing, failed.detail.orEmpty())
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.PARSE -> text(R.string.petform_wash_err_parse, failed.detail.orEmpty())
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.VERIFY -> text(R.string.petform_wash_err_verify)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MKDIR -> text(R.string.petform_error_mkdir_tmp)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.LANDING -> text(R.string.petform_error_rename_landing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.INTERNAL -> text(R.string.petform_wash_err_failed, failed.detail.orEmpty())
+        }
+    }
+
+    /**
+     * 派生本体。做成 protected open 的口径与 [ioDispatcher] 那几条一样：
+     * 测试要钉的是「派生成功后切不切过去」这条接线，不是派生怎么落盘（那归
+     * [com.meapet.mobile.live2d.PetFormWashTest] 钉），而真跑派生要一套脏的 moc3 夹具。
+     */
+    protected open suspend fun washSource(
+        id: String,
+        derivedName: String,
+    ): com.meapet.mobile.live2d.PetFormStore.WashOutcome =
+        petFormStore.washMark(id, derivedName)
+
+    /** 把一套形象的基准校准复制给另一套（派生形象继承源形象的位）。 */
+    private suspend fun copyPetCalib(from: String, to: String) {
+        val x = settingsManager.getPetCalibX(from)
+        val y = settingsManager.getPetCalibY(from)
+        if (x == 0f && y == 0f) return
+        settingsManager.setPetCalibX(to, x)
+        settingsManager.setPetCalibY(to, y)
+    }
+
+    private fun readableMb(bytes: Long): String =
+        if (bytes >= 1024 * 1024) "${bytes / 1024 / 1024} MB" else "${(bytes / 1024).coerceAtLeast(1)} KB"
+
+    /**
+     * 删除一个已导入的形象（人裁 2026-12-13：删源先把派生补完为完全体再真删）。
+     * 删的是当前选中的源 → 补完成功后自动切到补完的派生；删派生（无子）→ 维持退回内置。
+     */
     fun deletePetForm(id: String) {
         viewModelScope.launch {
             val current = _state.value.petForm
             val currentId = if (current.contains(':')) current.substringAfter(':') else ""
-            if (currentId == id) switchPetForm("")
-            petFormStore.delete(id)
-            _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
+            val message: String
+            when (val outcome = deleteSourceWithDerivative(id)) {
+                is com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.Deleted -> {
+                    val completedId = outcome.completedDerivedId
+                    if (currentId == id) {
+                        switchPetForm(if (completedId != null) "live2d:$completedId" else "")
+                    }
+                    message = ""
+                }
+                is com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.CompletionFailed -> {
+                    // 源与派生都没动，不切；只给回执（技术串进日志）
+                    android.util.Log.w("SettingsViewModel", "删源补完失败：$id ${outcome.detail}")
+                    message = text(R.string.petform_delete_complete_failed_fmt)
+                }
+                com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.NotFound -> {
+                    message = ""
+                }
+            }
+            // 派生校准键不随形象目录走，删目录时必须显式清，否则孤儿键随备份漂在各机上
+            // （pet-hitbox-debt）。id 不会跨类型撞，两把都清最诚实、本来没有的清掉也无害。
+            settingsManager.removePetCalib("png:$id")
+            settingsManager.removePetCalib("live2d:$id")
+            _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = message.ifBlank { null }) }
         }
     }
+
+    /**
+     * 删源本体。做成 protected open 测试缝（口径同 [washSource]）：测试钉的是"删源后选中态切到
+     * 补完派生"这条接线，不是补完怎么落盘（那归 PetFormWashTest）。无派生时走裸删。
+     */
+    protected open suspend fun deleteSourceWithDerivative(id: String): com.meapet.mobile.live2d.PetFormStore.DeleteOutcome =
+        petFormStore.deleteSourceWithDerivative(id)
 
     /**
      * 改变选中的形象：先撤掉上一套的加载失败说明，再落盘并让渲染侧切过去。
@@ -1386,6 +1564,21 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         com.meapet.mobile.live2d.PetFormLoadFailure.clear()
         settingsManager.setPetForm(form)
         com.meapet.mobile.live2d.PetFormApplier.apply(getApplication(), form)
+        // 每形象校准跟着形象走（pet-hitbox-debt）：切过去之后基准矩形用的必须是**那套**的补偿值。
+        applyPetCalib(form)
+    }
+
+    /**
+     * 把某套形象的校准值装配进渲染侧运行时对象并同步进 UI state（pet-hitbox-debt）。
+     *
+     * 切形象、启动定源、备份恢复都走这里——GL 线程读 `PetPlacement`、读不了 DataStore，
+     * 与全局摆位的装配是同一口径。
+     */
+    private fun applyPetCalib(form: String) {
+        val x = settingsManager.getPetCalibX(form)
+        val y = settingsManager.getPetCalibY(form)
+        com.meapet.mobile.live2d.PetPlacement.setCalib(x, y)
+        _state.update { it.copy(petCalibX = x, petCalibY = y) }
     }
 
     /** 画质档：只影响之后的导入；写入口在 SettingsManager 里夹到 [512, 2048]。 */
@@ -1700,6 +1893,40 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
+     * 保存当前形象的基准校准（立绘 ✎ 弹窗「保存」，pet-hitbox-debt，人裁 2026-12-11）。
+     *
+     * 入参是 UI 口径的**屏占比百分数**（正=向右/向下；-5 = 基准往左补半成屏宽）。
+     * 存储口径仍是屏幕宽/高的比例 fraction（与全局摆位同口径，换机后同一个值成立）。
+     *
+     * 保存即落盘 + 立即生效（与组件 ✎ 弹窗同一口径，不吃调位草稿）：
+     * 基准矩形当场跟着动，开着「显示触摸 T 字」能直接看见补偿落点。
+     * 解析失败（空串/非数字）返回 false，UI 侧保留输入框给用户改。
+     */
+    fun savePetCalib(xPercentText: String, yPercentText: String): Boolean {
+        val x = parsePercentOrNull(xPercentText) ?: return false
+        val y = parsePercentOrNull(yPercentText) ?: return false
+        // 存储真值而不是 state 里的订阅副本：派生键必须落在"当前选中的那套"上，
+        // state 的 petForm 要等订阅流排下来才更新，读它会让人有机会抓到半新半旧。
+        val form = settingsManager.getPetForm()
+        val fx = com.meapet.mobile.live2d.PetPlacement.clampOffset(x / 100f)
+        val fy = com.meapet.mobile.live2d.PetPlacement.clampOffset(y / 100f)
+        com.meapet.mobile.live2d.PetPlacement.setCalib(fx, fy)
+        _state.update { it.copy(petCalibX = fx, petCalibY = fy) }
+        viewModelScope.launch {
+            settingsManager.setPetCalibX(form, fx)
+            settingsManager.setPetCalibY(form, fy)
+        }
+        return true
+    }
+
+    private fun parsePercentOrNull(raw: String): Float? {
+        val t = raw.trim()
+        if (t.isEmpty()) return null
+        // 容忍用户手滑带 %（"5%" 与 "5" 同义），其余非数字一律拒。
+        return t.removeSuffix("%").trim().toFloatOrNull()
+    }
+
+    /**
      * 复位：全局偏移与全局缩放一起回默认，并**立刻落盘**。
      *
      * 必须连持久化一起清——只改显示的话下次启动又回来，等于没复位。
@@ -1722,11 +1949,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             com.meapet.mobile.live2d.PetPlacement.setAdjusting(false)
             publishPlacement()
         }
-    }
-
-    /** 开发者选项：次数与进度段一起清 0，下一次打开从头重放整段引导。 */
-    fun resetOnboardingProgress() {
-        viewModelScope.launch { settingsManager.resetOnboardingProgress() }
     }
 
     /**

@@ -18,13 +18,22 @@
 
 package com.meapet.mobile.live2d
 
-import com.live2d.sdk.cubism.framework.math.CubismMatrix44
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 立绘 contain 几何：绘制与命中共用，钉住"底部对齐、水平居中、长边铺满"。 */
 class PortraitFitTest {
+
+    /**
+     * 可达带那几条测试共用的基准框样本：一套**身子较高**的立绘（高 880、不贴屏幕底）。
+     *
+     * 值取自退役的手调框 `live2dBaseRect(720,1600)`（pet-hitbox-debt 收口时退役），
+     * 但这里要的只是"一个具体基准矩形"——offsetBand/place 的判据与基准从哪来无关。
+     * 之所以非要身子高的：`shrinkingAtTheBottomEndReclampsToKeepAHandle` 那条要构造出
+     * "缩小把上缘整个收掉"的场景，需要基准框高 > 800（见那条的推导）。
+     */
+    private fun tallBase() = PortraitFit.Rect(198f, 272f, 522f, 1152f)
 
     @Test
     fun tallImageFillsWidthAndSitsOnBottom() {
@@ -153,7 +162,7 @@ class PortraitFitTest {
      */
     @Test
     fun bandLetsASmallFormReachTheTop() {
-        val base = PortraitFit.live2dBaseRect(720, 1600)          // y[272,1152]，身子基准 880px
+        val base = tallBase()                                      // y[272,1152]，身子基准 880px
         val band = PortraitFit.offsetBand(base, 720, 1600, 0.3f)  // 缩放后 264px
         val needToSitAtTop = (264f - 1152f) / 1600f               // ≈ -0.555
         assertTrue("带应覆盖 $needToSitAtTop，实际 yMin=${band.yMin}", band.yMin <= needToSitAtTop)
@@ -165,7 +174,7 @@ class PortraitFitTest {
     /** 带的判据是"至少留一成屏当把手"，所以带端点上摆出来的矩形必须正好剩一成。 */
     @Test
     fun bandEndsKeepOneTenthOfTheScreenAsHandle() {
-        val base = PortraitFit.live2dBaseRect(720, 1600)
+        val base = tallBase()
         val scale = 0.3f
         val band = PortraitFit.offsetBand(base, 720, 1600, scale)
 
@@ -185,7 +194,7 @@ class PortraitFitTest {
         val sizes = listOf(720 to 1600, 1080 to 2400, 540 to 1200)
         for ((w, h) in sizes) {
             for (scale in listOf(0.3f, 1f, 3f)) {
-                val band = PortraitFit.offsetBand(PortraitFit.live2dBaseRect(w, h), w, h, scale)
+                val band = PortraitFit.offsetBand(tallBase(), w, h, scale)
                 assertTrue("Live2D ${w}x$h s=$scale 应含 0", band.xMin <= 0f && 0f <= band.xMax)
                 assertTrue("Live2D ${w}x$h s=$scale 应含 0", band.yMin <= 0f && 0f <= band.yMax)
                 val png = PortraitFit.offsetBand(
@@ -216,7 +225,7 @@ class PortraitFitTest {
      */
     @Test
     fun shrinkingAtTheBottomEndReclampsToKeepAHandle() {
-        val base = PortraitFit.live2dBaseRect(720, 1600)
+        val base = tallBase()
         val wide = PortraitFit.offsetBand(base, 720, 1600, 0.3f)
         val small = PortraitFit.offsetBand(base, 720, 1600, 0.1f)
 
@@ -238,92 +247,25 @@ class PortraitFitTest {
     }
 
     /**
-     * 第四片的核心不变量：`place()` 在像素空间的变换，与 `clipAffine()` 喂给 Cubism 投影的
-     * 仿射，**必须是同一个变换**。两边不一致就是"画面不动、只有命中框在动"。
+     * 校准（pet-hitbox-debt）：基准矩形按屏幕比例平移，尺寸不变、没配置就是恒等。
      *
-     * 断言方式是不变量而不是数值：取基准矩形四个角，各自走"像素变换"与"clip 矩阵变换"两条路，
-     * 要求落到同一个屏幕位置。矩阵用的是真的 `CubismMatrix44.transformX/transformY`，
-     * 不在测试里再抄一遍近似公式——否则测试只会重复实现里的错。
+     * 退役的手调框 `live2dBaseRect` 与钉它的测试一同退场（它正是"画面/命中分家"的根因）；
+     * 这条接手的是"每形象补偿"这一新机制的几何判据。
      */
     @Test
-    fun clipAffineIsTheSameTransformAsPlaceForLive2d() {
-        val w = 720
-        val h = 1600
-        val base = PortraitFit.live2dBaseRect(w, h)
-        val placements = listOf(
-            PortraitFit.Placement(),
-            PortraitFit.Placement(dx = 0.1f, dy = -0.05f),
-            PortraitFit.Placement(scale = 1.5f),
-            PortraitFit.Placement(dx = -0.2f, dy = 0.3f, scale = 0.6f),
-        )
-        for (p in placements) {
-            val placed = PortraitFit.place(base, w, h, p)
-            val (s, tx, ty) = PortraitFit.clipAffine(base, w, h, p)
-            val m = CubismMatrix44.create()
-            m.scale(s, s)
-            m.translate(tx, ty)
-
-            val expected = listOf(
-                placed.left to placed.top, placed.right to placed.top,
-                placed.left to placed.bottom, placed.right to placed.bottom,
-            )
-            val actual = listOf(
-                base.left to base.top, base.right to base.top,
-                base.left to base.bottom, base.right to base.bottom,
-            ).map { (px, py) ->
-                val nx = (px / w) * 2f - 1f
-                val ny = 1f - 2f * (py / h)
-                ((m.transformX(nx) + 1f) / 2f * w) to ((1f - m.transformY(ny)) / 2f * h)
-            }
-            for (i in 0..3) {
-                assertEquals("第 $i 个角 x（摆位 $p）", expected[i].first, actual[i].first, 0.6f)
-                assertEquals("第 $i 个角 y（摆位 $p）", expected[i].second, actual[i].second, 0.6f)
-            }
-        }
-    }
-
-    /** 摆位是恒等时，投影侧不该被改动——否则等于给所有用户凭空加一层浮点误差。 */
-    @Test
-    fun identityPlacementLeavesClipAffineNeutral() {
-        val base = PortraitFit.live2dBaseRect(720, 1600)
-        val (s, tx, ty) = PortraitFit.clipAffine(base, 720, 1600, PortraitFit.Placement())
-        assertEquals(1f, s, 0f)
-        assertEquals(0f, tx, 1e-5f)
-        assertEquals(0f, ty, 1e-5f)
-    }
-
-    /** 基准矩形与 containRect 是两套东西，别混：Live2D 的框不贴底、也不铺满宽。 */
-    @Test
-    fun live2dBaseRectIsTheCalibratedOneNotContain() {
-        val r = PortraitFit.live2dBaseRect(720, 1600)
-        assertEquals(198f, r.left, 1f)     // (1-0.45)/2 × 720
-        assertEquals(522f, r.right, 1f)
-        assertEquals(272f, r.top, 1f)      // ny=0.66
-        assertEquals(1152f, r.bottom, 1f)  // ny=-0.44
-        assertTrue(r.bottom < 1600f)       // 不贴屏幕底，与 PNG 的 contain 不同
-    }
-
-    /**
-     * 摆位的平移必须**不被已有缩放二次乘**。这条钉住"拖动不跟手"的真因。
-     *
-     * `Live2dManager` 先做 `projection.scale(1.0f, aspect)`（aspect = 720/1600 = 0.45），
-     * 再叠摆位。`CubismMatrix44.multiply(a, b)` 的约定是"a 先 b 后"，所以
-     * `translateRelative` 会被那句已有的 0.45 乘一次——纵向只走手指的 0.45，
-     * 于是画面爬得比手指慢、命中框与模型分家。`translate` 直接写矩阵元素，不受影响。
-     */
-    @Test
-    fun placementTranslateMustNotBeRescaledByTheExistingAspect() {
-        val aspect = 720f / 1600f
-        val want = 0.2f
-
-        val wrong = CubismMatrix44.create()
-        wrong.scale(1f, aspect)
-        wrong.translateRelative(0f, want)
-        assertEquals(want * aspect, wrong.getTranslateY(), 1e-5f)
-
-        val right = CubismMatrix44.create()
-        right.scale(1f, aspect)
-        right.translate(0f, want)
-        assertEquals(want, right.getTranslateY(), 1e-5f)
+    fun calibrationTranslatesByScreenProportionWithoutResizing() {
+        val base = tallBase()
+        val c = PortraitFit.calibrate(base, 720, 1600, 0.1f, -0.05f)
+        assertEquals(72f, c.left - base.left, 0.5f)     // 0.1 × 720
+        assertEquals(-80f, c.top - base.top, 0.5f)      // -0.05 × 1600
+        assertEquals(0f, (c.right - c.left) - (base.right - base.left), 0.5f)  // 尺寸不变
+        assertEquals(0f, (c.bottom - c.top) - (base.bottom - base.top), 0.5f)
+        // 恒等：未配置即原样返回（内置偏移实测为零，未配置即取 (0,0)）
+        assertEquals(base, PortraitFit.calibrate(base, 720, 1600, 0f, 0f))
+        // 交点跟着校准后的矩形走（它恒为矩形中心）
+        val (jx, jy) = PortraitFit.junctionPoint(c)
+        val (bjx, bjy) = PortraitFit.junctionPoint(base)
+        assertEquals(72f, jx - bjx, 0.5f)
+        assertEquals(-80f, jy - bjy, 0.5f)
     }
 }

@@ -24,27 +24,24 @@ import android.util.Log
  * Live2D 原生核心可用性判定。
  *
  * ## 为什么需要
- * Live2D Cubism Core 的 AAR 只提供 `arm64-v8a` / `x86` / `x86_64` 三种 ABI，
- * **没有 `armeabi-v7a`**。App 的 `abiFilters` 仍保留 v7a（minSdk 26 的设备里仍有约三成
- * 只有 32 位），这些设备上 `System.loadLibrary("Live2DCubismCoreJNI")` 必然失败，
- * 若直接在 `Live2dDelegate.<init>` 里调用 `CubismFramework.startUp()` 会在启动瞬间
- * 抛 `UnsatisfiedLinkError` 闪退。
- *
- * 因此启动前先探测一次：失败就整体降级为「无 Live2D」模式（背景退回纯色/壁纸、
+ * 统一后端（Ayagami JNI，live2d-ayagmi-migration）的可用性探测。
+ * 官方 SDK 的 Core AAR 缺 `armeabi-v7a` 时 v7a 设备会 `UnsatisfiedLinkError` 闪退，
+ * 所以历史上先探测再启动。现在 Ayagami 库覆盖 v7a/v8a，探测保留作为 dlopen 失败
+ * （异常 ROM / 缺库）的兜底：失败就整体降级为「无 Live2D」模式（背景退回纯色/壁纸、
  * 无模型、无触摸语音、不提供悬浮窗），聊天等其余功能完全不受影响。
  *
  * ## 生命周期
  * [isAvailable] 只探测一次并缓存（`lazy`），探测本身不产生副作用；成功时后续
- * `CubismFramework.startUp()` 会复用系统已加载的库。
+ * [AyagamiBridge] 的 `System.loadLibrary` 复用系统已加载的库。
  *
- * 决策背景与后续移除计划见 `docs/adr/0003-live2d-32bit-fallback.md`。
+ * 统一后端的源码、版本与许可证见 `tools/ayagami-android/README.md` 与 `NOTICE.md`。
  */
 object Live2dSupport {
 
     private const val TAG = "Live2dSupport"
 
-    /** Live2D Cubism Core 的 JNI 库名（随 `app/libs/Live2DCubismCore.aar` 打包）。 */
-    internal const val CORE_LIBRARY = "Live2DCubismCoreJNI"
+    /** 统一后端的 JNI 库名（live2d-ayagmi-migration：随 jniLibs 打包，v7a/v8a 都有）。 */
+    internal const val CORE_LIBRARY = "ayagami_android"
 
     /**
      * 尝试加载 Live2D 原生库。
@@ -69,8 +66,8 @@ object Live2dSupport {
     /**
      * 本设备/本构建是否可用 Live2D。
      *
-     * false 时所有 Live2D 入口都应跳过：不启动 Cubism SDK、不创建模型视图、
-     * 不提供悬浮窗，但背景壁纸与聊天功能保持可用。
+     * false 时所有 Live2D 入口都应跳过：不排模型加载、不提供悬浮窗，
+     * 但背景壁纸与聊天功能保持可用。
      */
     val isAvailable: Boolean by lazy {
         val loaded = probe { System.loadLibrary(CORE_LIBRARY) }

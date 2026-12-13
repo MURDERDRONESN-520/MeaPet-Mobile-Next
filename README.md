@@ -2,9 +2,11 @@
 
 Android 上的 Live2D AI 桌宠
 
-本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生，安卓端上游为 llz121517 的 mea-pet-mobile；本仓库是独立维护的社区分支，以 `main` 为发布线。两条线签名证书不同、不能互相覆盖安装。
+本项目由 [suan-11/mea-pet-public](https://github.com/suan-11/mea-pet-public) 衍生，安卓端上游为 llz121517 的 mea-pet-mobile；本仓库是独立维护的官方分支，以 `main` 为发布线。两条线签名证书不同、不能互相覆盖安装。
 
-> **⚠️ 获取渠道声明：本软件仅能从 Gitee（[本仓库](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr)）与 GitHub（[上游安卓仓库](https://github.com/llz121517/mea-pet-mobile)）获取，其他任何渠道均非官方渠道，其所造成的后果我们（开发者、贡献者）概不负责。**
+**Next 发布线**：主线仓库为 Gitee [flexiatom/MeaPet-Mobile-Next](https://gitee.com/flexiatom/MeaPet-Mobile-Next) 与 GitHub [MURDERDRONESN-520/MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next)，由 @MURDERDRONESN-520 与 @FlexiAtom 共同维护。本仓库保留作历史发布线——`v1.10.0` 及以前的 Release 与全部历史提交都在这里，既有外部引用不失效。
+
+> **⚠️ 获取渠道声明：本软件仅能从以下官方渠道获取：Gitee（[MeaPet-Mobile-Next](https://gitee.com/flexiatom/MeaPet-Mobile-Next)、历史发布线 [mea-pet-mobile-fork-fo-pr](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr)）与 GitHub（[MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next)、[上游安卓仓库](https://github.com/llz121517/mea-pet-mobile)）。其他任何渠道均非官方渠道，其所造成的后果我们（开发者、贡献者）概不负责。**
 
 Vibe Coding 项目
 
@@ -12,7 +14,7 @@ Vibe Coding 项目
 
 ## 功能
 
-- **Live2D 模型** — Cubism SDK 渲染，支持触摸交互、视角跟随与分区语音反馈
+- **Live2D 模型** — 自研 Ayagami（Rust + wgpu）渲染 Live2D 模型文件，不依赖 Live2D 官方 SDK；支持触摸交互、视角跟随与分区语音反馈
 - **自带形象** — 「外观 → 形象」可换成你自己的：导入一张 PNG 立绘，或导入一个 Live2D 模型 zip（VTube Studio 的目录结构直接可用）。能存多套、随时切回内置，删掉当前这套自动回落；导入时纹理等比缩到所选画质档（**原画质 / 2048 默认 / 1024 / 512**，选原画质则不降、只受设备单张纹理上限约束，代价会在导入结果里按算术写给你看）。主界面与悬浮窗同步切换，悬浮窗尺寸按模型画布比例推导、不再裁切
 - **AI 聊天** — OpenAI 兼容 API（可自建中转），多轮对话、System Prompt、到期待办与日记检索上下文注入；助手回复支持 Markdown / LaTeX 渲染，长按气泡出操作菜单（复制 / 修改 / 撤回 / 多选）；`/compact` 可把较早的对话压成前情摘要；聊天记录本地持久化，重启不丢；生成中点击转圈或按 Esc 可**打断**当前轮次，半截回复即时上屏
 - **聊天附件** — 输入框侧边加号附图片（按模型视觉能力发送）或文本 / 文档（转文本），附件落盘随历史回放，多轮追问能回看
@@ -24,7 +26,6 @@ Vibe Coding 项目
 - **每日开场白** — 启动时的问候：注册式多源 + RSS 资讯源，无实质输入时走本地动态兜底响应（零 API 调用，随日期 / 节日 / 时段变化），独立设置页可开关与增删订阅源
 - **本地语音合成（TTS）** — 梅尔音色端侧离线朗读，完全不走云端；模型按需下载或从本地 zip 资源包导入，主界面 / 悬浮窗可独立开关，支持语速调节与喇叭快捷静音
 - **识屏** — 通过无障碍服务读当前屏幕（节点文字 / 本机 OCR / 整屏交给你配置的模型），总开关默认关、黑名单可逐应用排除；可关键词触发、悬浮菜单触发，也可开周期自动档
-- **新手引导** — 聚光式引导，首启自动播一次（不跨启动续播），指到真实控件上、不代点、可跳过；初始化页与升级备份门改独占全屏页
 - **单击取诗** — 单击桌宠按概率取一句诗（一言 Hitokoto），可配搜索通道与开发者选项里的概率档
 - **数据与备份** — 常驻加密（落盘数据整体加密，可开可关，逐路续传迁移）+ 加密导出包（设置 / 对话 / 记事本 / 日记 / 壁纸 / 形象 / 聊天附件 / 本地状态），换机可导入恢复；入包口径是「不能从官方重新获取的都算用户数据、都要进包」，API Key 等敏感凭证单列「凭证」类别、默认不勾选；旧记忆导入时自动转入日记，数据格式统一登记并走单向向前转换链；数据页管理节支持 11 类数据按类清除（确认闸 + 现存量读数）
 - **背景壁纸** — 主界面聊天背景支持相册选图与模糊调节（仅主界面生效，悬浮窗保持透明）
@@ -42,46 +43,51 @@ Vibe Coding 项目
 |------|------|
 | **Android 版本** | 8.0（API 26）或更高 |
 | **API 端点** | 一个 OpenAI 兼容的 API 端点（可自部署或使用第三方服务） |
-| **Live2D Cubism Core** | 需自行下载（见下方说明） |
-| **构建工具**（手动编译需要） | JDK 21+、Android SDK 36+、Gradle（可使用 wrapper） |
+| **构建工具**（手动编译需要） | JDK 21+、Android SDK 36+、Gradle（可使用 wrapper）；改渲染后端才额外需要 Rust + Android NDK 29 |
 
 ### 获取方式
 
 #### 方式一：下载发行版（推荐）
 
-从 [Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 页面下载最新的 APK 直接安装，无需自行编译。
+从 [Gitee Releases](https://gitee.com/flexiatom/MeaPet-Mobile-Next/releases) 或 [GitHub Releases](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next/releases) 下载最新的 APK 直接安装，无需自行编译；`v1.10.0` 及以前的历史版本在[旧发布线 Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases)。
 
 #### 方式二：手动编译
 
 **1. 克隆仓库**
 
 ```bash
-git clone https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr.git
-cd mea-pet-mobile-fork-fo-pr
+git clone https://gitee.com/flexiatom/MeaPet-Mobile-Next.git
+cd MeaPet-Mobile-Next
 ```
 
-**2. 下载 Live2D Cubism Core**
+（Next Gitee 仓建立初期，也可克隆历史发布线 [mea-pet-mobile-fork-fo-pr](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr.git)，`v1.10.0` 及以前的全部历史与 tag 都在那里。）
 
-MeaPet 依赖 Live2D Cubism Core 原生库，受 Live2D 专有软件许可协议保护，**不随仓库分发**。你需要手动下载并放入项目：
+**2. 编译 APK**
 
-1. 前往 [Live2D 官方下载页](https://www.live2d.com/download/cubism-sdk/download-java/) 下载 **Cubism 5 Java SDK**
-2. 解压后找到 `Core/android/Live2DCubismCore.aar`
-3. 将 `Live2DCubismCore.aar` 复制到本项目的 `app/libs/` 目录
-
-```
-MeaPet/
-└── app/
-    └── libs/
-        └── Live2DCubismCore.aar   ← 手动放入
-```
-
-**3. 编译 APK**
+模型渲染用的 Ayagami 原生库（`app/src/main/jniLibs/<abi>/libayagami_android.so`）**已随仓库提交**，克隆下来直接编译即可，不需要下载任何 Live2D 官方 SDK 或专有核心库。
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-**4. 安装**
+<details>
+<summary>只有改动渲染后端时才需要重新生成 .so（可选）</summary>
+
+渲染后端源码在 `tools/ayagami-android/`（Rust cdylib，vendored ayagami 0.2.0 + wgpu 29）。改过它才需要重新交叉编译：
+
+```bash
+cd tools/ayagami-android
+cargo build --release --target aarch64-linux-android
+cargo build --release --target armv7-linux-androideabi
+cp target/aarch64-linux-android/release/libayagami_android.so ../../app/src/main/jniLibs/arm64-v8a/
+cp target/armv7-linux-androideabi/release/libayagami_android.so ../../app/src/main/jniLibs/armeabi-v7a/
+```
+
+需要 Android NDK（linker 路径见 `tools/ayagami-android/.cargo/config.toml`）。
+
+</details>
+
+**3. 安装**
 
 ```bash
 adb install app/build/outputs/apk/debug/app-debug.apk
@@ -90,14 +96,6 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ### 配置
 
 应用安装后，在设置页按分组配置。设置页采用二级导航：根页为「提供商 / 对话 / 外观 / 语音 / 识屏 / 数据与备份 / 关于」七个功能域入口（每项显示当前状态摘要，如模型名、主题、发声开关、识屏开关、版本号），点入对应子页进行详细设置；隐私政策全文在「关于」再往里一层。解锁「开发者选项」后会在根页末尾多一项。
-
-#### 新手引导
-
-首次打开会自动播一次**聚光式引导**（不跨启动续播）：聊天页输入 → 点发送（此时还没配 Key，会看到真实报错）→ 自己点右上角菜单进设置 → 供应商页走一遍真实配置流程。
-
-供应商段按多 provider 新流程引导：点「添加服务」→ 在内置列表里找到英伟达 → 点创建 → 打开刚建的英伟达卡 → 填写 Key（这一步 5 秒后自动结束，不填也不会卡住）。列表下方常驻提示「选择一个供应商后点击创建即可」。
-
-引导只**指给你看**，不代点：跳转类步骤都等你真的点下去才继续；讲解类步骤点屏幕任意处走。每一步都画在真实控件上，遮罩按控件坐标抠洞。任何一步都能「跳过引导」，跳过即不再打扰。各设置页首次进入也会播一段按页介绍，走完即止。
 
 #### 供应商
 
@@ -225,7 +223,7 @@ python tools/release_meta.py --tag v1.8.4 --notes-file dist/RELEASE-NOTES-v1.8.4
 python tools/test-release-meta.py                          # 自检
 ```
 
-**4. 上传**：在 [Gitee Releases](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases) 手动建 Release，标题形如 `v1.8.4 / 2026.12.2`，正文粘贴 `dist/RELEASE-NOTES-v1.8.4.md`，把 `dist/` 下三档 APK 作为附件上传。正文的 SHA-256 列应在上传后与附件复核（附件重传可能换包）。
+**4. 上传**：在 [Gitee MeaPet-Mobile-Next Releases](https://gitee.com/flexiatom/MeaPet-Mobile-Next/releases) 手动建 Release（GitHub [MURDERDRONESN-520/MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next/releases) 同步一份），标题形如 `v1.11.0 / 2026.12.x`，正文粘贴 `dist/RELEASE-NOTES-v1.11.0.md`，把 `dist/` 下三档 APK 作为附件上传。正文的 SHA-256 列应在上传后与附件复核（附件重传可能换包）。
 
 **5. 推送**：`git push origin main v1.8.4`（tag 已在步骤 3 打好）。
 
@@ -246,7 +244,7 @@ tag 须在 `main` 上、与 `versionName` 一致；`versionCode` 须递增。带
 ## 技术栈
 
 ```
-Live2D Cubism  ·  Jetpack Compose  ·  Ktor  ·  Markwon  ·  Coroutines  ·  GLSurfaceView
+Ayagami(Rust + wgpu)  ·  Jetpack Compose  ·  Ktor  ·  Markwon  ·  Coroutines  ·  GLSurfaceView
 sherpa-onnx  ·  Kotlin 2.2 / AGP 9.3 / minSdk 26
 ```
 
@@ -262,7 +260,7 @@ sherpa-onnx  ·  Kotlin 2.2 / AGP 9.3 / minSdk 26
 
 ## 贡献
 
-感谢所有为 MeaPet 做出贡献的开发者，名单见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。欢迎通过 [Issues](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/issues) 或 [Pull Request](https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/pulls) 参与贡献。
+感谢所有为 MeaPet 做出贡献的开发者，名单见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。Next 线的 Issues / Pull Request 走 [GitHub MURDERDRONESN-520/MeaPet-Mobile-Next](https://github.com/MURDERDRONESN-520/MeaPet-Mobile-Next/issues) 或 [Gitee flexiatom/MeaPet-Mobile-Next](https://gitee.com/flexiatom/MeaPet-Mobile-Next/issues)；旧发布线的既有 Issue 编号留在原仓库不迁。
 
 ## 许可证
 
@@ -277,4 +275,4 @@ sherpa-onnx  ·  Kotlin 2.2 / AGP 9.3 / minSdk 26
 
 判定依据是 `git log --follow` 的作者与 `Co-Authored-By` 署名：只要出现非 FlexiAtom 的作者，该文件即保持 MIT——不经其他版权持有人同意不单方改变其作品的许可条款。`pre-apache-2.0` 及之前的所有提交一律为 MIT。边界与脚本见 [`tools/license_headers.py`](tools/license_headers.py) 与 [`NOTICE.md`](NOTICE.md) 的 Project Copyright 节。
 
-本项目包含 Live2D 等第三方组件，其许可证条款详见 [NOTICE.md](NOTICE.md)。使用 Live2D Cubism Core 需要单独下载并接受 Live2D 专有软件许可协议。应用内 Live2D 角色模型来源见上文「Live2D 模型来源」。
+本项目包含第三方组件，其许可证条款详见 [NOTICE.md](NOTICE.md)。模型渲染用的 Ayagami 已 vendored 进仓库（上游 MIT OR Apache-2.0，本仓库按 Apache-2.0 侧分发，署名与两份许可原文随 `tools/ayagami-android/vendor/` 一起带走）；不再需要单独下载 Live2D 官方 Cubism Core。应用内 Live2D 角色模型来源见上文「Live2D 模型来源」。

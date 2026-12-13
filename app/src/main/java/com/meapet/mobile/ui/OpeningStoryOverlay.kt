@@ -99,7 +99,7 @@ internal fun OpeningStoryOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.45f))
-            // 只吞点击、不关闭：关只走右上角叉/返回键（OnboardingTour.kt:432 同款遮罩形状）
+            // 只吞点击、不关闭：关只走右上角叉/返回键（同款全屏遮罩形状）
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         AnimatedVisibility(

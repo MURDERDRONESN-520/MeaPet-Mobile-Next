@@ -272,4 +272,38 @@ class SettingsWhitelistTest {
         assertEquals(-0.62f, y!!, 0f)
         assertTrue("必须逐位相等，不是近似", x == 0.1f && y == -0.62f)
     }
+
+    /**
+     * 每形象校准偏移 `pet_calib_<选中值>_x/_y`（pet-hitbox-debt）是**动态派生键**：
+     * 它不进固定清单（哨兵键数不变），但按前缀收进设置包、按前缀放行导入——
+     * 与凭证侧 provider_key_<id> 同一形态。
+     *
+     * 这里钉三件事：派生键往返逐位回来（含负值与 0.1f 这类易失真值）、
+     * 哨兵键数不受派生键影响、派生键**不**被 keys() 认成白名单固定键。
+     */
+    @Test
+    fun petCalibDerivedKeys_roundTripAndDoNotInflateSentinel() {
+        val withCalib = mutablePreferencesOf().apply {
+            // 派生键与固定键混在同一份快照里，验证两条通道在同一包里互不干扰
+            this[stringPreferencesKey("model")] = "某模型"
+            this[floatPreferencesKey("pet_offset_x")] = 0.1f
+            this[floatPreferencesKey("pet_calib_live2d-1700000000000_x")] = 0.1f
+            this[floatPreferencesKey("pet_calib_live2d-1700000000000_y")] = -0.062f
+            this[floatPreferencesKey("pet_calib_builtin_x")] = 0f
+            this[floatPreferencesKey("pet_calib_png-1700000000001_y")] = 0.35f
+        }
+        val text = SettingsWhitelist.encodeFrom(withCalib)
+        val back = SettingsWhitelist.decodeTo(text)
+        assertEquals(0.1f, back[floatPreferencesKey("pet_calib_live2d-1700000000000_x")]!!, 0f)
+        assertEquals(-0.062f, back[floatPreferencesKey("pet_calib_live2d-1700000000000_y")]!!, 0f)
+        assertEquals(0f, back[floatPreferencesKey("pet_calib_builtin_x")]!!, 0f)
+        assertEquals(0.35f, back[floatPreferencesKey("pet_calib_png-1700000000001_y")]!!, 0f)
+
+        // 派生键数量再多也不动哨兵：keys() 只映射固定清单
+        assertEquals(SettingsWhitelist.KEY_COUNT, SettingsWhitelist.keys().size)
+        assertTrue(
+            "派生键不该被 keys() 认成固定白名单键",
+            SettingsWhitelist.keys().none { it.name.startsWith("pet_calib_") }
+        )
+    }
 }

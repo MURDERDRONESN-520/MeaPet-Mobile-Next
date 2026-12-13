@@ -267,6 +267,31 @@ object SettingsKeys {
     const val PET_SCALE = "pet_scale"
 
     /**
+     * 每形象基准校准偏移的派生键前缀（pet-hitbox-debt，人裁 2026-12-11：DataStore 派生键）。
+     *
+     * 完整键 = 前缀 + 选中值（[PET_FORM] 的原样：`live2d:<id>` / `png:<id>`）；内置没有
+     * 选中值，用固定伪 id（[PET_CALIB_BUILTIN_ID]）。值仍是**屏幕宽/高的比例**（与
+     * [PET_OFFSET_X]/[PET_OFFSET_Y] 同口径，换机后同一个值成立），UI 侧按百分数收。
+     *
+     * 它校准的是主界面基准矩形（命中/分区/可达带），不是全局摆位：contain 把图像
+     * 水平居中、Live2D 纹理按构造居中，这两个"居中"对可替换立绘里的角色不一定成立
+     * （不对称的透明边距），每形象各补一个平移。绘制侧与悬浮窗投影不吃它。
+     * 备份按前缀收发（先例：凭证的 `PROVIDER_KEY_PREFIX`），不进 [BackupExportKeys.FLOAT]
+     * 固定清单——哨兵键数不变。
+     */
+    const val PET_CALIB_KEY_PREFIX = "pet_calib_"
+
+    /** 内置形象的固定伪 id（它没有 `<id>` 目录，派生键需要一个占位）。 */
+    const val PET_CALIB_BUILTIN_ID = "builtin"
+
+    /** 选中值 → 派生键名（内置/空值归一为伪 id）。 */
+    fun petCalibXKeyOf(form: String): String =
+        PET_CALIB_KEY_PREFIX + (if (form.isBlank()) PET_CALIB_BUILTIN_ID else form) + "_x"
+
+    fun petCalibYKeyOf(form: String): String =
+        PET_CALIB_KEY_PREFIX + (if (form.isBlank()) PET_CALIB_BUILTIN_ID else form) + "_y"
+
+    /**
      * 主界面内嵌小组件的摆位表（JSON 列表，形状见 `widget.WidgetPlacement`）。
      * 默认 "[]" = 出厂无组件；读盘坏串回空表（消毒口径见 `widget.WidgetJson`）。
      */
@@ -398,6 +423,12 @@ object SettingsKeys {
     const val OVERLAY_ART_H_DP = "overlay_art_h_dp"
     /** 启用自动：比例跟随量测到的立绘长宽比；关掉就用用户填的比例。取消勾选不清任何数据。 */
     const val OVERLAY_WIN_AUTO = "overlay_win_auto"
+    /**
+     * 悬浮窗内容框探针是否已初始化过（overlay-pinch-zoom-gone）。首次开窗跑一次探针把
+     * measured* 三件回填进 spec；之后跳过——窗口/立绘大小归落盘 spec 与用户手势。
+     * 不能从官方获取，随备份走。
+     */
+    const val OVERLAY_CONTENT_PROBE_DONE = "overlay_content_probe_done"
 
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
@@ -439,19 +470,6 @@ object SettingsKeys {
      */
     const val SCREEN_AUTO_TRIGGER_ENABLED = "screen_auto_trigger_enabled"
 
-    // ── 新手引导 ──────────────────────────────────────
-    /**
-     * 引导阶段（**分段引导**，跨启动推进，值域见 `ui/onboarding/OnboardingTour.kt` 的常量）：
-     * 0 = 还没开始；1 = 段1（供应商·介绍）完；2 = 段2（供应商·教设置 + 语音·介绍）完；
-     * 3 = 段3（语音·教设置 + 识屏·介绍）完；4 = 全部完成（或用户跳过/拒绝，不再打扰）。
-     * 段1 只在**第一次打开**自动播；之后每段都要等**下一次打开**先问「要不要继续」。
-     */
-    const val ONBOARDING_STAGE = "onboarding_stage"
-    /**
-     * 打开 App 的次数（每次进程启动 +1）。用来决定"继续引导"从第几次打开开始提示——
-     * 首次打开是完整引导，跳过/中断的用户从第二次打开起才给续播入口，避免首屏同时出现两个入口。
-     */
-    const val ONBOARDING_OPEN_COUNT = "onboarding_open_count"
     /**
      * 本地识图子开关（片 6）——端侧 SmolVLM2 给"这一屏长什么样"补一句描述。
      * 与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
@@ -574,8 +592,6 @@ object SettingsKeys {
         const val TRANSLATION_TARGET_LANG = "en"
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
-        const val ONBOARDING_STAGE = 0
-        const val ONBOARDING_OPEN_COUNT = 0
 
         // 界面外观
         const val CHAT_BUBBLE_ALPHA = 1.0
@@ -612,6 +628,7 @@ object SettingsKeys {
         const val OVERLAY_WIN_H_DP = 0f
         const val OVERLAY_ART_H_DP = 0f
         const val OVERLAY_WIN_AUTO = true
+        const val OVERLAY_CONTENT_PROBE_DONE = false
         const val AVATAR = ""
         const val SHOW_AVATAR = true
         const val PET_TEXTURE_MAX_EDGE = 2048
@@ -657,7 +674,7 @@ object SettingsKeys {
  *    故各有专名、不能并成通用 key。
  *
  * 设备绑定 / 运行态 / 开发者选项（first_launch、exchange_count、wallpaper_path、
- * developer_mode_*、隐私确认态、引导进度等）不是用户数据，不入表。
+ * developer_mode_*、隐私确认态等）不是用户数据，不入表。
  *
  * 未登记的键一律不导出（白名单语义）。[com.meapet.mobile.backup.SettingsWhitelist] 以本表为
  * 唯一真值派生编解码，不再自持另一份清单——改动只需动这里。
@@ -701,7 +718,6 @@ object BackupExportKeys {
         SettingsKeys.GAME_AI_PACE, SettingsKeys.GO_BOARD_SIZE, SettingsKeys.AFFECTION,
         SettingsKeys.CLICK_POETRY_PROBABILITY, SettingsKeys.CLICK_POETRY_SEARCH_PROBABILITY,
         SettingsKeys.EXCHANGE_COUNT, SettingsKeys.LAST_SEEN_VERSION_CODE,
-        SettingsKeys.ONBOARDING_OPEN_COUNT, SettingsKeys.ONBOARDING_STAGE,
         SettingsKeys.PET_TEXTURE_MAX_EDGE, SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC,
         SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC, SettingsKeys.SCREEN_VISION_FAIL_COUNT,
     )
@@ -742,6 +758,7 @@ object BackupExportKeys {
         SettingsKeys.DLC_TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
         SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,
+        SettingsKeys.OVERLAY_CONTENT_PROBE_DONE,
         SettingsKeys.SCREEN_A11Y_EVER_ENABLED, SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED,
         SettingsKeys.SCREEN_LOCAL_VISION_ENABLED, SettingsKeys.SCREEN_OCR_ENABLED,
         SettingsKeys.SCREEN_RECOGNITION_ENABLED, SettingsKeys.SCREEN_VISION_CHAT_MODEL,
