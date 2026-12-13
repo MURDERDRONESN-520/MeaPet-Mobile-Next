@@ -30,6 +30,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -135,6 +136,19 @@ class PetFormWashTest {
     }
 
     private fun sourceMoc(id: String) = File(store.root(), "$id/mea.moc3")
+
+    /**
+     * Athena 状态根的 reference 目录（真样本所在地，不在 git 仓里）。
+     * 可用 `MEAPET_REFERENCE` 指到别处；找不到就跳过这一格——"缺装置"不等于失败。
+     */
+    private fun referenceFile(vararg rel: String): File? {
+        val home = System.getProperty("user.home") ?: return null
+        val candidates = listOfNotNull(
+            System.getenv("MEAPET_REFERENCE")?.let { File(it) },
+            File(home, ".Athena/projects/mea-pet-mobile-fork-fo-pr/reference"),
+        )
+        return candidates.map { File(it, rel.joinToString("/")) }.firstOrNull { it.isFile }
+    }
 
     /**
      * 派生显示名由调用侧传入（后缀是本地化串，归 SettingsViewModel 从 strings.xml 取）。
@@ -335,6 +349,57 @@ class PetFormWashTest {
             assertArrayEqualsCompat("派生多少次源都不动", before, sourceMoc("live2d-src4").readBytes())
             val washRows = store.installed().filter { it.derivedFrom == "live2d-src4" }
             assertEquals(2, washRows.size)
+        }
+    }
+
+    // ── 7. 真样本：派生出来的 moc3 必须与脚本 fix 的产物逐字节同 ──
+
+    /**
+     * 人裁 2026-12-13「都不能完全采信」——只在干净样本/构造变体上跑通不算数。
+     * 这一格用真带水印的样本（Athena reference `lehun-markmodel/2026-12-12/`）走完整派生路：
+     * 源目录按导入约定布局（`mea.model3.json` 指 `乐魂.moc3`，moc3 文件名保留），
+     * 派生出来的那份 moc3 必须与 `乐魂.fixed.moc3`（脚本 fix 的产物，当年那份）逐字节同。
+     *
+     * 脚本侧现值（`moc3tool.py scan/fix 乐魂.moc3`）：主犯 1（210 ArtMesh185 = 50）、
+     * 「-> 隐藏 1 个 ['ArtMesh185']，改动 2 处」、等长 5,468,224 字节、回读通过。
+     */
+    @Test
+    fun `真样本派生出的 moc3 与乐魂 fixed 逐字节同`() {
+        val srcMoc = referenceFile("lehun-markmodel", "2026-12-12", "乐魂.moc3")
+        val fixedMoc = referenceFile("lehun-markmodel", "2026-12-12", "乐魂.fixed.moc3")
+        assumeTrue(
+            "缺真样本（reference 未就位），跳过真样本派生格",
+            srcMoc != null && fixedMoc != null && srcMoc.isFile && fixedMoc.isFile,
+        )
+        runBlocking {
+            val dir = File(store.root(), "live2d-lehun")
+            dir.mkdirs()
+            File(dir, PetFormStore.META).writeText("""{"name":"乐魂娘","type":"live2d","edge":2048}""")
+            // model3 用 reference 里那份原文：Moc = "乐魂.moc3"（真样本的 moc3 文件名不是 mea.moc3）
+            referenceFile("lehun-markmodel", "2026-12-12", "乐魂.model3.json")
+                ?.copyTo(File(dir, PetFormStore.MODEL_JSON), overwrite = true)
+            srcMoc!!.copyTo(File(dir, "乐魂.moc3"), overwrite = true)
+            // 贴图不进 reference（27 MB 二进制），派生路径不读它；这里放两个占位文件把"整复制"这件事钉住
+            File(dir, "乐魂.8192").mkdirs()
+            File(dir, "乐魂.8192/texture_00.png").writeBytes(byteArrayOf(9, 9, 9))
+            val srcBytesBefore = File(dir, "乐魂.moc3").readBytes()
+
+            val done = store.washMark("live2d-lehun", derivedName = "乐魂娘（去水印）")
+                as PetFormStore.WashOutcome.Done
+            assertEquals("脚本读数：隐藏 1 个网格", 1, done.report.hiddenMeshes)
+            assertEquals("脚本读数：改动 2 处", 2, done.report.changedSlots)
+
+            val derivedMoc = File(store.dirOf(done.report.id), "乐魂.moc3")
+            assertTrue("派生目录里的 moc3 用的还是源那个文件名", derivedMoc.isFile)
+            assertArrayEqualsCompat(
+                "派生件必须与脚本 fix 产出的 乐魂.fixed.moc3 逐字节同",
+                fixedMoc!!.readBytes(),
+                derivedMoc.readBytes(),
+            )
+            assertArrayEqualsCompat("源那一份逐字节不动", srcBytesBefore, File(dir, "乐魂.moc3").readBytes())
+            assertEquals("派生目录贴图也在", 3L, File(store.dirOf(done.report.id), "乐魂.8192/texture_00.png").length())
+            assertEquals("派生件已隐藏 210", listOf(210 to "ArtMesh185"),
+                Moc3Analyzer.hiddenMeshes(derivedMoc.readBytes()))
         }
     }
 

@@ -21,6 +21,7 @@ package com.meapet.mobile.live2d.moc3
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.io.File
@@ -203,7 +204,72 @@ class Moc3CaliberTest {
         }
     }
 
-    // ── 4. 清除闸：上限 8 = 脚本 --max-hide 默认值，超过就拒 ──
+    // ── 4. 真样本（带水印的第三方模型）：判分必须在真问题实例上也对得上 ──
+
+    /**
+     * Athena 状态根的 reference 目录（真样本所在地）。
+     * 可用 `MEAPET_REFERENCE` 指到别处；找不到就跳过这一格，不把"缺装置"写成失败。
+     */
+    private fun referenceFile(vararg rel: String): File? {
+        val home = System.getProperty("user.home") ?: return null
+        val candidates = listOfNotNull(
+            System.getenv("MEAPET_REFERENCE")?.let { File(it) },
+            File(home, ".Athena/projects/mea-pet-mobile-fork-fo-pr/reference"),
+        )
+        return candidates.map { File(it, rel.joinToString("/")) }.firstOrNull { it.isFile }
+    }
+
+    /**
+     * 人裁 2026-12-13：「都不能完全采信」——判分结论必须落在真带水印的样本上。
+     * 脚本读数（`moc3tool.py scan 乐魂.moc3`）：
+     * MOC3 v5 | 217 mesh | 69 part | 100 形变器 | 纹理 [0, 1] | 已隐藏 0，
+     * 主犯 1（210 ArtMesh185 = 50 分「不挂形变器(A)」）/ 连带 0 / 候选 0。
+     */
+    @Test
+    fun `真样本乐魂原始件判出主犯 1 且逐量与脚本一致`() {
+        val f = referenceFile("lehun-markmodel", "2026-12-12", "乐魂.moc3")
+        assumeTrue("缺真样本（reference 未就位），跳过真样本判分格", f != null && f.isFile)
+        val r = Moc3Analyzer.analyze(f!!.readBytes())
+        assertEquals(5, r.version)
+        assertEquals(5_468_224, r.size)
+        assertEquals(217, r.meshCount)
+        assertEquals(69, r.partCount)
+        assertEquals(100, r.deformerCount)
+        assertEquals(2, r.textureCount)
+        assertEquals(0, r.alreadyHidden.size)
+        assertEquals("连带", 0, r.linked.size)
+        assertEquals("候选", 0, r.candidates.size)
+        val p = r.primary.single()
+        assertEquals(210, p.index)
+        assertEquals("ArtMesh185", p.id)
+        assertEquals(50, p.score)
+        // 内置上判干净 ≠ 真样本上也对：这一条才是"口径可用"的证据
+        assertEquals(1, r.normalTargets.size)
+    }
+
+    /**
+     * 真样本修完的样子：脚本 fix 的产物与当年那份 `乐魂.fixed.moc3` 逐字节同，
+     * 且修完判成干净、只剩 1 个已隐藏（反证 ⑦ 的真样本侧）。
+     */
+    @Test
+    fun `真样本修完判干净且与脚本补丁产物逐字节同`() {
+        val src = referenceFile("lehun-markmodel", "2026-12-12", "乐魂.moc3")
+        val fixed = referenceFile("lehun-markmodel", "2026-12-12", "乐魂.fixed.moc3")
+        assumeTrue("缺真样本（原始件或 .fixed），跳过", src != null && fixed != null && src.isFile && fixed.isFile)
+        val tmp = File.createTempFile("caliber-lehun", ".moc3")
+        try {
+            val res = runBlocking { Moc3Patcher.hide(src!!, tmp, listOf(210)) }
+            assertTrue(res.verified)
+            assertTrue(res.sameSize)
+            assertEquals("脚本 fix 的读数：隐藏 1 个、改动 2 处", 2, res.changedSlots)
+            assertArrayEquals("Kotlin 侧补丁必须与脚本 fix 产物逐字节同", fixed!!.readBytes(), tmp.readBytes())
+            val after = Moc3Analyzer.analyze(tmp.readBytes())
+            assertTrue("修完判干净（这就是要靠 derivedFrom 而不是扫描的原因）", after.isClean)
+            assertEquals(listOf(210 to "ArtMesh185"), Moc3Analyzer.hiddenMeshes(tmp.readBytes()))
+        } finally { tmp.delete() }
+    }
+
+    // ── 5. 清除闸：上限 8 = 脚本 --max-hide 默认值，超过就拒 ──
 
     @Test
     fun `清除闸上限 8 与脚本一致`() {

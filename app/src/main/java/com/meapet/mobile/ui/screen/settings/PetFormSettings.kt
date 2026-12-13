@@ -85,11 +85,16 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         else stringResource(R.string.settings_petform_prefix_live2d)
         // 派生出来的那套不再给「去水印」：派生的派生要不要允许属未决（提案 §7 第 6 格），先不给入口
         val washable = form.type == "live2d" && form.derivedFrom == null
+        // 副标题里写的是源形象的名字而不是 id：id 长得像 live2d-1734052800000，
+        // 用户在列表里认不出那是哪一套。源已被删掉时退回 id（至少能看出"来自一个已不在的形象"）。
+        val sourceLabel = form.derivedFrom?.let { srcId ->
+            state.petForms.firstOrNull { it.id == srcId }?.displayName ?: srcId
+        }
         PetFormRow(
             title = form.displayName,
             subtitle = typePrefix +
-                (if (form.derivedFrom != null)
-                    stringResource(R.string.settings_petform_wash_from_fmt, form.derivedFrom) + " · "
+                (if (sourceLabel != null)
+                    stringResource(R.string.settings_petform_wash_from_fmt, sourceLabel) + " · "
                 else "") +
                 readableSize(form.bytes),
             selected = state.petForm == formKey,
