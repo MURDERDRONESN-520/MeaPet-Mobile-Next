@@ -214,7 +214,7 @@ class Moc3CaliberTest {
         val home = System.getProperty("user.home") ?: return null
         val candidates = listOfNotNull(
             System.getenv("MEAPET_REFERENCE")?.let { File(it) },
-            File(home, ".Athena/projects/mea-pet-mobile-fork-fo-pr/reference"),
+            File(home, ".Athena/projects/MeaPet-Mobile-Next/reference"),
         )
         return candidates.map { File(it, rel.joinToString("/")) }.firstOrNull { it.isFile }
     }
