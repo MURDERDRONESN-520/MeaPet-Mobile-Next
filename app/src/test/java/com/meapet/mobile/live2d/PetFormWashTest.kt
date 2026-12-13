@@ -127,7 +127,7 @@ class PetFormWashTest {
             """{"name":"测试形象","type":"$type","edge":1024,"original":true}"""
         )
         File(dir, PetFormStore.MODEL_JSON).writeText(
-            """{"FileReferences":{"Moc":"mea.moc3","Motions":[],"Physics":""}}"""
+            """{"FileReferences":{"Moc":"mea.moc3","Textures":["texture_00.png"],"Motions":[],"Physics":""}}"""
         )
         File(dir, "mea.moc3").writeBytes(mocBytes)
         File(dir, "texture_00.png").writeBytes(byteArrayOf(1, 2, 3, 4))
@@ -194,24 +194,28 @@ class PetFormWashTest {
         } finally { refSrc.delete(); refOut.delete() }
         assertEquals(listOf(139 to "ArtMesh152"), Moc3Analyzer.hiddenMeshes(File(derivedDir, "mea.moc3").readBytes()))
 
-        // model3 引用不变（moc3 名字不变、内容变 ⇒ 派生整套照旧可加载）
-        assertArrayEqualsCompat(
-            "mea.model3.json 不得被改写",
-            File(store.root(), "live2d-src/mea.model3.json").readBytes(),
-            File(derivedDir, PetFormStore.MODEL_JSON).readBytes(),
-        )
-        // 引用指向的文件真在目录里（PetFiles.resolveInside 的最低可加载性检查）
-        assertNotNull(
-            PetFiles.resolveInside(store.root(), File(derivedDir, "mea.moc3").canonicalPath),
-        )
+        // 仅存差异：派生目录只放三件（补丁 moc3 + 改写引用的 model3.json + meta）
+        val derivedNames = derivedDir.walkTopDown().filter { it.isFile }.map { it.relativeTo(derivedDir).path }.sorted().toList()
+        assertEquals("派生目录只放 moc3/model3/meta 三件", listOf("mea.moc3", "mea.model3.json", "meta.json"), derivedNames)
 
-        // 贴图与子目录随行复制（派生不是"只有 moc3 的壳"）
-        assertArrayEqualsCompat(
-            "贴图逐字节同",
-            File(store.root(), "live2d-src/texture_00.png").readBytes(),
-            File(derivedDir, "texture_00.png").readBytes(),
+        // Moc 引用不动（补丁 moc3 就在派生目录内）；贴图引用改写成 ../源id/xxx 指回源（人裁 2026-12-13）
+        val derivedRefs = JSONObjectOf(File(derivedDir, PetFormStore.MODEL_JSON)).getJSONObject("FileReferences")
+        assertEquals("Moc 保持本地相对名", "mea.moc3", derivedRefs.getString("Moc"))
+        assertEquals("贴图引用改写成 ../源id/", "../live2d-src/texture_00.png", derivedRefs.getJSONArray("Textures").getString(0))
+        // 改写后的跨目录引用经 canonicalFile 消解 .. 后仍落在 pet 根内，能解析到源文件
+        val resolvedTex = PetFiles.resolveInside(
+            store.root(),
+            File(derivedDir, derivedRefs.getJSONArray("Textures").getString(0)).absolutePath,
         )
-        assertTrue("motion 子目录也复制", File(derivedDir, "motions/idle.motion3.json").isFile)
+        assertNotNull("派生贴图引用必须能解析到源目录那个文件", resolvedTex)
+        assertArrayEqualsCompat(
+            "解析到的就是源文件本体",
+            File(store.root(), "live2d-src/texture_00.png").readBytes(),
+            resolvedTex!!.readBytes(),
+        )
+        // 派生目录内没有贴图副本
+        assertFalse("贴图不再复制进派生目录", File(derivedDir, "texture_00.png").exists())
+        assertFalse("motion 不再复制进派生目录", File(derivedDir, "motions/idle.motion3.json").exists())
 
         // report.bytes = 派生目录全部文件字节和
         assertEquals(derivedDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }, report.bytes)
@@ -334,22 +338,36 @@ class PetFormWashTest {
         }
     }
 
-    // ── 6. 同一源反复派生：并存、不嵌套、源始终原样（§7 第 6 格的 store 侧事实） ──
+    // ── 6. 同一源反复派生：幂等复用，不新建第二行（人裁 2026-12-13 禁止同母多派生） ──
 
     @Test
-    fun `同一源派生两次得到两行并存`() {
+    fun `同一源派生两次幂等返回同一个且仍只有一行`() {
         runBlocking {
             materializeSource("live2d-src4", p1Bytes)
             val before = sourceMoc("live2d-src4").readBytes()
             val a = store.washMark("live2d-src4", derivedName = washName()) as PetFormStore.WashOutcome.Done
             val b = store.washMark("live2d-src4", derivedName = washName()) as PetFormStore.WashOutcome.Done
-            assertTrue("两次派生是两个独立 id", a.report.id != b.report.id)
+            assertFalse("首次派生不是复用", a.report.reused)
+            assertTrue("第二次必须标记 reused", b.report.reused)
+            assertEquals("第二次返回同一个 id（不新建）", a.report.id, b.report.id)
             assertEquals("live2d-src4", a.report.sourceId)
             assertEquals("live2d-src4", b.report.sourceId)
             assertArrayEqualsCompat("派生多少次源都不动", before, sourceMoc("live2d-src4").readBytes())
             val washRows = store.installed().filter { it.derivedFrom == "live2d-src4" }
-            assertEquals(2, washRows.size)
+            assertEquals("只留一行派生", 1, washRows.size)
         }
+    }
+
+    @Test
+    fun `内置形象不派生`() = runBlocking {
+        // 内置无水印、不在 pet 目录；washMark 传空 id → SOURCE_MISSING，不落地（人裁 2026-12-13 §7 第1格）
+        val outcome = store.washMark("", derivedName = washName())
+        assertTrue(outcome is PetFormStore.WashOutcome.Failed)
+        assertEquals(
+            PetFormStore.WashFailure.SOURCE_MISSING,
+            (outcome as PetFormStore.WashOutcome.Failed).failure,
+        )
+        assertEquals("没有落地任何目录", 0, PetFiles.root(context).listFiles()?.size ?: 0)
     }
 
     // ── 7. 真样本：派生出来的 moc3 必须与脚本 fix 的产物逐字节同 ──
@@ -379,7 +397,7 @@ class PetFormWashTest {
             referenceFile("lehun-markmodel", "2026-12-12", "乐魂.model3.json")
                 ?.copyTo(File(dir, PetFormStore.MODEL_JSON), overwrite = true)
             srcMoc!!.copyTo(File(dir, "乐魂.moc3"), overwrite = true)
-            // 贴图不进 reference（27 MB 二进制），派生路径不读它；这里放两个占位文件把"整复制"这件事钉住
+            // 贴图不进 reference（27 MB 二进制）；放一个占位贴图源文件，验证派生靠 ../ 引用它而非复制
             File(dir, "乐魂.8192").mkdirs()
             File(dir, "乐魂.8192/texture_00.png").writeBytes(byteArrayOf(9, 9, 9))
             val srcBytesBefore = File(dir, "乐魂.moc3").readBytes()
@@ -397,7 +415,15 @@ class PetFormWashTest {
                 derivedMoc.readBytes(),
             )
             assertArrayEqualsCompat("源那一份逐字节不动", srcBytesBefore, File(dir, "乐魂.moc3").readBytes())
-            assertEquals("派生目录贴图也在", 3L, File(store.dirOf(done.report.id), "乐魂.8192/texture_00.png").length())
+            // 仅存差异：派生目录不复制贴图，model3.json 引用改写成 ../live2d-lehun/乐魂.8192/texture_00.png
+            val derivedDir = store.dirOf(done.report.id)
+            assertFalse("真样本贴图不复制进派生目录", File(derivedDir, "乐魂.8192/texture_00.png").exists())
+            val derivedRefs = JSONObjectOf(File(derivedDir, PetFormStore.MODEL_JSON)).getJSONObject("FileReferences")
+            val texRef = derivedRefs.getJSONArray("Textures").getString(0)
+            assertEquals("贴图引用写成 ../源id/ 且保留子目录", "../live2d-lehun/乐魂.8192/texture_00.png", texRef)
+            val resolved = PetFiles.resolveInside(store.root(), File(derivedDir, texRef).absolutePath)
+            assertNotNull("跨目录引用能解析到源那张贴图", resolved)
+            assertArrayEqualsCompat("解析到的是源文件本体", byteArrayOf(9, 9, 9), resolved!!.readBytes())
             assertEquals("派生件已隐藏 210", listOf(210 to "ArtMesh185"),
                 Moc3Analyzer.hiddenMeshes(derivedMoc.readBytes()))
         }
@@ -456,8 +482,10 @@ class PetFormWashTest {
     }
 
     /**
-     * 派生目录是源目录的**完整副本**，不是引用源——所以删掉源，派生那套照旧可切可用。
-     * 这也是「还原 = 删派生」的另一半：两份互不依赖，删谁都行。
+     * 仅存差异后，派生目录用 `../源id/` 引用源的贴图——裸删源会让这些引用悬空。
+     * 真正的删源走 [PetFormStore.deleteSourceWithDerivative]（步 3 加入）：先把派生补完为完全体再删源。
+     * 本格当前钉的是：即使裸删，派生行仍在、目录/meta/model3 齐全、可过 `resolve` 切过去
+     * （`applyInitialForm` 只校验 model3.json 存在、不实际渲染贴图）；补完机制的验证在步 3 改本格。
      */
     @Test
     fun `删掉源形象后派生那套仍在且可切`() {
