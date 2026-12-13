@@ -47,8 +47,9 @@ class PetFormsBundleTest {
             File(dir, "面").mkdirs()
             File(dir, "面/tex.png").writeText("png")
         }
-        // 半成品目录不该入包
+        // 半成品目录、补完回滚残留都不该入包
         File(root, ".tmp-123").apply { mkdirs() }.let { File(it, "half.bin").writeText("x") }
+        File(root, ".bak-456").apply { mkdirs() }.let { File(it, "meta.json").writeText("{}") }
         return root
     }
 
@@ -63,6 +64,7 @@ class PetFormsBundleTest {
         assertTrue(names.any { it == "pet/live2d-1/meta.json" })
         assertTrue(names.any { it == "pet/png-2/面/tex.png" })
         assertFalse("半成品目录不该进包", names.any { it.contains(".tmp-") })
+        assertFalse("补完回滚残留 .bak- 不该进包（幽灵套）", names.any { it.contains(".bak-") })
         assertEquals("png-2", PetFormsBundle.readSelected(out))
     }
 

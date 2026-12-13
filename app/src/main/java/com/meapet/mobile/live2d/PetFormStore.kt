@@ -451,12 +451,15 @@ class PetFormStore(private val context: Context) {
                 return fail("补完写入的是源 moc3 而非补丁版")
             }
 
-            // 原子换入：child → backup，tmp → child；第二步失败则回滚。
+            // 原子换入：child → backup，tmp → child；第二步失败则回滚 backup → child。
             if (backup.exists()) backup.deleteRecursively()
             if (!childDir.renameTo(backup)) return fail("备份派生目录失败")
             if (!tmp.renameTo(childDir)) {
-                backup.renameTo(childDir)
-                return fail("补完目录换入失败（已回滚）")
+                // 双 rename 皆败时 child 会滞留在 .bak-*（数据仍在，只是目录名变了）。
+                // 回滚必须查返回值：若回滚也失败，明确报错（源不删、派生留 backup），不让调用方误以为已恢复。
+                val rolledBack = backup.renameTo(childDir)
+                return if (rolledBack) fail("补完目录换入失败（已回滚）")
+                       else fail("补完目录换入失败且回滚失败：派生留在 ${backup.name}")
             }
             backup.deleteRecursively()
             return CompletionResult.Ok(childId)
@@ -471,7 +474,13 @@ class PetFormStore(private val context: Context) {
 
     private fun srcMocBytes(src: File, mocRel: String): ByteArray = File(src, mocRel).readBytes()
 
-    /** 列出 model3.json 里所有指向目录内文件的相对引用（Moc + Textures/Physics/DisplayInfo/Pose/Motions/Expressions）。 */
+    /**
+     * 补完校验只列**运行时实读**的相对引用（见 `PetRenderBackend.parseAndLoad`）：
+     * Moc / Textures / Physics / Motions.<组>[].File。
+     * 不列 DisplayInfo(cdi3)/Pose/Expressions(exp3)——运行时不读它们，源里即使有缺失引用也不影响加载，
+     * 收进校验只会让"含可选悬空引用的源"永远删不掉（审查 2026-12-13 修正）。
+     * 注意：这些引用在补完后的 tmp 里是**本地相对名**（copyTree 复制的是源 model3.json 原文），不是 ../。
+     */
     private fun referencedFiles(modelText: String): List<String> {
         val result = mutableListOf<String>()
         val refs = runCatching { JSONObject(modelText).optJSONObject("FileReferences") }.getOrNull() ?: return result
@@ -479,11 +488,8 @@ class PetFormStore(private val context: Context) {
         refs.optJSONArray("Textures")?.let { arr ->
             for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { result.add(it) }
         }
-        for (key in arrayOf("Physics", "DisplayInfo", "Pose")) {
-            refs.optString(key).takeIf { it.isNotBlank() }?.let { result.add(it) }
-        }
-        for (groupKey in arrayOf("Motions", "Expressions")) {
-            val groups = refs.optJSONObject(groupKey) ?: continue
+        refs.optString("Physics").takeIf { it.isNotBlank() }?.let { result.add(it) }
+        refs.optJSONObject("Motions")?.let { groups ->
             for (name in groups.keys()) {
                 val arr = groups.optJSONArray(name) ?: continue
                 for (i in 0 until arr.length()) {

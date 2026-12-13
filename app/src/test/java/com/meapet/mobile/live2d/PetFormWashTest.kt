@@ -544,6 +544,30 @@ class PetFormWashTest {
             PetFiles.root(context).listFiles { f -> f.name.startsWith(".tmp") || f.name.startsWith(".bak") }?.size ?: 0)
     }
 
+    @Test
+    fun `源带运行时不读的悬空可选引用不影响补完`() = runBlocking {
+        // 源 model3.json 带 DisplayInfo/Pose/Expressions 引用，但文件并不在目录里（运行时不读它们）。
+        // 补完校验只覆盖运行时实读键（Moc/Textures/Physics/Motions），不得因这些可选悬空引用误判失败。
+        val dir = File(store.root(), "live2d-optional").apply { mkdirs() }
+        File(dir, PetFormStore.META).writeText("""{"name":"测试形象","type":"live2d","edge":1024}""")
+        File(dir, PetFormStore.MODEL_JSON).writeText(
+            """{"FileReferences":{"Moc":"mea.moc3","Textures":["texture_00.png"],"DisplayInfo":"missing.cdi3.json","Pose":"missing.pose.json","Expressions":{"Sad":[{"File":"missing.exp3.json"}]}}}""",
+        )
+        File(dir, "mea.moc3").writeBytes(p1Bytes)
+        File(dir, "texture_00.png").writeBytes(byteArrayOf(1, 2, 3, 4))
+
+        val done = store.washMark("live2d-optional", derivedName = washName()) as PetFormStore.WashOutcome.Done
+        // 改写时仍把这些可选引用写全（保持 model3 完整），但补完校验不该要求它们存在
+        val derivedModel = File(store.dirOf(done.report.id), PetFormStore.MODEL_JSON).readText()
+        // org.json 把 / 转义成 \/，只断言文件名与源 id（转义在运行时解析回 /，不影响加载）
+        assertTrue("改写保留 DisplayInfo 引用：$derivedModel",
+            derivedModel.contains("live2d-optional") && derivedModel.contains("missing.cdi3.json"))
+
+        val outcome = store.deleteSourceWithDerivative("live2d-optional")
+        assertTrue("含可选悬空引用的源照样能补完删源：$outcome", outcome is PetFormStore.DeleteOutcome.Deleted)
+        assertFalse("源已删", dir.exists())
+    }
+
     private fun assertArrayEqualsCompat(message: String, expected: ByteArray, actual: ByteArray) {
         if (!expected.contentEquals(actual)) {
             val firstDiff = expected.zip(actual.toList()).indexOfFirst { (x, y) -> x != y }
