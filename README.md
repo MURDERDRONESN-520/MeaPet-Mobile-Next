@@ -199,7 +199,7 @@ model.onnx  tokens.txt  lexicon.txt  fsts/phone.fst  fsts/date.fst  fsts/number.
 
 ## 发布
 
-本仓库**没有 CI 流水线**，发布走本地构建 + 手动上传 Gitee Release。
+提交检查由 [GitHub Actions](.github/workflows/ci.yml) 自动运行（JVM 单测 + Debug APK 构建）；发布仍走本地构建 + 手动上传 Gitee Release。
 
 **1. 准备**：在根目录放好 `keystore.properties`（从 `keystore.properties.example` 复制填写）；确认 `app/build.gradle.kts` 的 `versionName` / `versionCode` 已递增到目标版本。
 
