@@ -77,6 +77,11 @@ internal data class Moc3UiState(
     val outputPath: String = "",
     /** 源文件备份到下载目录后的路径（如 `Download/MeaPet-moc3/xxx.moc3`）。 */
     val backupPath: String = "",
+    /**
+     * 清除闸对当前模式目标的判定（[Moc3FixGate]，上限 8 = 脚本 `--max-hide`）。
+     * 分析完成或切换模式时刷新；UI 用它决定"开始清除"是否可用。
+     */
+    val gate: Moc3FixGate.Decision? = null,
 )
 
 /**
@@ -96,9 +101,19 @@ internal class Moc3ToolController(private val context: Context) {
     /** 选中的 content Uri（只在本进程内有效，不落盘）。 */
     private var pickedUri: Uri? = null
 
-    /** 拒绝阈值：目标网格超过总数的 20% 或超过 200 个时要求用户二次确认。 */
-    private fun needsConfirm(targets: Int, total: Int): Boolean =
-        targets > 200 || (total > 0 && targets.toFloat() / total > 0.2f)
+    /**
+     * 当前模式下的目标数对应的清除闸判定。
+     *
+     * 旧实现是 `needsConfirm`（>200 个或 >20% 才要二次确认）——它已被人裁 2026-12-13
+     * 判作废（转换口径以脚本为准），改由 [Moc3FixGate] 硬拒，上限 8。
+     */
+    private fun gateOf(report: Moc3Analyzer.Report, mode: Moc3FixMode): Moc3FixGate.Decision =
+        Moc3FixGate.decide(
+            when (mode) {
+                Moc3FixMode.NORMAL -> report.normalTargets.size
+                Moc3FixMode.DEEP -> report.deepTargets.size
+            }
+        )
 
     /**
      * 选中文件 → 立即解析。
@@ -148,6 +163,7 @@ internal class Moc3ToolController(private val context: Context) {
                 it.copy(
                     stage = Moc3Stage.REPORT,
                     report = report,
+                    gate = gateOf(report, it.mode),
                     message = if (report.isClean) context.getString(R.string.moc3_clean) else null,
                     failure = null,
                 )
@@ -162,7 +178,8 @@ internal class Moc3ToolController(private val context: Context) {
     }
 
     fun selectMode(mode: Moc3FixMode) {
-        _state.update { it.copy(mode = mode) }
+        val report = _state.value.report
+        _state.update { it.copy(mode = mode, gate = report?.let { r -> gateOf(r, mode) }) }
     }
 
     /**
@@ -185,6 +202,13 @@ internal class Moc3ToolController(private val context: Context) {
         }
         if (targets.isEmpty()) {
             _state.update { it.copy(message = context.getString(R.string.moc3_nothing_to_fix)) }
+            return
+        }
+        // 清除闸：脚本 `--max-hide` 默认 8，超过就跳过不修。App 不得比脚本宽。
+        if (Moc3FixGate.decide(targets.size) is Moc3FixGate.Decision.Refused) {
+            Log.w(TAG, "清除闸拒绝：目标 ${targets.size} 个 > ${Moc3FixGate.MAX_HIDE}")
+            // 理由文案由 UI 的"清除模式"段按 state.gate 显示（此处再放一份会在同一页出现两遍）
+            _state.update { it.copy(stage = Moc3Stage.REPORT, gate = Moc3FixGate.Decision.Refused(targets.size)) }
             return
         }
         _state.update { it.copy(stage = Moc3Stage.FIXING, failure = null, message = context.getString(R.string.moc3_backing_up)) }
@@ -285,17 +309,6 @@ internal class Moc3ToolController(private val context: Context) {
     fun reset() {
         pickedUri = null
         _state.value = Moc3UiState()
-    }
-
-    /** 超过阈值的提示（UI 在点"开始清除"前用它决定是否弹二次确认）。 */
-    fun shouldConfirm(): Boolean {
-        val s = _state.value
-        val report = s.report ?: return false
-        val n = when (s.mode) {
-            Moc3FixMode.NORMAL -> report.normalTargets.size
-            Moc3FixMode.DEEP -> report.deepTargets.size
-        }
-        return needsConfirm(n, report.meshCount)
     }
 
     private fun fail(reason: String) {

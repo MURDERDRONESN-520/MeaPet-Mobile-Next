@@ -1318,6 +1318,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="moc3_mode_deep_warn">May also hit legitimate background or effect meshes</string>
     <string name="moc3_deep_confirm">Deep removal selected: if parts go missing afterwards, start over with the original file.</string>
     <string name="moc3_apply">Start removal</string>
+    <string name="moc3_gate_refused_fmt">%1$d meshes flagged, which exceeds the limit of %2$d — removal refused. When so many meshes are flagged, the heuristics are usually hitting legitimate parts (background, effects), so removal risks more damage than it prevents.</string>
     <string name="moc3_nothing_to_fix">Nothing to remove in the current mode</string>
     <string name="moc3_section_done">Result</string>
     <string name="moc3_done_fmt">Hid %1$d meshes, %2$d slots changed</string>

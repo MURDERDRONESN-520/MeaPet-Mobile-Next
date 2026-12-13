@@ -1334,6 +1334,7 @@ SOFTWARE.
     <string name="moc3_mode_deep_warn">可能误伤背景、特效等正常网格</string>
     <string name="moc3_deep_confirm">已选深度清除：若清完发现少了部件，请用原文件重来。</string>
     <string name="moc3_apply">开始清除</string>
+    <string name="moc3_gate_refused_fmt">判定目标 %1$d 个，超过上限 %2$d 个，已拒绝清除。目标多到这个数，通常说明判据撞上的是背景、特效等正常元素，清除的误伤风险高于收益。</string>
     <string name="moc3_nothing_to_fix">当前模式下没有可清除的目标</string>
     <string name="moc3_section_done">修复结果</string>
     <string name="moc3_done_fmt">已隐藏 %1$d 个网格，改动 %2$d 处</string>

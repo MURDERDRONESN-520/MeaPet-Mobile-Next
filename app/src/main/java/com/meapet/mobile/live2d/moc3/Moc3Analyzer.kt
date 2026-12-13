@@ -190,6 +190,7 @@ internal object Moc3Analyzer {
         }
 
         // ── 统计量：贴图分布、part 成员数、面密度中位数 ──
+        val partCount = moc.strings("part.ids").size
         val texCount = HashMap<Int, Int>()
         val partMembers = HashMap<Int, Int>()
         for (r in rows) {
@@ -212,7 +213,10 @@ internal object Moc3Analyzer {
             if (r.uvArea >= 0.25f) { s += 25; r.why += "UV覆盖${(r.uvArea * 100).toInt()}%(C)" }
             if (r.uvArea > 0f && r.uvArea <= 1e-4f) { s += 10; r.why += "纯色片(D)" }
             if (r.i >= n - 5) { s += 10; r.why += "位于数组尾部(E)" }
-            if (r.part >= 0 && (partMembers[r.part] ?: 99) <= 3) {
+            // F 判据口径 = 脚本 `0 < part < len(part.ids)`（moc3tool.py:325）。
+            // 人裁 2026-12-13「在转换上应完全以原脚本为准」：旧写法 `part >= 0` 把 part 0 也算孤立成员，
+            // 内置 mea.moc3 的 114/115/116 因此在 App 侧各多得 10 分（Moc3CaliberTest 钉这条）。
+            if (r.part > 0 && r.part < partCount && (partMembers[r.part] ?: 99) <= 3) {
                 s += 10; r.why += "孤立part成员${partMembers[r.part]}(F)"
             }
             if (r.uvOob) { s += 5; r.why += "UV出界(G)" }
@@ -276,7 +280,7 @@ internal object Moc3Analyzer {
             size = moc.size,
             version = moc.version,
             meshCount = n,
-            partCount = moc.strings("part.ids").size,
+            partCount = partCount,
             deformerCount = moc.strings("deformer.ids").size,
             textureCount = texCount.keys.count { it >= 0 },
             parameterCount = moc.strings("parameter.ids").size,

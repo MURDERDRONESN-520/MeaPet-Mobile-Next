@@ -1317,6 +1317,7 @@ SOFTWARE.
     <string name="moc3_mode_deep_warn">背景やエフェクトなど正常なメッシュを巻き込む恐れ</string>
     <string name="moc3_deep_confirm">深い削除を選択中：部位が消えた場合は元ファイルからやり直してください。</string>
     <string name="moc3_apply">削除を開始</string>
+    <string name="moc3_gate_refused_fmt">判定対象が %1$d 個あり、上限 %2$d 個を超えたため削除を拒否しました。これほど多い場合は、判定が背景やエフェクトなど正常な要素に当たっていることが多く、削除によるリスクが利益を上回ります。</string>
     <string name="moc3_nothing_to_fix">現在のモードでは削除対象がありません</string>
     <string name="moc3_section_done">結果</string>
     <string name="moc3_done_fmt">%1$d 個のメッシュを非表示、%2$d 箇所を変更</string>

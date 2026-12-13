@@ -55,6 +55,7 @@ import com.meapet.mobile.live2d.moc3.Moc3Analyzer
 import com.meapet.mobile.live2d.moc3.Moc3Stage
 import com.meapet.mobile.live2d.moc3.Moc3ToolController
 import com.meapet.mobile.live2d.moc3.Moc3UiState
+import com.meapet.mobile.live2d.moc3.Moc3FixGate
 import com.meapet.mobile.live2d.moc3.Moc3FixMode
 import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -212,10 +213,25 @@ internal fun Moc3ToolSection(
                 )
             }
 
+            // 清除闸（上限 8，与脚本 --max-hide 同口径）：超了就直接拒，不给"确认后可清"的口子
+            val refused = state.gate is Moc3FixGate.Decision.Refused
+            if (refused) {
+                Text(
+                    stringResource(
+                        R.string.moc3_gate_refused_fmt,
+                        (state.gate as Moc3FixGate.Decision.Refused).targets,
+                        Moc3FixGate.MAX_HIDE,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onApply,
-                enabled = state.stage != Moc3Stage.FIXING && state.stage != Moc3Stage.ANALYZING,
+                enabled = !refused && state.stage != Moc3Stage.FIXING && state.stage != Moc3Stage.ANALYZING,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.moc3_apply))
