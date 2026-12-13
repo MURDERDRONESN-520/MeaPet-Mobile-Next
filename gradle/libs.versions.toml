@@ -35,12 +35,14 @@ activityCompose = "1.8.0"
 datastorePreferences = "1.1.1"
 kotlin = "2.2.10"
 composeBom = "2026.02.01"
-ktor = "3.1.0"
+ktor = "3.2.3"
 kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
 mockitoKotlin = "5.4.0"
 onnxruntime = "1.24.3"
 sherpaOnnx = "v1.13.0"
+# MCP 官方 Kotlin SDK；0.10.0 是仍用 Kotlin 2.2.x 元数据的最新版（0.11+ 升到 2.3）
+mcpKotlinSdk = "0.10.0"
 markwon = "4.6.2"
 zip4j = "2.11.5"
 shizuku = "13.1.2"
@@ -75,6 +77,9 @@ ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "kto
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
+
+# MCP
+mcp-kotlin-sdk-client = { module = "io.modelcontextprotocol:kotlin-sdk-client-jvm", version.ref = "mcpKotlinSdk" }
 
 # Kotlinx
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }

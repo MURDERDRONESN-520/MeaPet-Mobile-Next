@@ -124,6 +124,8 @@ class SettingsManager(
     // ── 联网搜索（三档滑条：off/deepseek/anysearch）：一个档位说清全部 ──
     private val KEY_WEB_SEARCH_PROVIDER = stringPreferencesKey(SettingsKeys.WEB_SEARCH_PROVIDER)
     private val KEY_WEB_SEARCH_ANYSEARCH_KEY = stringPreferencesKey(SettingsKeys.WEB_SEARCH_ANYSEARCH_KEY)
+    // ── MCP（远程工具服务器）：配置 JSON 随设置包；token 是 mcp_token_<id> 派生键 ──
+    private val KEY_MCP_SERVERS = stringPreferencesKey(SettingsKeys.MCP_SERVERS)
     private val KEY_ENABLE_KNOWLEDGE = booleanPreferencesKey(SettingsKeys.ENABLE_KNOWLEDGE)
     private val KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED =
         booleanPreferencesKey(SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED)
@@ -704,6 +706,34 @@ class SettingsManager(
     fun getWebSearchProvider(): com.meapet.mobile.config.WebSearchProviderId =
         com.meapet.mobile.config.WebSearchProviderId.parse(currentPrefs()[KEY_WEB_SEARCH_PROVIDER])
     fun getWebSearchAnySearchKey(): String = currentPrefs()[KEY_WEB_SEARCH_ANYSEARCH_KEY].orEmpty()
+
+    // ── MCP ──────────────────────────────────────────
+    /** MCP 服务器列表流（JSON 解码 + 消毒；坏值按空表）。 */
+    val mcpServersFlow: Flow<List<com.meapet.mobile.mcp.McpServerConfig>> = dataStore.data.map { prefs ->
+        com.meapet.mobile.mcp.McpServerCodec.decode(prefs[KEY_MCP_SERVERS])
+    }
+
+    fun getMcpServers(): List<com.meapet.mobile.mcp.McpServerConfig> =
+        com.meapet.mobile.mcp.McpServerCodec.decode(currentPrefs()[KEY_MCP_SERVERS])
+
+    suspend fun setMcpServers(servers: List<com.meapet.mobile.mcp.McpServerConfig>) {
+        cachedPrefs = dataStore.edit { prefs ->
+            prefs[KEY_MCP_SERVERS] = com.meapet.mobile.mcp.McpServerCodec.encode(servers)
+        }
+    }
+
+    /** 某台 MCP 服务器的 token；没配过 = 空串（不发鉴权头）。 */
+    fun getMcpToken(serverId: String): String =
+        currentPrefs()[stringPreferencesKey(SettingsKeys.mcpTokenKeyOf(serverId))].orEmpty()
+
+    /** 写 token；空串 = 删除派生键（清除凭据/清空 token 都走这一条）。 */
+    suspend fun setMcpToken(serverId: String, token: String) {
+        val clean = token.trim()
+        cachedPrefs = dataStore.edit { prefs ->
+            val key = stringPreferencesKey(SettingsKeys.mcpTokenKeyOf(serverId))
+            if (clean.isEmpty()) prefs.remove(key) else prefs[key] = clean
+        }
+    }
 
     /** 一次快照同时取聊天端点与明文 Key，供 DeepSeek 官方端点复用聊天 Key（llz canReuseChatKey）。 */
     fun getApiConnection(): Pair<String, String> = getApiUrl() to getApiKey()
@@ -1783,9 +1813,9 @@ class SettingsManager(
 
     /**
      * 数据管理用（data-category-clear）：只清凭证类别——主 LLM key、联网搜索 AnySearch key、
-     * 各 provider 的派生 key（`provider_key_*`）。provider 的定义本身（api_url/model 清单）
-     * 属设置类别，留在这里不动；「当前选择」的五键里只有 key 归凭证。
-     * @return 实际删掉的 key 数（含 provider 派生 key）。
+     * 各 provider 的派生 key（`provider_key_*`）、各 MCP 服务器的 token（`mcp_token_*`）。
+     * provider / MCP 的定义本身（URL、名称）属设置类别，留在这里不动；「当前选择」的五键里只有 key 归凭证。
+     * @return 实际删掉的 key 数（含派生 key）。
      */
     suspend fun clearCredentials(): Int {
         var removed = 0
@@ -1793,7 +1823,10 @@ class SettingsManager(
             for (name in BackupExportKeys.CREDENTIALS) {
                 if (prefs.remove(stringPreferencesKey(name)) != null) removed++
             }
-            for (key in prefs.asMap().keys.filter { it.name.startsWith(ProviderStore.KEY_PREFIX) }) {
+            for (key in prefs.asMap().keys.filter {
+                it.name.startsWith(ProviderStore.KEY_PREFIX) ||
+                    it.name.startsWith(SettingsKeys.MCP_TOKEN_PREFIX)
+            }) {
                 prefs.remove(key)
                 removed++
             }

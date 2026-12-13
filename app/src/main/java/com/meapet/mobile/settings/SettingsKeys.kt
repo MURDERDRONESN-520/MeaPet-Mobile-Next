@@ -43,6 +43,19 @@ object SettingsKeys {
     const val PROVIDERS_JSON = "providers_json"
     /** 老单份配置已迁移到多 provider 的标记。 */
     const val PROVIDER_MIGRATION_DONE = "provider_migration_done"
+    // ── MCP（远程工具服务器）────────────────────────────
+    /**
+     * 用户配置的 MCP 服务器列表 JSON（`McpServerConfig[]`）。
+     * **token 不放这里**：它单独存 [MCP_TOKEN_PREFIX] 派生键，按凭证类别走备份，
+     * 设置包因此可以放心导出/分享。
+     */
+    const val MCP_SERVERS = "mcp_servers"
+    /** 每台服务器 token 的派生键前缀；`mcp_token_<serverId>`，归凭证类别。 */
+    const val MCP_TOKEN_PREFIX = "mcp_token_"
+
+    /** 某台 MCP 服务器的 token 键名（动态派生键，不在固定白名单里）。 */
+    fun mcpTokenKeyOf(serverId: String): String = MCP_TOKEN_PREFIX + serverId
+
     const val TEMPERATURE = "temperature"
     const val MAX_TOKENS = "max_tokens"
 
@@ -638,6 +651,8 @@ object SettingsKeys {
         const val PET_OFFSET_Y = 0f
         const val PET_SCALE = 1f
         const val WIDGETS = "[]"
+        /** 没配过任何 MCP 服务器。 */
+        const val MCP_SERVERS = "[]"
         const val FIRST_CHAT_DATE = 0L
         const val REGION = ""
         const val GAME_STATE = ""
@@ -709,6 +724,8 @@ object BackupExportKeys {
         SettingsKeys.OPENING_FALLBACK_PICK, SettingsKeys.OPENING_LAST_DATE, SettingsKeys.PET_NAME,
         SettingsKeys.PROVIDER_MIGRATION_DONE, SettingsKeys.REGION, SettingsKeys.SCREEN_VISION_MODEL,
         SettingsKeys.TRANSLATION_TARGET_LANG, SettingsKeys.WALLPAPER_PATH, SettingsKeys.WIDGETS,
+        // 2026-12-13 MCP：服务器地址/名称/启用态随设置包走；token 走凭据类别
+        SettingsKeys.MCP_SERVERS,
     )
 
     val INT = listOf(

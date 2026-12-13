@@ -92,8 +92,9 @@ object SettingsWhitelist {
      * 同日再加 1 键（内置选择器开关：用户偏好不能从官方重新获取，随包走）→ 98。
      * 2026-12-11 再加 1 键（OVERLAY_CONTENT_PROBE_DONE：探针初始化标记，换机后不重跑采样）→ 99。
      * 2026-12-11 新手引导整套删除（merge-mea-pet-mobile-n），两个引导进度键退出表 → 97。
+     * 2026-12-13 再加 1 键（MCP 服务器列表）→ 98；MCP token 走凭据前缀，不计入。
      */
-    const val KEY_COUNT = 97
+    const val KEY_COUNT = 98
 
     /**
      * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。
@@ -223,6 +224,9 @@ object SettingsWhitelist {
     /** 多 provider 的 key 派生键前缀（动态键，不进固定清单，按前缀归类到凭证类别）。 */
     private const val PROVIDER_KEY_PREFIX = com.meapet.mobile.settings.ProviderStore.KEY_PREFIX
 
+    /** MCP 服务器 token 的派生键前缀（同上，归凭证类别）。 */
+    private const val MCP_TOKEN_PREFIX = SettingsKeys.MCP_TOKEN_PREFIX
+
     /** 只导出 CREDENTIALS 各格；形与设置包相同（JsonObject），但来源与勾选独立。 */
     fun encodeCredentials(prefs: Preferences): String {
         val properties = mutableMapOf<String, JsonPrimitive>()
@@ -241,6 +245,12 @@ object SettingsWhitelist {
                 properties[key.name] = JsonPrimitive(value)
             }
         }
+        // MCP 服务器 token：mcp_token_<id> 与 provider key 同口径（默认不勾选）
+        for ((key, value) in prefs.asMap()) {
+            if (key.name.startsWith(MCP_TOKEN_PREFIX) && value is String) {
+                properties[key.name] = JsonPrimitive(value)
+            }
+        }
         return json.encodeToString(JsonObject.serializer(), JsonObject(properties))
     }
 
@@ -253,7 +263,8 @@ object SettingsWhitelist {
                 name in BackupExportKeys.CREDENTIALS_BOOL ->
                     out[booleanPreferencesKey(name)] = element.jsonPrimitive.boolean
                 name in BackupExportKeys.CREDENTIALS ||
-                    name.startsWith(PROVIDER_KEY_PREFIX) ->
+                    name.startsWith(PROVIDER_KEY_PREFIX) ||
+                    name.startsWith(MCP_TOKEN_PREFIX) ->
                     out[stringPreferencesKey(name)] = element.jsonPrimitive.content
                 else -> throw ManifestRejectException("凭证包含非凭证键: $name")
             }

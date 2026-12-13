@@ -179,11 +179,17 @@ object BackupCollector {
     fun availableCategories(sources: BackupSources): Set<BackupCategory> {
         val available = mutableSetOf<BackupCategory>()
         if (sources.settingsPrefs != null) available += BackupCategory.SETTINGS
-        // 凭证有内容才提示可导：三格里只要有一格填了就算这一类有东西。
-        if (sources.settingsPrefs != null &&
-            BackupExportKeys.CREDENTIALS.any { !sources.settingsPrefs!![stringPreferencesKey(it)].isNullOrBlank() }
-        ) {
-            available += BackupCategory.CREDENTIALS
+        // 凭证有内容才提示可导：固定三格 + 动态派生键（provider_key_ / mcp_token_）任一非空。
+        val prefs = sources.settingsPrefs
+        if (prefs != null) {
+            val hasFixed = BackupExportKeys.CREDENTIALS.any {
+                !prefs[stringPreferencesKey(it)].isNullOrBlank()
+            }
+            val hasDynamic = prefs.asMap().keys.any { key ->
+                key.name.startsWith(com.meapet.mobile.settings.ProviderStore.KEY_PREFIX) ||
+                    key.name.startsWith(com.meapet.mobile.settings.SettingsKeys.MCP_TOKEN_PREFIX)
+            }
+            if (hasFixed || hasDynamic) available += BackupCategory.CREDENTIALS
         }
         if (sources.chatText?.isNotBlank() == true) available += BackupCategory.CHAT
         if (sources.memoryText?.isNotBlank() == true) available += BackupCategory.MEMORY
