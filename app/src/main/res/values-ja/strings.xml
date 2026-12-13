@@ -40,6 +40,7 @@ SOFTWARE.
     <!-- SettingsScreen.kt：サブページタイトル -->
     <string name="settings_page_root">設定</string>
     <string name="settings_page_provider">プロバイダー</string>
+    <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>
     <string name="settings_page_avatar">アバター</string>
@@ -53,6 +54,36 @@ SOFTWARE.
     <string name="settings_page_license_doc">オープンソースライセンス</string>
     <string name="settings_page_notice_doc">サードパーティコンポーネント表記</string>
     <string name="settings_page_developer">開発者向けオプション</string>
+
+    <!-- McpSettings.kt: MCP リモートツールサーバー -->
+    <string name="settings_summary_mcp_none">外部ツールサーバーに接続</string>
+    <string name="settings_summary_mcp_count">%1$d 台のサーバー</string>
+    <string name="settings_mcp_intro">リモート MCP（Model Context Protocol）サーバーに接続すると、そのツールをチャットモデルから呼び出せるようになります。現在は Streamable HTTP のみ対応。token はこの端末に保存され、既定では設定バックアップに含まれません。</string>
+    <string name="settings_mcp_empty">サーバーがまだ設定されていません。</string>
+    <string name="settings_mcp_add">サーバーを追加</string>
+    <string name="settings_mcp_add_title">MCP サーバーを追加</string>
+    <string name="settings_mcp_edit_title">MCP サーバーを編集</string>
+    <string name="settings_mcp_refresh">すべて更新</string>
+    <string name="settings_mcp_refreshing">更新中…</string>
+    <string name="settings_mcp_edit">編集</string>
+    <string name="settings_mcp_confirm_delete_title">MCP サーバーを削除しますか？</string>
+    <string name="settings_mcp_confirm_delete_body">「%1$s」を削除すると、そのツールはモデルから消え、保存済みの token も削除されます。</string>
+    <string name="settings_mcp_name">名前</string>
+    <string name="settings_mcp_url">エンドポイント URL（https://…/mcp）</string>
+    <string name="settings_mcp_auth_header">認証ヘッダー</string>
+    <string name="settings_mcp_token">token（空欄なら保存済みの値を維持）</string>
+    <string name="settings_mcp_token_saved">token 保存済み</string>
+    <string name="settings_mcp_clear_token">保存済み token を消去</string>
+    <string name="settings_mcp_enabled">有効</string>
+    <string name="settings_mcp_status_disabled">無効</string>
+    <string name="settings_mcp_status_connecting">接続中…</string>
+    <string name="settings_mcp_status_ready">接続済み · %1$d 個のツール</string>
+    <string name="settings_mcp_no_tools">接続しましたが、このサーバーはツールを提供していません</string>
+    <string name="settings_mcp_status_error">接続失敗：%1$s</string>
+    <string name="settings_mcp_tools_fmt">ツール：%1$s</string>
+    <string name="settings_mcp_total_tools">モデルが利用できる MCP ツールは現在 %1$d 個</string>
+    <string name="settings_mcp_invalid_name">名前を入力してください</string>
+    <string name="settings_mcp_invalid_url">URL は http:// または https:// で始まる必要があります</string>
 
     <!-- SettingsScreen.kt：入口サマリー・ナビゲーション・ライセンスページ導入 -->
     <string name="settings_cd_back">戻る</string>

@@ -176,8 +176,10 @@ memory. Re-derive the resolved set with:
 | Component | Version | License | Evidence / note |
 |---|---|---|---|
 | AndroidX (core, activity, lifecycle, datastore, compose, material3, annotation, …) | per `libs.versions.toml` | Apache-2.0 | POM `<licenses>` |
-| Kotlin stdlib, kotlinx-coroutines, kotlinx-serialization | 2.2.10 / 1.9.0 / 1.7.3 | Apache-2.0 (with the Kotlin runtime's classpath exception) | POM `<licenses>` |
-| Ktor client (core, cio, content-negotiation, logging, serialization) | 3.1.0 | Apache-2.0 | POM `<licenses>` |
+| Kotlin stdlib（含 kotlinx-coroutines / kotlinx-serialization / kotlinx-io / kotlinx-collections-immutable） | stdlib 2.2.10；coroutines 1.10.2、serialization 1.9.0（MCP SDK 带上来） | Apache-2.0 (with the Kotlin runtime's classpath exception) | POM `<licenses>` |
+| Ktor (client core/cio/okhttp/content-negotiation/logging/serialization + `ktor-sse`；MCP SDK 另带 `ktor-server-websockets`/`ktor-server-core` 传递依赖) | 3.2.3 | Apache-2.0 | POM `<licenses>` |
+| **MCP Kotlin SDK** (`io.modelcontextprotocol:kotlin-sdk-client-jvm`) | 0.10.0 | Apache-2.0 / MIT 过渡期（见下） | POM `<licenses>` 写 MIT；上游 `LICENSE` 声明正从 MIT 迁移到 Apache-2.0，两者皆可。仅使用客户端 + Streamable HTTP |
+| kotlin-logging (`io.github.oshai:kotlin-logging`) | 7.0.14 (transitive via MCP SDK) | Apache-2.0 | POM `<licenses>` |
 | Markwon (core, ext-tables, ext-strikethrough, linkify, inline-parser) | 4.6.2 | Apache-2.0 | POM `<licenses>` |
 | commonmark-java (+ GFM strikethrough / tables extensions) | transitive via Markwon | **BSD-2-Clause** | `META-INF/LICENSE.txt` inside the jar (two conditions); its POM carries no `<licenses>` block, so the bundled text is the authority |
 | okio | transitive via Ktor | Apache-2.0 | POM `<licenses>` |
