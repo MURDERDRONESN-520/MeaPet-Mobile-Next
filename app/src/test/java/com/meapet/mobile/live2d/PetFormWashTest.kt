@@ -433,6 +433,52 @@ class PetFormWashTest {
         }
     }
 
+    // ── 9. 派生形象是"一套普通形象"：可被切过去，且不依赖源存在 ──
+
+    /**
+     * 派生路线表层是新形象，那它必须能过 `PetFormApplier.resolve` 那一关——
+     * 否则列表里多一行却切不过去（回落内置），本案的表层主张就不成立。
+     * 走的是 `applyInitialForm` → `PetFiles.modelDir`，不碰 JNI。
+     */
+    @Test
+    fun `派生形象可被切过去且不回落内置`() {
+        runBlocking {
+            PetFormApplier.resetForTest()
+            materializeSource("live2d-sel", p1Bytes)
+            val done = store.washMark("live2d-sel", derivedName = washName()) as PetFormStore.WashOutcome.Done
+            val derivedDir = store.dirOf(done.report.id)
+
+            PetFormApplier.applyInitialForm(context, "live2d:${done.report.id}")
+            assertTrue("切派生形象必须产生 override（不是回落内置）", PetFiles.hasOverride())
+            assertEquals("渲染侧用的目录必须是派生那一套",
+                derivedDir.absolutePath + "/", PetFiles.modelDir("assets/live2d/mea_live2d/"))
+        }
+    }
+
+    /**
+     * 派生目录是源目录的**完整副本**，不是引用源——所以删掉源，派生那套照旧可切可用。
+     * 这也是「还原 = 删派生」的另一半：两份互不依赖，删谁都行。
+     */
+    @Test
+    fun `删掉源形象后派生那套仍在且可切`() {
+        runBlocking {
+            PetFormApplier.resetForTest()
+            materializeSource("live2d-del", p1Bytes)
+            val done = store.washMark("live2d-del", derivedName = washName()) as PetFormStore.WashOutcome.Done
+            val derivedDir = store.dirOf(done.report.id)
+
+            assertTrue("删源", store.delete("live2d-del"))
+            assertTrue("派生目录不依赖源，仍在", derivedDir.isDirectory)
+            assertTrue("派生目录里 moc3 还在", File(derivedDir, "mea.moc3").isFile)
+            assertEquals("installed() 里只剩派生这一套", listOf(done.report.id),
+                store.installed().map { it.id })
+
+            PetFormApplier.applyInitialForm(context, "live2d:${done.report.id}")
+            assertTrue("源没了也能切到派生形象", PetFiles.hasOverride())
+            assertEquals(derivedDir.absolutePath + "/", PetFiles.modelDir("assets/live2d/mea_live2d/"))
+        }
+    }
+
     private fun assertArrayEqualsCompat(message: String, expected: ByteArray, actual: ByteArray) {
         if (!expected.contentEquals(actual)) {
             val firstDiff = expected.zip(actual.toList()).indexOfFirst { (x, y) -> x != y }
