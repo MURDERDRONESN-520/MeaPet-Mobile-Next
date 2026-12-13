@@ -28,6 +28,7 @@ import com.meapet.mobile.live2d.moc3.Moc3Analyzer
 import com.meapet.mobile.live2d.moc3.Moc3FixGate
 import com.meapet.mobile.live2d.moc3.Moc3Format
 import com.meapet.mobile.live2d.moc3.Moc3Patcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -318,6 +319,14 @@ class PetFormStore(private val context: Context) {
         INTERNAL,
     }
 
+    /**
+     * 落地过程中某一步的失败——类别在**抛出点**就定好。
+     *
+     * 不这么写的话 catch 只能按异常类型猜，而 `mkdirs()` 返回 false、`renameTo()` 返回 false、
+     * 校验不过这三处抛的都是普通 [IOException]，猜不出来，三个类别会变成不可达的装饰。
+     */
+    private class WashStepException(val failure: WashFailure, message: String) : IOException(message)
+
     /** 已导入（清点 meta.json；缺 meta 的目录一律不认，避免半成品被切过去）。 */
     fun installed(): List<Installed> = runCatching {
         root().listFiles { f -> f.isDirectory && File(f, META).isFile }
@@ -422,13 +431,16 @@ class PetFormStore(private val context: Context) {
             val tmp = File(root(), ".tmp-$stamp-wash")
             try {
                 if (tmp.exists()) tmp.deleteRecursively()
-                if (!tmp.mkdirs()) throw IOException("mkdir 失败：${tmp.path}")
+                if (!tmp.mkdirs()) throw WashStepException(WashFailure.MKDIR, "mkdir 失败：${tmp.path}")
                 copyTree(src, tmp, exclude = META)
 
                 val patched = Moc3Patcher.hide(File(tmp, mocRel), File(tmp, mocRel), targets.map { it.index })
                 if (!patched.verified || !patched.sameSize) {
                     Log.w(TAG, "派生补丁校验未通过，不落地：verified=${patched.verified} sameSize=${patched.sameSize}")
-                    throw IOException("回读校验未通过（verified=${patched.verified} sameSize=${patched.sameSize}）")
+                    throw WashStepException(
+                        WashFailure.VERIFY,
+                        "回读校验未通过（verified=${patched.verified} sameSize=${patched.sameSize}）",
+                    )
                 }
 
                 val id = "live2d-$stamp"
@@ -445,7 +457,7 @@ class PetFormStore(private val context: Context) {
 
                 val target = dirOf(id)
                 if (tmp.exists() && !tmp.renameTo(target)) {
-                    throw IOException("rename 失败：${tmp.name} → ${target.name}（目标已存在？）")
+                    throw WashStepException(WashFailure.LANDING, "rename 失败：${tmp.name} → ${target.name}（目标已存在？）")
                 }
                 val bytes = target.walkTopDown().filter { it.isFile }.sumOf { it.length() }
                 Log.i(TAG, "派生去水印形象：$sourceName($sourceId) → $id，隐藏 ${targets.size} 个网格，改动 ${patched.changedSlots} 处，落地 ${bytes / 1024 / 1024}MB")
@@ -460,12 +472,15 @@ class PetFormStore(private val context: Context) {
                     )
                 )
             } catch (t: Throwable) {
+                // 取消是一等公民：不吞成 Failed，也不让调用侧看见"另存失败"这种用户可读到的假结论
+                // （与 Moc3ToolController.applyFix 同一口径）。临时目录仍要清掉。
+                if (t is CancellationException) {
+                    runCatching { tmp.deleteRecursively() }
+                    throw t
+                }
                 Log.e(TAG, "派生去水印失败", t)
                 runCatching { tmp.deleteRecursively() }
-                val kind = when (t) {
-                    is java.nio.file.FileSystemException -> WashFailure.LANDING
-                    else -> WashFailure.INTERNAL
-                }
+                val kind = (t as? WashStepException)?.failure ?: WashFailure.INTERNAL
                 WashOutcome.Failed(kind, describe(t))
             }
         }

@@ -403,6 +403,36 @@ class PetFormWashTest {
         }
     }
 
+    // ── 8. 落地失败的两类：类别在抛出点就定好，不被 catch 猜成 INTERNAL ──
+
+    /**
+     * pet 根不可写 ⇒ `mkdirs()` 建不出临时目录 ⇒ 必须是 MKDIR。
+     *
+     * 这条钉的是"类别可达"：先前 catch 按异常类型猜（`is FileSystemException`），
+     * 而 `mkdirs()` 返回 false 时抛的是普通 IOException，MKDIR / LANDING / VERIFY 三个类别其实不可达。
+     */
+    @Test
+    fun `pet 根不可写时归 MKDIR 而不是 INTERNAL`() {
+        runBlocking {
+            materializeSource("live2d-ro", p1Bytes)
+            val root = PetFiles.root(context)
+            val srcMocBefore = sourceMoc("live2d-ro").readBytes()
+            assertTrue("夹具应能把根目录设为不可写", root.setWritable(false))
+            val outcome = try {
+                store.washMark("live2d-ro", derivedName = washName())
+            } finally {
+                root.setWritable(true)
+            }
+            val failed = outcome as? PetFormStore.WashOutcome.Failed
+            assertNotNull("不可写根必须给 Failed", failed)
+            assertEquals("类别必须是 MKDIR（不是被猜成 INTERNAL）",
+                PetFormStore.WashFailure.MKDIR, failed!!.failure)
+            assertArrayEqualsCompat("失败时源不动", srcMocBefore, sourceMoc("live2d-ro").readBytes())
+            assertEquals("不得留下半截派生目录", listOf("live2d-ro"),
+                root.listFiles()?.map { it.name }?.sorted())
+        }
+    }
+
     private fun assertArrayEqualsCompat(message: String, expected: ByteArray, actual: ByteArray) {
         if (!expected.contentEquals(actual)) {
             val firstDiff = expected.zip(actual.toList()).indexOfFirst { (x, y) -> x != y }
