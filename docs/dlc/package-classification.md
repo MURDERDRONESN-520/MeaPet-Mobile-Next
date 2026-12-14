@@ -1,53 +1,82 @@
-# DLC 包 vs 模型包：分类判据（权威）
+# 外部资源包的分类判据（历史页 · 两型已合一）
 
-> 人裁 2026-11-27。本页是**新增外部资源包时的分类权威**——先判类，再定打包与导入路径。
-> 违反判据的两种典型错误见 §4，fa-asr 曾踩过（把模型包做成 DLC）。
+> 本页原是「DLC 包 vs 模型包」两型分立的权威（人裁 2026-11-27）。
+> 2026-12-15 `dlc-as-plain-import` 迁移后两型**合一**：DLC 那种「靠 `dlc.json` 声明 +
+> 装载开关」的形态整条判死，所有外部资源包统一成「模型包」一种。本页保留作**决策留痕**
+> （为什么曾经分两类、为什么后来合一、错误判据怎么变），新增外部资源包时按本文末的
+> 现行判据办。
 
-## 1. 两类包的判据
+## 1. 曾经的两型判据（已作废，仅留历史）
 
-判定问一句：**这个能力是不是"太大的基础功能，只能拆成模型包"？**
+当年问一句「这个能力是不是'太大的基础功能，只能拆成模型包'？」分两类：
 
-| | **DLC 包**（非基础功能） | **模型包**（太大的基础功能） |
+| | **DLC 包**（已判死） | **模型包**（现行唯一形态） |
 |---|---|---|
-| 本质 | 可选能力，用户按需要装载 | 基础能力，只因体积拆包 |
-| 容器 | zip + `dlc.json` 声明（id/version/files） | zip 平铺模型文件，**无 `dlc.json`** |
-| 能力声明 `capabilities` | 可有（小工具包就是纯声明包） | **绝对禁止** |
-| 导入后 | 导入态 ≠ 装载态：**DLC 页必须有"每个已导入包一行装载开关"**，勾上才启用 | 导入即用，**不进 DLC 页装载开关** |
-| 分发 | `DlcPackManager` 读声明→验 id→按 id 分发给各 `ModelManager.importFromZip` | 不走 `DlcPackManager`，直接由对应 `ModelManager.importFromZip` / 专用路径落盘 |
-| 现状实例 | 小工具包（`dlc-toolbox`，纯声明+capabilities）、本地识屏包（`dlc-local-screen`）、语义嵌入包（`dlc-embedding`） | TTS 语音包（`tts-model-v1.zip`，设置页「从本地导入」，无能力声明） |
+| 本质 | 可选能力，用户按需要装载 | 能力只因体积拆包 |
+| 容器 | zip + `dlc.json` 声明（id/version/files/capabilities） | zip 平铺模型文件，**无 `dlc.json`** |
+| 导入后 | 导入态 ≠ 装载态，DLC 页逐包一行装载开关 | 导入即用，不进装载开关 |
+| 分发 | `DlcPackManager` 读声明→验 id→按 id 分发 | 直接由对应 `ModelManager.importFromZip` 落盘 |
 
-## 2. 为什么这样分
+## 2. 为什么合一（裁定的两条构成要素）
 
-- **DLC = 可选**：非基础功能不该默认占用内存/CPU，所以"导入"和"启用"必须是两轴——导入只是把包放上设备，装载开关才决定它运行。故 DLC 页逐包一行开关是**硬性要求**，不是可选 UI。
-- **模型包 = 基础但因体积拆分**：它本该是默认能力，只是文件太大不能打进 APK，所以拆成包让用户导入。导入即用——不存在"导入了但先不启用"的语义，因此没有装载开关。
-- **能力声明只能出现在 DLC**：`capabilities` 的含义是"这个包提供哪些可选能力"，与"基础功能拆分"根本冲突。模型包一旦带 `capabilities`，就等于把基础功能伪装成可选能力，分类就错了。
+2026-12-14/15 的人裁判死 DLC 形态，判据是它的**两条构成要素**，两条都命中才判死：
 
-## 3. 判据流程（新增外部资源包时照走）
+1. **要素①「关闭后隐藏」**：装载开关的值决定功能界面/入口存在与否（关了入口就没了）。
+   判死后口径统一为——**界面在不在只看模型在不在**（`ModelState.Ready`）；功能开关只决定
+   「跑了给回执还是照跑」，点了关闭的功能时给「已关闭」提示，不把入口藏起来。
+2. **要素②「靠 `dlc.json` 声明存在」**：能力靠包里 `capabilities` 声明注册进能力表
+   （`DlcPackManager` 读声明分发、小工具包是纯声明包）。判死后口径统一为——**能力靠导入的
+   模型文件本身存在，落盘即存在**，没有声明文件、没有 capabilities。
 
-1. 这个能力是不是基础功能、只因体积拆包？
-   - **是** → 模型包：无 `dlc.json`、无 capabilities、不走 DlcPackManager、导入即用、不进 DLC 页。
-   - **否（可选能力）** → DLC 包：`dlc.json` 必带 id/version/files；塞模型文件允许；**必须在 DLC 页加一行装载开关**（导入态/装载态两轴分离，判定用状态机不用开关值）；按 id 经 DlcPackManager 分发。
-2. 不确定时问人，不要自行降级成"先做成模型包再说"——分类错了，导入路径和 UI 全要返工。
+两条合起来的结果：DLC 包与模型包的差别（可选 vs 基础、声明 vs 文件、两轴 vs 一轴）
+全部消失，只剩一种包。于是：
 
-## 4. 两种典型错误（fa-asr 实例，勿再犯）
+- `DlcPackManager` / `DlcSettings`（DLC 页）/ `SettingsPage.DLC` 退役；
+- `dlc.json` 生成与读取两侧一起删（打包侧 `dlc_common.py` 去 manifest、读侧容器删除）；
+- 小工具五项能力直接内置恒在（它们本无模型可导入，复用人已有引擎）；
+- 原 DLC 页各能力（ASR / 整屏翻译 / 语义嵌入 / 本地识屏）的导入面各自搬回它服务的那一页；
+- 三语 `*dlc*` 串全删，新增各家模型导入失败的专用串（见下 §4）。
 
-- **错误 A：把模型包做成了 DLC。** 给一个"基础功能拆分"的包硬塞 `dlc.json` + `capabilities` + 走 DlcPackManager。症状：基础能力被当成可选功能，导入后还要找装载开关，而模型包本不该有开关。
-- **错误 B：把 DLC 做成了模型包。** 一个可选能力的包省略 `dlc.json`、不进 DLC 页、导入即用。症状：没有装载开关，用户无法关闭可选能力，常驻内存/CPU 白白占用。
-- fa-asr 当前归类：**非基础功能 → DLC 包**，保留 `dlc.json` + DlcPackManager 路径，**但必须补 DLC 页一行装载开关**（这是待补项，未补前不算完成）。
+## 3. 两种典型错误（历史实例，更新其结论）
 
-## 5. 新增包 id 的三处同登记（编译查不出，须测试钉死）
+- **错误 A：把模型包做成了 DLC。** 给一个「基础功能拆分」的包硬塞 `dlc.json` +
+  `capabilities` + 走 `DlcPackManager`。症状：基础能力被当成可选功能，导入后还要找装载开关。
+  **结论仍成立**——fa-asr 曾踩过，这也正是本次合一要根除的形态。
+- **错误 B：把 DLC 做成了模型包。** 一个可选能力的包省略 `dlc.json`、不进 DLC 页、导入即用；
+  症状是没有装载开关，用户无法关闭可选能力，常驻内存/CPU 白白占用。
+  **本裁定后作废**：错误 B 的前提是「可选能力需要独立装载开关」，而要素①已经判死「关了就
+  隐藏」这个做法——关闭的可选能力现在靠**功能开关 + 点了给回执**表达，入口照在，不再需要
+  逐包装载开关。留在这里是因为它曾是两型分立的另一半理由，删掉它就看不懂当年为何分型。
+- fa-asr 当年的归类（非基础 → DLC + 补装载开关）随「装载开关」整条退役而失效；ASR 现在是
+  「导入模型即用 + 语音页一个功能开关」，开关关掉麦克风按钮照在、按了给回执。
 
-新增 DLC 包 id 时，`DlcPackManager` 里**三处要同时改**：
-1. `companion object` 的 `const val ID_xxx` 常量；
-2. `requiredByPack` map 的 `ID_xxx to REQUIRED_FILES` 登记；
-3. `importPack` 的 `when (manifest.id)` 分发分支。
+## 4. 现行判据（新增外部资源包时照走）
 
-**漏第 2 处的症状**：导入时报「不是已知 DLC 包」——编译期无错（常量和分支都在，只有 map 查不到），只能靠真机导入暴露。fa-asr 2026-11-27 实际踩过。
+只有一种包：**zip 平铺模型文件，无 `dlc.json`、无 capabilities，导入即用**。照做：
 
-**防呆已装**：`DlcManifestContractTest.everyKnownPackIdHasRequiredFilesEntry` 断言所有已知 id 都登记在 `requiredByPack`（`requiredByPack` 为此改 `internal`）。新增 id 时不登记 → 该测试红。
+1. 在能力自己的设置页放一张模型状态卡（未导入 / 导入中 / 已导入可删 / 失败重导），
+   复用现成模板（见 `VoiceSettings` / `ScreenRecognitionSettings` / `ChatSettings` 的卡）。
+2. 各家 `XxxModelManager.importFromZip(uri)` 两趟解压、`.part` 原子落盘、按自家必需文件名
+   过滤；缺件报**专用** wrong_pack 串「这个 zip 不是〈功能名〉模型包，缺：…」。
+   **不要**再用泛化串 `screen_model_missing_fmt`——只列文件名用户不知道这份包本来就是别家的。
+3. 功能开关只决定跑不跑（关了给回执），不决定界面有没有；界面存在只看 `ModelState.Ready`。
+4. 备份侧：新增开关键用新名，旧名进 `SettingsWhitelist.RETIRED_KEYS` 保证旧导出包不整包拒收；
+   键数契约测试 `KEY_COUNT` 随之更新。
+5. 打包侧：`tools/dlc/build_*.py` 平铺打 zip，自检确认无 `dlc.json`（`dlc_common.verify_zip`
+   见 manifest 即拒收）；识屏拆成 `build_ocr.py` / `build_vlm.py` 两份，只需 OCR 的用户不必搬 VLM。
 
-## 6. 相关代码锚点
+## 5. 相关代码锚点（现行）
 
-- `DlcPackManager`：包级导入（读 dlc.json / 验版本 / 验 id / 按 id 分发）；类注另有 dlc.json 字段契约。
-- `DlcSettings`：DLC 页「每个已导入包一行装载开关」的 UI；判定用状态机（未导入连行都没有，已导入才出现开关行）。
-- `SettingsViewModel.importDlcPack`：导入编排；各 `ModelManager.importFromZip` 只解压自己认得的文件名。
+- 各家 `ModelManager.importFromZip`：唯一导入路径（读 zip、验必需文件、落盘）；
+  没有中央容器，也没有按 id 分发。
+- 各家设置页的模型卡：导入入口与「未就绪」提示；功能开关与模型就绪两件事分开。
+- `CapabilityRegistry`：只剩内置能力表，`isVisible` = 登记即在；小工具五项恒在。
+- `ModelImportWrongPackTest`：七格钉住定 3 报错口径（各家专用串、错包指认、失败不留假象）。
+
+## 6. 决策留痕
+
+- 2026-11-27 原裁定：两型分立（本页原版）。
+- 2026-12-14 裁定：DLC 形态按两条构成要素判死；小工具内置；`dlc-local-screen` 拆两份。
+- 2026-12-15 `dlc-as-plain-import` 步 1–8：逐条落地（改名/退役键 → 识屏 → ASR → 翻译 →
+  嵌入 → toolbox → 容器 → 打包），A0 只读检查脚本 `tools/dlc/check-migration.sh` 判死侧
+  15/15 全去、增量侧 8/8 到位，档位「完成」。
