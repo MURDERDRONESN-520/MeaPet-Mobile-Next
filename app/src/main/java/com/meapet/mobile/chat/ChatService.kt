@@ -547,12 +547,17 @@ class ChatService(
             val turn = InFlightTurn(job, input.messageId)
             inFlightTurn.set(turn)
             val outcome = runCatching { turnResult.await() }.getOrElse { Result.failure(it) }
-            queued.deferred.complete(outcome)
+            // 先摘 turn、释放 guard，最后才把 outcome 交给等待方：
+            // deferred.complete 一执行，sendMessage 的协程随时可能恢复并读 isTurnActive——
+            // 若摘除排在 complete 之后，两者之间没有同步点，dispatcher（Dispatchers.IO 真实线程）
+            // 在全量回归高负载下会落后，等待方读到"仍在途"的假残留（实测 2026-12-13/14：
+            // ChatServiceConcurrentTurnTest 全量 FAILED、单独复跑通过）。
             inFlightTurn.compareAndSet(turn, null)
             turnGuard.release()
             // 打断标记每轮清账（cancel-interrupted-transcript）：标记只在当轮取消分支有效，不留到下一轮
             interruptedTurns.remove(input.messageId)
             turn.finished.complete(Unit)
+            queued.deferred.complete(outcome)
         }
     }
 
