@@ -1092,7 +1092,17 @@ SOFTWARE.
     <!-- ── DLCSettings.kt: the load surface for optional packs ──
          Wording rule: loading != importing. "Pending load" only says the assets are not on the device -->
     <string name="settings_page_dlc">DLC</string>
-    <string name="settings_dlc_embedding_enable">Load semantic embedding pack</string>
+    <!-- Semantic embedding: model import and switch land on the Chat page (dlc-as-plain-import step 5) -->
+    <string name="settings_section_embedding">Semantic embedding</string>
+    <string name="settings_embedding_main">Enable on-device semantic embedding</string>
+    <string name="settings_embedding_main_on">On: diary retrieval computes vectors on this device, nothing leaves it</string>
+    <string name="settings_embedding_main_off">Off: on-device vector retrieval does not run; diary retrieval falls back to literal and tag matching</string>
+    <string name="settings_embedding_need_model">Import the semantic embedding model on this page first</string>
+    <string name="settings_embedding_model_ready">Semantic embedding model imported</string>
+    <string name="settings_embedding_model_ready_desc">The on-device vector model is ready; computed vectors are a side artifact — deleting the model does not delete them</string>
+    <string name="settings_embedding_model_importing">Importing the semantic embedding model…</string>
+    <string name="settings_embedding_model_not_imported">Semantic embedding model not imported</string>
+    <string name="settings_embedding_model_not_imported_desc">On-device semantic embedding needs Qwen3-Embedding-0.6B int8 (model + tokenizer, about 625MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
     <string name="settings_dlc_toolbox_enable">Load toolbox pack</string>
     <string name="settings_dlc_import_desc">Import DLC pack</string>
     <string name="settings_dlc_unload_desc">Unload selected DLC packs</string>

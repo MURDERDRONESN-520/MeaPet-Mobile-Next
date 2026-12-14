@@ -1096,7 +1096,17 @@ SOFTWARE.
     <!-- ── DLCSettings.kt：可选包的装载面（人 2026-11-15 裁：DLC 页管启用，功能格留在原页）──
          措辞铁律：装载 ≠ 导入。"待装载"只说资源没进设备，不许暗示拨了开关模型就到了 -->
     <string name="settings_page_dlc">DLC</string>
-    <string name="settings_dlc_embedding_enable">装载语义嵌入包</string>
+    <!-- 语义嵌入：模型导入面与开关落对话页（dlc-as-plain-import 步 5，新做——对话页此前没有这一格） -->
+    <string name="settings_section_embedding">语义嵌入</string>
+    <string name="settings_embedding_main">启用端侧语义嵌入</string>
+    <string name="settings_embedding_main_on">已开启：日记检索在本机算向量、不出端</string>
+    <string name="settings_embedding_main_off">关闭中：端侧向量检索不跑，日记检索落字面与标签路</string>
+    <string name="settings_embedding_need_model">需先在本页导入语义嵌入模型</string>
+    <string name="settings_embedding_model_ready">语义嵌入模型已导入</string>
+    <string name="settings_embedding_model_ready_desc">端侧向量模型就绪；算好的向量是旁挂派生物，删模型不删向量</string>
+    <string name="settings_embedding_model_importing">正在导入语义嵌入模型…</string>
+    <string name="settings_embedding_model_not_imported">语义嵌入模型未导入</string>
+    <string name="settings_embedding_model_not_imported_desc">端侧语义嵌入需 Qwen3-Embedding-0.6B int8（模型 + 词表，约 625MB）。从本地 zip 导入，不下载、不打进应用。</string>
     <string name="settings_dlc_toolbox_enable">装载小工具包</string>
     <string name="settings_dlc_import_desc">导入 DLC 包</string>
     <string name="settings_dlc_import_failed_fmt">导入失败：%1$s</string>

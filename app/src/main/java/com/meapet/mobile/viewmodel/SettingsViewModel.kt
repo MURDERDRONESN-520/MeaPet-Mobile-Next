@@ -2105,11 +2105,20 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setEmbeddingEnabled(enabled) }
     }
 
+    /** 从本地 zip 导入嵌入模型（先释放引擎，再换文件——同 OCR/VLM 的形状）。 */
+    fun importEmbeddingModelZip(uri: android.net.Uri) {
+        viewModelScope.launch {
+            container.releaseEmbeddingEngine()
+            embeddingModelManager.importFromZip(uri)
+        }
+    }
+
     /**
-     * 卸载嵌入包：删模型资源、释放引擎；**向量不动**——同模型同维度再导入时向量仍然有效，
+     * 删除嵌入模型：删模型资源、释放引擎；**向量不动**——同模型同维度再导入时向量仍然有效，
      * 索引快照里多着的行对不上号的事件自然不参与（回填时清理）。
+     * （原 `unloadDlcEmbeddingPack` 的口径，随 DLC 页嵌入行撤出改成本页独立入口。）
      */
-    fun unloadDlcEmbeddingPack() {
+    fun deleteEmbeddingModel() {
         viewModelScope.launch {
             container.releaseEmbeddingEngine()
             embeddingModelManager.deleteModel()

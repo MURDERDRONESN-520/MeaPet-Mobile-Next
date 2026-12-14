@@ -65,4 +65,17 @@ class AsrNoticeTest {
         assertEquals(R.string.settings_translation_main_on, translationMainNoticeRes(true, true))
         assertEquals(R.string.settings_translation_main_off, translationMainNoticeRes(true, false))
     }
+
+    /**
+     * 语义嵌入同形状（步 5，新做）。钉住的是**措辞口径**：端侧 dense 腿关掉不等于「检索关闭」——
+     * 字面/标签路常驻、云端语义回退是另一条腿。写「检索已关闭」会让用户以为日记翻不出来，
+     * 而实际上翻得出来、只是不走端侧向量。
+     */
+    @Test
+    fun embeddingOffDoesNotClaimRetrievalIsGone() {
+        assertEquals(R.string.settings_embedding_need_model, embeddingMainNoticeRes(false, false))
+        assertEquals(R.string.settings_embedding_need_model, embeddingMainNoticeRes(false, true))
+        assertEquals(R.string.settings_embedding_main_on, embeddingMainNoticeRes(true, true))
+        assertEquals(R.string.settings_embedding_main_off, embeddingMainNoticeRes(true, false))
+    }
 }

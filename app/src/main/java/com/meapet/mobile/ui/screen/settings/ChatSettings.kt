@@ -32,12 +32,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.meapet.mobile.ui.component.filePickerHost
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -121,6 +127,111 @@ internal fun SystemPromptSection(
     }
 }
 
+
+/**
+ * 语义嵌入（端侧 Qwen3-Embedding）：模型导入面 + 功能开关，整区落在对话页
+ * （dlc-as-plain-import 步 5：它服务的检索发生在对话，`ChatService` 是它唯一功能消费点）。
+ *
+ * 实测缺口如实登记（提案定 4）：这一格此前在对话页从来没有过，是**新做**、不是还原。
+ *
+ * 形状对齐语音页/识屏页的模型卡：这一区**照渲染**，开关只管「用不用」；导入面在不在
+ * 取决于模型在不在（要素①）。开关关掉或模型不在 ⇒ 端侧 dense 腿不跑、启动回填不跑
+ * （两重防护在 `AppContainer.warmUp` 与 `EmbeddingIndexer.backfillAll`，本步不动）——
+ * 检索落字面/标签路；云端语义回退是另一条路、不受这个开关决定（措辞如实，不写成「检索整个关掉」）。
+ */
+@Composable
+internal fun EmbeddingSection(state: SettingsUiState, viewModel: SettingsViewModel, darkTheme: Boolean) {
+    val modelReady = state.embeddingModelState is com.meapet.mobile.knowledge.embedding.EmbeddingModelState.Ready
+
+    SectionTitle(stringResource(R.string.settings_section_embedding))
+
+    EmbeddingModelCard(state, viewModel)
+
+    Spacer(Modifier.height(8.dp))
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_embedding_main),
+        description = stringResource(embeddingMainNoticeRes(modelReady, state.embeddingEnabled)),
+        checked = state.embeddingEnabled && modelReady,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateEmbeddingEnabled(it) },
+        enabled = modelReady,
+    )
+}
+
+/**
+ * 「启用语义嵌入」那行的可读文案：现值，不是许诺（同 `asrMainNoticeRes` / `translationMainNoticeRes` 的形状）。
+ * 关态不得写成「检索关闭」——字面路常驻、云端语义回退另有开关口径。
+ */
+internal fun embeddingMainNoticeRes(modelReady: Boolean, enabled: Boolean): Int =
+    when {
+        !modelReady -> R.string.settings_embedding_need_model
+        enabled -> R.string.settings_embedding_main_on
+        else -> R.string.settings_embedding_main_off
+    }
+
+/**
+ * 嵌入模型状态卡（Qwen3-Embedding-0.6B int8 + 词表，约 625MB）。
+ * 与语音识别 / 翻译 / OCR / 本地识图 / 发声的模型卡同形：**只有本地导入**一条路，不下载、不打进 APK。
+ * 删模型只删模型文件——已算好的向量是旁挂派生物，同模型同维度再导入仍然有效（原 DLC 卸载口径）。
+ */
+@Composable
+private fun EmbeddingModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val pickZip = filePickerHost(viewModel.useBuiltinFilePicker()) { uri ->
+        uri?.let { viewModel.importEmbeddingModelZip(it) }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            when (val st = state.embeddingModelState) {
+                is com.meapet.mobile.knowledge.embedding.EmbeddingModelState.Ready -> {
+                    Text(stringResource(R.string.settings_embedding_model_ready), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_embedding_model_ready_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { viewModel.deleteEmbeddingModel() }) {
+                        Text(stringResource(R.string.settings_model_delete))
+                    }
+                }
+                is com.meapet.mobile.knowledge.embedding.EmbeddingModelState.Importing -> {
+                    Text(stringResource(R.string.settings_embedding_model_importing), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_unpack_wait),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+                is com.meapet.mobile.knowledge.embedding.EmbeddingModelState.Error -> {
+                    Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
+                    Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) },
+                    ) { Text(stringResource(R.string.settings_import_again)) }
+                }
+                is com.meapet.mobile.knowledge.embedding.EmbeddingModelState.NotImported -> {
+                    Text(stringResource(R.string.settings_embedding_model_not_imported), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_embedding_model_not_imported_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) },
+                    ) { Text(stringResource(R.string.settings_import_local)) }
+                }
+            }
+        }
+    }
+}
 
 /**
  * 五子棋棋风（#7）：与提示词同属"Mea 是什么性格"，故此页可改。

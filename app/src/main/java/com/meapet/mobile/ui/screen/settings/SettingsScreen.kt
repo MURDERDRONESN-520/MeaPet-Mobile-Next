@@ -314,6 +314,9 @@ internal fun SettingsScreen(
                         SettingsCard { DiaryGenerationSection(state, settingsViewModel, darkTheme) }
                         // #7 棋风与提示词同页可改（都属 Mea 性格）
                         SettingsCard { GomokuStyleSection(state, settingsViewModel) }
+                        // 语义嵌入落对话页（dlc-as-plain-import 步 5，新做）：它服务的检索发生在对话，
+                        // 模型导入面与开关就该在这一页；关或模型不在 ⇒ 端侧 dense 腿与回填都不跑
+                        SettingsCard { EmbeddingSection(state, settingsViewModel, darkTheme) }
                     }
 
                     // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →

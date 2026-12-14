@@ -59,20 +59,22 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  * DLC 页内容：**每个已导入包一行装载开关**，别的什么都不放（人 2026-11-15 裁：UI 只留
  * 装载行，不加导向识屏的以及其他附加的；2026-11-19 语义嵌入包同形加入第二行）。
  *
- * 两态（同一裁决）：**未导入** ⇒ 连这一行都没有——没导入的包不存在；
- * **已导入** ⇒ 出现这一行，勾选才启用。判定用各自的状态机（嵌入用 [EmbeddingModelState]），
- * 不用开关值——用开关当条件的话，关掉装载这行会整个消失，用户找不到重新装载的地方。
+ * dlc-as-plain-import 之后本页只剩小工具声明包这一行——另外几家已按「导入面与开关落它服务的
+ * 那一页」各自搬走：本地识屏回识屏页（步 2）、语音识别与整屏翻译回语音页（步 3、步 4）、
+ * 语义嵌入落对话页（步 5）。本页随步 7 容器退役一并删除。
  *
- * **长按某行进多选并选中该行**（小组件页同款逻辑，人 2026-11-15 定；两包共一页后
- * 多选升级为**按行选**：多选态点行=切换选中，选中行淡染色标出）。垃圾桶出现在
- * ＋ 左侧，点即卸载**被选中的包**；＋ 逆时针转 45° 成 ✕（点 ✕ 退出多选，+45° 回 ＋）。
- * 卸载删的是**资源**（各模型管理器 `deleteModel`），装载开关与子开关的值都不动——
- * 资源没了装载自然落空，但配置保留，重新导入即回到原样（嵌入包的向量不随卸载删，
- * 同模型同维度再导入仍然有效）。
+ * 两态（同一裁决）：**未导入** ⇒ 连这一行都没有——没导入的包不存在；
+ * **已导入** ⇒ 出现这一行，勾选才启用。判定用状态机，不用开关值——用开关当条件的话，
+ * 关掉装载这行会整个消失，用户找不到重新装载的地方。
+ *
+ * **长按某行进多选并选中该行**（小组件页同款逻辑，人 2026-11-15 定；多选升级为**按行选**：
+ * 多选态点行=切换选中，选中行淡染色标出）。垃圾桶出现在 ＋ 左侧，点即卸载**被选中的包**；
+ * ＋ 逆时针转 45° 成 ✕（点 ✕ 退出多选，+45° 回 ＋）。卸载删的是**资源**（各模型管理器
+ * `deleteModel`），装载开关与子开关的值都不动——资源没了装载自然落空，但配置保留，
+ * 重新导入即回到原样（嵌入包的向量不随卸载删，同模型同维度再导入仍然有效）。
  *
  * 多选态通过 [DlcFabState] 递给设置页的 FAB 槽（＋/垃圾桶/✕ 都不在本文件渲染——
- * 它们固定屏幕右下角、与内容不在一个层面、不随页面滚动）。本地识屏已不在本页（dlc-as-plain-import
- * 步 2 还原）：导入面与开关回到识屏页自己那一区，运行时生效只看伞开关与各自子开关。
+ * 它们固定屏幕右下角、与内容不在一个层面、不随页面滚动）。
  */
 @Composable
 internal fun DlcScreen(
@@ -81,29 +83,13 @@ internal fun DlcScreen(
     darkTheme: Boolean,
 ) {
     var selecting by rememberSaveable { mutableStateOf(false) }
-    var embeddingSelected by rememberSaveable { mutableStateOf(false) }
     var toolboxSelected by rememberSaveable { mutableStateOf(false) }
     val selectingTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
 
-    if (state.embeddingModelState != EmbeddingModelState.NotImported) {
-        SettingsCard {
-            SettingsSwitchRow(
-                label = stringResource(R.string.settings_dlc_embedding_enable),
-                checked = state.embeddingEnabled,
-                darkTheme = darkTheme,
-                onCheckedChange = { if (!selecting) viewModel.updateEmbeddingEnabled(it) },
-                modifier = Modifier
-                    .background(selectingTint.takeIf { selecting && embeddingSelected } ?: Color.Transparent)
-                    .combinedClickable(
-                        onClick = { if (selecting) embeddingSelected = !embeddingSelected },
-                        onLongClick = {
-                            selecting = true
-                            embeddingSelected = true
-                        },
-                    ),
-            )
-        }
-    }
+    // 语义嵌入（模型 + 功能开关）已不在本页（dlc-as-plain-import 步 5）：它服务的检索发生在对话，
+    // 导入面与开关落对话页（见 ChatSettings 的 EmbeddingSection）——这一格是**新做**，
+    // 对话页此前从来没有过嵌入面（提案定 4 的实测缺口）
+
     // 小工具声明包：未导入连行都没有（两态）；已导入才出现装载开关行。
     if (state.dlcToolboxImported) {
         Spacer(Modifier.height(8.dp))
@@ -143,14 +129,11 @@ internal fun DlcScreen(
     DlcFabState.selecting = selecting
     DlcFabState.onExitSelecting = {
         selecting = false
-        embeddingSelected = false
         toolboxSelected = false
     }
     DlcFabState.onUnload = {
         selecting = false
-        if (embeddingSelected) viewModel.unloadDlcEmbeddingPack()
         if (toolboxSelected) viewModel.unloadDlcToolboxPack()
-        embeddingSelected = false
         toolboxSelected = false
     }
 }

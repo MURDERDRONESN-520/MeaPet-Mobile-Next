@@ -1091,7 +1091,17 @@ SOFTWARE.
     <!-- ── DLCSettings.kt：オプションパックのロード面 ──
          表記の鉄則：ロード ≠ インポート。「未ロード（待ち）」は端末に資源がない事だけを意味する -->
     <string name="settings_page_dlc">DLC</string>
-    <string name="settings_dlc_embedding_enable">意味埋め込みパックをロード</string>
+    <!-- 意味埋め込み：モデルのインポート面とスイッチはチャットページに移った（dlc-as-plain-import ステップ 5） -->
+    <string name="settings_section_embedding">意味埋め込み</string>
+    <string name="settings_embedding_main">オンデバイス意味埋め込みを有効化</string>
+    <string name="settings_embedding_main_on">オン：日記検索のベクトルを端末内で計算、外部送信はしません</string>
+    <string name="settings_embedding_main_off">オフ：オンデバイスベクトル検索は動きません。日記検索は字面とタグ照合に落ちます</string>
+    <string name="settings_embedding_need_model">先にこのページで意味埋め込みモデルをインポート</string>
+    <string name="settings_embedding_model_ready">意味埋め込みモデルはインポート済み</string>
+    <string name="settings_embedding_model_ready_desc">オンデバイスベクトルモデルの準備完了。計算済みのベクトルは副次生成物で、モデルを削除しても消えません</string>
+    <string name="settings_embedding_model_importing">意味埋め込みモデルをインポート中…</string>
+    <string name="settings_embedding_model_not_imported">意味埋め込みモデル未インポート</string>
+    <string name="settings_embedding_model_not_imported_desc">オンデバイス意味埋め込みには Qwen3-Embedding-0.6B int8（モデル＋トークナイザ、約 625MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
     <string name="settings_dlc_toolbox_enable">ツールボックスパックをロード</string>
     <string name="settings_dlc_import_desc">DLC パックをインポート</string>
     <string name="settings_dlc_unload_desc">選択したDLCパックをアンロード</string>
