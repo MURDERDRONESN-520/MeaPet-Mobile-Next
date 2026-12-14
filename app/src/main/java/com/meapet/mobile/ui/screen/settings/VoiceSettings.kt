@@ -128,7 +128,7 @@ internal fun TtsSection(
             )
             // 语音识别的两格（功能开关 + 仅填写）已搬到本页的 AsrSection：
             // 它不是发声的一部分，且「关闭即隐藏」那道闸已按 dlc-as-plain-import 要素①拆掉
-            // 整屏翻译目标语言仍在 DLC 页「装载端侧翻译包」行的目标语言按钮（随步 4 搬回本页）
+            // 整屏翻译（模型卡 + 开关 + 目标语言）同页落在本页的 TranslationSection（步 4 还原）
         }
     }
 

@@ -100,6 +100,7 @@ check_alive "A2  识屏页导入入口（还原 a8109868 删掉的）" 'pickZip|
 # 实现落在独立文件 AsrSettings.kt、由 SettingsScreen 的 VOICE 分支挂载（与发声同页不同卡），
 # 故判据查「实现 + 挂载点」两处，不是 VoiceSettings.kt 本身。
 check_alive_each "A3  语音页 ASR 模型卡"                'AsrModelCard|AsrSection' "$SRC/ui/screen/settings/AsrSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
+check_alive_each "A3b 语音页翻译模型卡（还原 673e99d8）" 'TranslationModelCard|TranslationSection' "$SRC/ui/screen/settings/TranslationSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
 # 步 5 的挂载点同样在 SettingsScreen 的 CHAT 分支（挂 EmbeddingSection）
 check_alive_each "A4  对话页嵌入模型卡（新做）"         'importEmbeddingModelZip|EmbeddingModelCard|EmbeddingSection' "$SRC/ui/screen/settings/ChatSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
 # \b 判据：DLC_EMBEDDING_ENABLED 里 EMBEDDING 前是 `_`（词字符）不构成边界，故不误判。

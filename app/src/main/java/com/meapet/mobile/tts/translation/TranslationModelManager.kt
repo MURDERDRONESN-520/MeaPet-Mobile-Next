@@ -150,6 +150,16 @@ class TranslationModelManager(private val context: Context) {
         }
     }
 
+    /**
+     * 删除模型目录。翻译引擎按次构造、用完即 close（`TranslationEngine.close()`），
+     * 不像 OCR/VLM 那样有常驻引擎要先释放——同 ASR。
+     */
+    suspend fun deleteModel(): Boolean = withContext(Dispatchers.IO) {
+        val ok = modelDir.deleteRecursively()
+        refreshState()
+        ok
+    }
+
     private fun resolveBaseDir(entries: List<String>): String {
         if (entries.any { !it.contains('/') }) return ""
         val first = entries.first().substringBefore('/')

@@ -1264,9 +1264,20 @@ SOFTWARE.
     <string name="asr_need_record_permission">マイク権限がありません。設定で許可してからもう一度お試しください</string>
     <string name="settings_asr_only_fill">入力のみ（自動送信なし）</string>
     <string name="settings_asr_only_fill_desc">認識結果を入力欄に入れるだけで自動送信しません</string>
-    <string name="settings_dlc_translation_enable">オンデバイス翻訳パックをロード</string>
+    <!-- 画面翻訳：インポート面とスイッチは音声ページに戻った（dlc-as-plain-import ステップ 4） -->
+    <string name="settings_section_translation">画面翻訳</string>
+    <string name="settings_translation_main">画面翻訳を有効化</string>
+    <string name="settings_translation_main_on">オン：画面の文字を端末内で翻訳、アップロードはしません</string>
+    <string name="settings_translation_main_off">オフ：画面翻訳は動きません。メニュー項目はそのままあり、押すと通知が出ます</string>
+    <string name="settings_translation_need_model">先にこのページでオンデバイス翻訳モデルをインポート</string>
+    <string name="settings_translation_model_ready">オンデバイス翻訳モデルはインポート済み</string>
+    <string name="settings_translation_model_ready_desc">画面翻訳モデルの準備完了。文字は端末内でのみ処理し、アップロードしません</string>
+    <string name="settings_translation_model_importing">オンデバイス翻訳モデルをインポート中…</string>
+    <string name="settings_translation_model_not_imported">オンデバイス翻訳モデル未インポート</string>
+    <string name="settings_translation_model_not_imported_desc">画面翻訳には Hy-MT3 q4f16（モデル＋重み＋トークナイザ＋設定＋テンプレート、約 1GiB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="translation_switch_off">画面翻訳はオフです：このページでオンにしてから使ってください</string>
     <string name="overlay_menu_screen_translate">画面翻訳</string>
-    <string name="overlay_translate_not_ready">先に翻訳パックをインポート・ロードしてください</string>
+    <string name="overlay_translate_not_ready">先にこのページでオンデバイス翻訳モデルをインポートしてください</string>
     <string name="overlay_translate_working">翻訳中…</string>
     <string name="overlay_translate_empty">画面に翻訳できる文字がありません</string>
     <string name="overlay_translate_read_fail">画面の文字を読み取れません</string>

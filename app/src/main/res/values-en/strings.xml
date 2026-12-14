@@ -1265,9 +1265,20 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="asr_need_record_permission">No microphone permission. Allow it in settings and try again.</string>
     <string name="settings_asr_only_fill">Fill only (no auto-send)</string>
     <string name="settings_asr_only_fill_desc">Put recognition result in the input box without sending</string>
-    <string name="settings_dlc_translation_enable">Load on-device translation pack</string>
+    <!-- Screen translation: the import surface and the switch are back on the Voice page (dlc-as-plain-import step 4) -->
+    <string name="settings_section_translation">Screen translation</string>
+    <string name="settings_translation_main">Enable screen translation</string>
+    <string name="settings_translation_main_on">On: screen text is translated on this device, never uploaded</string>
+    <string name="settings_translation_main_off">Off: screen translation does not run; the menu item stays and taps get a notice</string>
+    <string name="settings_translation_need_model">Import the on-device translation model on this page first</string>
+    <string name="settings_translation_model_ready">On-device translation model imported</string>
+    <string name="settings_translation_model_ready_desc">The screen translation model is ready; text is processed only on this device and never uploaded</string>
+    <string name="settings_translation_model_importing">Importing the on-device translation model…</string>
+    <string name="settings_translation_model_not_imported">On-device translation model not imported</string>
+    <string name="settings_translation_model_not_imported_desc">Screen translation needs Hy-MT3 q4f16 (model + weights + tokenizer + config + template, about 1GiB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="translation_switch_off">Screen translation is off: turn it on in this page to use it</string>
     <string name="overlay_menu_screen_translate">Translate screen</string>
-    <string name="overlay_translate_not_ready">Import and load the translation pack first</string>
+    <string name="overlay_translate_not_ready">Import the on-device translation model on this page first</string>
     <string name="overlay_translate_working">Translating…</string>
     <string name="overlay_translate_empty">No text found on screen</string>
     <string name="overlay_translate_read_fail">Cannot read screen text</string>

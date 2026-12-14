@@ -1286,9 +1286,14 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // SelfCaptureShield.onHide() → menuWindow.detachForCapture() 负责。此处不再 hide——
         // 曾因这里再 hide 一次造成"消失两次"的闪烁（200ms 动画被 cancel 重播）。
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
-        if (!container.translationModelManager.isModelReady() ||
-            !container.settingsManager.isTranslationEnabled()) {
+        // 两重防护各自回执（同 ASR 口径）：缺模型说缺模型，开关关掉说开关关掉——
+        // 混成一句会让「在本页打开开关」这个指引指错地方
+        if (!container.translationModelManager.isModelReady()) {
             bubbleWindow?.addBubble(getString(R.string.overlay_translate_not_ready))
+            return
+        }
+        if (!container.settingsManager.isTranslationEnabled()) {
+            bubbleWindow?.addBubble(getString(R.string.translation_switch_off))
             return
         }
         serviceScope.launch {

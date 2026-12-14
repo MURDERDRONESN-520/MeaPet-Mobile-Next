@@ -1270,9 +1270,20 @@ SOFTWARE.
     <string name="asr_need_record_permission">无录音权限，请在设置中允许后重试</string>
     <string name="settings_asr_only_fill">语音仅填写</string>
     <string name="settings_asr_only_fill_desc">识别结果只填进输入框，不自动发送</string>
-    <string name="settings_dlc_translation_enable">装载端侧翻译包</string>
+    <!-- 整屏翻译：导入面与开关已回到语音页（dlc-as-plain-import 步 4，还原 673e99d8 搬走前的分区） -->
+    <string name="settings_section_translation">整屏翻译</string>
+    <string name="settings_translation_main">启用整屏翻译</string>
+    <string name="settings_translation_main_on">已开启：屏幕文字在本机翻译，不上传</string>
+    <string name="settings_translation_main_off">关闭中：整屏翻译不跑；菜单项仍在，按了会提示</string>
+    <string name="settings_translation_need_model">需先在本页导入端侧翻译模型</string>
+    <string name="settings_translation_model_ready">端侧翻译模型已导入</string>
+    <string name="settings_translation_model_ready_desc">整屏翻译模型就绪；文字只在本机处理、不上传</string>
+    <string name="settings_translation_model_importing">正在导入端侧翻译模型…</string>
+    <string name="settings_translation_model_not_imported">端侧翻译模型未导入</string>
+    <string name="settings_translation_model_not_imported_desc">整屏翻译需 Hy-MT3 q4f16（模型 + 权重 + 词表 + 配置 + 模板，约 1GiB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="translation_switch_off">整屏翻译已关闭：在本页打开后才能用</string>
     <string name="overlay_menu_screen_translate">整屏翻译</string>
-    <string name="overlay_translate_not_ready">请先导入并装载端侧翻译包</string>
+    <string name="overlay_translate_not_ready">需先在本页导入端侧翻译模型</string>
     <string name="overlay_translate_working">正在翻译…</string>
     <string name="overlay_translate_empty">屏幕上没有可翻译的文字</string>
     <string name="overlay_translate_read_fail">无法读取屏幕文字</string>

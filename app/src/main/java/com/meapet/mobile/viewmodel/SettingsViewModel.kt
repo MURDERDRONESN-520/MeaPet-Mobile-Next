@@ -2138,6 +2138,16 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { asrModelManager.deleteModel() }
     }
 
+    /** 从本地 zip 导入端侧翻译模型五件套（Hy-MT3 q4f16）。 */
+    fun importTranslationModelZip(uri: android.net.Uri) {
+        viewModelScope.launch { translationModelManager.importFromZip(uri) }
+    }
+
+    /** 删除端侧翻译模型（引擎按次构造、用完即 close，无需先释放）。 */
+    fun deleteTranslationModel() {
+        viewModelScope.launch { translationModelManager.deleteModel() }
+    }
+
     /**
      * 卸载小工具包：声明包无模型资源可删，只清导入态并撤掉内存注册（装载开关保留，
      * 重新导入即回到原样——对齐其他 DLC 两轴分离）。

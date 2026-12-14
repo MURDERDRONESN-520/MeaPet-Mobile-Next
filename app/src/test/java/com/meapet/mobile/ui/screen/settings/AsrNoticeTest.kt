@@ -53,4 +53,16 @@ class AsrNoticeTest {
     fun offBranchDoesNotClaimOn() {
         assertEquals(R.string.settings_asr_main_off, asrMainNoticeRes(modelReady = true, enabled = false))
     }
+
+    /**
+     * 整屏翻译同形状（dlc-as-plain-import 步 4）：这一区此前只在 DLC 页有一行「装载端侧翻译包」，
+     * 没有开关行的可读文案可钉。搬回语音页后它与 ASR 同型，三档各说各的话。
+     */
+    @Test
+    fun translationNoticeFollowsTheSameThreeBranchShape() {
+        assertEquals(R.string.settings_translation_need_model, translationMainNoticeRes(false, false))
+        assertEquals(R.string.settings_translation_need_model, translationMainNoticeRes(false, true))
+        assertEquals(R.string.settings_translation_main_on, translationMainNoticeRes(true, true))
+        assertEquals(R.string.settings_translation_main_off, translationMainNoticeRes(true, false))
+    }
 }
