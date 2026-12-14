@@ -19,6 +19,7 @@
 package com.meapet.mobile.conversion
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,8 +35,41 @@ class TagStepMappingTest {
         assertEquals(ConversionTag.V1_8_2, TagResolver.fromVersionCode(19))
         assertEquals(ConversionTag.V1_8_3, TagResolver.fromVersionCode(20))
         assertNull(TagResolver.fromVersionCode(999))
-        // CURRENT 是目标态标识(versionCode 与 1.8.3 相同)，不参与反查——否则已升级用户重跑迁移
+        // CURRENT 是目标态标识，不参与反查——否则已升级用户重跑迁移
         assertEquals(ConversionTag.V1_8_3, TagResolver.fromVersionCode(20))
+        // 2026-12-14 补登记的三条已发布版本（versionCode 取各 tag 的 build.gradle.kts 实证）。
+        // 补登记前它们反查为 null，按「表外不猜」它们的升级什么都不跑。
+        assertEquals(ConversionTag.V1_8_4, TagResolver.fromVersionCode(21))
+        assertEquals(ConversionTag.V1_9_0, TagResolver.fromVersionCode(22))
+        assertEquals(ConversionTag.V1_10_0, TagResolver.fromVersionCode(23))
+    }
+
+    /**
+     * DLC 开关改名必须覆盖**每一个可能存着旧名档位**的 tag。
+     *
+     * 挂漏某档会怎样：那档的用户 DataStore 里存着 `dlc_asr_enabled` 等旧名、拨过的值却读不到新名，
+     * 新名查无记录即落默认值 —— 升级后功能档位被静默改掉（正是 dlc-as-plain-import 要消除的做法）。
+     *
+     * 旧名的引入版本取 git tag 逐档 grep 实证：`dlc_embedding_enabled` / `dlc_local_screen_enabled`
+     * 自 v1.8.1；`dlc_asr_enabled` / `dlc_translation_enabled` 自 v1.8.2；v1.8.0 及更早零条。
+     * 所以 V1_8_1 起每一档都要挂，V1_7_2 / V1_8_0 不挂（它们及其之前不可能写过旧名）。
+     */
+    @Test
+    fun `DLC开关改名覆盖每个可能存旧名的tag`() {
+        val mayHoldLegacyNames = listOf(
+            ConversionTag.V1_8_1, ConversionTag.V1_8_2, ConversionTag.V1_8_3,
+            ConversionTag.V1_8_4, ConversionTag.V1_9_0, ConversionTag.V1_10_0,
+        )
+        for (tag in mayHoldLegacyNames) {
+            assertTrue(
+                "${tag.versionName} 的升级链缺 DLC_SWITCH_RENAME——那档用户在用的档位会被默认值覆盖",
+                TagStepMapping.stepsFrom(tag).contains(ConversionStepId.DLC_SWITCH_RENAME),
+            )
+        }
+        // 更早的 tag 没有这些键，搬家对它们没有对象
+        assertFalse(TagStepMapping.stepsFrom(ConversionTag.V1_7_2).contains(ConversionStepId.DLC_SWITCH_RENAME))
+        assertFalse(TagStepMapping.stepsFrom(ConversionTag.V1_8_0).contains(ConversionStepId.DLC_SWITCH_RENAME))
+        assertTrue(TagStepMapping.stepsFrom(ConversionTag.CURRENT).isEmpty())
     }
 
     @Test
@@ -62,12 +96,20 @@ class TagStepMappingTest {
         // 记忆转日记在最后
         assertEquals(ConversionStepId.MEMORY_TO_DIARY, old.last())
 
-        // 1.8.1 只需 schema 步 + 记忆转日记
+        // 1.8.1 只需 schema 步 + 记忆转日记 + DLC 开关改名（见 DLC改名覆盖格）
         assertEquals(
-            listOf(ConversionStepId.KNOWLEDGE_SCHEMA_5_6, ConversionStepId.CHAT_SCHEMA_1_6, ConversionStepId.MEMORY_TO_DIARY),
+            listOf(
+                ConversionStepId.KNOWLEDGE_SCHEMA_5_6,
+                ConversionStepId.CHAT_SCHEMA_1_6,
+                ConversionStepId.MEMORY_TO_DIARY,
+                ConversionStepId.DLC_SWITCH_RENAME,
+            ),
             TagStepMapping.stepsFrom(ConversionTag.V1_8_1)
         )
-        assertEquals(listOf(ConversionStepId.MEMORY_TO_DIARY), TagStepMapping.stepsFrom(ConversionTag.V1_8_3))
+        assertEquals(
+            listOf(ConversionStepId.MEMORY_TO_DIARY, ConversionStepId.DLC_SWITCH_RENAME),
+            TagStepMapping.stepsFrom(ConversionTag.V1_8_3)
+        )
         assertTrue(TagStepMapping.stepsFrom(ConversionTag.CURRENT).isEmpty())
     }
 }

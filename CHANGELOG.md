@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **SAF 定点层（saf-picker-openable 追加，人裁 2026-12-12）**：测试员给出的方法是把请求递交给包名 `com.android.documentsui`（AOSP 原生选择器），他实测反馈「仍然会调用到厂商选择器」；按裁定**仍然取入，作为首选+回落**——SAF 那条从 `setPackage("com.android.documentsui")` 起步，抛 `ActivityNotFoundException` 才退到不点名的 OPENABLE 形状，再抛才退 plain，三层一条不撤。钉测过程中确诊一个反直觉事实：`Intent.setPackage` 填的是 mPackage（**解析约束**），`getComponent()` 恒 null——请求仍是隐式解析，厂商在**同名包内**注册自己的组件即可接走定点（`evidence/saf-picker-openable/2026-12-12-targeted-documentsui.md`）。这条限定 2026-12-07「不得写死厂商包名/组件名」口径：被点的是 AOSP 自己的包名、不是厂商私有包名，厂商包名候选表仍然禁止；定点层排最前但不当兜底。`SafPickerContractsTest` 增至七条（定点读/写侧形状 + 「不点名列 package 与 component 均为 null」对照钉）。
 
+- **DLC 三条装载开关改名为功能开关（dlc-as-plain-import 步 1）**：`dlc_asr_enabled`→`asr_main_enabled`、`dlc_embedding_enabled`→`embedding_enabled`、`dlc_translation_enabled`→`translation_enabled`；语义从「这个 DLC 包装不装载」改成「这个功能用不用」，默认值照现值平移（三条都 true）。用户在用值由新增的 `LegacyDlcSwitchRename` 一次性搬进新名并摘掉旧名——只换名会把老用户拨过的档位静默改掉（新名查无记录即落默认值，而「显式关过」与「从没拨过」在 DataStore 里同是缺席），那正是本次裁定要消除的做法。旧名进 `SettingsWhitelist.RETIRED_KEYS`，旧导出包照收。`dlc_local_screen_enabled` 与 `dlc_toolbox_*` 三条随步 2、步 6 退役。备份键数不变（98）。钉在 `LegacyDlcSwitchRenameTest`（真 DataStore 三段：显式档位搬家 / 从没拨过的不落新键 / 幂等且新名不被旧值覆盖）与 `RetiredSettingsKeysImportTest`。
+
+
 ### Fixed
 
 - **触框 T 字覆盖层启动后宽度不实（pet-hitbox-debt）**：开发者选项「显示触摸 T 字」常显时，启动后的命中框比屏幕宽，旋转屏幕或调一次位置/大小后恢复——真机 logcat 证实时序：`onSurfaceChanged 720x1600 @44.911`、模型加载 `content aspect=0.48 @45.458`，中间半秒框按 `contentAspect` 默认的 `1f` 画出（比屏宽），而 `TapZoneOverlayView` **只在 `PetPlacement.tick` 变化时重绘**，`contentAspect` 赋值与 `onSurfaceChanged` 都不发 tick ⇒ 框停在过时宽度。修法：`PetPlacement.bumpGeometry()` 单发重绘信号，`onSurfaceChanged` 与 `Live2dDelegate.run()` 检测到 aspect 变化时各 bump 一次（旋转/调位那两条旧路径本就 bump，保留无害）。框几何仍只读命中函数 `hitRect()`，不引入第二真值。

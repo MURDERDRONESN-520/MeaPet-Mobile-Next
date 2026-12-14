@@ -57,13 +57,25 @@ class RetiredSettingsKeysImportTest {
     }
 
     @Test
+    fun 旧导出包带退役DLC装载键仍可导入且不写回() {
+        // dlc-as-plain-import 步 1：三条改名键的旧名进 RETIRED_KEYS。
+        // 用户在用值由 SettingsManager.migrateDlcKeyNames() 搬进新名；旧包里的旧名只需不炸导入。
+        val legacy = """{"model":"某模型","dlc_asr_enabled":false,"dlc_embedding_enabled":false,"dlc_translation_enabled":false}"""
+        val back = SettingsWhitelist.decodeTo(legacy)
+        assertEquals("某模型", back[stringPreferencesKey("model")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_asr_enabled")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_embedding_enabled")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_translation_enabled")])
+    }
+
+    @Test
     fun 未登记的未知键仍然整包拒收() {
         val dirty = """{"model":"某模型","some_future_key":1}"""
         try {
             SettingsWhitelist.decodeTo(dirty)
             org.junit.Assert.fail("未登记的未知键竟然被放行")
         } catch (expected: ManifestRejectException) {
-            // 预期：宽容只覆盖 RETIRED_KEYS，不放开未知键
+            // 预期：宽容只覆盖 RETIRED_KEYS，不放开任意脏键
         }
     }
 }

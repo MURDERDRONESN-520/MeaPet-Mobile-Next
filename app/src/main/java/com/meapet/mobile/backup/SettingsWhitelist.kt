@@ -102,7 +102,15 @@ object SettingsWhitelist {
      * 导入侧**静默跳过**：不写回 DataStore，也不整包拒收。没有它们运行如常——
      * 引导已连根删，那份进度无处可去；但拒收会让 1.10.0 及更早的真实备份包在新版本上导不进来。
      */
-    private val RETIRED_KEYS = setOf("onboarding_stage", "onboarding_open_count")
+    /**
+     * DLC 装载轴退役（人裁 2026-12-13 / 2026-12-14，dlc-as-plain-import）：三条改名键的旧名先登记。
+     * 用户在用值已由 `SettingsManager.migrateDlcKeyNames()` 搬进新名；旧导出包里还带着旧名，
+     * 不登记就整包拒收。`dlc_local_screen_enabled` / `dlc_toolbox_*` 三条随步 2、步 6 退役时再加。
+     */
+    private val RETIRED_KEYS = setOf(
+        "onboarding_stage", "onboarding_open_count",
+        "dlc_asr_enabled", "dlc_embedding_enabled", "dlc_translation_enabled",
+    )
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"

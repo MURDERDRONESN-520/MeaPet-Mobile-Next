@@ -921,7 +921,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 主界面「按住说话」开始：DLC 双闸 + 权限，授权在途时松手不误启动（对齐悬浮窗竞态防护）。 */
+    /** 主界面「按住说话」开始：模型就绪 + 功能开关 + 权限，授权在途时松手不误启动（对齐悬浮窗竞态防护）。 */
     private fun mainVoiceStart() {
         mainVoiceHeld = true
         val c = container
@@ -930,7 +930,7 @@ class MainActivity : ComponentActivity() {
             mainVoiceHeld = false
             return
         }
-        if (!c.settingsManager.isDlcAsrEnabled()) {
+        if (!c.settingsManager.isAsrMainEnabled()) {
             mainVoiceHeld = false
             return
         }

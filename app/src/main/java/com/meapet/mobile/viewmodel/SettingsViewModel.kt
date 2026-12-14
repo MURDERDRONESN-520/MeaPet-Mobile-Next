@@ -306,22 +306,22 @@ data class SettingsUiState(
     /** 语义嵌入模型导入状态（DLC 包；检索 dense 腿的底座）。 */
     val embeddingModelState: com.meapet.mobile.knowledge.embedding.EmbeddingModelState =
         com.meapet.mobile.knowledge.embedding.EmbeddingModelState.NotImported,
-    /** DLC「语义嵌入」包装载态：检索语义路走不走端侧 dense 腿（显式值优先，无记录默认开）。 */
-    val dlcEmbeddingEnabled: Boolean = true,
+    /** 语义嵌入功能开关：检索语义路走不走端侧 dense 腿（显式值优先，无记录默认开）。 */
+    val embeddingEnabled: Boolean = SettingsKeys.Defaults.EMBEDDING_ENABLED,
     /** DLC「小工具」包是否已导入（包在不在设备上；两轴分离，与装载态分开）。 */
     val dlcToolboxImported: Boolean = false,
     /** DLC「小工具」包装载态：悬浮双击菜单是否出现"小工具"折叠合集（默认开）。 */
     val dlcToolboxEnabled: Boolean = true,
-    /** DLC「端侧语音识别」包是否已导入（两轴分离，与装载态分开）。 */
+    /** 端侧语音识别导入状态。 */
     val asrModelState: com.meapet.mobile.asr.AsrModelState =
         com.meapet.mobile.asr.AsrModelState.NotImported,
-    /** DLC「端侧语音识别」包装载态：悬浮输入条是否显示按住说话（默认开）。 */
-    val dlcAsrEnabled: Boolean = true,
-    /** DLC「端侧翻译」包是否已导入（两轴分离，与装载态分开）。 */
+    /** 端侧语音识别功能开关（默认开）。只管用不用，界面显隐由模型状态决定。 */
+    val asrMainEnabled: Boolean = SettingsKeys.Defaults.ASR_MAIN_ENABLED,
+    /** 端侧翻译导入状态。 */
     val translationModelState: com.meapet.mobile.tts.translation.TranslationModelState =
         com.meapet.mobile.tts.translation.TranslationModelState.NotImported,
-    /** DLC「端侧翻译」包装载态（默认开）。 */
-    val dlcTranslationEnabled: Boolean = true,
+    /** 整屏翻译功能开关（默认开）。 */
+    val translationEnabled: Boolean = SettingsKeys.Defaults.TRANSLATION_ENABLED,
     /** 整屏翻译目标语言（默认 English）。 */
     val translationTargetLang: String = "en",
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
@@ -524,13 +524,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             dlcPackBusy = dlcPackManager.busy.value,
             smolVlmModelState = smolVlmModelManager.state.value,
             embeddingModelState = embeddingModelManager.state.value,
-            dlcEmbeddingEnabled = settingsManager.isDlcEmbeddingEnabled(),
+            embeddingEnabled = settingsManager.isEmbeddingEnabled(),
             dlcToolboxImported = settingsManager.isDlcToolboxImported(),
             dlcToolboxEnabled = settingsManager.isDlcToolboxEnabled(),
             asrModelState = asrModelManager.state.value,
-            dlcAsrEnabled = settingsManager.isDlcAsrEnabled(),
+            asrMainEnabled = settingsManager.isAsrMainEnabled(),
             translationModelState = translationModelManager.state.value,
-            dlcTranslationEnabled = settingsManager.isDlcTranslationEnabled(),
+            translationEnabled = settingsManager.isTranslationEnabled(),
             translationTargetLang = settingsManager.getTranslationTargetLang(),
         )
         // 小工具包是声明包（无状态机）：真值在 DataStore，内存注册表只是菜单消费的镜像。
@@ -671,16 +671,16 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             )
         }
         subscribe(embeddingModelManager.state) { s, st -> s.copy(embeddingModelState = st) }
-        subscribe(settingsManager.dlcEmbeddingEnabledFlow) { s, e -> s.copy(dlcEmbeddingEnabled = e) }
+        subscribe(settingsManager.embeddingEnabledFlow) { s, e -> s.copy(embeddingEnabled = e) }
         subscribe(settingsManager.dlcToolboxImportedFlow) { s, imported ->
             syncToolboxRegistry(imported)
             s.copy(dlcToolboxImported = imported)
         }
         subscribe(settingsManager.dlcToolboxEnabledFlow) { s, e -> s.copy(dlcToolboxEnabled = e) }
         subscribe(asrModelManager.state) { s, st -> s.copy(asrModelState = st) }
-        subscribe(settingsManager.dlcAsrEnabledFlow) { s, e -> s.copy(dlcAsrEnabled = e) }
+        subscribe(settingsManager.asrMainEnabledFlow) { s, e -> s.copy(asrMainEnabled = e) }
         subscribe(translationModelManager.state) { s, st -> s.copy(translationModelState = st) }
-        subscribe(settingsManager.dlcTranslationEnabledFlow) { s, e -> s.copy(dlcTranslationEnabled = e) }
+        subscribe(settingsManager.translationEnabledFlow) { s, e -> s.copy(translationEnabled = e) }
         subscribe(settingsManager.translationTargetLangFlow) { s, v -> s.copy(translationTargetLang = v) }
 
 
@@ -956,9 +956,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setAsrOnlyFill(enabled) }
     }
 
-    /** DLC「端侧翻译」包装载开关。 */
-    fun updateDlcTranslationEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcTranslationEnabled(enabled) }
+    /** 整屏翻译功能开关。 */
+    fun updateTranslationEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setTranslationEnabled(enabled) }
     }
 
     /** 整屏翻译目标语言。 */
@@ -2114,11 +2114,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         ocr != PpOcrModelState.NotImported || vlm != SmolVlmModelState.NotImported
 
     /**
-     * DLC「语义嵌入」包装载开关。与本地识屏包同形：关包只挡生效，不动其他配置。
+     * 语义嵌入功能开关。与识屏两开关同形：关掉只挡生效，不动其他配置。
      * 默认值相反（无记录=开，检索主路没有"装了还要第二下打开"的空窗），消毒在 SettingsManager。
      */
-    fun updateDlcEmbeddingEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcEmbeddingEnabled(enabled) }
+    fun updateEmbeddingEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setEmbeddingEnabled(enabled) }
     }
 
     /**
@@ -2139,9 +2139,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setDlcToolboxEnabled(enabled) }
     }
 
-    /** DLC「端侧语音识别」包装载开关：关掉后悬浮输入条不显示按住说话，导入态不动。 */
-    fun updateDlcAsrEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcAsrEnabled(enabled) }
+    /** 端侧语音识别功能开关：关掉只是按住说话不生效，导入态与按钮显隐都不受它决定。 */
+    fun updateAsrMainEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setAsrMainEnabled(enabled) }
     }
 
     /**
@@ -2206,7 +2206,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             result.onSuccess {
                 _state.update { it.copy(dlcImportError = null) }
                 // 开关关 = 包惰性：回填等拨回开再由 warmUp 补，不在导入后空烧 CPU
-                if (!settingsManager.isDlcEmbeddingEnabled()) return@launch
+                if (!settingsManager.isEmbeddingEnabled()) return@launch
                 container.applicationScope.launch {
                     runCatching {
                         container.embeddingIndexer.backfillAll(container.knowledgeStore)

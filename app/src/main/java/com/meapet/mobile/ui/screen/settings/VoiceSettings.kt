@@ -127,9 +127,10 @@ internal fun TtsSection(
                 enabled = true
             )
             // 语音识别仅填写（默认开）：结果只进输入框不自动发送，与 talk-to-mea 口径一致。
-            // DLC 双闸：ASR 未导入/未装载时这是死配置，直接不渲染（与识屏页装载闸同口径）。
+            // 现状仍是「ASR 未导入 / 开关关掉 → 整行不渲染」——那道「关闭即隐藏」的闸长在样板自己内部，
+            // 由步 3 改成「行照渲染、enabled = modelReady」（dlc-as-plain-import 要素①）。本步只平移键名。
             if (state.asrModelState != com.meapet.mobile.asr.AsrModelState.NotImported &&
-                state.dlcAsrEnabled
+                state.asrMainEnabled
             ) {
                 SettingsSwitchRow(
                     label = stringResource(R.string.settings_asr_only_fill),

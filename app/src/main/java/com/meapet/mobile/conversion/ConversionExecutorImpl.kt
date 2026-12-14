@@ -38,10 +38,11 @@ class ConversionExecutorImpl(
 ) : ConversionExecutor {
 
     override suspend fun execute(step: ConversionStepId, context: ConversionContext): Boolean = when (step) {
-        // TTS 三步：LegacyMigration 扩展后按 id 执行
+        // TTS 三步与 DLC 改名一步：LegacyMigration 扩展后按 id 执行
         ConversionStepId.TTS_MODEL_CLEANUP,
         ConversionStepId.TTS_NATIVE_LIB_CLEANUP,
-        ConversionStepId.TTS_SWITCH_RESET -> {
+        ConversionStepId.TTS_SWITCH_RESET,
+        ConversionStepId.DLC_SWITCH_RENAME -> {
             val id = ConversionStepId.legacyStepIdOf(step)
                 ?: return false
             LegacyMigration.executeById(id, settingsManager, ttsModelManager)

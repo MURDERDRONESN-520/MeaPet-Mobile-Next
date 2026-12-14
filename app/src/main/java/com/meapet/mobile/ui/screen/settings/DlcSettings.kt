@@ -130,9 +130,9 @@ internal fun DlcScreen(
         SettingsCard {
             SettingsSwitchRow(
                 label = stringResource(R.string.settings_dlc_embedding_enable),
-                checked = state.dlcEmbeddingEnabled,
+                checked = state.embeddingEnabled,
                 darkTheme = darkTheme,
-                onCheckedChange = { if (!selecting) viewModel.updateDlcEmbeddingEnabled(it) },
+                onCheckedChange = { if (!selecting) viewModel.updateEmbeddingEnabled(it) },
                 modifier = Modifier
                     .background(selectingTint.takeIf { selecting && embeddingSelected } ?: Color.Transparent)
                     .combinedClickable(
@@ -172,9 +172,9 @@ internal fun DlcScreen(
         SettingsCard {
             SettingsSwitchRow(
                 label = stringResource(R.string.settings_dlc_asr_enable),
-                checked = state.dlcAsrEnabled,
+                checked = state.asrMainEnabled,
                 darkTheme = darkTheme,
-                onCheckedChange = { if (!selecting) viewModel.updateDlcAsrEnabled(it) },
+                onCheckedChange = { if (!selecting) viewModel.updateAsrMainEnabled(it) },
                 modifier = Modifier
                     .background(selectingTint.takeIf { selecting && asrSelected } ?: Color.Transparent)
                     .combinedClickable(
@@ -193,9 +193,9 @@ internal fun DlcScreen(
         SettingsCard {
             SettingsSwitchRow(
                 label = stringResource(R.string.settings_dlc_translation_enable),
-                checked = state.dlcTranslationEnabled,
+                checked = state.translationEnabled,
                 darkTheme = darkTheme,
-                onCheckedChange = { if (!selecting) viewModel.updateDlcTranslationEnabled(it) },
+                onCheckedChange = { if (!selecting) viewModel.updateTranslationEnabled(it) },
                 modifier = Modifier
                     .background(selectingTint.takeIf { selecting && translationSelected } ?: Color.Transparent)
                     .combinedClickable(

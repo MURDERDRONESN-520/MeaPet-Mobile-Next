@@ -447,7 +447,7 @@ class AppContainer(
             com.meapet.mobile.knowledge.LocalEmbeddingPath(
                 embedder = embeddingEngine,
                 vecs = eventVectorIndex,
-                enabled = { settingsManager.isDlcEmbeddingEnabled() },
+                enabled = { settingsManager.isEmbeddingEnabled() },
             ),
             com.meapet.mobile.knowledge.CloudSweepPath(
                 clientProvider = { apiClient },
@@ -1312,7 +1312,7 @@ class AppContainer(
                 // 全是现值时零嵌入开销。开关关 = 包整体惰性（回填算的是派生物，没有读者就不烧 CPU），
                 // 剪枝补缺自愈：拨回开后下次 warmUp 照常补。可取消：块间 yield，随进程退出自然终止
                 launch {
-                    if (!settingsManager.isDlcEmbeddingEnabled()) return@launch
+                    if (!settingsManager.isEmbeddingEnabled()) return@launch
                     runCatching { embeddingIndexer.backfillAll(knowledgeStore) }
                         .onFailure { Log.w(TAG, "向量回填失败（数据不受损，下次启动再补）", it) }
                 },

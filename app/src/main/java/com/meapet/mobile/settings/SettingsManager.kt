@@ -201,15 +201,18 @@ class SettingsManager(
     private val KEY_SCREEN_VISION_MODEL = stringPreferencesKey(SettingsKeys.SCREEN_VISION_MODEL)
     private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
     private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
-    /** DLC「本地识屏」包的装载开关（第二道闸，细则见 SettingsKeys 那条注释）。 */
+    /** 识屏装载闸与 toolbox 两轴：随各自那一步退役（步2 拆识屏闸、步6 内置 toolbox），本步不动。 */
     private val KEY_DLC_LOCAL_SCREEN_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_LOCAL_SCREEN_ENABLED)
-    private val KEY_DLC_EMBEDDING_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_EMBEDDING_ENABLED)
-    /** DLC「小工具」包两轴：导入（包在不在）与装载（能力开不开）分开。 */
     private val KEY_DLC_TOOLBOX_IMPORTED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_IMPORTED)
     private val KEY_DLC_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_ENABLED)
-    private val KEY_DLC_ASR_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_ASR_ENABLED)
+    private val KEY_ASR_MAIN_ENABLED = booleanPreferencesKey(SettingsKeys.ASR_MAIN_ENABLED)
     private val KEY_ASR_ONLY_FILL = booleanPreferencesKey(SettingsKeys.ASR_ONLY_FILL)
-    private val KEY_DLC_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TRANSLATION_ENABLED)
+    private val KEY_EMBEDDING_ENABLED = booleanPreferencesKey(SettingsKeys.EMBEDDING_ENABLED)
+    private val KEY_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.TRANSLATION_ENABLED)
+    /** 改名前的旧名，只作一次性搬值的读侧（见 migrateDlcKeyNames）。 */
+    private val RETIRED_DLC_KEY_ASR = booleanPreferencesKey("dlc_asr_enabled")
+    private val RETIRED_DLC_KEY_EMBEDDING = booleanPreferencesKey("dlc_embedding_enabled")
+    private val RETIRED_DLC_KEY_TRANSLATION = booleanPreferencesKey("dlc_translation_enabled")
     private val KEY_TRANSLATION_TARGET_LANG = stringPreferencesKey(SettingsKeys.TRANSLATION_TARGET_LANG)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
@@ -594,9 +597,9 @@ class SettingsManager(
         dlcLocalScreenOf(prefs)
     }
 
-    /** DLC「语义嵌入」包装载态流（检索 dense 腿走不走端侧；显式值优先，无记录默认开）。 */
-    val dlcEmbeddingEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.DLC_EMBEDDING_ENABLED
+    /** 语义嵌入功能开关流（检索 dense 腿走不走端侧；显式值优先，无记录默认开）。 */
+    val embeddingEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.EMBEDDING_ENABLED
     }
 
     /** DLC「小工具」包导入态流（包在不在设备上；默认未导入）。 */
@@ -609,9 +612,9 @@ class SettingsManager(
         prefs[KEY_DLC_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_ENABLED
     }
 
-    /** DLC「端侧语音识别」包装载态流（悬浮输入条是否显示按住说话；默认开）。 */
-    val dlcAsrEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_ASR_ENABLED] ?: SettingsKeys.Defaults.DLC_ASR_ENABLED
+    /** 端侧语音识别功能开关流（只管用不用；界面显隐由模型状态决定，见步 3）。默认开。 */
+    val asrMainEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_ASR_MAIN_ENABLED] ?: SettingsKeys.Defaults.ASR_MAIN_ENABLED
     }
 
     /** 语音识别「仅填写」流：开了结果只进输入框不自动发送（默认开）。 */
@@ -619,9 +622,9 @@ class SettingsManager(
         prefs[KEY_ASR_ONLY_FILL] ?: SettingsKeys.Defaults.ASR_ONLY_FILL
     }
 
-    /** DLC「端侧翻译」包装载态流（默认开）。 */
-    val dlcTranslationEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.DLC_TRANSLATION_ENABLED
+    /** 整屏翻译功能开关流（默认开）。 */
+    val translationEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TRANSLATION_ENABLED
     }
 
     /** 整屏翻译目标语言流（非法值回落 English）。 */
@@ -1133,9 +1136,9 @@ class SettingsManager(
     /** DLC「本地识屏」包装载态（运行时那一侧读的同一个值，别再各自算一份）。 */
     fun isDlcLocalScreenEnabled(): Boolean = dlcLocalScreenOf(currentPrefs())
 
-    /** DLC「语义嵌入」包装载态：检索语义路走不走端侧 dense 腿。显式值优先，无记录默认开（主路）。 */
-    fun isDlcEmbeddingEnabled(): Boolean =
-        currentPrefs()[KEY_DLC_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.DLC_EMBEDDING_ENABLED
+    /** 语义嵌入功能开关：检索语义路走不走端侧 dense 腿。显式值优先，无记录默认开（主路）。 */
+    fun isEmbeddingEnabled(): Boolean =
+        currentPrefs()[KEY_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.EMBEDDING_ENABLED
 
     /** DLC「小工具」包导入态（真值：包在不在设备上）。 */
     fun isDlcToolboxImported(): Boolean =
@@ -1145,17 +1148,17 @@ class SettingsManager(
     fun isDlcToolboxEnabled(): Boolean =
         currentPrefs()[KEY_DLC_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_ENABLED
 
-    /** DLC「端侧语音识别」包装载态（悬浮输入条是否显示按住说话；默认开）。 */
-    fun isDlcAsrEnabled(): Boolean =
-        currentPrefs()[KEY_DLC_ASR_ENABLED] ?: SettingsKeys.Defaults.DLC_ASR_ENABLED
+    /** 端侧语音识别功能开关（默认开）。关掉只是按住说话不生效，按钮显隐由模型状态决定。 */
+    fun isAsrMainEnabled(): Boolean =
+        currentPrefs()[KEY_ASR_MAIN_ENABLED] ?: SettingsKeys.Defaults.ASR_MAIN_ENABLED
 
     /** 语音识别「仅填写」：开了结果只进输入框不自动发送（默认开）。 */
     fun isAsrOnlyFill(): Boolean =
         currentPrefs()[KEY_ASR_ONLY_FILL] ?: SettingsKeys.Defaults.ASR_ONLY_FILL
 
-    /** DLC「端侧翻译」包装载态（默认开）。 */
-    fun isDlcTranslationEnabled(): Boolean =
-        currentPrefs()[KEY_DLC_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.DLC_TRANSLATION_ENABLED
+    /** 整屏翻译功能开关（默认开）。 */
+    fun isTranslationEnabled(): Boolean =
+        currentPrefs()[KEY_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TRANSLATION_ENABLED
 
     /** 整屏翻译目标语言。 */
     fun getTranslationTargetLang(): String =
@@ -1759,8 +1762,8 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_LOCAL_SCREEN_ENABLED] = enabled }
     }
 
-    suspend fun setDlcEmbeddingEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_EMBEDDING_ENABLED] = enabled }
+    suspend fun setEmbeddingEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_EMBEDDING_ENABLED] = enabled }
     }
 
     /** 小工具包导入/卸载：改导入态（真值），装载态不动（对齐其他 DLC 的两轴分离）。 */
@@ -1772,16 +1775,42 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TOOLBOX_ENABLED] = enabled }
     }
 
-    suspend fun setDlcAsrEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_ASR_ENABLED] = enabled }
+    suspend fun setAsrMainEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ASR_MAIN_ENABLED] = enabled }
     }
 
     suspend fun setAsrOnlyFill(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ASR_ONLY_FILL] = enabled }
     }
 
-    suspend fun setDlcTranslationEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TRANSLATION_ENABLED] = enabled }
+    suspend fun setTranslationEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TRANSLATION_ENABLED] = enabled }
+    }
+
+    /**
+     * DLC 装载轴退役（人裁 2026-12-13 / 2026-12-14，dlc-as-plain-import 步 1）：
+     * 三条改名键的**用户在用值**从旧名搬进新名，搬完摘掉旧名。
+     *
+     * 为什么必须搬而不能只换名：新名查无记录就落默认值，而「用户显式关过」与「从没拨过」在 DataStore 里
+     * 是同一个缺席——只换名等于把老用户拨过的档位静默改掉。旧导出包里还带着旧名，
+     * 那些走 SettingsWhitelist.RETIRED_KEYS 静默跳过，不在这条路上。
+     *
+     * 幂等：旧名缺席即跳过（不写默认值，保持「缺席 = 默认」这条既有语义）；
+     * 旧名在、新名也已有值时只摘旧名，不覆盖新名。
+     * 由 `LegacyDlcSwitchRename` 调用，随该 step 一起移除。
+     */
+    suspend fun migrateDlcKeyNames() {
+        cachedPrefs = dataStore.edit { prefs ->
+            for ((oldKey, newKey) in listOf(
+                RETIRED_DLC_KEY_ASR to KEY_ASR_MAIN_ENABLED,
+                RETIRED_DLC_KEY_EMBEDDING to KEY_EMBEDDING_ENABLED,
+                RETIRED_DLC_KEY_TRANSLATION to KEY_TRANSLATION_ENABLED,
+            )) {
+                val carried = prefs[oldKey] ?: continue
+                if (prefs[newKey] == null) prefs[newKey] = carried
+                prefs.remove(oldKey)
+            }
+        }
     }
 
     suspend fun setTranslationTargetLang(lang: String) {

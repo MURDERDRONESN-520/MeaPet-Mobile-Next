@@ -960,14 +960,15 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** fa-asr：模型导入态 + 装载态双闸，变化时同步悬浮输入条麦克风按钮。 */
+    /** fa-asr：模型导入态 + 功能开关，变化时同步悬浮输入条麦克风按钮。 */
     private fun observeAsrAvailability() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {
             combine(
                 container.asrModelManager.state,
-                container.settingsManager.dlcAsrEnabledFlow,
+                container.settingsManager.asrMainEnabledFlow,
             ) { state, enabled ->
+                // 显隐口径改为「只看模型在不在」落在步 3（dlc-as-plain-import 要素①）
                 state is com.meapet.mobile.asr.AsrModelState.Ready && enabled
             }.distinctUntilChanged().collect { available ->
                 inputWindow?.setAsrAvailable(available)
@@ -1031,8 +1032,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     when {
                         container?.asrModelManager?.isModelReady() != true ->
                             bubbleWindow?.addBubble(getString(R.string.asr_need_import))
-                        container.settingsManager.isDlcAsrEnabled() != true ->
-                            android.util.Log.d("FloatingLive2d", "ASR DLC 未装载，忽略按住说话")
+                        container.settingsManager.isAsrMainEnabled() != true ->
+                            android.util.Log.d("FloatingLive2d", "ASR 功能开关关闭，忽略按住说话")
                         // 缺录音权限：Shizuku 已授权就先补，补完仍按住才 start（异步竞态见 voiceHeld）
                         !ShizukuAutoGrant.isGranted(this@FloatingLive2dService, ManagedPermission.RECORD_AUDIO) -> {
                             voiceEnsureJob?.cancel()
@@ -1065,7 +1066,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         val container = (applicationContext as? MeaPetApplication)?.container
         inputWindow?.setAsrAvailable(
             container?.asrModelManager?.state?.value is com.meapet.mobile.asr.AsrModelState.Ready &&
-                container?.settingsManager?.isDlcAsrEnabled() == true
+                container?.settingsManager?.isAsrMainEnabled() == true
         )
     }
 
@@ -1289,7 +1290,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 曾因这里再 hide 一次造成"消失两次"的闪烁（200ms 动画被 cancel 重播）。
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         if (!container.translationModelManager.isModelReady() ||
-            !container.settingsManager.isDlcTranslationEnabled()) {
+            !container.settingsManager.isTranslationEnabled()) {
             bubbleWindow?.addBubble(getString(R.string.overlay_translate_not_ready))
             return
         }
