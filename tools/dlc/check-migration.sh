@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# dlc-as-plain-import 的 A0 只读检查脚本（提案 §6 前提闸门）。
+#
+# 只读：只用 grep/find 读仓库，不写文件、不动 git 状态，可反复跑。
+# 判的是「迁移做到哪一步」三档，不是「通过/不通过」：
+#   未动   —— DLC 形态要素全部还在，新导入面全部没有
+#   半途   —— 两边都有（例：DLC 页已删但 DLC_* 键还在）
+#   完成   —— 判死侧全空 + 样板侧全部到位
+# 退出码即档位：0=未动 1=半途 2=完成 3=前置失败（不在工作仓内）
+#
+# 用法：tools/dlc/check-migration.sh
+# 基线用法：迁移开工前跑一次存读数，迁移后复跑对照（提案 §6）。
+
+set -uo pipefail   # 故意不开 -e：探测类 grep 无匹配属正常，不得中止脚本
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "FATAL: 不在 git 工作仓内"; exit 3
+}
+cd "$ROOT" || exit 3
+
+SRC=app/src/main/java/com/meapet/mobile
+
+# 命中总数；路径不存在或 grep 非零一律折成 0，不参与档位判定。
+hits() {
+  local pattern="$1"; shift
+  local targets=() f
+  for f in "$@"; do [ -e "$f" ] && targets+=("$f"); done
+  [ ${#targets[@]} -eq 0 ] && { echo 0; return; }
+  grep -rcE "$pattern" "${targets[@]}" 2>/dev/null | awk -F: '{s+=$NF} END{print s+0}'
+}
+
+dead_total=0 dead_left=0 alive_total=0 alive_ok=0
+
+check_dead() { # 判死侧：完成后应消失
+  local label="$1" pattern="$2"; shift 2
+  local n; n="$(hits "$pattern" "$@")"; dead_total=$((dead_total+1))
+  if [ "${n:-0}" -gt 0 ]; then dead_left=$((dead_left+1)); printf '  [还在] %-52s %s 处\n' "$label" "$n"
+  else printf '  [已去] %-52s\n' "$label"; fi
+}
+
+check_alive() { # 样板侧：完成后必须存在
+  local label="$1" pattern="$2"; shift 2
+  local n; n="$(hits "$pattern" "$@")"; alive_total=$((alive_total+1))
+  if [ "${n:-0}" -gt 0 ]; then alive_ok=$((alive_ok+1)); printf '  [在]   %-52s %s 处\n' "$label" "$n"
+  else printf '  [缺]   %-52s\n' "$label"; fi
+}
+
+echo "=== A0 迁移读数 · dlc-as-plain-import ==="
+
+# ---------- 判死侧 ----------
+echo "[判死侧] DLC 形态两条构成要素在仓内的落点（要素①关闭后隐藏 / 要素②靠声明存在）"
+check_dead "D1  SettingsKeys 的 DLC_* 键声明"        'DLC_[A-Z_]+_(ENABLED|IMPORTED)' "$SRC/settings/SettingsKeys.kt"
+check_dead "D2  SettingsManager 的 isDlc*/setDlc*"   'fun (is|set)Dlc[A-Za-z]+' "$SRC/settings/SettingsManager.kt"
+check_dead "D3  dlc.json 读侧容器 DlcPackManager"    'DlcPackManager|dlc\.json' "$SRC/screen/dlc/DlcPackManager.kt"
+check_dead "D4  DLC 页本体（DlcScreen/DlcImportFab）" 'fun DlcScreen|DlcImportFab' "$SRC/ui/screen/settings/DlcSettings.kt"
+check_dead "D5  SettingsPage.DLC 枚举与渲染"         'SettingsPage\.DLC' "$SRC/ui/screen/settings/SettingsScreen.kt"
+check_dead "D6  识屏页 dlcLocalScreenEnabled 闸"     'dlcLocalScreenEnabled' "$SRC/ui/screen/settings/ScreenRecognitionSettings.kt"
+check_dead "D7  派生装载态 dlcLocalPackLoadedByDefault" 'dlcLocalPackLoadedByDefault' "$SRC"
+check_dead "D8  localOcrEffective 的 packLoaded 乘"  'localOcrEffective\(packLoaded' "$SRC/screen/ScreenRoute.kt"
+check_dead "D9  菜单显隐受 toolbox imported/enabled" 'isDlcToolboxImported|isDlcToolboxEnabled' "$SRC/live2d/overlay"
+check_dead "D10 ASR 按钮显隐受 isDlcAsrEnabled"      'isDlcAsrEnabled' "$SRC"
+check_dead "D11 注册表 DLC 半（声明注册路径）"       'dlcEntries|registerToolboxCapabilities|markImported' "$SRC/screen/dlc/CapabilityRegistry.kt"
+check_dead "D12 slash 预览里的 registry DLC 项"      'visibleSlashIds' "$SRC"
+check_dead "D13 文案档 settings_screen_ocr_not_loaded" 'settings_screen_ocr_not_loaded' app/src/main/res
+check_dead "D14 打包侧 build_toolbox.py 造声明包"    '.' tools/dlc/build_toolbox.py
+check_dead "D15 三语 *dlc* 串"                       'name="[^"]*[Dd][Ll][Cc][^"]*"' app/src/main/res
+
+# ---------- 地基（不变量：迁移全程必须都在，缺了是能力受损、不是进度问题） ----------
+echo "[地基] 各家 importFromZip 必须始终在——容器层是叠加，剪容器不许剪掉各家实现"
+inv_total=0 inv_ok=0
+check_inv() {
+  local label="$1" pattern="$2"; shift 2
+  local n; n="$(hits "$pattern" "$@")"; inv_total=$((inv_total+1))
+  if [ "${n:-0}" -gt 0 ]; then inv_ok=$((inv_ok+1)); printf '  [在]   %-52s %s 处\n' "$label" "$n"
+  else printf '  [受损] %-52s\n' "$label"; fi
+}
+for m in PpOcrModelManager SmolVlmModelManager TtsModelManager TranslationModelManager EmbeddingModelManager AsrModelManager; do
+  f="$(find "$SRC" -name "$m.kt" -print -quit 2>/dev/null)"
+  check_inv "I1  $m.importFromZip" 'fun importFromZip' "${f:-}"
+done
+
+# ---------- 迁移增量（档位只由这两组算） ----------
+echo "[迁移增量] 新导入面与新键"
+check_alive "A2  识屏页导入入口（还原 a8109868 删掉的）" 'pickZip|importPpOcrModelZip|importSmolVlmModelZip' "$SRC/ui/screen/settings/ScreenRecognitionSettings.kt"
+check_alive "A3  语音页 ASR 模型卡"                     'importAsrModelZip|AsrModelCard' "$SRC/ui/screen/settings/VoiceSettings.kt"
+check_alive "A4  对话页嵌入模型卡（新做）"              'importEmbeddingModelZip|EmbeddingModelCard' "$SRC/ui/screen/settings/ChatSettings.kt"
+# \b 判据：DLC_EMBEDDING_ENABLED 里 EMBEDDING 前是 `_`（词字符）不构成边界，故不误判。
+check_alive "A5  新键 ASR_MAIN_ENABLED"                 '\bASR_MAIN_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
+check_alive "A5  新键 EMBEDDING_ENABLED"                '\bEMBEDDING_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
+check_alive "A5  新键 TRANSLATION_ENABLED"              '\bTRANSLATION_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
+check_alive "A6  RETIRED_KEYS 含 DLC 旧名"              'dlc_[a-z_]+_(enabled|imported)' "$SRC/backup/SettingsWhitelist.kt"
+
+# ---------- 档位 ----------
+echo "=== 结论 ==="
+if [ "$inv_ok" -ne "$inv_total" ]; then
+  echo "地基受损：$((inv_total-inv_ok))/${inv_total} 家 importFromZip 找不到了——先修这个再谈进度"
+fi
+if [ "$dead_left" -eq 0 ] && [ "$alive_ok" -eq "$alive_total" ]; then
+  echo "档位：完成（判死侧 0/${dead_total} 还在，增量侧 ${alive_ok}/${alive_total} 到位）"; exit 2
+elif [ "$dead_left" -eq "$dead_total" ] && [ "$alive_ok" -eq 0 ]; then
+  echo "档位：未动（判死侧 ${dead_left}/${dead_total} 全在，增量侧 0/${alive_total} 出现）"; exit 0
+else
+  echo "档位：半途（判死侧还剩 ${dead_left}/${dead_total}，增量侧 ${alive_ok}/${alive_total} 到位）"
+  echo "  半途判读：已去的判死项与已到位的增量项须出自同一家，那一家才算闭环"
+  exit 1
+fi
