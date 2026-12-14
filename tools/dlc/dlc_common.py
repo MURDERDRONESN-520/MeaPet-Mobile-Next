@@ -91,8 +91,8 @@ def verify_zip(zip_path: Path, expected_files: list[str]) -> list[str]:
 
 
 def default_out(name: str, out_dir: Path | None = None) -> Path:
-    """默认输出到 ~/models/MeaPet-DLC/<name>，可用 out_dir 覆盖。"""
-    base = Path(out_dir).expanduser() if out_dir else Path("~/models/MeaPet-DLC").expanduser()
+    """默认输出到 ~/models/MeaPet/<name>，可用 out_dir 覆盖。"""
+    base = Path(out_dir).expanduser() if out_dir else Path("~/models/MeaPet").expanduser()
     return base / name
 
 
@@ -100,7 +100,7 @@ def add_common_args(parser) -> None:
     """各 build 脚本通用参数。"""
     parser.add_argument(
         "--out", type=Path, default=None,
-        help="输出目录（默认 ~/models/MeaPet-DLC）",
+        help="输出目录（默认 ~/models/MeaPet）",
     )
     parser.add_argument(
         "--overwrite", action="store_true", default=True,

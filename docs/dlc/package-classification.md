@@ -56,14 +56,20 @@
 
 1. 在能力自己的设置页放一张模型状态卡（未导入 / 导入中 / 已导入可删 / 失败重导），
    复用现成模板（见 `VoiceSettings` / `ScreenRecognitionSettings` / `ChatSettings` 的卡）。
-2. 各家 `XxxModelManager.importFromZip(uri)` 两趟解压、`.part` 原子落盘、按自家必需文件名
-   过滤；缺件报**专用** wrong_pack 串「这个 zip 不是〈功能名〉模型包，缺：…」。
-   **不要**再用泛化串 `screen_model_missing_fmt`——只列文件名用户不知道这份包本来就是别家的。
-3. 功能开关只决定跑不跑（关了给回执），不决定界面有没有；界面存在只看 `ModelState.Ready`。
+2. 各家 `XxxModelManager.importFromZip(uri)` **第一遍枚举就定包型**：算出 `present`（包内平铺
+   文件名全集），`missing`（缺件）或 `extra`（混进别家的文件）任一非空即**写盘前**拒收，报
+   专用串「这个 zip 不是〈功能名〉模型包」——只指认包型、**不列缺件清单**（列文件名是
+   「按包内容认能力」的 DLC 残留）。旧合包（OCR+VLM 混一包）走 `extra` 被拒，不许「选两次
+   两家都成」；合格才 `.part` 原子落盘。泛化串 `screen_model_missing_fmt` 已删。
+3. 入口显隐按「功能开关 / 恒在」两分：**启用功能开关**（用不用）合法，关掉可隐藏入口
+   （如 ASR 麦克风键绑 `asrMainEnabled`）；但**装载开关**（导入前不可见）判死——模型卡、
+   设置小节恒渲染，不因开关或模型缺失而整块不渲染（关态置灰即可），模型没导入时入口照在、
+   按了给 `asr_need_import` 之类回执。开关能否拨动可绑模型（没模型＝纯占地拨不动）。
 4. 备份侧：新增开关键用新名，旧名进 `SettingsWhitelist.RETIRED_KEYS` 保证旧导出包不整包拒收；
    键数契约测试 `KEY_COUNT` 随之更新。
 5. 打包侧：`tools/dlc/build_*.py` 平铺打 zip，自检确认无 `dlc.json`（`dlc_common.verify_zip`
-   见 manifest 即拒收）；识屏拆成 `build_ocr.py` / `build_vlm.py` 两份，只需 OCR 的用户不必搬 VLM。
+   见 manifest 即拒收）；识屏拆成 `build_ocr.py` / `build_vlm.py` 两份。产物按 `tts-model-v1.zip`
+   惯例命名 `*-model-v1.zip`（不带 DLC 前缀），输出目录 `~/models/MeaPet`。
 
 ## 5. 相关代码锚点（现行）
 

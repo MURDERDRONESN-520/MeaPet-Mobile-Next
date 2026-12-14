@@ -249,7 +249,10 @@ internal fun ScreenImageChannelCard(
                 )
             }
 
-            if (state.screenVisionEnabled) {
+            // 入口恒在（不是 DLC 的「开关关了就不渲染」）：识图伞开关关掉时整段置灰不可点，
+            // 但小节与里面的模型卡仍在——用户看得见「这里有识图、模型在不在」，而不是开关一关
+            // 整块凭空消失。模型卡是否恒在由它自己决定（它本就无条件渲染）。
+            Column(modifier = Modifier.blockedWhen(!state.screenVisionEnabled)) {
                 Spacer(Modifier.height(8.dp))
                 var cloudOpen by rememberSaveable { mutableStateOf(true) }
                 // 云端这枝只在"本地独占"时才锁。不能写成 blockedWhen(localPicked)：

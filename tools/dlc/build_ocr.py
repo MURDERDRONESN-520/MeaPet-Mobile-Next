@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""造 DLC-OCR.zip（本地识字包：PP-OCRv4 det/rec + 字典，三件套）。
+"""造 ocr-model-v1.zip（本地识字包：PP-OCRv4 det/rec + 字典，三件套）。
 
 从原 ``DLC-LocalScreen.zip`` 拆出（dlc-as-plain-import 步 8）：只要 OCR 的用户
 不再被迫搬 SmolVLM 那 251MB。旧合包仍可用——它含这 3 件，喂识字入口照样成。
@@ -39,7 +39,7 @@ from dlc_common import (
     add_common_args, collect_sources, default_out, die, finish, write_zip,
 )
 
-ZIP_NAME = "DLC-OCR.zip"
+ZIP_NAME = "ocr-model-v1.zip"
 DEFAULT_PPOCR = Path("~/models/ppocr-v4-infer").expanduser()
 
 # 与 PpOcrModelManager.REQUIRED_MODEL_FILES 逐条对齐

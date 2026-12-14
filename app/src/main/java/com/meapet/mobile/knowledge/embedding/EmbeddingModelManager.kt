@@ -113,6 +113,20 @@ class EmbeddingModelManager(private val context: Context) {
             }
             val baseDir = resolveBaseDir(entries)
 
+            // 定 3（人裁 2026-12-15）：第一遍枚举就定包型，写盘前判，不符直接拒收，
+            // 不让别家/残缺文件落盘制造「报错了却就绪」。只指认包型，不列缺件清单。
+            val present = entries.mapNotNull { name ->
+                val rel = name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
+                if (rel.contains('/')) null else rel
+            }.toSet()
+            val missing = REQUIRED_MODEL_FILES.filterNot { it in present }
+            val extra = present - REQUIRED_MODEL_FILES.toSet()
+            if (missing.isNotEmpty() || extra.isNotEmpty()) {
+                val msg = context.getString(R.string.settings_embedding_import_wrong_pack_fmt)
+                _state.value = EmbeddingModelState.Error(msg)
+                return@withContext Result.failure(IllegalStateException(msg))
+            }
+
             modelDir.mkdirs()
             modelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
 
@@ -133,26 +147,14 @@ class EmbeddingModelManager(private val context: Context) {
                 }
             }
 
-            val missing = REQUIRED_MODEL_FILES.filterNot { it in seen }
             refreshState()
-            when {
-                _state.value == EmbeddingModelState.Ready -> {
+            if (_state.value == EmbeddingModelState.Ready) {
                     Log.i(TAG, "嵌入模型导入完成：${seen.size} 件")
                     Result.success("导入成功")
-                }
-                missing.isNotEmpty() -> {
-                    val msg = context.getString(
-                        R.string.settings_embedding_import_wrong_pack_fmt,
-                        missing.joinToString(context.getString(R.string.common_list_separator))
-                    )
-                    _state.value = EmbeddingModelState.Error(msg)
-                    Result.failure(IllegalStateException(msg))
-                }
-                else -> {
-                    val msg = context.getString(R.string.screen_model_import_incomplete)
-                    _state.value = EmbeddingModelState.Error(msg)
-                    Result.failure(IllegalStateException(msg))
-                }
+            } else {
+                val msg = context.getString(R.string.screen_model_import_incomplete)
+                _state.value = EmbeddingModelState.Error(msg)
+                Result.failure(IllegalStateException(msg))
             }
         } catch (e: Exception) {
             Log.e(TAG, "嵌入模型导入失败", e)

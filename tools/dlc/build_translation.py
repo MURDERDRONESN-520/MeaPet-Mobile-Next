@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""造 DLC-translation.zip（端侧翻译包：Hy-MT3-1.8B ONNX q4f16）。
+"""造 translation-model-v1.zip（端侧翻译包：Hy-MT3-1.8B ONNX q4f16）。
 
 注意 external data 文件名必须保留 HF 原始名 ``model_q4f16.onnx_data``——
 改名会让 ORT 找不到权重（见提案 fa-screen-translate / reference/hy-mt3-onnx）。
@@ -39,7 +39,7 @@ from dlc_common import (
     add_common_args, collect_sources, default_out, die, finish, write_zip,
 )
 
-ZIP_NAME = "DLC-translation.zip"
+ZIP_NAME = "translation-model-v1.zip"
 DEFAULT_MODEL_DIR = Path("~/models/tencent/Hy-MT3-1.8B-ONNX").expanduser()
 
 ROOT_FILES = ["tokenizer.json", "config.json", "chat_template.jinja"]

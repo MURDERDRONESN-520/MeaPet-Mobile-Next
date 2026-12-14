@@ -49,17 +49,18 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * 定 3（dlc-as-plain-import）的报错口径：拆包之后「选错包」必然发生——OCR-only 包喂进
- * 识图入口、ASR 包喂进识字入口，各家的 `importFromZip` 都会缺件。报错必须说清**这份包
- * 本来就不是这家的**，只列缺项不够：用户看着一串文件名，不知道「缺的这几件」正是另一家
- * 模型包的全部内容。
+ * 定 3（dlc-as-plain-import）的报错口径（人裁 2026-12-15 终版）：包型不符时**只说
+ * 「这个 zip 不是〈功能名〉模型包」，不列缺件清单**——列文件名正是 DLC「按包内容认能力」
+ * 的残留，用户也不需要靠一串文件名自己猜该导哪种。两种不符都走这一句：
+ * ① 缺件（OCR 包喂识图入口）；② 件齐但混进别家文件（旧 `DLC-LocalScreen.zip` 的形状，
+ * OCR 3 + VLM 4 混一包，喂任一家都「不缺件」、必须靠 `extra` 才能拒收）。
  *
  * 分两层钉，各自用仓内既有手法：
  *
- * 1. 分支层（纯 JVM mock Context + 真 zip，照 `TtsModelManagerTest`）：钉「缺件 → 走专用
- *    wrong_pack 串、不是兜底 `screen_model_import_incomplete`」，状态落 Error、失败不留半套。
- * 2. 文案层（读 res 源文件，照 `BackupImportEggTest.stringsOf`）：钉三语五条串的形状与
- *    中文措辞本体。
+ * 1. 分支层（纯 JVM mock Context + 真 zip，照 `TtsModelManagerTest`）：钉两种不符都走专用
+ *    wrong_pack 串、不是兜底 `screen_model_import_incomplete`，状态落 Error、失败不留半套。
+ * 2. 文案层（读 res 源文件，照 `BackupImportEggTest.stringsOf`）：钉三语五条串的形状——
+ *    只指认包型、无占位符、不带缺件清单。
  *
  * 为什么不用 Robolectric 真资源（实测过，2026-12-15）：本仓 `app/build.gradle.kts` 的
  * `testOptions.unitTests` 有意不开 `isIncludeAndroidResources`（那里记着 2026-12-13 的
@@ -124,15 +125,14 @@ class ModelImportWrongPackTest {
         return f
     }
 
-    /** 按 res 源文件算出「这家该报的那句」，供逐字对照。 */
-    private fun expectedMsg(key: String, missing: List<String>): String =
-        zhStrings.getValue(key).format(missing.joinToString(zhStrings.getValue("common_list_separator")))
+    /** 按 res 源文件算出「这家该报的那句」——只指认包型，不列缺件清单。 */
+    private fun expectedMsg(key: String): String = zhStrings.getValue(key)
 
     // ── 1. 分支层：缺件必须走专用串，不能落兜底 ──────────────────────────
 
     /** ASR 包少一件 VAD：走 ASR 专用串，不是 `screen_model_import_incomplete`。 */
     @Test
-    fun `ASR 包缺一件时报错说清这是哪家的包、缺什么`() {
+    fun `ASR 包缺一件时报错只说这不是语音识别包`() {
         val zip = makeZip("asr_partial", mapOf("model.int8.onnx" to "m", "tokens.txt" to "t"))
         val manager = AsrModelManager(contextFor(zip))
         val result = runBlocking { manager.importFromZip(mock<Uri>()) }
@@ -140,17 +140,13 @@ class ModelImportWrongPackTest {
         val state = manager.state.value
         assertTrue("状态必须落 Error", state is AsrModelState.Error)
         val msg = (state as AsrModelState.Error).message
-        assertEquals(
-            "要说清这不是语音识别的包、并列出缺的那件",
-            expectedMsg("settings_asr_import_wrong_pack_fmt", listOf("silero_vad.onnx")),
-            msg,
-        )
+        assertEquals("要说清这不是语音识别的包", expectedMsg("settings_asr_import_wrong_pack_fmt"), msg)
         assertTrue("失败后不能谎称就绪", !manager.isModelReady())
     }
 
-    /** 拿一份 ASR 包喂 OCR 入口（拆包后最常见的选错）：报错指认包型 + 缺件列全。 */
+    /** 拿一份 ASR 包喂 OCR 入口（拆包后最常见的选错）：报错只指认「不是识字包」。 */
     @Test
-    fun `ASR 包喂进识字入口时报错指认包型且缺件列全`() {
+    fun `ASR 包喂进识字入口时报错指认包型`() {
         val zip = makeZip(
             "asr_pack_fed_to_ocr",
             mapOf("model.int8.onnx" to "m", "tokens.txt" to "t", "silero_vad.onnx" to "v"),
@@ -161,10 +157,7 @@ class ModelImportWrongPackTest {
         val state = manager.state.value
         assertTrue("状态必须落 Error", state is PpOcrModelState.Error)
         val msg = (state as PpOcrModelState.Error).message
-        // 缺的是 OCR 全家三件——列全，用户才知道该去导哪一种
-        val missing = PpOcrModelManager.REQUIRED_MODEL_FILES
-        missing.forEach { assertTrue("缺件清单要有 $it：$msg", msg.contains(it)) }
-        assertEquals(expectedMsg("settings_ocr_import_wrong_pack_fmt", missing), msg)
+        assertEquals("要说清这不是本地识字的包", expectedMsg("settings_ocr_import_wrong_pack_fmt"), msg)
         // 导入失败不许留下半套模型（先清后解压、缺件即 Error，模型目录不该有 Ready 假象）
         assertTrue("失败后不能谎称就绪", !manager.isModelReady())
     }
@@ -178,10 +171,7 @@ class ModelImportWrongPackTest {
             )
             vision.importFromZip(mock<Uri>())
             assertEquals(
-                expectedMsg(
-                    "settings_vision_import_wrong_pack_fmt",
-                    listOf("vision_encoder_int8.onnx", "decoder_model_merged_int8.onnx", "embed_tokens_int8.onnx"),
-                ),
+                expectedMsg("settings_vision_import_wrong_pack_fmt"),
                 (vision.state.value as SmolVlmModelState.Error).message,
             )
 
@@ -190,7 +180,7 @@ class ModelImportWrongPackTest {
             )
             embedding.importFromZip(mock<Uri>())
             assertEquals(
-                expectedMsg("settings_embedding_import_wrong_pack_fmt", listOf("model_int8.onnx")),
+                expectedMsg("settings_embedding_import_wrong_pack_fmt"),
                 (embedding.state.value as EmbeddingModelState.Error).message,
             )
 
@@ -199,12 +189,45 @@ class ModelImportWrongPackTest {
             )
             translation.importFromZip(mock<Uri>())
             assertEquals(
-                expectedMsg(
-                    "settings_translation_import_wrong_pack_fmt",
-                    listOf("model_q4f16.onnx", "model_q4f16.onnx_data", "tokenizer.json", "chat_template.jinja"),
-                ),
+                expectedMsg("settings_translation_import_wrong_pack_fmt"),
                 (translation.state.value as TranslationModelState.Error).message,
             )
+        }
+    }
+
+    /**
+     * 旧合包（OCR 3 件 + VLM 4 件混在一起，即旧 `DLC-LocalScreen.zip` 的形状）**必须拒收**——
+     * 这才是要素②真正要防的：一个包同时供多家能力。件虽然齐，但混进别家的文件，
+     * `extra = present − 本家必需清单` 非空 ⇒ 报「不是本家包」，不许「选两次就两家都成」。
+     * 识字入口与识图入口各测一遍。
+     */
+    @Test
+    fun `件齐但混进别家文件的合包被拒收`() {
+        val mixed = mapOf(
+            "ch_PP-OCRv4_det_infer.onnx" to "d", "ch_PP-OCRv4_rec_infer.onnx" to "r", "ppocr_keys_v1.txt" to "k",
+            "vision_encoder_int8.onnx" to "v", "decoder_model_merged_int8.onnx" to "m",
+            "embed_tokens_int8.onnx" to "e", "tokenizer.json" to "t",
+        )
+        runBlocking {
+            val ocr = PpOcrModelManager(contextFor(makeZip("mixed_to_ocr", mixed)))
+            val r1 = ocr.importFromZip(mock<Uri>())
+            assertTrue("混包喂识字入口必须失败", r1.isFailure)
+            assertEquals(
+                "件齐但混别家 → 报不是识字包，不许成功",
+                expectedMsg("settings_ocr_import_wrong_pack_fmt"),
+                (ocr.state.value as PpOcrModelState.Error).message,
+            )
+            assertTrue("拒收后不能就绪", !ocr.isModelReady())
+
+            val vlm = SmolVlmModelManager(contextFor(makeZip("mixed_to_vlm", mixed)))
+            val r2 = vlm.importFromZip(mock<Uri>())
+            assertTrue("混包喂识图入口必须失败", r2.isFailure)
+            assertEquals(
+                "件齐但混别家 → 报不是识图包，不许成功",
+                expectedMsg("settings_vision_import_wrong_pack_fmt"),
+                (vlm.state.value as SmolVlmModelState.Error).message,
+            )
+            assertTrue("拒收后不能就绪", !vlm.isModelReady())
         }
     }
 
@@ -218,13 +241,13 @@ class ModelImportWrongPackTest {
         "settings_translation_import_wrong_pack_fmt",
     )
 
-    /** 中文措辞本体逐字钉：都是「这个 zip 不是〈功能名〉模型包，缺：%1$s」。 */
+    /** 中文措辞本体逐字钉：都是「这个 zip 不是〈功能名〉模型包」，只指认包型、不列缺件。 */
     @Test
     fun `五条中文串都是这个 zip 不是功能名模型包这一形状`() {
         val zh = zhStrings
         wrongPackKeys.forEach {
             val s = zh[it] ?: error("values/strings.xml 缺 $it")
-            assertTrue("要说清包型且带缺件占位符：$s", s.startsWith("这个 zip 不是") && s.contains("模型包，缺：%1\$s"))
+            assertTrue("要指认包型且不列缺件清单：$s", s.startsWith("这个 zip 不是") && s.endsWith("模型包") && !s.contains("%"))
         }
         // 功能名必须各不相同——同名的话「指认包型」等于没指认
         val names = wrongPackKeys.map { zh.getValue(it).removePrefix("这个 zip 不是").substringBefore("模型包") }

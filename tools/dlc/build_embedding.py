@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""造 DLC-embedding.zip（语义嵌入包：Qwen3-Embedding-0.6B int8）。
+"""造 embedding-model-v1.zip（语义嵌入包：Qwen3-Embedding-0.6B int8）。
 
 默认素材路径（可命令行覆盖）：
   ~/models/Qwen/Qwen3-Embedding-0.6B-ONNX/{model_int8.onnx,tokenizer.json}
@@ -35,7 +35,7 @@ from dlc_common import (
     add_common_args, collect_sources, default_out, die, finish, write_zip,
 )
 
-ZIP_NAME = "DLC-embedding.zip"
+ZIP_NAME = "embedding-model-v1.zip"
 DEFAULT_MODEL_DIR = Path("~/models/Qwen/Qwen3-Embedding-0.6B-ONNX").expanduser()
 FILES = ["model_int8.onnx", "tokenizer.json"]
 

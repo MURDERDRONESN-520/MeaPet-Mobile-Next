@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""造 DLC-asr.zip（端侧语音识别包：Paraformer + VAD 三件套）。
+"""造 asr-model-v1.zip（端侧语音识别包：Paraformer + VAD 三件套）。
 
 本机可能没有现成素材（fa-asr 收口时模型在测试机上导入过），默认路径给一个
 常见位置，找不到时用 --model-dir 指向实际素材目录。
@@ -38,7 +38,7 @@ from dlc_common import (
     add_common_args, collect_sources, default_out, die, finish, write_zip,
 )
 
-ZIP_NAME = "DLC-asr.zip"
+ZIP_NAME = "asr-model-v1.zip"
 DEFAULT_MODEL_DIR = Path("~/models/MeaPet-DLC/asr-src").expanduser()
 FILES = ["model.int8.onnx", "tokens.txt", "silero_vad.onnx"]
 

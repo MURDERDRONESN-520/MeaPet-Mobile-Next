@@ -444,10 +444,11 @@ private fun ChatPage(
 ) {
     val state by chatViewModel.state.collectAsState()
     val petSettings by settingsViewModel.state.collectAsState()
-    // 主界面 ASR：按住说话状态；语音键显隐只看模型在不在（dlc-as-plain-import 要素①）——
-    // 功能开关关掉时键还在，按了由 mainVoiceStart 给回执，关掉不等于消失
+    // 主界面 ASR：按住说话状态。语音键显隐只看**功能开关**（启用功能开关，合法）——
+    // 开关关掉键隐藏；开关开着键恒在，模型没导入时也按了给 asr_need_import 回执，不把
+    // 「导入前不可见」的 DLC 显隐带回来。开关能否拨动在设置页绑模型（没模型=纯占地拨不动）。
     val asrListening by (asrListening ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsState(false)
-    val asrAvailable = petSettings.asrModelState is com.meapet.mobile.asr.AsrModelState.Ready
+    val asrAvailable = petSettings.asrMainEnabled
     val petAdjusting = petSettings.petAdjusting
     val petAdjustArmed = petSettings.petAdjustArmed
     // 会话代际变化（清空/撤销恢复）时重建滚动状态：LazyListState 里存着旧列表的
@@ -907,7 +908,8 @@ private fun ChatPage(
                     petName = petSettings.petName,
                     barVisible = chatVisible,
                     voiceSlot = {
-                        // 主界面「按住说话」：DLC 双闸通过 + 非档1 才显示，按住=start、松开/取消=stop
+                        // 主界面「按住说话」：功能开关开 + 非档1 才显示；按住=start、松开=stop。
+                        // 模型没导入时键也在，按了给 asr_need_import 回执（非导入前隐藏）。
                         if (asrAvailable && chatVisible && effectiveTier != DisplayTier.TIER1) {
                             Box(
                                 Modifier.size(48.dp)

@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""造 DLC-VLM.zip（本地识图包：SmolVLM-256M int8 四件套）。
+"""造 vision-model-v1.zip（本地识图包：SmolVLM-256M int8 四件套）。
 
 从原 ``DLC-LocalScreen.zip`` 拆出（dlc-as-plain-import 步 8）：识字用户不必再搬这 251MB。
 旧合包仍可用——它含这 4 件，喂识图入口照样成；新 OCR 包喂识图入口则缺 4 件，
@@ -40,7 +40,7 @@ from dlc_common import (
     add_common_args, collect_sources, default_out, die, finish, write_zip,
 )
 
-ZIP_NAME = "DLC-VLM.zip"
+ZIP_NAME = "vision-model-v1.zip"
 DEFAULT_VLM = Path("~/models/smolvlm2-256m/onnx").expanduser()
 DEFAULT_TOKENIZER = Path("~/models/smolvlm2-256m/tokenizer.json").expanduser()
 

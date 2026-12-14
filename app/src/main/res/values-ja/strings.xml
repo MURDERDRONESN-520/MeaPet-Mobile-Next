@@ -548,14 +548,14 @@ SOFTWARE.
     <string name="settings_ocr_model_importing_desc">リソースパッケージを展開しています。しばらくお待ちください</string>
     <string name="settings_ocr_model_not_imported">OCR モデル未インポート</string>
     <string name="settings_ocr_model_not_imported_desc">端末内文字認識には PP-OCRv4 モデル（検出＋認識＋辞書、約 15MB）が必要。ローカル zip からインポート。ダウンロードもアプリ同梱もしません。</string>
-    <string name="settings_ocr_import_wrong_pack_fmt">この zip は端末内文字認識のモデルパックではありません。欠落：%1$s</string>
+    <string name="settings_ocr_import_wrong_pack_fmt">この zip は端末内文字認識のモデルパックではありません</string>
     <string name="settings_vision_model_ready">画像認識モデルはインポート済み</string>
     <string name="settings_vision_model_ready_desc">端末内画像認識モデルの準備完了。画像は端末内でのみ推論し、アップロードしません</string>
     <string name="settings_vision_model_importing">画像認識モデルをインポート中…</string>
     <string name="settings_vision_model_importing_desc">3 点セットで約 262MB。解凍に少し時間がかかります</string>
     <string name="settings_vision_model_not_imported">画像認識モデル未インポート</string>
     <string name="settings_vision_model_not_imported_desc">端末内で画像を見るには SmolVLM2-256M（視覚エンコーダ／デコーダ／埋め込み／語彙表、約 262MB）が必要。ローカル zip からインポートし、ダウンロードはしません。</string>
-    <string name="settings_vision_import_wrong_pack_fmt">この zip は端末内画像認識のモデルパックではありません。欠落：%1$s</string>
+    <string name="settings_vision_import_wrong_pack_fmt">この zip は端末内画像認識のモデルパックではありません</string>
     <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
     <string name="settings_screen_local_ready">モデルはインポート済み</string>
     <string name="settings_screen_local_not_ready">モデル未インポート</string>
@@ -1102,7 +1102,7 @@ SOFTWARE.
     <string name="settings_embedding_model_importing">意味埋め込みモデルをインポート中…</string>
     <string name="settings_embedding_model_not_imported">意味埋め込みモデル未インポート</string>
     <string name="settings_embedding_model_not_imported_desc">オンデバイス意味埋め込みには Qwen3-Embedding-0.6B int8（モデル＋トークナイザ、約 625MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
-    <string name="settings_embedding_import_wrong_pack_fmt">この zip は意味埋め込みのモデルパックではありません。欠落：%1$s</string>
+    <string name="settings_embedding_import_wrong_pack_fmt">この zip は意味埋め込みのモデルパックではありません</string>
     <string name="settings_web_search_title">ウェブ検索</string>
     <string name="settings_web_search_provider">サービス</string>
     <string name="settings_web_search_provider_auto">自動</string>
@@ -1264,7 +1264,7 @@ SOFTWARE.
     <string name="settings_asr_model_importing">音声認識モデルをインポート中…</string>
     <string name="settings_asr_model_not_imported">音声認識モデル未インポート</string>
     <string name="settings_asr_model_not_imported_desc">オンデバイス音声認識には Paraformer（モデル＋トークン＋VAD、約 75MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
-    <string name="settings_asr_import_wrong_pack_fmt">この zip は音声認識のモデルパックではありません。欠落：%1$s</string>
+    <string name="settings_asr_import_wrong_pack_fmt">この zip は音声認識のモデルパックではありません</string>
     <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
     <string name="asr_switch_off">音声認識はオフです：このページでオンにしてから使ってください</string>
     <string name="asr_need_record_permission">マイク権限がありません。設定で許可してからもう一度お試しください</string>
@@ -1281,7 +1281,7 @@ SOFTWARE.
     <string name="settings_translation_model_importing">オンデバイス翻訳モデルをインポート中…</string>
     <string name="settings_translation_model_not_imported">オンデバイス翻訳モデル未インポート</string>
     <string name="settings_translation_model_not_imported_desc">画面翻訳には Hy-MT3 q4f16（モデル＋重み＋トークナイザ＋設定＋テンプレート、約 1GiB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
-    <string name="settings_translation_import_wrong_pack_fmt">この zip はオンデバイス翻訳のモデルパックではありません。欠落：%1$s</string>
+    <string name="settings_translation_import_wrong_pack_fmt">この zip はオンデバイス翻訳のモデルパックではありません</string>
     <string name="translation_switch_off">画面翻訳はオフです：このページでオンにしてから使ってください</string>
     <string name="overlay_menu_screen_translate">画面翻訳</string>
     <string name="overlay_translate_not_ready">先にこのページでオンデバイス翻訳モデルをインポートしてください</string>

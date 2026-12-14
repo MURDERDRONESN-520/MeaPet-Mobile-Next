@@ -958,16 +958,22 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** fa-asr：模型导入态决定麦克风按钮显隐，变化时同步悬浮输入条。 */
+    /**
+     * fa-asr：麦克风按钮显隐只看**功能开关**（启用功能开关，合法）——开关关掉按钮隐藏，
+     * 开关开着按钮恒在；模型没导入时按钮也在，按了由 onVoiceStart 给 `asr_need_import` 回执，
+     * 不把「导入前不可见」这套 DLC 显隐带回来。模型态另起一条 collect：删模型时若正在录音，
+     * 停下避免卡住（这与显隐无关，是录音生命周期）。
+     */
     private fun observeAsrAvailability() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {
+            container.settingsManager.asrMainEnabledFlow.collect { enabled ->
+                inputWindow?.setAsrAvailable(enabled)
+            }
+        }
+        serviceScope.launch {
             container.asrModelManager.state.collect { state ->
-                // 显隐只看模型在不在（dlc-as-plain-import 要素①：开关值不得决定界面有没有）。
-                // 功能开关关掉时按钮仍在，按了由 onVoiceStart 给回执——关掉不等于消失
-                val available = state is com.meapet.mobile.asr.AsrModelState.Ready
-                inputWindow?.setAsrAvailable(available)
-                if (!available) {
+                if (state !is com.meapet.mobile.asr.AsrModelState.Ready) {
                     // 删模型时若正在录音，停下避免卡住
                     voiceHeld = false
                     voiceEnsureJob?.cancel()
@@ -1057,11 +1063,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 }
             },
         )
-        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前模型态同步一次
+        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前功能开关态同步一次
         val container = (applicationContext as? MeaPetApplication)?.container
-        inputWindow?.setAsrAvailable(
-            container?.asrModelManager?.state?.value is com.meapet.mobile.asr.AsrModelState.Ready
-        )
+        inputWindow?.setAsrAvailable(container?.settingsManager?.isAsrMainEnabled() == true)
     }
 
     /** 切换锁定态（内存态）：锁定后人物不可拖动/缩放，轻触操作不变。 */
