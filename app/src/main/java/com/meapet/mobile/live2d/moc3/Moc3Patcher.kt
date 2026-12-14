@@ -58,8 +58,8 @@ internal object Moc3Patcher {
     /**
      * 把 [targets]（网格下标）在 [source] 上清掉，写到 [output]。
      *
-     * 调用方（[Moc3ToolController]）负责两件事：源文件备份到下载目录、以及决定
-     * [output] 是否就是源文件本身（原地替换）。本函数只管"按字节写准"。
+     * 调用方（`PetFormStore.washMark`）负责决定 [output] 落在哪——派生路线下 output 是派生目录里
+     * 的新文件，源形象的文件永不被改写。本函数只管"按字节写准"。
      *
      * @param dryRun true 时只统计改动处数，不落盘
      */

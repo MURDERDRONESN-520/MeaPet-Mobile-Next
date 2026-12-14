@@ -529,8 +529,8 @@ class PetFormStore(private val context: Context) {
      * **幂等**（人裁 2026-12-13 禁止同母多派生）：同一源第二次调用不再新建，直接返回第一次的派生
      * （[WashedReport.reused] = true）；理由=脚本跑几次没区别。对派生自身再派生仍判 [WashOutcome.NothingToWash]。
      *
-     * 只走普通清除（主犯 + 连带）：派生出来的东西是要当立绘显示的，候选那一档的误伤代价
-     * 在这里比在"给个文件就修"的扩展页更实在。深度清除仍只在扩展页对单个文件提供。
+     * 只走普通清除（主犯 + 连带）：派生出来的东西是要当立绘显示的，候选那一档的误伤代价不可接受。
+     * 「深度清除」随「扩展」页删除（人裁 2026-12-13）一并退役，仓内不再有第二档。
      *
      * 原子性：补丁校验不过或落地失败就删掉临时目录，源形象与已导入列表都不动。
      */
@@ -644,8 +644,8 @@ class PetFormStore(private val context: Context) {
                     )
                 )
             } catch (t: Throwable) {
-                // 取消是一等公民：不吞成 Failed，也不让调用侧看见"另存失败"这种用户可读到的假结论
-                // （与 Moc3ToolController.applyFix 同一口径）。临时目录仍要清掉。
+                // 取消是一等公民：不吞成 Failed，也不让调用侧看见"另存失败"这种用户可读到的假结论。
+                // 临时目录仍要清掉。
                 if (t is CancellationException) {
                     runCatching { tmp.deleteRecursively() }
                     throw t

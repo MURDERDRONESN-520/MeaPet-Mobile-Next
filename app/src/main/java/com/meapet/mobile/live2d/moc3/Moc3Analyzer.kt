@@ -75,11 +75,8 @@ internal object Moc3Analyzer {
         val linked: List<Finding>,
         val candidates: List<Finding>,
     ) {
-        /** 普通清除的目标（主犯 + 连带）。 */
+        /** 普通清除的目标（主犯 + 连带）。派生路线只走这一档——「深度清除」随「扩展」页删除退役。 */
         val normalTargets: List<Finding> get() = primary + linked
-
-        /** 深度清除的目标（再并上候选）。 */
-        val deepTargets: List<Finding> get() = primary + linked + candidates
 
         /** 没有任何可疑网格（但可能已是被修过的文件）。 */
         val isClean: Boolean get() = primary.isEmpty() && linked.isEmpty() && candidates.isEmpty()
