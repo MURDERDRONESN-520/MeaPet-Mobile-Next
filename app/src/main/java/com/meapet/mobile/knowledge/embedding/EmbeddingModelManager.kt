@@ -45,8 +45,8 @@ sealed interface EmbeddingModelState {
  * `model_int8.onnx`（613MB，int8 档单文件、无外部数据——探针轮裁决，fp16 出局不回头）、
  * `tokenizer.json`（11.4MB，词表与预切分正则都从它解析，也是 BpeTokenizer 的唯一装置）。
  *
- * zip 形状与识屏包一致：平铺模型文件，只解压自己认得的文件名、多余条目一律跳过，
- * 这样包级导入（DlcPackManager）能把同一个 zip 分发给多家各取所需。
+ * zip 形状与识屏包一致：平铺模型文件，只解压自己认得的文件名、多余条目一律跳过
+ * （各家各导各的，同一个 zip 喂多家各取所需也仍能落对——包级容器已随 dlc-as-plain-import 退役）。
  * 落盘 `.part` 原子改名、缺件报错，照 [com.meapet.mobile.screen.vision.SmolVlmModelManager]。
  * 条目上限提到 1GiB：613MB 的模型过不了识屏包那顶 512MB 的帽。
  */
@@ -142,7 +142,7 @@ class EmbeddingModelManager(private val context: Context) {
                 }
                 missing.isNotEmpty() -> {
                     val msg = context.getString(
-                        R.string.screen_model_missing_fmt,
+                        R.string.settings_embedding_import_wrong_pack_fmt,
                         missing.joinToString(context.getString(R.string.common_list_separator))
                     )
                     _state.value = EmbeddingModelState.Error(msg)

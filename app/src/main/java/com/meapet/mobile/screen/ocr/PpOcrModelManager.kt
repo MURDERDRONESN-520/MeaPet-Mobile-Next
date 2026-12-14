@@ -160,8 +160,10 @@ class PpOcrModelManager(private val context: Context) {
                     Result.success("导入成功")
                 }
                 missing.isNotEmpty() -> {
+                    // 定 3（dlc-as-plain-import）：拆包后 OCR-only 包喂错入口必然失败，
+                    // 报错要说清「这份包本来就只含识字」——只列缺项用户不知道它缺的是哪家的件。
                     val msg = context.getString(
-                        R.string.screen_model_missing_fmt,
+                        R.string.settings_ocr_import_wrong_pack_fmt,
                         missing.joinToString(context.getString(R.string.common_list_separator))
                     )
                     _state.value = PpOcrModelState.Error(msg)

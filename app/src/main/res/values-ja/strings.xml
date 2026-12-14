@@ -548,12 +548,14 @@ SOFTWARE.
     <string name="settings_ocr_model_importing_desc">リソースパッケージを展開しています。しばらくお待ちください</string>
     <string name="settings_ocr_model_not_imported">OCR モデル未インポート</string>
     <string name="settings_ocr_model_not_imported_desc">端末内文字認識には PP-OCRv4 モデル（検出＋認識＋辞書、約 15MB）が必要。ローカル zip からインポート。ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_ocr_import_wrong_pack_fmt">この zip は端末内文字認識のモデルパックではありません。欠落：%1$s</string>
     <string name="settings_vision_model_ready">画像認識モデルはインポート済み</string>
     <string name="settings_vision_model_ready_desc">端末内画像認識モデルの準備完了。画像は端末内でのみ推論し、アップロードしません</string>
     <string name="settings_vision_model_importing">画像認識モデルをインポート中…</string>
     <string name="settings_vision_model_importing_desc">3 点セットで約 262MB。解凍に少し時間がかかります</string>
     <string name="settings_vision_model_not_imported">画像認識モデル未インポート</string>
     <string name="settings_vision_model_not_imported_desc">端末内で画像を見るには SmolVLM2-256M（視覚エンコーダ／デコーダ／埋め込み／語彙表、約 262MB）が必要。ローカル zip からインポートし、ダウンロードはしません。</string>
+    <string name="settings_vision_import_wrong_pack_fmt">この zip は端末内画像認識のモデルパックではありません。欠落：%1$s</string>
     <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
     <string name="settings_screen_local_ready">モデルはインポート済み</string>
     <string name="settings_screen_local_not_ready">モデル未インポート</string>
@@ -920,7 +922,6 @@ SOFTWARE.
     <string name="memory_importance_fmt">重要度 %1$d%%</string>
     <string name="memory_save">保存</string>
     <string name="memory_cancel">キャンセル</string>
-    <string name="screen_model_missing_fmt">リソースパックに欠落：%1$s</string>
     <string name="screen_model_import_incomplete">インポート失敗：ファイルが不完全です</string>
     <string name="screen_model_import_failed">インポート失敗</string>
 
@@ -1088,9 +1089,8 @@ SOFTWARE.
     <!-- バッチE：ログエクスポートの共有ダイアログ -->
     <string name="log_export_share_subject">MeaPet ログ %1$s</string>
     <string name="log_export_share_title">開発者にログを共有します</string>
-    <!-- ── DLCSettings.kt：オプションパックのロード面 ──
-         表記の鉄則：ロード ≠ インポート。「未ロード（待ち）」は端末に資源がない事だけを意味する -->
-    <string name="settings_page_dlc">DLC</string>
+    <!-- DLC ページとロード面はなくなった（dlc-as-plain-import ステップ 7）：各モデルのインポート面は
+         その機能が起きるページに移った -->
     <!-- 意味埋め込み：モデルのインポート面とスイッチはチャットページに移った（dlc-as-plain-import ステップ 5） -->
     <string name="settings_section_embedding">意味埋め込み</string>
     <string name="settings_embedding_main">オンデバイス意味埋め込みを有効化</string>
@@ -1102,10 +1102,7 @@ SOFTWARE.
     <string name="settings_embedding_model_importing">意味埋め込みモデルをインポート中…</string>
     <string name="settings_embedding_model_not_imported">意味埋め込みモデル未インポート</string>
     <string name="settings_embedding_model_not_imported_desc">オンデバイス意味埋め込みには Qwen3-Embedding-0.6B int8（モデル＋トークナイザ、約 625MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
-    <string name="settings_dlc_import_desc">DLC パックをインポート</string>
-    <string name="settings_dlc_unload_desc">選択したDLCパックをアンロード</string>
-    <string name="settings_dlc_exit_select_desc">選択を終了</string>
-    <string name="settings_dlc_import_failed_fmt">インポート失敗：%1$s</string>
+    <string name="settings_embedding_import_wrong_pack_fmt">この zip は意味埋め込みのモデルパックではありません。欠落：%1$s</string>
     <string name="settings_web_search_title">ウェブ検索</string>
     <string name="settings_web_search_provider">サービス</string>
     <string name="settings_web_search_provider_auto">自動</string>
@@ -1146,7 +1143,6 @@ SOFTWARE.
     <string name="page_intro_chat">会話の設定です：人設、記憶、コンテキスト予算。</string>
     <string name="page_intro_appearance">外観の設定です：テーマ、配色、壁紙、キャラクター（立ち絵やモデルの取り込み可）。</string>
     <string name="page_intro_data">データの設定です：バックアップ、書き出し・読み込み、ストレージ。</string>
-    <string name="page_intro_dlc">オプション機能パックです：取り込むと入口が現れます。なくても桌宠は動作します。</string>
     <string name="game_action_rules">ルール</string>
     <string name="game_rules_title">ルール · %1$s</string>
     <string name="game_rules_gomoku">15×15 の盤面で交互に石を置き、先に五つ並べた方の勝ち。
@@ -1268,6 +1264,7 @@ SOFTWARE.
     <string name="settings_asr_model_importing">音声認識モデルをインポート中…</string>
     <string name="settings_asr_model_not_imported">音声認識モデル未インポート</string>
     <string name="settings_asr_model_not_imported_desc">オンデバイス音声認識には Paraformer（モデル＋トークン＋VAD、約 75MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_asr_import_wrong_pack_fmt">この zip は音声認識のモデルパックではありません。欠落：%1$s</string>
     <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
     <string name="asr_switch_off">音声認識はオフです：このページでオンにしてから使ってください</string>
     <string name="asr_need_record_permission">マイク権限がありません。設定で許可してからもう一度お試しください</string>
@@ -1284,6 +1281,7 @@ SOFTWARE.
     <string name="settings_translation_model_importing">オンデバイス翻訳モデルをインポート中…</string>
     <string name="settings_translation_model_not_imported">オンデバイス翻訳モデル未インポート</string>
     <string name="settings_translation_model_not_imported_desc">画面翻訳には Hy-MT3 q4f16（モデル＋重み＋トークナイザ＋設定＋テンプレート、約 1GiB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_translation_import_wrong_pack_fmt">この zip はオンデバイス翻訳のモデルパックではありません。欠落：%1$s</string>
     <string name="translation_switch_off">画面翻訳はオフです：このページでオンにしてから使ってください</string>
     <string name="overlay_menu_screen_translate">画面翻訳</string>
     <string name="overlay_translate_not_ready">先にこのページでオンデバイス翻訳モデルをインポートしてください</string>

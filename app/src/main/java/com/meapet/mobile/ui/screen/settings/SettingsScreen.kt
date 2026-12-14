@@ -115,7 +115,6 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     VOICE(R.string.settings_page_voice),
     SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
     SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
-    DLC(R.string.settings_page_dlc),
     DATA(R.string.settings_page_data),
     LOCATION(R.string.settings_page_location),
     ABOUT(R.string.settings_page_about),
@@ -414,10 +413,8 @@ internal fun SettingsScreen(
                         ScreenBlacklistPage(state = state, viewModel = settingsViewModel)
                     }
 
-                    // DLC 页：装载面（一行开关）。＋ 是包级导入口，走下面的 FAB 槽
-                    SettingsPage.DLC -> {
-                        DlcScreen(state, settingsViewModel, darkTheme)
-                    }
+                    // DLC 页已随 dlc-as-plain-import 步 7 删除：五家模型的导入面各自落在
+                    // 它服务的那一页（识屏 / 语音 / 对话），小工具五项内置恒在
 
                     SettingsPage.ABOUT -> {
                         SettingsCard { AppInfoSection(settingsViewModel) }
@@ -460,18 +457,6 @@ internal fun SettingsScreen(
 
                 Spacer(Modifier.height(24.dp))
             }
-        }
-
-        // ＋ 只在 DLC 页有：包级导入口。放在 Scaffold 内容层（Box 叠加），不在滚动的
-        // Column 里——固定屏幕右下角，与内容不在一个层面，不随页面滚动（人 2026-11-15 指出）
-        if (page == SettingsPage.DLC) {
-            DlcImportFab(
-                state = state,
-                viewModel = settingsViewModel,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 24.dp),
-            )
         }
 
         }
@@ -542,18 +527,6 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_screen,
                 summary = if (state.screenRecEnabled) stringResource(R.string.settings_summary_screen_on)
                           else stringResource(R.string.settings_summary_screen_off)
-            )
-        )
-        add(
-            SettingsEntry(
-                page = SettingsPage.DLC,
-                // 图标暂借"参数"那枚：仓里没有 DLC/拼图形状资源，开发者选项那行也是这么借的。
-                // 真做图标属外观债，不塞进这一刀。
-                // 读数原先是本地识屏的「装载 · 资源」两轴，那条轴已随步 2 退役；
-                // 本页还挂着嵌入/小工具/ASR/翻译四行（随步 3–7 各自退役），所以入口留着、
-                // 读数改说这页能干什么，不报任何已判死的装载态
-                iconRes = R.drawable.ic_settings_params,
-                summary = stringResource(R.string.settings_dlc_import_desc)
             )
         )
         add(

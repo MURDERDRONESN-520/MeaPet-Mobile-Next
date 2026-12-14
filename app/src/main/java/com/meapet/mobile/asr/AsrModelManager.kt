@@ -21,6 +21,7 @@ package com.meapet.mobile.asr
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.meapet.mobile.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -121,7 +122,10 @@ class AsrModelManager(private val context: Context) {
                 Log.i(TAG, "ASR 模型导入完成：${seen.size} 件")
                 Result.success("导入成功")
             } else {
-                val msg = "ASR 模型包缺文件：${missing.joinToString("、")}"
+                val msg = context.getString(
+                    R.string.settings_asr_import_wrong_pack_fmt,
+                    missing.joinToString(context.getString(R.string.common_list_separator))
+                )
                 _state.value = AsrModelState.Error(msg)
                 Result.failure(IllegalStateException(msg))
             }

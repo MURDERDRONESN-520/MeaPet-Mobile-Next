@@ -100,7 +100,10 @@ object SlashCommand {
      */
     const val QUIT = "/quit"
 
-    private val KNOWN = listOf(PROVIDER, MODEL, COMPACT, CLEAR, DIARY, NOTES, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
+    // KNOWN（isKnownCommand 的判据表）必须与 ALL/注册表的 slash 项逐条对齐：
+    // /affection 曾漏登这里——预览列表里有它、手打却不认（dlc-as-plain-import 步 6 的
+    // 「slash 预览与注册表逐项一致」测试格暴露的既有错位）。
+    private val KNOWN = listOf(PROVIDER, MODEL, COMPACT, CLEAR, DIARY, NOTES, AFFECTION, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
 
     /**
      * 预览列表：从统一能力注册表取「这条命令登记在表里」的那几条，按下方 ALL 的顺序展示。

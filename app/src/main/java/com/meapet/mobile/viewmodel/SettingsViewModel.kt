@@ -52,7 +52,6 @@ import com.meapet.mobile.tts.model.TtsModelState
 import com.meapet.mobile.backup.SettingsWhitelist
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
-import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.localVisionAfterCloudOn
 import com.meapet.mobile.screen.VisionProbe
 import com.meapet.mobile.screen.VisionProbeOutcome
@@ -285,14 +284,6 @@ data class SettingsUiState(
     val screenAutoTriggerEnabled: Boolean = SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED,
     /** 本地识图子开关（端侧 SmolVLM2；默认关）。 */
     val screenLocalVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
-    /** 最近一次包导入的失败信息（成功或从未导过为 null）。 */
-    val dlcImportError: String? = null,
-    /**
-     * 包级导入进行中（选完文件立刻真，整条链跑完才假）。
-     * 与两路状态机的 Importing 并列：转圈判据**取或**，别只看状态机——
-     * 读声明/开 SAF 流/验包那一段状态机还没进 Importing，只看它会漏。
-     */
-    val dlcPackBusy: Boolean = false,
     /** 本地识图模型导入状态。 */
     val smolVlmModelState: SmolVlmModelState = SmolVlmModelState.NotImported,
     /** 语义嵌入模型导入状态（DLC 包；检索 dense 腿的底座）。 */
@@ -386,7 +377,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         container.embeddingModelManager
     private val asrModelManager: com.meapet.mobile.asr.AsrModelManager = container.asrModelManager
     private val translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager = container.translationModelManager
-    private val dlcPackManager: DlcPackManager = container.dlcPackManager
     private val updateChecker: UpdateChecker = container.updateChecker
     private val petFormStore = com.meapet.mobile.live2d.PetFormStore(application)
 
@@ -507,7 +497,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenVisionTwoModel = settingsManager.isScreenVisionTwoModel(),
             screenAutoTriggerEnabled = settingsManager.isScreenAutoTriggerEnabled(),
             screenLocalVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
-            dlcPackBusy = dlcPackManager.busy.value,
             smolVlmModelState = smolVlmModelManager.state.value,
             embeddingModelState = embeddingModelManager.state.value,
             embeddingEnabled = settingsManager.isEmbeddingEnabled(),
@@ -622,7 +611,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenRecognitionBlacklistFlow) { s, set -> s.copy(screenRecBlacklist = set) }
         subscribe(settingsManager.screenRecognitionBlacklistLabelsFlow) { s, m -> s.copy(screenRecBlacklistLabels = m) }
         subscribe(ppOcrModelManager.state) { s, st -> s.copy(ppOcrModelState = st) }
-        subscribe(dlcPackManager.busy) { s, b -> s.copy(dlcPackBusy = b) }
         subscribe(settingsManager.screenOcrEnabledFlow) { s, e -> s.copy(screenOcrEnabled = e) }
         subscribe(settingsManager.screenVisionEnabledFlow) { s, e -> s.copy(screenVisionEnabled = e) }
         subscribe(settingsManager.screenVisionChatModelFlow) { s, e -> s.copy(screenVisionChatModel = e) }
@@ -2083,11 +2071,24 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setEmbeddingEnabled(enabled) }
     }
 
-    /** 从本地 zip 导入嵌入模型（先释放引擎，再换文件——同 OCR/VLM 的形状）。 */
+    /**
+     * 从本地 zip 导入语义嵌入模型。先释放旧引擎再换文件（引擎常驻，同 OCR/VLM）。
+     *
+     * 导入成功后回填向量（fire-and-forget，导入不等它）——原先这条挂在 DLC 包导入的
+     * onSuccess 上，容器随步 7 退役，落点搬到本页独立导入口。开关关 = 包惰性：
+     * 回填等拨回开再由 warmUp 补，不在导入后空烧 CPU。
+     */
     fun importEmbeddingModelZip(uri: android.net.Uri) {
         viewModelScope.launch {
             container.releaseEmbeddingEngine()
-            embeddingModelManager.importFromZip(uri)
+            val result = embeddingModelManager.importFromZip(uri)
+            if (result.isFailure || !settingsManager.isEmbeddingEnabled()) return@launch
+            container.applicationScope.launch {
+                runCatching { container.embeddingIndexer.backfillAll(container.knowledgeStore) }
+                    .onFailure { e ->
+                        android.util.Log.w("SettingsViewModel", "嵌入模型导入后回填失败（下次启动再补）", e)
+                    }
+            }
         }
     }
 
@@ -2126,63 +2127,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 删除端侧翻译模型（引擎按次构造、用完即 close，无需先释放）。 */
     fun deleteTranslationModel() {
         viewModelScope.launch { translationModelManager.deleteModel() }
-    }
-
-    /**
-     * 导入一个 DLC 包（`DLC-LocalScreen.zip`，平铺模型文件 + 包内 `dlc.json`）。
-     *
-     * 包级三件事（读声明 / 验包 / 分发）在 [DlcPackManager]，落盘仍走各家模型管理器
-     * 自己的 `importFromZip`——它们只解压自己认得的文件名，同一包喂三家各取所需，两层零耦合。
-     * 嵌入包落成后先释放旧引擎再回填向量（fire-and-forget，导入不等它）。
-     */
-    fun importDlcPack(uri: android.net.Uri) {
-        viewModelScope.launch {
-            val result = dlcPackManager.importPack(
-                uri,
-                ocrImport = { u ->
-                    container.releaseOcrEngine()
-                    ppOcrModelManager.importFromZip(u)
-                },
-                vlmImport = { u ->
-                    container.releaseSmolVlmEngine()
-                    smolVlmModelManager.importFromZip(u)
-                },
-                embeddingImport = { u ->
-                    container.releaseEmbeddingEngine()
-                    embeddingModelManager.importFromZip(u)
-                },
-                asrImport = { u ->
-                    asrModelManager.importFromZip(u)
-                },
-                translationImport = { u ->
-                    translationModelManager.importFromZip(u)
-                },
-                // toolboxImport 不接：小工具五项已内置（步 6）。旧声明包仍会被容器认下、
-                // 落个"成功"但什么也不做——容器随步 7 退役。
-            )
-            result.onFailure { failure ->
-                _state.update {
-                    it.copy(
-                        dlcImportError = text(
-                            R.string.settings_dlc_import_failed_fmt,
-                            failure.message ?: text(R.string.settings_import_failed)
-                        )
-                    )
-                }
-            }
-            result.onSuccess {
-                _state.update { it.copy(dlcImportError = null) }
-                // 开关关 = 包惰性：回填等拨回开再由 warmUp 补，不在导入后空烧 CPU
-                if (!settingsManager.isEmbeddingEnabled()) return@launch
-                container.applicationScope.launch {
-                    runCatching {
-                        container.embeddingIndexer.backfillAll(container.knowledgeStore)
-                    }.onFailure { e ->
-                        android.util.Log.w("SettingsViewModel", "嵌入包导入后回填失败（下次启动再补）", e)
-                    }
-                }
-            }
-        }
     }
 
     /** 本地识图子开关（端侧 SmolVLM2 给画面补一句描述）。 */

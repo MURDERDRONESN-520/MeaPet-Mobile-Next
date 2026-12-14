@@ -52,7 +52,6 @@ import com.meapet.mobile.legacy.LegacyMigration
 import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.screen.ScreenAskFlow
 import com.meapet.mobile.screen.vision.SmolVlmEngine
-import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.vision.SmolVlmModelManager
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.ScreenRecognitionController
@@ -928,12 +927,7 @@ class AppContainer(
         com.meapet.mobile.tts.translation.TranslationModelManager(context)
     }
 
-    /** DLC 包级导入（读 `dlc.json` 声明、验包、分发落盘给四个模型管理器）。 */
-    val dlcPackManager: DlcPackManager by lazy {
-        DlcPackManager(context)
-    }
-
-    /** 语义嵌入模型（Qwen3-Embedding int8 + 词表）的本地导入与状态（DLC 包、不打进 APK、不下载）。 */
+    /** 语义嵌入模型（Qwen3-Embedding int8 + 词表）的本地导入与状态（本地导入、不打进 APK、不下载）。 */
     val embeddingModelManager: EmbeddingModelManager by lazy {
         EmbeddingModelManager(context)
     }

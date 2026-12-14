@@ -139,7 +139,7 @@ class SmolVlmModelManager(private val context: Context) {
                 }
                 missing.isNotEmpty() -> {
                     val msg = context.getString(
-                        R.string.screen_model_missing_fmt,
+                        R.string.settings_vision_import_wrong_pack_fmt,
                         missing.joinToString(context.getString(R.string.common_list_separator))
                     )
                     _state.value = SmolVlmModelState.Error(msg)

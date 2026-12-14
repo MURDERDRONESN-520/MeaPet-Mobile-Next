@@ -21,6 +21,7 @@ package com.meapet.mobile.tts.translation
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.meapet.mobile.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -133,12 +134,15 @@ class TranslationModelManager(private val context: Context) {
                     Result.success("导入成功")
                 }
                 missing.isNotEmpty() -> {
-                    val msg = "翻译模型包缺文件：${missing.joinToString("、")}"
+                    val msg = context.getString(
+                        R.string.settings_translation_import_wrong_pack_fmt,
+                        missing.joinToString(context.getString(R.string.common_list_separator))
+                    )
                     _state.value = TranslationModelState.Error(msg)
                     Result.failure(IllegalStateException(msg))
                 }
                 else -> {
-                    val msg = "翻译模型导入不完整"
+                    val msg = context.getString(R.string.screen_model_import_incomplete)
                     _state.value = TranslationModelState.Error(msg)
                     Result.failure(IllegalStateException(msg))
                 }

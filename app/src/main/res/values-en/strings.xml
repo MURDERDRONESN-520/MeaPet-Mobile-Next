@@ -549,12 +549,14 @@ SOFTWARE.
     <string name="settings_ocr_model_importing_desc">Unpacking resource bundle, please wait</string>
     <string name="settings_ocr_model_not_imported">OCR model not imported</string>
     <string name="settings_ocr_model_not_imported_desc">On-device text recognition needs the PP-OCRv4 models (detection + recognition + dictionary, about 15MB). Import from a local zip; not downloaded and not bundled with the app.</string>
+    <string name="settings_ocr_import_wrong_pack_fmt">This zip is not the local text-recognition model pack; it is missing: %1$s</string>
     <string name="settings_vision_model_ready">Vision model imported</string>
     <string name="settings_vision_model_ready_desc">The on-device vision model is ready; images are inferred only on this device and never uploaded</string>
     <string name="settings_vision_model_importing">Importing the vision model…</string>
     <string name="settings_vision_model_importing_desc">The three files total about 262MB; unpacking takes a moment</string>
     <string name="settings_vision_model_not_imported">Vision model not imported</string>
     <string name="settings_vision_model_not_imported_desc">On-device vision needs SmolVLM2-256M (vision encoder / decoder / embeddings / tokenizer, about 262MB). Import from a local zip; nothing is downloaded.</string>
+    <string name="settings_vision_import_wrong_pack_fmt">This zip is not the local vision model pack; it is missing: %1$s</string>
     <string name="settings_screen_local_section">Import a local vision model</string>
     <string name="settings_screen_local_ready">Model imported</string>
     <string name="settings_screen_local_not_ready">Model not imported</string>
@@ -921,7 +923,6 @@ SOFTWARE.
     <string name="memory_importance_fmt">Importance %1$d%%</string>
     <string name="memory_save">Save</string>
     <string name="memory_cancel">Cancel</string>
-    <string name="screen_model_missing_fmt">Resource pack missing: %1$s</string>
     <string name="screen_model_import_incomplete">Import failed: file is incomplete</string>
     <string name="screen_model_import_failed">Import failed</string>
 
@@ -1089,9 +1090,8 @@ SOFTWARE.
     <!-- Batch E: log export share dialog -->
     <string name="log_export_share_subject">MeaPet log %1$s</string>
     <string name="log_export_share_title">Share logs with the developer</string>
-    <!-- ── DLCSettings.kt: the load surface for optional packs ──
-         Wording rule: loading != importing. "Pending load" only says the assets are not on the device -->
-    <string name="settings_page_dlc">DLC</string>
+    <!-- DLC page and its load surface are gone (dlc-as-plain-import step 7): each model's import
+         surface now lives on the page where that feature happens -->
     <!-- Semantic embedding: model import and switch land on the Chat page (dlc-as-plain-import step 5) -->
     <string name="settings_section_embedding">Semantic embedding</string>
     <string name="settings_embedding_main">Enable on-device semantic embedding</string>
@@ -1103,10 +1103,7 @@ SOFTWARE.
     <string name="settings_embedding_model_importing">Importing the semantic embedding model…</string>
     <string name="settings_embedding_model_not_imported">Semantic embedding model not imported</string>
     <string name="settings_embedding_model_not_imported_desc">On-device semantic embedding needs Qwen3-Embedding-0.6B int8 (model + tokenizer, about 625MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
-    <string name="settings_dlc_import_desc">Import DLC pack</string>
-    <string name="settings_dlc_unload_desc">Unload selected DLC packs</string>
-    <string name="settings_dlc_exit_select_desc">Exit selection</string>
-    <string name="settings_dlc_import_failed_fmt">Import failed: %1$s</string>
+    <string name="settings_embedding_import_wrong_pack_fmt">This zip is not the semantic embedding model pack; it is missing: %1$s</string>
     <string name="settings_web_search_title">Web search</string>
     <string name="settings_web_search_provider">Provider</string>
     <string name="settings_web_search_provider_auto">Auto</string>
@@ -1147,7 +1144,6 @@ SOFTWARE.
     <string name="page_intro_chat">Conversation lives here: persona, memory, and context budget.</string>
     <string name="page_intro_appearance">Appearance lives here: theme, palette, wallpaper, and pet form (import portraits or models).</string>
     <string name="page_intro_data">Data lives here: backup, export/import, and storage.</string>
-    <string name="page_intro_dlc">Optional capability packs live here: import one to reveal its entry; the pet works without them.</string>
     <string name="game_action_rules">Rules</string>
     <string name="game_rules_title">Rules · %1$s</string>
     <string name="game_rules_gomoku">15×15 board, alternate placing stones, first to five in a row wins.
@@ -1269,6 +1265,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_asr_model_importing">Importing the speech recognition model…</string>
     <string name="settings_asr_model_not_imported">Speech recognition model not imported</string>
     <string name="settings_asr_model_not_imported_desc">On-device speech recognition needs Paraformer (model + tokens + VAD, about 75MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_asr_import_wrong_pack_fmt">This zip is not the speech recognition model pack; it is missing: %1$s</string>
     <string name="asr_need_import">Import the on-device speech pack first</string>
     <string name="asr_switch_off">Speech recognition is off: turn it on in settings to use it</string>
     <string name="asr_need_record_permission">No microphone permission. Allow it in settings and try again.</string>
@@ -1285,6 +1282,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_translation_model_importing">Importing the on-device translation model…</string>
     <string name="settings_translation_model_not_imported">On-device translation model not imported</string>
     <string name="settings_translation_model_not_imported_desc">Screen translation needs Hy-MT3 q4f16 (model + weights + tokenizer + config + template, about 1GiB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_translation_import_wrong_pack_fmt">This zip is not the on-device translation model pack; it is missing: %1$s</string>
     <string name="translation_switch_off">Screen translation is off: turn it on in this page to use it</string>
     <string name="overlay_menu_screen_translate">Translate screen</string>
     <string name="overlay_translate_not_ready">Import the on-device translation model on this page first</string>

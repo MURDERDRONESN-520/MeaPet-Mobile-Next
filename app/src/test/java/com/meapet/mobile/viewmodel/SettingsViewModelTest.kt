@@ -36,7 +36,6 @@ import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.screen.GateDecision
 import com.meapet.mobile.screen.ForegroundState
 import com.meapet.mobile.screen.ScreenRecognitionGate
-import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.screen.vision.SmolVlmModelManager
@@ -178,7 +177,6 @@ class SettingsViewModelTest {
     private lateinit var ppOcrModelManager: PpOcrModelManager
     private lateinit var smolVlmModelManager: SmolVlmModelManager
     private lateinit var embeddingModelManager: com.meapet.mobile.knowledge.embedding.EmbeddingModelManager
-    private lateinit var dlcPackManager: DlcPackManager
     private lateinit var asrModelManager: com.meapet.mobile.asr.AsrModelManager
     private lateinit var translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager
     private lateinit var screenRecognitionGate: ScreenRecognitionGate
@@ -209,7 +207,6 @@ class SettingsViewModelTest {
         ppOcrModelManager = mock()
         smolVlmModelManager = mock()
         embeddingModelManager = mock()
-        dlcPackManager = mock()
         asrModelManager = mock()
         translationModelManager = mock()
         screenRecognitionGate = mock()
@@ -221,7 +218,6 @@ class SettingsViewModelTest {
         Mockito.doReturn(ppOcrModelManager).`when`(container).ppOcrModelManager
         Mockito.doReturn(smolVlmModelManager).`when`(container).smolVlmModelManager
         Mockito.doReturn(embeddingModelManager).`when`(container).embeddingModelManager
-        Mockito.doReturn(dlcPackManager).`when`(container).dlcPackManager
         Mockito.doReturn(asrModelManager).`when`(container).asrModelManager
         Mockito.doReturn(translationModelManager).`when`(container).translationModelManager
         whenever(translationModelManager.state).thenReturn(
@@ -286,7 +282,6 @@ class SettingsViewModelTest {
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))
         // OCR 模型管理器（state 流）+ 识屏闸前台快照流（initialState 与 init 订阅同步读取）
         whenever(ppOcrModelManager.state).thenReturn(MutableStateFlow(PpOcrModelState.NotImported))
-        whenever(dlcPackManager.busy).thenReturn(MutableStateFlow(false))
         whenever(smolVlmModelManager.state).thenReturn(MutableStateFlow<SmolVlmModelState>(SmolVlmModelState.NotImported))
         whenever(embeddingModelManager.state).thenReturn(
             MutableStateFlow<com.meapet.mobile.knowledge.embedding.EmbeddingModelState>(
