@@ -21,12 +21,16 @@ cd "$ROOT" || exit 3
 SRC=app/src/main/java/com/meapet/mobile
 
 # 命中总数；路径不存在或 grep 非零一律折成 0，不参与档位判定。
+# 判死侧判的是**代码落点**：注释里追述「某键已删」不算还在（迁移越往后，这类追述越多，
+# 不滤的话脚本永远读成半途）。注释行 = 以 // 或 KDoc 续行 * 或 <!-- 开头。
 hits() {
   local pattern="$1"; shift
   local targets=() f
   for f in "$@"; do [ -e "$f" ] && targets+=("$f"); done
   [ ${#targets[@]} -eq 0 ] && { echo 0; return; }
-  grep -rcE "$pattern" "${targets[@]}" 2>/dev/null | awk -F: '{s+=$NF} END{print s+0}'
+  grep -hE "$pattern" "${targets[@]}" 2>/dev/null \
+    | grep -vE '^[[:space:]]*(//|/\*|\*|<!--)' \
+    | wc -l | awk '{print $1+0}'
 }
 
 dead_total=0 dead_left=0 alive_total=0 alive_ok=0

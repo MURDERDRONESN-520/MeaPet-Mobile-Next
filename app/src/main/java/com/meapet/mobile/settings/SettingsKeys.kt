@@ -518,13 +518,10 @@ object SettingsKeys {
     /** 整屏翻译功能开关：开了悬浮窗才可用整屏翻译。默认开（原 DLC_TRANSLATION_ENABLED 现值平移）。 */
     const val TRANSLATION_ENABLED = "translation_enabled"
 
-    // 以下两条是「装载态」本体，无对应功能开关，随步 6（toolbox 内置常开）删除。
-    // DLC_LOCAL_SCREEN_ENABLED 已随步 2 删除：识屏页两格改看模型态，运行时闸只剩伞开关与各自子开关；
-    // 旧名进 SettingsWhitelist.RETIRED_KEYS，旧导出包照收。
-    /** DLC「小工具」包是否已导入（步 6 内置常开后删除）。 */
-    const val DLC_TOOLBOX_IMPORTED = "dlc_toolbox_imported"
-    /** DLC「小工具」包装载开关（步 6 内置常开后删除）。 */
-    const val DLC_TOOLBOX_ENABLED = "dlc_toolbox_enabled"
+    // toolbox 的两条装载键（dlc_toolbox_imported / dlc_toolbox_enabled）已随步 6 删除：
+    // 五项小工具能力内置恒在，靠声明的包没有装载态可言（旧名进 SettingsWhitelist.RETIRED_KEYS，
+    // 旧导出包照收；不留开关——能力跑不跑由各能力自己的前置条件决定，点了给回执）。
+    // DLC_LOCAL_SCREEN_ENABLED 已随步 2 删除：识屏页两格改看模型态，运行时闸只剩伞开关与各自子开关。
 
     /**
      * 整屏翻译目标语言。取值见 [TRANSLATION_TARGET_LANGUAGES]。
@@ -593,8 +590,6 @@ object SettingsKeys {
         const val SCREEN_VISION_MODEL = ""
         const val SCREEN_VISION_FAIL_COUNT = 0
         const val SCREEN_LOCAL_VISION_ENABLED = false
-        const val DLC_TOOLBOX_IMPORTED = false
-        const val DLC_TOOLBOX_ENABLED = true
         const val ASR_MAIN_ENABLED = true
         const val ASR_ONLY_FILL = true
         const val EMBEDDING_ENABLED = true
@@ -768,7 +763,6 @@ object BackupExportKeys {
         SettingsKeys.BUILTIN_FILE_PICKER_ENABLED,
         SettingsKeys.DEVELOPER_MODE_ENABLED, SettingsKeys.ASR_MAIN_ENABLED,
         SettingsKeys.EMBEDDING_ENABLED,
-        SettingsKeys.DLC_TOOLBOX_ENABLED, SettingsKeys.DLC_TOOLBOX_IMPORTED,
         SettingsKeys.TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
         SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,

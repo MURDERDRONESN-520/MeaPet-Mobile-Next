@@ -300,10 +300,6 @@ data class SettingsUiState(
         com.meapet.mobile.knowledge.embedding.EmbeddingModelState.NotImported,
     /** 语义嵌入功能开关：检索语义路走不走端侧 dense 腿（显式值优先，无记录默认开）。 */
     val embeddingEnabled: Boolean = SettingsKeys.Defaults.EMBEDDING_ENABLED,
-    /** DLC「小工具」包是否已导入（包在不在设备上；两轴分离，与装载态分开）。 */
-    val dlcToolboxImported: Boolean = false,
-    /** DLC「小工具」包装载态：悬浮双击菜单是否出现"小工具"折叠合集（默认开）。 */
-    val dlcToolboxEnabled: Boolean = true,
     /** 端侧语音识别导入状态。 */
     val asrModelState: com.meapet.mobile.asr.AsrModelState =
         com.meapet.mobile.asr.AsrModelState.NotImported,
@@ -515,25 +511,12 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             smolVlmModelState = smolVlmModelManager.state.value,
             embeddingModelState = embeddingModelManager.state.value,
             embeddingEnabled = settingsManager.isEmbeddingEnabled(),
-            dlcToolboxImported = settingsManager.isDlcToolboxImported(),
-            dlcToolboxEnabled = settingsManager.isDlcToolboxEnabled(),
             asrModelState = asrModelManager.state.value,
             asrMainEnabled = settingsManager.isAsrMainEnabled(),
             translationModelState = translationModelManager.state.value,
             translationEnabled = settingsManager.isTranslationEnabled(),
             translationTargetLang = settingsManager.getTranslationTargetLang(),
         )
-        // 小工具包是声明包（无状态机）：真值在 DataStore，内存注册表只是菜单消费的镜像。
-        // 启动时按持久化导入态回填，否则重启后菜单里的小工具能力会凭空消失。
-        syncToolboxRegistry(settingsManager.isDlcToolboxImported())
-    }
-
-    /** 把持久化的小工具导入态同步到内存能力表（真值在 DataStore）。 */
-    private fun syncToolboxRegistry(imported: Boolean) {
-        val ids = if (imported) {
-            com.meapet.mobile.screen.dlc.ToolboxCapabilities.KNOWN.toList()
-        } else emptyList()
-        com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(ids)
     }
 
     init {
@@ -651,11 +634,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(smolVlmModelManager.state) { s, st -> s.copy(smolVlmModelState = st) }
         subscribe(embeddingModelManager.state) { s, st -> s.copy(embeddingModelState = st) }
         subscribe(settingsManager.embeddingEnabledFlow) { s, e -> s.copy(embeddingEnabled = e) }
-        subscribe(settingsManager.dlcToolboxImportedFlow) { s, imported ->
-            syncToolboxRegistry(imported)
-            s.copy(dlcToolboxImported = imported)
-        }
-        subscribe(settingsManager.dlcToolboxEnabledFlow) { s, e -> s.copy(dlcToolboxEnabled = e) }
         subscribe(asrModelManager.state) { s, st -> s.copy(asrModelState = st) }
         subscribe(settingsManager.asrMainEnabledFlow) { s, e -> s.copy(asrMainEnabled = e) }
         subscribe(translationModelManager.state) { s, st -> s.copy(translationModelState = st) }
@@ -2125,13 +2103,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /**
-     * DLC「小工具」包装载开关。与另外两包同形：关开关只挡菜单显隐，导入态（该行在不在）不动。
-     */
-    fun updateDlcToolboxEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcToolboxEnabled(enabled) }
-    }
-
     /** 端侧语音识别功能开关：关掉只是按住说话不生效，导入态与按钮显隐都不受它决定。 */
     fun updateAsrMainEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setAsrMainEnabled(enabled) }
@@ -2155,17 +2126,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 删除端侧翻译模型（引擎按次构造、用完即 close，无需先释放）。 */
     fun deleteTranslationModel() {
         viewModelScope.launch { translationModelManager.deleteModel() }
-    }
-
-    /**
-     * 卸载小工具包：声明包无模型资源可删，只清导入态并撤掉内存注册（装载开关保留，
-     * 重新导入即回到原样——对齐其他 DLC 两轴分离）。
-     */
-    fun unloadDlcToolboxPack() {
-        viewModelScope.launch {
-            settingsManager.setDlcToolboxImported(false)
-            com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(emptyList())
-        }
     }
 
     /**
@@ -2197,14 +2157,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 translationImport = { u ->
                     translationModelManager.importFromZip(u)
                 },
-                toolboxImport = { ids ->
-                    // 小工具声明包：真值落 DataStore（导入态），内存表随之回填；
-                    // 未知 id 静默忽略（只认 app 已知能力）。落盘走 launch（本回调是同步 lambda）。
-                    val known = com.meapet.mobile.screen.dlc.ToolboxCapabilities.filterKnown(ids)
-                    viewModelScope.launch { settingsManager.setDlcToolboxImported(true) }
-                    com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(known)
-                    Result.success(Unit)
-                },
+                // toolboxImport 不接：小工具五项已内置（步 6）。旧声明包仍会被容器认下、
+                // 落个"成功"但什么也不做——容器随步 7 退役。
             )
             result.onFailure { failure ->
                 _state.update {

@@ -93,8 +93,9 @@ object SettingsWhitelist {
      * 2026-12-11 再加 1 键（OVERLAY_CONTENT_PROBE_DONE：探针初始化标记，换机后不重跑采样）→ 99。
      * 2026-12-11 新手引导整套删除（merge-mea-pet-mobile-n），两个引导进度键退出表 → 97。
      * 2026-12-13 再加 1 键（MCP 服务器列表）→ 98；MCP token 走凭据前缀，不计入。
+     * 2026-12-15 toolbox 两键随内置裁定退出表（dlc-as-plain-import 步 6）→ 95。
      */
-    const val KEY_COUNT = 97
+    const val KEY_COUNT = 95
 
     /**
      * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。
@@ -106,12 +107,13 @@ object SettingsWhitelist {
      * DLC 装载轴退役（人裁 2026-12-13 / 2026-12-14，dlc-as-plain-import）：三条改名键的旧名先登记。
      * 用户在用值已由 `SettingsManager.migrateDlcKeyNames()` 搬进新名；旧导出包里还带着旧名，
      * 不登记就整包拒收。`dlc_local_screen_enabled` 随步 2（装载轴整条退役、无对应新名）登记；
-     * `dlc_toolbox_*` 两条随步 6 退役时再加。
+     * `dlc_toolbox_*` 两条随步 6（能力内置、不留开关）登记——旧包里的它们静默跳过即可：
+     * 小工具五项内置恒在，旧值 True 不劣化、False 也只是把「靠声明的装载态」留在旧版本里。
      */
     private val RETIRED_KEYS = setOf(
         "onboarding_stage", "onboarding_open_count",
         "dlc_asr_enabled", "dlc_embedding_enabled", "dlc_translation_enabled",
-        "dlc_local_screen_enabled",
+        "dlc_local_screen_enabled", "dlc_toolbox_imported", "dlc_toolbox_enabled",
     )
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */

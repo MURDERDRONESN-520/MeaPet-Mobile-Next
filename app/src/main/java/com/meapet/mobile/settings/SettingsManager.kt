@@ -201,8 +201,6 @@ class SettingsManager(
     private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
     private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
     /** toolbox 两轴：随步 6（toolbox 内置常开）退役，本步不动。 */
-    private val KEY_DLC_TOOLBOX_IMPORTED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_IMPORTED)
-    private val KEY_DLC_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_ENABLED)
     private val KEY_ASR_MAIN_ENABLED = booleanPreferencesKey(SettingsKeys.ASR_MAIN_ENABLED)
     private val KEY_ASR_ONLY_FILL = booleanPreferencesKey(SettingsKeys.ASR_ONLY_FILL)
     private val KEY_EMBEDDING_ENABLED = booleanPreferencesKey(SettingsKeys.EMBEDDING_ENABLED)
@@ -594,16 +592,6 @@ class SettingsManager(
     /** 语义嵌入功能开关流（检索 dense 腿走不走端侧；显式值优先，无记录默认开）。 */
     val embeddingEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.EMBEDDING_ENABLED
-    }
-
-    /** DLC「小工具」包导入态流（包在不在设备上；默认未导入）。 */
-    val dlcToolboxImportedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_TOOLBOX_IMPORTED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_IMPORTED
-    }
-
-    /** DLC「小工具」包装载态流（悬浮菜单是否出现小工具合集；默认开）。 */
-    val dlcToolboxEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_ENABLED
     }
 
     /** 端侧语音识别功能开关流（只管用不用；界面显隐由模型状态决定，见步 3）。默认开。 */
@@ -1130,14 +1118,6 @@ class SettingsManager(
     /** 语义嵌入功能开关：检索语义路走不走端侧 dense 腿。显式值优先，无记录默认开（主路）。 */
     fun isEmbeddingEnabled(): Boolean =
         currentPrefs()[KEY_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.EMBEDDING_ENABLED
-
-    /** DLC「小工具」包导入态（真值：包在不在设备上）。 */
-    fun isDlcToolboxImported(): Boolean =
-        currentPrefs()[KEY_DLC_TOOLBOX_IMPORTED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_IMPORTED
-
-    /** DLC「小工具」包装载态（悬浮菜单是否出现小工具合集；默认开）。 */
-    fun isDlcToolboxEnabled(): Boolean =
-        currentPrefs()[KEY_DLC_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_ENABLED
 
     /** 端侧语音识别功能开关（默认开）。关掉只是按住说话不生效，按钮显隐由模型状态决定。 */
     fun isAsrMainEnabled(): Boolean =
@@ -1743,15 +1723,6 @@ class SettingsManager(
 
     suspend fun setEmbeddingEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_EMBEDDING_ENABLED] = enabled }
-    }
-
-    /** 小工具包导入/卸载：改导入态（真值），装载态不动（对齐其他 DLC 的两轴分离）。 */
-    suspend fun setDlcToolboxImported(imported: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TOOLBOX_IMPORTED] = imported }
-    }
-
-    suspend fun setDlcToolboxEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TOOLBOX_ENABLED] = enabled }
     }
 
     suspend fun setAsrMainEnabled(enabled: Boolean) {

@@ -26,138 +26,64 @@ import androidx.annotation.StringRes
  *
  * ## 收编了哪三处
  * 原先三处入口各自硬编码：`SlashCommand.ENTRIES`、`WidgetCatalog.GAMES`、`OverlayMenuWindow`。
- * 现在它们的「哪些入口存在 / 是否启用」以本表为唯一真值；点击回调仍留在各自 UI
+ * 现在它们的「哪些入口存在」以本表为唯一真值；点击回调仍留在各自 UI
  * （回调是 UI 行为，不塞进数据表）。
  *
- * ## 核心项不可关
- * 人裁 2026-11-25：现有核心入口（清对话/退出/五棋/设置等）`locked=true`，固定启用，
- * 不能被 DLC 开关关掉——否则违反「插件不得改变核心链路默认行为」。
- * 只有 `locked=false` 的 DLC 项才随 `enabled` 显隐。
+ * ## dlc-as-plain-import 步 6：这张表只有内置项
+ * 原先分两半——核心项与 `dlcEntries`（靠 DLC 声明包导入才出现、靠装载开关决定显隐）。
+ * 后半随「能力靠声明存在」这条要素判死一起剪除，实测连锁是它自己引出的：`dlcEntries` 的
+ * **唯一种子**就是小工具声明包，而那五项能力全是复用人已有引擎、本就没有模型可导入
+ * （[ToolboxCapabilities] 类注自认）⇒ 它们直接登记进本表、恒在，「导入一个小工具包才出现
+ * 菜单项」这条路消失。连带删：`dlcEntries` / `setEnabled` / `markImported` /
+ * `registerToolboxCapabilities`、`CapabilityEntry.imported` 与 `resourcePack`、`visibleInUi`，
+ * 以及零消费者的执行面六格。
  *
- * ## 执行面六格（人裁「要」，当前无消费者，留坑）
- * 见 [CapabilityEntry] 的 permissionLevel / reversible / idempotent / dryRunTemplate /
- * auditFields / policyVersion 字段。若将来改口不给桌宠执行权，这六格应剪掉。
+ * 「入口恒在」不等于「按了必跑」：模型不在时入口照在、按了各自给回执
+ * （`read_aloud_model_not_ready` / `overlay_translate_not_ready` / `asr_need_import` /
+ * FPS 的「需要 Shizuku 授权」）。显隐由界面形状决定，跑不跑由能力自己的前置条件决定。
  */
 enum class CapabilityKind { SLASH, WIDGET, OVERLAY }
-
-/** 写入/删除类能力的确认等级；翻译类 DLC 用 [NONE]。 */
-enum class PermissionLevel { NONE, CONFIRM_WRITE, CONFIRM_DELETE }
 
 data class CapabilityEntry(
     val id: String,
     val kind: CapabilityKind,
+    /** 展示文案的资源 id；`0` = 该入口的文案仍由原 UI 管（slash / widget / 小工具都这样）。 */
     @StringRes val labelRes: Int,
     @DrawableRes val iconRes: Int? = null,
-    /** 核心项固定启用不可关；DLC 项可关。 */
-    val locked: Boolean = true,
-    /** 当前启用态；locked 项恒为 true。 */
-    val enabled: Boolean = true,
-    /** 是否已导入资源包（DLC 项；核心项恒 true）。 */
-    val imported: Boolean = true,
-    /** 按需导入的资源包名；null = 无外部资源。 */
-    val resourcePack: String? = null,
-    // ── 执行面六格（预留，当前无消费者）──
-    val permissionLevel: PermissionLevel = PermissionLevel.NONE,
-    val reversible: Boolean = false,
-    val idempotent: Boolean = true,
-    val dryRunTemplate: String? = null,
-    val auditFields: Boolean = false,
-    val policyVersion: Int = 0,
-) {
-    /** 是否在 UI 上可见：已启用且已导入。 */
-    val visibleInUi: Boolean get() = enabled && imported
-}
+)
 
 object CapabilityRegistry {
     /**
-     * 核心项（locked=true）：原有三处硬编码入口收编于此。
-     * 这里只登记「存在与启用」，具体 label/icon 由消费方持有以免重复资源引用；
-     * [labelRes]/[iconRes] 留 null 表示该核心项的展示仍由原 UI 管（它本就有文案）。
+     * 内置入口：原有三处硬编码入口收编于此。只登记「存在」，具体 label/icon 由消费方持有
+     * 以免重复资源引用；[CapabilityEntry.labelRes] 留 0 表示该入口的展示仍由原 UI 管（它本就有文案）。
      */
     val coreEntries: List<CapabilityEntry> = listOf(
         // Slash（与 SlashCommand.KNOWN 对齐；id 用命令字面）
         // /memory 已随记忆系统废止（1.8.4）从 SlashCommand.KNOWN/ALL 移除，此处必须同步删——
-        // 否则它落进 SlashCommand.ENTRIES 的 dlc 分支拿到 labelRes=0 → getString(0) 崩溃。
+        // 否则它与 SlashCommand 的表错位，收编就变成两处各自硬编码。
         "/provider", "/model", "/compact", "/clear", "/diary", "/notes", "/affection", "/retry", "/rewind", "/export", "/context",
         "/gomoku", "/xiangqi", "/ludo", "/go", "/chess", "/quit",
     ).map { CapabilityEntry(id = it, kind = CapabilityKind.SLASH, labelRes = 0) } +
         // Widget GAMES 类目
         listOf(CapabilityEntry(id = "widget:games", kind = CapabilityKind.WIDGET, labelRes = 0)) +
         // Overlay 菜单（5 项）：日记/记事本/关系已移出三点菜单改小组件入口（menu-to-widget-entry），
-        // overlay:diary/affection/memory 三个 id 无消费方（isVisible 只被 slash 表消费），删除保持名实相符；
+        // overlay:diary/affection/memory 三个 id 无消费方，删除保持名实相符；
         // slash id 不在射程、保留不动。
         listOf(
             "overlay:settings", "overlay:clear",
             "overlay:compact", "overlay:placement", "overlay:window",
-        ).map { CapabilityEntry(id = it, kind = CapabilityKind.OVERLAY, labelRes = 0) }
-
-    /** 某 id 是否已登记且可见。核心项恒 true（locked）。 */
-    fun isVisible(id: String): Boolean =
-        coreEntries.firstOrNull { it.id == id }?.visibleInUi
-            ?: dlcEntries.firstOrNull { it.id == id }?.visibleInUi
-            ?: false
-
-    /** DLC 项（locked=false）：由外部在导入/启用时替换。默认空——当前没有已注册 DLC 能力。 */
-    @Volatile
-    var dlcEntries: List<CapabilityEntry> = emptyList()
-
-    /** 所有当前可见的 SLASH 类能力（核心 + DLC），供 SlashCommand 生成预览列表。 */
-    fun visibleSlashIds(): List<Pair<String, Int>> =
-        (coreEntries + dlcEntries)
-            .filter { it.kind == CapabilityKind.SLASH && it.visibleInUi }
-            .map { it.id to it.labelRes }
-
-    /**
-     * 启用一个 DLC 能力（人裁丙两态：导入与启用分离；未导入不能启用）。
-     * 返回是否成功；locked 核心项拒绝改动。
-     */
-    fun setEnabled(id: String, enabled: Boolean): Boolean {
-        val idx = dlcEntries.indexOfFirst { it.id == id }
-        if (idx < 0) return false // 核心项或未登记项不在此改
-        val cur = dlcEntries[idx]
-        if (cur.locked) return false
-        if (enabled && !cur.imported) return false // 未导入不能启用
-        dlcEntries = dlcEntries.toMutableList().also { it[idx] = cur.copy(enabled = enabled) }
-        return true
-    }
-
-    /** 标记 DLC 能力已导入（启用态不变）。 */
-    fun markImported(id: String, imported: Boolean): Boolean {
-        val idx = dlcEntries.indexOfFirst { it.id == id }
-        if (idx < 0) return false
-        val cur = dlcEntries[idx]
-        dlcEntries = dlcEntries.toMutableList().also {
-            it[idx] = cur.copy(imported = imported, enabled = if (imported) cur.enabled else false)
+        ).map { CapabilityEntry(id = it, kind = CapabilityKind.OVERLAY, labelRes = 0) } +
+        // 小工具组（5 项）：dlc-as-plain-import 步 6 内置。原先它们要靠导入 `DLC-Toolbox.zip`
+        // 才登记进表、再靠装载开关决定显隐；五项实测全是复用人已有引擎（OCR / TTS / 翻译 / FPS），
+        // 本就没有模型可导入 ⇒ 恒登记。文案与点击仍由悬浮菜单按 id 解析（ToolboxCapabilities）。
+        ToolboxCapabilities.KNOWN.map {
+            CapabilityEntry(id = it, kind = CapabilityKind.OVERLAY, labelRes = 0)
         }
-        return true
-    }
 
-    /**
-     * 小工具声明包导入时注册能力（toolbox-dlc-pack）。只登记"存在与启用"，label/icon/点击回调
-     * 由消费方（悬浮窗小工具菜单）按 id 解析——与本文件核心项的口径一致。
-     *
-     * 幂等：同一 id 重复注册不产生重复项；已存在则保留原启用态，只确保 imported=true。
-     * [ids] 全为 app 侧已知能力 id（未知 id 由调用方 catalog 过滤，不在这里判）。
-     */
-    fun registerToolboxCapabilities(ids: List<String>) {
-        if (ids.isEmpty()) return
-        val known = ids.distinct().filter { it.isNotBlank() }
-        val existing = dlcEntries.associateBy { it.id }.toMutableMap()
-        known.forEach { id ->
-            val cur = existing[id]
-            existing[id] = if (cur == null) {
-                CapabilityEntry(
-                    id = id,
-                    kind = CapabilityKind.OVERLAY,
-                    labelRes = 0,
-                    locked = false,
-                    enabled = true,
-                    imported = true,
-                )
-            } else {
-                cur.copy(imported = true)
-            }
-        }
-        dlcEntries = existing.values.toList()
-    }
+    /** 小工具组：菜单里那一折叠合集的内容来源，恒为五项。 */
+    val toolboxEntries: List<CapabilityEntry> =
+        coreEntries.filter { it.id in ToolboxCapabilities.KNOWN }
+
+    /** 某 id 是否已登记（内置表不可关，登记即在）。 */
+    fun isVisible(id: String): Boolean = coreEntries.any { it.id == id }
 }

@@ -22,7 +22,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,13 +36,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -59,22 +56,10 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  * DLC 页内容：**每个已导入包一行装载开关**，别的什么都不放（人 2026-11-15 裁：UI 只留
  * 装载行，不加导向识屏的以及其他附加的；2026-11-19 语义嵌入包同形加入第二行）。
  *
- * dlc-as-plain-import 之后本页只剩小工具声明包这一行——另外几家已按「导入面与开关落它服务的
+ * dlc-as-plain-import 之后本页已经没有任何行——另外几家已按「导入面与开关落它服务的
  * 那一页」各自搬走：本地识屏回识屏页（步 2）、语音识别与整屏翻译回语音页（步 3、步 4）、
- * 语义嵌入落对话页（步 5）。本页随步 7 容器退役一并删除。
- *
- * 两态（同一裁决）：**未导入** ⇒ 连这一行都没有——没导入的包不存在；
- * **已导入** ⇒ 出现这一行，勾选才启用。判定用状态机，不用开关值——用开关当条件的话，
- * 关掉装载这行会整个消失，用户找不到重新装载的地方。
- *
- * **长按某行进多选并选中该行**（小组件页同款逻辑，人 2026-11-15 定；多选升级为**按行选**：
- * 多选态点行=切换选中，选中行淡染色标出）。垃圾桶出现在 ＋ 左侧，点即卸载**被选中的包**；
- * ＋ 逆时针转 45° 成 ✕（点 ✕ 退出多选，+45° 回 ＋）。卸载删的是**资源**（各模型管理器
- * `deleteModel`），装载开关与子开关的值都不动——资源没了装载自然落空，但配置保留，
- * 重新导入即回到原样（嵌入包的向量不随卸载删，同模型同维度再导入仍然有效）。
- *
- * 多选态通过 [DlcFabState] 递给设置页的 FAB 槽（＋/垃圾桶/✕ 都不在本文件渲染——
- * 它们固定屏幕右下角、与内容不在一个层面、不随页面滚动）。
+ * 语义嵌入落对话页（步 5）；小工具五项内置恒在、连装载态都没有（步 6）。
+ * 本页与 ＋ FAB 槽随步 7 容器退役一并删除，现在只剩导入失败的回执显示。
  */
 @Composable
 internal fun DlcScreen(
@@ -82,35 +67,14 @@ internal fun DlcScreen(
     viewModel: SettingsViewModel,
     darkTheme: Boolean,
 ) {
-    var selecting by rememberSaveable { mutableStateOf(false) }
-    var toolboxSelected by rememberSaveable { mutableStateOf(false) }
-    val selectingTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-
     // 语义嵌入（模型 + 功能开关）已不在本页（dlc-as-plain-import 步 5）：它服务的检索发生在对话，
     // 导入面与开关落对话页（见 ChatSettings 的 EmbeddingSection）——这一格是**新做**，
     // 对话页此前从来没有过嵌入面（提案定 4 的实测缺口）
 
-    // 小工具声明包：未导入连行都没有（两态）；已导入才出现装载开关行。
-    if (state.dlcToolboxImported) {
-        Spacer(Modifier.height(8.dp))
-        SettingsCard {
-            SettingsSwitchRow(
-                label = stringResource(R.string.settings_dlc_toolbox_enable),
-                checked = state.dlcToolboxEnabled,
-                darkTheme = darkTheme,
-                onCheckedChange = { if (!selecting) viewModel.updateDlcToolboxEnabled(it) },
-                modifier = Modifier
-                    .background(selectingTint.takeIf { selecting && toolboxSelected } ?: Color.Transparent)
-                    .combinedClickable(
-                        onClick = { if (selecting) toolboxSelected = !toolboxSelected },
-                        onLongClick = {
-                            selecting = true
-                            toolboxSelected = true
-                        },
-                    ),
-            )
-        }
-    }
+    // 小工具五项已内置（dlc-as-plain-import 步 6）：靠声明的包没有装载态，最后这一行连同
+    // dlc_toolbox_* 两键一并撤除——菜单里那一组恒在（见 CapabilityRegistry / OverlayMenuWindow）。
+    // 本页已没有任何行可多选，故不再向 FAB 槽登记多选态。
+
     // 翻译（模型 + 功能开关 + 目标语言）已不在本页（dlc-as-plain-import 步 4）：
     // 还原 `673e99d8` 搬走前的分区，整区回到语音页（见 TranslationSettings）——
     // 它和发声发生在同一页，导入面与开关就该在这一页，不再拆成「DLC 装载 + 别处用」
@@ -123,18 +87,6 @@ internal fun DlcScreen(
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-    }
-
-    // 多选态登记：垃圾桶/✕ 的实际渲染在设置页 FAB 槽（与 ＋ 同层）
-    DlcFabState.selecting = selecting
-    DlcFabState.onExitSelecting = {
-        selecting = false
-        toolboxSelected = false
-    }
-    DlcFabState.onUnload = {
-        selecting = false
-        if (toolboxSelected) viewModel.unloadDlcToolboxPack()
-        toolboxSelected = false
     }
 }
 

@@ -1103,7 +1103,6 @@ SOFTWARE.
     <string name="settings_embedding_model_importing">Importing the semantic embedding model…</string>
     <string name="settings_embedding_model_not_imported">Semantic embedding model not imported</string>
     <string name="settings_embedding_model_not_imported_desc">On-device semantic embedding needs Qwen3-Embedding-0.6B int8 (model + tokenizer, about 625MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
-    <string name="settings_dlc_toolbox_enable">Load toolbox pack</string>
     <string name="settings_dlc_import_desc">Import DLC pack</string>
     <string name="settings_dlc_unload_desc">Unload selected DLC packs</string>
     <string name="settings_dlc_exit_select_desc">Exit selection</string>

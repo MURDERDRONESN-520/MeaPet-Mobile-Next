@@ -1107,7 +1107,6 @@ SOFTWARE.
     <string name="settings_embedding_model_importing">正在导入语义嵌入模型…</string>
     <string name="settings_embedding_model_not_imported">语义嵌入模型未导入</string>
     <string name="settings_embedding_model_not_imported_desc">端侧语义嵌入需 Qwen3-Embedding-0.6B int8（模型 + 词表，约 625MB）。从本地 zip 导入，不下载、不打进应用。</string>
-    <string name="settings_dlc_toolbox_enable">装载小工具包</string>
     <string name="settings_dlc_import_desc">导入 DLC 包</string>
     <string name="settings_dlc_import_failed_fmt">导入失败：%1$s</string>
     <string name="settings_dlc_unload_desc">卸载选中的 DLC 包</string>

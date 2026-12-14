@@ -989,11 +989,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onToggleLock = { toggleLock() },
             onOpenAlpha = { toggleAlphaWindow() },
             onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
-            // 小工具行显隐：读 DataStore 两轴（导入 + 启用）；真值在持久层，show() 时动态取
-            toolboxVisible = {
-                val sm = (application as? MeaPetApplication)?.container?.settingsManager
-                sm != null && sm.isDlcToolboxImported() && sm.isDlcToolboxEnabled()
-            },
+            // 小工具行恒在（dlc-as-plain-import 步 6：五项内置，导入态与装载开关都不决定它出不出现）。
+            // 点了跑不跑由各能力自己的前置条件决定，跑不了给回执（见 trigger*FromOverlay 各自的 not_ready 支）
             // 能力点击分发：按 id 路由到对应动作，未知 id 留日志不静默
             onToolboxAction = { id ->
                 when (id) {

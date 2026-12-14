@@ -103,10 +103,10 @@ object SlashCommand {
     private val KNOWN = listOf(PROVIDER, MODEL, COMPACT, CLEAR, DIARY, NOTES, RETRY, REWIND, EXPORT, CONTEXT, GOMOKU, XIANGQI, LUDO, GO, CHESS, QUIT)
 
     /**
-     * 预览列表：从统一能力注册表过滤出 SLASH 类且可见的命令，按下方 ALL 的顺序展示。
+     * 预览列表：从统一能力注册表取「这条命令登记在表里」的那几条，按下方 ALL 的顺序展示。
      * 收编（plugin-system）：入口真值在 CapabilityRegistry；这里只保留展示所需文案，
      * 增删入口须先改注册表，避免三处各自硬编码（人裁 2026-11-15「收编三处是必须的」）。
-     * 核心命令 locked=true 恒可见——DLC 开关关不掉核心功能。
+     * 表是内置表（dlc-as-plain-import 步 6 起只有内置项）：登记即在，没有开关能关掉 slash。
      */
     private val ALL = listOf(
         Entry(PROVIDER, R.string.slash_desc_provider),
@@ -130,16 +130,10 @@ object SlashCommand {
     )
 
     val ENTRIES: List<Entry> get() = run {
+        // 入口真值在 CapabilityRegistry（内置表，登记即在）。ALL 里哪条还在表里就出哪条——
+        // 表与 ALL 错位（比如 slash 废止时漏改一侧）当场少一条，可被测试格钉住。
         val registry = com.meapet.mobile.screen.dlc.CapabilityRegistry
-        // 核心项：保留各自文案；DLC 项：从注册表取 labelRes，启用才出现。
-        val core = ALL.filter { registry.isVisible(it.name) }
-        val dlc = registry.visibleSlashIds()
-            .filter { (id, _) -> ALL.none { it.name == id } } // 去重核心项
-            // 防御：核心项 labelRes=0 表示文案由原 UI 管，本就不该进预览列表；
-            // 若注册表与 ALL 错位残留了这类 id，getString(0) 会崩——直接滤掉。
-            .filter { (_, labelRes) -> labelRes != 0 }
-            .map { (id, labelRes) -> Entry(id, labelRes) }
-        core + dlc
+        ALL.filter { registry.isVisible(it.name) }
     }
 
     /**
