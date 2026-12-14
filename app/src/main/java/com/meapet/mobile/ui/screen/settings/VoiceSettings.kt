@@ -126,9 +126,9 @@ internal fun TtsSection(
                 onCheckedChange = { viewModel.updateTtsSkipParentheses(it) },
                 enabled = true
             )
-            // 语音识别的两格（功能开关 + 仅填写）已搬到本页的 AsrSection：
-            // 它不是发声的一部分，且「关闭即隐藏」那道闸已按 dlc-as-plain-import 要素①拆掉
-            // 整屏翻译（模型卡 + 开关 + 目标语言）同页落在本页的 TranslationSection（步 4 还原）
+            // 语音识别的两格（功能开关 + 仅填写）落对话页的 AsrSection（人裁 2026-12-15：ASR 归对话）：
+            // 它不是发声的一部分
+            // 整屏翻译（模型卡 + 开关 + 目标语言）落小工具页（人裁 2026-12-15：它是 Toolbox 的子项）
         }
     }
 

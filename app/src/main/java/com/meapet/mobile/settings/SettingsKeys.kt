@@ -520,7 +520,11 @@ object SettingsKeys {
 
     // toolbox 的两条装载键（dlc_toolbox_imported / dlc_toolbox_enabled）已随步 6 删除：
     // 五项小工具能力内置恒在，靠声明的包没有装载态可言（旧名进 SettingsWhitelist.RETIRED_KEYS，
-    // 旧导出包照收；不留开关——能力跑不跑由各能力自己的前置条件决定，点了给回执）。
+    // 旧导出包照收）。步 6 当时「不留开关」指的是不留**装载开关**（决定导入过没有、界面有没有）；
+    // 下面这条是另一维度——人裁 2026-12-15「Toolbox 需要允许是否启用功能」的**功能开关**，
+    // 只管五项小工具用不用，不决定设置页存不存在。旧 dlc_toolbox_* 的值不迁移：旧语义是
+    // 「装没装过声明包」，与「用不用小工具」不是同一件事，拿它当新键初始值会代人拨开关。
+    const val TOOLBOX_ENABLED = "toolbox_enabled"
     // DLC_LOCAL_SCREEN_ENABLED 已随步 2 删除：识屏页两格改看模型态，运行时闸只剩伞开关与各自子开关。
 
     /**
@@ -594,6 +598,7 @@ object SettingsKeys {
         const val ASR_ONLY_FILL = true
         const val EMBEDDING_ENABLED = true
         const val TRANSLATION_ENABLED = true
+        const val TOOLBOX_ENABLED = true
         const val TRANSLATION_TARGET_LANG = "en"
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
@@ -764,6 +769,8 @@ object BackupExportKeys {
         SettingsKeys.DEVELOPER_MODE_ENABLED, SettingsKeys.ASR_MAIN_ENABLED,
         SettingsKeys.EMBEDDING_ENABLED,
         SettingsKeys.TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
+        // 小工具功能开关（人裁 2026-12-15：toolbox 作为并列设置页，允许是否启用功能）
+        SettingsKeys.TOOLBOX_ENABLED,
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
         SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,
         SettingsKeys.OVERLAY_CONTENT_PROBE_DONE,

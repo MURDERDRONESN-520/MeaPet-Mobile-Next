@@ -107,6 +107,8 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     PROVIDER(R.string.settings_page_provider),
     // MCP（远程工具服务器）：配置 + 状态（2026-12-13）
     MCP(R.string.settings_page_mcp),
+    // 小工具（dlc-as-plain-import 收口，人裁 2026-12-15）：五项小工具的功能开关 + 整屏翻译子项
+    TOOLS(R.string.settings_page_tools),
     CHAT(R.string.settings_page_chat),
     // 开场白独立成页（daily-opening-story，人裁 2026-12-03）：开关 + RSS 订阅源增删
     DAILY_OPENING(R.string.settings_page_daily_opening),
@@ -305,10 +307,15 @@ internal fun SettingsScreen(
                         SettingsCard { McpSection(mcpState, mcpViewModel) }
                     }
 
+                    SettingsPage.TOOLS -> ToolboxPage(state, settingsViewModel, darkTheme)
+
                     SettingsPage.CHAT -> {
                         Box(Modifier.fillMaxWidth()) {
                             SettingsCard { SystemPromptSection(settingsViewModel, local) }
                         }
+                        // 语音识别落对话页（人裁 2026-12-15「ASR 应该归到对话」）：它做的是对话的输入
+                        // ——按住说话把话送进对话，模型导入面与开关就该和对话设置在同一页
+                        SettingsCard { AsrSection(state, settingsViewModel, darkTheme) }
                         // 日记生成开关（unified-ack-gates：AckGate.DIARY 的 enabled 真值）
                         SettingsCard { DiaryGenerationSection(state, settingsViewModel, darkTheme) }
                         // #7 棋风与提示词同页可改（都属 Mea 性格）
@@ -358,12 +365,10 @@ internal fun SettingsScreen(
 
                     SettingsPage.VOICE -> {
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
-                        // 端侧语音识别同区（dlc-as-plain-import 步 3）：它和发声都发生在语音这一页，
-                        // 导入面与开关就该在这一页——独立一卡，与发声卡方向不同（一说一识）
-                        SettingsCard { AsrSection(state, settingsViewModel, darkTheme) }
-                        // 整屏翻译同区（步 4，还原 673e99d8 搬走前的分区）：模型卡 + 开关 + 目标语言
-                        // 同区不拆散；菜单「整屏翻译」按了跑不跑看模型就绪 ∧ 开关，关掉时给回执
-                        SettingsCard { TranslationSection(state, settingsViewModel, darkTheme) }
+                        // 语音识别不再落本页：人裁 2026-12-15「ASR 应该归到对话」——它服务的是对话输入
+                        // （按住说话把话送进对话），模型导入面与开关随之搬到对话页（见 SettingsPage.CHAT）
+                        // 整屏翻译不再落本页：人裁 2026-12-15 它是「小工具」这一家的子项，
+                        // 模型卡 + 开关 + 目标语言整区随小工具页走（见 SettingsPage.TOOLS）
                         // 取诗两张卡放一起：这两格是一件事的两条线。
                         // 必须套 Column——Box 会把两个子节点叠在同一处画，
                         // 于是「任意关键词」压在「古诗词」上、两行标签互相穿字（2026-11-05 真机截屏所见）。
@@ -483,10 +488,19 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.MCP,
-                // 图标借「工具箱」：MCP 是外部工具服务器，与 DLC 小工具同属工具面
-                iconRes = R.drawable.ic_toolbox,
+                // 图标从「借扳手」改为 API 插头：小工具页立起来之后扳手有了正主，
+                // MCP 是外部工具服务器、语义上就是接外部 API
+                iconRes = R.drawable.ic_settings_api,
                 summary = if (state.mcpServerCount == 0) stringResource(R.string.settings_summary_mcp_none)
                           else stringResource(R.string.settings_summary_mcp_count, state.mcpServerCount)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.TOOLS,
+                iconRes = R.drawable.ic_toolbox,
+                summary = if (state.toolboxEnabled) stringResource(R.string.settings_summary_tools_on)
+                          else stringResource(R.string.settings_summary_tools_off)
             )
         )
         add(

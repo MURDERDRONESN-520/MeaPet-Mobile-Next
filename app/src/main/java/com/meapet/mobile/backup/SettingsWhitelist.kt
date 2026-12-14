@@ -94,8 +94,9 @@ object SettingsWhitelist {
      * 2026-12-11 新手引导整套删除（merge-mea-pet-mobile-n），两个引导进度键退出表 → 97。
      * 2026-12-13 再加 1 键（MCP 服务器列表）→ 98；MCP token 走凭据前缀，不计入。
      * 2026-12-15 toolbox 两键随内置裁定退出表（dlc-as-plain-import 步 6）→ 95。
+     * 2026-12-15 再加 1 键（TOOLBOX_ENABLED：小工具功能开关，人裁它作并列设置页、允许是否启用）→ 96。
      */
-    const val KEY_COUNT = 95
+    const val KEY_COUNT = 96
 
     /**
      * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。

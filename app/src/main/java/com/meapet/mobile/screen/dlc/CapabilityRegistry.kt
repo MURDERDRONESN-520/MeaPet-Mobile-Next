@@ -38,7 +38,9 @@ import androidx.annotation.StringRes
  * `registerToolboxCapabilities`、`CapabilityEntry.imported` 与 `resourcePack`、`visibleInUi`，
  * 以及零消费者的执行面六格。
  *
- * 「入口恒在」不等于「按了必跑」：模型不在时入口照在、按了各自给回执
+ * 「恒登记进表」不等于「界面恒显示」，也不等于「按了必跑」：小工具组的显隐绑功能开关
+ * `TOOLBOX_ENABLED`（人裁 2026-12-15，见 `OverlayMenuWindow.setToolboxAvailable`）；
+ * 组在时某项跑不跑看各能力自己的前置条件——模型不在时入口照在、按了各自给回执
  * （`read_aloud_model_not_ready` / `overlay_translate_not_ready` / `asr_need_import` /
  * FPS 的「需要 Shizuku 授权」）。显隐由界面形状决定，跑不跑由能力自己的前置条件决定。
  */

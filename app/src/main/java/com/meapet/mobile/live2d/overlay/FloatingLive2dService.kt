@@ -321,6 +321,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         observeOverlayTalkRequest()
         observeOverlayWinSize()
         observeAsrAvailability()
+        observeToolboxAvailability()
     }
 
     /**
@@ -983,6 +984,20 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
+    /**
+     * 悬浮菜单「小工具」折叠组显隐绑**功能开关** `TOOLBOX_ENABLED`
+     * （人裁 2026-12-15：Toolbox 需要允许是否启用功能）。口径与 `observeAsrAvailability` 同：
+     * 功能开关关掉 ⇒ 入口隐藏是合法的显隐；这一组从不靠导入态/声明存在。
+     */
+    private fun observeToolboxAvailability() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        serviceScope.launch {
+            container.settingsManager.toolboxEnabledFlow.collect { enabled ->
+                menuWindow?.setToolboxAvailable(enabled)
+            }
+        }
+    }
+
     // ================ Overlay sub-windows ================
 
     private fun initOverlayWindows() {
@@ -995,8 +1010,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onToggleLock = { toggleLock() },
             onOpenAlpha = { toggleAlphaWindow() },
             onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
-            // 小工具行恒在（dlc-as-plain-import 步 6：五项内置，导入态与装载开关都不决定它出不出现）。
-            // 点了跑不跑由各能力自己的前置条件决定，跑不了给回执（见 trigger*FromOverlay 各自的 not_ready 支）
+            // 小工具五项内置（dlc-as-plain-import 步 6：导入态与装载开关都不决定能力存在）；
+            // 这一组在菜单里的显隐绑功能开关 TOOLBOX_ENABLED（人裁 2026-12-15，见 setToolboxAvailable）。
+            // 开着时点了跑不跑由各能力自己的前置条件决定，跑不了给回执（见 trigger*FromOverlay 各自的 not_ready 支）
             // 能力点击分发：按 id 路由到对应动作，未知 id 留日志不静默
             onToolboxAction = { id ->
                 when (id) {
@@ -1022,7 +1038,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onSend = ::sendFromOverlay,
             onClose = { inputWindow?.hide() },
             petName = (applicationContext as? MeaPetApplication)?.container?.settingsManager?.getPetName().orEmpty(),
-            // fa-asr：模型在场即显示「按住说话」；功能开关关掉也显示，按了给回执（要素①）
+            // fa-asr：按钮显隐绑功能开关（关掉即隐藏——人裁 2026-12-14 认定这种显隐合法）；
+            // 开关开着时模型没导入按钮也在，按了给 asr_need_import 回执，不把 DLC 的「导入前不可见」带回来
             onVoiceStart = asrController?.let { ctrl ->
                 {
                     voiceHeld = true
@@ -1066,6 +1083,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前功能开关态同步一次
         val container = (applicationContext as? MeaPetApplication)?.container
         inputWindow?.setAsrAvailable(container?.settingsManager?.isAsrMainEnabled() == true)
+        menuWindow?.setToolboxAvailable(container?.settingsManager?.isToolboxEnabled() == true)
     }
 
     /** 切换锁定态（内存态）：锁定后人物不可拖动/缩放，轻触操作不变。 */

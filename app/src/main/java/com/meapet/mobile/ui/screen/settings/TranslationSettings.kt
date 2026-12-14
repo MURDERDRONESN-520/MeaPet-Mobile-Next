@@ -57,12 +57,14 @@ import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
 /**
- * 整屏翻译（端侧 Hy-MT3）：模型导入面 + 功能开关 + 目标语言，整区落在语音页
- * （dlc-as-plain-import 步 4：还原 `673e99d8` 搬走前的分区——目标语言原本就在语音页）。
+ * 整屏翻译（端侧 Hy-MT3）：模型导入面 + 功能开关 + 目标语言，整区落在小工具页
+ * （人裁 2026-12-15：`translation-model-v1.zip` 属于 Toolbox 的子项；此前步 4 按「还原 673e99d8
+ * 搬走前的分区」落语音页，现按新的家的划分归小工具页）。
  *
- * 形状对齐同页发声区与识屏样板：这一区**照渲染**，开关只管「用不用」；
+ * 形状对齐同页其它区与识屏样板：这一区**照渲染**，开关只管「用不用」；
  * 导入面在不在取决于模型在不在（要素①）。菜单「整屏翻译」按了能不能跑，
  * 看模型就绪 ∧ 开关——开关关掉时菜单项照在，按了给回执（见 `FloatingLive2dService`）。
+ * 小工具总开关关掉时整区置灰不可交互、界面照渲染（见 `ToolboxPage`）。
  *
  * 目标语言选择弹窗从 DLC 页搬回：选项用该语言自身写法（autonym，所见即所得），
  * 点选即落盘；prompt 另用 enName。不新增多语言字符串——语言名本就是 TranslationLang 数据。

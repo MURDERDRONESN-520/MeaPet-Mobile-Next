@@ -301,6 +301,8 @@ data class SettingsUiState(
         com.meapet.mobile.tts.translation.TranslationModelState.NotImported,
     /** 整屏翻译功能开关（默认开）。 */
     val translationEnabled: Boolean = SettingsKeys.Defaults.TRANSLATION_ENABLED,
+    /** 小工具功能开关（默认开；人裁 2026-12-15，悬浮菜单「小工具」组显隐绑它）。 */
+    val toolboxEnabled: Boolean = SettingsKeys.Defaults.TOOLBOX_ENABLED,
     /** 整屏翻译目标语言（默认 English）。 */
     val translationTargetLang: String = "en",
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
@@ -504,6 +506,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             asrMainEnabled = settingsManager.isAsrMainEnabled(),
             translationModelState = translationModelManager.state.value,
             translationEnabled = settingsManager.isTranslationEnabled(),
+            toolboxEnabled = settingsManager.isToolboxEnabled(),
             translationTargetLang = settingsManager.getTranslationTargetLang(),
         )
     }
@@ -626,6 +629,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.asrMainEnabledFlow) { s, e -> s.copy(asrMainEnabled = e) }
         subscribe(translationModelManager.state) { s, st -> s.copy(translationModelState = st) }
         subscribe(settingsManager.translationEnabledFlow) { s, e -> s.copy(translationEnabled = e) }
+        subscribe(settingsManager.toolboxEnabledFlow) { s, e -> s.copy(toolboxEnabled = e) }
         subscribe(settingsManager.translationTargetLangFlow) { s, v -> s.copy(translationTargetLang = v) }
 
 
@@ -904,6 +908,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 整屏翻译功能开关。 */
     fun updateTranslationEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setTranslationEnabled(enabled) }
+    }
+
+    /** 小工具功能开关。 */
+    fun updateToolboxEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setToolboxEnabled(enabled) }
     }
 
     /** 整屏翻译目标语言。 */

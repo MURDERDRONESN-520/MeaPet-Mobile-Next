@@ -205,6 +205,7 @@ class SettingsManager(
     private val KEY_ASR_ONLY_FILL = booleanPreferencesKey(SettingsKeys.ASR_ONLY_FILL)
     private val KEY_EMBEDDING_ENABLED = booleanPreferencesKey(SettingsKeys.EMBEDDING_ENABLED)
     private val KEY_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.TRANSLATION_ENABLED)
+    private val KEY_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_ENABLED)
     /** 改名前的旧名，只作一次性搬值的读侧（见 migrateDlcKeyNames）。 */
     private val RETIRED_DLC_KEY_ASR = booleanPreferencesKey("dlc_asr_enabled")
     private val RETIRED_DLC_KEY_EMBEDDING = booleanPreferencesKey("dlc_embedding_enabled")
@@ -607,6 +608,11 @@ class SettingsManager(
     /** 整屏翻译功能开关流（默认开）。 */
     val translationEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TRANSLATION_ENABLED
+    }
+
+    /** 小工具功能开关流（默认开；人裁 2026-12-15，只管五项小工具用不用）。 */
+    val toolboxEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_ENABLED
     }
 
     /** 整屏翻译目标语言流（非法值回落 English）。 */
@@ -1130,6 +1136,10 @@ class SettingsManager(
     /** 整屏翻译功能开关（默认开）。 */
     fun isTranslationEnabled(): Boolean =
         currentPrefs()[KEY_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TRANSLATION_ENABLED
+
+    /** 小工具功能开关（默认开）。 */
+    fun isToolboxEnabled(): Boolean =
+        currentPrefs()[KEY_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_ENABLED
 
     /** 整屏翻译目标语言。 */
     fun getTranslationTargetLang(): String =
@@ -1735,6 +1745,10 @@ class SettingsManager(
 
     suspend fun setTranslationEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TRANSLATION_ENABLED] = enabled }
+    }
+
+    suspend fun setToolboxEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TOOLBOX_ENABLED] = enabled }
     }
 
     /**

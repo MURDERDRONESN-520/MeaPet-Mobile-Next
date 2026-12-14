@@ -41,6 +41,7 @@ SOFTWARE.
     <string name="settings_page_root">Settings</string>
     <string name="settings_page_provider">Provider</string>
     <string name="settings_page_mcp">MCP</string>
+    <string name="settings_page_tools">Toolbox</string>
     <string name="settings_page_chat">Chat</string>
     <string name="settings_page_appearance">Appearance</string>
     <string name="settings_page_avatar">Avatar</string>
@@ -58,6 +59,8 @@ SOFTWARE.
     <!-- McpSettings.kt: MCP remote tool servers -->
     <string name="settings_summary_mcp_none">Connect external tool servers</string>
     <string name="settings_summary_mcp_count">%1$d servers</string>
+    <string name="settings_summary_tools_on">OCR copy/read aloud, screen translation, FPS reading</string>
+    <string name="settings_summary_tools_off">Off: overlay menu hides the toolbox group</string>
     <string name="settings_mcp_intro">Connect remote MCP (Model Context Protocol) servers; their tools become callable by the chat model. Only Streamable HTTP is supported. Tokens stay on this device and are not included in the settings backup by default.</string>
     <string name="settings_mcp_empty">No server configured yet.</string>
     <string name="settings_mcp_add">Add server</string>
@@ -1244,6 +1247,16 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
 
     <!-- Floating double-tap menu "Toolbox" collapsible group -->
     <string name="overlay_menu_toolbox">Toolbox</string>
+    <string name="settings_section_toolbox">Toolbox</string>
+    <string name="settings_toolbox_enable">Enable toolbox group</string>
+    <string name="settings_toolbox_enable_on">On: the overlay menu shows the toolbox group</string>
+    <string name="settings_toolbox_enable_off">Off: the overlay menu hides the toolbox group; items on this page are dimmed</string>
+    <string name="settings_section_toolbox_list">Five toolbox tools</string>
+    <string name="settings_toolbox_prereq_ocr">Requires: import the local OCR model on the Screen Recognition page</string>
+    <string name="settings_toolbox_prereq_translate">Requires: import the on-device translation model on this page</string>
+    <string name="settings_toolbox_prereq_clear">Requires: follows screen translation, no separate switch</string>
+    <string name="settings_toolbox_prereq_fps">Requires: Shizuku authorization</string>
+    <string name="settings_toolbox_prereq_default">Reuses existing engines, no separate switch</string>
     <string name="toolbox_ocr_copy">OCR copy</string>
     <string name="toolbox_ocr_copy_done">Copied to clipboard</string>
     <string name="toolbox_ocr_no_text">No text recognized</string>
@@ -1258,7 +1271,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_section_asr">Speech recognition</string>
     <string name="settings_asr_main">Enable on-device speech recognition</string>
     <string name="settings_asr_main_on">On: hold-to-talk is recognized on this device and filled in, never uploaded</string>
-    <string name="settings_asr_main_off">Off: hold-to-talk does not recognize; the microphone button stays and taps get a notice</string>
+    <string name="settings_asr_main_off">Off: hold-to-talk does not recognize, and the microphone button is hidden</string>
     <string name="settings_asr_need_model">Import the speech recognition model on this page first</string>
     <string name="settings_asr_model_ready">Speech recognition model imported</string>
     <string name="settings_asr_model_ready_desc">The on-device recognition model is ready; audio is processed only on this device and never uploaded</string>

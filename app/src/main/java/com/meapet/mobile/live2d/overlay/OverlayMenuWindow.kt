@@ -68,7 +68,7 @@ class OverlayMenuWindow(
     private val onToggleLock: () -> Unit,
     private val onOpenAlpha: () -> Unit,
     private val onTriggerScreenRecognition: () -> Unit,
-    /** 小工具能力点击分发（id → 动作）。小工具行恒在（步 6 内置），只有点击需要接回服务侧。 */
+    /** 小工具能力点击分发（id → 动作）。这一组的显隐绑功能开关 `TOOLBOX_ENABLED`（见 [setToolboxAvailable]）。 */
     private val onToolboxAction: (String) -> Unit = {},
     /**
      * 真正关闭菜单时回调（幂等闸之后，每条关闭路径都会走）：服务侧借此取消待执行的
@@ -214,8 +214,8 @@ class OverlayMenuWindow(
                 hide()
                 onTriggerScreenRecognition()
             })
-            // 小工具：常态折叠合集（人裁 2026-11-26）；这一行恒在（dlc-as-plain-import 步 6，
-            // 五项内置，见 CapabilityRegistry.toolboxEntries）。
+            // 小工具：常态折叠合集（人裁 2026-11-26）；这一组的显隐绑功能开关 TOOLBOX_ENABLED
+            // （人裁 2026-12-15，见 setToolboxAvailable；五项内置、不靠导入/声明存在）。
             // 点击就地展开/收起子项、不关菜单（与锁定行的就地刷新同范式）。
             toolboxRow = menuItemRow(R.drawable.ic_toolbox, toolboxLabel) {
                 toolboxExpanded = !toolboxExpanded
@@ -417,14 +417,25 @@ class OverlayMenuWindow(
     /**
      * show() 时收起小工具组（每次开菜单都从折叠态开始）。
      *
-     * 这一行**恒在**：dlc-as-plain-import 步 6 把五项能力内置进 CapabilityRegistry，
-     * 「导入声明包 + 拨装载开关」不再决定这一行出不出现（要素①判死的那处显隐闸就在这里）。
-     * 点了跑不跑由各能力自己的前置条件决定，跑不了给回执（见 FloatingLive2dService）。
+     * 这一组**不靠导入、不靠声明**存在（dlc-as-plain-import 步 6：五项能力内置进
+     * CapabilityRegistry，「导入声明包 + 拨装载开关」判死）；它的显绑功能开关
+     * `TOOLBOX_ENABLED`（人裁 2026-12-15「Toolbox 需要允许是否启用功能」，见 [setToolboxAvailable]）。
+     * 开着时恒在，点了跑不跑由各能力自己的前置条件决定，跑不了给回执（见 FloatingLive2dService）。
      */
     private fun resetToolboxChildren() {
         toolboxExpanded = false
         toolboxChildViews.forEach { rootView.removeView(it) }
         toolboxChildViews.clear()
+    }
+
+    /**
+     * 「小工具」折叠组显隐绑功能开关 `TOOLBOX_ENABLED`（人裁 2026-12-15，与
+     * `OverlayInputWindow.setAsrAvailable` 同口径：功能开关关 ⇒ 入口隐藏是合法的）。
+     * 关时顺带收起已展开的子项。子项不单独判断——整组在不在由这一处决定。
+     */
+    fun setToolboxAvailable(available: Boolean) {
+        toolboxRow?.visibility = if (available) View.VISIBLE else View.GONE
+        if (!available) resetToolboxChildren()
     }
 
     /** 点击小工具行：就地展开/收起子项（不关菜单，与锁定行同范式）。 */

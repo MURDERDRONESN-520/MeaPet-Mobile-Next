@@ -48,8 +48,9 @@ import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
 /**
- * 端侧语音识别（按住说话）：功能开关 + 「仅填写」+ 模型导入面，整区落在语音页
- * （dlc-as-plain-import 步 3：导入面与开关从 DLC 页搬回它服务的那一页）。
+ * 端侧语音识别（按住说话）：功能开关 + 「仅填写」+ 模型导入面，整区落在对话页
+ * （人裁 2026-12-15「ASR 应该归到对话」：它做的是对话的输入，导入面与开关随之归对话；
+ * 此前 dlc-as-plain-import 步 3 曾按「一说一识同在语音页」落语音页）。
  *
  * 形状对齐同页发声区与识屏样板：这一区**照渲染**，开关只管「用不用」；
  * 界面在不在、按钮能不能按，取决于模型在不在（要素①：开关值不得决定界面有没有）。

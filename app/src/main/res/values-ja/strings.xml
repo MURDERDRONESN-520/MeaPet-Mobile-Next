@@ -41,6 +41,7 @@ SOFTWARE.
     <string name="settings_page_root">設定</string>
     <string name="settings_page_provider">プロバイダー</string>
     <string name="settings_page_mcp">MCP</string>
+    <string name="settings_page_tools">ツールボックス</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>
     <string name="settings_page_avatar">アバター</string>
@@ -58,6 +59,8 @@ SOFTWARE.
     <!-- McpSettings.kt: MCP リモートツールサーバー -->
     <string name="settings_summary_mcp_none">外部ツールサーバーに接続</string>
     <string name="settings_summary_mcp_count">%1$d 台のサーバー</string>
+    <string name="settings_summary_tools_on">OCRコピー/読み上げ、画面翻訳、FPS表示</string>
+    <string name="settings_summary_tools_off">オフ：フローティングメニューにツールボックスを表示しません</string>
     <string name="settings_mcp_intro">リモート MCP（Model Context Protocol）サーバーに接続すると、そのツールをチャットモデルから呼び出せるようになります。現在は Streamable HTTP のみ対応。token はこの端末に保存され、既定では設定バックアップに含まれません。</string>
     <string name="settings_mcp_empty">サーバーがまだ設定されていません。</string>
     <string name="settings_mcp_add">サーバーを追加</string>
@@ -1243,6 +1246,16 @@ SOFTWARE.
 
     <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
     <string name="overlay_menu_toolbox">ツールボックス</string>
+    <string name="settings_section_toolbox">ツールボックス</string>
+    <string name="settings_toolbox_enable">ツールボックスを有効にする</string>
+    <string name="settings_toolbox_enable_on">オン：フローティングメニューにツールボックスを表示します</string>
+    <string name="settings_toolbox_enable_off">オフ：フローティングメニューではツールボックス非表示、このページの下位項目はグレー表示</string>
+    <string name="settings_section_toolbox_list">5つのツール</string>
+    <string name="settings_toolbox_prereq_ocr">前提：「画面認識」ページでローカルOCRモデルをインポート</string>
+    <string name="settings_toolbox_prereq_translate">前提：このページでオンデバイス翻訳モデルをインポート</string>
+    <string name="settings_toolbox_prereq_clear">前提：画面翻訳に追従、独立したスイッチなし</string>
+    <string name="settings_toolbox_prereq_fps">前提：Shizuku の認可が必要</string>
+    <string name="settings_toolbox_prereq_default">既存エンジンを利用、独立したスイッチなし</string>
     <string name="toolbox_ocr_copy">OCRコピー</string>
     <string name="toolbox_ocr_copy_done">クリップボードにコピーしました</string>
     <string name="toolbox_ocr_no_text">文字が認識されませんでした</string>
@@ -1257,7 +1270,7 @@ SOFTWARE.
     <string name="settings_section_asr">音声認識</string>
     <string name="settings_asr_main">オンデバイス音声認識を有効化</string>
     <string name="settings_asr_main_on">オン：押し続けた音声を端末内で認識して反映、アップロードはしません</string>
-    <string name="settings_asr_main_off">オフ：押し続けても認識しません。マイクボタンはそのままあり、押すと通知が出ます</string>
+    <string name="settings_asr_main_off">オフ：押し続けても認識せず、マイクボタンも非表示になります</string>
     <string name="settings_asr_need_model">先にこのページで音声認識モデルをインポート</string>
     <string name="settings_asr_model_ready">音声認識モデルはインポート済み</string>
     <string name="settings_asr_model_ready_desc">オンデバイス認識モデルの準備完了。音声は端末内でのみ処理し、アップロードしません</string>

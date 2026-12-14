@@ -101,16 +101,18 @@ done
 # ---------- 迁移增量（档位只由这两组算） ----------
 echo "[迁移增量] 新导入面与新键"
 check_alive "A2  识屏页导入入口（还原 a8109868 删掉的）" 'pickZip|importPpOcrModelZip|importSmolVlmModelZip' "$SRC/ui/screen/settings/ScreenRecognitionSettings.kt"
-# 实现落在独立文件 AsrSettings.kt、由 SettingsScreen 的 VOICE 分支挂载（与发声同页不同卡），
-# 故判据查「实现 + 挂载点」两处，不是 VoiceSettings.kt 本身。
-check_alive_each "A3  语音页 ASR 模型卡"                'AsrModelCard|AsrSection' "$SRC/ui/screen/settings/AsrSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
-check_alive_each "A3b 语音页翻译模型卡（还原 673e99d8）" 'TranslationModelCard|TranslationSection' "$SRC/ui/screen/settings/TranslationSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
+# 实现落在独立文件、挂载点在 SettingsScreen 对应分支。落点随人裁更新（2026-12-15）：
+# ASR 归对话页（「ASR 应该归到对话」）、整屏翻译归小工具页（它是 Toolbox 的子项）。
+check_alive_each "A3  ASR 模型卡落对话页（人裁 2026-12-15）" 'AsrModelCard|AsrSection' "$SRC/ui/screen/settings/AsrSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
+check_alive_each "A3b 翻译模型卡落小工具页（人裁 2026-12-15）" 'TranslationModelCard|TranslationSection' "$SRC/ui/screen/settings/TranslationSettings.kt" "$SRC/ui/screen/settings/ToolboxSettings.kt"
 # 步 5 的挂载点同样在 SettingsScreen 的 CHAT 分支（挂 EmbeddingSection）
 check_alive_each "A4  对话页嵌入模型卡（新做）"         'importEmbeddingModelZip|EmbeddingModelCard|EmbeddingSection' "$SRC/ui/screen/settings/ChatSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
 # \b 判据：DLC_EMBEDDING_ENABLED 里 EMBEDDING 前是 `_`（词字符）不构成边界，故不误判。
 check_alive "A5  新键 ASR_MAIN_ENABLED"                 '\bASR_MAIN_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
 check_alive "A5  新键 EMBEDDING_ENABLED"                '\bEMBEDDING_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
 check_alive "A5  新键 TRANSLATION_ENABLED"              '\bTRANSLATION_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
+# 小工具功能开关（人裁 2026-12-15）：它是功能开关、不是被判死的装载开关，钉它键名恒在
+check_alive "A5  功能开关 TOOLBOX_ENABLED"              '\bTOOLBOX_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
 check_alive "A6  RETIRED_KEYS 含 DLC 旧名"              'dlc_[a-z_]+_(enabled|imported)' "$SRC/backup/SettingsWhitelist.kt"
 
 # ---------- 档位 ----------

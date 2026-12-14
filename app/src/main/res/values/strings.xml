@@ -43,6 +43,7 @@ SOFTWARE.
     <string name="settings_page_root">设置</string>
     <string name="settings_page_provider">供应商</string>
     <string name="settings_page_mcp">MCP</string>
+    <string name="settings_page_tools">小工具</string>
     <string name="settings_page_chat">对话</string>
     <string name="settings_page_appearance">外观</string>
     <string name="settings_page_avatar">头像</string>
@@ -60,6 +61,8 @@ SOFTWARE.
     <!-- McpSettings.kt：MCP 远程工具服务器 -->
     <string name="settings_summary_mcp_none">连接外部工具服务器</string>
     <string name="settings_summary_mcp_count">%1$d 个服务器</string>
+    <string name="settings_summary_tools_on">OCR 复制/朗读、整屏翻译、FPS 读数</string>
+    <string name="settings_summary_tools_off">已关闭：悬浮菜单不显示小工具组</string>
     <string name="settings_mcp_intro">连接远程 MCP（Model Context Protocol）服务器，服务器上的工具会出现在聊天模型的可调用工具里。目前只支持 Streamable HTTP；token 存在本机，默认不随设置包导出。</string>
     <string name="settings_mcp_empty">还没有配置服务器。</string>
     <string name="settings_mcp_add">添加服务器</string>
@@ -1248,6 +1251,16 @@ SOFTWARE.
 
     <!-- 悬浮窗双击菜单「小工具」折叠合集 -->
     <string name="overlay_menu_toolbox">小工具</string>
+    <string name="settings_section_toolbox">小工具</string>
+    <string name="settings_toolbox_enable">启用小工具组</string>
+    <string name="settings_toolbox_enable_on">已开启：悬浮菜单显示小工具组</string>
+    <string name="settings_toolbox_enable_off">关闭中：悬浮菜单不显示小工具组，本页子项置灰</string>
+    <string name="settings_section_toolbox_list">五项小工具</string>
+    <string name="settings_toolbox_prereq_ocr">前置：在「识屏」页导入本地识字模型</string>
+    <string name="settings_toolbox_prereq_translate">前置：在本页导入端侧翻译模型</string>
+    <string name="settings_toolbox_prereq_clear">前置：跟着整屏翻译，没有独立开关</string>
+    <string name="settings_toolbox_prereq_fps">前置：需要 Shizuku 授权</string>
+    <string name="settings_toolbox_prereq_default">复用既有引擎，无独立开关</string>
     <string name="toolbox_ocr_copy">OCR复制</string>
     <string name="toolbox_ocr_copy_done">已复制到剪贴板</string>
     <string name="toolbox_ocr_no_text">未识别到文字</string>
@@ -1262,7 +1275,7 @@ SOFTWARE.
     <string name="settings_section_asr">语音识别</string>
     <string name="settings_asr_main">启用端侧语音识别</string>
     <string name="settings_asr_main_on">已开启：按住说话在本机识别并填入，不上传</string>
-    <string name="settings_asr_main_off">关闭中：按住说话不识别；麦克风按钮仍在，按了会提示</string>
+    <string name="settings_asr_main_off">关闭中：按住说话不识别，麦克风按钮随之隐藏</string>
     <string name="settings_asr_need_model">需先在本页导入语音识别模型</string>
     <string name="settings_asr_model_ready">语音识别模型已导入</string>
     <string name="settings_asr_model_ready_desc">端侧识别模型就绪；语音只在本机处理、不上传</string>
