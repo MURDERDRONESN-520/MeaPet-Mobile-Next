@@ -42,7 +42,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import com.meapet.mobile.screen.dlcLocalPackLoadedByDefault
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -201,8 +200,7 @@ class SettingsManager(
     private val KEY_SCREEN_VISION_MODEL = stringPreferencesKey(SettingsKeys.SCREEN_VISION_MODEL)
     private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
     private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
-    /** 识屏装载闸与 toolbox 两轴：随各自那一步退役（步2 拆识屏闸、步6 内置 toolbox），本步不动。 */
-    private val KEY_DLC_LOCAL_SCREEN_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_LOCAL_SCREEN_ENABLED)
+    /** toolbox 两轴：随步 6（toolbox 内置常开）退役，本步不动。 */
     private val KEY_DLC_TOOLBOX_IMPORTED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_IMPORTED)
     private val KEY_DLC_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_ENABLED)
     private val KEY_ASR_MAIN_ENABLED = booleanPreferencesKey(SettingsKeys.ASR_MAIN_ENABLED)
@@ -213,6 +211,7 @@ class SettingsManager(
     private val RETIRED_DLC_KEY_ASR = booleanPreferencesKey("dlc_asr_enabled")
     private val RETIRED_DLC_KEY_EMBEDDING = booleanPreferencesKey("dlc_embedding_enabled")
     private val RETIRED_DLC_KEY_TRANSLATION = booleanPreferencesKey("dlc_translation_enabled")
+    private val RETIRED_DLC_KEY_LOCAL_SCREEN = booleanPreferencesKey("dlc_local_screen_enabled")
     private val KEY_TRANSLATION_TARGET_LANG = stringPreferencesKey(SettingsKeys.TRANSLATION_TARGET_LANG)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
@@ -590,11 +589,6 @@ class SettingsManager(
     /** 本地识图（端侧 SmolVLM2）子开关流（默认关）。 */
     val screenLocalVisionEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
-    }
-
-    /** DLC「本地识屏」包装载态流；无记录时按既有本地开关派生（不静默吃掉老用户的行为）。 */
-    val dlcLocalScreenEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        dlcLocalScreenOf(prefs)
     }
 
     /** 语义嵌入功能开关流（检索 dense 腿走不走端侧；显式值优先，无记录默认开）。 */
@@ -1133,9 +1127,6 @@ class SettingsManager(
     fun isScreenLocalVisionEnabled(): Boolean =
         currentPrefs()[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
 
-    /** DLC「本地识屏」包装载态（运行时那一侧读的同一个值，别再各自算一份）。 */
-    fun isDlcLocalScreenEnabled(): Boolean = dlcLocalScreenOf(currentPrefs())
-
     /** 语义嵌入功能开关：检索语义路走不走端侧 dense 腿。显式值优先，无记录默认开（主路）。 */
     fun isEmbeddingEnabled(): Boolean =
         currentPrefs()[KEY_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.EMBEDDING_ENABLED
@@ -1164,14 +1155,6 @@ class SettingsManager(
     fun getTranslationTargetLang(): String =
         currentPrefs()[KEY_TRANSLATION_TARGET_LANG]?.takeIf { it in SettingsKeys.TRANSLATION_TARGET_LANGUAGES }
             ?: SettingsKeys.Defaults.TRANSLATION_TARGET_LANG
-
-    /** 包装载态：显式值优先，没拨过就按本地两格既有状态派生。 */
-    private fun dlcLocalScreenOf(prefs: Preferences): Boolean =
-        prefs[KEY_DLC_LOCAL_SCREEN_ENABLED] ?: dlcLocalPackLoadedByDefault(
-            ocrEnabled = prefs[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED,
-            localVisionEnabled = prefs[KEY_SCREEN_LOCAL_VISION_ENABLED]
-                ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
-        )
 
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
@@ -1758,10 +1741,6 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] = enabled }
     }
 
-    suspend fun setDlcLocalScreenEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_LOCAL_SCREEN_ENABLED] = enabled }
-    }
-
     suspend fun setEmbeddingEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_EMBEDDING_ENABLED] = enabled }
     }
@@ -1788,12 +1767,17 @@ class SettingsManager(
     }
 
     /**
-     * DLC 装载轴退役（人裁 2026-12-13 / 2026-12-14，dlc-as-plain-import 步 1）：
-     * 三条改名键的**用户在用值**从旧名搬进新名，搬完摘掉旧名。
+     * DLC 装载轴退役（人裁 2026-12-13 / 2026-12-14，dlc-as-plain-import 步 1、步 2）：
+     * 三条改名键的**用户在用值**从旧名搬进新名，搬完摘掉旧名；`dlc_local_screen_enabled`
+     * 没有新名（装载轴整条退役），按下面的保真规则处置后摘除。
      *
      * 为什么必须搬而不能只换名：新名查无记录就落默认值，而「用户显式关过」与「从没拨过」在 DataStore 里
      * 是同一个缺席——只换名等于把老用户拨过的档位静默改掉。旧导出包里还带着旧名，
      * 那些走 SettingsWhitelist.RETIRED_KEYS 静默跳过，不在这条路上。
+     *
+     * 装载键的保真规则（步 2）：旧语义是「生效 = 装载 ∧ 子开关」。逐档对照才不劣化现行为——
+     * 旧名显式 false ⇒ 两个子开关落 false（它被用户关掉时这一路本来就不生效，新语义下只有子开关能表达这个"关"）；
+     * 旧名显式 true 或缺席 ⇒ 子开关照留（生效判定本来就由它们自己表达）。
      *
      * 幂等：旧名缺席即跳过（不写默认值，保持「缺席 = 默认」这条既有语义）；
      * 旧名在、新名也已有值时只摘旧名，不覆盖新名。
@@ -1810,6 +1794,12 @@ class SettingsManager(
                 if (prefs[newKey] == null) prefs[newKey] = carried
                 prefs.remove(oldKey)
             }
+            val carriedPack = prefs[RETIRED_DLC_KEY_LOCAL_SCREEN] ?: return@edit
+            if (!carriedPack) {
+                prefs[KEY_SCREEN_OCR_ENABLED] = false
+                prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] = false
+            }
+            prefs.remove(RETIRED_DLC_KEY_LOCAL_SCREEN)
         }
     }
 

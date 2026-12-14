@@ -518,10 +518,9 @@ object SettingsKeys {
     /** 整屏翻译功能开关：开了悬浮窗才可用整屏翻译。默认开（原 DLC_TRANSLATION_ENABLED 现值平移）。 */
     const val TRANSLATION_ENABLED = "translation_enabled"
 
-    // 以下三条是「装载态」本体，无对应功能开关，随各自那一步退役时删除：
-    // dlc_local_screen_enabled 随步 2（识屏还原，闸改看模型态）、dlc_toolbox_* 随步 6（toolbox 内置常开）。
-    /** DLC「本地识屏」包装载开关（要素①判死对象，dlc-as-plain-import 步 2 删除）。 */
-    const val DLC_LOCAL_SCREEN_ENABLED = "dlc_local_screen_enabled"
+    // 以下两条是「装载态」本体，无对应功能开关，随步 6（toolbox 内置常开）删除。
+    // DLC_LOCAL_SCREEN_ENABLED 已随步 2 删除：识屏页两格改看模型态，运行时闸只剩伞开关与各自子开关；
+    // 旧名进 SettingsWhitelist.RETIRED_KEYS，旧导出包照收。
     /** DLC「小工具」包是否已导入（步 6 内置常开后删除）。 */
     const val DLC_TOOLBOX_IMPORTED = "dlc_toolbox_imported"
     /** DLC「小工具」包装载开关（步 6 内置常开后删除）。 */
@@ -594,8 +593,6 @@ object SettingsKeys {
         const val SCREEN_VISION_MODEL = ""
         const val SCREEN_VISION_FAIL_COUNT = 0
         const val SCREEN_LOCAL_VISION_ENABLED = false
-        // 值平移自改名前的同义键，老用户不因改名换档位
-        const val DLC_LOCAL_SCREEN_ENABLED = false
         const val DLC_TOOLBOX_IMPORTED = false
         const val DLC_TOOLBOX_ENABLED = true
         const val ASR_MAIN_ENABLED = true
@@ -770,7 +767,7 @@ object BackupExportKeys {
         // 内置选择器开关（严格口径 2026-12-07：用户的偏好不能从官方重新获取，故随包走）
         SettingsKeys.BUILTIN_FILE_PICKER_ENABLED,
         SettingsKeys.DEVELOPER_MODE_ENABLED, SettingsKeys.ASR_MAIN_ENABLED,
-        SettingsKeys.EMBEDDING_ENABLED, SettingsKeys.DLC_LOCAL_SCREEN_ENABLED,
+        SettingsKeys.EMBEDDING_ENABLED,
         SettingsKeys.DLC_TOOLBOX_ENABLED, SettingsKeys.DLC_TOOLBOX_IMPORTED,
         SettingsKeys.TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,

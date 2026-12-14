@@ -33,7 +33,7 @@
 | `steps/LegacyTtsModelCleanup.kt` | 旧版 4 模块 ONNX（`enc_p/dp/flow/dec.onnx`，~73MB）→ 删除整个 `tts_model` 目录，置 `ttsLegacyDetected` | 1.9.0 | `LegacyMigration.STEPS` |
 | `steps/LegacyTtsNativeLibCleanup.kt` | 旧版下载的 `tts_model/lib/<abi>/`（~20MB）→ 删除；置 `ttsLegacyDetected` | 1.9.0 | `LegacyMigration.STEPS` |
 | `steps/LegacyTtsSwitchReset.kt` | `ttsLegacyDetected == true` 时关闭两个语音开关（主界面 / 悬浮窗） | 1.9.0 | `LegacyMigration.STEPS`（必须排在最后） |
-| `steps/LegacyDlcSwitchRename.kt` | DLC 装载轴退役（dlc-as-plain-import 步 1）：`dlc_asr_enabled`→`asr_main_enabled`、`dlc_embedding_enabled`→`embedding_enabled`、`dlc_translation_enabled`→`translation_enabled`，把在用的值搬进新名并摘掉旧名 | DLC 迁移铺开后的第二个版本 | `LegacyMigration.STEPS`（总线侧 `ConversionStepId.DLC_SWITCH_RENAME`，挂在 V1_8_1～V1_10_0 全部六档 tag 上——旧名引入版本逐 tag grep 实证：`dlc_embedding_enabled`/`dlc_local_screen_enabled` 自 1.8.1、`dlc_asr_enabled`/`dlc_translation_enabled` 自 1.8.2；挂漏哪档，那档用户在用的档位就会被新名默认值静默覆盖。钉在 `TagStepMappingTest`） |
+| `steps/LegacyDlcSwitchRename.kt` | DLC 装载轴退役（dlc-as-plain-import 步 1、步 2）：`dlc_asr_enabled`→`asr_main_enabled`、`dlc_embedding_enabled`→`embedding_enabled`、`dlc_translation_enabled`→`translation_enabled`，把在用的值搬进新名并摘掉旧名；`dlc_local_screen_enabled` 无新名（装载轴整条退役），显式关过的按保真规则把 `screen_ocr_enabled`/`screen_local_vision_enabled` 落 false、显式开或缺席都不动子开关 | DLC 迁移铺开后的第二个版本 | `LegacyMigration.STEPS`（总线侧 `ConversionStepId.DLC_SWITCH_RENAME`，挂在 V1_8_1～V1_10_0 全部六档 tag 上——旧名引入版本逐 tag grep 实证：`dlc_embedding_enabled`/`dlc_local_screen_enabled` 自 1.8.1、`dlc_asr_enabled`/`dlc_translation_enabled` 自 1.8.2；挂漏哪档，那档用户在用的档位就会被新名默认值静默覆盖。钉在 `TagStepMappingTest`） |
 
 依赖关系：`LegacyTtsSwitchReset` 依赖前两步置位的 `ttsLegacyDetected`，因此 `STEPS` 顺序不可调整。
 

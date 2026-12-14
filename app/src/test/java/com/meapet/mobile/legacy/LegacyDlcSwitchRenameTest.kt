@@ -125,4 +125,62 @@ class LegacyDlcSwitchRenameTest {
         assertTrue("旧值覆盖了搬家后的新值", sm.isAsrMainEnabled())
         assertFalse(rawHas("dlc_asr_enabled"))
     }
+
+    /**
+     * 装载键退役的保真（步 2）：旧语义「生效 = 装载 ∧ 子开关」逐档对照，升级不劣化现行为。
+     *
+     * 显式 false 这一支是真有损害的：老用户靠关装载把这一路关掉（子开关值还留着 true），
+     * 装载轴没了之后那个"关"只有子开关能表达——不落成 false，升级即静默开跑本地识字。
+     */
+    @Test
+    fun `装载键显式关过：子开关落关且旧名摘掉`() {
+        val sm = freshManager()
+        seedLegacy(
+            mapOf(
+                "dlc_local_screen_enabled" to false,
+                "screen_ocr_enabled" to true,
+            ),
+        )
+        runBlocking { step.migrate(LegacyMigrationContext(ctx.filesDir, sm)) }
+        assertFalse("显式关过装载的 OCR 不许升级后静默开跑", sm.isScreenOcrEnabled())
+        assertFalse(sm.isScreenLocalVisionEnabled())
+        assertFalse(rawHas("dlc_local_screen_enabled"))
+    }
+
+    /**
+     * 显式 true 与从没拨过都不动子开关：生效判定本来就由子开关自己表达。
+     * 老用户开着包、OCR 开着——升级后照开；本地识图从没拨过，保持缺席（= 默认关），
+     * 不许迁移替他写一个 true（那是他没做过的选择）。
+     */
+    @Test
+    fun `装载键开着或缺席：子开关照留、不替用户写值`() {
+        val sm = freshManager()
+        seedLegacy(
+            mapOf(
+                "dlc_local_screen_enabled" to true,
+                "screen_ocr_enabled" to true,
+            ),
+        )
+        runBlocking { step.migrate(LegacyMigrationContext(ctx.filesDir, sm)) }
+        assertTrue("开着包的 OCR 升级后被静默关掉", sm.isScreenOcrEnabled())
+        assertFalse(rawHas("dlc_local_screen_enabled"))
+        assertFalse("不许替从没拨过的本地识图写值", rawHas("screen_local_vision_enabled"))
+        assertFalse(sm.isScreenLocalVisionEnabled())
+    }
+
+    /** 装载键缺席 = 从没拨过：什么都不写；搬家后用户再开 OCR，重跑迁移不回滚。 */
+    @Test
+    fun `装载键缺席不写任何东西且迁移幂等`() {
+        val sm = freshManager()
+        runBlocking { step.migrate(LegacyMigrationContext(ctx.filesDir, sm)) }
+        assertFalse(rawHas("dlc_local_screen_enabled"))
+        assertFalse(rawHas("screen_ocr_enabled"))
+        assertFalse(rawHas("screen_local_vision_enabled"))
+        // 搬家后用户自己开 OCR，再跑一次（模拟中断续传）不许被落回关
+        runBlocking {
+            sm.setScreenOcrEnabled(true)
+            step.migrate(LegacyMigrationContext(ctx.filesDir, sm))
+        }
+        assertTrue("重跑迁移把用户新拨的 OCR 落回关", sm.isScreenOcrEnabled())
+    }
 }

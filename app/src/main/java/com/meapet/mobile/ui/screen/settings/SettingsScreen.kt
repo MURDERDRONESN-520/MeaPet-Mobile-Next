@@ -539,9 +539,12 @@ private fun RootPage(
             SettingsEntry(
                 page = SettingsPage.DLC,
                 // 图标暂借"参数"那枚：仓里没有 DLC/拼图形状资源，开发者选项那行也是这么借的。
-                // 真做图标属外观债，不塞进这一刀
+                // 真做图标属外观债，不塞进这一刀。
+                // 读数原先是本地识屏的「装载 · 资源」两轴，那条轴已随步 2 退役；
+                // 本页还挂着嵌入/小工具/ASR/翻译四行（随步 3–7 各自退役），所以入口留着、
+                // 读数改说这页能干什么，不报任何已判死的装载态
                 iconRes = R.drawable.ic_settings_params,
-                summary = dlcLocalPackSummary(state)
+                summary = stringResource(R.string.settings_dlc_import_desc)
             )
         )
         add(

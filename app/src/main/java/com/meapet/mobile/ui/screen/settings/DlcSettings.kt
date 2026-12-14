@@ -70,8 +70,7 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  * 装载行，不加导向识屏的以及其他附加的；2026-11-19 语义嵌入包同形加入第二行）。
  *
  * 两态（同一裁决）：**未导入** ⇒ 连这一行都没有——没导入的包不存在；
- * **已导入** ⇒ 出现这一行，勾选才启用。判定用各自的状态机（本地识屏用包级派生值
- * [SettingsUiState.dlcLocalScreenImported]，嵌入用 [EmbeddingModelState]），
+ * **已导入** ⇒ 出现这一行，勾选才启用。判定用各自的状态机（嵌入用 [EmbeddingModelState]），
  * 不用开关值——用开关当条件的话，关掉装载这行会整个消失，用户找不到重新装载的地方。
  *
  * **长按某行进多选并选中该行**（小组件页同款逻辑，人 2026-11-15 定；两包共一页后
@@ -82,11 +81,8 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  * 同模型同维度再导入仍然有效）。
  *
  * 多选态通过 [DlcFabState] 递给设置页的 FAB 槽（＋/垃圾桶/✕ 都不在本文件渲染——
- * 它们固定屏幕右下角、与内容不在一个层面、不随页面滚动）。本地识屏的装载是**第二道闸**，
- * 不是替换：没装载时识屏页那两格不渲染、**运行时也不生效**（闸在
- * `ScreenRecognitionController` 的 `localOcrEffective` / `localVisionEffective`），
- * 子开关值保留，重新装载回到原样；嵌入包同理（闸在 `LocalEmbeddingPath.available`，
- * 经 `dlc_embedding_enabled`）。
+ * 它们固定屏幕右下角、与内容不在一个层面、不随页面滚动）。本地识屏已不在本页（dlc-as-plain-import
+ * 步 2 还原）：导入面与开关回到识屏页自己那一区，运行时生效只看伞开关与各自子开关。
  */
 @Composable
 internal fun DlcScreen(
@@ -95,7 +91,6 @@ internal fun DlcScreen(
     darkTheme: Boolean,
 ) {
     var selecting by rememberSaveable { mutableStateOf(false) }
-    var localScreenSelected by rememberSaveable { mutableStateOf(false) }
     var embeddingSelected by rememberSaveable { mutableStateOf(false) }
     var toolboxSelected by rememberSaveable { mutableStateOf(false) }
     var asrSelected by rememberSaveable { mutableStateOf(false) }
@@ -104,29 +99,7 @@ internal fun DlcScreen(
     var showLangDialog by rememberSaveable { mutableStateOf(false) }
     val selectingTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
 
-    if (state.dlcLocalScreenImported) {
-        SettingsCard {
-            SettingsSwitchRow(
-                label = stringResource(R.string.settings_dlc_local_enable),
-                // 说明一概不给（人 2026-11-15 裁：开态那句「已装载：识屏页出现…」也去——
-                // 装没装载行标签本身已说清，原理性长句不进设置页）
-                checked = state.dlcLocalScreenEnabled,
-                darkTheme = darkTheme,
-                onCheckedChange = { if (!selecting) viewModel.updateDlcLocalScreenEnabled(it) },
-                modifier = Modifier
-                    .background(selectingTint.takeIf { selecting && localScreenSelected } ?: Color.Transparent)
-                    .combinedClickable(
-                        onClick = { if (selecting) localScreenSelected = !localScreenSelected },
-                        onLongClick = {
-                            selecting = true
-                            localScreenSelected = true
-                        },
-                    ),
-            )
-        }
-    }
     if (state.embeddingModelState != EmbeddingModelState.NotImported) {
-        Spacer(Modifier.height(8.dp))
         SettingsCard {
             SettingsSwitchRow(
                 label = stringResource(R.string.settings_dlc_embedding_enable),
@@ -257,16 +230,13 @@ internal fun DlcScreen(
     DlcFabState.selecting = selecting
     DlcFabState.onExitSelecting = {
         selecting = false
-        localScreenSelected = false
         embeddingSelected = false
         toolboxSelected = false
     }
     DlcFabState.onUnload = {
         selecting = false
-        if (localScreenSelected) viewModel.unloadDlcLocalScreenPack()
         if (embeddingSelected) viewModel.unloadDlcEmbeddingPack()
         if (toolboxSelected) viewModel.unloadDlcToolboxPack()
-        localScreenSelected = false
         embeddingSelected = false
         toolboxSelected = false
     }
@@ -364,25 +334,4 @@ internal fun DlcImportFab(
             }
         }
     }
-}
-
-/**
- * 设置根列表那行的摘要：第一格是装载态，第二格是资源态（导入与装载两轴分开，丙）。
- *
- * 资源态取"两路任一就绪即算就绪"的宽松口径：这包是捆绑卖的，
- * 只导入了 OCR 也算"资源部分在场"。
- */
-internal fun dlcLocalPackSummaryParts(state: SettingsUiState): Pair<Int, Int> {
-    val ocrReady = state.ppOcrModelState is PpOcrModelState.Ready
-    val vlmReady = state.smolVlmModelState is SmolVlmModelState.Ready
-    return (if (state.dlcLocalScreenEnabled) R.string.settings_dlc_pack_loaded
-            else R.string.settings_dlc_pack_off) to
-        (if (ocrReady || vlmReady) R.string.settings_dlc_pack_res_present
-         else R.string.settings_dlc_pack_res_missing)
-}
-
-@Composable
-internal fun dlcLocalPackSummary(state: SettingsUiState): String {
-    val (loaded, res) = dlcLocalPackSummaryParts(state)
-    return stringResource(R.string.settings_screen_summary_join_fmt, stringResource(loaded), stringResource(res))
 }

@@ -504,7 +504,7 @@ SOFTWARE.
     <string name="settings_screen_vision_off">识图未开</string>
     <string name="settings_screen_channel_enable">启用图像通道</string>
     <string name="settings_screen_channel_need_api">需 Android 11 及以上</string>
-    <string name="settings_screen_channel_need_model">需先在 DLC 页导入本地识屏包</string>
+    <string name="settings_screen_channel_need_model">需先在本页导入本地识字模型</string>
     <string name="settings_screen_channel_on">已开启：文字读空时截取屏幕像素，仅在本地识字、不上传</string>
     <string name="settings_screen_channel_off">关闭中：只读窗口文字，绝不截屏</string>
     <string name="settings_screen_vision_enable">启用识图</string>
@@ -520,8 +520,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_probe">检测识图能力</string>
     <string name="settings_screen_cloud_fail_fmt">云端识图已连续失败 %1$d 次，已回退本地识屏。修改配置或重新检测可恢复。</string>
     <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
-    <string name="settings_screen_local_enable">启用本地识图模型</string>
-    <string name="settings_screen_local_need_model">需先在 DLC 页导入本地识屏包</string>
+    <string name="settings_screen_local_enable">启用本地识图</string>
+    <string name="settings_screen_local_need_model">需先在本页导入本地识图模型</string>
     <string name="settings_screen_local_on">已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）</string>
     <string name="settings_screen_local_off">关闭中：只读文字，不看画面</string>
     <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
@@ -543,6 +543,25 @@ SOFTWARE.
     <string name="settings_screen_service_bound_notice">系统里这一格已经打开，但服务没绑上：不是你的设置问题，是系统侧绑不动它——常见于开机久了服务连接数占满（这台机器上同时挂着不少无障碍与悬浮服务时尤其明显）。\n可行的两步：重启一次手机；或在系统无障碍列表里把「梅尔识屏」关掉再打开一次。仍不行就先关掉几个不用的无障碍服务，再回来开本服务。</string>
     <string name="settings_screen_open_system_settings">去系统设置启用</string>
     <string name="settings_import_failed">导入失败</string>
+    <!-- 本地模型卡与本地识图摘要（dlc-as-plain-import 步 2 还原 a8109868 删掉的形状） -->
+    <string name="settings_import_again">重新导入</string>
+    <string name="settings_ocr_model_ready">OCR 模型已导入</string>
+    <string name="settings_ocr_model_ready_desc">端侧识字模型就绪；截图仅在本地识别、不上传</string>
+    <string name="settings_ocr_model_importing">正在导入 OCR 模型…</string>
+    <string name="settings_ocr_model_importing_desc">正在解压资源包，请稍候</string>
+    <string name="settings_ocr_model_not_imported">OCR 模型未导入</string>
+    <string name="settings_ocr_model_not_imported_desc">端侧识字需 PP-OCRv4 模型（检测+识别+字典，约 15MB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_vision_model_ready">识图模型已导入</string>
+    <string name="settings_vision_model_ready_desc">端侧看图模型就绪；画面只在本机推理、不上传</string>
+    <string name="settings_vision_model_importing">正在导入识图模型…</string>
+    <string name="settings_vision_model_importing_desc">三件套约 262MB，解压需要一点时间</string>
+    <string name="settings_vision_model_not_imported">识图模型未导入</string>
+    <string name="settings_vision_model_not_imported_desc">端侧看图需 SmolVLM2-256M（视觉编码器/解码器/词嵌入/词表，约 262MB）。从本地 zip 导入，不下载。</string>
+    <string name="settings_screen_local_section">导入本地识图模型</string>
+    <string name="settings_screen_local_ready">模型已导入</string>
+    <string name="settings_screen_local_not_ready">模型未导入</string>
+    <string name="settings_screen_local_watch_on">本机看图已开</string>
+    <string name="settings_screen_local_watch_off">本机看图未开</string>
     <string name="settings_shizuku_not_installed">Shizuku：未安装</string>
     <string name="settings_shizuku_not_running">Shizuku：已安装，未激活</string>
     <string name="settings_shizuku_no_permission">Shizuku：已激活，未授权</string>
@@ -1077,14 +1096,8 @@ SOFTWARE.
     <!-- ── DLCSettings.kt：可选包的装载面（人 2026-11-15 裁：DLC 页管启用，功能格留在原页）──
          措辞铁律：装载 ≠ 导入。"待装载"只说资源没进设备，不许暗示拨了开关模型就到了 -->
     <string name="settings_page_dlc">DLC</string>
-    <string name="settings_screen_ocr_not_loaded">本地识字未装载</string>
-    <string name="settings_dlc_local_enable">装载本地识屏包</string>
     <string name="settings_dlc_embedding_enable">装载语义嵌入包</string>
     <string name="settings_dlc_toolbox_enable">装载小工具包</string>
-    <string name="settings_dlc_pack_loaded">已装载</string>
-    <string name="settings_dlc_pack_off">未装载</string>
-    <string name="settings_dlc_pack_res_present">资源已导入（至少一路）</string>
-    <string name="settings_dlc_pack_res_missing">待装载：模型未导入</string>
     <string name="settings_dlc_import_desc">导入 DLC 包</string>
     <string name="settings_dlc_import_failed_fmt">导入失败：%1$s</string>
     <string name="settings_dlc_unload_desc">卸载选中的 DLC 包</string>
