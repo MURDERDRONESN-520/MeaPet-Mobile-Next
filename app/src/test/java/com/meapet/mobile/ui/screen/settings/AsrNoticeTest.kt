@@ -1,0 +1,56 @@
+/*
+ * Copyright 2026 FlexiAtom
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+package com.meapet.mobile.ui.screen.settings
+
+import com.meapet.mobile.R
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * 「启用端侧语音识别」开关行的可读文案钉子（dlc-as-plain-import 步 3）。
+ *
+ * 钉的是分支映射，同识屏的 `ScreenRecognitionNoticeTest`：文案本体在三语
+ * strings.xml，这里判「哪一态给哪条资源」。
+ *
+ * 立钉的理由与 `settings_asr_main_desc` 旧值有关：它写死「已开启：…」，
+ * 只按「模型在不在」选支——用户把功能开关拨回去之后，那一行仍说「已开启」，
+ * 而按了麦克风只得到「语音识别已关闭」回执，两句打脸。要素①判死后，
+ * 这一行照识屏样板给现值：未就绪 / 开 / 关 三档各说各的话。
+ */
+class AsrNoticeTest {
+
+    /** 模型不在：指本页导入，不提开关档位。 */
+    @Test
+    fun missingModelPointsAtThisPageNotAtTheSwitch() {
+        assertEquals(R.string.settings_asr_need_model, asrMainNoticeRes(modelReady = false, enabled = false))
+        assertEquals(R.string.settings_asr_need_model, asrMainNoticeRes(modelReady = false, enabled = true))
+    }
+
+    /** 开态说开态的后果。 */
+    @Test
+    fun onBranchStatesOnConsequence() {
+        assertEquals(R.string.settings_asr_main_on, asrMainNoticeRes(modelReady = true, enabled = true))
+    }
+
+    /** 关掉不得还写「已开启」——这一格正是旧写法出错的那一态。 */
+    @Test
+    fun offBranchDoesNotClaimOn() {
+        assertEquals(R.string.settings_asr_main_off, asrMainNoticeRes(modelReady = true, enabled = false))
+    }
+}

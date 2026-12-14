@@ -56,7 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.ui.component.filePickerHost
-import com.meapet.mobile.asr.AsrModelState
 import com.meapet.mobile.tts.translation.TranslationLang
 import com.meapet.mobile.tts.translation.TranslationModelState
 import com.meapet.mobile.knowledge.embedding.EmbeddingModelState
@@ -93,7 +92,6 @@ internal fun DlcScreen(
     var selecting by rememberSaveable { mutableStateOf(false) }
     var embeddingSelected by rememberSaveable { mutableStateOf(false) }
     var toolboxSelected by rememberSaveable { mutableStateOf(false) }
-    var asrSelected by rememberSaveable { mutableStateOf(false) }
     var translationSelected by rememberSaveable { mutableStateOf(false) }
     /** 翻译目标语言选择弹窗（按钮显示当前 autonym，点选即落盘）。 */
     var showLangDialog by rememberSaveable { mutableStateOf(false) }
@@ -134,27 +132,6 @@ internal fun DlcScreen(
                         onLongClick = {
                             selecting = true
                             toolboxSelected = true
-                        },
-                    ),
-            )
-        }
-    }
-    // fa-asr DLC 包：未导入连行都没有（两态）；已导入才出现装载开关行（分类判据见 docs/dlc/package-classification.md）。
-    if (state.asrModelState != AsrModelState.NotImported) {
-        Spacer(Modifier.height(8.dp))
-        SettingsCard {
-            SettingsSwitchRow(
-                label = stringResource(R.string.settings_dlc_asr_enable),
-                checked = state.asrMainEnabled,
-                darkTheme = darkTheme,
-                onCheckedChange = { if (!selecting) viewModel.updateAsrMainEnabled(it) },
-                modifier = Modifier
-                    .background(selectingTint.takeIf { selecting && asrSelected } ?: Color.Transparent)
-                    .combinedClickable(
-                        onClick = { if (selecting) asrSelected = !asrSelected },
-                        onLongClick = {
-                            selecting = true
-                            asrSelected = true
                         },
                     ),
             )

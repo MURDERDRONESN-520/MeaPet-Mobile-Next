@@ -45,6 +45,21 @@ check_alive() { # 样板侧：完成后必须存在
   else printf '  [缺]   %-52s\n' "$label"; fi
 }
 
+check_alive_each() { # 同上，但每个目标文件都要各自命中——只有一半算没到位
+  # 用在「实现文件 + 页面挂载点」两处的场合：模型卡文件建了、页面却没挂，
+  # 编译照样过（internal 未用不报错），聚合计数会把它读成「已到位」。
+  local label="$1" pattern="$2"; shift 2
+  local n total=0 miss=0 f
+  alive_total=$((alive_total+1))
+  for f in "$@"; do
+    n="$(hits "$pattern" "$f")"; total=$((total + ${n:-0}))
+    [ "${n:-0}" -gt 0 ] || miss=$((miss+1))
+  done
+  if [ "$miss" -eq 0 ] && [ "$total" -gt 0 ]; then
+    alive_ok=$((alive_ok+1)); printf '  [在]   %-52s %s 处\n' "$label" "$total"
+  else printf '  [缺]   %-52s（%d 个目标文件无命中）\n' "$label" "$miss"; fi
+}
+
 echo "=== A0 迁移读数 · dlc-as-plain-import ==="
 
 # ---------- 判死侧 ----------
@@ -82,8 +97,11 @@ done
 # ---------- 迁移增量（档位只由这两组算） ----------
 echo "[迁移增量] 新导入面与新键"
 check_alive "A2  识屏页导入入口（还原 a8109868 删掉的）" 'pickZip|importPpOcrModelZip|importSmolVlmModelZip' "$SRC/ui/screen/settings/ScreenRecognitionSettings.kt"
-check_alive "A3  语音页 ASR 模型卡"                     'importAsrModelZip|AsrModelCard' "$SRC/ui/screen/settings/VoiceSettings.kt"
-check_alive "A4  对话页嵌入模型卡（新做）"              'importEmbeddingModelZip|EmbeddingModelCard' "$SRC/ui/screen/settings/ChatSettings.kt"
+# 实现落在独立文件 AsrSettings.kt、由 SettingsScreen 的 VOICE 分支挂载（与发声同页不同卡），
+# 故判据查「实现 + 挂载点」两处，不是 VoiceSettings.kt 本身。
+check_alive_each "A3  语音页 ASR 模型卡"                'AsrModelCard|AsrSection' "$SRC/ui/screen/settings/AsrSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
+# 步 5 的挂载点同样在 SettingsScreen 的 CHAT 分支（挂 EmbeddingSection）
+check_alive_each "A4  对话页嵌入模型卡（新做）"         'importEmbeddingModelZip|EmbeddingModelCard|EmbeddingSection' "$SRC/ui/screen/settings/ChatSettings.kt" "$SRC/ui/screen/settings/SettingsScreen.kt"
 # \b 判据：DLC_EMBEDDING_ENABLED 里 EMBEDDING 前是 `_`（词字符）不构成边界，故不误判。
 check_alive "A5  新键 ASR_MAIN_ENABLED"                 '\bASR_MAIN_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
 check_alive "A5  新键 EMBEDDING_ENABLED"                '\bEMBEDDING_ENABLED\b' "$SRC/settings/SettingsKeys.kt"

@@ -931,6 +931,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (!c.settingsManager.isAsrMainEnabled()) {
+            // 语音键照在、按了不录音：给一句为什么，否则看起来像坏了
+            android.widget.Toast.makeText(this, R.string.asr_switch_off, android.widget.Toast.LENGTH_SHORT).show()
             mainVoiceHeld = false
             return
         }

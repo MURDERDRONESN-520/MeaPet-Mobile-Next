@@ -444,11 +444,10 @@ private fun ChatPage(
 ) {
     val state by chatViewModel.state.collectAsState()
     val petSettings by settingsViewModel.state.collectAsState()
-    // 主界面 ASR：按住说话状态 + 双闸（导入态 Ready + 功能开关）决定语音键显隐
-    // （显隐改只看模型态落在步 3，dlc-as-plain-import 要素①）
+    // 主界面 ASR：按住说话状态；语音键显隐只看模型在不在（dlc-as-plain-import 要素①）——
+    // 功能开关关掉时键还在，按了由 mainVoiceStart 给回执，关掉不等于消失
     val asrListening by (asrListening ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsState(false)
-    val asrAvailable = petSettings.asrModelState is com.meapet.mobile.asr.AsrModelState.Ready &&
-        petSettings.asrMainEnabled
+    val asrAvailable = petSettings.asrModelState is com.meapet.mobile.asr.AsrModelState.Ready
     val petAdjusting = petSettings.petAdjusting
     val petAdjustArmed = petSettings.petAdjustArmed
     // 会话代际变化（清空/撤销恢复）时重建滚动状态：LazyListState 里存着旧列表的

@@ -1248,8 +1248,19 @@ SOFTWARE.
     <string name="overlay_region_hint">ドラッグで文字を選択 · 離すとコピー · タップでキャンセル</string>
     <string name="asr_state_listening">聞き取り中…話し終わったら離してください</string>
     <string name="asr_state_error">音声認識に失敗しました</string>
-    <string name="settings_dlc_asr_enable">オンデバイス音声認識パックをロード</string>
+    <!-- オンデバイス音声認識：インポート面とスイッチを音声ページへ移動（dlc-as-plain-import ステップ 3） -->
+    <string name="settings_section_asr">音声認識</string>
+    <string name="settings_asr_main">オンデバイス音声認識を有効化</string>
+    <string name="settings_asr_main_on">オン：押し続けた音声を端末内で認識して反映、アップロードはしません</string>
+    <string name="settings_asr_main_off">オフ：押し続けても認識しません。マイクボタンはそのままあり、押すと通知が出ます</string>
+    <string name="settings_asr_need_model">先にこのページで音声認識モデルをインポート</string>
+    <string name="settings_asr_model_ready">音声認識モデルはインポート済み</string>
+    <string name="settings_asr_model_ready_desc">オンデバイス認識モデルの準備完了。音声は端末内でのみ処理し、アップロードしません</string>
+    <string name="settings_asr_model_importing">音声認識モデルをインポート中…</string>
+    <string name="settings_asr_model_not_imported">音声認識モデル未インポート</string>
+    <string name="settings_asr_model_not_imported_desc">オンデバイス音声認識には Paraformer（モデル＋トークン＋VAD、約 75MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
     <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
+    <string name="asr_switch_off">音声認識はオフです：このページでオンにしてから使ってください</string>
     <string name="asr_need_record_permission">マイク権限がありません。設定で許可してからもう一度お試しください</string>
     <string name="settings_asr_only_fill">入力のみ（自動送信なし）</string>
     <string name="settings_asr_only_fill_desc">認識結果を入力欄に入れるだけで自動送信しません</string>

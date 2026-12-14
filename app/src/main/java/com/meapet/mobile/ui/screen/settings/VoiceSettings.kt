@@ -126,22 +126,9 @@ internal fun TtsSection(
                 onCheckedChange = { viewModel.updateTtsSkipParentheses(it) },
                 enabled = true
             )
-            // 语音识别仅填写（默认开）：结果只进输入框不自动发送，与 talk-to-mea 口径一致。
-            // 现状仍是「ASR 未导入 / 开关关掉 → 整行不渲染」——那道「关闭即隐藏」的闸长在样板自己内部，
-            // 由步 3 改成「行照渲染、enabled = modelReady」（dlc-as-plain-import 要素①）。本步只平移键名。
-            if (state.asrModelState != com.meapet.mobile.asr.AsrModelState.NotImported &&
-                state.asrMainEnabled
-            ) {
-                SettingsSwitchRow(
-                    label = stringResource(R.string.settings_asr_only_fill),
-                    description = stringResource(R.string.settings_asr_only_fill_desc),
-                    checked = state.asrOnlyFill,
-                    darkTheme = darkTheme,
-                    onCheckedChange = { viewModel.updateAsrOnlyFill(it) },
-                    enabled = true
-                )
-            }
-            // 整屏翻译目标语言已移到 DLC 页「装载端侧翻译包」行的目标语言按钮（见 DlcSettings）
+            // 语音识别的两格（功能开关 + 仅填写）已搬到本页的 AsrSection：
+            // 它不是发声的一部分，且「关闭即隐藏」那道闸已按 dlc-as-plain-import 要素①拆掉
+            // 整屏翻译目标语言仍在 DLC 页「装载端侧翻译包」行的目标语言按钮（随步 4 搬回本页）
         }
     }
 

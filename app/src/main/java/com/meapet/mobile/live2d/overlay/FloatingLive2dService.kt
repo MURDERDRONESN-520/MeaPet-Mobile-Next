@@ -56,8 +56,6 @@ import com.meapet.mobile.app.AppContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 import com.meapet.mobile.screen.ScreenAskOutcome
@@ -960,20 +958,17 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** fa-asr：模型导入态 + 功能开关，变化时同步悬浮输入条麦克风按钮。 */
+    /** fa-asr：模型导入态决定麦克风按钮显隐，变化时同步悬浮输入条。 */
     private fun observeAsrAvailability() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {
-            combine(
-                container.asrModelManager.state,
-                container.settingsManager.asrMainEnabledFlow,
-            ) { state, enabled ->
-                // 显隐口径改为「只看模型在不在」落在步 3（dlc-as-plain-import 要素①）
-                state is com.meapet.mobile.asr.AsrModelState.Ready && enabled
-            }.distinctUntilChanged().collect { available ->
+            container.asrModelManager.state.collect { state ->
+                // 显隐只看模型在不在（dlc-as-plain-import 要素①：开关值不得决定界面有没有）。
+                // 功能开关关掉时按钮仍在，按了由 onVoiceStart 给回执——关掉不等于消失
+                val available = state is com.meapet.mobile.asr.AsrModelState.Ready
                 inputWindow?.setAsrAvailable(available)
                 if (!available) {
-                    // 拨开关/删模型时若正在录音，停下避免卡住
+                    // 删模型时若正在录音，停下避免卡住
                     voiceHeld = false
                     voiceEnsureJob?.cancel()
                     asrController?.stop()
@@ -1024,7 +1019,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onSend = ::sendFromOverlay,
             onClose = { inputWindow?.hide() },
             petName = (applicationContext as? MeaPetApplication)?.container?.settingsManager?.getPetName().orEmpty(),
-            // fa-asr：模型导入 + 装载开关都开才显示「按住说话」（DLC 两轴分离：导入≠装载）
+            // fa-asr：模型在场即显示「按住说话」；功能开关关掉也显示，按了给回执（要素①）
             onVoiceStart = asrController?.let { ctrl ->
                 {
                     voiceHeld = true
@@ -1032,8 +1027,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     when {
                         container?.asrModelManager?.isModelReady() != true ->
                             bubbleWindow?.addBubble(getString(R.string.asr_need_import))
-                        container.settingsManager.isAsrMainEnabled() != true ->
+                        container.settingsManager.isAsrMainEnabled() != true -> {
+                            // 按钮照在、按了不录音：得说一句为什么，否则看起来像坏了
+                            bubbleWindow?.addBubble(getString(R.string.asr_switch_off))
                             android.util.Log.d("FloatingLive2d", "ASR 功能开关关闭，忽略按住说话")
+                        }
                         // 缺录音权限：Shizuku 已授权就先补，补完仍按住才 start（异步竞态见 voiceHeld）
                         !ShizukuAutoGrant.isGranted(this@FloatingLive2dService, ManagedPermission.RECORD_AUDIO) -> {
                             voiceEnsureJob?.cancel()
@@ -1062,11 +1060,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 }
             },
         )
-        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前双闸同步一次
+        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前模型态同步一次
         val container = (applicationContext as? MeaPetApplication)?.container
         inputWindow?.setAsrAvailable(
-            container?.asrModelManager?.state?.value is com.meapet.mobile.asr.AsrModelState.Ready &&
-                container?.settingsManager?.isAsrMainEnabled() == true
+            container?.asrModelManager?.state?.value is com.meapet.mobile.asr.AsrModelState.Ready
         )
     }
 

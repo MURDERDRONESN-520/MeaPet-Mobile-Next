@@ -1254,8 +1254,19 @@ SOFTWARE.
     <string name="overlay_region_hint">拖动框选要识别的文字 · 松手复制 · 轻点取消</string>
     <string name="asr_state_listening">正在听…松开说完</string>
     <string name="asr_state_error">语音识别失败</string>
-    <string name="settings_dlc_asr_enable">装载端侧语音识别包</string>
+    <!-- 端侧语音识别：导入面与开关已搬到语音页（dlc-as-plain-import 步 3），DLC 装载行随之撤销 -->
+    <string name="settings_section_asr">语音识别</string>
+    <string name="settings_asr_main">启用端侧语音识别</string>
+    <string name="settings_asr_main_on">已开启：按住说话在本机识别并填入，不上传</string>
+    <string name="settings_asr_main_off">关闭中：按住说话不识别；麦克风按钮仍在，按了会提示</string>
+    <string name="settings_asr_need_model">需先在本页导入语音识别模型</string>
+    <string name="settings_asr_model_ready">语音识别模型已导入</string>
+    <string name="settings_asr_model_ready_desc">端侧识别模型就绪；语音只在本机处理、不上传</string>
+    <string name="settings_asr_model_importing">正在导入语音识别模型…</string>
+    <string name="settings_asr_model_not_imported">语音识别模型未导入</string>
+    <string name="settings_asr_model_not_imported_desc">端侧语音识别需 Paraformer（模型 + 词表 + VAD，约 75MB）。从本地 zip 导入，不下载、不打进应用。</string>
     <string name="asr_need_import">请先导入端侧语音识别包</string>
+    <string name="asr_switch_off">语音识别已关闭：在本页打开后才能用</string>
     <string name="asr_need_record_permission">无录音权限，请在设置中允许后重试</string>
     <string name="settings_asr_only_fill">语音仅填写</string>
     <string name="settings_asr_only_fill_desc">识别结果只填进输入框，不自动发送</string>

@@ -1249,8 +1249,19 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="overlay_region_hint">Drag to select text · release to copy · tap to cancel</string>
     <string name="asr_state_listening">Listening… release when done</string>
     <string name="asr_state_error">Speech recognition failed</string>
-    <string name="settings_dlc_asr_enable">Load on-device speech pack</string>
+    <!-- On-device speech recognition: import surface and switch moved to the voice page (dlc-as-plain-import step 3) -->
+    <string name="settings_section_asr">Speech recognition</string>
+    <string name="settings_asr_main">Enable on-device speech recognition</string>
+    <string name="settings_asr_main_on">On: hold-to-talk is recognized on this device and filled in, never uploaded</string>
+    <string name="settings_asr_main_off">Off: hold-to-talk does not recognize; the microphone button stays and taps get a notice</string>
+    <string name="settings_asr_need_model">Import the speech recognition model on this page first</string>
+    <string name="settings_asr_model_ready">Speech recognition model imported</string>
+    <string name="settings_asr_model_ready_desc">The on-device recognition model is ready; audio is processed only on this device and never uploaded</string>
+    <string name="settings_asr_model_importing">Importing the speech recognition model…</string>
+    <string name="settings_asr_model_not_imported">Speech recognition model not imported</string>
+    <string name="settings_asr_model_not_imported_desc">On-device speech recognition needs Paraformer (model + tokens + VAD, about 75MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
     <string name="asr_need_import">Import the on-device speech pack first</string>
+    <string name="asr_switch_off">Speech recognition is off: turn it on in settings to use it</string>
     <string name="asr_need_record_permission">No microphone permission. Allow it in settings and try again.</string>
     <string name="settings_asr_only_fill">Fill only (no auto-send)</string>
     <string name="settings_asr_only_fill_desc">Put recognition result in the input box without sending</string>

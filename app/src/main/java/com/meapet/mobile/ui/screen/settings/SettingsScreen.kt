@@ -356,6 +356,9 @@ internal fun SettingsScreen(
 
                     SettingsPage.VOICE -> {
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
+                        // 端侧语音识别同区（dlc-as-plain-import 步 3）：它和发声都发生在语音这一页，
+                        // 导入面与开关就该在这一页——独立一卡，与发声卡方向不同（一说一识）
+                        SettingsCard { AsrSection(state, settingsViewModel, darkTheme) }
                         // 取诗两张卡放一起：这两格是一件事的两条线。
                         // 必须套 Column——Box 会把两个子节点叠在同一处画，
                         // 于是「任意关键词」压在「古诗词」上、两行标签互相穿字（2026-11-05 真机截屏所见）。

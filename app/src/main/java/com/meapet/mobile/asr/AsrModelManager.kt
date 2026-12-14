@@ -132,6 +132,16 @@ class AsrModelManager(private val context: Context) {
         }
     }
 
+    /**
+     * 删除模型目录并刷新状态。引擎侧没有常驻 session（`AsrController` 按次取 `modelDirPath()`），
+     * 所以不需要先释放引擎——与 OCR/VLM 那两家的差别只在引擎是否长持有。
+     */
+    suspend fun deleteModel(): Boolean = withContext(Dispatchers.IO) {
+        val ok = modelDir.deleteRecursively()
+        refreshState()
+        ok
+    }
+
     private fun writeEntry(
         zis: ZipInputStream,
         target: File,

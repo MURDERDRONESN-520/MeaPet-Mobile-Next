@@ -2128,6 +2128,16 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setAsrMainEnabled(enabled) }
     }
 
+    /** 从本地 zip 导入 ASR 三件套（Paraformer + tokens + VAD）。 */
+    fun importAsrModelZip(uri: android.net.Uri) {
+        viewModelScope.launch { asrModelManager.importFromZip(uri) }
+    }
+
+    /** 删除 ASR 模型（引擎不常驻，无需先释放）。 */
+    fun deleteAsrModel() {
+        viewModelScope.launch { asrModelManager.deleteModel() }
+    }
+
     /**
      * 卸载小工具包：声明包无模型资源可删，只清导入态并撤掉内存注册（装载开关保留，
      * 重新导入即回到原样——对齐其他 DLC 两轴分离）。
