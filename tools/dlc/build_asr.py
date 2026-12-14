@@ -35,11 +35,9 @@ import argparse
 from pathlib import Path
 
 from dlc_common import (
-    ID_ASR, add_common_args, build_manifest, collect_sources,
-    default_out, die, finish, write_zip,
+    add_common_args, collect_sources, default_out, die, finish, write_zip,
 )
 
-TITLE = "端侧语音识别包（Paraformer-zh-small + Silero VAD）"
 ZIP_NAME = "DLC-asr.zip"
 DEFAULT_MODEL_DIR = Path("~/models/MeaPet-DLC/asr-src").expanduser()
 FILES = ["model.int8.onnx", "tokens.txt", "silero_vad.onnx"]
@@ -62,15 +60,14 @@ def main() -> None:
     }
 
     try:
-        sources = collect_sources(mapping, ID_ASR)
-        manifest = build_manifest(ID_ASR, TITLE, files=[n for _, n in sources])
+        sources = collect_sources(mapping)
     except Exception as e:
         die(str(e))
         return
 
     out = default_out(ZIP_NAME, args.out)
-    write_zip(out, manifest, sources)
-    finish(ID_ASR, out, manifest, do_verify=not args.no_verify)
+    write_zip(out, sources)
+    finish(out, sources, do_verify=not args.no_verify)
 
 
 if __name__ == "__main__":
