@@ -1011,6 +1011,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 模型态变化（导入/删除）也要即时刷新：没模型的功能不进菜单
         serviceScope.launch { container.ppOcrModelManager.state.collect { refreshToolboxItems() } }
         serviceScope.launch { container.translationModelManager.state.collect { refreshToolboxItems() } }
+        serviceScope.launch { container.ttsModelManager.state.collect { refreshToolboxItems() } }
     }
 
     /**
@@ -1023,13 +1024,19 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         val ids = buildSet {
             val ocrReady = container.ppOcrModelManager.isModelReady()
             val translateReady = container.translationModelManager.isModelReady()
+            val ttsReady = container.ttsModelManager.state.value is com.meapet.mobile.tts.model.TtsModelState.Ready
             if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.OCR_COPY) && ocrReady) {
                 add(ToolboxCapabilities.OCR_COPY)
             }
-            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.OCR_READ_ALOUD) && ocrReady) {
+            // OCR 朗读要识字 + TTS 语音包两套模型（triggerOcrReadAloudFromOverlay 查的是 TTS），
+            // 缺任一都是「没开启的功能」，不进菜单。
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.OCR_READ_ALOUD) &&
+                ocrReady && ttsReady
+            ) {
                 add(ToolboxCapabilities.OCR_READ_ALOUD)
             }
-            if (sm.isToolboxEnabled() && sm.isTranslationEnabled() && translateReady) {
+            // 整屏翻译走 readScreen(ocrOnly)，要识字 + 翻译两套模型（triggerScreenTranslateFromOverlay）。
+            if (sm.isToolboxEnabled() && sm.isTranslationEnabled() && ocrReady && translateReady) {
                 add(ToolboxCapabilities.SCREEN_TRANSLATE)
             }
             if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.CLEAR_TRANSLATION)) {

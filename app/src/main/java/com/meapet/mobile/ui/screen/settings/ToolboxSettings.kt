@@ -67,11 +67,15 @@ internal fun ToolboxListSection(
     SectionTitle(stringResource(R.string.settings_section_toolbox_list))
     ToolboxCapabilities.KNOWN.forEach { id ->
         val label = ToolboxCapabilities.labelResOf(id) ?: return@forEach
+        val ocrReady = state.ppOcrModelState is com.meapet.mobile.screen.ocr.PpOcrModelState.Ready
+        val ttsReady = state.ttsModelState is com.meapet.mobile.tts.model.TtsModelState.Ready
+        val translateReady = state.translationModelState is com.meapet.mobile.tts.translation.TranslationModelState.Ready
         val modelReady = when (id) {
-            ToolboxCapabilities.OCR_COPY, ToolboxCapabilities.OCR_READ_ALOUD ->
-                state.ppOcrModelState is com.meapet.mobile.screen.ocr.PpOcrModelState.Ready
-            ToolboxCapabilities.SCREEN_TRANSLATE ->
-                state.translationModelState is com.meapet.mobile.tts.translation.TranslationModelState.Ready
+            ToolboxCapabilities.OCR_COPY -> ocrReady
+            // OCR 朗读要识字 + TTS 两套模型（与悬浮菜单 refreshToolboxItems 同口径）
+            ToolboxCapabilities.OCR_READ_ALOUD -> ocrReady && ttsReady
+            // 整屏翻译走 OCR，要识字 + 翻译两套模型
+            ToolboxCapabilities.SCREEN_TRANSLATE -> ocrReady && translateReady
             else -> true
         }
         val checked = state.toolboxItemEnabled[id] == true &&
