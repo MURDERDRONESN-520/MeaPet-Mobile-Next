@@ -95,8 +95,9 @@ object SettingsWhitelist {
      * 2026-12-13 再加 1 键（MCP 服务器列表）→ 98；MCP token 走凭据前缀，不计入。
      * 2026-12-15 toolbox 两键随内置裁定退出表（dlc-as-plain-import 步 6）→ 95。
      * 2026-12-15 再加 1 键（TOOLBOX_ENABLED：小工具功能开关，人裁它作并列设置页、允许是否启用）→ 96。
+     * 2026-12-15 再加 4 键（五项小工具各配独立开关，翻译那项复用 TRANSLATION_ENABLED）→ 100。
      */
-    const val KEY_COUNT = 96
+    const val KEY_COUNT = 100
 
     /**
      * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。

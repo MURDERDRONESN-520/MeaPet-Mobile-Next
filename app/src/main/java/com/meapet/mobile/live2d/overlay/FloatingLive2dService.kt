@@ -43,6 +43,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import com.meapet.mobile.app.MeaPetApplication
+import com.meapet.mobile.screen.dlc.ToolboxCapabilities
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
@@ -960,16 +961,21 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     }
 
     /**
-     * fa-asr：麦克风按钮显隐只看**功能开关**（启用功能开关，合法）——开关关掉按钮隐藏，
-     * 开关开着按钮恒在；模型没导入时按钮也在，按了由 onVoiceStart 给 `asr_need_import` 回执，
-     * 不把「导入前不可见」这套 DLC 显隐带回来。模型态另起一条 collect：删模型时若正在录音，
-     * 停下避免卡住（这与显隐无关，是录音生命周期）。
+     * fa-asr：麦克风按钮显隐绑**此功能是否开启**＝功能开关开 ∧ 模型已导入
+     * （人裁 2026-12-15：「隐藏应绑定是否开启此功能」，推翻此前只看开关、模型没导入
+     * 按钮仍在给回执的实现）。缺模型或开关关都隐藏——没开启的功能不露入口。
+     * 模型态还兼一条职责：删模型时若正在录音，停下避免卡住（录音生命周期，与显隐无关）。
      */
     private fun observeAsrAvailability() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {
-            container.settingsManager.asrMainEnabledFlow.collect { enabled ->
-                inputWindow?.setAsrAvailable(enabled)
+            kotlinx.coroutines.flow.combine(
+                container.settingsManager.asrMainEnabledFlow,
+                container.asrModelManager.state,
+            ) { enabled, modelState ->
+                enabled && modelState is com.meapet.mobile.asr.AsrModelState.Ready
+            }.collect { available ->
+                inputWindow?.setAsrAvailable(available)
             }
         }
         serviceScope.launch {
@@ -994,8 +1000,46 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         serviceScope.launch {
             container.settingsManager.toolboxEnabledFlow.collect { enabled ->
                 menuWindow?.setToolboxAvailable(enabled)
+                refreshToolboxItems()
             }
         }
+        // 每一项开关变化都重算可用集合（读同步 getter，多条 collect 无状态竞争）
+        container.settingsManager.toolboxItemFlows.values.forEach { flow ->
+            serviceScope.launch { flow.collect { refreshToolboxItems() } }
+        }
+        serviceScope.launch { container.settingsManager.translationEnabledFlow.collect { refreshToolboxItems() } }
+        // 模型态变化（导入/删除）也要即时刷新：没模型的功能不进菜单
+        serviceScope.launch { container.ppOcrModelManager.state.collect { refreshToolboxItems() } }
+        serviceScope.launch { container.translationModelManager.state.collect { refreshToolboxItems() } }
+    }
+
+    /**
+     * 重算「当前可用的小工具」集合并推给菜单：每项开关开 ∧ 依赖模型已就绪才进菜单。
+     * 没开启的功能不显示（人裁 2026-12-15）。翻译那项真值在 translationEnabled。
+     */
+    private fun refreshToolboxItems() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        val sm = container.settingsManager
+        val ids = buildSet {
+            val ocrReady = container.ppOcrModelManager.isModelReady()
+            val translateReady = container.translationModelManager.isModelReady()
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.OCR_COPY) && ocrReady) {
+                add(ToolboxCapabilities.OCR_COPY)
+            }
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.OCR_READ_ALOUD) && ocrReady) {
+                add(ToolboxCapabilities.OCR_READ_ALOUD)
+            }
+            if (sm.isToolboxEnabled() && sm.isTranslationEnabled() && translateReady) {
+                add(ToolboxCapabilities.SCREEN_TRANSLATE)
+            }
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.CLEAR_TRANSLATION)) {
+                add(ToolboxCapabilities.CLEAR_TRANSLATION)
+            }
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.FPS_OVERLAY)) {
+                add(ToolboxCapabilities.FPS_OVERLAY)
+            }
+        }
+        menuWindow?.setToolboxItemsAvailable(ids)
     }
 
     // ================ Overlay sub-windows ================
@@ -1038,8 +1082,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onSend = ::sendFromOverlay,
             onClose = { inputWindow?.hide() },
             petName = (applicationContext as? MeaPetApplication)?.container?.settingsManager?.getPetName().orEmpty(),
-            // fa-asr：按钮显隐绑功能开关（关掉即隐藏——人裁 2026-12-14 认定这种显隐合法）；
-            // 开关开着时模型没导入按钮也在，按了给 asr_need_import 回执，不把 DLC 的「导入前不可见」带回来
+            // fa-asr：按钮显隐绑「此功能是否开启」＝开关开 ∧ 模型就绪（人裁 2026-12-15），
+            // 没开启就不显示。下面两条回执仅兜底竞态（按住瞬间模型被删/开关被关），非常态路径。
             onVoiceStart = asrController?.let { ctrl ->
                 {
                     voiceHeld = true
@@ -1080,10 +1124,14 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 }
             },
         )
-        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前功能开关态同步一次
+        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前「开关 ∧ 模型就绪」同步一次
         val container = (applicationContext as? MeaPetApplication)?.container
-        inputWindow?.setAsrAvailable(container?.settingsManager?.isAsrMainEnabled() == true)
+        inputWindow?.setAsrAvailable(
+            container?.settingsManager?.isAsrMainEnabled() == true &&
+                container.asrModelManager.isModelReady()
+        )
         menuWindow?.setToolboxAvailable(container?.settingsManager?.isToolboxEnabled() == true)
+        refreshToolboxItems()
     }
 
     /** 切换锁定态（内存态）：锁定后人物不可拖动/缩放，轻触操作不变。 */

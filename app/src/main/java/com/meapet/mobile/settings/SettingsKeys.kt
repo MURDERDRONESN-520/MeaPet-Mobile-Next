@@ -525,6 +525,18 @@ object SettingsKeys {
     // 只管五项小工具用不用，不决定设置页存不存在。旧 dlc_toolbox_* 的值不迁移：旧语义是
     // 「装没装过声明包」，与「用不用小工具」不是同一件事，拿它当新键初始值会代人拨开关。
     const val TOOLBOX_ENABLED = "toolbox_enabled"
+
+    // 五项小工具各配独立功能开关（人裁 2026-12-15「五项全配独立开关」）。翻译那项复用
+    // TRANSLATION_ENABLED；其余四项各一条。都只管「这一项用不用」，不决定界面有没有——
+    // 依赖模型的项没导入时开关拨不动（enabled=modelReady）、菜单里不显示；这项能力没开启。
+    /** OCR 识别并复制。 */
+    const val TOOLBOX_OCR_COPY_ENABLED = "toolbox_ocr_copy_enabled"
+    /** OCR 识别并朗读。 */
+    const val TOOLBOX_OCR_READ_ALOUD_ENABLED = "toolbox_ocr_read_aloud_enabled"
+    /** 清空翻译贴图（跟着整屏翻译，无模型依赖）。 */
+    const val TOOLBOX_CLEAR_TRANSLATION_ENABLED = "toolbox_clear_translation_enabled"
+    /** FPS 读数（Shizuku 授权，无模型依赖）。 */
+    const val TOOLBOX_FPS_ENABLED = "toolbox_fps_enabled"
     // DLC_LOCAL_SCREEN_ENABLED 已随步 2 删除：识屏页两格改看模型态，运行时闸只剩伞开关与各自子开关。
 
     /**
@@ -599,6 +611,10 @@ object SettingsKeys {
         const val EMBEDDING_ENABLED = true
         const val TRANSLATION_ENABLED = true
         const val TOOLBOX_ENABLED = true
+        const val TOOLBOX_OCR_COPY_ENABLED = true
+        const val TOOLBOX_OCR_READ_ALOUD_ENABLED = true
+        const val TOOLBOX_CLEAR_TRANSLATION_ENABLED = true
+        const val TOOLBOX_FPS_ENABLED = true
         const val TRANSLATION_TARGET_LANG = "en"
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
@@ -769,8 +785,11 @@ object BackupExportKeys {
         SettingsKeys.DEVELOPER_MODE_ENABLED, SettingsKeys.ASR_MAIN_ENABLED,
         SettingsKeys.EMBEDDING_ENABLED,
         SettingsKeys.TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
-        // 小工具功能开关（人裁 2026-12-15：toolbox 作为并列设置页，允许是否启用功能）
-        SettingsKeys.TOOLBOX_ENABLED,
+        // 小工具功能开关（人裁 2026-12-15：toolbox 作为并列设置页，允许是否启用功能；
+        // 五项各配独立开关）
+        SettingsKeys.TOOLBOX_ENABLED, SettingsKeys.TOOLBOX_OCR_COPY_ENABLED,
+        SettingsKeys.TOOLBOX_OCR_READ_ALOUD_ENABLED, SettingsKeys.TOOLBOX_CLEAR_TRANSLATION_ENABLED,
+        SettingsKeys.TOOLBOX_FPS_ENABLED,
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
         SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,
         SettingsKeys.OVERLAY_CONTENT_PROBE_DONE,

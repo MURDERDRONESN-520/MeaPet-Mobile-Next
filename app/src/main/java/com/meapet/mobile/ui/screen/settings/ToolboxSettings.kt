@@ -20,9 +20,6 @@ package com.meapet.mobile.ui.screen.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -55,37 +52,49 @@ internal fun ToolboxSwitchSection(state: SettingsUiState, viewModel: SettingsVie
 }
 
 /**
- * 五项小工具一览（只读）。
+ * 五项小工具一览：每项一个独立功能开关（人裁 2026-12-15「五项全配独立开关」）。
  *
- * 五项都复用既有引擎、本身没有需要导入的模型（`ToolboxCapabilities` 类注），所以这里
- * 只给「前置条件在哪」，不提供导入按钮：OCR 两项看识屏页的识字模型，
- * 整屏翻译看本页翻译卡，清空贴图跟着整屏翻译，FPS 读数需要 Shizuku 授权。
- * 这一卡纯说明、不吞交互，故不随总开关置灰。
+ * 依赖模型的项（OCR 两项看识字模型、整屏翻译看翻译模型）没导入时开关拨不动
+ * （`enabled = modelReady`）——没开启的功能不该被拨开；的前置说明仍展示告诉人去哪导入。
+ * 清空贴图跟着整屏翻译、FPS 靠 Shizuku 授权，无模型依赖，开关恒可拨。
  */
 @Composable
-internal fun ToolboxListSection() {
+internal fun ToolboxListSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    darkTheme: Boolean,
+) {
     SectionTitle(stringResource(R.string.settings_section_toolbox_list))
     ToolboxCapabilities.KNOWN.forEach { id ->
         val label = ToolboxCapabilities.labelResOf(id) ?: return@forEach
-        Text(
-            text = stringResource(label),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(vertical = 2.dp),
-        )
-        Text(
-            text = stringResource(toolboxPrerequisiteRes(id)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
+        val modelReady = when (id) {
+            ToolboxCapabilities.OCR_COPY, ToolboxCapabilities.OCR_READ_ALOUD ->
+                state.ppOcrModelState is com.meapet.mobile.screen.ocr.PpOcrModelState.Ready
+            ToolboxCapabilities.SCREEN_TRANSLATE ->
+                state.translationModelState is com.meapet.mobile.tts.translation.TranslationModelState.Ready
+            else -> true
+        }
+        val checked = state.toolboxItemEnabled[id] == true &&
+            state.toolboxEnabled
+        val enabled = state.toolboxEnabled && modelReady
+        SettingsSwitchRow(
+            label = stringResource(label),
+            description = stringResource(toolboxPrerequisiteRes(id, modelReady)),
+            checked = checked,
+            darkTheme = darkTheme,
+            onCheckedChange = { viewModel.updateToolboxItemEnabled(id, it) },
+            enabled = enabled,
         )
     }
 }
 
-private fun toolboxPrerequisiteRes(id: String): Int = when (id) {
-    ToolboxCapabilities.OCR_COPY, ToolboxCapabilities.OCR_READ_ALOUD -> R.string.settings_toolbox_prereq_ocr
-    ToolboxCapabilities.SCREEN_TRANSLATE -> R.string.settings_toolbox_prereq_translate
-    ToolboxCapabilities.CLEAR_TRANSLATION -> R.string.settings_toolbox_prereq_clear
-    ToolboxCapabilities.FPS_OVERLAY -> R.string.settings_toolbox_prereq_fps
+private fun toolboxPrerequisiteRes(id: String, modelReady: Boolean): Int = when {
+    !modelReady && (id == ToolboxCapabilities.OCR_COPY || id == ToolboxCapabilities.OCR_READ_ALOUD) ->
+        R.string.settings_toolbox_prereq_ocr
+    !modelReady && id == ToolboxCapabilities.SCREEN_TRANSLATE ->
+        R.string.settings_toolbox_prereq_translate
+    id == ToolboxCapabilities.CLEAR_TRANSLATION -> R.string.settings_toolbox_prereq_clear
+    id == ToolboxCapabilities.FPS_OVERLAY -> R.string.settings_toolbox_prereq_fps
     else -> R.string.settings_toolbox_prereq_default
 }
 
@@ -102,5 +111,5 @@ internal fun ToolboxPage(state: SettingsUiState, viewModel: SettingsViewModel, d
     Column(Modifier.fillMaxWidth().blockedWhen(!state.toolboxEnabled)) {
         SettingsCard { TranslationSection(state, viewModel, darkTheme) }
     }
-    SettingsCard { ToolboxListSection() }
+    SettingsCard { ToolboxListSection(state, viewModel, darkTheme) }
 }

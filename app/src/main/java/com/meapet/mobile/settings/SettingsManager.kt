@@ -206,6 +206,10 @@ class SettingsManager(
     private val KEY_EMBEDDING_ENABLED = booleanPreferencesKey(SettingsKeys.EMBEDDING_ENABLED)
     private val KEY_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.TRANSLATION_ENABLED)
     private val KEY_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_ENABLED)
+    private val KEY_TOOLBOX_OCR_COPY_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_OCR_COPY_ENABLED)
+    private val KEY_TOOLBOX_OCR_READ_ALOUD_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_OCR_READ_ALOUD_ENABLED)
+    private val KEY_TOOLBOX_CLEAR_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_CLEAR_TRANSLATION_ENABLED)
+    private val KEY_TOOLBOX_FPS_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_FPS_ENABLED)
     /** 改名前的旧名，只作一次性搬值的读侧（见 migrateDlcKeyNames）。 */
     private val RETIRED_DLC_KEY_ASR = booleanPreferencesKey("dlc_asr_enabled")
     private val RETIRED_DLC_KEY_EMBEDDING = booleanPreferencesKey("dlc_embedding_enabled")
@@ -614,6 +618,22 @@ class SettingsManager(
     val toolboxEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_ENABLED
     }
+
+    /** 五项小工具各自的独立开关流（人裁 2026-12-15「五项全配独立开关」）。 */
+    val toolboxItemFlows: Map<String, Flow<Boolean>> = mapOf(
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY to dataStore.data.map { prefs ->
+            prefs[KEY_TOOLBOX_OCR_COPY_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_OCR_COPY_ENABLED
+        },
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD to dataStore.data.map { prefs ->
+            prefs[KEY_TOOLBOX_OCR_READ_ALOUD_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_OCR_READ_ALOUD_ENABLED
+        },
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.CLEAR_TRANSLATION to dataStore.data.map { prefs ->
+            prefs[KEY_TOOLBOX_CLEAR_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_CLEAR_TRANSLATION_ENABLED
+        },
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.FPS_OVERLAY to dataStore.data.map { prefs ->
+            prefs[KEY_TOOLBOX_FPS_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_FPS_ENABLED
+        },
+    )
 
     /** 整屏翻译目标语言流（非法值回落 English）。 */
     val translationTargetLangFlow: Flow<String> = dataStore.data.map { prefs ->
@@ -1140,6 +1160,20 @@ class SettingsManager(
     /** 小工具功能开关（默认开）。 */
     fun isToolboxEnabled(): Boolean =
         currentPrefs()[KEY_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_ENABLED
+
+    /** 某一项小工具的独立开关（翻译那项走 isTranslationEnabled，这里只管其余四项）。 */
+    fun isToolboxItemEnabled(id: String): Boolean = when (id) {
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY ->
+            currentPrefs()[KEY_TOOLBOX_OCR_COPY_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_OCR_COPY_ENABLED
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD ->
+            currentPrefs()[KEY_TOOLBOX_OCR_READ_ALOUD_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_OCR_READ_ALOUD_ENABLED
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.CLEAR_TRANSLATION ->
+            currentPrefs()[KEY_TOOLBOX_CLEAR_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_CLEAR_TRANSLATION_ENABLED
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.FPS_OVERLAY ->
+            currentPrefs()[KEY_TOOLBOX_FPS_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_FPS_ENABLED
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE -> isTranslationEnabled()
+        else -> true
+    }
 
     /** 整屏翻译目标语言。 */
     fun getTranslationTargetLang(): String =
@@ -1749,6 +1783,18 @@ class SettingsManager(
 
     suspend fun setToolboxEnabled(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TOOLBOX_ENABLED] = enabled }
+    }
+
+    /** 某一项小工具的独立开关写入（翻译那项走 setTranslationEnabled）。 */
+    suspend fun setToolboxItemEnabled(id: String, enabled: Boolean) {
+        val key = when (id) {
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY -> KEY_TOOLBOX_OCR_COPY_ENABLED
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD -> KEY_TOOLBOX_OCR_READ_ALOUD_ENABLED
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.CLEAR_TRANSLATION -> KEY_TOOLBOX_CLEAR_TRANSLATION_ENABLED
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.FPS_OVERLAY -> KEY_TOOLBOX_FPS_ENABLED
+            else -> return
+        }
+        cachedPrefs = dataStore.edit { prefs -> prefs[key] = enabled }
     }
 
     /**

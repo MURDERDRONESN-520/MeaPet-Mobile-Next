@@ -303,6 +303,8 @@ data class SettingsUiState(
     val translationEnabled: Boolean = SettingsKeys.Defaults.TRANSLATION_ENABLED,
     /** 小工具功能开关（默认开；人裁 2026-12-15，悬浮菜单「小工具」组显隐绑它）。 */
     val toolboxEnabled: Boolean = SettingsKeys.Defaults.TOOLBOX_ENABLED,
+    /** 五项小工具各自独立开关（翻译那项的真值在 translationEnabled，这里也镜像一份便于统一渲染）。 */
+    val toolboxItemEnabled: Map<String, Boolean> = emptyMap(),
     /** 整屏翻译目标语言（默认 English）。 */
     val translationTargetLang: String = "en",
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
@@ -507,6 +509,9 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             translationModelState = translationModelManager.state.value,
             translationEnabled = settingsManager.isTranslationEnabled(),
             toolboxEnabled = settingsManager.isToolboxEnabled(),
+            toolboxItemEnabled = com.meapet.mobile.screen.dlc.ToolboxCapabilities.KNOWN.associateWith {
+                settingsManager.isToolboxItemEnabled(it)
+            },
             translationTargetLang = settingsManager.getTranslationTargetLang(),
         )
     }
@@ -630,6 +635,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(translationModelManager.state) { s, st -> s.copy(translationModelState = st) }
         subscribe(settingsManager.translationEnabledFlow) { s, e -> s.copy(translationEnabled = e) }
         subscribe(settingsManager.toolboxEnabledFlow) { s, e -> s.copy(toolboxEnabled = e) }
+        // 五项小工具独立开关：四项各订自己的 flow，翻译那项镜像 translationEnabled。
+        settingsManager.toolboxItemFlows.forEach { (id, flow) ->
+            subscribe(flow) { s, e -> s.copy(toolboxItemEnabled = s.toolboxItemEnabled + (id to e)) }
+        }
+        subscribe(settingsManager.translationEnabledFlow) { s, e ->
+            s.copy(toolboxItemEnabled = s.toolboxItemEnabled +
+                (com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE to e))
+        }
         subscribe(settingsManager.translationTargetLangFlow) { s, v -> s.copy(translationTargetLang = v) }
 
 
@@ -913,6 +926,15 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 小工具功能开关。 */
     fun updateToolboxEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setToolboxEnabled(enabled) }
+    }
+
+    /** 某一项小工具的独立开关（翻译那项走 updateTranslationEnabled）。 */
+    fun updateToolboxItemEnabled(id: String, enabled: Boolean) {
+        if (id == com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE) {
+            updateTranslationEnabled(enabled)
+            return
+        }
+        viewModelScope.launch { settingsManager.setToolboxItemEnabled(id, enabled) }
     }
 
     /** 整屏翻译目标语言。 */

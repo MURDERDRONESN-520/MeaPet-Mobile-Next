@@ -167,6 +167,8 @@ class OverlayMenuWindow(
     private var toolboxRow: LinearLayout? = null
     private var toolboxExpanded = false
     private val toolboxChildViews = mutableListOf<View>()
+    /** 当前可用的小工具 id（开关开 ∧ 模型就绪）；没开启的功能不进菜单。null=未初始化（全显）。 */
+    private var toolboxAvailableIds: Set<String>? = null
 
     init {
         rootView = LinearLayout(ctx).apply {
@@ -438,6 +440,15 @@ class OverlayMenuWindow(
         if (!available) resetToolboxChildren()
     }
 
+    /**
+     * 更新「当前可用的小工具」集合：每项开关开 ∧（依赖模型的）模型已导入才进菜单。
+     * 没开启的功能不该显示（人裁 2026-12-15）。若正展开则就地重建子项。
+     */
+    fun setToolboxItemsAvailable(ids: Set<String>) {
+        toolboxAvailableIds = ids
+        if (toolboxExpanded) refreshToolboxChildren()
+    }
+
     /** 点击小工具行：就地展开/收起子项（不关菜单，与锁定行同范式）。 */
     private fun refreshToolboxChildren() {
         toolboxChildViews.forEach { rootView.removeView(it) }
@@ -448,6 +459,7 @@ class OverlayMenuWindow(
         val rowIndex = rootView.indexOfChild(row)
         com.meapet.mobile.screen.dlc.CapabilityRegistry.toolboxEntries
             .filter { com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(it.id) != null }
+            .filter { id -> toolboxAvailableIds?.contains(id.id) ?: true }
             .forEachIndexed { offset, entry ->
                 val label = ctx.getString(com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(entry.id)!!)
                 // 子项无图标（人裁 2026-11-26）：纯文字 + 缩进，视觉上归属小工具行

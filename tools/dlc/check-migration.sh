@@ -113,6 +113,7 @@ check_alive "A5  新键 EMBEDDING_ENABLED"                '\bEMBEDDING_ENABLED\b
 check_alive "A5  新键 TRANSLATION_ENABLED"              '\bTRANSLATION_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
 # 小工具功能开关（人裁 2026-12-15）：它是功能开关、不是被判死的装载开关，钉它键名恒在
 check_alive "A5  功能开关 TOOLBOX_ENABLED"              '\bTOOLBOX_ENABLED\b' "$SRC/settings/SettingsKeys.kt"
+check_alive "A5  五项独立开关 *_ENABLED"               'TOOLBOX_(OCR_COPY|OCR_READ_ALOUD|CLEAR_TRANSLATION|FPS)_ENABLED' "$SRC/settings/SettingsKeys.kt"
 check_alive "A6  RETIRED_KEYS 含 DLC 旧名"              'dlc_[a-z_]+_(enabled|imported)' "$SRC/backup/SettingsWhitelist.kt"
 
 # ---------- 档位 ----------
