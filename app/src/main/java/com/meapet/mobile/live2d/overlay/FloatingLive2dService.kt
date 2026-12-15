@@ -191,6 +191,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         if (container == null) null
         else com.meapet.mobile.asr.AsrController(
             scope = serviceScope,
+            callbackScope = serviceScope,
             modelDirPath = container.asrModelManager.modelDirPath(),
             onSegment = { text ->
                 val container = (applicationContext as? MeaPetApplication)?.container
@@ -219,6 +220,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 true
             },
             onState = { state ->
+                // 反馈落在输入框占位本体（整条替换为「正在录音」/「识别中」），不靠变色——
+                // 变色处正是手指按住的位置，按住即被遮。
+                inputWindow?.setAsrPhase(state)
                 when (state) {
                     com.meapet.mobile.asr.AsrController.State.Listening ->
                         bubbleWindow?.addBubble(getString(R.string.asr_state_listening))

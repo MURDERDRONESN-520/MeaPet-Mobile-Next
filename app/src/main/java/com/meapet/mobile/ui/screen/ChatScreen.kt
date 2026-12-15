@@ -188,8 +188,8 @@ fun ChatScreenContent(
     /** 主界面 ASR「关掉仅填写」时的待发送文字（直接发送，不进输入框）。 */
     pendingAsrSend: kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.emptyFlow(),
     onPendingAsrSendConsumed: () -> Unit = {},
-    /** 主界面语音是否正在听（驱动输入条提示）。 */
-    asrListening: kotlinx.coroutines.flow.StateFlow<Boolean>? = null,
+    /** 主界面语音阶段（驱动输入框占位文案：采音期「正在录音」、松手后「识别中」）。 */
+    asrState: kotlinx.coroutines.flow.StateFlow<com.meapet.mobile.asr.AsrController.State>? = null,
     /** 主界面「按住说话」开始/结束（MainActivity 持有 AsrController + 权限）。 */
     onVoiceStart: () -> Unit = {},
     onVoiceStop: () -> Unit = {},
@@ -379,7 +379,7 @@ fun ChatScreenContent(
                 onOpenDiary = { currentPage = Page.DIARY },
                 onShowNotes = { if (notesViewModel != null) currentPage = Page.NOTES },
                 onOpenAffection = { currentPage = Page.AFFECTION },
-                asrListening = asrListening,
+                asrState = asrState,
                 notesFlow = notesViewModel?.notes,
                 notesViewModel = notesViewModel,
                 onVoiceStart = onVoiceStart,
@@ -433,8 +433,8 @@ private fun ChatPage(
     onOpenDiary: () -> Unit,
     onShowNotes: () -> Unit,
     onOpenAffection: () -> Unit,
-    /** 主界面语音输入：监听态 + 按住说话回调（MainActivity 持有 AsrController + 权限）。 */
-    asrListening: kotlinx.coroutines.flow.StateFlow<Boolean>? = null,
+    /** 主界面语音输入：阶段流（驱动占位文案）+ 按住说话回调（MainActivity 持有 AsrController + 权限）。 */
+    asrState: kotlinx.coroutines.flow.StateFlow<com.meapet.mobile.asr.AsrController.State>? = null,
     /** 记事本待办流（calendar-notes-linkage）：null=无记事本入口，日历不显示待办标贴。 */
     notesFlow: kotlinx.coroutines.flow.StateFlow<List<com.meapet.mobile.notes.NoteItem>>? = null,
     /** 待办弹窗内完整交互（勾选/编辑/回填/新建）所需 VM（widget-calendar-todo-popup，人裁「完全照抄含编辑」）。 */
@@ -444,12 +444,16 @@ private fun ChatPage(
 ) {
     val state by chatViewModel.state.collectAsState()
     val petSettings by settingsViewModel.state.collectAsState()
-    // 主界面 ASR：按住说话状态。语音键显隐绑**此功能是否开启**＝功能开关开 ∧ 模型已导入
+    // 主界面 ASR：语音键显隐绑**此功能是否开启**＝功能开关开 ∧ 模型已导入
     // （人裁 2026-12-15：「隐藏应绑定是否开启此功能」；此前只看开关、模型没导入键仍在给
     // 回执的实现与之冲突）。缺模型或开关关都隐藏——没开启的功能不该露入口。
     // 与之分工：设置页 AsrSection 照渲染、开关 enabled=modelReady（没模型拨不动、给人去导入），
     // 「小节不渲染」才是被判死的 DLC 入口显隐。
-    val asrListening by (asrListening ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsState(false)
+    val asrPhase by (asrState ?: kotlinx.coroutines.flow.MutableStateFlow(
+        com.meapet.mobile.asr.AsrController.State.Idle,
+    )).collectAsState()
+    val asrListening = asrPhase is com.meapet.mobile.asr.AsrController.State.Listening ||
+        asrPhase is com.meapet.mobile.asr.AsrController.State.Recognizing
     val asrAvailable = petSettings.asrMainEnabled &&
         petSettings.asrModelState is com.meapet.mobile.asr.AsrModelState.Ready
     val petAdjusting = petSettings.petAdjusting
@@ -910,6 +914,17 @@ private fun ChatPage(
                     isLoading = state.isLoading,
                     petName = petSettings.petName,
                     barVisible = chatVisible,
+                    // 按住说话期间的占位（人裁 2026-12-15，asr-press-capture-first-feedback）：
+                    // **整条**占位串换掉——「给 梅尔 发个消息...」→「正在录音...」，松手装载/解码时
+                    // →「识别中...」。变色那条已判死（「变色，还全被手指挡住了，不可能看见的」）：
+                    // 变色处正是手指按住的 48dp 本体，按住即被遮。输入框本体照可用、不变暗、不吞点击。
+                    placeholder = when (asrPhase) {
+                        is com.meapet.mobile.asr.AsrController.State.Listening ->
+                            stringResource(R.string.chat_input_recording)
+                        is com.meapet.mobile.asr.AsrController.State.Recognizing ->
+                            stringResource(R.string.chat_input_recognizing)
+                        else -> null
+                    },
                     voiceSlot = {
                         // 主界面「按住说话」：功能开关开 ∧ 模型已导入 + 非档1 才显示；
                         // 按住=start、松开=stop。没开启的功能不露入口（人裁 2026-12-15）。

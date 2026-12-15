@@ -35,12 +35,19 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * 契约（照 FloatingAssistant E3 实测）：
  * - 音频源 `VOICE_COMMUNICATION`：本机 AEC 开箱 enabled（步骤7），支持边念边录；
- * - 缓冲 32KB、读块 4096 样本 = 128ms；队列上限 32 块；
+ * - 缓冲 32KB、读块 4096 样本 = 128ms；
  * - 单次上限 60s；stop 后排空上限 20s；
  * - 采音线程只采不解——PCM 块经 [pcmBlocks] 流交给 VAD/引擎消费，这里不解码。
  *
- * AEC 自检：start 前用 `AcousticEchoCanceler.isAvailable()` + create/getEnabled 探测，
- * 失败由调用方（步骤6）决定降级到"停念再录"，本类只报告状态不替调用方做产品决策。
+ * **队列容量覆盖整段录音**（asr-press-capture-first-feedback，2026-12-15）：旧值 32 块 = 4.096s，
+ * 而消费侧（VAD + 81MB Paraformer 装载，实测 loadMs=4132/4333）现在排在采音之后，
+ * 装载期间没有消费者——容量比装载时间短就会 `trySend` 丢块，正是这次要修的形状。
+ * 现按 [MAX_DURATION_MS] 反推容量，使"消费者还没起来"这一段不丢块（见 [QUEUE_CAPACITY] 的计算式）。
+ * 顺带留一条显式丢弃口 [pollDropped]：AEC 降级=停念再录时，调用方把决策之前已入队的块一次性丢掉。
+ *
+ * AEC 状态：挂在**本次录音会话**的 audioSessionId 上读（[aecStatus]），不再另开一个 AudioRecord 探测——
+ * 旧 `probeAec()` 会与真录并发占麦，Android 12+ 的并发采集策略下是新风险。本类只报告状态，
+ * 降级到"停念再录"由调用方（步骤6）决定。
  */
 class AudioCapture(
     private val scope: CoroutineScope,
@@ -50,10 +57,18 @@ class AudioCapture(
         const val SAMPLE_RATE = 16000
         const val READ_BLOCK = 2048          // 样本数；2048×2B=4096B=128ms@16k（照原项目读块口径）
         const val BUFFER_BYTES = 32 * 1024
-        const val QUEUE_CAPACITY = 32
         const val MAX_DURATION_MS = 60_000L
         const val DRAIN_TIMEOUT_MS = 20_000L
         const val AUDIO_SOURCE = MediaRecorder.AudioSource.VOICE_COMMUNICATION
+
+        /** 一块 [READ_BLOCK] 样本的时长（ms@16k）＝128。 */
+        const val BLOCK_MS = READ_BLOCK * 1000L / SAMPLE_RATE
+
+        /**
+         * 队列容量＝覆盖 [MAX_DURATION_MS] 所需的块数（60s / 128ms → 469）。
+         * 每块 2048 样本 × 2B = 4KB，整队列上限约 1.9 MB——比"装载期丢音频"便宜得多。
+         */
+        const val QUEUE_CAPACITY = ((MAX_DURATION_MS + BLOCK_MS - 1) / BLOCK_MS).toInt()
     }
 
     private val channel = Channel<ShortArray>(QUEUE_CAPACITY)
@@ -66,30 +81,31 @@ class AudioCapture(
     private var recorder: AudioRecord? = null
     private var captureJob: kotlinx.coroutines.Job? = null
 
-    /** AEC 是否可用且默认启用（调用方可据此决定降级）。 */
+    /** AEC 状态（在 [start] 成功后可读，未起录音则为 null）。 */
     data class AecStatus(val available: Boolean, val enabled: Boolean)
-    fun probeAec(): AecStatus {
-        val available = android.media.audiofx.AcousticEchoCanceler.isAvailable()
-        if (!available) return AecStatus(false, false)
-        return try {
-            // 探测用一个临时 session（不 startRecording），只为读 getEnabled 默认值
-            val probe = AudioRecord(
-                AUDIO_SOURCE, SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, BUFFER_BYTES,
-            )
-            val aec = android.media.audiofx.AcousticEchoCanceler.create(probe.audioSessionId)
-            val status = AecStatus(true, aec?.enabled == true)
-            aec?.release()
-            probe.release()
-            status
-        } catch (t: Throwable) {
-            Log.w(TAG, "AEC 探测失败", t)
-            AecStatus(available, false)
-        }
+
+    @Volatile
+    private var _aecStatus: AecStatus? = null
+    val aecStatus: AecStatus? get() = _aecStatus
+
+    /** 队列满被丢弃的块数（消费侧落后时如实可读，不静默）。 */
+    @Volatile
+    var droppedBlocks: Int = 0
+        private set
+
+    /**
+     * 显式取走队首一块（不用消费者那条 [pcmBlocks] 流）。
+     * 用途：AEC 降级"停念再录"时，把决策之前已入队、可能含 TTS 输出的块一次性丢掉。
+     * @return 块样本，或 null = 队列已空。
+     */
+    fun pollDropped(): ShortArray? {
+        val r = channel.tryReceive()
+        return if (r.isSuccess) r.getOrNull() else null
     }
 
     /**
      * 开始录音。重复调用无效（已在录音则忽略）。
+     * AEC 状态在本会话的 audioSessionId 上读，成功后写入 [aecStatus]。
      * @return true = 成功启动；false = AudioRecord 初始化失败（权限/音频源问题）
      */
     fun start(): Boolean {
@@ -112,6 +128,20 @@ class AudioCapture(
         }
         recorder = rec
         rec.startRecording()
+        // AEC 状态挂在本次会话上读（不再另开 AudioRecord 探测）：available=系统支持，enabled=默认生效
+        val available = android.media.audiofx.AcousticEchoCanceler.isAvailable()
+        _aecStatus = if (!available) {
+            AecStatus(false, false)
+        } else {
+            try {
+                val aec = android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId)
+                AecStatus(true, aec?.enabled == true).also { aec?.release() }
+            } catch (t: Throwable) {
+                Log.w(TAG, "AEC 状态读取失败", t)
+                AecStatus(available, false)
+            }
+        }
+        Log.i(TAG, "AEC status=$available/${_aecStatus?.enabled}")
         val startAt = System.currentTimeMillis()
         captureJob = scope.launch(Dispatchers.IO) {
             val buf = ShortArray(READ_BLOCK)
@@ -126,7 +156,12 @@ class AudioCapture(
                         continue
                     }
                     val block = if (n == buf.size) buf.copyOf() else buf.copyOf(n)
-                    channel.trySend(block) // 队列满则丢最旧压力块（只采不解，消费者慢时不阻塞采音线程）
+                    // 队列容量覆盖 MAX_DURATION_MS（见 QUEUE_CAPACITY）；万一仍满，计数并如实出声，
+                    // 不再静默丢块——丢块就是"按住的音频没进来"那种事故的可见读数。
+                    if (channel.trySend(block).isFailure) {
+                        droppedBlocks++
+                        Log.w(TAG, "队列满，丢弃 1 块（累计 $droppedBlocks）")
+                    }
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "采音线程异常", t)

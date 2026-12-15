@@ -608,6 +608,8 @@ SOFTWARE.
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：chat area -->
     <string name="chat_input_placeholder">Message %1$s...</string>
+    <string name="chat_input_recording">Recording...</string>
+    <string name="chat_input_recognizing">Transcribing...</string>
     <!-- attachment-input: attachment chip row above the input bar -->
     <string name="chat_attach_add">Add attachment</string>
     <string name="chat_attach_remove">Remove attachment %1$s</string>

@@ -607,6 +607,8 @@ SOFTWARE.
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：チャット領域 -->
     <string name="chat_input_placeholder">%1$s にメッセージを送る...</string>
+    <string name="chat_input_recording">録音中...</string>
+    <string name="chat_input_recognizing">認識中...</string>
     <!-- attachment-input：入力バー上の添付 chip 行 -->
     <string name="chat_attach_add">添付を追加</string>
     <string name="chat_attach_remove">添付 %1$s を削除</string>

@@ -122,8 +122,14 @@ class MainActivity : ComponentActivity() {
     private val pendingAsrSend = MutableStateFlow<String?>(null)
 
     // ── fa-asr 主界面语音输入（与悬浮窗各自独立实例，只共用 AsrModelManager 模型目录）──
-    /** 主界面语音状态，驱动输入条旁的提示（AsrController 只有回调、无 StateFlow，故这里存一份）。 */
-    private val mainAsrListening = MutableStateFlow(false)
+    /**
+     * 主界面语音阶段，驱动输入框占位文案（AsrController 只有回调、无 StateFlow，故这里存一份）。
+     * 「正在录音」/「识别中」换的是整条占位串（人裁 2026-12-15，见 asr-press-capture-first-feedback）。
+     */
+    private val mainAsrState =
+        MutableStateFlow<com.meapet.mobile.asr.AsrController.State>(
+            com.meapet.mobile.asr.AsrController.State.Idle,
+        )
     /** 按住说话竞态：权限弹窗在途时松手，补完不再 start（对齐悬浮窗 voiceHeld 口径）。 */
     private var mainVoiceHeld = false
 
@@ -135,6 +141,7 @@ class MainActivity : ComponentActivity() {
         val c = container
         com.meapet.mobile.asr.AsrController(
             scope = lifecycleScope,
+            callbackScope = lifecycleScope,
             modelDirPath = c.asrModelManager.modelDirPath(),
             onSegment = { text ->
                 if (c.settingsManager.isAsrOnlyFill()) {
@@ -146,11 +153,7 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onStopSpeech = { c.ttsManager.stop(); true },
-            onState = { state ->
-                mainAsrListening.value =
-                    state is com.meapet.mobile.asr.AsrController.State.Listening ||
-                    state is com.meapet.mobile.asr.AsrController.State.Recognizing
-            },
+            onState = { state -> mainAsrState.value = state },
         )
     }
 
@@ -677,7 +680,7 @@ class MainActivity : ComponentActivity() {
                         onPendingTalkConsumed = { pendingTalk.value = null },
                         pendingAsrSend = pendingAsrSend,
                         onPendingAsrSendConsumed = { pendingAsrSend.value = null },
-                        asrListening = mainAsrListening,
+                        asrState = mainAsrState,
                         onVoiceStart = { mainVoiceStart() },
                         onVoiceStop = { mainVoiceStop() },
                     )

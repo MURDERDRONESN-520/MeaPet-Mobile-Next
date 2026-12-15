@@ -610,6 +610,10 @@ SOFTWARE.
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：聊天区 -->
     <string name="chat_input_placeholder">给 %1$s 发个消息...</string>
+    <!-- asr-press-capture-first-feedback（人裁 2026-12-15）：按住说话期间，输入框占位**整条**换成
+         这两条（不是只换里面的桌宠名）。变色类反馈已判死——变色处正是手指按住的位置，必被遮。 -->
+    <string name="chat_input_recording">正在录音...</string>
+    <string name="chat_input_recognizing">识别中...</string>
     <!-- attachment-input：输入区附件 chip 行 -->
     <string name="chat_attach_add">添加附件</string>
     <string name="chat_attach_remove">移除附件 %1$s</string>
