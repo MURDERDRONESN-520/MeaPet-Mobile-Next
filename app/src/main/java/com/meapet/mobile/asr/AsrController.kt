@@ -86,6 +86,14 @@ class AsrController(
 
     private var job: Job? = null
     private var capture: AudioCapture? = null
+    /**
+     * 本轮收尾 watchdog。修复「录过一次后立即录，第二轮无结果」的回归：
+     * 旧实现每次 [stop] 都挂一个 20s 兜底协程，触发时只看全局 [_active] 就 `job?.cancel()`，
+     * 而 [job] 那时可能已被下一轮覆盖——上一轮的 watchdog 会误杀下一轮会话（字已出、
+     * 立刻重录时正好撞上窗口）。现在 watchdog 捕获本轮 job 身份，只取消本轮；
+     * [start] 开新轮与 [stop] 重挂前都先清掉上一轮遗留的 watchdog，不让它堆积。
+     */
+    private var settleWatchdog: Job? = null
 
     /**
      * 按下即采音：`AudioRecord` 与采音线程立刻起，[State.Listening] 在调用方线程同步发出——
@@ -96,6 +104,10 @@ class AsrController(
     fun start(): Boolean {
         if (!_active.compareAndSet(false, true)) return true
         aecFallback = false
+        // 上一轮若在 stop 后立刻重录，它可能还挂着一个 watchdog： clear 掉，
+        // 免得它到点误杀本轮（本轮接管 job 字段后，旧 watchdog 认的 "job" 就是本轮了）。
+        settleWatchdog?.cancel()
+        settleWatchdog = null
         val cap = AudioCapture(scope)
         if (!cap.start()) {
             // 采音失败：不留半开态（capture 不记账、active 复位），调用方与 UI 都回到未录音
@@ -108,7 +120,8 @@ class AsrController(
         onState(State.Listening)
         Log.i(TAG, "ASR 按下即采音（VAD/引擎装载排在会话协程里）")
 
-        job = scope.launch(Dispatchers.Default) {
+        // 捕获本轮 job 身份：watchdog 只取消这一轮，不碰重录后的新一轮。
+        val thisJob = scope.launch(Dispatchers.Default) {
             var vad: VadSegmenter? = null
             var engine: AsrEngine? = null
             try {
@@ -156,26 +169,37 @@ class AsrController(
                 Log.e(TAG, "ASR 失败", e)
                 emitState(State.Error(e.message ?: "语音识别失败"))
             } finally {
-                // 收尾=停→flush→抽干（flush 必做）
+                // 收尾=停→flush→抽干（flush 必做）。识别出的尾段文本先攒着，不放行前不 emit——
+                // 见下面「_active 先复位」的时序说明。
                 capture?.stop()
                 vad?.flush()
+                val tailTexts = mutableListOf<String>()
                 var tailSegCount = 0
                 while (true) {
                     val seg = vad?.pop() ?: break
                     tailSegCount++
                     val text = engine?.recognize(seg.samples) ?: ""
                     Log.i(TAG, "收尾段#$tailSegCount samples=${seg.samples.size} 文本='$text'")
-                    if (text.isNotBlank()) emitSegment(text)
+                    if (text.isNotBlank()) tailTexts += text
                 }
                 Log.i(TAG, "收尾完成：flush 后抽干 $tailSegCount 段")
                 engine?.close()
                 vad?.close()
                 capture = null
+                // 先复位闸门再出字（回归修复）：旧实现在 :emitSegment 之后才 _active.set(false)，
+                // 而中间隔着 81MB 的 engine.close()/vad.close()——用户「看到最后一句字」时闸门仍关，
+                // 立即重录被 start() 的 compareAndSet 吞掉，看起来「已完成却无反应」。
+                // 现在闸门先放行，尾段文本随后 emit：用户看到字时已经能录下一轮。
+                // 同理 emitState(Idle) 排在尾段文本之后投递，避免迟到的 Idle 盖掉下一轮的 Listening。
                 _active.set(false)
+                settleWatchdog?.cancel()
+                settleWatchdog = null
+                tailTexts.forEach { emitSegment(it) }
                 emitState(State.Idle)
                 Log.d(TAG, "ASR 收摊")
             }
         }
+        job = thisJob
         return true
     }
 
@@ -195,11 +219,18 @@ class AsrController(
         capture?.stop()   // 关闭 channel → collect 自然结束 → finally 执行 flush+抽干
         // 超时兜底：若还没收摊（native 卡死等）强制取消。20s 而不是旧的 8s——
         // 装载现在落在这段收尾窗口里（实测 4.1–4.3s）+ 多段解码，8s 会在慢机上误杀正常收尾。
-        scope.launch {
+        //
+        // 关键（回归修复）：捕获本轮 job 身份，触发时既要 _active 仍 true、又要 job 仍是本轮，
+        // 才取消。否则「第 1 轮 stop → 挂 20s watchdog → 立即录第 2 轮」时，旧 watchdog
+        // 到点会看到 _active=true、job 已被换成第 2 轮，把第 2 轮误杀（症状：重录无结果）。
+        // 先撤掉上一轮遗留的 watchdog，保证同一时刻最多只有本轮一个。
+        settleWatchdog?.cancel()
+        val thisJob = job
+        settleWatchdog = scope.launch {
             kotlinx.coroutines.delay(SETTLE_TIMEOUT_MS)
-            if (_active.get()) {
-                Log.w(TAG, "收尾超时，强制取消")
-                job?.cancel()
+            if (_active.get() && job === thisJob) {
+                Log.w(TAG, "收尾超时，强制取消本轮")
+                thisJob?.cancel()
                 job = null
             }
         }

@@ -133,6 +133,33 @@ class AsrPressCaptureFirstTest {
         assertTrue("失败要回 false", failBranch.contains("return false"))
     }
 
+    /**
+     * 回归钉：「录过一次后立即录，第 2 轮无结果」——上一轮的收尾 watchdog 误杀下一轮。
+     * 旧实现 watchdog 触发时只看全局 `_active` 就 `job?.cancel()`，而 `job` 已被下一轮覆盖。
+     * 修复：watchdog 捕获本轮 job 身份（`job === thisJob` 才取消），且 start/stop
+     * 重挂前都先清掉上一轮遗留的 watchdog，不让它堆积。
+     */
+    @Test
+    fun `收尾watchdog只取消本轮不误杀下一轮`() {
+        val stopBody = functionBody(controllerSource, "fun stop()")
+        assertTrue(
+            "watchdog 触发要判 job 仍是本轮（job === thisJob），不能只看全局 active",
+            stopBody.contains("job === thisJob"),
+        )
+        assertTrue(
+            "watchdog 取消的必须是捕获的本轮 job，不是共享的当前 job",
+            stopBody.contains("thisJob?.cancel()"),
+        )
+        assertTrue("stop 重挂前要清掉上一轮遗留的 watchdog", stopBody.contains("settleWatchdog?.cancel()"))
+        val startBody = functionBody(controllerSource, "fun start(): Boolean")
+        assertTrue("start 开新轮前要清掉上一轮遗留的 watchdog", startBody.contains("settleWatchdog?.cancel()"))
+        assertTrue("start 要把本轮 job 记进共享字段（watchdog 才能比身份）", startBody.contains("job = thisJob"))
+        assertTrue(
+            "本轮正常收摊要撤掉 watchdog（finally 里），不留到 20s 后误伤",
+            startBody.contains("settleWatchdog = null"),
+        )
+    }
+
     // ── 文案层：三语都在、中文逐字对上裁定原话、且不吃桌宠名参数 ──
 
     private fun stringsOf(dir: String): Map<String, String> {
