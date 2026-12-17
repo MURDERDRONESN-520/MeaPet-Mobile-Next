@@ -463,6 +463,46 @@ class SettingsViewModelTest {
     }
 
     /**
+     * 回归（用户 2026-12-17 报「缩放 b 跳变回 a」）：调位草稿态下，摆位 flow 若被
+     * DataStore 的任意写入重发射（如保存基准校准），磁盘旧值会覆回草稿。
+     *
+     * 复现链：位置大小 a=1 → 进调位、缩放到 b=2（草稿，未落盘）→ 保存基准写 DataStore
+     * → petScaleFlow 发射磁盘 a → 草稿必须仍是 b；退出调位后订阅恢复、磁盘值才合入。
+     */
+    @Test
+    fun `调位草稿不被摆位flow的磁盘重发射覆回`() = runTest(dispatcher.scheduler) {
+        // 初值刻意 ≠ 磁盘旧值 a=1：StateFlow 设相同值不去重发射，得让 flow 真的发出一次 1f
+        val scaleFlow = MutableStateFlow(0.3f)
+        whenever(settingsManager.petScaleFlow).thenReturn(scaleFlow)
+        val offXFlow = MutableStateFlow(0.3f)
+        val offYFlow = MutableStateFlow(0.3f)
+        whenever(settingsManager.petOffsetXFlow).thenReturn(offXFlow)
+        whenever(settingsManager.petOffsetYFlow).thenReturn(offYFlow)
+        val vm = newVm()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.beginPetAdjust()                              // 草稿起点 a=1
+        vm.zoomPetScale(2f)                              // 缩放到 b=2（草稿，未落盘）
+        assertEquals(2f, vm.state.value.petScale, 0.001f)
+
+        // 模拟保存基准触发的 DataStore 重发射：磁盘仍是 a=1（草稿还没 commit）
+        scaleFlow.value = 1f
+        offXFlow.value = 0f
+        offYFlow.value = 0f
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("调位态草稿不可被磁盘旧值覆回", 2f, vm.state.value.petScale, 0.001f)
+
+        // 退出调位：草稿落盘、订阅恢复；此时磁盘若发新值才合入
+        vm.endPetAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+        scaleFlow.value = 1.5f
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("退出调位后订阅恢复", 1.5f, vm.state.value.petScale, 0.001f)
+
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
+    }
+
+    /**
      * 用户 2026-11-04 报的「向上拖无法到顶」：VM 必须用**可达带**夹拖拽，而不是只有 ±1.0 那条硬轨。
      *
      * 本机几何（720x1600、Live2D 基准框 y[272,1152]、缩放 0.3）的带端是 -0.62，

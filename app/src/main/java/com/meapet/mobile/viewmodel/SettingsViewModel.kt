@@ -599,9 +599,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.widgetsFlow) { s, w -> s.copy(widgets = w) }
         subscribe(settingsManager.firstChatDateFlow) { s, t -> s.copy(firstChatDate = t) }
         subscribe(settingsManager.regionFlow) { s, r -> s.copy(regionCode = r) }
-        subscribe(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
-        subscribe(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
-        subscribe(settingsManager.petScaleFlow) { s, v -> s.copy(petScale = v) }
+        // 摆位三值在调位态是「草稿」（未落盘的 state），磁盘值此刻不该覆盖草稿——
+        // 这几条 flow 监听整个 DataStore，写 calib/任何 key 都会重发射磁盘旧值：
+        // 缩放到 b（草稿）→ 保存基准写 DataStore → petScaleFlow 发射磁盘 a → state 被覆回 a
+        // → 拖曳 publishPlacement 用 a 渲染，症状就是「b 跳变回 a」（用户 2026-12-17 报）。
+        // 调位态下忽略磁盘发射，草稿是权威；退出调位（草稿已 commit 落盘）后恢复订阅。
+        subscribePlacement(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
+        subscribePlacement(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
+        subscribePlacement(settingsManager.petScaleFlow) { s, v -> s.copy(petScale = v) }
         subscribe(settingsManager.updateCheckUrlFlow) { s, v -> s.copy(updateCheckUrl = v) }
         // 形象列表是目录快照，备份恢复会绕过本 VM 直接换掉整个目录，靠递增号重扫
         subscribe(com.meapet.mobile.live2d.PetFormsRevision.value) { s, _ ->
@@ -660,6 +665,21 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private fun <T> subscribe(flow: Flow<T>, reducer: (SettingsUiState, T) -> SettingsUiState) {
         viewModelScope.launch {
             flow.collect { value -> _state.update { reducer(it, value) } }
+        }
+    }
+
+    /**
+     * 摆位三值（offsetX/offsetY/scale）专用订阅：调位态 [SettingsUiState.petAdjusting] 下忽略磁盘发射。
+     *
+     * 原因见 init 里那三条订阅的注释——pet-hitbox-debt 的基准校准写入会触发 DataStore 重发射，
+     * 把未落盘的草稿缩放覆回磁盘旧值。草稿态只有 state 是权威；beginPetAdjust 时从磁盘读草稿起点
+     * 是显式同步调用（不经过这里），end/commit 会把草稿落盘，故门控不会丢真值。
+     */
+    private fun <T> subscribePlacement(flow: Flow<T>, reducer: (SettingsUiState, T) -> SettingsUiState) {
+        viewModelScope.launch {
+            flow.collect { value ->
+                _state.update { s -> if (s.petAdjusting) s else reducer(s, value) }
+            }
         }
     }
 
