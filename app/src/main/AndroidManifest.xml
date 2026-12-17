@@ -111,6 +111,14 @@ SOFTWARE.
         android:theme="@style/Theme.MeaPet"
         tools:targetApi="tiramisu">
 
+        <!-- 崩溃堆栈只读展示页（crash-stack-trace-activity）：崩溃后由 CrashHandler 拉起，
+             常开、只读、按返回退出。exported=false——只本应用显式 Intent 拉起，无对外入口。 -->
+        <activity
+            android:name=".ui.CrashReportActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/crash_report_title" />
+
         <!-- 主入口（UI 外壳） -->
         <activity
             android:name=".ui.MainActivity"

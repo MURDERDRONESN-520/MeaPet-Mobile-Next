@@ -1395,4 +1395,10 @@ SOFTWARE.
     <string name="custom_text_edit_alpha_label">背景の不透明度</string>
     <string name="custom_text_edit_alpha_default">既定</string>
     <string name="custom_text_edit_alpha_pct_fmt">%d%%</string>
+
+    <!-- クラッシュスタックトレース表示画面（crash-stack-trace-activity） -->
+    <string name="crash_report_title">クラッシュ情報</string>
+    <string name="crash_report_hint">アプリが予期せず終了しました。以下はクラッシュのスタックトレースです。長押しでコピーして開発者に送れます：</string>
+    <string name="crash_report_no_stack">（スタックトレースなし）</string>
+    <string name="crash_report_back">戻る</string>
 </resources>

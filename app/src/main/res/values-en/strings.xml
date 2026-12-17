@@ -1396,4 +1396,10 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="custom_text_edit_alpha_label">Background opacity</string>
     <string name="custom_text_edit_alpha_default">Default</string>
     <string name="custom_text_edit_alpha_pct_fmt">%d%%</string>
+
+    <!-- Crash stack trace read-only screen (crash-stack-trace-activity) -->
+    <string name="crash_report_title">Crash info</string>
+    <string name="crash_report_hint">The app exited unexpectedly. Below is the crash stack trace — long-press to copy and send it to the developer:</string>
+    <string name="crash_report_no_stack">(no stack trace)</string>
+    <string name="crash_report_back">Back</string>
 </resources>
