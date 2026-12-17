@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright (c) 2026 FlexiAtom
+
+SPDX-License-Identifier: MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<!--
+静态 App Shortcuts（app-shortcuts-floating-window-settings，人裁 2026-12-17）：
+长按桌面图标出「悬浮窗」「设置」两条；两条都带显式 Intent 指向已 exported 的 MainActivity，
+由 MainActivity 按 action 分流到 startOverlayAndGoBack() / Page.SETTINGS。
+钉桌面是 launcher 对条目自带的操作，本文件不主动弹钉桌面请求。
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_menu_overlay"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="overlay"
+        android:shortcutLongLabel="@string/shortcut_overlay_long"
+        android:shortcutShortLabel="@string/shortcut_overlay_short">
+        <intent
+            android:action="com.meapet.mobile.SHORTCUT_OVERLAY"
+            android:targetClass="com.meapet.mobile.ui.MainActivity"
+            android:targetPackage="com.meapet.mobile" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_menu_settings"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="settings"
+        android:shortcutLongLabel="@string/shortcut_settings_long"
+        android:shortcutShortLabel="@string/shortcut_settings_short">
+        <intent
+            android:action="com.meapet.mobile.SHORTCUT_SETTINGS"
+            android:targetClass="com.meapet.mobile.ui.MainActivity"
+            android:targetPackage="com.meapet.mobile" />
+    </shortcut>
+
+</shortcuts>

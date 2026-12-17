@@ -118,6 +118,8 @@ class MainActivity : ComponentActivity() {
 
     /** 系统文本气泡入口带来的待注入文字；StateFlow 保证冷启首次组合也能拿到。 */
     private val pendingTalk = MutableStateFlow<String?>(null)
+    /** 应用快捷方式「设置」条目：待跳转设置页的一次性信号（onCreate/onNewIntent 两路都写这里）。 */
+    private val pendingShortcutSettings = MutableStateFlow(false)
     /** 主界面 ASR「关掉仅填写」时的待发送文字（与 pendingTalk 区分：这个直接发送不进输入框）。 */
     private val pendingAsrSend = MutableStateFlow<String?>(null)
 
@@ -182,6 +184,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        /** 应用快捷方式 action（值与 res/xml/shortcuts.xml 的 android:action 一致）。 */
+        private const val ACTION_SHORTCUT_OVERLAY = "com.meapet.mobile.SHORTCUT_OVERLAY"
+        private const val ACTION_SHORTCUT_SETTINGS = "com.meapet.mobile.SHORTCUT_SETTINGS"
         private const val OVERLAY_PERMISSION_REQUEST = 1001
         private const val NOTIFICATION_PERMISSION_REQUEST = 1002
         /** fa-asr 录音权限请求码（悬浮窗「按住说话」前置）。 */
@@ -678,6 +683,8 @@ class MainActivity : ComponentActivity() {
                         },
                         pendingTalk = pendingTalk,
                         onPendingTalkConsumed = { pendingTalk.value = null },
+                        pendingShortcutSettings = pendingShortcutSettings,
+                        onPendingShortcutSettingsConsumed = { pendingShortcutSettings.value = false },
                         pendingAsrSend = pendingAsrSend,
                         onPendingAsrSendConsumed = { pendingAsrSend.value = null },
                         asrState = mainAsrState,
@@ -776,9 +783,21 @@ class MainActivity : ComponentActivity() {
 
     /** 系统文本气泡入口：取一次待注入文字（onCreate 冷启与 onNewIntent 两路都走这里）。 */
     private fun readTalkIntent(intent: Intent?) {
-        if (intent?.action != TalkToMeaActivity.ACTION_TALK_TO_MEA) return
-        val text = intent.getStringExtra(TalkToMeaActivity.EXTRA_TALK_TEXT)
-        if (!text.isNullOrBlank()) pendingTalk.value = text
+        when (intent?.action) {
+            TalkToMeaActivity.ACTION_TALK_TO_MEA -> {
+                val text = intent.getStringExtra(TalkToMeaActivity.EXTRA_TALK_TEXT)
+                if (!text.isNullOrBlank()) pendingTalk.value = text
+            }
+            // 应用快捷方式（app-shortcuts-floating-window-settings）：两条都进 MainActivity 按 action 分流。
+            ACTION_SHORTCUT_OVERLAY -> {
+                // 走完整权限链（悬浮窗 → 通知/录音 → startOverlayAndGoBack），不裸起 service。
+                // onCreate 冷启时 glSurfaceView 可能未初始化——startOverlayAndGoBack 内有 isInitialized 守卫。
+                toggleOverlay()
+            }
+            ACTION_SHORTCUT_SETTINGS -> {
+                pendingShortcutSettings.value = true
+            }
+        }
     }
 
     override fun onStart() {

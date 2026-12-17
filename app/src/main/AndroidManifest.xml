@@ -131,6 +131,10 @@ SOFTWARE.
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 静态应用快捷方式（长按桌面图标：悬浮窗 / 设置） -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- 系统文本气泡「朗读」入口：在其他 App 选中文字后，系统菜单多出「朗读」项。

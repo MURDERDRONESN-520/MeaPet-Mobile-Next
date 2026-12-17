@@ -185,6 +185,9 @@ fun ChatScreenContent(
     /** 系统文本气泡入口带来的待注入文字（一次一格，消费后回调清空）。 */
     pendingTalk: kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.emptyFlow(),
     onPendingTalkConsumed: () -> Unit = {},
+    /** 应用快捷方式「设置」条目的一次性跳转信号（消费后回调清空）。 */
+    pendingShortcutSettings: kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.emptyFlow(),
+    onPendingShortcutSettingsConsumed: () -> Unit = {},
     /** 主界面 ASR「关掉仅填写」时的待发送文字（直接发送，不进输入框）。 */
     pendingAsrSend: kotlinx.coroutines.flow.Flow<String?> = kotlinx.coroutines.flow.emptyFlow(),
     onPendingAsrSendConsumed: () -> Unit = {},
@@ -301,6 +304,17 @@ fun ChatScreenContent(
     LaunchedEffect(Unit) { notesShortcutFocus.requestFocus() }
     // 按 D 直接进设置页「数据与备份」子页（验证数据管理节用，退出设置即复位）
     var dataShortcutLanding: com.meapet.mobile.ui.screen.settings.SettingsPage? by rememberSaveable { mutableStateOf(null) }
+
+    // 应用快捷方式「设置」条目：直达设置页（清掉可能残留的子页落点）
+    LaunchedEffect(Unit) {
+        pendingShortcutSettings.collect { go ->
+            if (!go) return@collect
+            dataShortcutLanding = null
+            currentPage = Page.SETTINGS
+            onPendingShortcutSettingsConsumed()
+        }
+    }
+
     Box(Modifier.fillMaxSize()
         .focusRequester(notesShortcutFocus)
         .focusable(true)

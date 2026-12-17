@@ -1401,4 +1401,11 @@ SOFTWARE.
     <string name="crash_report_hint">アプリが予期せず終了しました。以下はクラッシュのスタックトレースです。長押しでコピーして開発者に送れます：</string>
     <string name="crash_report_no_stack">（スタックトレースなし）</string>
     <string name="crash_report_back">戻る</string>
+
+    <!-- アプリショートカット（ランチャーアイコン長押し）：フローティングウィンドウ / 設定 -->
+    <string name="shortcut_overlay_short">フローティング</string>
+    <string name="shortcut_overlay_long">フローティングウィンドウを起動</string>
+    <string name="shortcut_settings_short">設定</string>
+    <string name="shortcut_settings_long">MeaPet 設定を開く</string>
+    <string name="shortcut_disabled">ショートカットは利用できません</string>
 </resources>

@@ -1417,4 +1417,11 @@ SOFTWARE.
     <string name="crash_report_hint">应用意外退出。以下是崩溃堆栈，可长按复制发给开发者：</string>
     <string name="crash_report_no_stack">（无堆栈信息）</string>
     <string name="crash_report_back">返回</string>
+
+    <!-- 应用快捷方式（长按桌面图标）：悬浮窗 / 设置 -->
+    <string name="shortcut_overlay_short">悬浮窗</string>
+    <string name="shortcut_overlay_long">一步开启悬浮窗</string>
+    <string name="shortcut_settings_short">设置</string>
+    <string name="shortcut_settings_long">打开 MeaPet 设置</string>
+    <string name="shortcut_disabled">快捷方式暂不可用</string>
 </resources>
