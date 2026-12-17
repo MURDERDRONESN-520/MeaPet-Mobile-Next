@@ -26,7 +26,6 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,10 +60,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -152,7 +148,7 @@ internal fun ScreenRecognitionMasterCard(
     }
 
     Spacer(Modifier.height(8.dp))
-    Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
+    BlockedRegion(blocked = !state.screenRecEnabled) {
         Box(Modifier.fillMaxWidth()) {
             ServiceStatusCard(
                 state = state.screenServiceState,
@@ -252,15 +248,15 @@ internal fun ScreenImageChannelCard(
             // 入口恒在（不是 DLC 的「开关关了就不渲染」）：识图伞开关关掉时整段置灰不可点，
             // 但小节与里面的模型卡仍在——用户看得见「这里有识图、模型在不在」，而不是开关一关
             // 整块凭空消失。模型卡是否恒在由它自己决定（它本就无条件渲染）。
-            Column(modifier = Modifier.blockedWhen(!state.screenVisionEnabled)) {
+            BlockedRegion(blocked = !state.screenVisionEnabled) {
                 Spacer(Modifier.height(8.dp))
                 var cloudOpen by rememberSaveable { mutableStateOf(true) }
-                // 云端这枝只在"本地独占"时才锁。不能写成 blockedWhen(localPicked)：
+                // 云端这枝只在"本地独占"时才锁。不能写成 BlockedRegion(localPicked)：
                 // 改之前两格本来就允许同时开（老配置、老备份恢复出来都可能是 both-on），
                 // 双向都锁就成了死锁——两枝一起灰，用户谁也点不动，只能去关伞开关。
                 // 优先级与 resolveScreenRoute 一致：云端赢，所以 both-on 时云端仍可操作，
                 // 用户在这里动一下云端任一档，就顺带把本地那格自动关掉（互斥单选收拢旧状态）。
-                Column(modifier = Modifier.blockedWhen(cloudLocked)) {
+                BlockedRegion(blocked = cloudLocked) {
                     CollapsibleSection(
                         title = stringResource(R.string.settings_screen_cloud_section),
                         summary = cloudVisionSummary(state),
@@ -291,12 +287,13 @@ internal fun ScreenImageChannelCard(
                                 .fillMaxWidth()
                                 .saveOnFocusChange { viewModel.updateScreenVisionModel(local.visionModel) },
                             singleLine = true,
-                            enabled = !state.screenVisionChatModel && state.screenVisionTwoModel
+                            enabled = !state.screenVisionChatModel && state.screenVisionTwoModel &&
+                                !LocalInputsBlocked.current
                         )
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = { viewModel.startVisionProbe() },
-                            enabled = !state.visionProbeRunning,
+                            enabled = !state.visionProbeRunning && !LocalInputsBlocked.current,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (state.visionProbeRunning) stringResource(R.string.settings_screen_cloud_probing)
@@ -337,7 +334,7 @@ internal fun ScreenImageChannelCard(
                 // （闸在 ScreenRecognitionController 的 localVisionActive，不只在这儿藏）
                 Spacer(Modifier.height(8.dp))
                 var localVisionOpen by rememberSaveable { mutableStateOf(true) }
-                Column(modifier = Modifier.blockedWhen(localLocked)) {
+                BlockedRegion(blocked = localLocked) {
                     CollapsibleSection(
                         title = stringResource(R.string.settings_screen_local_section),
                         summary = localVisionSummary(state),
@@ -386,7 +383,7 @@ internal fun ScreenAutoTriggerCard(
 ) {
     var autoOpen by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
+    BlockedRegion(blocked = !state.screenRecEnabled) {
         Box(Modifier.fillMaxWidth()) {
             CollapsibleSection(
                 title = stringResource(R.string.settings_screen_section_auto),
@@ -424,6 +421,7 @@ internal fun ScreenAutoTriggerCard(
                     onValueChangeFinished = { viewModel.updateScreenRecognitionIntervalSec(intervalDraft.toInt()) },
                     valueRange = SCREEN_REC_INTERVAL_RANGE,
                     steps = SCREEN_REC_INTERVAL_STEPS,
+                    enabled = !LocalInputsBlocked.current,
                     modifier = Modifier.fillMaxWidth(),
                     colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
                 )
@@ -440,6 +438,7 @@ internal fun ScreenAutoTriggerCard(
                     onValueChangeFinished = { viewModel.updateScreenRecognitionJitterSec(jitterDraft.toInt()) },
                     valueRange = SCREEN_REC_JITTER_RANGE,
                     steps = SCREEN_REC_JITTER_STEPS,
+                    enabled = !LocalInputsBlocked.current,
                     modifier = Modifier.fillMaxWidth(),
                     colors = SliderDefaults.colors(inactiveTrackColor = sliderTrackColor(darkTheme))
                 )
@@ -451,10 +450,11 @@ internal fun ScreenAutoTriggerCard(
 /** 块四：进第三级黑名单页的入口。总开关关着时同样变灰不可点。 */
 @Composable
 internal fun ScreenBlacklistCard(state: SettingsUiState, onOpenBlacklist: () -> Unit) {
-    Column(modifier = Modifier.blockedWhen(!state.screenRecEnabled)) {
+    BlockedRegion(blocked = !state.screenRecEnabled) {
         Box(Modifier.fillMaxWidth()) {
             Surface(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenBlacklist),
+                modifier = Modifier.fillMaxWidth()
+                    .clickable(enabled = !LocalInputsBlocked.current, onClick = onOpenBlacklist),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
                 shape = RoundedCornerShape(12.dp)
             ) {
@@ -480,26 +480,6 @@ internal fun ScreenBlacklistCard(state: SettingsUiState, onOpenBlacklist: () -> 
         }
     }
 }
-
-/**
- * 变灰**且不吃触摸**（人 2026-11-06 裁：总开关关着时下面各项"变灰且不可点"）。
- *
- * 只加 alpha 不够——里面的开关照样能点，那等于灰给用户看、行为上却允许他改；
- * 这里在 Initial 通道把这一子树的每颗事件都吞掉，触摸到不了里面的控件。
- */
-@Composable
-internal fun Modifier.blockedWhen(blocked: Boolean): Modifier =
-    if (!blocked) this
-    else this
-        .alpha(0.4f)
-        .pointerInput(blocked) {
-            awaitEachGesture {
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    event.changes.forEach { it.consume() }
-                }
-            }
-        }
 
 /**
  * 识屏总开关那一行的说明。**开启后的后果写在关闭态这一支**——告知要落在拨开关之前，
@@ -617,7 +597,10 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { viewModel.deleteSmolVlmModel() }) {
+                    OutlinedButton(
+                        onClick = { viewModel.deleteSmolVlmModel() },
+                        enabled = !LocalInputsBlocked.current,
+                    ) {
                         Text(stringResource(R.string.settings_model_delete))
                     }
                 }
@@ -636,7 +619,8 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
                     Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) }
+                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) },
+                        enabled = !LocalInputsBlocked.current,
                     ) { Text(stringResource(R.string.settings_import_again)) }
                 }
                 is SmolVlmModelState.NotImported -> {
@@ -648,7 +632,8 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) }
+                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) },
+                        enabled = !LocalInputsBlocked.current,
                     ) { Text(stringResource(R.string.settings_import_local)) }
                 }
             }
@@ -701,7 +686,8 @@ private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                     Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) }
+                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) },
+                        enabled = !LocalInputsBlocked.current,
                     ) { Text(stringResource(R.string.settings_import_again)) }
                 }
                 is PpOcrModelState.NotImported -> {
@@ -713,7 +699,8 @@ private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) }
+                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) },
+                        enabled = !LocalInputsBlocked.current,
                     ) { Text(stringResource(R.string.settings_import_local)) }
                 }
             }
@@ -770,7 +757,11 @@ private fun ServiceStatusCard(
             }
             if (!enabled) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = onOpenAccessibilitySettings,
+                    enabled = !LocalInputsBlocked.current,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(stringResource(R.string.settings_screen_open_system_settings))
                 }
             }

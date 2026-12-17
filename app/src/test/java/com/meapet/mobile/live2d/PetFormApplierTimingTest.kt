@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.junit.runner.RunWith
 
 /**
@@ -44,7 +45,11 @@ import org.junit.runner.RunWith
  * ② 定源完成后 await 立即返回——不会把首帧永久拖住；
  * ③ 内置用户（form=""）定源照样完成信号——不选立绘的人冷启动不因新 gate 卡住。
  */
+// application 显式裸 Application：isIncludeAndroidResources 开了之后 Robolectric 读真 manifest，
+// 默认实例化 MeaPetApplication，其 warmUp 提前 complete initialApplied，
+// 会让「定源未完成前首帧信号挂起」这条断言假红（2026-12-13 实测过同款）。
 @RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class)
 class PetFormApplierTimingTest {
 
     private val context get() = RuntimeEnvironment.getApplication()

@@ -45,8 +45,9 @@ import org.robolectric.annotation.Config
  * 旧行完好 + 旧行 tone 落默认 UNKNOWN + 新写入的行带真实基调 + 事件侧 activity
  * 随 events JSON 的默认值自然就位（无迁移）。
  */
+// application 显式裸 Application：阻止 warmUp 抢建共享库（同 KnowledgeEditMarksMigrationTest 的注释）。
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], application = android.app.Application::class)
 class KnowledgeToneMigrationTest {
 
     companion object {

@@ -54,11 +54,14 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -145,6 +148,44 @@ internal const val SCREEN_REC_JITTER_STEPS = 5
 /** 失焦时保存的扩展（统一 onFocusChanged 样板）。 */
 internal fun Modifier.saveOnFocusChange(action: () -> Unit): Modifier =
     onFocusChanged { if (!it.isFocused) action() }
+
+/**
+ * 「这一带被阻断」——设置页灰区的唯一真值载体（blocked-when-scroll-blackhole）。
+ *
+ * 旧做法是在容器上 `pointerInput` 于 Initial 通道吞掉整棵子树的每个事件。那确实让里面点不动，
+ * 但被吞掉的不只是点击：**祖先 `verticalScroll` 的 touchSlop 阶段一看到自己的 change 被消费就取消手势**
+ * （1.10.4 `DragGestureDetectorKt.awaitTouchSlopOrCancellation` 字节码：`437: invokevirtual isConsumed`
+ * → `443: aconst_null`），于是灰区变成「连滚都滚不动」的黑洞——真机报「图像通道展开后无法下拉」。
+ * 这里改成把事实传给控件自己：控件 `enabled=false` 时 Compose 撤掉它的手势节点（既不响应也不消费），
+ * MOVE 原样留给祖先滚动。
+ */
+internal val LocalInputsBlocked = compositionLocalOf { false }
+
+/** 灰区变灰 alpha（与旧 `blockedWhen` 同值，视觉不改）。 */
+internal const val ALPHA_BLOCKED = 0.4f
+
+/**
+ * 灰区容器：只变灰 + 提供 [LocalInputsBlocked]，**不吃任何触摸**。
+ *
+ * 三条构成要素一条不落（人 2026-11-06 裁「变灰且不可点」）：①视觉变灰 ②里面点不动 ③界面照渲染。
+ * 让出的只有「滚动」——那条裁定里从来没有过。
+ *
+ * [blocked] 只写**这一层自己**的条件；已在灰区里（外层灰区）时自动继续算灰，调用点不必自己
+ * 读父级——`Column(blockedWhen(...))` 可以层层套，这里的 OR 就是为了让嵌套和旧写法一样直观。
+ */
+@Composable
+internal fun BlockedRegion(
+    blocked: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val effective = blocked || LocalInputsBlocked.current
+    CompositionLocalProvider(LocalInputsBlocked provides effective) {
+        Column(
+            modifier = if (effective) Modifier.fillMaxWidth().alpha(ALPHA_BLOCKED)
+            else Modifier.fillMaxWidth()
+        ) { content() }
+    }
+}
 
 /**
  * 带说明气泡的参数标签：文字 + 一个问号图标，点图标弹出 [RichTooltip] 讲解该参数。
@@ -278,6 +319,9 @@ internal fun SettingsSwitchRow(
     /** label 文本右侧的自定义挂件（如翻译装载行的「目标语言」选择按钮）。默认无。 */
     labelTrailing: (@Composable () -> Unit)? = null,
 ) {
+    // 拨得动 = 自身前置条件 ∧ 不在灰区。文字压暗只看 [enabled]（自身前置）——
+    // 灰区那一层由 BlockedRegion 整片 alpha 表达，这里再压一次会叠成看不清（同 BlockedRegion 的取舍）。
+    val switchEnabled = enabled && !LocalInputsBlocked.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -310,7 +354,7 @@ internal fun SettingsSwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            enabled = enabled,
+            enabled = switchEnabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.background,
                 uncheckedTrackColor = MaterialTheme.colorScheme.background,

@@ -18,10 +18,7 @@
 
 package com.meapet.mobile.ui.screen.settings
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
@@ -33,7 +30,7 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  * 小工具功能开关（dlc-as-plain-import 人裁 2026-12-15「Toolbox 需要允许是否启用功能」）。
  *
  * 它是**启用功能开关**，不是当年那两条被判死的装载开关：只管五项小工具用不用，
- * 不决定这一页存不存在——页照渲染，关掉时本卡以下的子卡置灰（`blockedWhen`），
+ * 不决定这一页存不存在——页照渲染，关掉时本卡以下的子卡置灰（`BlockedRegion`），
  * 悬浮窗菜单里的「小工具」折叠组隐藏（`OverlayMenuWindow.setToolboxAvailable`）。
  */
 @Composable
@@ -107,12 +104,12 @@ private fun toolboxPrerequisiteRes(id: String, modelReady: Boolean): Int = when 
  *
  * 整屏翻译模型（`translation-model-v1.zip`）是这一家的子项（人裁 2026-12-15），
  * 模型卡、子开关与目标语言从语音页搬来、整区不拆散。总开关关掉时翻译卡与子项
- * 置灰不可交互、界面照渲染（要素①：开关值不得决定界面有没有）。
+ * 置灰不可交互、界面照渲染（要素①：开关值不得决定界面有没有；灰区形状见 BlockedRegion）。
  */
 @Composable
 internal fun ToolboxPage(state: SettingsUiState, viewModel: SettingsViewModel, darkTheme: Boolean) {
     SettingsCard { ToolboxSwitchSection(state, viewModel, darkTheme) }
-    Column(Modifier.fillMaxWidth().blockedWhen(!state.toolboxEnabled)) {
+    BlockedRegion(blocked = !state.toolboxEnabled) {
         SettingsCard { TranslationSection(state, viewModel, darkTheme) }
     }
     SettingsCard { ToolboxListSection(state, viewModel, darkTheme) }

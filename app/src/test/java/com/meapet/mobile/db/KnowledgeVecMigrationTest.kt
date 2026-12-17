@@ -46,8 +46,9 @@ import org.robolectric.annotation.Config
  * 迁移链 1→2→3→4 串行过（tone 列那步在 [KnowledgeToneMigrationTest] 单独钉，
  * 人改埋点两列在 [KnowledgeEditMarksMigrationTest] 单独钉）。
  */
+// application 显式裸 Application：阻止 warmUp 抢建共享库（同 KnowledgeEditMarksMigrationTest 的注释）。
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], application = android.app.Application::class)
 class KnowledgeVecMigrationTest {
 
     companion object {

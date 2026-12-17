@@ -100,7 +100,8 @@ internal fun TranslationSection(
                 labelTrailing = {
                     TextButton(
                         onClick = { showLangDialog = true },
-                        enabled = modelReady,
+                        // 灰区里点不动由 enabled 承担（旧做法是容器吞事件，那会连祖先滚动一起吞）
+                        enabled = modelReady && !LocalInputsBlocked.current,
                     ) {
                         Text(
                             TranslationLang.find(state.translationTargetLang)?.autonym
@@ -174,7 +175,10 @@ private fun TranslationModelCard(state: SettingsUiState, viewModel: SettingsView
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { viewModel.deleteTranslationModel() }) {
+                    OutlinedButton(
+                        onClick = { viewModel.deleteTranslationModel() },
+                        enabled = !LocalInputsBlocked.current,
+                    ) {
                         Text(stringResource(R.string.settings_model_delete))
                     }
                 }
@@ -193,7 +197,8 @@ private fun TranslationModelCard(state: SettingsUiState, viewModel: SettingsView
                     Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) }
+                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) },
+                        enabled = !LocalInputsBlocked.current,
                     ) { Text(stringResource(R.string.settings_import_again)) }
                 }
                 is TranslationModelState.NotImported -> {
@@ -205,7 +210,8 @@ private fun TranslationModelCard(state: SettingsUiState, viewModel: SettingsView
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) }
+                        onClick = { pickZip.open(listOf("application/zip", "application/octet-stream")) },
+                        enabled = !LocalInputsBlocked.current,
                     ) { Text(stringResource(R.string.settings_import_local)) }
                 }
             }
