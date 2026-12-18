@@ -951,6 +951,8 @@ SOFTWARE.
     <string name="chat_retry_target_unavailable">无法确认这轮的原消息和附件。已保留历史，请重新输入或添加附件后发送。</string>
     <string name="chat_compact_done_fmt">已把 %1$d 条旧对话压成前情摘要，最近 %2$d 条原样留着</string>
     <string name="chat_compact_failed_hint">压缩失败，历史原样保留</string>
+    <!-- error-passthrough A1：兜底句不再顶替真因，真因（判语+网关原文）插在括号里 -->
+    <string name="chat_compact_failed_hint_fmt">压缩失败（%1$s），历史原样保留</string>
     <string name="chat_edit_done_question">已修改这条提问</string>
     <string name="chat_edit_done_reply">已修改这条回复</string>
     <string name="chat_cleared">对话已清除</string>
@@ -1009,6 +1011,17 @@ SOFTWARE.
     <string name="api_error_generic">API 请求失败（HTTP %1$d）</string>
     <string name="api_error_detail_fmt">%1$s\n（服务端返回：%2$s）</string>
     <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>
+    <!-- 2xx 但正文坏掉的三档判语（CompletionOutcome，error-passthrough）：
+         旧实现把这三种塌成 null 后统一写「模型没有返回…」，用户无从分辨。 -->
+    <string name="api_error_no_content">模型返回了空正文，这次没有可展示的内容</string>
+    <string name="api_error_reasoning_only">模型只返回了思考、没有给出正文（通常是上下文或输出上限不够）</string>
+    <string name="api_error_no_choices">接口没有返回回复内容（响应结构异常）</string>
+    <string name="api_error_max_tokens">模型输出达到 token 上限被截断，这次没有完整结果（可重试或调大输出上限）</string>
+    <!-- 语义检索运行时故障判语（error-passthrough A8，人裁 2026-12-18）：
+         判据是「本该有却没有的」——用户选的档位（没装嵌入）与「翻完真无条目」都不进这里。 -->
+    <string name="knowledge_search_failed_network">日记检索这次没成功：出网请求失败</string>
+    <string name="knowledge_search_failed_contract">日记检索这次没成功：模型返回的内容解析不成检索结果</string>
+    <string name="knowledge_search_failed_embed">日记检索这次没成功：端侧嵌入模型没能算出向量</string>
 
     <!-- 批E：更新检测 -->
     <string name="update_no_releases_yet">尚未发布正式版本</string>

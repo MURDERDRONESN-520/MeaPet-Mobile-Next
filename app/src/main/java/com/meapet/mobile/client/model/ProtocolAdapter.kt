@@ -80,6 +80,11 @@ interface ProtocolAdapter {
     fun parseToolCalls(body: String): List<ToolCall>
     fun parsePromptTokens(body: String): Int?
     fun parseError(body: String): String? = null
+    /**
+     * 响应披露的终止原因，归一到 [CompletionFinishReason]（DSH FinishReasonMap 口径）。
+     * 各家 wire 值见 [CompletionFinishReason.fromWire]；不披露或未识别值返回 null。
+     */
+    fun parseFinishReason(body: String): CompletionFinishReason? = null
 }
 
 /** canonical 消息读取小工具（OpenAI 形状）。 */
@@ -238,6 +243,8 @@ object OpenAiCompletionsAdapter : ProtocolAdapter {
 
     override fun parsePromptTokens(body: String) = root(body)?.obj("usage")?.str("prompt_tokens")?.toIntOrNull()
     override fun parseError(body: String) = root(body)?.obj("error")?.str("message")
+    override fun parseFinishReason(body: String) =
+        CompletionFinishReason.fromWire(root(body)?.arr("choices")?.firstOrNull()?.jsonObject?.str("finish_reason"))
 }
 
 /** Anthropic Messages——一手事实：POST /v1/messages、x-api-key + anthropic-version、system 独立、工具 input_schema。 */
@@ -358,6 +365,9 @@ object AnthropicMessagesAdapter : ProtocolAdapter {
 
     override fun parsePromptTokens(body: String) = root(body)?.obj("usage")?.str("input_tokens")?.toIntOrNull()
     override fun parseError(body: String) = root(body)?.obj("error")?.str("message")
+    override fun parseFinishReason(body: String) = CompletionFinishReason.fromWire(
+        root(body)?.str("stop_reason") ?: root(body)?.obj("delta")?.str("stop_reason"),
+    )
 }
 
 /** Google Generative AI——一手事实：...:generateContent、x-goog-api-key、contents[].parts[]、functionDeclarations。 */
@@ -470,6 +480,9 @@ object GoogleGenerativeAiAdapter : ProtocolAdapter {
 
     override fun parsePromptTokens(body: String) = root(body)?.obj("usageMetadata")?.str("promptTokenCount")?.toIntOrNull()
     override fun parseError(body: String) = root(body)?.obj("error")?.str("message")
+    // Google 的终止原因挂在 candidate 上、值大写（STOP / MAX_TOKENS…）；fromWire 已归小写
+    override fun parseFinishReason(body: String) =
+        CompletionFinishReason.fromWire(root(body)?.arr("candidates")?.firstOrNull()?.jsonObject?.str("finishReason"))
 }
 
 /** OpenAI Responses——过渡语义来自 pi-ai openai-responses-shared.ts + 官方 SDK；官网被 Cloudflare 挡，待官方一手校验。 */
@@ -547,6 +560,15 @@ object OpenAiResponsesAdapter : ProtocolAdapter {
 
     override fun parsePromptTokens(body: String) = root(body)?.obj("usage")?.str("input_tokens")?.toIntOrNull()
     override fun parseError(body: String) = root(body)?.obj("error")?.str("message")
+    // Responses 非流式：status=incomplete + incomplete_details.reason=max_output_tokens
+    override fun parseFinishReason(body: String): CompletionFinishReason? {
+        val root = root(body) ?: return null
+        if (root.str("status") == "incomplete") {
+            val reason = root.obj("incomplete_details")?.str("reason")
+            return if (reason == "max_output_tokens") CompletionFinishReason.MAX_TOKENS else null
+        }
+        return if (root.str("status") == "completed") CompletionFinishReason.STOP else null
+    }
 }
 
 object ProtocolAdapters {

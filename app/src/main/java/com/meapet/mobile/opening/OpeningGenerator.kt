@@ -74,17 +74,23 @@ class OpeningGenerator(
         )
 
         repeat(MAX_ATTEMPTS) { attempt ->
-            val raw = try {
-                ApiResponse.chatCompletionContent(client.chatCompletion(body))
+            val parsed = try {
+                ApiResponse.completion(client.chatCompletion(body))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "开场白生成请求失败（不重试）", e)
                 return OpeningGeneration.Failed(e)
             }
-            val text = raw?.let { validate(it) }
+            val text = parsed.content?.let { validate(it) }
             if (text != null) return OpeningGeneration.Generated(text)
-            Log.w(TAG, "开场白输出不合契约（第 ${attempt + 1}/$MAX_ATTEMPTS 次）")
+            // error-passthrough A7：类别与网关原文进日志，「正文坏/空」不再冒充「不守契约」
+            Log.w(
+                TAG,
+                "开场白输出不合契约（第 ${attempt + 1}/$MAX_ATTEMPTS 次，" +
+                    "outcome=${parsed.outcome}" +
+                    (parsed.gatewayDetail?.let { "，网关：$it" } ?: "") + "）",
+            )
         }
         return OpeningGeneration.Failed(IllegalStateException("模型连续 $MAX_ATTEMPTS 次未产出可用开场白"))
     }

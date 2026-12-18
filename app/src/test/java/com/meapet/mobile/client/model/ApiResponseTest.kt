@@ -72,6 +72,138 @@ class ApiResponseTest {
         assertEquals("喵", ApiResponse.chatCompletionContent(body))
     }
 
+    // ── completion()：正文层的四档不塌缩（error-passthrough 解析层）──────
+    // 旧 chatCompletionContent 把这四样全归 null，调用点只能在 null 上写一句笼统判词。
+
+    @Test
+    fun completionHasContent() {
+        val p = ApiResponse.completion("""{"choices":[{"message":{"content":"喵"}}]}""")
+        assertEquals(CompletionOutcome.HasContent, p.outcome)
+        assertEquals("喵", p.content)
+    }
+
+    @Test
+    fun completionReasoningOnlyIsDistinguishedFromEmpty() {
+        val p = ApiResponse.completion(
+            """{"choices":[{"message":{"content":"","reasoning_content":"想了很久"}}]}"""
+        )
+        assertEquals(CompletionOutcome.ReasoningOnly, p.outcome)
+        assertNull(p.content)
+    }
+
+    @Test
+    fun completionEmptyContent() {
+        val p = ApiResponse.completion("""{"choices":[{"message":{"content":"   "}}]}""")
+        assertEquals(CompletionOutcome.EmptyContent, p.outcome)
+    }
+
+    @Test
+    fun completionNoChoicesForMalformedAndMissing() {
+        assertEquals(CompletionOutcome.NoChoices, ApiResponse.completion("not-json").outcome)
+        assertEquals(CompletionOutcome.NoChoices, ApiResponse.completion("""{"choices":[]}""").outcome)
+    }
+
+    @Test
+    fun completionCarriesGatewayTextWhenPresent() {
+        // 2xx 但网关塞了 error/message：原文比「没有内容」更该进判语
+        val p = ApiResponse.completion(
+            """{"choices":[{"message":{"content":""}}],"error":{"message":"context length exceeded"}}"""
+        )
+        assertEquals(CompletionOutcome.EmptyContent, p.outcome)
+        assertEquals("context length exceeded", p.gatewayDetail)
+    }
+
+    // ── finish_reason 归一（DSH FinishReasonMap 口径，人 2026-12-18 裁「接」）──────
+    // 它与 outcome 正交：HasContent + MAX_TOKENS = 半截正文，是真存在形状。
+
+    @Test
+    fun completionNormalizesOpenAiLengthToMaxTokens() {
+        val p = ApiResponse.completion(
+            """{"choices":[{"message":{"content":"写了一半","reasoning_content":"想了很久"},"finish_reason":"length"}]}"""
+        )
+        // 思考吃光输出预算后正文只有半截：outcome 仍是 HasContent，截断这一轴单独说
+        assertEquals(CompletionOutcome.HasContent, p.outcome)
+        assertEquals(CompletionFinishReason.MAX_TOKENS, p.finishReason)
+    }
+
+    @Test
+    fun completionMaxTokensOnEmptyContentStillReportsTruncation() {
+        val p = ApiResponse.completion(
+            """{"choices":[{"message":{"content":"","reasoning_content":"只出了思考"},"finish_reason":"length"}]}"""
+        )
+        assertEquals(CompletionOutcome.ReasoningOnly, p.outcome)
+        assertEquals(CompletionFinishReason.MAX_TOKENS, p.finishReason)
+    }
+
+    @Test
+    fun completionStopAndUnknownFinishReason() {
+        val stop = ApiResponse.completion(
+            """{"choices":[{"message":{"content":"完整"},"finish_reason":"stop"}]}"""
+        )
+        assertEquals(CompletionFinishReason.STOP, stop.finishReason)
+        // 字段缺席：网关不披露就不猜
+        assertNull(ApiResponse.completion("""{"choices":[{"message":{"content":"完整"}}]}""").finishReason)
+        // 未知值不硬报错、不猜档
+        val odd = ApiResponse.completion(
+            """{"choices":[{"message":{"content":"完整"},"finish_reason":"content_filter"}]}"""
+        )
+        assertNull(odd.finishReason)
+    }
+
+    @Test
+    fun finishReasonNormalizedPerProtocol() {
+        // Anthropic：顶层 stop_reason=max_tokens（非流式）
+        assertEquals(
+            CompletionFinishReason.MAX_TOKENS,
+            ApiResponse.finishReasonFor(
+                ProtocolKind.ANTHROPIC_MESSAGES,
+                """{"content":[{"type":"text","text":"半截"}],"stop_reason":"max_tokens"}""",
+            ),
+        )
+        // Google：candidate.finishReason 大写 MAX_TOKENS
+        assertEquals(
+            CompletionFinishReason.MAX_TOKENS,
+            ApiResponse.finishReasonFor(
+                ProtocolKind.GOOGLE_GENERATIVE_AI,
+                """{"candidates":[{"content":{"parts":[{"text":"半截"}]},"finishReason":"MAX_TOKENS"}]}""",
+            ),
+        )
+        // Responses：status=incomplete + incomplete_details.reason=max_output_tokens
+        assertEquals(
+            CompletionFinishReason.MAX_TOKENS,
+            ApiResponse.finishReasonFor(
+                ProtocolKind.OPENAI_RESPONSES,
+                """{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[]}""",
+            ),
+        )
+        // 各家正常收尾归 STOP
+        assertEquals(
+            CompletionFinishReason.STOP,
+            ApiResponse.finishReasonFor(
+                ProtocolKind.ANTHROPIC_MESSAGES,
+                """{"content":[{"type":"text","text":"完整"}],"stop_reason":"end_turn"}""",
+            ),
+        )
+    }
+
+    @Test
+    fun completionForNonCompletionsProtocolDoesNotFakeNoChoices() {
+        // compact 摘要请求协议化后走这条：Anthropic 响应没有 choices，硬套 completion() 会把正常协议判成结构异常
+        val p = ApiResponse.completionFor(
+            ProtocolKind.ANTHROPIC_MESSAGES,
+            """{"content":[{"type":"text","text":"摘要正文"}],"stop_reason":"end_turn"}""",
+        )
+        assertEquals(CompletionOutcome.HasContent, p.outcome)
+        assertEquals("摘要正文", p.content)
+        assertEquals(CompletionFinishReason.STOP, p.finishReason)
+        val truncated = ApiResponse.completionFor(
+            ProtocolKind.GOOGLE_GENERATIVE_AI,
+            """{"candidates":[{"content":{"parts":[{"text":"半截摘要"}]},"finishReason":"MAX_TOKENS"}]}""",
+        )
+        assertEquals(CompletionOutcome.HasContent, truncated.outcome)
+        assertEquals(CompletionFinishReason.MAX_TOKENS, truncated.finishReason)
+    }
+
     @Test
     fun errorMessageFromNestedErrorObject() {
         val body = """{"error":{"message":"Rate limit exceeded for model gpt-4o","type":"rate_limit"}}"""

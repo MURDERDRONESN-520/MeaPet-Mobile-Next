@@ -61,6 +61,7 @@ class BigModulesTest {
         val handler = DefaultResultHandler(
             DefaultResponseParser(), DefaultReasoningValidator(),
             DefaultResultProjector({ _, _ -> }, { _, _ -> }), DefaultErrorPresenter(),
+            text = { res, args -> "«R$res»:${args.joinToString()}" },
         )
         val result = handler.handle(outcome, ProtocolKind.OPENAI_COMPLETIONS, "", "t1")
         assertTrue(result is HandledResult.Assistant)
@@ -96,6 +97,7 @@ class BigModulesTest {
         val result = DefaultResultHandler(
             DefaultResponseParser(), DefaultReasoningValidator(),
             DefaultResultProjector({ _, _ -> }, { _, _ -> }), DefaultErrorPresenter(),
+            text = { res, args -> "«R$res»:${args.joinToString()}" },
         ).handle(outcome, ProtocolKind.OPENAI_COMPLETIONS, "", "t1")
         assertTrue(result is HandledResult.Error)
         assertTrue((result as HandledResult.Error).message.contains("bad"))

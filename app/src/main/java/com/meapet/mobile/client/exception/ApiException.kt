@@ -27,6 +27,7 @@
 package com.meapet.mobile.client.exception
 
 import com.meapet.mobile.R
+import com.meapet.mobile.client.model.CompletionOutcome
 
 /**
  * OpenAI 兼容 API 的统一异常封装。
@@ -80,6 +81,64 @@ class ApiException(
                 trimmed.take(MAX_DETAIL_LENGTH) + "..."
             } else {
                 trimmed
+            }
+        }
+
+        /**
+         * 统一的「判语 + 网关原文」组句（error-passthrough 的基准口径，人 2026-12-18 裁
+         * 「要按 DefaultResponseClassifier 都治了」）。classifier 原先内联的这两行抽到这里，
+         * classifier 与所有旁路（compact / 本地识屏 / 取诗 / 主聊天 / 识图探测）共用一份，
+         * 不得各自再写一句笼统判词。
+         *
+         * 有网关原文就拼 [R.string.api_error_detail_fmt]（判语 + 「服务端返回：…」），
+         * 没有就只留判语——原文缺席本身是事实，不能编一条详情。
+         */
+        fun composeMessage(
+            text: (res: Int, args: Array<out Any?>) -> String,
+            baseRes: Int,
+            baseArgs: Array<out Any?>,
+            gatewayDetail: String?,
+        ): String {
+            val base = text(baseRes, baseArgs)
+            val detail = detailShown(gatewayDetail)
+            return if (detail == null) base else text(R.string.api_error_detail_fmt, arrayOf(base, detail))
+        }
+
+        /**
+         * 「判语 + 内部原因」组句（error-passthrough A8）：与 [composeMessage] 同一条截断与
+         * 同样的"原文缺席就不编详情"，差别只在详情来自本仓自己（网络异常消息、嵌入事实），
+         * 不是网关响应体——落 [R.string.api_error_exception_fmt]（「原因：…」）而非「服务端返回」。
+         */
+        fun composeReasonMessage(
+            text: (res: Int, args: Array<out Any?>) -> String,
+            baseRes: Int,
+            baseArgs: Array<out Any?>,
+            reason: String?,
+        ): String {
+            val base = text(baseRes, baseArgs)
+            val detail = detailShown(reason)
+            return if (detail == null) base else text(R.string.api_error_exception_fmt, arrayOf(base, detail))
+        }
+
+        /** 2xx 但正文坏掉的三档判语（[CompletionOutcome]）→ 资源 id。 */
+        fun contentMessageRes(outcome: CompletionOutcome): Int = contentMessageRes(outcome, null)
+
+        /**
+         * 判语选取带终止原因这一轴（DSH 对齐，人 2026-12-18 裁「接 finish_reason」）。
+         * 网关明说「输出撞 token 上限截断」时优先报截断档——它比「正文空」「只出思考」更准：
+         * 后两者在截断场景下只是表象，cap 才是原因（DSH `summarizer.ts` finishError 的 MAX_TOKENS 独立 fail-closed）。
+         */
+        fun contentMessageRes(
+            outcome: CompletionOutcome,
+            finishReason: com.meapet.mobile.client.model.CompletionFinishReason?,
+        ): Int = when {
+            finishReason == com.meapet.mobile.client.model.CompletionFinishReason.MAX_TOKENS ->
+                R.string.api_error_max_tokens
+            else -> when (outcome) {
+                CompletionOutcome.EmptyContent -> R.string.api_error_no_content
+                CompletionOutcome.ReasoningOnly -> R.string.api_error_reasoning_only
+                CompletionOutcome.NoChoices -> R.string.api_error_no_choices
+                CompletionOutcome.HasContent -> error("HasContent 没有判语：正文在，不该走失败支")
             }
         }
     }

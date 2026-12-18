@@ -166,6 +166,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 else current.copy(messages = current.messages + msg)
             }
         }
+        // 语义检索运行时故障（error-passthrough A8，人裁 2026-12-18）：不拦发送——本轮回复照常上屏，
+        // 判语写进现成的错误卡（正常消息报错的同一条通路，不造轮子）。
+        // 不挂 errorRetryTargetId：这张卡只 dismiss，重试按钮只属于发送失败。
+        chatService.onKnowledgeSearchFault = { message ->
+            _state.update { current -> current.copy(error = message) }
+        }
         // 上下文用量横条：每次请求后回传的实测读数，写进 state 并落盘——
         // 下次启动直接读回来显示，不另发请求（人裁 2026-11-26）。
         chatService.onContextUsage = { usage ->

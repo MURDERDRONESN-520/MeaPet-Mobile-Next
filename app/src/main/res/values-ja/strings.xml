@@ -946,6 +946,8 @@ SOFTWARE.
     <string name="chat_retry_target_unavailable">元のメッセージと添付ファイルを確認できません。履歴は保持されています。もう一度入力するか、添付してから送信してください。</string>
     <string name="chat_compact_done_fmt">古い会話 %1$d 件を前情摘要に圧縮し、直近 %2$d 件はそのまま残しました</string>
     <string name="chat_compact_failed_hint">圧縮失敗。履歴は元のままです</string>
+    <!-- error-passthrough A1：兜底句は真因の代わりに使わない。判定＋サーバー原文を括弧内に入れる -->
+    <string name="chat_compact_failed_hint_fmt">圧縮失敗（%1$s）、履歴は元のままです</string>
     <string name="chat_edit_done_question">この質問を修正しました</string>
     <string name="chat_edit_done_reply">この返信を修正しました</string>
     <string name="chat_cleared">会話を消去しました</string>
@@ -1004,6 +1006,13 @@ SOFTWARE.
     <string name="api_error_generic">API リクエストに失敗しました（HTTP %1$d）</string>
     <string name="api_error_detail_fmt">%1$s\n（サーバーの応答：%2$s）</string>
     <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>
+    <string name="api_error_no_content">モデルは本文を空で返したため、今回表示できる内容がありません</string>
+    <string name="api_error_reasoning_only">モデルは思考のみを返し、回答を返しませんでした（通常はコンテキストまたは出力上限が不足しています）</string>
+    <string name="api_error_no_choices">エンドポイントから返信内容が返されませんでした（応答構造が想定外）</string>
+    <string name="api_error_max_tokens">モデルの出力がトークン上限に達して途切れ、完全な結果ではありません（再試行または出力上限を大きくできます）</string>
+    <string name="knowledge_search_failed_network">日記検索は今回失敗しました：送信リクエストが失敗しました</string>
+    <string name="knowledge_search_failed_contract">日記検索は今回失敗しました：モデルの出力を検索結果として解析できませんでした</string>
+    <string name="knowledge_search_failed_embed">日記検索は今回失敗しました：オンデバイスの埋め込みモデルがベクトルを出力できませんでした</string>
 
     <!-- バッチE：アップデート確認 -->
     <string name="update_no_releases_yet">正式版はまだリリースされていません</string>

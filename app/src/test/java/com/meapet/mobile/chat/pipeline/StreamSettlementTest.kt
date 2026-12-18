@@ -102,6 +102,7 @@ class StreamSettlementTest {
         validator = DefaultReasoningValidator(),
         projector = DefaultResultProjector({ result, _ -> persisted += result }, { _, _ -> }),
         presenter = DefaultErrorPresenter(),
+        text = { res, args -> "«R$res»:${args.joinToString()}" },
     ).handle(outcome, kind, "", "turn")
 
     private fun successEvents(kind: ProtocolKind): List<SseEvent> = when (kind) {

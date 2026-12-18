@@ -39,11 +39,55 @@ interface SemanticPath {
     /**
      * 给候选打分。**分数必须归一化到 0..1**，否则 [RetrievalPolicy] 那对阈值没有意义。
      *
+     * 语义边界（error-passthrough A8，人裁 2026-12-18）：
+     * - 不可用 = 档位，返回空，不抛；
+     * - 翻完了但真没有相关条目 = 设计内降级，返回空，不抛；
+     * - **可用却运行时失败**（请求断了、契约重试耗尽、嵌入算不出向量）= 被吞的真问题，
+     *   抛 [SemanticSearchFailure] 带原因。塌成与上两者同形的空列表就是被吞症状本身。
+     *
      * @param question 用户原话（多轮改写 #3 之后的那句，不在本层做改写）
      * @param candidates 候选事件单元（天记录的检索面投影，见 [EventUnit]）
+     * @throws SemanticSearchFailure 本路可用但这次运行时失败了
      */
     suspend fun score(question: String, candidates: List<EventUnit>): List<RetrievalPolicy.Hit>
 }
+
+/**
+ * 语义路运行时故障的**类别**（error-passthrough A8）。判据：报告的对象是「本该有却没有的」——
+ * 用户主动选的档位（没装嵌入、没配 Key）与「翻完真无条目」都不在此列。
+ */
+data class SemanticSearchFault(
+    val kind: Kind,
+    /** 契约类的解析类别（[com.meapet.mobile.client.model.CompletionOutcome]）；网络/嵌入类为 null。 */
+    val outcome: com.meapet.mobile.client.model.CompletionOutcome? = null,
+    /** 可拼进判语的详情（网关原文或内部事实）；缺席是事实，不编。 */
+    val detail: String? = null,
+) {
+    enum class Kind {
+        /** 路在，请求断了（网络/连接层异常，不烧重试）。 */
+        NETWORK,
+
+        /** 请求到了但输出不可用，且契约重试耗尽。 */
+        CONTRACT,
+
+        /** 嵌了模型却算不出向量（前向失败或查询维与索引维不一致）。 */
+        EMBED,
+        ;
+
+        /** 类别 → 基础判语资源 id（与 ApiException.baseMessageRes 同口径：层内无 Context，只映射 id）。 */
+        fun baseMessageRes(): Int = when (this) {
+            NETWORK -> com.meapet.mobile.R.string.knowledge_search_failed_network
+            CONTRACT -> com.meapet.mobile.R.string.knowledge_search_failed_contract
+            EMBED -> com.meapet.mobile.R.string.knowledge_search_failed_embed
+        }
+    }
+}
+
+/**
+ * 语义路运行时失败的携带者（错误一等公民）：[SemanticPath.score] 抛出，
+ * 由 [KnowledgeRetriever] 捕获后放进 `Outcome.fault` ——检索继续、失败不蒸发。
+ */
+class SemanticSearchFailure(val fault: SemanticSearchFault) : RuntimeException(fault.kind.name)
 
 /**
  * 回退路：把候选清单交云端模型逐条翻（人裁「语义这个辅助也必须要有，哪怕上 Agent 挨个翻也要实现」）。
@@ -62,7 +106,8 @@ interface SemanticPath {
  * 发的是**事件文本前 40 字**，不是整篇：候选一多全塞进去这次检索就变成一次长文阅读。
  * 结构化输出契约（#1）：锁 schema、校验失败重试 2 次；
  * 对契约有一处**写明理由的偏离**——出处那条是"失败转人工"，而检索失败不该弹窗找人，
- * 翻不出来就退化成无命中，由 [RetrievalPolicy.route] 走澄清。
+ * 翻不出来不拦对话：失败带因上报（[SemanticSearchFailure] → [KnowledgeRetriever] 的 fault），
+ * 由消费方决定呈现，聊天侧走现成错误卡（人裁 2026-12-18「复用正常消息的报错弹窗」）。
  */
 class CloudSweepPath(
     private val clientProvider: () -> OpenAiCompatibleClient?,
@@ -86,7 +131,7 @@ class CloudSweepPath(
         }
 
         for (attempt in 1..MAX_ATTEMPTS) {
-            val raw = try {
+            val parsed = try {
                 val body = ApiRequest.chatCompletion(
                     model = modelProvider(),
                     messages = listOf(
@@ -96,16 +141,19 @@ class CloudSweepPath(
                     temperature = 0.0,
                     maxTokens = 300,
                 )
-                ApiResponse.chatCompletionContent(client.chatCompletion(body))
+                ApiResponse.completion(client.chatCompletion(body))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // 网络失败不是"翻不出来"，是这条路断了：直接放弃，不烧掉剩下的重试次数
+                // 网络失败不是"翻不出来"，是这条路断了：直接放弃，不烧掉剩下的重试次数。
+                // 断不是档位也不是无命中，带因上报（A8：此前这里只留一句 Log.w 就空手而归）。
                 Log.w(TAG, "Cloud sweep request failed", e)
-                return emptyList()
+                throw SemanticSearchFailure(
+                    SemanticSearchFault(SemanticSearchFault.Kind.NETWORK, detail = e.message),
+                )
             }
 
-            val picks = raw?.let { parse(it) }
+            val picks = parsed.content?.let { parse(it) }
             if (picks != null) return picks.mapNotNull { pick ->
                 // 模型会拿前缀省事，所以按前缀回查；**回查不到就丢掉**——
                 // 拿一个不存在的 id 注进上下文，比少注一条严重得多
@@ -113,7 +161,21 @@ class CloudSweepPath(
                 if (pick.score !in 0f..1f) return@mapNotNull null
                 RetrievalPolicy.Hit(unit.id, pick.score, RetrievalPolicy.Via.SEMANTIC)
             }
-            Log.w(TAG, "Cloud sweep output unusable (attempt $attempt/$MAX_ATTEMPTS)")
+            // error-passthrough A8：旧日志只有一句 "output unusable"——空正文、只出思考、
+            // 结构坏、网关自己有说 error.message，全塌成同一句。类别与网关原文进日志，
+            // 末次连同 fault 一起带上去（UI 侧复用现成错误卡，人裁 2026-12-18）。
+            val fault = SemanticSearchFault(
+                SemanticSearchFault.Kind.CONTRACT,
+                outcome = parsed.outcome,
+                detail = parsed.gatewayDetail,
+            )
+            Log.w(
+                TAG,
+                "Cloud sweep output unusable (attempt $attempt/$MAX_ATTEMPTS, " +
+                    "outcome=${parsed.outcome}" +
+                    (parsed.gatewayDetail?.let { ", gateway: $it" } ?: "") + ")",
+            )
+            if (attempt == MAX_ATTEMPTS) throw SemanticSearchFailure(fault)
         }
         return emptyList()
     }
@@ -158,6 +220,8 @@ class CloudSweepPath(
  *
  * 模型走 DLC 可选升级包（默认不装、不下载、不占常驻内存，裁定 1）：模型在 = 主路在，
  * 不在 = 本条 `available` 为 false，检索器落到云端回退——**缺席不是错误，是档位**。
+ * 在场但这次算不出向量（前向失败 / 查询维与索引维不符）= 运行时失败，抛 [SemanticSearchFailure]
+ * （A8，人裁 2026-12-18：被吞点两处都治）。
  * sparse 腿（别名、专名、字符 n-gram）与 [LexicalPath] 是同一条，不重复实现。
  *
  * 分数契约（[SemanticPath.score] 归一化 0..1）：嵌入向量恒 L2 归一化，点积即 cosine ∈ [-1,1]，
@@ -183,8 +247,20 @@ class LocalEmbeddingPath(
         candidates: List<EventUnit>,
     ): List<RetrievalPolicy.Hit> {
         if (!available || candidates.isEmpty()) return emptyList()
-        val query = embedder.embed(QUERY_INSTRUCT + question) ?: return emptyList()
-        if (query.size != vecs.dim) return emptyList()
+        // 「ready」是本路的档位承诺：ready=true 却算不出向量，不是没命中，是本路这次坏了
+        // （前向失败或模型换过导致查询维与索引维对不上）。此前这里塌成空列表，与"真无命中"同形。
+        val query = embedder.embed(QUERY_INSTRUCT + question) ?: throw SemanticSearchFailure(
+            SemanticSearchFault(
+                SemanticSearchFault.Kind.EMBED,
+                detail = "嵌入前向未产出向量（模型就绪但推理失败）",
+            )
+        )
+        if (query.size != vecs.dim) throw SemanticSearchFailure(
+            SemanticSearchFault(
+                SemanticSearchFault.Kind.EMBED,
+                detail = "查询向量 ${query.size} 维与索引 ${vecs.dim} 维不一致（模型换过，旧向量不可信）",
+            )
+        )
         val snapshot = vecs.snapshot()
         return candidates.mapNotNull { unit ->
             val vec = snapshot[unit.id] ?: return@mapNotNull null

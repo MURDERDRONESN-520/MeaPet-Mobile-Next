@@ -149,7 +149,40 @@ class ClickPoetrySummarizerTest {
         val (summarizer, _) = okSummarizer("   ")
         val outcome = summarizer.summarize("素材")
         assertFalse(outcome.ok)
-        assertTrue(outcome.failureReason!!.contains(R.string.poetry_summarize_no_sentence.toString()))
+        // error-passthrough A3：判语按类别选（空正文），不再是笼统的「没有给出可用句子」
+        assertTrue(outcome.failureReason!!.contains(R.string.api_error_no_content.toString()))
+    }
+
+    @Test
+    fun `只出思考判思考判语不混空正文`() = runTest {
+        val (summarizer, _) = summarizer({
+            HttpResponse(
+                200,
+                """{"choices":[{"message":{"content":"","reasoning_content":"想了很久没写完"}}]}"""
+                    .encodeToByteArray(),
+                "application/json",
+            )
+        })
+        val outcome = summarizer.summarize("素材")
+        assertFalse(outcome.ok)
+        assertTrue(outcome.failureReason!!.contains(R.string.api_error_reasoning_only.toString()))
+    }
+
+    @Test
+    fun `空正文带网关原文时拼进理由`() = runTest {
+        val (summarizer, _) = summarizer({
+            HttpResponse(
+                200,
+                """{"choices":[{"message":{"content":""}}],"error":{"message":"output limit reached"}}"""
+                    .encodeToByteArray(),
+                "application/json",
+            )
+        })
+        val outcome = summarizer.summarize("素材")
+        assertFalse(outcome.ok)
+        assertTrue(outcome.failureReason!!.contains(R.string.api_error_no_content.toString()))
+        // classifier 口径：有网关原文就拼详情行（stub 把 api_error_detail_fmt 解成 «R..»:判语:原文）
+        assertTrue("实际=${outcome.failureReason}", outcome.failureReason!!.contains("output limit reached"))
     }
 
     @Test

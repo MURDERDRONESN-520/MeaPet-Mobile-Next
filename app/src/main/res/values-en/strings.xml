@@ -947,6 +947,8 @@ SOFTWARE.
     <string name="chat_retry_target_unavailable">The original message and attachments could not be verified. History was kept; enter the message or attach the files again to send.</string>
     <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d kept as-is</string>
     <string name="chat_compact_failed_hint">Compact failed; history left unchanged</string>
+    <!-- error-passthrough A1: the reason (verdict + gateway text) goes inside the parentheses -->
+    <string name="chat_compact_failed_hint_fmt">Compact failed (%1$s); history left unchanged</string>
     <string name="chat_edit_done_question">Edited this prompt</string>
     <string name="chat_edit_done_reply">Edited this reply</string>
     <string name="chat_cleared">Conversation cleared</string>
@@ -1005,6 +1007,13 @@ SOFTWARE.
     <string name="api_error_generic">API request failed (HTTP %1$d)</string>
     <string name="api_error_detail_fmt">%1$s\n(Server response: %2$s)</string>
     <string name="api_error_exception_fmt">%1$s\n(Cause: %2$s)</string>
+    <string name="api_error_no_content">The model returned an empty body; there is nothing to show this time</string>
+    <string name="api_error_reasoning_only">The model returned only its reasoning, not an answer (usually the context or output limit is too small)</string>
+    <string name="api_error_no_choices">The endpoint returned no reply content (unexpected response shape)</string>
+    <string name="api_error_max_tokens">The model output hit the token cap and was cut off; no complete result this time (retry or raise the output limit)</string>
+    <string name="knowledge_search_failed_network">Diary lookup failed this time: the outbound request failed</string>
+    <string name="knowledge_search_failed_contract">Diary lookup failed this time: the model output could not be parsed into search results</string>
+    <string name="knowledge_search_failed_embed">Diary lookup failed this time: the on-device embedding model produced no vector</string>
 
     <!-- Batch E: update check -->
     <string name="update_no_releases_yet">No stable release published yet</string>

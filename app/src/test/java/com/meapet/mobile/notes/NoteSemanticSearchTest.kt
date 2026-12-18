@@ -21,8 +21,11 @@ package com.meapet.mobile.notes
 import com.meapet.mobile.knowledge.EventUnit
 import com.meapet.mobile.knowledge.RetrievalPolicy
 import com.meapet.mobile.knowledge.SemanticPath
+import com.meapet.mobile.knowledge.SemanticSearchFault
+import com.meapet.mobile.knowledge.SemanticSearchFailure
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,7 +45,8 @@ class NoteSemanticSearchTest {
         val store = InMemoryNoteStore()
         store.write(NoteItem("", "测试", NoteItem.Kind.BOOLEAN))
         val result = NoteSemanticSearch(store, listOf(FakePath(available = false, score = 1f))).search("测")
-        assertTrue(result.isEmpty())
+        assertTrue(result.hits.isEmpty())
+        assertNull("档位缺席不是故障", result.fault)
     }
 
     @Test
@@ -50,8 +54,27 @@ class NoteSemanticSearchTest {
         val store = InMemoryNoteStore()
         val n = store.write(NoteItem("", "明天去海边散步", NoteItem.Kind.BOOLEAN))
         val result = NoteSemanticSearch(store, listOf(FakePath(available = true, score = 0.8f))).search("海边")
-        assertEquals(1, result.size)
-        assertEquals(n.id, result[0].first.id)
-        assertEquals(0.8f, result[0].second)
+        assertEquals(1, result.hits.size)
+        assertEquals(n.id, result.hits[0].first.id)
+        assertEquals(0.8f, result.hits[0].second)
+        assertNull(result.fault)
+    }
+
+    /** 路可用却运行时失败（A8）：不炸调用方（关键词降级照走），但 fault 带因——被吞与降级区别就在这一格。 */
+    @Test
+    fun `语义路运行时故障不炸调用方且带因`() = runTest {
+        val store = InMemoryNoteStore()
+        store.write(NoteItem("", "测试", NoteItem.Kind.BOOLEAN))
+        val broken = object : SemanticPath {
+            override val available = true
+            override suspend fun score(question: String, candidates: List<EventUnit>): List<RetrievalPolicy.Hit> =
+                throw SemanticSearchFailure(
+                    SemanticSearchFault(SemanticSearchFault.Kind.NETWORK, detail = "connection refused"),
+                )
+        }
+        val result = NoteSemanticSearch(store, listOf(broken)).search("测")
+        assertTrue(result.hits.isEmpty())
+        assertEquals(SemanticSearchFault.Kind.NETWORK, result.fault?.kind)
+        assertEquals("connection refused", result.fault?.detail)
     }
 }

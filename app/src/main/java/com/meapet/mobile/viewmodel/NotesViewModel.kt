@@ -54,7 +54,8 @@ class NotesViewModel(
 
     suspend fun search(query: String): List<NoteItem> = store.search(query)
 
-    /** 语义检索（不可用/无命中返回空）；UI 与关键词结果并列展示。 */
+    /** 语义检索（不可用/无命中返回空）；UI 与关键词结果并列展示。
+     *  A8：路运行时故障不炸这里——照样降级关键词，UI 消费形状不变（notes 页是否显示故障未裁）。 */
     suspend fun semanticSearch(query: String): List<Pair<NoteItem, Float>> =
-        semanticSearch?.search(query).orEmpty()
+        semanticSearch?.search(query)?.hits.orEmpty()
 }
