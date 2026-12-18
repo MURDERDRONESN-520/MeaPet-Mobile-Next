@@ -60,13 +60,20 @@ object SettingsKeys {
     const val MAX_TOKENS = "max_tokens"
 
     /**
-     * 联网搜索档位（人裁 2026-11-26 三档滑条）：off / deepseek / anysearch，默认 off。
+     * 联网搜索档位（人裁 2026-11-26 三档滑条，2026-12-14 加第四档 custom）：
+     * off / deepseek / anysearch / custom，默认 off。
      * 一个控件说清全部——关联网、DeepSeek（复用主 key、需主模型是 DeepSeek、会花钱）、
-     * AnySearch（匿名免 key）。原先的独立开关与复用布尔已删。
+     * AnySearch（匿名免 key）、自定义（自己的 OpenAI / Anthropic 兼容搜索服务）。
      */
     const val WEB_SEARCH_PROVIDER = "web_search_provider"
     /** AnySearch 可选 key（高级项；留空即匿名）。 */
     const val WEB_SEARCH_ANYSEARCH_KEY = "web_search_anysearch_key"
+    /** 自定义联网服务协议：openai / anthropic（默认 openai）。 */
+    const val WEB_SEARCH_CUSTOM_PROTOCOL = "web_search_custom_protocol"
+    /** 自定义联网服务基础地址（必填；协议路径由 provider 拼接）。 */
+    const val WEB_SEARCH_CUSTOM_ENDPOINT = "web_search_custom_endpoint"
+    /** 自定义联网服务 Key（凭证；本地兼容网关可留空）。 */
+    const val WEB_SEARCH_CUSTOM_KEY = "web_search_custom_key"
 
     /**
      * 模型的上下文窗口大小（token）。上下文预算由它算（见 `ContextBudget`），
@@ -695,10 +702,11 @@ object SettingsKeys {
  * 唯一真值派生编解码，不再自持另一份清单——改动只需动这里。
  */
 object BackupExportKeys {
-    /** 凭证 Key：主 LLM 与 AnySearch 的 key。复用开关不是 key，已移入 BOOL 表。 */
+    /** 凭证 Key：主 LLM 与联网搜索的 key。复用开关不是 key，已移入 BOOL 表。 */
     val CREDENTIALS = listOf(
         SettingsKeys.API_KEY,
         SettingsKeys.WEB_SEARCH_ANYSEARCH_KEY,
+        SettingsKeys.WEB_SEARCH_CUSTOM_KEY,
     )
 
     /** 敏感确认态（bool）：与凭证同属独立类别、默认不勾选——用户同意把内容发给外部的记录。 */
@@ -714,6 +722,7 @@ object BackupExportKeys {
         "api_url", "model", "protocol", "reasoning_effort", "system_prompt", "theme_mode", "color_preset",
         "click_poetry_search_keywords", "update_check_url", "avatar",
         SettingsKeys.WEB_SEARCH_PROVIDER, SettingsKeys.MEMORY_MODE,
+        SettingsKeys.WEB_SEARCH_CUSTOM_PROTOCOL, SettingsKeys.WEB_SEARCH_CUSTOM_ENDPOINT,
         SettingsKeys.GOMOKU_STYLE,
         // 开场白订阅源列表（换行分隔单 String：URL 的 query 可含逗号，逗号切分会把一条源切成两条坏源）
         SettingsKeys.DAILY_OPENING_RSS_URLS,

@@ -32,8 +32,14 @@ class SettingsLocalStateTest {
     private fun state(
         apiKey: String = "old-key",
         model: String = "old-model",
-        apiUrl: String = "old-url"
-    ) = SettingsUiState(apiKey = apiKey, model = model, apiUrl = apiUrl)
+        apiUrl: String = "old-url",
+        webSearchCustomEndpoint: String = "",
+    ) = SettingsUiState(
+        apiKey = apiKey,
+        model = model,
+        apiUrl = apiUrl,
+        webSearchCustomEndpoint = webSearchCustomEndpoint,
+    )
 
     @Test
     fun `未编辑字段跟随导入后的新 state`() {
@@ -72,5 +78,29 @@ class SettingsLocalStateTest {
         local.syncFrom(state(), anySearchKey = "imported-any")
 
         assertEquals("user-key", local.webSearchAnySearchKey)
+    }
+
+    @Test
+    fun `自定义档配置未编辑时跟随导入_编辑后不被覆盖`() {
+        val local = SettingsLocalState(state())
+        local.syncFrom(
+            state(webSearchCustomEndpoint = "https://imported.search/v1"),
+            anySearchKey = "",
+            customKey = "imported-key",
+        )
+
+        assertEquals("https://imported.search/v1", local.webSearchCustomEndpoint)
+        assertEquals("imported-key", local.webSearchCustomKey)
+
+        local.updateCustomEndpoint("https://user.search/v1")
+        local.updateCustomKey("user-key")
+        local.syncFrom(
+            state(webSearchCustomEndpoint = "https://imported.search/v1"),
+            anySearchKey = "",
+            customKey = "imported-key",
+        )
+
+        assertEquals("https://user.search/v1", local.webSearchCustomEndpoint)
+        assertEquals("user-key", local.webSearchCustomKey)
     }
 }

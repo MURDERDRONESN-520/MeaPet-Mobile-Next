@@ -32,7 +32,9 @@ class AnySearchWebProvider(
     private val retryDelayMs: Long = 800
 ) : WebProvider {
     override val id = "anysearch"
-    override val endpointHost = ENDPOINT_HOST
+    override val endpointHost: String = ENDPOINT_HOST
+
+    private val baseUrl: String = BASE_URL
 
     override fun isAvailable(): Boolean = true
 
@@ -42,7 +44,7 @@ class AnySearchWebProvider(
             put("query", query)
             put("max_results", count)
         }
-        return http.requestWebData("$BASE_URL/search", payload, apiKeyProvider().trim(), retryDelayMs) { body ->
+        return http.requestWebData("$baseUrl/search", payload, apiKeyProvider().trim(), retryDelayMs) { body ->
             val data = body.successData() ?: return@requestWebData null
             (data["results"] as? JsonArray)?.readSearchHits(count)
         }
@@ -51,7 +53,7 @@ class AnySearchWebProvider(
     override suspend fun fetch(url: String): WebOutcome<FetchedPage> {
         val payload = buildJsonObject { put("url", url) }
         return http.requestWebData(
-            "$BASE_URL/extract", payload, apiKeyProvider().trim(), retryDelayMs,
+            "$baseUrl/extract", payload, apiKeyProvider().trim(), retryDelayMs,
             errorForStatus = { if (it == 422) WebError.NOT_FOUND else webHttpError(it) }
         ) { body ->
             body.successData()?.readFetchedPage()

@@ -20,6 +20,13 @@ package com.meapet.mobile.search
 
 internal const val DEFAULT_WEB_TIMEOUT_MS = 15_000L
 
+/**
+ * 联网服务基础地址：用户填了自定义端点就用它，留空回落官方地址。
+ * 去掉尾部斜杠，避免与 `/search`、`/fetch` 拼出双斜杠。
+ */
+internal fun webBaseUrl(custom: String, fallback: String): String =
+    custom.trim().trimEnd('/').ifBlank { fallback }
+
 interface WebProvider {
     val id: String
     val endpointHost: String

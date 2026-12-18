@@ -74,6 +74,15 @@ internal class SettingsLocalState(initial: SettingsUiState) {
         private set
     var webSearchAnySearchKeyVisible by mutableStateOf(false)
 
+    /** 自定义档 Key（本地编辑态；失焦写回）。端点/模型/协议走 UiState。 */
+    var webSearchCustomKey by mutableStateOf("")
+        private set
+    var webSearchCustomKeyVisible by mutableStateOf(false)
+
+    /** 自定义档端点（本地编辑态；失焦写回）。 */
+    var webSearchCustomEndpoint by mutableStateOf(initial.webSearchCustomEndpoint)
+        private set
+
     /** 云端识图模型名（片 6′ 同构两模型支；空＝未配置）。 */
     var visionModel by mutableStateOf(initial.screenVisionModel)
         private set
@@ -84,8 +93,14 @@ internal class SettingsLocalState(initial: SettingsUiState) {
     fun markDirty(field: String) { dirty += field }
 
     /** 进入页面时的初值注入（不置脏：这是从存储读来的，不是用户输入）。 */
-    fun initWebSearchKeys(anySearchKey: String) {
+    fun initWebSearchKeys(
+        anySearchKey: String,
+        customKey: String = webSearchCustomKey,
+        customEndpoint: String = webSearchCustomEndpoint,
+    ) {
         webSearchAnySearchKey = anySearchKey
+        webSearchCustomKey = customKey
+        webSearchCustomEndpoint = customEndpoint
     }
 
     object Field {
@@ -96,6 +111,8 @@ internal class SettingsLocalState(initial: SettingsUiState) {
         const val CONTEXT_WINDOW = "context_window"
         const val VISION_MODEL = "vision_model"
         const val ANYSEARCH_KEY = "web_search_anysearch_key"
+        const val CUSTOM_KEY = "web_search_custom_key"
+        const val CUSTOM_ENDPOINT = "web_search_custom_endpoint"
     }
 
     // 用户输入统一入口：置脏并改本地值
@@ -106,9 +123,13 @@ internal class SettingsLocalState(initial: SettingsUiState) {
     fun updateContextWindow(value: String) { markDirty(Field.CONTEXT_WINDOW); contextWindow = value }
     fun updateVisionModel(value: String) { markDirty(Field.VISION_MODEL); visionModel = value }
     fun updateAnySearchKey(value: String) { markDirty(Field.ANYSEARCH_KEY); webSearchAnySearchKey = value }
+    fun updateCustomKey(value: String) { markDirty(Field.CUSTOM_KEY); webSearchCustomKey = value }
+    fun updateCustomEndpoint(value: String) {
+        markDirty(Field.CUSTOM_ENDPOINT); webSearchCustomEndpoint = value
+    }
 
     /** 把最新 state 同步进未编辑字段（外部写入如导入时反映到界面）。 */
-    fun syncFrom(state: SettingsUiState, anySearchKey: String) {
+    fun syncFrom(state: SettingsUiState, anySearchKey: String, customKey: String = webSearchCustomKey) {
         if (Field.API_KEY !in dirty && apiKey != state.apiKey) apiKey = state.apiKey
         if (Field.API_URL !in dirty && apiUrl != state.apiUrl) apiUrl = state.apiUrl
         if (Field.MODEL !in dirty && model != state.model) model = state.model
@@ -125,6 +146,14 @@ internal class SettingsLocalState(initial: SettingsUiState) {
         if (Field.ANYSEARCH_KEY !in dirty && webSearchAnySearchKey != anySearchKey) {
             webSearchAnySearchKey = anySearchKey
         }
+        if (Field.CUSTOM_KEY !in dirty && webSearchCustomKey != customKey) {
+            webSearchCustomKey = customKey
+        }
+        if (Field.CUSTOM_ENDPOINT !in dirty &&
+            webSearchCustomEndpoint != state.webSearchCustomEndpoint
+        ) {
+            webSearchCustomEndpoint = state.webSearchCustomEndpoint
+        }
     }
 
     /** 离开页面时的兜底保存：只写回用户改过的字段，不覆盖刚导入的新值。 */
@@ -136,6 +165,10 @@ internal class SettingsLocalState(initial: SettingsUiState) {
         if (Field.VISION_MODEL in dirty) viewModel.updateScreenVisionModel(visionModel)
         if (Field.CONTEXT_WINDOW in dirty) viewModel.saveContextWindowTokens(contextWindow)
         if (Field.ANYSEARCH_KEY in dirty) viewModel.saveWebSearchAnySearchKey(webSearchAnySearchKey)
+        if (Field.CUSTOM_KEY in dirty) viewModel.saveWebSearchCustomKey(webSearchCustomKey)
+        if (Field.CUSTOM_ENDPOINT in dirty) {
+            viewModel.saveWebSearchCustomEndpoint(webSearchCustomEndpoint)
+        }
     }
 }
 
@@ -145,7 +178,11 @@ internal fun rememberSettingsLocalState(
     viewModel: SettingsViewModel
 ): SettingsLocalState = remember {
     SettingsLocalState(state).apply {
-        initWebSearchKeys(anySearchKey = viewModel.currentWebSearchAnySearchKey())
+        initWebSearchKeys(
+            anySearchKey = viewModel.currentWebSearchAnySearchKey(),
+            customKey = viewModel.currentWebSearchCustomKey(),
+            customEndpoint = state.webSearchCustomEndpoint,
+        )
     }
 }
 
