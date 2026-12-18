@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +56,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,10 +77,12 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 
 
 /**
- * 联网搜索设置区：开关 + provider 三选 + 两个可选 key + 说明。
+ * 联网搜索设置区：四档滑条 + 各档专属配置 + 说明。
  *
  * 形状照 llz WebSearchSection：键名与 provider id 一致；key 随主 LLM（留空复用，
  * 不因宿主非 DeepSeek 而把复用判假）；联网工具与记忆模式/总开关相互独立。
+ * 2026-12-14：自定义端点从 DeepSeek / AnySearch 两档里独立出来，自成第四档 CUSTOM，
+ * 协议、端点、Key 都在这一档里单独填；走纯搜索接口，不需要模型名。
  */
 @Composable
 internal fun WebSearchSection(
@@ -93,7 +95,7 @@ internal fun WebSearchSection(
     val modes = com.meapet.mobile.config.WebSearchProviderId.entries
     val currentIndex = modes.indexOf(state.webSearchProvider).coerceAtLeast(0)
 
-    // 三档滑条（人裁 2026-11-26）：关联网 / DeepSeek / AnySearch，一个控件说清全部。
+    // 四档滑条：关联网 / DeepSeek / AnySearch / 自定义，一个控件说清全部。
     Text(
         // labelRes() 是资源 ID，必须先 stringResource 解析成文案再填进格式串——
         // 直接把 Int 塞给 %1$s 会把 R.string.xxx 的数字 ID 显示出来（真机窜出一串 2131…）。
@@ -120,42 +122,116 @@ internal fun WebSearchSection(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-    // AnySearch key 折叠高级项（仅 AnySearch 档显示；留空即匿名）
-    if (state.webSearchProvider == com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH) {
-        var advanced by androidx.compose.runtime.remember { mutableStateOf(false) }
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = { advanced = !advanced }) {
-            Text(stringResource(if (advanced) R.string.settings_web_search_advanced_hide
-                                else R.string.settings_web_search_advanced_show))
-        }
-        if (advanced) {
-            OutlinedTextField(
+    when (state.webSearchProvider) {
+        com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH -> {
+            Spacer(Modifier.height(8.dp))
+            WebSecretField(
                 value = local.webSearchAnySearchKey,
-                onValueChange = { local.updateAnySearchKey(it) },
-                label = { Text(stringResource(R.string.settings_web_search_anysearch_key)) },
-                placeholder = { Text(stringResource(R.string.settings_web_search_anysearch_key_hint)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .saveOnFocusChange { viewModel.saveWebSearchAnySearchKey(local.webSearchAnySearchKey) },
-                singleLine = true,
-                visualTransformation = if (local.webSearchAnySearchKeyVisible)
-                    VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    TextButton(onClick = {
-                        local.webSearchAnySearchKeyVisible = !local.webSearchAnySearchKeyVisible
-                    }) {
-                        Text(
-                            if (local.webSearchAnySearchKeyVisible)
-                                stringResource(R.string.settings_web_search_hide)
-                            else stringResource(R.string.settings_web_search_show)
-                        )
-                    }
+                onValueChange = local::updateAnySearchKey,
+                onCommit = { viewModel.saveWebSearchAnySearchKey(local.webSearchAnySearchKey) },
+                visible = local.webSearchAnySearchKeyVisible,
+                onToggleVisible = {
+                    local.webSearchAnySearchKeyVisible = !local.webSearchAnySearchKeyVisible
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                label = stringResource(R.string.settings_web_search_anysearch_key),
+                hint = stringResource(R.string.settings_web_search_anysearch_key_hint),
             )
         }
-    }
 
+        com.meapet.mobile.config.WebSearchProviderId.CUSTOM -> {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.settings_web_search_protocol),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.meapet.mobile.config.WebSearchProtocol.entries.forEach { protocol ->
+                    FilterChip(
+                        selected = state.webSearchCustomProtocol == protocol,
+                        onClick = { viewModel.updateWebSearchCustomProtocol(protocol) },
+                        label = { Text(stringResource(protocol.labelRes())) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            WebEndpointField(
+                value = local.webSearchCustomEndpoint,
+                onValueChange = local::updateCustomEndpoint,
+                onCommit = { viewModel.saveWebSearchCustomEndpoint(local.webSearchCustomEndpoint) },
+            )
+            Spacer(Modifier.height(8.dp))
+            WebSecretField(
+                value = local.webSearchCustomKey,
+                onValueChange = local::updateCustomKey,
+                onCommit = { viewModel.saveWebSearchCustomKey(local.webSearchCustomKey) },
+                visible = local.webSearchCustomKeyVisible,
+                onToggleVisible = {
+                    local.webSearchCustomKeyVisible = !local.webSearchCustomKeyVisible
+                },
+                label = stringResource(R.string.settings_web_search_custom_key),
+                hint = stringResource(R.string.settings_web_search_custom_key_hint),
+            )
+        }
+
+        com.meapet.mobile.config.WebSearchProviderId.OFF,
+        com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK -> Unit
+    }
+}
+
+/** 自定义 API 端点输入框：只填基础地址，服务路径由 provider 拼接。 */
+@Composable
+private fun WebEndpointField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onCommit: () -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(R.string.settings_web_search_endpoint)) },
+        placeholder = { Text(stringResource(R.string.settings_web_search_endpoint_hint)) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .saveOnFocusChange(onCommit),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+    )
+}
+
+/** 带显隐切换的密钥输入框（AnySearch key 与自定义档 key 共用）。 */
+@Composable
+private fun WebSecretField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onCommit: () -> Unit,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+    label: String,
+    hint: String,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = { Text(hint) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .saveOnFocusChange(onCommit),
+        singleLine = true,
+        visualTransformation = if (visible) VisualTransformation.None
+        else PasswordVisualTransformation(),
+        trailingIcon = {
+            TextButton(onClick = onToggleVisible) {
+                Text(
+                    stringResource(
+                        if (visible) R.string.settings_web_search_hide
+                        else R.string.settings_web_search_show
+                    )
+                )
+            }
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+    )
 }
 
 /** 档位短名与说明走资源，三语言同步。 */
@@ -163,11 +239,18 @@ private fun com.meapet.mobile.config.WebSearchProviderId.labelRes(): Int = when 
     com.meapet.mobile.config.WebSearchProviderId.OFF -> R.string.settings_web_search_mode_off
     com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK -> R.string.settings_web_search_provider_deepseek
     com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH -> R.string.settings_web_search_provider_anysearch
+    com.meapet.mobile.config.WebSearchProviderId.CUSTOM -> R.string.settings_web_search_provider_custom
 }
 
 private fun com.meapet.mobile.config.WebSearchProviderId.descRes(): Int = when (this) {
     com.meapet.mobile.config.WebSearchProviderId.OFF -> R.string.settings_web_search_desc_off
     com.meapet.mobile.config.WebSearchProviderId.DEEPSEEK -> R.string.settings_web_search_desc_deepseek
     com.meapet.mobile.config.WebSearchProviderId.ANYSEARCH -> R.string.settings_web_search_desc_anysearch
+    com.meapet.mobile.config.WebSearchProviderId.CUSTOM -> R.string.settings_web_search_desc_custom
+}
+
+private fun com.meapet.mobile.config.WebSearchProtocol.labelRes(): Int = when (this) {
+    com.meapet.mobile.config.WebSearchProtocol.OPENAI -> R.string.settings_web_search_protocol_openai
+    com.meapet.mobile.config.WebSearchProtocol.ANTHROPIC -> R.string.settings_web_search_protocol_anthropic
 }
 

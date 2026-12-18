@@ -57,9 +57,7 @@ class WebSearchTool(
                 ?: return WebError.INVALID_REQUEST.envelope()
         } ?: DEFAULT_LIMIT
         val count = limit.coerceIn(1, MAX_LIMIT)
-        return executeWebCall(provider, timeoutMs, { search(query, count) }) { hits ->
-            searchResult(hits.take(count))
-        }
+        return executeWebCall(provider, timeoutMs, { search(query, count) }, ::searchResult)
     }
 }
 

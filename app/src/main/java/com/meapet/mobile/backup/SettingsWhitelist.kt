@@ -93,8 +93,10 @@ object SettingsWhitelist {
      * 2026-12-11 再加 1 键（OVERLAY_CONTENT_PROBE_DONE：探针初始化标记，换机后不重跑采样）→ 99。
      * 2026-12-11 新手引导整套删除（merge-mea-pet-mobile-n），两个引导进度键退出表 → 97。
      * 2026-12-13 再加 1 键（MCP 服务器列表）→ 98；MCP token 走凭据前缀，不计入。
+     * 2026-12-14 联网搜索自定义档两键（协议 / 端点）入包，原 DeepSeek、AnySearch
+     * 各自的自定义端点两键退役 → 100。
      */
-    const val KEY_COUNT = 98
+    const val KEY_COUNT = 100
 
     /**
      * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。
@@ -102,7 +104,11 @@ object SettingsWhitelist {
      * 导入侧**静默跳过**：不写回 DataStore，也不整包拒收。没有它们运行如常——
      * 引导已连根删，那份进度无处可去；但拒收会让 1.10.0 及更早的真实备份包在新版本上导不进来。
      */
-    private val RETIRED_KEYS = setOf("onboarding_stage", "onboarding_open_count")
+    private val RETIRED_KEYS = setOf(
+        "onboarding_stage", "onboarding_open_count",
+        // 2026-12-14 自定义端点独立成第四档前，曾按 provider 存过两份端点；已并入 CUSTOM 档。
+        "web_search_deepseek_endpoint", "web_search_anysearch_endpoint",
+    )
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */
     const val IMAGE_PREFIX = "image:"

@@ -31,14 +31,18 @@ internal suspend fun <T : Any> JsonHttpClient.requestWebData(
     payload: JsonObject,
     apiKey: String,
     retryDelayMs: Long,
+    headers: Map<String, String> = emptyMap(),
     errorForStatus: (Int) -> WebError = ::webHttpError,
     decode: (JsonObject) -> T?
 ): WebOutcome<T> = try {
-    val headers = if (apiKey.isEmpty()) emptyMap() else mapOf("Authorization" to "Bearer $apiKey")
-    var response = postJson(endpoint, payload, headers)
+    val requestHeaders = buildMap {
+        if (apiKey.isNotEmpty()) put("Authorization", "Bearer $apiKey")
+        putAll(headers)
+    }
+    var response = postJson(endpoint, payload, requestHeaders)
     if (response.statusCode == 429 || response.statusCode in 500..599) {
         delay(retryDelayMs)
-        response = postJson(endpoint, payload, headers)
+        response = postJson(endpoint, payload, requestHeaders)
     }
     if (response.statusCode !in 200..299) {
         // Quota errors may contain credentials. Never decode or expose an error body.
@@ -73,7 +77,9 @@ internal fun JsonObject.readFetchedPage(): FetchedPage? {
 
 internal fun JsonObject.readSearchHit(): SearchHit? {
     val url = readString("url")?.takeUnless { it.isBlank() } ?: return null
-    return SearchHit(readString("title").orEmpty(), url, readString("snippet").orEmpty())
+    // 有的搜索服务把摘要叫 snippet，有的（如 Tavily）叫 content。
+    val snippet = readString("snippet") ?: readString("content").orEmpty()
+    return SearchHit(readString("title").orEmpty(), url, snippet)
 }
 
 internal fun JsonArray.readSearchHits(
