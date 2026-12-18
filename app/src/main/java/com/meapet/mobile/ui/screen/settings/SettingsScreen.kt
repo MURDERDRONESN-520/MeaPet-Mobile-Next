@@ -208,11 +208,13 @@ internal fun SettingsScreen(
     // 用户正在编辑的字段（dirty）保持不动，避免失焦写回把导入结果冲掉（llz 2faf81d）。
     LaunchedEffect(
         state.apiKey, state.apiUrl, state.model, state.systemPrompt,
-        state.contextWindowTokens, state.screenVisionModel
+        state.contextWindowTokens, state.screenVisionModel,
+        state.webSearchCustomEndpoint
     ) {
         local.syncFrom(
             state = state,
-            anySearchKey = settingsViewModel.currentWebSearchAnySearchKey()
+            anySearchKey = settingsViewModel.currentWebSearchAnySearchKey(),
+            customKey = settingsViewModel.currentWebSearchCustomKey(),
         )
     }
 

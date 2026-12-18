@@ -1132,8 +1132,16 @@ SOFTWARE.
     <string name="settings_web_search_provider_auto">自动</string>
     <string name="settings_web_search_provider_deepseek">DeepSeek</string>
     <string name="settings_web_search_provider_anysearch">AnySearch</string>
+    <string name="settings_web_search_provider_custom">自定义</string>
     <string name="settings_web_search_anysearch_key">AnySearch API Key（可选）</string>
     <string name="settings_web_search_anysearch_key_hint">留空使用匿名档</string>
+    <string name="settings_web_search_endpoint">服务基础地址</string>
+    <string name="settings_web_search_endpoint_hint">如 https://api.example.com/v1；服务路径由协议自动拼接</string>
+    <string name="settings_web_search_protocol">鉴权协议</string>
+    <string name="settings_web_search_protocol_openai">OpenAI 兼容</string>
+    <string name="settings_web_search_protocol_anthropic">Anthropic 兼容</string>
+    <string name="settings_web_search_custom_key">API Key</string>
+    <string name="settings_web_search_custom_key_hint">本地免鉴权服务可留空</string>
     <string name="settings_web_search_show">显示</string>
     <string name="settings_web_search_hide">隐藏</string>
     <string name="chat_compacting_busy">Mea 还在整理前面的内容…</string>
@@ -1238,8 +1246,7 @@ SOFTWARE.
     <string name="settings_web_search_desc_off">关闭联网</string>
     <string name="settings_web_search_desc_deepseek">DeepSeek检索\n需要主模型为DeepSeek的\n且会花钱</string>
     <string name="settings_web_search_desc_anysearch">AnySearch匿名搜索</string>
-    <string name="settings_web_search_advanced_show">高级：AnySearch Key（可选）</string>
-    <string name="settings_web_search_advanced_hide">收起高级项</string>
+    <string name="settings_web_search_desc_custom">你自己的纯搜索服务\n请求 /search 与 /fetch，按所选协议鉴权</string>
 
     <string name="affection_title">关系</string>
     <string name="affection_back">返回</string>

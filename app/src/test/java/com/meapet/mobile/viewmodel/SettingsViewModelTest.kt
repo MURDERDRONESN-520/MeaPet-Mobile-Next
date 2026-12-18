@@ -244,6 +244,14 @@ class SettingsViewModelTest {
         )
         whenever(settingsManager.getTemperature()).thenReturn(0.7)
         whenever(settingsManager.getMaxTokens()).thenReturn(1024)
+        // 合并 abd601c8（自定义搜索第四档）后 initialState 新增读取：mock 缺省返回 null 会 NPE。
+        whenever(settingsManager.getWebSearchProvider()).thenReturn(
+            com.meapet.mobile.config.WebSearchProviderId.OFF,
+        )
+        whenever(settingsManager.getWebSearchCustomProtocol()).thenReturn(
+            com.meapet.mobile.config.WebSearchProtocol.OPENAI,
+        )
+        whenever(settingsManager.getWebSearchCustomEndpoint()).thenReturn("")
         whenever(settingsManager.getSystemPrompt()).thenReturn("")
         whenever(settingsManager.isMemoryEnabled()).thenReturn(true)
         whenever(settingsManager.isAutoSummaryEnabled()).thenReturn(true)

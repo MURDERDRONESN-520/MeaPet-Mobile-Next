@@ -120,11 +120,18 @@ class SettingsManager(
     private val KEY_ENABLE_MEMORY = booleanPreferencesKey(SettingsKeys.ENABLE_MEMORY)
     private val KEY_MEMORY_MODE = stringPreferencesKey(SettingsKeys.MEMORY_MODE)
 
-    // ── 联网搜索（三档滑条：off/deepseek/anysearch）：一个档位说清全部 ──
+    // ── 联网搜索（四档滑条：off/deepseek/anysearch/custom）──
     private val KEY_WEB_SEARCH_PROVIDER = stringPreferencesKey(SettingsKeys.WEB_SEARCH_PROVIDER)
     private val KEY_WEB_SEARCH_ANYSEARCH_KEY = stringPreferencesKey(SettingsKeys.WEB_SEARCH_ANYSEARCH_KEY)
     // ── MCP（远程工具服务器）：配置 JSON 随设置包；token 是 mcp_token_<id> 派生键 ──
     private val KEY_MCP_SERVERS = stringPreferencesKey(SettingsKeys.MCP_SERVERS)
+    // ── 联网搜索自定义档（独立于 DeepSeek / AnySearch）──
+    private val KEY_WEB_SEARCH_CUSTOM_PROTOCOL =
+        stringPreferencesKey(SettingsKeys.WEB_SEARCH_CUSTOM_PROTOCOL)
+    private val KEY_WEB_SEARCH_CUSTOM_ENDPOINT =
+        stringPreferencesKey(SettingsKeys.WEB_SEARCH_CUSTOM_ENDPOINT)
+    private val KEY_WEB_SEARCH_CUSTOM_KEY =
+        stringPreferencesKey(SettingsKeys.WEB_SEARCH_CUSTOM_KEY)
     private val KEY_ENABLE_KNOWLEDGE = booleanPreferencesKey(SettingsKeys.ENABLE_KNOWLEDGE)
     private val KEY_KNOWLEDGE_CLOUD_SWEEP_ACKED =
         booleanPreferencesKey(SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED)
@@ -707,7 +714,7 @@ class SettingsManager(
         effort = getReasoningEffort(),
     )
 
-    // ── 联网搜索（三档滑条：off/deepseek/anysearch）──
+    // ── 联网搜索（四档滑条：off/deepseek/anysearch/custom）──
     /** 档位流（默认 off）。 */
     val webSearchProviderFlow: Flow<com.meapet.mobile.config.WebSearchProviderId> =
         dataStore.data.map { prefs ->
@@ -746,6 +753,20 @@ class SettingsManager(
         }
     }
 
+    /** 自定义档配置流（端点空串 = 未配置；协议缺省 openai）。 */
+    val webSearchCustomProtocolFlow: Flow<com.meapet.mobile.config.WebSearchProtocol> =
+        dataStore.data.map {
+            com.meapet.mobile.config.WebSearchProtocol.parse(it[KEY_WEB_SEARCH_CUSTOM_PROTOCOL])
+        }
+    val webSearchCustomEndpointFlow: Flow<String> =
+        dataStore.data.map { it[KEY_WEB_SEARCH_CUSTOM_ENDPOINT].orEmpty() }
+
+    fun getWebSearchCustomProtocol(): com.meapet.mobile.config.WebSearchProtocol =
+        com.meapet.mobile.config.WebSearchProtocol.parse(currentPrefs()[KEY_WEB_SEARCH_CUSTOM_PROTOCOL])
+    fun getWebSearchCustomEndpoint(): String =
+        currentPrefs()[KEY_WEB_SEARCH_CUSTOM_ENDPOINT].orEmpty()
+    fun getWebSearchCustomKey(): String = currentPrefs()[KEY_WEB_SEARCH_CUSTOM_KEY].orEmpty()
+
     /** 一次快照同时取聊天端点与明文 Key，供 DeepSeek 官方端点复用聊天 Key（llz canReuseChatKey）。 */
     fun getApiConnection(): Pair<String, String> = getApiUrl() to getApiKey()
 
@@ -755,6 +776,18 @@ class SettingsManager(
 
     suspend fun setWebSearchAnySearchKey(key: String) {
         cachedPrefs = dataStore.edit { it[KEY_WEB_SEARCH_ANYSEARCH_KEY] = key }
+    }
+
+    suspend fun setWebSearchCustomProtocol(protocol: com.meapet.mobile.config.WebSearchProtocol) {
+        cachedPrefs = dataStore.edit { it[KEY_WEB_SEARCH_CUSTOM_PROTOCOL] = protocol.id }
+    }
+
+    suspend fun setWebSearchCustomEndpoint(endpoint: String) {
+        cachedPrefs = dataStore.edit { it[KEY_WEB_SEARCH_CUSTOM_ENDPOINT] = endpoint.trim() }
+    }
+
+    suspend fun setWebSearchCustomKey(key: String) {
+        cachedPrefs = dataStore.edit { it[KEY_WEB_SEARCH_CUSTOM_KEY] = key }
     }
 
     fun getTemperature(): Double = currentPrefs()[KEY_TEMPERATURE] ?: SettingsKeys.Defaults.TEMPERATURE

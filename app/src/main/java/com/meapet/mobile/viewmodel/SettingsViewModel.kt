@@ -107,9 +107,13 @@ data class SettingsUiState(
     val gomokuStyle: com.meapet.mobile.game.GomokuStyle = com.meapet.mobile.game.GomokuStyle.DEFENSIVE,
     /** 围棋路数档位（9/13/19），对局页顶栏可切换。 */
     val goBoardSize: Int = SettingsKeys.Defaults.GO_BOARD_SIZE,
-    /** 联网搜索档位（三档滑条：off/deepseek/anysearch，默认 off）。 */
+    /** 联网搜索档位（四档滑条：off/deepseek/anysearch/custom，默认 off）。 */
     val webSearchProvider: com.meapet.mobile.config.WebSearchProviderId =
         com.meapet.mobile.config.WebSearchProviderId.OFF,
+    /** 自定义档（纯搜索服务）配置。 */
+    val webSearchCustomProtocol: com.meapet.mobile.config.WebSearchProtocol =
+        com.meapet.mobile.config.WebSearchProtocol.OPENAI,
+    val webSearchCustomEndpoint: String = "",
     val enableAutoSummary: Boolean = SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY,
     val summaryInterval: Int = SettingsKeys.Defaults.SUMMARY_INTERVAL,
     val themeMode: String = SettingsKeys.Defaults.THEME_MODE,
@@ -438,6 +442,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             goBoardSize = settingsManager.getGoBoardSize(),
             webSearchProvider = settingsManager.getWebSearchProvider()
                 ?: com.meapet.mobile.config.WebSearchProviderId.OFF,
+            webSearchCustomProtocol = settingsManager.getWebSearchCustomProtocol(),
+            webSearchCustomEndpoint = settingsManager.getWebSearchCustomEndpoint(),
             enableAutoSummary = settingsManager.isAutoSummaryEnabled(),
             summaryInterval = settingsManager.getSummaryInterval(),
             ttsMainEnabled = settingsManager.isTtsMainEnabled(),
@@ -531,6 +537,12 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.memoryModeFlow) { s, e -> s.copy(memoryMode = e) }
         // 小游戏难度档位从 settingsManager 读（无独立 Flow，设置时直接更新 state）
         subscribe(settingsManager.webSearchProviderFlow) { s, e -> s.copy(webSearchProvider = e) }
+        subscribe(settingsManager.webSearchCustomProtocolFlow) { s, e ->
+            s.copy(webSearchCustomProtocol = e)
+        }
+        subscribe(settingsManager.webSearchCustomEndpointFlow) { s, e ->
+            s.copy(webSearchCustomEndpoint = e)
+        }
         subscribe(settingsManager.enableAutoSummaryFlow) { s, e -> s.copy(enableAutoSummary = e) }
         subscribe(settingsManager.summaryIntervalFlow) { s, i -> s.copy(summaryInterval = i) }
         subscribe(settingsManager.themeModeFlow) { s, m -> s.copy(themeMode = m) }
@@ -850,6 +862,20 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
 
     fun saveWebSearchAnySearchKey(key: String) {
         viewModelScope.launch { settingsManager.setWebSearchAnySearchKey(key) }
+    }
+
+    fun updateWebSearchCustomProtocol(protocol: com.meapet.mobile.config.WebSearchProtocol) {
+        viewModelScope.launch { settingsManager.setWebSearchCustomProtocol(protocol) }
+    }
+
+    fun currentWebSearchCustomKey(): String = settingsManager.getWebSearchCustomKey()
+
+    fun saveWebSearchCustomEndpoint(endpoint: String) {
+        viewModelScope.launch { settingsManager.setWebSearchCustomEndpoint(endpoint) }
+    }
+
+    fun saveWebSearchCustomKey(key: String) {
+        viewModelScope.launch { settingsManager.setWebSearchCustomKey(key) }
     }
 
     fun updateEnableAutoSummary(enabled: Boolean) {

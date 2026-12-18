@@ -771,7 +771,7 @@ class AppContainer(
         val tools = mutableListOf<com.meapet.mobile.chat.tools.Tool>()
         val hooks = mutableListOf<com.meapet.mobile.chat.tools.TurnScoped>()
 
-        // 三档滑条：OFF 不装工具；DEEPSEEK/ANYSEARCH 各装一对工具（人裁 2026-11-26）。
+        // 四档滑条：OFF 不装工具；DEEPSEEK/ANYSEARCH 各装一对工具；CUSTOM 只装 web_search。
         val webMode = settingsManager.getWebSearchProvider()
         if (webMode != com.meapet.mobile.config.WebSearchProviderId.OFF) {
             val (chatBaseUrl, chatApiKey) = settingsManager.getApiConnection()
@@ -789,6 +789,9 @@ class AppContainer(
                 chatBaseUrl = chatBaseUrl,
                 chatApiKey = chatApiKey,
                 anySearchKey = settingsManager.getWebSearchAnySearchKey(),
+                customProtocol = settingsManager.getWebSearchCustomProtocol(),
+                customEndpoint = settingsManager.getWebSearchCustomEndpoint(),
+                customKey = settingsManager.getWebSearchCustomKey(),
             )
         }
 

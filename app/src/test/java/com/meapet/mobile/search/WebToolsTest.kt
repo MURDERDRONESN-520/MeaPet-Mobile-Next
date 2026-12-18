@@ -46,6 +46,19 @@ class WebToolsTest {
         override fun close() = Unit
     }
 
+    /** 记录请求 URL/头/体的假引擎：验证自定义端点、协议路径与鉴权头。 */
+    private class RecordingEngine(private val body: String) : HttpClientEngine {
+        val requests = mutableListOf<com.meapet.mobile.client.HttpRequest>()
+        val urls get() = requests.map { it.url }
+
+        override suspend fun execute(request: com.meapet.mobile.client.HttpRequest): HttpResponse {
+            requests += request
+            return HttpResponse(200, body.encodeToByteArray(), "application/json")
+        }
+
+        override fun close() = Unit
+    }
+
     private fun factory() = WebToolFactory(JsonHttpClient(fakeEngine))
 
     private fun tools() = factory().create(
@@ -135,6 +148,161 @@ class WebToolsTest {
         val result = withReusedKey.first().execute("""{"query":"hi"}""")
         val obj = Json.parseToJsonElement(result).jsonObject
         assertNotEquals("not_configured", obj["error"]?.toString()?.trim('"'))
+    }
+
+    @Test
+    fun `自定义档走纯搜索接口_OpenAI 兼容用 Bearer`() = runTest {
+        val engine = RecordingEngine(
+            """{"results":[{"title":"A","url":"https://example.com/a","snippet":"片段"}]}"""
+        )
+        val tools = WebToolFactory(JsonHttpClient(engine)).create(
+            mode = WebSearchProviderId.CUSTOM,
+            chatBaseUrl = "",
+            chatApiKey = "",
+            anySearchKey = "",
+            customEndpoint = "https://search.example.com/v1/",
+            customKey = "sk-custom",
+        )
+
+        assertEquals(listOf("web_search", "web_fetch"), tools.map { it.name })
+
+        val obj = Json.parseToJsonElement(
+            tools.first().execute("""{"query":"hi"}""")
+        ).jsonObject
+        assertTrue(obj["ok"]!!.toString().toBoolean())
+        assertEquals(1, obj["results"]!!.jsonArray.size)
+
+        val request = engine.requests.single()
+        assertEquals("https://search.example.com/v1/search", request.url)
+        assertEquals("Bearer sk-custom", request.headers["Authorization"])
+        val body = Json.parseToJsonElement(
+            (request.body as com.meapet.mobile.client.RequestBody.Json).content
+        ).jsonObject
+        assertEquals("hi", body["query"]?.toString()?.trim('"'))
+        assertTrue("max_results" in body)
+    }
+
+    @Test
+    fun `自定义档 Anthropic 协议用 x-api-key 并解 code-data 信封`() = runTest {
+        val engine = RecordingEngine(
+            """{"code":0,"data":{"results":[
+               {"title":"C","url":"https://example.com/c","snippet":"简介"}
+            ]}}"""
+        )
+        val tools = WebToolFactory(JsonHttpClient(engine)).create(
+            mode = WebSearchProviderId.CUSTOM,
+            chatBaseUrl = "",
+            chatApiKey = "",
+            anySearchKey = "",
+            customProtocol = com.meapet.mobile.config.WebSearchProtocol.ANTHROPIC,
+            customEndpoint = "https://search.example.com/v1",
+            customKey = "sk-ant",
+        )
+
+        val obj = Json.parseToJsonElement(
+            tools.first().execute("""{"query":"hi"}""")
+        ).jsonObject
+        assertEquals(1, obj["results"]!!.jsonArray.size)
+
+        val request = engine.requests.single()
+        assertEquals("https://search.example.com/v1/search", request.url)
+        assertEquals("sk-ant", request.headers["x-api-key"])
+        assertEquals("2023-06-01", request.headers["anthropic-version"])
+        assertFalse("Authorization" in request.headers)
+    }
+
+    @Test
+    fun `自定义档 web_fetch 拼 fetch 路径并读正文`() = runTest {
+        val engine = RecordingEngine("""{"title":"标题","content":"正文"}""")
+        val tools = WebToolFactory(JsonHttpClient(engine)).create(
+            mode = WebSearchProviderId.CUSTOM,
+            chatBaseUrl = "",
+            chatApiKey = "",
+            anySearchKey = "",
+            customEndpoint = "https://search.example.com/v1",
+        )
+
+        val obj = Json.parseToJsonElement(
+            tools[1].execute("""{"url":"https://example.com/page"}""")
+        ).jsonObject
+        assertTrue(obj["ok"]!!.toString().toBoolean())
+        assertEquals("正文", obj["content"]?.toString()?.trim('"'))
+
+        val request = engine.requests.single()
+        assertEquals("https://search.example.com/v1/fetch", request.url)
+        val body = Json.parseToJsonElement(
+            (request.body as com.meapet.mobile.client.RequestBody.Json).content
+        ).jsonObject
+        assertEquals("https://example.com/page", body["url"]?.toString()?.trim('"'))
+    }
+
+    @Test
+    fun `自定义档兼容 Tavily 的 content 与 extract 形状`() = runTest {
+        val engine = object : HttpClientEngine {
+            val urls = mutableListOf<String>()
+
+            override suspend fun execute(request: com.meapet.mobile.client.HttpRequest): HttpResponse {
+                urls += request.url
+                val body = when {
+                    request.url.endsWith("/search") ->
+                        """{"results":[{"title":"T","url":"https://example.com/a","content":"摘要正文"}]}"""
+                    request.url.endsWith("/fetch") -> "{}"
+                    request.url.endsWith("/extract") ->
+                        """{"results":[{"url":"https://example.com/a","title":"T","raw_content":"网页正文"}]}"""
+                    else -> "{}"
+                }
+                val status = if (request.url.endsWith("/fetch")) 404 else 200
+                return HttpResponse(status, body.encodeToByteArray(), "application/json")
+            }
+
+            override fun close() = Unit
+        }
+        val tools = WebToolFactory(JsonHttpClient(engine)).create(
+            mode = WebSearchProviderId.CUSTOM,
+            chatBaseUrl = "",
+            chatApiKey = "",
+            anySearchKey = "",
+            customEndpoint = "https://api.tavily.com",
+            customKey = "tvly-test",
+        )
+
+        val search = Json.parseToJsonElement(
+            tools.first().execute("""{"query":"hi"}""")
+        ).jsonObject
+        assertEquals(
+            "摘要正文",
+            search["results"]!!.jsonArray.first().jsonObject["snippet"]?.toString()?.trim('"')
+        )
+
+        val fetch = Json.parseToJsonElement(
+            tools[1].execute("""{"url":"https://example.com/a"}""")
+        ).jsonObject
+        assertTrue(fetch["ok"]!!.toString().toBoolean())
+        assertEquals("网页正文", fetch["content"]?.toString()?.trim('"'))
+
+        assertEquals(
+            listOf(
+                "https://api.tavily.com/search",
+                "https://api.tavily.com/fetch",
+                "https://api.tavily.com/extract",
+            ),
+            engine.urls
+        )
+    }
+
+    @Test
+    fun `自定义档端点为空时 not_configured`() = runTest {
+        val noEndpoint = factory().create(
+            mode = WebSearchProviderId.CUSTOM,
+            chatBaseUrl = "",
+            chatApiKey = "",
+            anySearchKey = "",
+            customEndpoint = "",
+        )
+        val obj = Json.parseToJsonElement(
+            noEndpoint.first().execute("""{"query":"hi"}""")
+        ).jsonObject
+        assertEquals("not_configured", obj["error"]?.toString()?.trim('"'))
     }
 
     @Test

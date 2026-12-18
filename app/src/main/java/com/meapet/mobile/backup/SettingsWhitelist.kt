@@ -96,8 +96,11 @@ object SettingsWhitelist {
      * 2026-12-15 toolbox 两键随内置裁定退出表（dlc-as-plain-import 步 6）→ 95。
      * 2026-12-15 再加 1 键（TOOLBOX_ENABLED：小工具功能开关，人裁它作并列设置页、允许是否启用）→ 96。
      * 2026-12-15 再加 4 键（五项小工具各配独立开关，翻译那项复用 TRANSLATION_ENABLED）→ 100。
+     * 2026-12-14 联网搜索自定义档两键（协议 / 端点）入包，原 DeepSeek、AnySearch
+     * 各自的自定义端点两键退役 → 对面分支同样算到 100（98+2，未含上面的 dlc 键增减）。
+     * 2026-12-19 合并 abd601c8（自定义搜索第四档）后：两条独立演进叠加，实际键数 102。
      */
-    const val KEY_COUNT = 100
+    const val KEY_COUNT = 102
 
     /**
      * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。
@@ -116,6 +119,8 @@ object SettingsWhitelist {
         "onboarding_stage", "onboarding_open_count",
         "dlc_asr_enabled", "dlc_embedding_enabled", "dlc_translation_enabled",
         "dlc_local_screen_enabled", "dlc_toolbox_imported", "dlc_toolbox_enabled",
+        // 2026-12-14 自定义端点独立成第四档前，曾按 provider 存过两份端点；已并入 CUSTOM 档。
+        "web_search_deepseek_endpoint", "web_search_anysearch_endpoint",
     )
 
     /** 图片档的标记前缀：导出侧只留它、不带路径。 */

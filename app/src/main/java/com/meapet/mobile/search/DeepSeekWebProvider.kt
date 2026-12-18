@@ -31,7 +31,9 @@ class DeepSeekWebProvider(
     private val retryDelayMs: Long = 800
 ) : WebProvider {
     override val id = "deepseek"
-    override val endpointHost = ENDPOINT_HOST
+    override val endpointHost: String = ENDPOINT_HOST
+
+    private val baseUrl: String = BASE_URL
 
     override fun isAvailable(): Boolean = apiKeyProvider().isNotBlank()
 
@@ -44,7 +46,7 @@ class DeepSeekWebProvider(
             put("count", count)
             put("need_content", false)
         }
-        return http.requestWebData("$BASE_URL/search", payload, apiKey, retryDelayMs) { body ->
+        return http.requestWebData("$baseUrl/search", payload, apiKey, retryDelayMs) { body ->
             if ("error" in body) return@requestWebData null
             (body["results"] as? JsonArray)?.readSearchHits(count) {
                 readSearchHit()?.copy(siteName = readString("site_name"), publishedAt = readString("date"))
@@ -57,7 +59,7 @@ class DeepSeekWebProvider(
         if (apiKey.isEmpty()) return WebOutcome.Failure(WebError.NOT_CONFIGURED)
         val payload = buildJsonObject { put("url", url) }
         return http.requestWebData(
-            "$BASE_URL/fetch", payload, apiKey, retryDelayMs,
+            "$baseUrl/fetch", payload, apiKey, retryDelayMs,
             errorForStatus = { if (it == 403) WebError.ACCESS_DENIED else webHttpError(it) }
         ) { body ->
             if ("error" in body) null else body.readFetchedPage()
