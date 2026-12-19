@@ -37,7 +37,10 @@ import java.nio.ByteOrder
  * 1. `art_mesh.visibles[i] = 0`（bool 存成 i32），网格不再绘制；
  * 2. 该网格所有 keyform 的 `art_mesh_keyform.opacities` 写 0.0f，防止残留不透明度。
  *
- * 因此操作天然可逆：把 visibles 写回 1 即可恢复（本类也提供 [restore]）。
+ * **本类不提供撤销 API**。先前那句「操作天然可逆：把 visibles 写回 1 即可恢复」是错的
+ * （探针 01 实测：不透明度的原值已被覆盖，写回 1 只恢复可见旗、恢复不了画面），
+ * 配套的 `restore()` 全仓零调用点，已按人裁 2026-12-13 删除。
+ * 现在的可逆性是路线给的：**源形象不被改写，"还原"= 删掉派生形象**（[com.meapet.mobile.live2d.PetFormStore.washMark]）。
  */
 internal object Moc3Patcher {
 
@@ -55,8 +58,8 @@ internal object Moc3Patcher {
     /**
      * 把 [targets]（网格下标）在 [source] 上清掉，写到 [output]。
      *
-     * 调用方（[Moc3ToolController]）负责两件事：源文件备份到下载目录、以及决定
-     * [output] 是否就是源文件本身（原地替换）。本函数只管"按字节写准"。
+     * 调用方（`PetFormStore.washMark`）负责决定 [output] 落在哪——派生路线下 output 是派生目录里
+     * 的新文件，源形象的文件永不被改写。本函数只管"按字节写准"。
      *
      * @param dryRun true 时只统计改动处数，不落盘
      */
@@ -137,38 +140,5 @@ internal object Moc3Patcher {
             sameSize = verifyBytes.size == srcBytes.size,
         )
     }
-
-    /**
-     * 撤销：把指定网格的 visibles 写回 1（不透明度不回填——原值已被覆盖，
-     * 真要完整恢复请用 [Result.backup] 备份文件）。
-     */
-    suspend fun restore(
-        source: File,
-        output: File,
-        targets: Collection<Int>,
-    ): Result = withContext(Dispatchers.IO) {
-        val srcBytes = source.readBytes()
-        val moc = Moc3File(srcBytes)
-        val visOffset = moc.sectionOffset("art_mesh.visibles")
-        val raw = moc.copyBytes()
-        val buf = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
-        var changed = 0
-        for (i in targets) {
-            val p = visOffset + i * 4
-            if (p + 4 <= raw.size && buf.getInt(p) == 0) {
-                changed++
-                buf.putInt(p, 1)
-            }
-        }
-        output.parentFile?.mkdirs()
-        output.writeBytes(raw)
-        val hidden = Moc3Analyzer.hiddenMeshes(output.readBytes()).map { it.first }.toHashSet()
-        Result(
-            output = output,
-            hiddenCount = targets.count { it in hidden },
-            changedSlots = changed,
-            verified = targets.none { it in hidden },
-            sameSize = output.length() == srcBytes.size.toLong(),
-        )
-    }
 }
+

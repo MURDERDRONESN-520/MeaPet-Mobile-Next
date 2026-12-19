@@ -49,6 +49,14 @@ class KnowledgeRetriever(
         val timePhrase: String? = null,
         /** 命中的事件单元（按事件 id 取），注入块直接渲染用；检索器手里现成，不必调用方再查一次库。 */
         val units: Map<String, EventUnit> = emptyMap(),
+        /**
+         * 本次语义路的**运行时故障**（error-passthrough A8，人裁 2026-12-18）。
+         *
+         * 有故障时检索照跑（字面腿兜底、route 照判）——这是"不拦"，但故障不蒸发：
+         * 消费方据此给可见信号。null 可能是"语义路正常"也可能是"压根没跑语义腿"（空库/短路），
+         * 所以它只回答"这次语义路坏在哪"，不回答"语义路在不在"——后者是档位，不是故障。
+         */
+        val fault: SemanticSearchFault? = null,
     )
 
     suspend fun retrieve(question: String): Outcome {
@@ -84,7 +92,20 @@ class KnowledgeRetriever(
         val lexical = LexicalPath.hits(question, units)
         // 语义腿**只跑第一条可用的**：端侧嵌入是主路，装了它就不该再白跑一次云端回退——
         // 回退的存在理由正是"没导入 embedding"，不是"多一路投票"。
-        val semantic = semanticPaths.firstOrNull { it.available }?.score(question, units).orEmpty()
+        // 运行时故障（A8）在这里**接住但不吞**：分数按缺席处理、字面腿照常兜底，
+        // 原因带进 Outcome.fault 交给消费方呈现——此前这里是"断了"与"没查到"塌成同一个空列表。
+        var fault: SemanticSearchFault? = null
+        val semantic: List<RetrievalPolicy.Hit> = try {
+            semanticPaths.firstOrNull { it.available }?.score(question, units).orEmpty()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: SemanticSearchFailure) {
+            fault = e.fault
+            emptyList()
+        }
+        // 非契约的意外（实现自己的 bug）不在这里兜：它照旧落调用方既有的 runCatching
+        // （ChatService 记日志、这一轮当没查到）。在这里按 EMBED 档硬套判语，等于给一个
+        // Room 之类的 bug 编一句「嵌入模型没能算出向量」——判语不准，剪掉。
         val fused = RetrievalPolicy.fuse(lexical, semantic)
         val byId = units.associateBy { it.id }
         return Outcome(
@@ -92,6 +113,7 @@ class KnowledgeRetriever(
             RetrievalPolicy.route(fused, hasCandidates = true),
             window?.label,
             byId.filterKeys { id -> fused.any { it.eventId == id } },
+            fault,
         )
     }
 

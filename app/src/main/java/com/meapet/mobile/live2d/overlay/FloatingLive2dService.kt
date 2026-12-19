@@ -43,6 +43,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import com.meapet.mobile.app.MeaPetApplication
+import com.meapet.mobile.screen.dlc.ToolboxCapabilities
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
@@ -56,8 +57,6 @@ import com.meapet.mobile.app.AppContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 import com.meapet.mobile.screen.ScreenAskOutcome
@@ -192,6 +191,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         if (container == null) null
         else com.meapet.mobile.asr.AsrController(
             scope = serviceScope,
+            callbackScope = serviceScope,
             modelDirPath = container.asrModelManager.modelDirPath(),
             onSegment = { text ->
                 val container = (applicationContext as? MeaPetApplication)?.container
@@ -220,6 +220,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 true
             },
             onState = { state ->
+                // 反馈落在输入框占位本体（整条替换为「正在录音」/「识别中」），不靠变色——
+                // 变色处正是手指按住的位置，按住即被遮。
+                inputWindow?.setAsrPhase(state)
                 when (state) {
                     com.meapet.mobile.asr.AsrController.State.Listening ->
                         bubbleWindow?.addBubble(getString(R.string.asr_state_listening))
@@ -323,6 +326,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         observeOverlayTalkRequest()
         observeOverlayWinSize()
         observeAsrAvailability()
+        observeToolboxAvailability()
     }
 
     /**
@@ -960,25 +964,93 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** fa-asr：模型导入态 + 装载态双闸，变化时同步悬浮输入条麦克风按钮。 */
+    /**
+     * fa-asr：麦克风按钮显隐绑**此功能是否开启**＝功能开关开 ∧ 模型已导入
+     * （人裁 2026-12-15：「隐藏应绑定是否开启此功能」，推翻此前只看开关、模型没导入
+     * 按钮仍在给回执的实现）。缺模型或开关关都隐藏——没开启的功能不露入口。
+     * 模型态还兼一条职责：删模型时若正在录音，停下避免卡住（录音生命周期，与显隐无关）。
+     */
     private fun observeAsrAvailability() {
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
         serviceScope.launch {
-            combine(
+            kotlinx.coroutines.flow.combine(
+                container.settingsManager.asrMainEnabledFlow,
                 container.asrModelManager.state,
-                container.settingsManager.dlcAsrEnabledFlow,
-            ) { state, enabled ->
-                state is com.meapet.mobile.asr.AsrModelState.Ready && enabled
-            }.distinctUntilChanged().collect { available ->
+            ) { enabled, modelState ->
+                enabled && modelState is com.meapet.mobile.asr.AsrModelState.Ready
+            }.collect { available ->
                 inputWindow?.setAsrAvailable(available)
-                if (!available) {
-                    // 拨开关/删模型时若正在录音，停下避免卡住
+            }
+        }
+        serviceScope.launch {
+            container.asrModelManager.state.collect { state ->
+                if (state !is com.meapet.mobile.asr.AsrModelState.Ready) {
+                    // 删模型时若正在录音，停下避免卡住
                     voiceHeld = false
                     voiceEnsureJob?.cancel()
                     asrController?.stop()
                 }
             }
         }
+    }
+
+    /**
+     * 悬浮菜单「小工具」折叠组显隐绑**功能开关** `TOOLBOX_ENABLED`
+     * （人裁 2026-12-15：Toolbox 需要允许是否启用功能）。口径与 `observeAsrAvailability` 同：
+     * 功能开关关掉 ⇒ 入口隐藏是合法的显隐；这一组从不靠导入态/声明存在。
+     */
+    private fun observeToolboxAvailability() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        serviceScope.launch {
+            container.settingsManager.toolboxEnabledFlow.collect { enabled ->
+                menuWindow?.setToolboxAvailable(enabled)
+                refreshToolboxItems()
+            }
+        }
+        // 每一项开关变化都重算可用集合（读同步 getter，多条 collect 无状态竞争）
+        container.settingsManager.toolboxItemFlows.values.forEach { flow ->
+            serviceScope.launch { flow.collect { refreshToolboxItems() } }
+        }
+        serviceScope.launch { container.settingsManager.translationEnabledFlow.collect { refreshToolboxItems() } }
+        // 模型态变化（导入/删除）也要即时刷新：没模型的功能不进菜单
+        serviceScope.launch { container.ppOcrModelManager.state.collect { refreshToolboxItems() } }
+        serviceScope.launch { container.translationModelManager.state.collect { refreshToolboxItems() } }
+        serviceScope.launch { container.ttsModelManager.state.collect { refreshToolboxItems() } }
+    }
+
+    /**
+     * 重算「当前可用的小工具」集合并推给菜单：每项开关开 ∧ 依赖模型已就绪才进菜单。
+     * 没开启的功能不显示（人裁 2026-12-15）。翻译那项真值在 translationEnabled。
+     */
+    private fun refreshToolboxItems() {
+        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+        val sm = container.settingsManager
+        val ids = buildSet {
+            val ocrReady = container.ppOcrModelManager.isModelReady()
+            val translateReady = container.translationModelManager.isModelReady()
+            val ttsReady = container.ttsModelManager.state.value is com.meapet.mobile.tts.model.TtsModelState.Ready
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.OCR_COPY) && ocrReady) {
+                add(ToolboxCapabilities.OCR_COPY)
+            }
+            // OCR 朗读要识字 + TTS 语音包两套模型（triggerOcrReadAloudFromOverlay 查的是 TTS），
+            // 缺任一都是「没开启的功能」，不进菜单。
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.OCR_READ_ALOUD) &&
+                ocrReady && ttsReady
+            ) {
+                add(ToolboxCapabilities.OCR_READ_ALOUD)
+            }
+            // 整屏翻译走 readScreen(ocrOnly)，要识字 + 翻译两套模型（triggerScreenTranslateFromOverlay）。
+            if (sm.isToolboxEnabled() && sm.isTranslationEnabled() && ocrReady && translateReady) {
+                add(ToolboxCapabilities.SCREEN_TRANSLATE)
+            }
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.CLEAR_TRANSLATION)) {
+                add(ToolboxCapabilities.CLEAR_TRANSLATION)
+            }
+            if (sm.isToolboxEnabled() && sm.isToolboxItemEnabled(ToolboxCapabilities.FPS_OVERLAY)) {
+                add(ToolboxCapabilities.FPS_OVERLAY)
+            }
+        }
+        menuWindow?.setToolboxItemsAvailable(ids)
     }
 
     // ================ Overlay sub-windows ================
@@ -993,11 +1065,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onToggleLock = { toggleLock() },
             onOpenAlpha = { toggleAlphaWindow() },
             onTriggerScreenRecognition = { triggerScreenRecognitionFromOverlay() },
-            // 小工具行显隐：读 DataStore 两轴（导入 + 启用）；真值在持久层，show() 时动态取
-            toolboxVisible = {
-                val sm = (application as? MeaPetApplication)?.container?.settingsManager
-                sm != null && sm.isDlcToolboxImported() && sm.isDlcToolboxEnabled()
-            },
+            // 小工具五项内置（dlc-as-plain-import 步 6：导入态与装载开关都不决定能力存在）；
+            // 这一组在菜单里的显隐绑功能开关 TOOLBOX_ENABLED（人裁 2026-12-15，见 setToolboxAvailable）。
+            // 开着时点了跑不跑由各能力自己的前置条件决定，跑不了给回执（见 trigger*FromOverlay 各自的 not_ready 支）
             // 能力点击分发：按 id 路由到对应动作，未知 id 留日志不静默
             onToolboxAction = { id ->
                 when (id) {
@@ -1023,7 +1093,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onSend = ::sendFromOverlay,
             onClose = { inputWindow?.hide() },
             petName = (applicationContext as? MeaPetApplication)?.container?.settingsManager?.getPetName().orEmpty(),
-            // fa-asr：模型导入 + 装载开关都开才显示「按住说话」（DLC 两轴分离：导入≠装载）
+            // fa-asr：按钮显隐绑「此功能是否开启」＝开关开 ∧ 模型就绪（人裁 2026-12-15），
+            // 没开启就不显示。下面两条回执仅兜底竞态（按住瞬间模型被删/开关被关），非常态路径。
             onVoiceStart = asrController?.let { ctrl ->
                 {
                     voiceHeld = true
@@ -1031,8 +1102,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     when {
                         container?.asrModelManager?.isModelReady() != true ->
                             bubbleWindow?.addBubble(getString(R.string.asr_need_import))
-                        container.settingsManager.isDlcAsrEnabled() != true ->
-                            android.util.Log.d("FloatingLive2d", "ASR DLC 未装载，忽略按住说话")
+                        container.settingsManager.isAsrMainEnabled() != true -> {
+                            // 按钮照在、按了不录音：得说一句为什么，否则看起来像坏了
+                            bubbleWindow?.addBubble(getString(R.string.asr_switch_off))
+                            android.util.Log.d("FloatingLive2d", "ASR 功能开关关闭，忽略按住说话")
+                        }
                         // 缺录音权限：Shizuku 已授权就先补，补完仍按住才 start（异步竞态见 voiceHeld）
                         !ShizukuAutoGrant.isGranted(this@FloatingLive2dService, ManagedPermission.RECORD_AUDIO) -> {
                             voiceEnsureJob?.cancel()
@@ -1061,12 +1135,14 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 }
             },
         )
-        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前双闸同步一次
+        // flow collect 不会给"尚未创建"的窗推值——构造后立刻按当前「开关 ∧ 模型就绪」同步一次
         val container = (applicationContext as? MeaPetApplication)?.container
         inputWindow?.setAsrAvailable(
-            container?.asrModelManager?.state?.value is com.meapet.mobile.asr.AsrModelState.Ready &&
-                container?.settingsManager?.isDlcAsrEnabled() == true
+            container?.settingsManager?.isAsrMainEnabled() == true &&
+                container.asrModelManager.isModelReady()
         )
+        menuWindow?.setToolboxAvailable(container?.settingsManager?.isToolboxEnabled() == true)
+        refreshToolboxItems()
     }
 
     /** 切换锁定态（内存态）：锁定后人物不可拖动/缩放，轻触操作不变。 */
@@ -1288,9 +1364,14 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // SelfCaptureShield.onHide() → menuWindow.detachForCapture() 负责。此处不再 hide——
         // 曾因这里再 hide 一次造成"消失两次"的闪烁（200ms 动画被 cancel 重播）。
         val container = (applicationContext as? MeaPetApplication)?.container ?: return
-        if (!container.translationModelManager.isModelReady() ||
-            !container.settingsManager.isDlcTranslationEnabled()) {
+        // 两重防护各自回执（同 ASR 口径）：缺模型说缺模型，开关关掉说开关关掉——
+        // 混成一句会让「在本页打开开关」这个指引指错地方
+        if (!container.translationModelManager.isModelReady()) {
             bubbleWindow?.addBubble(getString(R.string.overlay_translate_not_ready))
+            return
+        }
+        if (!container.settingsManager.isTranslationEnabled()) {
+            bubbleWindow?.addBubble(getString(R.string.translation_switch_off))
             return
         }
         serviceScope.launch {

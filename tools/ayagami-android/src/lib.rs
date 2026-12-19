@@ -351,6 +351,9 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
     textures: JObject<'_>,
 ) -> jstring {
     let result = (|| -> anyhow::Result<String> {
+        // 性能成分分解（pet-form-load-latency §2）：各段 uptime 计时，拼进返回串由 Java 侧打出。
+        // 只读观测，不改加载逻辑。
+        let t_enter = std::time::Instant::now();
         let moc_bytes = env.convert_byte_array(moc)?;
         let arr = jni::objects::JObjectArray::from(textures);
         let len = env.get_array_length(&arr)?;
@@ -359,6 +362,7 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
             let elem: JByteArray<'_> = env.get_object_array_element(&arr, i)?.into();
             tex_bytes.push(env.convert_byte_array(elem)?);
         }
+        let t_jni_copy = std::time::Instant::now();
         let tex_refs: Vec<&[u8]> = tex_bytes.iter().map(|v| &v[..]).collect();
 
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
@@ -374,11 +378,13 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
             .next()
             .ok_or_else(|| anyhow::anyhow!("no adapter"))?;
         let (device, queue) = adapter.request_device(&wgpu::DeviceDescriptor::default()).block_on()?;
+        let t_device = std::time::Instant::now();
 
         let mut rdr = std::io::BufReader::new(std::io::Cursor::new(moc_bytes));
         let model = std::sync::Arc::new(file::ParsedModel::load(&mut rdr)?);
         let mut renderer = ModelRenderer::new(device.clone(), queue.clone())?;
         renderer.load_model(model.clone(), &tex_refs)?;
+        let t_load = std::time::Instant::now();
         let canvas = model.canvas_properties().dimensions;
 
         // 收集参数名表：setParam 要靠它回答"这个参数存在吗"
@@ -407,9 +413,11 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
             let hv = (v1 - v0) * 0.5 * (1.0 + pad);
             (cu - hu, cv - hv, cu + hu, cv + hv)
         });
+        let t_probe = std::time::Instant::now();
+        let ms = |a: std::time::Instant, b: std::time::Instant| b.duration_since(a).as_millis();
 
         let info = format!(
-            "artmeshes={} textures={} canvasW={} canvasH={} params={} view={}",
+            "artmeshes={} textures={} canvasW={} canvasH={} params={} view={} jnicopy_ms={} wgpu_ms={} decode_ms={} probe_ms={}",
             model.artmeshes().count(),
             tex_bytes.len(),
             canvas.x,
@@ -417,6 +425,10 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
             param_keys.len(),
             view.map_or("none".to_string(), |(u0, v0, u1, v1)|
                 format!("[{:.4},{:.4},{:.4},{:.4}]", u0, v0, u1, v1)),
+            ms(t_enter, t_jni_copy),
+            ms(t_jni_copy, t_device),
+            ms(t_device, t_load),
+            ms(t_load, t_probe),
         );
         *INSTANCE.lock().unwrap() = Some(Instance {
             device,

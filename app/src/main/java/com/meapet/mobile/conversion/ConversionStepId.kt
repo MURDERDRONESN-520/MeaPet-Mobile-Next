@@ -49,6 +49,9 @@ enum class ConversionStepId {
     /** 记忆系统废止：旧记忆按 createdAt 日期转日记（跨库迁移步）。 */
     MEMORY_TO_DIARY,
 
+    /** DLC 装载轴退役（dlc-as-plain-import）：三条改名开关的在用值从旧名搬进新名。 */
+    DLC_SWITCH_RENAME,
+
     /** 导入路径：按类别集合处理凭证/notes/avatar 等类别有无（不是升级步，导入专用）。 */
     IMPORT_CATEGORY_GATE,
     ;
@@ -59,6 +62,7 @@ enum class ConversionStepId {
             TTS_MODEL_CLEANUP -> "tts-model-cleanup"
             TTS_NATIVE_LIB_CLEANUP -> "tts-native-lib-cleanup"
             TTS_SWITCH_RESET -> "tts-switch-reset"
+            DLC_SWITCH_RENAME -> "dlc-switch-rename"
             else -> null
         }
     }

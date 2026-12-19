@@ -70,14 +70,22 @@ interface RetryPolicy {
     fun backoffMs(attempt: Int): Long = 250L * (1L shl (attempt - 1).coerceAtLeast(0))
 }
 
-/** 默认策略：只重试 429 / 5XX / 网络类，maxRetries 次；4XX 其余与 UNKNOWN 终态。 */
+/**
+ * 默认策略：只重试 5XX / 网络类，maxRetries 次；**所有 4XX 都是终态**。
+ *
+ * 429 不重试（人 2026-12-19 裁，逐字「429是不是服务端明确拒绝的，如果是就不应该反复尝试」）：
+ * 它是服务端明确拒绝、不是"我这边没送达"，客户端反复撞同一请求只会加重限流。
+ * 这与 DSH 的 `llm-retry` 口径相反（那边把 429 归 `RATE_LIMIT` 可重试码，按 `retry-after` 等待再试）；
+ * 按项目准则差异须显式说明——这里是**人裁覆盖标杆**，不是照抄 DSH。
+ * 用户从现成的 `api_error_429`「请求过于频繁，请稍后再试」得到指引；不引入 retry-after 计时。
+ */
 class DefaultRetryPolicy(
     private val maxRetries: Int = 2,
 ) : RetryPolicy {
     override fun shouldRetry(failure: RequestOutcome.Failure, attempt: Int): Boolean {
         if (attempt >= maxRetries) return false
         return when (failure.kind) {
-            FailureKind.HTTP_4XX -> failure.statusCode == 429
+            FailureKind.HTTP_4XX -> false // 含 429：明确拒绝，不撞第二次
             FailureKind.HTTP_5XX,
             FailureKind.NETWORK_TIMEOUT,
             FailureKind.NETWORK_CONNECT,

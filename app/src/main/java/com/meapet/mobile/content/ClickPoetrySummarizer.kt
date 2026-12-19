@@ -80,9 +80,16 @@ class ClickPoetrySummarizer(
         var failureReason = resolveText(R.string.poetry_summarize_timeout, arrayOf(summarizeTimeoutMillis))
         val raw = withTimeoutOrNull(summarizeTimeoutMillis) {
             try {
-                val content = ApiResponse.chatCompletionContent(client.chatCompletion(body))
+                // error-passthrough A3：空正文/只出思考/结构异常各按类别给判语，网关原文按 classifier 口径拼
+                val parsed = ApiResponse.completion(client.chatCompletion(body))
+                val content = parsed.content
                 if (content.isNullOrBlank()) {
-                    failureReason = resolveText(R.string.poetry_summarize_no_sentence, emptyArray())
+                    failureReason = ApiException.composeMessage(
+                        resolveText,
+                        ApiException.contentMessageRes(parsed.outcome, parsed.finishReason),
+                        emptyArray(),
+                        parsed.gatewayDetail,
+                    )
                     null
                 } else {
                     content

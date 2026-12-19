@@ -36,7 +36,6 @@ import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.screen.GateDecision
 import com.meapet.mobile.screen.ForegroundState
 import com.meapet.mobile.screen.ScreenRecognitionGate
-import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.ocr.PpOcrModelState
 import com.meapet.mobile.screen.vision.SmolVlmModelManager
@@ -96,7 +95,7 @@ class SettingsViewModelTest {
      * `ioDispatcher` 固定 Unconfined：合并后 VM 的盘操作走 `launch(ioDispatcher)`，
      * 缺省 Dispatchers.IO 会把断言甩到真线程池上变成掷骰子。
      */
-    private class FakeSettingsViewModel(
+    private inner class FakeSettingsViewModel(
         application: MeaPetApplication,
         override val ioDispatcher: CoroutineDispatcher = Dispatchers.Unconfined
     ) : SettingsViewModel(application) {
@@ -107,6 +106,37 @@ class SettingsViewModelTest {
         override fun isScreenRecognitionServiceBound() = false
         var geometry: Pair<com.meapet.mobile.live2d.PortraitFit.Rect, Pair<Int, Int>>? = null
         override fun placementGeometry() = geometry
+
+        /**
+         * 派生本体在测试里换结论：这里钉的是「派生完了谁被换上」这条接线，
+         * 派生怎么落盘归 `com.meapet.mobile.live2d.PetFormWashTest`（那边真造脏 moc3 目录）。
+         * 默认「没什么可清」，不调 `washPetForm` 的用例照旧不受影响。
+         */
+        var washOutcome: com.meapet.mobile.live2d.PetFormStore.WashOutcome =
+            com.meapet.mobile.live2d.PetFormStore.WashOutcome.NothingToWash
+        val washCalls = mutableListOf<Pair<String, String>>()
+        override suspend fun washSource(
+            id: String,
+            derivedName: String,
+        ): com.meapet.mobile.live2d.PetFormStore.WashOutcome {
+            washCalls += id to derivedName
+            // 结论若是"成功"，测试替存储侧把那套装进目录：否则切过去会被
+            // `PetFormApplier.resolve` 判成"目录不在"而回落内置，测的就是夹具的缺省而不是接线的对错。
+            val done = washOutcome as? com.meapet.mobile.live2d.PetFormStore.WashOutcome.Done
+            if (done != null) seedForm(done.report.id, done.report.displayName, derivedFrom = id)
+            return washOutcome
+        }
+
+        /** 删源本体在测试里换结论：只钉"删源后选中态切到补完派生"这条接线，不真跑补完落盘。 */
+        var deleteOutcome: com.meapet.mobile.live2d.PetFormStore.DeleteOutcome =
+            com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.Deleted(null)
+        val deleteCalls = mutableListOf<String>()
+        override suspend fun deleteSourceWithDerivative(
+            id: String,
+        ): com.meapet.mobile.live2d.PetFormStore.DeleteOutcome {
+            deleteCalls += id
+            return deleteOutcome
+        }
     }
 
     private val dispatcher: TestDispatcher = StandardTestDispatcher()
@@ -147,7 +177,6 @@ class SettingsViewModelTest {
     private lateinit var ppOcrModelManager: PpOcrModelManager
     private lateinit var smolVlmModelManager: SmolVlmModelManager
     private lateinit var embeddingModelManager: com.meapet.mobile.knowledge.embedding.EmbeddingModelManager
-    private lateinit var dlcPackManager: DlcPackManager
     private lateinit var asrModelManager: com.meapet.mobile.asr.AsrModelManager
     private lateinit var translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager
     private lateinit var screenRecognitionGate: ScreenRecognitionGate
@@ -160,17 +189,24 @@ class SettingsViewModelTest {
         // 断言钉资源 id 而不是真文案（红线偏离已申报：原钉中文文案的用例改钉此形）。
         Mockito.doAnswer { inv -> "«R${inv.getArgument<Int>(0)}»" }
             .`when`(application).getString(org.mockito.ArgumentMatchers.anyInt())
-        Mockito.doAnswer { inv ->
-            val rest = inv.arguments.drop(1).filterNotNull()
-            "«R${inv.getArgument<Int>(0)}»" + if (rest.isEmpty()) "" else ":" + rest.joinToString(":")
-        }.`when`(application).getString(org.mockito.ArgumentMatchers.anyInt(), any())
+        // 带参回执的 vararg 匹配：Mockito 5.12 要求 matcher 个数与实参个数一致
+        // （实测：1 个 `any()` 配 1 参命中，2 参落空返回 null）。派生回执 4 参、
+        // 闸拒绝回执 2 参、派生名/导入名 1 参，逐档补齐而不是赌"单个 any 通吃"。
+        for (argc in 1..4) {
+            Mockito.doAnswer { inv ->
+                val rest = inv.arguments.drop(1).filterNotNull()
+                "«R${inv.getArgument<Int>(0)}»" + if (rest.isEmpty()) "" else ":" + rest.joinToString(":")
+            }.`when`(application).getString(
+                org.mockito.ArgumentMatchers.anyInt(),
+                *Array(argc) { org.mockito.ArgumentMatchers.any<Any?>() },
+            )
+        }
         container = mock()
         settingsManager = newSettingsManagerDouble()
         ttsModelManager = mock()
         ppOcrModelManager = mock()
         smolVlmModelManager = mock()
         embeddingModelManager = mock()
-        dlcPackManager = mock()
         asrModelManager = mock()
         translationModelManager = mock()
         screenRecognitionGate = mock()
@@ -182,7 +218,6 @@ class SettingsViewModelTest {
         Mockito.doReturn(ppOcrModelManager).`when`(container).ppOcrModelManager
         Mockito.doReturn(smolVlmModelManager).`when`(container).smolVlmModelManager
         Mockito.doReturn(embeddingModelManager).`when`(container).embeddingModelManager
-        Mockito.doReturn(dlcPackManager).`when`(container).dlcPackManager
         Mockito.doReturn(asrModelManager).`when`(container).asrModelManager
         Mockito.doReturn(translationModelManager).`when`(container).translationModelManager
         whenever(translationModelManager.state).thenReturn(
@@ -209,6 +244,14 @@ class SettingsViewModelTest {
         )
         whenever(settingsManager.getTemperature()).thenReturn(0.7)
         whenever(settingsManager.getMaxTokens()).thenReturn(1024)
+        // 合并 abd601c8（自定义搜索第四档）后 initialState 新增读取：mock 缺省返回 null 会 NPE。
+        whenever(settingsManager.getWebSearchProvider()).thenReturn(
+            com.meapet.mobile.config.WebSearchProviderId.OFF,
+        )
+        whenever(settingsManager.getWebSearchCustomProtocol()).thenReturn(
+            com.meapet.mobile.config.WebSearchProtocol.OPENAI,
+        )
+        whenever(settingsManager.getWebSearchCustomEndpoint()).thenReturn("")
         whenever(settingsManager.getSystemPrompt()).thenReturn("")
         // 带语言参数的同步 getter（initialState 走的是这个重载，不 stub 会返回 null 触发 NPE）
         whenever(settingsManager.getSystemPrompt(any())).thenReturn("")
@@ -260,7 +303,6 @@ class SettingsViewModelTest {
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))
         // OCR 模型管理器（state 流）+ 识屏闸前台快照流（initialState 与 init 订阅同步读取）
         whenever(ppOcrModelManager.state).thenReturn(MutableStateFlow(PpOcrModelState.NotImported))
-        whenever(dlcPackManager.busy).thenReturn(MutableStateFlow(false))
         whenever(smolVlmModelManager.state).thenReturn(MutableStateFlow<SmolVlmModelState>(SmolVlmModelState.NotImported))
         whenever(embeddingModelManager.state).thenReturn(
             MutableStateFlow<com.meapet.mobile.knowledge.embedding.EmbeddingModelState>(
@@ -438,6 +480,46 @@ class SettingsViewModelTest {
         // 调位态是个全局门闩，不收掉会把 adjusting/缩放的尾巴留给同 JVM 的下一条用例
         vm.endPetAdjust()
         dispatcher.scheduler.advanceUntilIdle()
+        com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
+    }
+
+    /**
+     * 回归（用户 2026-12-17 报「缩放 b 跳变回 a」）：调位草稿态下，摆位 flow 若被
+     * DataStore 的任意写入重发射（如保存基准校准），磁盘旧值会覆回草稿。
+     *
+     * 复现链：位置大小 a=1 → 进调位、缩放到 b=2（草稿，未落盘）→ 保存基准写 DataStore
+     * → petScaleFlow 发射磁盘 a → 草稿必须仍是 b；退出调位后订阅恢复、磁盘值才合入。
+     */
+    @Test
+    fun `调位草稿不被摆位flow的磁盘重发射覆回`() = runTest(dispatcher.scheduler) {
+        // 初值刻意 ≠ 磁盘旧值 a=1：StateFlow 设相同值不去重发射，得让 flow 真的发出一次 1f
+        val scaleFlow = MutableStateFlow(0.3f)
+        whenever(settingsManager.petScaleFlow).thenReturn(scaleFlow)
+        val offXFlow = MutableStateFlow(0.3f)
+        val offYFlow = MutableStateFlow(0.3f)
+        whenever(settingsManager.petOffsetXFlow).thenReturn(offXFlow)
+        whenever(settingsManager.petOffsetYFlow).thenReturn(offYFlow)
+        val vm = newVm()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.beginPetAdjust()                              // 草稿起点 a=1
+        vm.zoomPetScale(2f)                              // 缩放到 b=2（草稿，未落盘）
+        assertEquals(2f, vm.state.value.petScale, 0.001f)
+
+        // 模拟保存基准触发的 DataStore 重发射：磁盘仍是 a=1（草稿还没 commit）
+        scaleFlow.value = 1f
+        offXFlow.value = 0f
+        offYFlow.value = 0f
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("调位态草稿不可被磁盘旧值覆回", 2f, vm.state.value.petScale, 0.001f)
+
+        // 退出调位：草稿落盘、订阅恢复；此时磁盘若发新值才合入
+        vm.endPetAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+        scaleFlow.value = 1.5f
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("退出调位后订阅恢复", 1.5f, vm.state.value.petScale, 0.001f)
+
         com.meapet.mobile.live2d.PetPlacement.applyFromSettings(0f, 0f, 1f)
     }
 
@@ -719,5 +801,209 @@ class SettingsViewModelTest {
         verifyBlocking(settingsManager) { setPetCalibX("live2d:live2d-1", 1f) }
         verifyBlocking(settingsManager) { setPetCalibY("live2d:live2d-1", -1f) }
         com.meapet.mobile.live2d.PetPlacement.setCalib(0f, 0f)
+    }
+
+    // ── 去水印派生完成后自动切过去（人裁 2026-12-13：「应当自动切，理由是用户期望为自动切」） ──
+    //
+    // 这一格钉的是**接线**：派生怎么落盘归 `com.meapet.mobile.live2d.PetFormWashTest`（那边真造脏 moc3），
+    // 这里要钉的是「派生完了谁被换上」。真机那次误读正是这条接线的缺失造成的：
+    // 派生与切换都正常，但切换要 4~8 秒（`pet-form-switch-feedback`），而旧实现刻意不切，
+    // 屏幕上仍是带水印的源形象 ⇒ 用户读成「去水印失败」。
+
+    private fun petRootForTest(): java.io.File {
+        val filesRoot = java.nio.file.Files.createTempDirectory("mea-pet-wash").toFile()
+        Mockito.doReturn(filesRoot).`when`(application).filesDir
+        return filesRoot
+    }
+
+    /** 造一套已导入形象：形状必须是 `PetFormApplier.resolve` 认得的那一套（meta + mea.model3.json）。 */
+    private fun seedForm(id: String, name: String, derivedFrom: String? = null) {
+        val dir = java.io.File(com.meapet.mobile.live2d.PetFiles.root(application), id)
+        dir.mkdirs()
+        java.io.File(dir, "meta.json").writeText(
+            buildString {
+                append("""{"name":"$name","type":"live2d","edge":1024,"original":true""")
+                if (derivedFrom != null) append(""","derivedFrom":"$derivedFrom"""")
+                append("}")
+            }
+        )
+        java.io.File(dir, "mea.model3.json").writeText("""{"FileReferences":{"Moc":"mea.moc3"}}""")
+        java.io.File(dir, "mea.moc3").writeBytes(byteArrayOf(1, 2, 3, 4))
+    }
+
+    private fun washedReport(id: String, reused: Boolean = false) = com.meapet.mobile.live2d.PetFormStore.WashedReport(
+        id = id, displayName = "源形象（去水印）", sourceId = "live2d-src",
+        hiddenMeshes = 1, changedSlots = 2, bytes = 1024L, reused = reused,
+    )
+
+    @Test
+    fun `去水印派生成功后自动切到派生那一套`() = runTest(dispatcher.scheduler) {
+        val root = petRootForTest()
+        try {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            seedForm("live2d-src", "源形象")
+            val vm = newVm(dispatcher)
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals("开场列表里只有源形象", listOf("live2d-src"), vm.state.value.petForms.map { it.id })
+            // 消费掉别处可能残留的重载旗，保证下面读到的是本次动作置的
+            com.meapet.mobile.live2d.PetFormReload.consumeMain()
+            com.meapet.mobile.live2d.PetFormReload.consumeOverlay()
+
+            vm.washOutcome = com.meapet.mobile.live2d.PetFormStore.WashOutcome.Done(washedReport("live2d-derived"))
+            vm.washPetForm("live2d-src")
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertTrue("切派生必须产生 override（不是回落内置）", com.meapet.mobile.live2d.PetFiles.hasOverride())
+            assertEquals(
+                "渲染侧用的目录必须是派生那一套",
+                java.io.File(root, "pet/live2d-derived").absolutePath + "/",
+                com.meapet.mobile.live2d.PetFiles.modelDir("assets/live2d/mea_live2d/"),
+            )
+            verifyBlocking(settingsManager, Mockito.times(1)) { setPetForm("live2d:live2d-derived") }
+            assertTrue("主渲染链要收到重载信号", com.meapet.mobile.live2d.PetFormReload.consumeMain())
+            assertTrue("悬浮窗链要收到重载信号", com.meapet.mobile.live2d.PetFormReload.consumeOverlay())
+            // 派生名走资源拼接：此测试类没有 Robolectric（setUp 注释的红线），JVM 下
+            // JSONObject 是桩、installed() 读不出 meta 的 name，源显示名回退成目录 id。
+            // 「源显示名→派生名」这个口径本身归 PetFormWashTest（Robolectric）钉；
+            // 这一格钉的是接线：名字确实经 petform_wash_name_fmt 拼出、参数确实传了。
+            assertEquals(
+                "派生名经资源 + 源显示名拼出",
+                listOf("live2d-src" to "«R${R.string.petform_wash_name_fmt}»:live2d-src"),
+                vm.washCalls,
+            )
+            assertTrue(
+                "回执必须说「已另存并切到」，否则回执与界面上的形象对不上（那次误读的形状）",
+                vm.state.value.petImportMessage?.startsWith("«R${R.string.petform_wash_done_switched_fmt}»") == true,
+            )
+        } finally {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `派生没东西可清、被闸拒绝、失败时都不切过去`() = runTest(dispatcher.scheduler) {
+        val root = petRootForTest()
+        try {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            seedForm("live2d-src", "源形象")
+            val vm = newVm(dispatcher)
+            dispatcher.scheduler.advanceUntilIdle()
+
+            vm.washOutcome = com.meapet.mobile.live2d.PetFormStore.WashOutcome.NothingToWash
+            vm.washPetForm("live2d-src")
+            dispatcher.scheduler.advanceUntilIdle()
+            assertTrue(vm.state.value.petImportMessage?.startsWith("«R${R.string.petform_wash_nothing}»") == true)
+
+            vm.washOutcome = com.meapet.mobile.live2d.PetFormStore.WashOutcome.Refused(targets = 9)
+            vm.washPetForm("live2d-src")
+            dispatcher.scheduler.advanceUntilIdle()
+            assertTrue(
+                vm.state.value.petImportMessage?.startsWith("«R${R.string.petform_wash_refused_fmt}»") == true
+            )
+
+            vm.washOutcome = com.meapet.mobile.live2d.PetFormStore.WashOutcome.Failed(
+                com.meapet.mobile.live2d.PetFormStore.WashFailure.LANDING, "rename 失败",
+            )
+            vm.washPetForm("live2d-src")
+            dispatcher.scheduler.advanceUntilIdle()
+            assertTrue(
+                vm.state.value.petImportMessage?.startsWith("«R${R.string.petform_error_rename_landing}»") == true
+            )
+
+            assertEquals("派生本身被调了三次", 3, vm.washCalls.size)
+            assertFalse("三种没另存成的结局都不该换掉屏幕上的形象", com.meapet.mobile.live2d.PetFiles.hasOverride())
+            verifyBlocking(settingsManager, never()) { setPetForm(any()) }
+        } finally {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `幂等复用第二次也自动切且回执走 reused 键`() = runTest(dispatcher.scheduler) {
+        val root = petRootForTest()
+        try {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            seedForm("live2d-src", "源形象")
+            val vm = newVm(dispatcher)
+            dispatcher.scheduler.advanceUntilIdle()
+            com.meapet.mobile.live2d.PetFormReload.consumeMain()
+            com.meapet.mobile.live2d.PetFormReload.consumeOverlay()
+
+            // reused=true：没新建，但 report.id 指向已有派生，VM 仍切过去（幂等 = 两次结果一样）
+            vm.washOutcome = com.meapet.mobile.live2d.PetFormStore.WashOutcome.Done(
+                washedReport("live2d-derived", reused = true),
+            )
+            vm.washPetForm("live2d-src")
+            dispatcher.scheduler.advanceUntilIdle()
+
+            verifyBlocking(settingsManager, Mockito.times(1)) { setPetForm("live2d:live2d-derived") }
+            assertTrue(
+                "复用回执走 reused 键",
+                vm.state.value.petImportMessage?.startsWith("«R${R.string.petform_wash_reused_switched_fmt}»") == true,
+            )
+        } finally {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `删源时若派生被选中则切到补完的派生`() = runTest(dispatcher.scheduler) {
+        val root = petRootForTest()
+        try {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            seedForm("live2d-derived", "去水印派生") // 补完后的派生（独立、可切）
+            // 让 VM 读到的当前选中是源（live2d-src）——删源且源正被选中才触发自动切
+            whenever(settingsManager.getPetForm()).thenReturn("live2d:live2d-src")
+            whenever(settingsManager.petFormFlow).thenReturn(MutableStateFlow("live2d:live2d-src"))
+            val vm = newVm(dispatcher)
+            dispatcher.scheduler.advanceUntilIdle()
+            com.meapet.mobile.live2d.PetFormReload.consumeMain()
+            com.meapet.mobile.live2d.PetFormReload.consumeOverlay()
+
+            vm.deleteOutcome = com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.Deleted("live2d-derived")
+            vm.deletePetForm("live2d-src")
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals("删源本体被调一次", listOf("live2d-src"), vm.deleteCalls)
+            verifyBlocking(settingsManager, Mockito.times(1)) { setPetForm("live2d:live2d-derived") }
+            assertTrue("切到补完派生产生 override", com.meapet.mobile.live2d.PetFiles.hasOverride())
+            assertEquals(
+                "渲染侧目录指向补完派生",
+                java.io.File(root, "pet/live2d-derived").absolutePath + "/",
+                com.meapet.mobile.live2d.PetFiles.modelDir("assets/live2d/mea_live2d/"),
+            )
+        } finally {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `删派生无子时仍退回内置`() = runTest(dispatcher.scheduler) {
+        val root = petRootForTest()
+        try {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            seedForm("live2d-derived", "去水印派生")
+            // 当前选中的就是将被删的派生 → 删派生无子 → 退回内置
+            whenever(settingsManager.getPetForm()).thenReturn("live2d:live2d-derived")
+            whenever(settingsManager.petFormFlow).thenReturn(MutableStateFlow("live2d:live2d-derived"))
+            val vm = newVm(dispatcher)
+            dispatcher.scheduler.advanceUntilIdle()
+            com.meapet.mobile.live2d.PetFormReload.consumeMain()
+            com.meapet.mobile.live2d.PetFormReload.consumeOverlay()
+
+            vm.deleteOutcome = com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.Deleted(null)
+            vm.deletePetForm("live2d-derived")
+            dispatcher.scheduler.advanceUntilIdle()
+
+            verifyBlocking(settingsManager, Mockito.times(1)) { setPetForm("") }
+            assertFalse("退回内置无 override", com.meapet.mobile.live2d.PetFiles.hasOverride())
+        } finally {
+            com.meapet.mobile.live2d.PetFormApplier.resetForTest()
+            root.deleteRecursively()
+        }
     }
 }

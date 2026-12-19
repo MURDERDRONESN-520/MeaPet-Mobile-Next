@@ -27,6 +27,7 @@ package com.meapet.mobile.legacy
 
 import android.content.Context
 import android.util.Log
+import com.meapet.mobile.legacy.steps.LegacyDlcSwitchRename
 import com.meapet.mobile.legacy.steps.LegacyTtsModelCleanup
 import com.meapet.mobile.legacy.steps.LegacyTtsNativeLibCleanup
 import com.meapet.mobile.legacy.steps.LegacyTtsSwitchReset
@@ -56,6 +57,7 @@ internal object LegacyMigration {
         LegacyTtsModelCleanup(),
         LegacyTtsNativeLibCleanup(),
         LegacyTtsSwitchReset(),
+        LegacyDlcSwitchRename(),
     )
 
     suspend fun run(context: Context, settingsManager: SettingsManager, ttsModelManager: TtsModelManager) {

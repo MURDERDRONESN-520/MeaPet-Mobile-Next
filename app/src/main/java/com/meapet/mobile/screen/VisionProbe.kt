@@ -99,8 +99,26 @@ object VisionProbe {
             stream = false,
         )
         return try {
-            val reply = ApiResponse.chatCompletionContent(client.chatCompletion(body)).orEmpty()
-            if (isCorrect(reply)) VisionProbeOutcome.Supported else VisionProbeOutcome.Unsupported(reply.take(40))
+            val parsed = ApiResponse.completion(client.chatCompletion(body))
+            val reply = parsed.content.orEmpty()
+            when {
+                isCorrect(reply) -> VisionProbeOutcome.Supported
+                // error-passthrough A5（人 2026-12-18 裁）：正文坏掉/为空/只出思考都是**这次请求坏了**，
+                // 一律 Failed——不得塌成 Unsupported 那种能力结论。只有 200 且模型真答了（答错数字）
+                // 才是 Unsupported；旧写法 `.orEmpty()` 把空正文判成 Unsupported，等于给模型扣上不识图。
+                // 撞 token 上限的半截正文同属「这次请求坏了」（DSH finishError → MAX_TOKENS fail-closed）。
+                parsed.outcome != com.meapet.mobile.client.model.CompletionOutcome.HasContent ||
+                    parsed.finishReason == com.meapet.mobile.client.model.CompletionFinishReason.MAX_TOKENS ->
+                    VisionProbeOutcome.Failed(
+                        ApiException.composeMessage(
+                            text,
+                            ApiException.contentMessageRes(parsed.outcome, parsed.finishReason),
+                            emptyArray(),
+                            parsed.gatewayDetail,
+                        )
+                    )
+                else -> VisionProbeOutcome.Unsupported(reply.take(40))
+            }
         } catch (e: ApiException) {
             // 4xx 里「请求格式被拒」这一类说明该端点不接受多模态输入；鉴权/地址问题不算能力结论。
             when (e.statusCode) {

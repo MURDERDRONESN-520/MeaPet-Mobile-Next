@@ -28,7 +28,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
 /**
  * 检索编排的装机前验证：拿临时目录 + 假语义路把三层次序钉住。
  * v3 起检索单位是**事件**：天记录在入口被薄投影成事件单元，下游只见单元。
@@ -214,5 +213,52 @@ class KnowledgeRetrieverTest {
             "没事件的天不能拿散文冒充事件",
         )
         assertTrue(out.timePhrase == "上周三")
+    }
+
+    /**
+     * A8（人裁 2026-12-18）：语义路运行时断了——检索照跑（字面腿兜底、route 照判 CLARIFY），
+     * 但断的原因带进 Outcome.fault，不再与"真没查到"塌成同一个空。
+     */
+    @Test
+    fun semanticFailureKeepsRetrievalRunningAndCarriesFault() = runTest {
+        val repo = repoWith(card("sea", "2026-11-02", "主人带我去海边玩了", tags = listOf("海边")))
+        val broken = object : SemanticPath {
+            override val available = true
+            override suspend fun score(question: String, candidates: List<EventUnit>): List<RetrievalPolicy.Hit> =
+                throw SemanticSearchFailure(
+                    SemanticSearchFault(SemanticSearchFault.Kind.NETWORK, detail = "connection reset"),
+                )
+        }
+        val out = KnowledgeRetriever(repo, listOf(broken)) { today }
+            .retrieve("海边那次是谁带我去的")
+        assertEquals(listOf("sea"), out.hits.map { it.eventId }, "字面腿照常召回")
+        assertEquals(RetrievalPolicy.Via.LEXICAL, out.hits.first().via)
+        assertEquals(SemanticSearchFault.Kind.NETWORK, out.fault?.kind)
+        assertEquals("connection reset", out.fault?.detail)
+    }
+
+    /** 契约类故障带 outcome 与网关原文进 fault（CloudSweep 末次上报的形状，经检索器透传）。 */
+    @Test
+    fun contractFailureFaultCarriesOutcomeAndGatewayDetail() = runTest {
+        val repo = repoWith(card("a", "2026-11-02", "普通的一天"))
+        val broken = object : SemanticPath {
+            override val available = true
+            override suspend fun score(question: String, candidates: List<EventUnit>): List<RetrievalPolicy.Hit> =
+                throw SemanticSearchFailure(
+                    SemanticSearchFault(
+                        SemanticSearchFault.Kind.CONTRACT,
+                        outcome = com.meapet.mobile.client.model.CompletionOutcome.ReasoningOnly,
+                        detail = "quota exceeded",
+                    ),
+                )
+        }
+        val out = KnowledgeRetriever(repo, listOf(broken)) { today }.retrieve("我们在哪看过雪")
+        assertEquals(RetrievalPolicy.Route.CLARIFY_THEN_BACKFILL, out.route)
+        assertEquals(SemanticSearchFault.Kind.CONTRACT, out.fault?.kind)
+        assertEquals(
+            com.meapet.mobile.client.model.CompletionOutcome.ReasoningOnly,
+            out.fault?.outcome,
+        )
+        assertEquals("quota exceeded", out.fault?.detail)
     }
 }

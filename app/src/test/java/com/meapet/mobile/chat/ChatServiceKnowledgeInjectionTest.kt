@@ -88,7 +88,10 @@ class ChatServiceKnowledgeInjectionTest {
             conversationManager = cm,
                 settingsManager = settings(),
             postProcessScope = CoroutineScope(Dispatchers.Unconfined),
-            errorText = { res, _ -> "«R$res»" },
+            // 带格式参的桩：判语 + 原因这类组句要看到 args 才拼得出（既有测试不断言这里的形状）
+            errorText = { res, args ->
+                if (args.isEmpty()) "«R$res»" else "«R$res»:" + args.joinToString(";")
+            },
             knowledgeRetriever = r
         )
 
@@ -162,5 +165,194 @@ class ChatServiceKnowledgeInjectionTest {
         val saved = r.repository.retrievable().single { it.id == "rec-1" }
             .events.single { it.id == "e-sea" }
         assertTrue("命中应 +1: hitCount=${saved.hitCount}", saved.hitCount >= 1)
+    }
+
+    /**
+     * A8（人裁 2026-12-18）：语义路运行时断了 —— 本轮照发（不拦发送口径不变），
+     * 但故障带因上报到 onKnowledgeSearchFault，判语走三语资源 + 原因（«R<res>» 是测试桩的资源前缀）。
+     */
+    @Test
+    fun `语义路断了照常发送且带因上报`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val r = KnowledgeRetriever(
+            repository = KnowledgeRepository(tmp.newFolder()).also {
+                it.save(
+                    KnowledgeCard(
+                        id = "rec-1", date = "2026-11-02",
+                        content = "散文", events = listOf(KnowledgeEvent(id = "e-sea", text = "去了海边")),
+                    )
+                )
+            },
+            semanticPaths = listOf(
+                object : com.meapet.mobile.knowledge.SemanticPath {
+                    override val available = true
+                    override suspend fun score(
+                        question: String,
+                        candidates: List<com.meapet.mobile.knowledge.EventUnit>,
+                    ) = throw com.meapet.mobile.knowledge.SemanticSearchFailure(
+                        com.meapet.mobile.knowledge.SemanticSearchFault(
+                            com.meapet.mobile.knowledge.SemanticSearchFault.Kind.NETWORK,
+                            detail = "connection reset",
+                        )
+                    )
+                }
+            ),
+            today = { today },
+        )
+        val svc = service(ConversationManager(), engine, r)
+        val reported = mutableListOf<String>()
+        svc.onKnowledgeSearchFault = { reported += it }
+
+        val result = svc.sendMessage("我们在哪看过雪")
+
+        assertTrue("不拦发送：本轮该照常发出去", result.isSuccess)
+        assertTrue("故障必须上报一次: $reported", reported.size == 1)
+        assertTrue(
+            "上报的应是断线判语 + 原因: ${reported.single()}",
+            reported.single().contains("«R${com.meapet.mobile.R.string.knowledge_search_failed_network}»") &&
+                reported.single().contains("connection reset"),
+        )
+    }
+
+    /** 档位缺席（没装嵌入）与真无命中都不是故障：一个字都不该上报。 */
+    @Test
+    fun `档位缺席与真无命中都不上报故障`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val r = retriever(tmp.newFolder()) // 未装载的端侧嵌入主路：available=false 档位
+        r.repository.save(
+            KnowledgeCard(
+                id = "rec-1", date = "2026-11-02",
+                content = "散文", events = listOf(KnowledgeEvent(id = "e-x", text = "普通的一天")),
+            )
+        )
+        val svc = service(ConversationManager(), engine, r)
+        val reported = mutableListOf<String>()
+        svc.onKnowledgeSearchFault = { reported += it }
+
+        assertTrue(svc.sendMessage("我们在哪看过雪").isSuccess)
+        assertTrue("档位不是故障，不该有任何上报: $reported", reported.isEmpty())
+    }
+
+    /**
+     * 契约坏且**网关没给原文**时，判语里必须带出解析类别（复用 2xx 正文坏掉的三档判语）——
+     * 否则「只出思考」这个真信息只活在 fault 字段里没人看，outcome 就成了装饰。
+     */
+    @Test
+    fun `契约坏无网关原文时判语带出解析类别`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val r = KnowledgeRetriever(
+            repository = KnowledgeRepository(tmp.newFolder()).also {
+                it.save(
+                    KnowledgeCard(
+                        id = "rec-1", date = "2026-11-02",
+                        content = "散文", events = listOf(KnowledgeEvent(id = "e-x", text = "普通的一天")),
+                    )
+                )
+            },
+            semanticPaths = listOf(
+                object : com.meapet.mobile.knowledge.SemanticPath {
+                    override val available = true
+                    override suspend fun score(
+                        question: String,
+                        candidates: List<com.meapet.mobile.knowledge.EventUnit>,
+                    ) = throw com.meapet.mobile.knowledge.SemanticSearchFailure(
+                        com.meapet.mobile.knowledge.SemanticSearchFault(
+                            com.meapet.mobile.knowledge.SemanticSearchFault.Kind.CONTRACT,
+                            outcome = com.meapet.mobile.client.model.CompletionOutcome.ReasoningOnly,
+                            detail = null,
+                        )
+                    )
+                }
+            ),
+            today = { today },
+        )
+        val svc = service(ConversationManager(), engine, r)
+        val reported = mutableListOf<String>()
+        svc.onKnowledgeSearchFault = { reported += it }
+
+        assertTrue(svc.sendMessage("我们在哪看过雪").isSuccess)
+        val message = reported.single()
+        assertTrue(
+            "应是契约判语 + 只出思考那一档: $message",
+            message.contains("«R${com.meapet.mobile.R.string.knowledge_search_failed_contract}»") &&
+                message.contains("«R${com.meapet.mobile.R.string.api_error_reasoning_only}»"),
+        )
+    }
+
+    /** 契约坏的 outcome 是 HasContent（正文在但不是要求的 JSON）时不硬套判语——不得触发 error()。 */
+    @Test
+    fun `契约坏的 HasContent 不硬套正文判语`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val r = KnowledgeRetriever(
+            repository = KnowledgeRepository(tmp.newFolder()).also {
+                it.save(
+                    KnowledgeCard(
+                        id = "rec-1", date = "2026-11-02",
+                        content = "散文", events = listOf(KnowledgeEvent(id = "e-x", text = "普通的一天")),
+                    )
+                )
+            },
+            semanticPaths = listOf(
+                object : com.meapet.mobile.knowledge.SemanticPath {
+                    override val available = true
+                    override suspend fun score(
+                        question: String,
+                        candidates: List<com.meapet.mobile.knowledge.EventUnit>,
+                    ) = throw com.meapet.mobile.knowledge.SemanticSearchFailure(
+                        com.meapet.mobile.knowledge.SemanticSearchFault(
+                            com.meapet.mobile.knowledge.SemanticSearchFault.Kind.CONTRACT,
+                            outcome = com.meapet.mobile.client.model.CompletionOutcome.HasContent,
+                        )
+                    )
+                }
+            ),
+            today = { today },
+        )
+        val svc = service(ConversationManager(), engine, r)
+        val reported = mutableListOf<String>()
+        svc.onKnowledgeSearchFault = { reported += it }
+
+        assertTrue(svc.sendMessage("我们在哪看过雪").isSuccess)
+        val message = reported.single()
+        assertTrue(
+            "只留契约判语，不该拼出任何正文坏掉的判语: $message",
+            message == "«R${com.meapet.mobile.R.string.knowledge_search_failed_contract}»",
+        )
+    }
+
+    /**
+     * 实现自己抛**非契约**异常（bug，不是本裁定的被吞点）：照旧「这一轮当没查到」——
+     * 不编判语、不上报故障。剪掉按 EMBED 硬套的那版设计后，这条钉住它。
+     */
+    @Test
+    fun `非契约异常当没查到且不上报故障`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val r = KnowledgeRetriever(
+            repository = KnowledgeRepository(tmp.newFolder()).also {
+                it.save(
+                    KnowledgeCard(
+                        id = "rec-1", date = "2026-11-02",
+                        content = "散文", events = listOf(KnowledgeEvent(id = "e-x", text = "普通的一天")),
+                    )
+                )
+            },
+            semanticPaths = listOf(
+                object : com.meapet.mobile.knowledge.SemanticPath {
+                    override val available = true
+                    override suspend fun score(
+                        question: String,
+                        candidates: List<com.meapet.mobile.knowledge.EventUnit>,
+                    ): List<com.meapet.mobile.knowledge.RetrievalPolicy.Hit> =
+                        throw IllegalStateException("实现里的 bug")
+                }
+            ),
+            today = { today },
+        )
+        val svc = service(ConversationManager(), engine, r)
+        val reported = mutableListOf<String>()
+        svc.onKnowledgeSearchFault = { reported += it }
+
+        assertTrue("不拦发送", svc.sendMessage("我们在哪看过雪").isSuccess)
+        assertTrue("非契约意外不该被编成判语上报: $reported", reported.isEmpty())
     }
 }

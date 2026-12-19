@@ -52,7 +52,6 @@ import com.meapet.mobile.legacy.LegacyMigration
 import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.screen.ScreenAskFlow
 import com.meapet.mobile.screen.vision.SmolVlmEngine
-import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.vision.SmolVlmModelManager
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.ScreenRecognitionController
@@ -447,7 +446,7 @@ class AppContainer(
             com.meapet.mobile.knowledge.LocalEmbeddingPath(
                 embedder = embeddingEngine,
                 vecs = eventVectorIndex,
-                enabled = { settingsManager.isDlcEmbeddingEnabled() },
+                enabled = { settingsManager.isEmbeddingEnabled() },
             ),
             com.meapet.mobile.knowledge.CloudSweepPath(
                 clientProvider = { apiClient },
@@ -931,12 +930,7 @@ class AppContainer(
         com.meapet.mobile.tts.translation.TranslationModelManager(context)
     }
 
-    /** DLC 包级导入（读 `dlc.json` 声明、验包、分发落盘给四个模型管理器）。 */
-    val dlcPackManager: DlcPackManager by lazy {
-        DlcPackManager(context)
-    }
-
-    /** 语义嵌入模型（Qwen3-Embedding int8 + 词表）的本地导入与状态（DLC 包、不打进 APK、不下载）。 */
+    /** 语义嵌入模型（Qwen3-Embedding int8 + 词表）的本地导入与状态（本地导入、不打进 APK、不下载）。 */
     val embeddingModelManager: EmbeddingModelManager by lazy {
         EmbeddingModelManager(context)
     }
@@ -1315,7 +1309,7 @@ class AppContainer(
                 // 全是现值时零嵌入开销。开关关 = 包整体惰性（回填算的是派生物，没有读者就不烧 CPU），
                 // 剪枝补缺自愈：拨回开后下次 warmUp 照常补。可取消：块间 yield，随进程退出自然终止
                 launch {
-                    if (!settingsManager.isDlcEmbeddingEnabled()) return@launch
+                    if (!settingsManager.isEmbeddingEnabled()) return@launch
                     runCatching { embeddingIndexer.backfillAll(knowledgeStore) }
                         .onFailure { Log.w(TAG, "向量回填失败（数据不受损，下次启动再补）", it) }
                 },

@@ -187,6 +187,90 @@ class ContextCompactTest {
         assertEquals("历史必须原样", before, cm.getMessages().map { it.id })
     }
 
+    // ── error-passthrough A1：失败理由带类别，不再塌成一句「模型没有返回摘要」──
+
+    private fun serviceBody(cm: ConversationManager, body: String) = ChatService(
+        clientProvider = {
+            OpenAiCompatibleClient(
+                apiKey = "sk-test",
+                baseUrl = "https://api.example.com/v1",
+                text = { res, _ -> "«R$res»" },
+                engine = com.meapet.mobile.client.test.FakeHttpClientEngine {
+                    HttpResponse(200, body.encodeToByteArray(), "application/json")
+                }
+            )
+        },
+        conversationManager = cm,
+        settingsManager = settings(),
+        postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+        errorText = ::stubErrorText
+    )
+
+    @Test
+    fun `只出思考的截断判思考判语不是笼统没摘要`() = runTest {
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        cm.addMessages(history(12))
+        val svc = serviceBody(
+            cm,
+            """{"choices":[{"message":{"content":"","reasoning_content":"想了一大段没写完"}}]}"""
+        )
+
+        val msg = svc.compactContext().exceptionOrNull()!!.message!!
+
+        assertTrue("实际=$msg", msg.contains(R.string.chat_compact_failed_hint_fmt.toString()))
+        assertTrue("实际=$msg", msg.contains(R.string.api_error_reasoning_only.toString()))
+        assertFalse(
+            "不能再塌成旧笼统句: $msg",
+            msg.contains(R.string.chat_error_compact_no_summary.toString()),
+        )
+        assertEquals("失败必须不动历史", 12, cm.size)
+    }
+
+    @Test
+    fun `空正文带网关原文时拼进理由`() = runTest {
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        cm.addMessages(history(12))
+        val svc = serviceBody(
+            cm,
+            """{"choices":[{"message":{"content":""}}],"error":{"message":"context length exceeded"}}"""
+        )
+
+        val msg = svc.compactContext().exceptionOrNull()!!.message!!
+
+        assertTrue("实际=$msg", msg.contains(R.string.api_error_no_content.toString()))
+        // classifier 口径：有网关原文就拼 api_error_detail_fmt（stub 解成 …:判语:原文）
+        assertTrue("实际=$msg", msg.contains("context length exceeded"))
+    }
+
+    @Test
+    fun `网关非2xx失败报状态码判语不报没摘要`() = runTest {
+        // 复现 2026-12-17 真机现场：HTTP 550 + 空 body（deepseek）
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        cm.addMessages(history(12))
+        val svc = ChatService(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test",
+                    baseUrl = "https://api.example.com/v1",
+                    text = { res, args -> "«R$res»:${args.joinToString()}" },
+                    engine = com.meapet.mobile.client.test.FakeHttpClientEngine {
+                        HttpResponse(550, ByteArray(0), "application/json")
+                    }
+                )
+            },
+            conversationManager = cm,
+            settingsManager = settings(),
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = ::stubErrorText
+        )
+
+        val msg = svc.compactContext().exceptionOrNull()!!.message!!
+
+        assertTrue("550 要报成状态码判语: $msg", msg.contains(R.string.api_error_generic.toString()))
+        assertTrue("判语里要有 HTTP 码本身: $msg", msg.contains("550"))
+        assertEquals(12, cm.size)
+    }
+
     @Test
     fun `没配模型名时直接拒绝，不发请求`() = runTest {
         val blank = mock<SettingsManager>().also { whenever(it.getModel()).thenReturn("")
@@ -207,6 +291,127 @@ class ContextCompactTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()!!.message!!.contains(R.string.chat_error_compact_no_model.toString()))
+    }
+
+    // ── compact 请求形状（DSH 对齐，人 2026-12-18 三点裁：同栈／照 DSH 量级／接 finish_reason）──
+
+    private fun settingsProto(proto: com.meapet.mobile.client.model.ProtocolKind): SettingsManager =
+        mock<SettingsManager>().also {
+            whenever(it.getModel()).thenReturn("gpt-4o-mini")
+            whenever(it.getApiUrl()).thenReturn("https://api.example.com/v1")
+            whenever(it.getProtocol()).thenReturn(proto)
+        }
+
+    private fun serviceProto(
+        cm: ConversationManager,
+        proto: com.meapet.mobile.client.model.ProtocolKind,
+        replyBody: String,
+    ): ChatService = ChatService(
+        clientProvider = {
+            OpenAiCompatibleClient(
+                apiKey = "sk-test",
+                baseUrl = "https://api.example.com/v1",
+                text = { res, _ -> "«R$res»" },
+                engine = com.meapet.mobile.client.test.FakeHttpClientEngine {
+                    HttpResponse(200, replyBody.encodeToByteArray(), "application/json")
+                },
+                protocol = proto,
+            )
+        },
+        conversationManager = cm,
+        settingsManager = settingsProto(proto),
+        postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+        errorText = ::stubErrorText,
+    )
+
+    @Test
+    fun `摘要请求上限照 DSH headroom 量级不再是 800`() = runTest {
+        val engine = com.meapet.mobile.client.test.FakeHttpClientEngine {
+            HttpResponse(200, """{"choices":[{"message":{"content":"摘要","finish_reason":"stop"}}]}""".encodeToByteArray(), "application/json")
+        }
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        cm.addMessages(history(12))
+        val svc = ChatService(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
+                    text = { res, _ -> "«R$res»" }, engine = engine,
+                )
+            },
+            conversationManager = cm,
+            settingsManager = settings(),
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = ::stubErrorText,
+        )
+        svc.compactContext().getOrThrow()
+        val body = (engine.requests.last().body as com.meapet.mobile.client.RequestBody.Json).content
+        assertTrue("max_tokens 要在 DSH headroomTokens 量级（65536），实际=$body", body.contains("\"max_tokens\":65536"))
+    }
+
+    @Test
+    fun `摘要请求按当前协议装配不是固定 completions`() = runTest {
+        val proto = com.meapet.mobile.client.model.ProtocolKind.ANTHROPIC_MESSAGES
+        val engine = com.meapet.mobile.client.test.FakeHttpClientEngine {
+            // Anthropic 形状响应：没有 choices——旧的 completion() 会把它判成结构异常
+            HttpResponse(
+                200,
+                """{"content":[{"type":"text","text":"Anthropic 摘要"}],"stop_reason":"end_turn"}""".encodeToByteArray(),
+                "application/json",
+            )
+        }
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        cm.addMessages(history(12))
+        val svc = ChatService(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
+                    text = { res, _ -> "«R$res»" }, engine = engine, protocol = proto,
+                )
+            },
+            conversationManager = cm,
+            settingsManager = settingsProto(proto),
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = ::stubErrorText,
+        )
+        val outcome = svc.compactContext().getOrThrow()
+        // 路由钉：请求走 messages 路径（Anthropic），不是 chat/completions
+        assertTrue("实际 URL=" + engine.requests.last().url, engine.requests.last().url.endsWith("messages"))
+        val body = (engine.requests.last().body as com.meapet.mobile.client.RequestBody.Json).content
+        assertTrue("Anthropic 必填 max_tokens 要在: $body", body.contains("\"max_tokens\":65536"))
+        assertTrue("Anthropic 摘要正文要能用: " + outcome.summary.content, outcome.summary.content.contains("Anthropic 摘要"))
+    }
+
+    @Test
+    fun `撞上限截断的摘要不提交历史原样`() = runTest {
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        cm.addMessages(history(12))
+        val before = cm.getMessages().map { it.id }
+        val svc = serviceBody(
+            cm,
+            // DSH 'incomplete checkpoint' 现场：半截正文 + finish_reason=length——
+            // 看着可用，但不能当完整检查点提交（summarizer.ts finishError → MAX_TOKENS fail-closed）
+            """{"choices":[{"message":{"content":"摘要写到一半","reasoning_content":"思考先吃光了预算"},"finish_reason":"length"}]}""",
+        )
+
+        val msg = svc.compactContext().exceptionOrNull()!!.message!!
+
+        assertTrue("实际=$msg", msg.contains(R.string.chat_compact_failed_hint_fmt.toString()))
+        assertTrue("截断要有独立判语: $msg", msg.contains(R.string.api_error_max_tokens.toString()))
+        assertEquals("历史必须原样", before, cm.getMessages().map { it.id })
+        assertEquals(null, cm.compactBoundaryId)
+    }
+
+    @Test
+    fun `非 completions 协议的截断同样不提交`() = runTest {
+        val proto = com.meapet.mobile.client.model.ProtocolKind.GOOGLE_GENERATIVE_AI
+        val cm = ConversationManager(contextTokenBudget = { Int.MAX_VALUE })
+        cm.addMessages(history(12))
+        val svc = serviceProto(cm, proto, """{"candidates":[{"content":{"parts":[{"text":"摘要半截"}]},"finishReason":"MAX_TOKENS"}]}""")
+
+        val msg = svc.compactContext().exceptionOrNull()!!.message!!
+
+        assertTrue("Google 的 MAX_TOKENS 要归一成截断判语: $msg", msg.contains(R.string.api_error_max_tokens.toString()))
+        assertEquals(12, cm.size)
     }
 
 

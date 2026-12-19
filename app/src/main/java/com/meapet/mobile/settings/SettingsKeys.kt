@@ -497,43 +497,54 @@ object SettingsKeys {
      */
     const val SCREEN_LOCAL_VISION_ENABLED = "screen_local_vision_enabled"
 
-    /**
-     * DLC「本地识屏」包的装载开关：开了，识屏页才出现本地识字与本地看图那两格，运行时才允许生效。
-     *
-     * 这是加在既有闸旁边的**第二道闸**，不是替换：`screenOcrEnabled`、与门、四态路由、熔断
-     * 一律照旧（人 2026-11-15 裁 DLC 化时点名的红线）。
-     * 出厂默认关，但**无记录时按既有本地开关派生**——老用户不该因为多了一道闸就静默失去已在用的功能，
-     * 派生式见 `ScreenRoute.dlcLocalPackLoadedByDefault`。
-     */
-    const val DLC_LOCAL_SCREEN_ENABLED = "dlc_local_screen_enabled"
+    // ── DLC 形态退役（人裁 2026-12-13 / 2026-12-14，dlc-as-plain-import）──
+    // 「包装载」那一轴整轴退役：能力靠导入了模型文件存在，不靠 dlc.json 声明 + 装载开关；
+    // 开关只管「这个功能用不用」，不得决定界面渲不渲染。下面三条是改名保留的**功能开关**，
+    // 旧名（dlc_local_screen_enabled / dlc_toolbox_imported / dlc_toolbox_enabled /
+    // dlc_asr_enabled / dlc_embedding_enabled / dlc_translation_enabled）全部进
+    // SettingsWhitelist.RETIRED_KEYS，旧导出包照收。一次性搬值见 SettingsManager.migrateDlcKeyNames()。
 
     /**
-     * DLC「语义嵌入」包的装载开关：开了，检索语义路才走端侧 dense 腿
-     * （[com.meapet.mobile.knowledge.LocalEmbeddingPath]）。
-     *
-     * 与识屏包那道闸同形但默认相反：嵌入包是**检索主路**（人 2026-11-16 裁「检索靠 embedding
-     * 明显更优」），装了包就是启用态，没有"装了还要第二下打开"的空窗——所以无记录时默认开，
-     * 用户显式关掉才关（显式值优先）。
+     * 端侧语音识别功能开关（主界面与悬浮窗两条腿共用，角色对齐 `TTS_MAIN_ENABLED`）。
+     * 只管「用不用」：关掉时麦克风按钮仍在，点了给回执。默认开（原 DLC_ASR_ENABLED 现值平移）。
      */
-    const val DLC_EMBEDDING_ENABLED = "dlc_embedding_enabled"
-
-    /**
-     * DLC「小工具」包是否**已导入**（包级两轴分离：导入=包在设备上，与装载开关分开）。
-     * 小工具是轻量声明包（无模型文件、导入即注册能力），故状态只有布尔、无下载进度。
-     * 不进备份白名单（设备相关，换机无意义，对齐其他 DLC 装载键）。
-     */
-    const val DLC_TOOLBOX_IMPORTED = "dlc_toolbox_imported"
-
-    /** DLC「小工具」包装载开关：开了，悬浮窗双击菜单才出现"小工具"折叠合集。 */
-    const val DLC_TOOLBOX_ENABLED = "dlc_toolbox_enabled"
-
-    /** DLC「端侧语音识别」包装载开关：开了，悬浮窗输入条才显示「按住说话」。 */
-    const val DLC_ASR_ENABLED = "dlc_asr_enabled"
+    const val ASR_MAIN_ENABLED = "asr_main_enabled"
 
     /** 语音识别结果「仅填写」：开了只填进输入框不自动发送（默认开，与 talk-to-mea 口径一致）。 */
     const val ASR_ONLY_FILL = "asr_only_fill"
-    /** DLC「端侧翻译」包装载开关：开了悬浮窗才可用整屏翻译。 */
-    const val DLC_TRANSLATION_ENABLED = "dlc_translation_enabled"
+
+    /**
+     * 语义嵌入功能开关：开了，检索语义路才走端侧 dense 腿（[com.meapet.mobile.knowledge.LocalEmbeddingPath]）。
+     *
+     * 它是检索主路（人 2026-11-16 裁「检索靠 embedding 明显更优」），无记录默认开、显式关掉才关。
+     * 没并进 `ENABLE_KNOWLEDGE`：那条是没有 UI 的内部键（全仓只有读点与零调用的 setter），
+     * 并过去等于端侧 dense 腿失去能拨的开关。
+     */
+    const val EMBEDDING_ENABLED = "embedding_enabled"
+
+    /** 整屏翻译功能开关：开了悬浮窗才可用整屏翻译。默认开（原 DLC_TRANSLATION_ENABLED 现值平移）。 */
+    const val TRANSLATION_ENABLED = "translation_enabled"
+
+    // toolbox 的两条装载键（dlc_toolbox_imported / dlc_toolbox_enabled）已随步 6 删除：
+    // 五项小工具能力内置恒在，靠声明的包没有装载态可言（旧名进 SettingsWhitelist.RETIRED_KEYS，
+    // 旧导出包照收）。步 6 当时「不留开关」指的是不留**装载开关**（决定导入过没有、界面有没有）；
+    // 下面这条是另一维度——人裁 2026-12-15「Toolbox 需要允许是否启用功能」的**功能开关**，
+    // 只管五项小工具用不用，不决定设置页存不存在。旧 dlc_toolbox_* 的值不迁移：旧语义是
+    // 「装没装过声明包」，与「用不用小工具」不是同一件事，拿它当新键初始值会代人拨开关。
+    const val TOOLBOX_ENABLED = "toolbox_enabled"
+
+    // 五项小工具各配独立功能开关（人裁 2026-12-15「五项全配独立开关」）。翻译那项复用
+    // TRANSLATION_ENABLED；其余四项各一条。都只管「这一项用不用」，不决定界面有没有——
+    // 依赖模型的项没导入时开关拨不动（enabled=modelReady）、菜单里不显示；这项能力没开启。
+    /** OCR 识别并复制。 */
+    const val TOOLBOX_OCR_COPY_ENABLED = "toolbox_ocr_copy_enabled"
+    /** OCR 识别并朗读。 */
+    const val TOOLBOX_OCR_READ_ALOUD_ENABLED = "toolbox_ocr_read_aloud_enabled"
+    /** 清空翻译贴图（跟着整屏翻译，无模型依赖）。 */
+    const val TOOLBOX_CLEAR_TRANSLATION_ENABLED = "toolbox_clear_translation_enabled"
+    /** FPS 读数（Shizuku 授权，无模型依赖）。 */
+    const val TOOLBOX_FPS_ENABLED = "toolbox_fps_enabled"
+    // DLC_LOCAL_SCREEN_ENABLED 已随步 2 删除：识屏页两格改看模型态，运行时闸只剩伞开关与各自子开关。
 
     /**
      * 整屏翻译目标语言。取值见 [TRANSLATION_TARGET_LANGUAGES]。
@@ -602,13 +613,15 @@ object SettingsKeys {
         const val SCREEN_VISION_MODEL = ""
         const val SCREEN_VISION_FAIL_COUNT = 0
         const val SCREEN_LOCAL_VISION_ENABLED = false
-        const val DLC_LOCAL_SCREEN_ENABLED = false
-        const val DLC_EMBEDDING_ENABLED = true
-        const val DLC_TOOLBOX_IMPORTED = false
-        const val DLC_TOOLBOX_ENABLED = true
-        const val DLC_ASR_ENABLED = true
+        const val ASR_MAIN_ENABLED = true
         const val ASR_ONLY_FILL = true
-        const val DLC_TRANSLATION_ENABLED = true
+        const val EMBEDDING_ENABLED = true
+        const val TRANSLATION_ENABLED = true
+        const val TOOLBOX_ENABLED = true
+        const val TOOLBOX_OCR_COPY_ENABLED = true
+        const val TOOLBOX_OCR_READ_ALOUD_ENABLED = true
+        const val TOOLBOX_CLEAR_TRANSLATION_ENABLED = true
+        const val TOOLBOX_FPS_ENABLED = true
         const val TRANSLATION_TARGET_LANG = "en"
         const val SCREEN_VISION_TWO_MODEL = false
         const val SCREEN_AUTO_TRIGGER_ENABLED = false
@@ -778,10 +791,14 @@ object BackupExportKeys {
         SettingsKeys.BACKUP_NOTICE_ACKED, SettingsKeys.DAILY_OPENING_ACKED,
         // 内置选择器开关（严格口径 2026-12-07：用户的偏好不能从官方重新获取，故随包走）
         SettingsKeys.BUILTIN_FILE_PICKER_ENABLED,
-        SettingsKeys.DEVELOPER_MODE_ENABLED, SettingsKeys.DLC_ASR_ENABLED,
-        SettingsKeys.DLC_EMBEDDING_ENABLED, SettingsKeys.DLC_LOCAL_SCREEN_ENABLED,
-        SettingsKeys.DLC_TOOLBOX_ENABLED, SettingsKeys.DLC_TOOLBOX_IMPORTED,
-        SettingsKeys.DLC_TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
+        SettingsKeys.DEVELOPER_MODE_ENABLED, SettingsKeys.ASR_MAIN_ENABLED,
+        SettingsKeys.EMBEDDING_ENABLED,
+        SettingsKeys.TRANSLATION_ENABLED, SettingsKeys.ENABLE_KNOWLEDGE,
+        // 小工具功能开关（人裁 2026-12-15：toolbox 作为并列设置页，允许是否启用功能；
+        // 五项各配独立开关）
+        SettingsKeys.TOOLBOX_ENABLED, SettingsKeys.TOOLBOX_OCR_COPY_ENABLED,
+        SettingsKeys.TOOLBOX_OCR_READ_ALOUD_ENABLED, SettingsKeys.TOOLBOX_CLEAR_TRANSLATION_ENABLED,
+        SettingsKeys.TOOLBOX_FPS_ENABLED,
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
         SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,
         SettingsKeys.OVERLAY_CONTENT_PROBE_DONE,

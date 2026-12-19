@@ -31,7 +31,7 @@ import java.util.zip.ZipOutputStream
  * 而形象是**多套目录**，所以整个目录先打成**一个内嵌 zip** 再进包。
  *
  * 包内结构：`meta/selected.txt` 记导出时选中的形象键（`live2d:<id>` / `png:<id>`），
- * 其余是 `pet/<id>/...` 的原样拷贝（跳过 `.tmp-*` 半成品目录）。
+ * 其余是 `pet/<id>/...` 的原样拷贝（跳过 `.tmp-*` 半成品目录与 `.bak-*` 补完回滚残留）。
  *
  * 安全：解压一律走 zip-slip 拦截（拒绝绝对路径、`..`、空段），且只允许落在目标根内。
  */
@@ -48,7 +48,8 @@ object PetFormsBundle {
      */
     fun build(petRoot: File, selected: String?, out: File): Boolean {
         val forms = petRoot.listFiles { f ->
-            f.isDirectory && !f.name.startsWith(".tmp-") && File(f, "meta.json").isFile
+            f.isDirectory && !f.name.startsWith(".tmp-") && !f.name.startsWith(".bak-") &&
+                File(f, "meta.json").isFile
         }?.toList().orEmpty()
         if (forms.isEmpty()) return false
 

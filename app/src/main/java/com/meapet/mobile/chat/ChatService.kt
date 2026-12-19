@@ -31,6 +31,7 @@ package com.meapet.mobile.chat
 import android.util.Log
 import com.meapet.mobile.R
 import com.meapet.mobile.client.OpenAiCompatibleClient
+import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.config.AppConfig
@@ -137,6 +138,10 @@ class ChatService(
     private fun safeApiKey(): String = settingsManager.getApiKey() ?: ""
     @Suppress("USELESS_ELVIS")
     private fun safeApiUrl(): String = settingsManager.getApiUrl() ?: ""
+    /** mock 可能破坏 Kotlin 非空契约返回 null（同 safeApiKey）：回落 openai-completions，与 SettingsManager.from 同口径。 */
+    @Suppress("USELESS_ELVIS")
+    private fun safeProtocol(): com.meapet.mobile.client.model.ProtocolKind =
+        settingsManager.getProtocol() ?: com.meapet.mobile.client.model.ProtocolKind.OPENAI_COMPLETIONS
 
     /**
      * 推理档位的请求前校验（DSH 对齐，reasoning-effort-dsh-align）。
@@ -149,7 +154,9 @@ class ChatService(
      * （兼容单测/老调用方）一律原样放行。返回空串即不发送推理字段（与 DSH 的 off→omit 同语义）。
      */
     private fun effectiveEffort(model: String): String {
-        val wire = settingsManager.getReasoningEffort()
+        // mock 可能破坏 Kotlin 非空契约返回 null（safeApiKey 同口径）；生产恒非 null
+        @Suppress("USELESS_ELVIS")
+        val wire = settingsManager.getReasoningEffort() ?: ""
         if (wire.isEmpty()) return ""
         val store = providerStore ?: return wire
         val providerId = store.providerForModel(model)?.id ?: return wire
@@ -166,7 +173,8 @@ class ChatService(
             assembler = com.meapet.mobile.chat.pipeline.DefaultRequestAssembler(),
             transport = com.meapet.mobile.chat.pipeline.ClientBackedRequestTransport(clientProvider),
             classifier = com.meapet.mobile.chat.pipeline.DefaultResponseClassifier { res, args -> errorText(res, args) },
-            // step 内重试：429/5XX/网络类最多重试 2 次，复用同一 FrozenRequest（对齐 DSH）。
+            // step 内重试：5XX/网络类最多重试 2 次；4XX（含 429）一律不撞第二次（人裁 2026-12-19）。
+            // 与 DSH 的 RATE_LIMIT 可重试口径相反——这里是人裁覆盖标杆，理由见 DefaultRetryPolicy 的 KDoc。
             retryPolicy = com.meapet.mobile.chat.pipeline.DefaultRetryPolicy(maxRetries = 2),
             observer = com.meapet.mobile.chat.pipeline.DefaultRequestObserver { turnId, outcome, elapsedMs ->
                 // attempt 落库（不进模型历史）；用 supervisor 子协程不阻塞请求返回
@@ -242,6 +250,8 @@ class ChatService(
                 live = { _, _ -> },
             ),
             presenter = com.meapet.mobile.chat.pipeline.DefaultErrorPresenter(),
+            // A4：空正文判语走 i18n 资源，resolver 由本类注入（pipeline 不持 Context）
+            text = { res, args -> errorText(res, args) },
         )
     }
 
@@ -272,6 +282,46 @@ class ChatService(
     /** 用户打断落库的半截助手气泡（cancel-interrupted-transcript）：VM 据此即时追加，不等 reload。 */
     @Volatile
     internal var onInterruptedAssistant: ((ChatMessage) -> Unit)? = null
+
+    /**
+     * 语义检索**运行时故障**的带因上报（error-passthrough A8，人裁 2026-12-18）。
+     *
+     * 本轮照发、不拦（「检索失败不拦发送」口径不变），但故障不蒸发：VM 把这句判语写进
+     * 现成的 `ChatUiState.error` 错误卡——复用正常消息的报错通路，不造轮子。
+     * 判语在这里组（本类持 errorText），与 classifier 同一份 helper。
+     */
+    @Volatile
+    var onKnowledgeSearchFault: ((String) -> Unit)? = null
+
+    /**
+     * 检索故障 → 判语（类别 + 有原因就拼 `api_error_exception_fmt`；原因缺席不编）。
+     *
+     * 契约类的"原因"取这两样之一：网关给过原文就用原文；网关没给就用解析类别本身
+     * （复用 2xx 正文坏掉的三档判语资源）——否则用户只看到「解析不成检索结果」，
+     * 而真正有信息量的「只出思考」留在 fault 里没人看。
+     */
+    private fun knowledgeFaultMessage(
+        fault: com.meapet.mobile.knowledge.SemanticSearchFault,
+    ): String {
+        // HasContent 的契约失败 = 正文在、但不是要求的 JSON——base 判语已经说了这件事，
+        // 它没有 outcome 判语可用（contentMessageRes 对 HasContent 是 error()），不硬套。
+        val outcomeRes = fault.outcome
+            ?.takeIf { it != com.meapet.mobile.client.model.CompletionOutcome.HasContent }
+            ?.let { ApiException.contentMessageRes(it) }
+        val reason = fault.detail ?: outcomeRes?.let { errorText(it, emptyArray()) }
+        // 端点明确回了状态码（sweep-http-status-kind，人裁 2026-12-19「把类别说准」）：
+        // 判语走现成 api_error_* 映射（429 →「请求过于频繁，请稍后再试」），不再笼统说「出网请求失败」。
+        // 只改说法：重试行为不变（429 不撞第二次，由 DefaultRetryPolicy 与 CloudSweepPath 各自保证）。
+        val (baseRes, baseArgs) = fault.status?.let { status ->
+            ApiException.baseMessageRes(status) to ApiException.baseMessageArgs(status)
+        } ?: (fault.kind.baseMessageRes() to emptyArray())
+        return ApiException.composeReasonMessage(
+            { res, args -> errorText(res, args) },
+            baseRes,
+            baseArgs,
+            reason,
+        )
+    }
 
     // 草稿不进入 messages、会话事件或备份；同一聊天队列同时只执行一个请求。
     private val _streamingPreview = MutableStateFlow<StreamingDraft?>(null)
@@ -547,12 +597,17 @@ class ChatService(
             val turn = InFlightTurn(job, input.messageId)
             inFlightTurn.set(turn)
             val outcome = runCatching { turnResult.await() }.getOrElse { Result.failure(it) }
-            queued.deferred.complete(outcome)
+            // 先摘 turn、释放 guard，最后才把 outcome 交给等待方：
+            // deferred.complete 一执行，sendMessage 的协程随时可能恢复并读 isTurnActive——
+            // 若摘除排在 complete 之后，两者之间没有同步点，dispatcher（Dispatchers.IO 真实线程）
+            // 在全量回归高负载下会落后，等待方读到"仍在途"的假残留（实测 2026-12-13/14：
+            // ChatServiceConcurrentTurnTest 全量 FAILED、单独复跑通过）。
             inFlightTurn.compareAndSet(turn, null)
             turnGuard.release()
             // 打断标记每轮清账（cancel-interrupted-transcript）：标记只在当轮取消分支有效，不留到下一轮
             interruptedTurns.remove(input.messageId)
             turn.finished.complete(Unit)
+            queued.deferred.complete(outcome)
         }
     }
 
@@ -579,8 +634,11 @@ class ChatService(
         /** 喂给压缩模型的字符上限。 */
         private const val COMPACT_TRANSCRIPT_CHARS = 16_000
 
-        /** 摘要请求的输出上限。 */
-        private const val COMPACT_SUMMARY_MAX_TOKENS = 800
+        /** 摘要输出上限的兜底值（DSH compaction `headroomTokens` 默认 65_536；
+         *  模型卡声明 maxOutput 时取声明值，见 compactContext 的派生）。
+         *  旧值 800 在思考型模型上不够：思考先吃输出预算，正文还没开始就被 cap 掐断
+         *  （2026-12-18 真机读数即此形状）。DSH 的对策正是预算给足 + 撞 cap 独立报错。 */
+        private const val COMPACT_SUMMARY_HEADROOM_TOKENS = 65_536
 
         /**
          * 显式回复语言指令（i18n L4-C，#175）：用户裁「全本地化」时 AI 链路的
@@ -740,6 +798,12 @@ class ChatService(
                 }
                     .onFailure { Log.w(TAG, "Knowledge retrieval failed, skipping injection", it) }
                     .getOrNull()
+                // 运行时故障带因上报（A8）：本轮照发，VM 把判语写进现成错误卡。
+                // 档位缺席与真无命中不是故障，不会走到这一行。
+                knowledge?.fault?.let { fault ->
+                    Log.w(TAG, "Knowledge semantic path failed: ${fault.kind}")
+                    runCatching { onKnowledgeSearchFault?.invoke(knowledgeFaultMessage(fault)) }
+                }
                 val knowledgeBlock = knowledge?.let { KnowledgeInjector.block(it, lang) }
 
                 // 3) 获取设置（人设键缺席 = 出厂跟随语言，i18n L4-B）
@@ -1211,11 +1275,26 @@ class ChatService(
                 maxTokens = 512,
                 stream = false,
             )
-            val desc = ApiResponse.chatCompletionContent(clientProvider().chatCompletion(body))
+            val parsed = ApiResponse.completion(clientProvider().chatCompletion(body))
+            val desc = parsed.content
             if (desc.isNullOrBlank()) {
                 val n = settingsManager.incrementScreenVisionFailCount()
-                Log.w(TAG, "识图模型无内容返回（累计失败 $n 次）")
-                Result.failure(IllegalStateException(errorText(R.string.chat_error_vision_empty, emptyArray())))
+                Log.w(
+                    TAG,
+                    "识图模型无有效正文（outcome=${parsed.outcome}" +
+                        (parsed.gatewayDetail?.let { "，网关：$it" } ?: "") +
+                        "，累计失败 $n 次）",
+                )
+                Result.failure(
+                    IllegalStateException(
+                        ApiException.composeMessage(
+                            errorText,
+                            ApiException.contentMessageRes(parsed.outcome, parsed.finishReason),
+                            emptyArray(),
+                            parsed.gatewayDetail,
+                        )
+                    )
+                )
             } else {
                 settingsManager.resetScreenVisionFailCount()
                 Result.success(desc)
@@ -1413,17 +1492,50 @@ class ChatService(
             append("\n---\n").append(transcript).append("\n---")
         }
 
-        val body = ApiRequest.chatCompletion(
+        // 摘要请求走与主聊天同一装配栈（DSH compaction `summarizer.ts` 的 options 形状）。
+        // 思考档「完全按照 DSH」（人 2026-12-18 裁）：DSH 不给摘要请求设独立 reasoning 覆盖
+        // （options 里没有 reasoningEffort → adapter 回落 profile 默认档），也从不单独关思考——
+        // 它的对策是预算给足 + 撞 cap 独立报错。我方对应：同一 provider/模型、同一经校验档位
+        // （[effectiveEffort]），不额外加关闭开关（supportsReasoningEffort=false 的端点只在
+        // 用户本身选了 off 时才写关闭开关，与主聊天 off 同形）。
+        // 上限照 DSH `maxTokens ?? headroomTokens`（65_536 量级）；模型卡声明 maxOutput 时取
+        // min(声明值, headroom)——DSH 那边 catalog 能力不进请求 cap，但它假设 headroom ≤ 能力；
+        // 我方模型卡是实测值，超过声明值发出去会撞端点 400。
+        val declaredMaxOutput = providerStore?.declaredCapacity(model)?.second?.takeIf { it > 0 }
+        val summaryMaxTokens = declaredMaxOutput?.coerceAtMost(COMPACT_SUMMARY_HEADROOM_TOKENS)
+            ?: COMPACT_SUMMARY_HEADROOM_TOKENS
+        val protocol = safeProtocol()
+        val body = ApiRequest.chatCompletionFor(
+            protocol = protocol,
             model = model,
             messages = listOf(ApiRequest.textMessage(role = "user", content = prompt)),
             temperature = 0.2,
-            maxTokens = COMPACT_SUMMARY_MAX_TOKENS,
+            maxTokens = summaryMaxTokens,
+            effort = effectiveEffort(model),
+            compat = providerStore?.compatFor(model),
             stream = false,
         )
         try {
-            val text = ApiResponse.chatCompletionContent(clientProvider().chatCompletion(body))
-            if (text.isNullOrBlank()) {
-                return@withContext Result.failure(IllegalStateException(errorText(R.string.chat_error_compact_no_summary, emptyArray())))
+            // 显式传 model：非空才按当前协议路由（client 注释：model 为空固定走 completions）
+            val parsed = ApiResponse.completionFor(
+                protocol, clientProvider().chatCompletion(body, model),
+            )
+            val text = parsed.content
+            // DSH 对齐 fail-closed（summarizer.ts finishError → MAX_TOKENS 'incomplete checkpoint'）：
+            // 撞 cap 的摘要——不管半截正文看着多完整——都不能当完整检查点提交。
+            val truncated = parsed.finishReason == com.meapet.mobile.client.model.CompletionFinishReason.MAX_TOKENS
+            if (text.isNullOrBlank() || truncated) {
+                // error-passthrough A1：不再把「HTTP 错 / 解析坏 / 空正文 / 只出思考 / 撞上限截断」塌成一句
+                // 「模型没有返回摘要」——判语按类别选、网关原文按 classifier 口径拼，后果句包在外层。
+                val reason = ApiException.composeMessage(
+                    errorText,
+                    ApiException.contentMessageRes(parsed.outcome, parsed.finishReason),
+                    emptyArray(),
+                    parsed.gatewayDetail,
+                )
+                return@withContext Result.failure(
+                    IllegalStateException(errorText(R.string.chat_compact_failed_hint_fmt, arrayOf(reason)))
+                )
             }
             // 角色必须是 assistant（否则不会被发回模型），但 summary=true 让它走自己的
             // 居中圆角气泡，不冒充模型在说话、也不挂那个"M"头像

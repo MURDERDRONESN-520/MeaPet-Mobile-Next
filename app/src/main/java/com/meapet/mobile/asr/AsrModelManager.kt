@@ -21,6 +21,7 @@ package com.meapet.mobile.asr
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.meapet.mobile.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,6 +97,20 @@ class AsrModelManager(private val context: Context) {
                 if (entries.all { it.startsWith("$first/") }) first else ""
             }
 
+            // 定 3（人裁 2026-12-15）：第一遍枚举就定包型，写盘前判，不符直接拒收，
+            // 不让别家/残缺文件落盘制造「报错了却就绪」。只指认包型，不列缺件清单。
+            val present = entries.mapNotNull { name ->
+                val rel = name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
+                if (rel.contains('/')) null else rel
+            }.toSet()
+            val missing = REQUIRED_FILES.filterNot { it in present }
+            val extra = present - REQUIRED_FILES.toSet()
+            if (missing.isNotEmpty() || extra.isNotEmpty()) {
+                val msg = context.getString(R.string.settings_asr_import_wrong_pack_fmt)
+                _state.value = AsrModelState.Error(msg)
+                return@withContext Result.failure(IllegalStateException(msg))
+            }
+
             modelDir.mkdirs()
             modelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
 
@@ -115,13 +130,12 @@ class AsrModelManager(private val context: Context) {
                     zis.closeEntry()
                 }
             }
-            val missing = REQUIRED_FILES.filterNot { it in seen }
             refreshState()
-            if (missing.isEmpty() && isModelReady()) {
+            if (_state.value == AsrModelState.Ready) {
                 Log.i(TAG, "ASR 模型导入完成：${seen.size} 件")
                 Result.success("导入成功")
             } else {
-                val msg = "ASR 模型包缺文件：${missing.joinToString("、")}"
+                val msg = context.getString(R.string.screen_model_import_incomplete)
                 _state.value = AsrModelState.Error(msg)
                 Result.failure(IllegalStateException(msg))
             }
@@ -130,6 +144,16 @@ class AsrModelManager(private val context: Context) {
             _state.value = AsrModelState.Error(e.message ?: "ASR 模型导入失败")
             Result.failure(e)
         }
+    }
+
+    /**
+     * 删除模型目录并刷新状态。引擎侧没有常驻 session（`AsrController` 按次取 `modelDirPath()`），
+     * 所以不需要先释放引擎——与 OCR/VLM 那两家的差别只在引擎是否长持有。
+     */
+    suspend fun deleteModel(): Boolean = withContext(Dispatchers.IO) {
+        val ok = modelDir.deleteRecursively()
+        refreshState()
+        ok
     }
 
     private fun writeEntry(

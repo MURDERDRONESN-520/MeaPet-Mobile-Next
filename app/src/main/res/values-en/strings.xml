@@ -41,6 +41,7 @@ SOFTWARE.
     <string name="settings_page_root">Settings</string>
     <string name="settings_page_provider">Provider</string>
     <string name="settings_page_mcp">MCP</string>
+    <string name="settings_page_tools">Toolbox</string>
     <string name="settings_page_chat">Chat</string>
     <string name="settings_page_appearance">Appearance</string>
     <string name="settings_page_avatar">Avatar</string>
@@ -58,6 +59,8 @@ SOFTWARE.
     <!-- McpSettings.kt: MCP remote tool servers -->
     <string name="settings_summary_mcp_none">Connect external tool servers</string>
     <string name="settings_summary_mcp_count">%1$d servers</string>
+    <string name="settings_summary_tools_on">OCR copy/read aloud, screen translation, FPS reading</string>
+    <string name="settings_summary_tools_off">Off: overlay menu hides the toolbox group</string>
     <string name="settings_mcp_intro">Connect remote MCP (Model Context Protocol) servers; their tools become callable by the chat model. Only Streamable HTTP is supported. Tokens stay on this device and are not included in the settings backup by default.</string>
     <string name="settings_mcp_empty">No server configured yet.</string>
     <string name="settings_mcp_add">Add server</string>
@@ -315,6 +318,8 @@ SOFTWARE.
     <string name="settings_petform_builtin_sub">Shipped with the app</string>
     <string name="settings_petform_prefix_png">"Image · "</string>
     <string name="settings_petform_prefix_live2d">"Live2D · "</string>
+    <string name="settings_petform_wash_action">Wash mark</string>
+    <string name="settings_petform_wash_from_fmt">"washed · from %1$s"</string>
     <string name="settings_petform_import">Import a form (PNG / Live2D)</string>
     <string name="settings_petform_importing">Importing…</string>
     <string name="settings_petform_reset_placement">Reset position &amp; size</string>
@@ -500,7 +505,7 @@ SOFTWARE.
     <string name="settings_screen_vision_off">Vision off</string>
     <string name="settings_screen_channel_enable">Enable image channel</string>
     <string name="settings_screen_channel_need_api">Requires Android 11+</string>
-    <string name="settings_screen_channel_need_model">Import the local screen pack on the DLC page first</string>
+    <string name="settings_screen_channel_need_model">Import the OCR model on this page first</string>
     <string name="settings_screen_channel_on">On: when window text comes back empty, screen pixels are captured and recognized locally only, never uploaded</string>
     <string name="settings_screen_channel_off">Off: only window text is read; screenshots are never taken</string>
     <string name="settings_screen_vision_enable">Enable vision</string>
@@ -516,8 +521,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_probe">Detect vision capability</string>
     <string name="settings_screen_cloud_fail_fmt">Cloud vision has failed %1$d times in a row and has fallen back to local screen reading. Change the configuration or re-run the detection to recover.</string>
     <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
-    <string name="settings_screen_local_enable">Enable local vision model</string>
-    <string name="settings_screen_local_need_model">Import the local screen pack on the DLC page first</string>
+    <string name="settings_screen_local_enable">Enable local vision</string>
+    <string name="settings_screen_local_need_model">Import the vision model on this page first</string>
     <string name="settings_screen_local_on">On: after a screenshot, the image is looked at on this device and a description line is added (costs 10–30 extra seconds)</string>
     <string name="settings_screen_local_off">Off: only text is read; the screen image is never looked at</string>
     <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
@@ -539,6 +544,27 @@ SOFTWARE.
     <string name="settings_screen_service_bound_notice">The toggle in system settings is already on, but the service won\'t bind: this isn\'t a settings problem on your side — the system side fails to bind it. It\'s common after the device has been up a long time and the service connection pool is full (especially noticeable when many accessibility and overlay services are running at once).\nTwo things to try: reboot the phone once; or toggle \"Mel Screen Recognition\" off and back on in the system accessibility list. If it still fails, turn off a few unused accessibility services and come back to enable this one.</string>
     <string name="settings_screen_open_system_settings">Enable in system settings</string>
     <string name="settings_import_failed">Import failed</string>
+    <!-- Local model cards and the local-vision summary (restored in dlc-as-plain-import step 2) -->
+    <string name="settings_import_again">Import again</string>
+    <string name="settings_ocr_model_ready">OCR model imported</string>
+    <string name="settings_ocr_model_ready_desc">The on-device text-recognition model is ready; screenshots are recognized only locally and never uploaded</string>
+    <string name="settings_ocr_model_importing">Importing the OCR model…</string>
+    <string name="settings_ocr_model_importing_desc">Unpacking resource bundle, please wait</string>
+    <string name="settings_ocr_model_not_imported">OCR model not imported</string>
+    <string name="settings_ocr_model_not_imported_desc">On-device text recognition needs the PP-OCRv4 models (detection + recognition + dictionary, about 15MB). Import from a local zip; not downloaded and not bundled with the app.</string>
+    <string name="settings_ocr_import_wrong_pack_fmt">This zip is not the local text-recognition model pack</string>
+    <string name="settings_vision_model_ready">Vision model imported</string>
+    <string name="settings_vision_model_ready_desc">The on-device vision model is ready; images are inferred only on this device and never uploaded</string>
+    <string name="settings_vision_model_importing">Importing the vision model…</string>
+    <string name="settings_vision_model_importing_desc">The three files total about 262MB; unpacking takes a moment</string>
+    <string name="settings_vision_model_not_imported">Vision model not imported</string>
+    <string name="settings_vision_model_not_imported_desc">On-device vision needs SmolVLM2-256M (vision encoder / decoder / embeddings / tokenizer, about 262MB). Import from a local zip; nothing is downloaded.</string>
+    <string name="settings_vision_import_wrong_pack_fmt">This zip is not the local vision model pack</string>
+    <string name="settings_screen_local_section">Import a local vision model</string>
+    <string name="settings_screen_local_ready">Model imported</string>
+    <string name="settings_screen_local_not_ready">Model not imported</string>
+    <string name="settings_screen_local_watch_on">On-device looking is on</string>
+    <string name="settings_screen_local_watch_off">On-device looking is off</string>
     <string name="settings_shizuku_not_installed">Shizuku: not installed</string>
     <string name="settings_shizuku_not_running">Shizuku: installed, not running</string>
     <string name="settings_shizuku_no_permission">Shizuku: running, not authorized</string>
@@ -582,6 +608,8 @@ SOFTWARE.
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：chat area -->
     <string name="chat_input_placeholder">Message %1$s...</string>
+    <string name="chat_input_recording">Recording...</string>
+    <string name="chat_input_recognizing">Transcribing...</string>
     <!-- attachment-input: attachment chip row above the input bar -->
     <string name="chat_attach_add">Add attachment</string>
     <string name="chat_attach_remove">Remove attachment %1$s</string>
@@ -797,6 +825,22 @@ SOFTWARE.
     <string name="petform_error_zip_too_large">This archive is too large after extraction; import aborted</string>
     <string name="petform_default_name">Artwork %1$d</string>
 
+    <!-- Wash-mark derived forms (moc3-washmark-per-form) -->
+    <string name="petform_wash_name_fmt">%1$s (washed)</string>
+    <string name="petform_wash_err_source_missing">Can\'t find this form (it may have been deleted)</string>
+    <string name="petform_wash_err_not_live2d">Only Live2D forms can be washed, not images</string>
+    <string name="petform_wash_busy">Saving the washed form…</string>
+    <string name="petform_wash_err_model_json_missing">mea.model3.json is missing from this form, so its moc3 can\'t be located</string>
+    <string name="petform_wash_err_moc_missing">The moc3 referenced by model3.json is not in the directory: %1$s</string>
+    <string name="petform_wash_err_parse">moc3 parse failed: %1$s</string>
+    <string name="petform_wash_err_verify">Patch read-back check failed; nothing was saved. Source form untouched.</string>
+    <string name="petform_wash_err_failed">Save failed: %1$s (source form untouched)</string>
+    <string name="petform_wash_done_switched_fmt">Saved and switched to \"%1$s\": hid %2$d meshes, changed %3$d slots, takes %4$s. Source form is unchanged — delete this one to revert.</string>
+    <string name="petform_wash_reused_switched_fmt">\"%1$s\" already exists — switched to it (textures reuse the source; nothing new was created)</string>
+    <string name="petform_delete_complete_failed_fmt">Delete incomplete: failed to complete the washed form. Source and derivative are unchanged — please retry.</string>
+    <string name="petform_wash_nothing">No suspicious meshes detected in this form; nothing to save</string>
+    <string name="petform_wash_refused_fmt">%1$d meshes flagged, which exceeds the limit of %2$d — save refused. When so many meshes are flagged, the heuristics are usually hitting legitimate parts (background, effects).</string>
+
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">built-in model</string>
     <string name="petform_fail_fmt">Failed to load the form \"%1$s\"; fell back to the built-in rendering (your selection in Settings is unchanged). If it was imported at \"Original quality\", this device may not handle that texture size — re-import at a lower tier; if it still fails after re-importing, the files themselves are broken. Technical reason: %2$s</string>
@@ -884,7 +928,6 @@ SOFTWARE.
     <string name="memory_importance_fmt">Importance %1$d%%</string>
     <string name="memory_save">Save</string>
     <string name="memory_cancel">Cancel</string>
-    <string name="screen_model_missing_fmt">Resource pack missing: %1$s</string>
     <string name="screen_model_import_incomplete">Import failed: file is incomplete</string>
     <string name="screen_model_import_failed">Import failed</string>
 
@@ -904,6 +947,8 @@ SOFTWARE.
     <string name="chat_retry_target_unavailable">The original message and attachments could not be verified. History was kept; enter the message or attach the files again to send.</string>
     <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d kept as-is</string>
     <string name="chat_compact_failed_hint">Compact failed; history left unchanged</string>
+    <!-- error-passthrough A1: the reason (verdict + gateway text) goes inside the parentheses -->
+    <string name="chat_compact_failed_hint_fmt">Compact failed (%1$s); history left unchanged</string>
     <string name="chat_edit_done_question">Edited this prompt</string>
     <string name="chat_edit_done_reply">Edited this reply</string>
     <string name="chat_cleared">Conversation cleared</string>
@@ -962,6 +1007,13 @@ SOFTWARE.
     <string name="api_error_generic">API request failed (HTTP %1$d)</string>
     <string name="api_error_detail_fmt">%1$s\n(Server response: %2$s)</string>
     <string name="api_error_exception_fmt">%1$s\n(Cause: %2$s)</string>
+    <string name="api_error_no_content">The model returned an empty body; there is nothing to show this time</string>
+    <string name="api_error_reasoning_only">The model returned only its reasoning, not an answer (usually the context or output limit is too small)</string>
+    <string name="api_error_no_choices">The endpoint returned no reply content (unexpected response shape)</string>
+    <string name="api_error_max_tokens">The model output hit the token cap and was cut off; no complete result this time (retry or raise the output limit)</string>
+    <string name="knowledge_search_failed_network">Diary lookup failed this time: the outbound request failed</string>
+    <string name="knowledge_search_failed_contract">Diary lookup failed this time: the model output could not be parsed into search results</string>
+    <string name="knowledge_search_failed_embed">Diary lookup failed this time: the on-device embedding model produced no vector</string>
 
     <!-- Batch E: update check -->
     <string name="update_no_releases_yet">No stable release published yet</string>
@@ -1052,21 +1104,20 @@ SOFTWARE.
     <!-- Batch E: log export share dialog -->
     <string name="log_export_share_subject">MeaPet log %1$s</string>
     <string name="log_export_share_title">Share logs with the developer</string>
-    <!-- ── DLCSettings.kt: the load surface for optional packs ──
-         Wording rule: loading != importing. "Pending load" only says the assets are not on the device -->
-    <string name="settings_page_dlc">DLC</string>
-    <string name="settings_screen_ocr_not_loaded">On-device OCR not loaded</string>
-    <string name="settings_dlc_local_enable">Load local screen pack</string>
-    <string name="settings_dlc_embedding_enable">Load semantic embedding pack</string>
-    <string name="settings_dlc_toolbox_enable">Load toolbox pack</string>
-    <string name="settings_dlc_pack_loaded">Loaded</string>
-    <string name="settings_dlc_pack_off">Not loaded</string>
-    <string name="settings_dlc_pack_res_present">Assets imported (at least one)</string>
-    <string name="settings_dlc_pack_res_missing">Pending load: models not imported</string>
-    <string name="settings_dlc_import_desc">Import DLC pack</string>
-    <string name="settings_dlc_unload_desc">Unload selected DLC packs</string>
-    <string name="settings_dlc_exit_select_desc">Exit selection</string>
-    <string name="settings_dlc_import_failed_fmt">Import failed: %1$s</string>
+    <!-- DLC page and its load surface are gone (dlc-as-plain-import step 7): each model's import
+         surface now lives on the page where that feature happens -->
+    <!-- Semantic embedding: model import and switch land on the Chat page (dlc-as-plain-import step 5) -->
+    <string name="settings_section_embedding">Semantic embedding</string>
+    <string name="settings_embedding_main">Enable on-device semantic embedding</string>
+    <string name="settings_embedding_main_on">On: diary retrieval computes vectors on this device, nothing leaves it</string>
+    <string name="settings_embedding_main_off">Off: on-device vector retrieval does not run; diary retrieval falls back to literal and tag matching</string>
+    <string name="settings_embedding_need_model">Import the semantic embedding model on this page first</string>
+    <string name="settings_embedding_model_ready">Semantic embedding model imported</string>
+    <string name="settings_embedding_model_ready_desc">The on-device vector model is ready; computed vectors are a side artifact — deleting the model does not delete them</string>
+    <string name="settings_embedding_model_importing">Importing the semantic embedding model…</string>
+    <string name="settings_embedding_model_not_imported">Semantic embedding model not imported</string>
+    <string name="settings_embedding_model_not_imported_desc">On-device semantic embedding needs Qwen3-Embedding-0.6B int8 (model + tokenizer, about 625MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_embedding_import_wrong_pack_fmt">This zip is not the semantic embedding model pack</string>
     <string name="settings_web_search_title">Web search</string>
     <string name="settings_web_search_provider">Provider</string>
     <string name="settings_web_search_provider_auto">Auto</string>
@@ -1115,7 +1166,6 @@ SOFTWARE.
     <string name="page_intro_chat">Conversation lives here: persona, memory, and context budget.</string>
     <string name="page_intro_appearance">Appearance lives here: theme, palette, wallpaper, and pet form (import portraits or models).</string>
     <string name="page_intro_data">Data lives here: backup, export/import, and storage.</string>
-    <string name="page_intro_dlc">Optional capability packs live here: import one to reveal its entry; the pet works without them.</string>
     <string name="game_action_rules">Rules</string>
     <string name="game_rules_title">Rules · %1$s</string>
     <string name="game_rules_gomoku">15×15 board, alternate placing stones, first to five in a row wins.
@@ -1215,6 +1265,16 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
 
     <!-- Floating double-tap menu "Toolbox" collapsible group -->
     <string name="overlay_menu_toolbox">Toolbox</string>
+    <string name="settings_section_toolbox">Toolbox</string>
+    <string name="settings_toolbox_enable">Enable toolbox group</string>
+    <string name="settings_toolbox_enable_on">On: the overlay menu shows the toolbox group</string>
+    <string name="settings_toolbox_enable_off">Off: the overlay menu hides the toolbox group; items on this page are dimmed</string>
+    <string name="settings_section_toolbox_list">Five toolbox tools</string>
+    <string name="settings_toolbox_prereq_ocr">Requires: import the local OCR model on the Screen Recognition page</string>
+    <string name="settings_toolbox_prereq_translate">Requires: import the on-device translation model on this page</string>
+    <string name="settings_toolbox_prereq_clear">Requires: follows screen translation, no separate switch</string>
+    <string name="settings_toolbox_prereq_fps">Requires: Shizuku authorization</string>
+    <string name="settings_toolbox_prereq_default">Reuses existing engines, no separate switch</string>
     <string name="toolbox_ocr_copy">OCR copy</string>
     <string name="toolbox_ocr_copy_done">Copied to clipboard</string>
     <string name="toolbox_ocr_no_text">No text recognized</string>
@@ -1225,14 +1285,38 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="overlay_region_hint">Drag to select text · release to copy · tap to cancel</string>
     <string name="asr_state_listening">Listening… release when done</string>
     <string name="asr_state_error">Speech recognition failed</string>
-    <string name="settings_dlc_asr_enable">Load on-device speech pack</string>
+    <!-- On-device speech recognition: import surface and switch moved to the voice page (dlc-as-plain-import step 3) -->
+    <string name="settings_section_asr">Speech recognition</string>
+    <string name="settings_asr_main">Enable on-device speech recognition</string>
+    <string name="settings_asr_main_on">On: hold-to-talk is recognized on this device and filled in, never uploaded</string>
+    <string name="settings_asr_main_off">Off: hold-to-talk does not recognize, and the microphone button is hidden</string>
+    <string name="settings_asr_need_model">Import the speech recognition model on this page first</string>
+    <string name="settings_asr_model_ready">Speech recognition model imported</string>
+    <string name="settings_asr_model_ready_desc">The on-device recognition model is ready; audio is processed only on this device and never uploaded</string>
+    <string name="settings_asr_model_importing">Importing the speech recognition model…</string>
+    <string name="settings_asr_model_not_imported">Speech recognition model not imported</string>
+    <string name="settings_asr_model_not_imported_desc">On-device speech recognition needs Paraformer (model + tokens + VAD, about 75MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_asr_import_wrong_pack_fmt">This zip is not the speech recognition model pack</string>
     <string name="asr_need_import">Import the on-device speech pack first</string>
+    <string name="asr_switch_off">Speech recognition is off: turn it on in settings to use it</string>
     <string name="asr_need_record_permission">No microphone permission. Allow it in settings and try again.</string>
     <string name="settings_asr_only_fill">Fill only (no auto-send)</string>
     <string name="settings_asr_only_fill_desc">Put recognition result in the input box without sending</string>
-    <string name="settings_dlc_translation_enable">Load on-device translation pack</string>
+    <!-- Screen translation: the import surface and the switch are back on the Voice page (dlc-as-plain-import step 4) -->
+    <string name="settings_section_translation">Screen translation</string>
+    <string name="settings_translation_main">Enable screen translation</string>
+    <string name="settings_translation_main_on">On: screen text is translated on this device, never uploaded</string>
+    <string name="settings_translation_main_off">Off: screen translation does not run; the menu item stays and taps get a notice</string>
+    <string name="settings_translation_need_model">Import the on-device translation model on this page first</string>
+    <string name="settings_translation_model_ready">On-device translation model imported</string>
+    <string name="settings_translation_model_ready_desc">The screen translation model is ready; text is processed only on this device and never uploaded</string>
+    <string name="settings_translation_model_importing">Importing the on-device translation model…</string>
+    <string name="settings_translation_model_not_imported">On-device translation model not imported</string>
+    <string name="settings_translation_model_not_imported_desc">Screen translation needs Hy-MT3 q4f16 (model + weights + tokenizer + config + template, about 1GiB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_translation_import_wrong_pack_fmt">This zip is not the on-device translation model pack</string>
+    <string name="translation_switch_off">Screen translation is off: turn it on in this page to use it</string>
     <string name="overlay_menu_screen_translate">Translate screen</string>
-    <string name="overlay_translate_not_ready">Import and load the translation pack first</string>
+    <string name="overlay_translate_not_ready">Import the on-device translation model on this page first</string>
     <string name="overlay_translate_working">Translating…</string>
     <string name="overlay_translate_empty">No text found on screen</string>
     <string name="overlay_translate_read_fail">Cannot read screen text</string>
@@ -1329,54 +1413,16 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="custom_text_edit_alpha_default">Default</string>
     <string name="custom_text_edit_alpha_pct_fmt">%d%%</string>
 
-    <!-- ═══ Extensions → Model check-up / repair (GUI version of moc3tool) ═══ -->
-    <string name="moc3_section_file">Choose a model file</string>
-    <string name="moc3_intro">Pick a Live2D model file (.moc3), run a check-up first, then decide whether to hide suspicious meshes.</string>
-    <string name="moc3_pick">Choose .moc3 file</string>
-    <string name="moc3_picked_fmt">Selected: %1$s (%2$s)</string>
-    <string name="moc3_analyzing">Parsing file…</string>
-    <string name="moc3_fixing">Removing…</string>
-    <string name="moc3_section_report">Check-up result</string>
-    <string name="moc3_row_scale">Scale</string>
-    <string name="moc3_scale_fmt">%1$d meshes / %2$d parts / %3$d deformers / %4$d textures / %5$d parameters</string>
-    <string name="moc3_row_canvas">Canvas</string>
-    <string name="moc3_canvas_fmt">%1$d × %2$d</string>
-    <string name="moc3_row_result">Verdict</string>
-    <string name="moc3_clean">No injected mesh found; the file is clean</string>
-    <string name="moc3_counts_fmt">%1$d primary / %2$d linked / %3$d low-score candidates</string>
-    <string name="moc3_row_hidden">Already hidden</string>
-    <string name="moc3_hidden_fmt">%1$d meshes are hidden (looks like a processed file)</string>
-    <string name="moc3_finding_fmt">#%1$d %2$s (score %3$d): %4$s</string>
-    <string name="moc3_more_fmt">…and %1$d more not listed</string>
-    <string name="moc3_section_mode">Removal mode</string>
-    <string name="moc3_mode_normal">a) Normal removal</string>
-    <string name="moc3_mode_normal_desc">Primary and linked only, %1$d in total. Smallest change; the character keeps all its parts.</string>
-    <string name="moc3_mode_deep">b) Deep removal</string>
-    <string name="moc3_mode_deep_desc">Also removes low-score candidates, %1$d in total. More thorough.</string>
-    <string name="moc3_mode_deep_warn">May also hit legitimate background or effect meshes</string>
-    <string name="moc3_deep_confirm">Deep removal selected: if parts go missing afterwards, start over with the original file.</string>
-    <string name="moc3_apply">Start removal</string>
-    <string name="moc3_nothing_to_fix">Nothing to remove in the current mode</string>
-    <string name="moc3_section_done">Result</string>
-    <string name="moc3_done_fmt">Hid %1$d meshes, %2$d slots changed</string>
-    <string name="moc3_row_changed">Changed slots</string>
-    <string name="moc3_row_verify">Read-back check</string>
-    <string name="moc3_verify_ok">Passed</string>
-    <string name="moc3_verify_failed">Failed — do not use this file</string>
-    <string name="moc3_row_size">File length</string>
-    <string name="moc3_size_same">Identical to the original (in-place patch)</string>
-    <string name="moc3_size_diff">Differs from the original — do not use</string>
-    <string name="moc3_rescan">Check again</string>
-    <string name="moc3_another">Choose another file</string>
-    <string name="moc3_risk_note">Removal only marks meshes invisible; it deletes no data and keeps the file length unchanged. Before fixing, the source file is backed up to Download/MeaPet-moc3/; on success the source file is replaced in place. Deep removal may hit legitimate meshes, so try normal removal first.</string>
-    <string name="moc3_err_read_fmt">Can\'t read the selected file: %1$s</string>
-    <string name="moc3_err_parse">Failed to parse the file; it may not be a valid .moc3</string>
-    <string name="moc3_err_parse_fmt">Failed to parse: %1$s</string>
-    <string name="moc3_err_fix_fmt">Removal failed: %1$s</string>
-    <string name="moc3_backing_up">Backing up the source file to Downloads…</string>
-    <string name="moc3_backup_fmt">Source backup: %1$s</string>
-    <string name="moc3_replaced_note">The selected file has been replaced in place; the original is in Downloads if you need it back.</string>
-    <string name="moc3_not_replaced_note">Verification failed, so the source file was left untouched; the copy in Downloads is this run\'s backup.</string>
-    <string name="moc3_done_backup_only_fmt">Backup only (%1$s); the source file is unchanged</string>
-    <string name="moc3_err_write_back_fmt">Failed to write back to the source file: %1$s</string>
+    <!-- Crash stack trace read-only screen (crash-stack-trace-activity) -->
+    <string name="crash_report_title">Crash info</string>
+    <string name="crash_report_hint">The app exited unexpectedly. Below is the crash stack trace — long-press to copy and send it to the developer:</string>
+    <string name="crash_report_no_stack">(no stack trace)</string>
+    <string name="crash_report_back">Back</string>
+
+    <!-- App shortcuts (long-press launcher icon): overlay / settings -->
+    <string name="shortcut_overlay_short">Overlay</string>
+    <string name="shortcut_overlay_long">Start floating window</string>
+    <string name="shortcut_settings_short">Settings</string>
+    <string name="shortcut_settings_long">Open MeaPet settings</string>
+    <string name="shortcut_disabled">Shortcut unavailable</string>
 </resources>

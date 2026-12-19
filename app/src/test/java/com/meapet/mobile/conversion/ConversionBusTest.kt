@@ -39,18 +39,21 @@ class ConversionBusTest {
         val executed = mutableListOf<ConversionStepId>()
         val bus = ConversionBus(executor = { step, _ -> executed += step; true }, progress = progress)
 
-        // 第一次：跑 1.8.3 的唯一一步
-        assertEquals(1, bus.run(ConversionTag.V1_8_3))
-        assertEquals(listOf(ConversionStepId.MEMORY_TO_DIARY), executed)
+        // 第一次：跑 1.8.3 的两步（记忆转日记 + DLC 开关改名）
+        assertEquals(2, bus.run(ConversionTag.V1_8_3))
+        assertEquals(
+            listOf(ConversionStepId.MEMORY_TO_DIARY, ConversionStepId.DLC_SWITCH_RENAME),
+            executed,
+        )
 
         // 第二次：进度已记 → 跳过
         assertEquals(0, bus.run(ConversionTag.V1_8_3))
-        assertEquals(1, executed.size)
+        assertEquals(2, executed.size)
 
         // 中断续传：清掉进度后重跑
         progress.clear()
-        assertEquals(1, bus.run(ConversionTag.V1_8_3))
-        assertEquals(2, executed.size)
+        assertEquals(2, bus.run(ConversionTag.V1_8_3))
+        assertEquals(4, executed.size)
     }
 
     @Test

@@ -18,6 +18,7 @@
 
 package com.meapet.mobile.chat.pipeline
 
+import com.meapet.mobile.R
 import com.meapet.mobile.client.model.ProtocolKind
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -28,6 +29,9 @@ import org.junit.Test
 /** ResultHandler 独立验收：喂真实响应样本（reasoning/tool_calls/空正文/401/取消）。 */
 class ResultHandlerTest {
 
+    /** 桩解析器（JVM 测试无 Context）：失败文案的分支对错由资源 id 钉，正文字样归资源值看管。 */
+    private fun stubText(res: Int, args: Array<out Any?>): String = "«R$res»:${args.joinToString()}"
+
     private fun handler(recorded: MutableList<HandledResult>? = null): DefaultResultHandler =
         DefaultResultHandler(
             parser = DefaultResponseParser(),
@@ -37,6 +41,7 @@ class ResultHandlerTest {
                 live = { _, _ -> },
             ),
             presenter = DefaultErrorPresenter(),
+            text = ::stubText,
         )
 
     private fun frame(body: String) = RequestOutcome.Success(
@@ -82,12 +87,58 @@ class ResultHandlerTest {
     }
 
     @Test
-    fun `空正文报Error`() = runTest {
+    fun `空正文报Error钉空正文判语`() = runTest {
         val r = handler().handle(
             frame("""{"choices":[{"message":{"content":""}}]}"""),
             ProtocolKind.OPENAI_COMPLETIONS, "", "t1",
         )
         assertTrue(r is HandledResult.Error)
+        // error-passthrough A4：判语走 i18n 资源（旧写法是硬编码中文串，不走 resolver）
+        assertEquals(
+            "«R${R.string.api_error_no_content}»:",
+            (r as HandledResult.Error).message,
+        )
+    }
+
+    @Test
+    fun `只出思考判ReasoningOnly不是空正文`() = runTest {
+        val r = handler().handle(
+            frame("""{"choices":[{"message":{"content":"","reasoning_content":"想了很久但没写完"}}]}"""),
+            ProtocolKind.OPENAI_COMPLETIONS, "medium", "t1",
+        )
+        assertTrue(r is HandledResult.Error)
+        // 思考型模型被上下文/输出上限截断时只出 reasoning——判语必须与「正文真空」分开
+        assertEquals(
+            "«R${R.string.api_error_reasoning_only}»:",
+            (r as HandledResult.Error).message,
+        )
+    }
+
+    @Test
+    fun `末帧声明撞上限时优先报截断判语`() = runTest {
+        // DSH FinishReasonMap 口径：网关明说 length/max_tokens 时它比「只出思考」「正文真空」更准
+        val r = handler().handle(
+            frame("""{"choices":[{"message":{"content":"","reasoning_content":"想了很久"},"finish_reason":"length"}]}"""),
+            ProtocolKind.OPENAI_COMPLETIONS, "medium", "t1",
+        )
+        assertTrue(r is HandledResult.Error)
+        assertEquals(
+            "«R${R.string.api_error_max_tokens}»:",
+            (r as HandledResult.Error).message,
+        )
+    }
+
+    @Test
+    fun `结构异常判NoChoices且带上网关原文`() = runTest {
+        val r = handler().handle(
+            frame("""{"error":{"message":"backend overloaded"},"choices":[]}"""),
+            ProtocolKind.OPENAI_COMPLETIONS, "", "t1",
+        )
+        assertTrue(r is HandledResult.Error)
+        val msg = (r as HandledResult.Error).message
+        assertTrue("实际=$msg", msg.contains(R.string.api_error_no_choices.toString()))
+        // classifier 口径：有网关原文就拼进判语（api_error_detail_fmt 的桩形状）
+        assertTrue("实际=$msg", msg.contains("backend overloaded"))
     }
 
     @Test

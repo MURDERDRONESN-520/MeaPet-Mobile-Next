@@ -267,4 +267,31 @@ class OverlayContentFitTest {
         val (_, topY) = pixelOfClipPoint(uv, 311, 436, 0f, 1f)
         assertEquals(0f, topY, 0.01f)
     }
+
+    /**
+     * 越界前提读数：当立绘绝对高（2·pxPerUnit）小于窗口高时，fixedScale 下
+     * windowUv 的 v 跨度 = h/(2·pxPerUnit) > 1，UV 越出 [0,1] 是常态。
+     *
+     * 这正是纹理 wrap 必须保持 CLAMP_TO_EDGE 的原因：越界段要钳到已被
+     * zeroTransparentEdge 清零的外圈（透明）。一旦 wrap 退回 GL 默认 REPEAT
+     * （如上传时误绑纹理 0），越界段就会折回重复采样同一张立绘，出现多段叠影。
+     * 这条测试把「越界是常态、靠 CLAMP 兜底」这个前提固定下来。
+     */
+    @Test
+    fun artShorterThanWindowMakesUvSpanBeyondTexture() {
+        val winW = 505
+        val winH = 862
+        // 立绘绝对高 = 2·pxPerUnit；取 218dp×density2 ≈ 436px（悬浮窗默认高度）
+        val pxPerUnit = 218f
+        val proj = OverlayContentFit.fixedScale(winW, winH, null, pxPerUnit)!!
+        val uv = OverlayContentFit.windowUv(proj)
+        // 顶点顺序：右上、左上、左下、右下；uv[1]=顶 V、uv[5]=底 V
+        val vTop = uv[1]
+        val vBottom = uv[5]
+        val span = vBottom - vTop
+        assertTrue(
+            "立绘(${"%.0f".format(2 * pxPerUnit)}px) 比窗($winH px)矮时 V 应越出 1 个纹理周期，实测跨度=$span",
+            span > 1f,
+        )
+    }
 }

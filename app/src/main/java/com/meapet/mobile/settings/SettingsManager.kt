@@ -42,7 +42,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import com.meapet.mobile.screen.dlcLocalPackLoadedByDefault
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -208,15 +207,21 @@ class SettingsManager(
     private val KEY_SCREEN_VISION_MODEL = stringPreferencesKey(SettingsKeys.SCREEN_VISION_MODEL)
     private val KEY_SCREEN_VISION_FAIL_COUNT = intPreferencesKey(SettingsKeys.SCREEN_VISION_FAIL_COUNT)
     private val KEY_SCREEN_LOCAL_VISION_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_LOCAL_VISION_ENABLED)
-    /** DLC「本地识屏」包的装载开关（第二道闸，细则见 SettingsKeys 那条注释）。 */
-    private val KEY_DLC_LOCAL_SCREEN_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_LOCAL_SCREEN_ENABLED)
-    private val KEY_DLC_EMBEDDING_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_EMBEDDING_ENABLED)
-    /** DLC「小工具」包两轴：导入（包在不在）与装载（能力开不开）分开。 */
-    private val KEY_DLC_TOOLBOX_IMPORTED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_IMPORTED)
-    private val KEY_DLC_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TOOLBOX_ENABLED)
-    private val KEY_DLC_ASR_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_ASR_ENABLED)
+    /** toolbox 两轴：随步 6（toolbox 内置常开）退役，本步不动。 */
+    private val KEY_ASR_MAIN_ENABLED = booleanPreferencesKey(SettingsKeys.ASR_MAIN_ENABLED)
     private val KEY_ASR_ONLY_FILL = booleanPreferencesKey(SettingsKeys.ASR_ONLY_FILL)
-    private val KEY_DLC_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.DLC_TRANSLATION_ENABLED)
+    private val KEY_EMBEDDING_ENABLED = booleanPreferencesKey(SettingsKeys.EMBEDDING_ENABLED)
+    private val KEY_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.TRANSLATION_ENABLED)
+    private val KEY_TOOLBOX_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_ENABLED)
+    private val KEY_TOOLBOX_OCR_COPY_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_OCR_COPY_ENABLED)
+    private val KEY_TOOLBOX_OCR_READ_ALOUD_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_OCR_READ_ALOUD_ENABLED)
+    private val KEY_TOOLBOX_CLEAR_TRANSLATION_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_CLEAR_TRANSLATION_ENABLED)
+    private val KEY_TOOLBOX_FPS_ENABLED = booleanPreferencesKey(SettingsKeys.TOOLBOX_FPS_ENABLED)
+    /** 改名前的旧名，只作一次性搬值的读侧（见 migrateDlcKeyNames）。 */
+    private val RETIRED_DLC_KEY_ASR = booleanPreferencesKey("dlc_asr_enabled")
+    private val RETIRED_DLC_KEY_EMBEDDING = booleanPreferencesKey("dlc_embedding_enabled")
+    private val RETIRED_DLC_KEY_TRANSLATION = booleanPreferencesKey("dlc_translation_enabled")
+    private val RETIRED_DLC_KEY_LOCAL_SCREEN = booleanPreferencesKey("dlc_local_screen_enabled")
     private val KEY_TRANSLATION_TARGET_LANG = stringPreferencesKey(SettingsKeys.TRANSLATION_TARGET_LANG)
     private val KEY_SCREEN_VISION_TWO_MODEL = booleanPreferencesKey(SettingsKeys.SCREEN_VISION_TWO_MODEL)
     private val KEY_SCREEN_AUTO_TRIGGER_ENABLED = booleanPreferencesKey(SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED)
@@ -596,29 +601,14 @@ class SettingsManager(
         prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
     }
 
-    /** DLC「本地识屏」包装载态流；无记录时按既有本地开关派生（不静默吃掉老用户的行为）。 */
-    val dlcLocalScreenEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        dlcLocalScreenOf(prefs)
+    /** 语义嵌入功能开关流（检索 dense 腿走不走端侧；显式值优先，无记录默认开）。 */
+    val embeddingEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.EMBEDDING_ENABLED
     }
 
-    /** DLC「语义嵌入」包装载态流（检索 dense 腿走不走端侧；显式值优先，无记录默认开）。 */
-    val dlcEmbeddingEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.DLC_EMBEDDING_ENABLED
-    }
-
-    /** DLC「小工具」包导入态流（包在不在设备上；默认未导入）。 */
-    val dlcToolboxImportedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_TOOLBOX_IMPORTED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_IMPORTED
-    }
-
-    /** DLC「小工具」包装载态流（悬浮菜单是否出现小工具合集；默认开）。 */
-    val dlcToolboxEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_ENABLED
-    }
-
-    /** DLC「端侧语音识别」包装载态流（悬浮输入条是否显示按住说话；默认开）。 */
-    val dlcAsrEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_ASR_ENABLED] ?: SettingsKeys.Defaults.DLC_ASR_ENABLED
+    /** 端侧语音识别功能开关流（只管用不用；界面显隐由模型状态决定，见步 3）。默认开。 */
+    val asrMainEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_ASR_MAIN_ENABLED] ?: SettingsKeys.Defaults.ASR_MAIN_ENABLED
     }
 
     /** 语音识别「仅填写」流：开了结果只进输入框不自动发送（默认开）。 */
@@ -626,10 +616,31 @@ class SettingsManager(
         prefs[KEY_ASR_ONLY_FILL] ?: SettingsKeys.Defaults.ASR_ONLY_FILL
     }
 
-    /** DLC「端侧翻译」包装载态流（默认开）。 */
-    val dlcTranslationEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_DLC_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.DLC_TRANSLATION_ENABLED
+    /** 整屏翻译功能开关流（默认开）。 */
+    val translationEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TRANSLATION_ENABLED
     }
+
+    /** 小工具功能开关流（默认开；人裁 2026-12-15，只管五项小工具用不用）。 */
+    val toolboxEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_ENABLED
+    }
+
+    /** 五项小工具各自的独立开关流（人裁 2026-12-15「五项全配独立开关」）。 */
+    val toolboxItemFlows: Map<String, Flow<Boolean>> = mapOf(
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY to dataStore.data.map { prefs ->
+            prefs[KEY_TOOLBOX_OCR_COPY_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_OCR_COPY_ENABLED
+        },
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD to dataStore.data.map { prefs ->
+            prefs[KEY_TOOLBOX_OCR_READ_ALOUD_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_OCR_READ_ALOUD_ENABLED
+        },
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.CLEAR_TRANSLATION to dataStore.data.map { prefs ->
+            prefs[KEY_TOOLBOX_CLEAR_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_CLEAR_TRANSLATION_ENABLED
+        },
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.FPS_OVERLAY to dataStore.data.map { prefs ->
+            prefs[KEY_TOOLBOX_FPS_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_FPS_ENABLED
+        },
+    )
 
     /** 整屏翻译目标语言流（非法值回落 English）。 */
     val translationTargetLangFlow: Flow<String> = dataStore.data.map { prefs ->
@@ -1163,45 +1174,44 @@ class SettingsManager(
     fun isScreenLocalVisionEnabled(): Boolean =
         currentPrefs()[KEY_SCREEN_LOCAL_VISION_ENABLED] ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED
 
-    /** DLC「本地识屏」包装载态（运行时那一侧读的同一个值，别再各自算一份）。 */
-    fun isDlcLocalScreenEnabled(): Boolean = dlcLocalScreenOf(currentPrefs())
+    /** 语义嵌入功能开关：检索语义路走不走端侧 dense 腿。显式值优先，无记录默认开（主路）。 */
+    fun isEmbeddingEnabled(): Boolean =
+        currentPrefs()[KEY_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.EMBEDDING_ENABLED
 
-    /** DLC「语义嵌入」包装载态：检索语义路走不走端侧 dense 腿。显式值优先，无记录默认开（主路）。 */
-    fun isDlcEmbeddingEnabled(): Boolean =
-        currentPrefs()[KEY_DLC_EMBEDDING_ENABLED] ?: SettingsKeys.Defaults.DLC_EMBEDDING_ENABLED
-
-    /** DLC「小工具」包导入态（真值：包在不在设备上）。 */
-    fun isDlcToolboxImported(): Boolean =
-        currentPrefs()[KEY_DLC_TOOLBOX_IMPORTED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_IMPORTED
-
-    /** DLC「小工具」包装载态（悬浮菜单是否出现小工具合集；默认开）。 */
-    fun isDlcToolboxEnabled(): Boolean =
-        currentPrefs()[KEY_DLC_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.DLC_TOOLBOX_ENABLED
-
-    /** DLC「端侧语音识别」包装载态（悬浮输入条是否显示按住说话；默认开）。 */
-    fun isDlcAsrEnabled(): Boolean =
-        currentPrefs()[KEY_DLC_ASR_ENABLED] ?: SettingsKeys.Defaults.DLC_ASR_ENABLED
+    /** 端侧语音识别功能开关（默认开）。关掉只是按住说话不生效，按钮显隐由模型状态决定。 */
+    fun isAsrMainEnabled(): Boolean =
+        currentPrefs()[KEY_ASR_MAIN_ENABLED] ?: SettingsKeys.Defaults.ASR_MAIN_ENABLED
 
     /** 语音识别「仅填写」：开了结果只进输入框不自动发送（默认开）。 */
     fun isAsrOnlyFill(): Boolean =
         currentPrefs()[KEY_ASR_ONLY_FILL] ?: SettingsKeys.Defaults.ASR_ONLY_FILL
 
-    /** DLC「端侧翻译」包装载态（默认开）。 */
-    fun isDlcTranslationEnabled(): Boolean =
-        currentPrefs()[KEY_DLC_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.DLC_TRANSLATION_ENABLED
+    /** 整屏翻译功能开关（默认开）。 */
+    fun isTranslationEnabled(): Boolean =
+        currentPrefs()[KEY_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TRANSLATION_ENABLED
+
+    /** 小工具功能开关（默认开）。 */
+    fun isToolboxEnabled(): Boolean =
+        currentPrefs()[KEY_TOOLBOX_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_ENABLED
+
+    /** 某一项小工具的独立开关（翻译那项走 isTranslationEnabled，这里只管其余四项）。 */
+    fun isToolboxItemEnabled(id: String): Boolean = when (id) {
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY ->
+            currentPrefs()[KEY_TOOLBOX_OCR_COPY_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_OCR_COPY_ENABLED
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD ->
+            currentPrefs()[KEY_TOOLBOX_OCR_READ_ALOUD_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_OCR_READ_ALOUD_ENABLED
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.CLEAR_TRANSLATION ->
+            currentPrefs()[KEY_TOOLBOX_CLEAR_TRANSLATION_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_CLEAR_TRANSLATION_ENABLED
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.FPS_OVERLAY ->
+            currentPrefs()[KEY_TOOLBOX_FPS_ENABLED] ?: SettingsKeys.Defaults.TOOLBOX_FPS_ENABLED
+        com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE -> isTranslationEnabled()
+        else -> true
+    }
 
     /** 整屏翻译目标语言。 */
     fun getTranslationTargetLang(): String =
         currentPrefs()[KEY_TRANSLATION_TARGET_LANG]?.takeIf { it in SettingsKeys.TRANSLATION_TARGET_LANGUAGES }
             ?: SettingsKeys.Defaults.TRANSLATION_TARGET_LANG
-
-    /** 包装载态：显式值优先，没拨过就按本地两格既有状态派生。 */
-    private fun dlcLocalScreenOf(prefs: Preferences): Boolean =
-        prefs[KEY_DLC_LOCAL_SCREEN_ENABLED] ?: dlcLocalPackLoadedByDefault(
-            ocrEnabled = prefs[KEY_SCREEN_OCR_ENABLED] ?: SettingsKeys.Defaults.SCREEN_OCR_ENABLED,
-            localVisionEnabled = prefs[KEY_SCREEN_LOCAL_VISION_ENABLED]
-                ?: SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
-        )
 
     // ── 写入方法 ──────────────────────────────────────
     // edit 返回写入后的最新快照，随手更新缓存，保证同步 getter 读己之写
@@ -1788,33 +1798,73 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] = enabled }
     }
 
-    suspend fun setDlcLocalScreenEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_LOCAL_SCREEN_ENABLED] = enabled }
+    suspend fun setEmbeddingEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_EMBEDDING_ENABLED] = enabled }
     }
 
-    suspend fun setDlcEmbeddingEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_EMBEDDING_ENABLED] = enabled }
-    }
-
-    /** 小工具包导入/卸载：改导入态（真值），装载态不动（对齐其他 DLC 的两轴分离）。 */
-    suspend fun setDlcToolboxImported(imported: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TOOLBOX_IMPORTED] = imported }
-    }
-
-    suspend fun setDlcToolboxEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TOOLBOX_ENABLED] = enabled }
-    }
-
-    suspend fun setDlcAsrEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_ASR_ENABLED] = enabled }
+    suspend fun setAsrMainEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ASR_MAIN_ENABLED] = enabled }
     }
 
     suspend fun setAsrOnlyFill(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_ASR_ONLY_FILL] = enabled }
     }
 
-    suspend fun setDlcTranslationEnabled(enabled: Boolean) {
-        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_DLC_TRANSLATION_ENABLED] = enabled }
+    suspend fun setTranslationEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TRANSLATION_ENABLED] = enabled }
+    }
+
+    suspend fun setToolboxEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TOOLBOX_ENABLED] = enabled }
+    }
+
+    /** 某一项小工具的独立开关写入（翻译那项走 setTranslationEnabled）。 */
+    suspend fun setToolboxItemEnabled(id: String, enabled: Boolean) {
+        val key = when (id) {
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_COPY -> KEY_TOOLBOX_OCR_COPY_ENABLED
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.OCR_READ_ALOUD -> KEY_TOOLBOX_OCR_READ_ALOUD_ENABLED
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.CLEAR_TRANSLATION -> KEY_TOOLBOX_CLEAR_TRANSLATION_ENABLED
+            com.meapet.mobile.screen.dlc.ToolboxCapabilities.FPS_OVERLAY -> KEY_TOOLBOX_FPS_ENABLED
+            else -> return
+        }
+        cachedPrefs = dataStore.edit { prefs -> prefs[key] = enabled }
+    }
+
+    /**
+     * DLC 装载轴退役（人裁 2026-12-13 / 2026-12-14，dlc-as-plain-import 步 1、步 2）：
+     * 三条改名键的**用户在用值**从旧名搬进新名，搬完摘掉旧名；`dlc_local_screen_enabled`
+     * 没有新名（装载轴整条退役），按下面的保真规则处置后摘除。
+     *
+     * 为什么必须搬而不能只换名：新名查无记录就落默认值，而「用户显式关过」与「从没拨过」在 DataStore 里
+     * 是同一个缺席——只换名等于把老用户拨过的档位静默改掉。旧导出包里还带着旧名，
+     * 那些走 SettingsWhitelist.RETIRED_KEYS 静默跳过，不在这条路上。
+     *
+     * 装载键的保真规则（步 2）：旧语义是「生效 = 装载 ∧ 子开关」。逐档对照才不劣化现行为——
+     * 旧名显式 false ⇒ 两个子开关落 false（它被用户关掉时这一路本来就不生效，新语义下只有子开关能表达这个"关"）；
+     * 旧名显式 true 或缺席 ⇒ 子开关照留（生效判定本来就由它们自己表达）。
+     *
+     * 幂等：旧名缺席即跳过（不写默认值，保持「缺席 = 默认」这条既有语义）；
+     * 旧名在、新名也已有值时只摘旧名，不覆盖新名。
+     * 由 `LegacyDlcSwitchRename` 调用，随该 step 一起移除。
+     */
+    suspend fun migrateDlcKeyNames() {
+        cachedPrefs = dataStore.edit { prefs ->
+            for ((oldKey, newKey) in listOf(
+                RETIRED_DLC_KEY_ASR to KEY_ASR_MAIN_ENABLED,
+                RETIRED_DLC_KEY_EMBEDDING to KEY_EMBEDDING_ENABLED,
+                RETIRED_DLC_KEY_TRANSLATION to KEY_TRANSLATION_ENABLED,
+            )) {
+                val carried = prefs[oldKey] ?: continue
+                if (prefs[newKey] == null) prefs[newKey] = carried
+                prefs.remove(oldKey)
+            }
+            val carriedPack = prefs[RETIRED_DLC_KEY_LOCAL_SCREEN] ?: return@edit
+            if (!carriedPack) {
+                prefs[KEY_SCREEN_OCR_ENABLED] = false
+                prefs[KEY_SCREEN_LOCAL_VISION_ENABLED] = false
+            }
+            prefs.remove(RETIRED_DLC_KEY_LOCAL_SCREEN)
+        }
     }
 
     suspend fun setTranslationTargetLang(lang: String) {

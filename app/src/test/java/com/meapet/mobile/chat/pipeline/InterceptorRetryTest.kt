@@ -130,6 +130,17 @@ class InterceptorRetryTest {
     }
 
     @Test
+    fun `429明确拒绝也不重试`() = runTest {
+        // 人裁 2026-12-19：429 是服务端明确拒绝，不是"没送达"——绝不撞第二次。
+        // 与 DSH 的 RATE_LIMIT 可重试口径相反，此处人裁覆盖标杆。
+        val engine = FakeHttpClientEngine { HttpResponse(429, "{}".encodeToByteArray(), null) }
+        val outcome = run(executor(engine, policy = DefaultRetryPolicy(maxRetries = 2)))
+        assertEquals("429 只发一次", 1, engine.requests.size)
+        assertTrue(outcome is RequestOutcome.Failure)
+        assertEquals(429, (outcome as RequestOutcome.Failure).statusCode)
+    }
+
+    @Test
     fun `达重试上限返回Failure`() = runTest {
         val engine = FakeHttpClientEngine { HttpResponse(500, "{}".encodeToByteArray(), null) }
         val outcome = run(executor(engine, policy = DefaultRetryPolicy(maxRetries = 2)))

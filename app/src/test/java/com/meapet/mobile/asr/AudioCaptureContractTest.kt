@@ -19,6 +19,7 @@
 package com.meapet.mobile.asr
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -37,11 +38,27 @@ class AudioCaptureContractTest {
     }
 
     @Test
-    fun `缓冲32KB队列32单次60秒排空20秒`() {
+    fun `缓冲32KB单次60秒排空20秒`() {
         assertEquals(32 * 1024, AudioCapture.BUFFER_BYTES)
-        assertEquals(32, AudioCapture.QUEUE_CAPACITY)
         assertEquals(60_000L, AudioCapture.MAX_DURATION_MS)
         assertEquals(20_000L, AudioCapture.DRAIN_TIMEOUT_MS)
+    }
+
+    /**
+     * 队列容量必须覆盖整段录音（asr-press-capture-first-feedback，人裁 2026-12-15）。
+     * 旧值 32 块 = 4.096s < 装载实测 4.13–4.33s（loadMs=4132/4333）：采音先起、消费者还没起的那一段
+     * `trySend` 必然丢块。现容量按 MAX_DURATION_MS 反推，这条断言钉的是「容量 ≥ 录满 60s 所需块数」，
+     * 不是某个具体数字——改读块时长或上限时它会跟着走，改回小容量会当场红。
+     */
+    @Test
+    fun `队列容量覆盖录满60秒所需块数`() {
+        assertEquals(128L, AudioCapture.BLOCK_MS)
+        val needed = (AudioCapture.MAX_DURATION_MS + AudioCapture.BLOCK_MS - 1) / AudioCapture.BLOCK_MS
+        assertEquals(469L, needed)
+        assertTrue(
+            "队列容量 ${AudioCapture.QUEUE_CAPACITY} 块 < 录满 60s 所需 $needed 块：装载期（实测 4.1–4.3s）会丢音",
+            AudioCapture.QUEUE_CAPACITY.toLong() >= needed,
+        )
     }
 
     @Test

@@ -21,6 +21,7 @@ package com.meapet.mobile.tts.translation
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.meapet.mobile.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -106,6 +107,17 @@ class TranslationModelManager(private val context: Context) {
                 return if (rel.contains('/')) null else rel
             }
 
+            // 定 3（人裁 2026-12-15）：第一遍枚举就定包型，写盘前判，不符直接拒收，
+            // 不让别家/残缺文件落盘制造「报错了却就绪」。只指认包型，不列缺件清单。
+            val present = entries.mapNotNull(::relOf).toSet()
+            val missing = REQUIRED_MODEL_FILES.filterNot { it in present }
+            val extra = present - REQUIRED_MODEL_FILES.toSet()
+            if (missing.isNotEmpty() || extra.isNotEmpty()) {
+                val msg = context.getString(R.string.settings_translation_import_wrong_pack_fmt)
+                _state.value = TranslationModelState.Error(msg)
+                return@withContext Result.failure(IllegalStateException(msg))
+            }
+
             modelDir.mkdirs()
             modelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
 
@@ -125,29 +137,30 @@ class TranslationModelManager(private val context: Context) {
                     zis.closeEntry()
                 }
             }
-            val missing = REQUIRED_MODEL_FILES.filterNot { it in seen }
             refreshState()
-            when {
-                _state.value == TranslationModelState.Ready -> {
-                    Log.i(TAG, "翻译模型导入完成：${seen.size} 件")
-                    Result.success("导入成功")
-                }
-                missing.isNotEmpty() -> {
-                    val msg = "翻译模型包缺文件：${missing.joinToString("、")}"
-                    _state.value = TranslationModelState.Error(msg)
-                    Result.failure(IllegalStateException(msg))
-                }
-                else -> {
-                    val msg = "翻译模型导入不完整"
-                    _state.value = TranslationModelState.Error(msg)
-                    Result.failure(IllegalStateException(msg))
-                }
+            if (_state.value == TranslationModelState.Ready) {
+                Log.i(TAG, "翻译模型导入完成：${seen.size} 件")
+                Result.success("导入成功")
+            } else {
+                val msg = context.getString(R.string.screen_model_import_incomplete)
+                _state.value = TranslationModelState.Error(msg)
+                Result.failure(IllegalStateException(msg))
             }
         } catch (e: Exception) {
             Log.e(TAG, "翻译模型导入失败", e)
             _state.value = TranslationModelState.Error(e.message ?: "翻译模型导入失败")
             Result.failure(e)
         }
+    }
+
+    /**
+     * 删除模型目录。翻译引擎按次构造、用完即 close（`TranslationEngine.close()`），
+     * 不像 OCR/VLM 那样有常驻引擎要先释放——同 ASR。
+     */
+    suspend fun deleteModel(): Boolean = withContext(Dispatchers.IO) {
+        val ok = modelDir.deleteRecursively()
+        refreshState()
+        ok
     }
 
     private fun resolveBaseDir(entries: List<String>): String {
