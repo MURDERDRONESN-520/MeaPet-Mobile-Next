@@ -19,6 +19,7 @@
 package com.meapet.mobile.tts.translation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -30,7 +31,8 @@ class HyMtTokenizerTest {
 
     private val tok: HyMtTokenizer by lazy {
         val p = File("/home/flexiatom/models/tencent/Hy-MT3-1.8B-ONNX/tokenizer.json")
-        if (!p.exists()) throw IllegalStateException("本机模型不存在，跳过对拍：${p.path}")
+        // 本机没有对拍模型时按「跳过」处理，而不是抛异常让整次单测失败
+        assumeTrue("本机模型不存在，跳过对拍：${p.path}", p.exists())
         HyMtTokenizer.fromJson(p.readBytes())
     }
 
