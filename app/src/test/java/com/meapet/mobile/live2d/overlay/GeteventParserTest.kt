@@ -34,7 +34,10 @@ class GeteventParserTest {
     @Test
     fun parsesPositionXAndYAndSynAsOneFrame() {
         val acc = GeteventParser.Accumulator()
-        assertNull(acc.feed("/dev/input/event5: EV_ABS       ABS_MT_TRACKING_ID   00001234"))
+        // 按下：TRACKING_ID（非 ffffffff）立刻返回 TouchDown(present=true)
+        val down = acc.feed("/dev/input/event5: EV_ABS       ABS_MT_TRACKING_ID   00001234")
+        assertTrue(down is GeteventParser.Event.TouchDown && down.present)
+        // 坐标攒着，到 SYN_REPORT 才成帧
         assertNull(acc.feed("/dev/input/event5: EV_ABS       ABS_MT_POSITION_X    000008a3"))
         assertNull(acc.feed("/dev/input/event5: EV_ABS       ABS_MT_POSITION_Y    00000c12"))
         val ev = acc.feed("/dev/input/event5: EV_SYN       SYN_REPORT           00000000")
