@@ -209,12 +209,15 @@ class OpenAiCompatibleClient(
             Log.w(TAG, "HTTP ${response.statusCode} on ${request.url}: $body")
             // 面向用户的友好文案（状态码判语 + 网关给出的具体原因）
             val code = response.statusCode
-            val base = text(ApiException.baseMessageRes(code), ApiException.baseMessageArgs(code))
-            val shown = ApiException.detailShown(ApiResponse.errorMessage(body))
             throw ApiException(
                 statusCode = code,
                 responseBody = body,
-                message = if (shown == null) base else text(R.string.api_error_detail_fmt, arrayOf(base, shown))
+                message = ApiException.composeMessage(
+                    text,
+                    ApiException.baseMessageRes(code),
+                    ApiException.baseMessageArgs(code),
+                    ApiResponse.errorMessage(body),
+                ),
             )
         }
         return response

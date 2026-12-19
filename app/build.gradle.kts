@@ -238,6 +238,10 @@ android {
         unitTests {
             // JVM 单测中 android.util.Log 等桩方法返回默认值而非抛异常
             isReturnDefaultValues = true
+            // Compose UI 测试（createComposeRule）需要 Robolectric 读真 manifest 才能
+            // launch ui-test-manifest 注入的 ComponentActivity；不开则报
+            // "Unable to resolve activity … org.robolectric.default"（2026-12-17 实测）。
+            isIncludeAndroidResources = true
         }
     }
 }
@@ -319,6 +323,11 @@ dependencies {
     implementation(libs.rssparser)
 
     testImplementation(libs.junit)
+    // blocked-when-scroll-blackhole：灰区「滚得动 / 点不动」是 UI 交互契约，JVM 侧钉
+    // （Robolectric + Compose UI test），不依赖真机；真机读数另见状态根 evidence。
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

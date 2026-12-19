@@ -286,7 +286,12 @@ class DataCategoryClearTest {
         assertEquals(0, kit.service.attachmentRefCount(AttachmentKind.IMAGE))
         assertTrue("活动段归零", kit.attachDir.listFiles()?.isEmpty() == true)
 
-        // 清除持久（反证「非内存态假清」）：新 store 实例读同一目录
+        // 清除持久（反证「非内存态假清」）：新 store 实例读同一目录。
+        // 读盘前先 flush()（ConversationManager 的确定性落盘，MainActivity.onStop 同款）：
+        // replaceAll 走 persistAsync = conflate 合并写 + Dispatchers.IO 上的 collector，
+        // runTest 的虚拟时钟管不到它；全量回归负载高时 collector 可能还没把「空快照」写下去，
+        // 直接 load 读到旧盘（实测 2026-12-13：全量 FAILED expected 0 but was 3、单独复跑通过）。
+        kit.conversationManager.flush()
         val reloaded = JsonConversationStore(kit.convDir, CoroutineScope(Dispatchers.Unconfined)).load()
         assertEquals("消息不得从盘上复活", 0, reloaded.size)
     }

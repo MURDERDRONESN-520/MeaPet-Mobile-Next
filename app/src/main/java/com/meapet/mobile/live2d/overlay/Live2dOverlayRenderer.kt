@@ -177,8 +177,9 @@ class Live2dOverlayRenderer(
 
     /**
      * 释放本窗口的模型帧资源（纹理/program）。
-     * 必须在 GL 线程调用（经 GLSurfaceView.queueEvent），且需在 onPause
-     * 释放 EGL 上下文之前入队，保证 GL 删除操作仍有有效上下文。
+     * 只用于**服务销毁**（[FloatingLive2dService] 在 onPause 前经 GL 线程调用）——
+     * 切形象路径绝不能调它：纹理是每帧覆写的上传容器、与模型无关，删掉会把 textureId
+     * 置 0，下一帧 upload 绑到默认纹理对象、wrap 退回 GL_REPEAT，导致三段叠影。
      */
     fun releaseModel() {
         presenter.release()
@@ -214,9 +215,14 @@ class Live2dOverlayRenderer(
             // 服务正在关闭时不执行任何 GL 操作，防止竞态崩溃
             if (isShuttingDown()) return
 
-            // 用户切换了形象：释放旧立绘纹理、后端按新来源重载，探针重新量一遍
+            // 用户切换了形象：后端按新来源重载，探针重新量一遍。
+            // 与主界面 Live2dDelegate 的 consumeMain 分支对齐——**不删 presenter 纹理**：
+            // 那是每帧覆写的上传容器、与模型无关。旧实现在此调 presenter.release() 把
+            // textureId 置 0，下一帧 upload() 便 glBindTexture(0) 绑到默认纹理对象、wrap
+            // 退回 GL 默认 GL_REPEAT；windowUv 的 v 跨度越出 [0,1] 时越界段折回重复采样，
+            // 症状即「切形象后进悬浮窗，立绘变成腿脚/全身/上身三段」。主界面不删纹理、
+            // 从无此问题，正是这条差异的反证。纹理只在 GL 上下文销毁时由系统回收。
             if (PetFormReload.consumeOverlay()) {
-                releaseModel()
                 portrait.reset()
                 reportedAspect = null
                 // 换形象 = 换几何：旧内容框作废，探针重新量一遍

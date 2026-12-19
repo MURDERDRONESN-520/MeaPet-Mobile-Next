@@ -145,4 +145,14 @@ internal fun DeveloperSection(
         )
     }
 
+    // Debug 专用：故意抛异常验证崩溃捕获链路（crash-stack-trace-activity §2 反证实验）。
+    // 主线程抛，验证 CrashHandler 拦得住 + 拉起只读页 + 不循环崩。release 不显示。
+    if (com.meapet.mobile.BuildConfig.DEBUG) {
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(
+            onClick = { throw RuntimeException("CrashHandler 测试崩溃（开发者选项触发）") },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("触发测试崩溃（Debug）") }
+    }
+
 }

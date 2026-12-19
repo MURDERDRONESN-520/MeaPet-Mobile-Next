@@ -57,13 +57,47 @@ class RetiredSettingsKeysImportTest {
     }
 
     @Test
+    fun 旧导出包带退役DLC装载键仍可导入且不写回() {
+        // dlc-as-plain-import 步 1：三条改名键的旧名进 RETIRED_KEYS；
+        // 步 2：无新名的装载键 dlc_local_screen_enabled 也登记在此；
+        // 步 6：toolbox 两键（能力内置、不留开关）同样登记——1.10 前后的包同时带这几条。
+        // 用户在用值由 SettingsManager.migrateDlcKeyNames() 搬进新名；旧包里的旧名只需不炸导入。
+        val legacy = """{"model":"某模型","dlc_asr_enabled":false,"dlc_embedding_enabled":false,""" +
+            """"dlc_translation_enabled":false,"dlc_local_screen_enabled":false,""" +
+            """"dlc_toolbox_imported":true,"dlc_toolbox_enabled":false}"""
+        val back = SettingsWhitelist.decodeTo(legacy)
+        assertEquals("某模型", back[stringPreferencesKey("model")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_asr_enabled")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_embedding_enabled")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_translation_enabled")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_local_screen_enabled")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_toolbox_imported")])
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_toolbox_enabled")])
+    }
+
+    /**
+     * 1.10 那个包带旧装载键、也带 OCR 子开关（后者仍在白名单）：
+     * 导入后 OCR 照落、装载键缺席——升级后这一路的开关只剩子开关自己，旧包不把它带回来。
+     */
+    @Test
+    fun 旧包的OCR子开关照导入而装载键不落回() {
+        val legacy = """{"model":"某模型","dlc_local_screen_enabled":false,"screen_ocr_enabled":true}"""
+        val back = SettingsWhitelist.decodeTo(legacy)
+        assertEquals(
+            "OCR 子开关在白名单，必须落回",
+            true, back[androidx.datastore.preferences.core.booleanPreferencesKey("screen_ocr_enabled")],
+        )
+        assertNull(back[androidx.datastore.preferences.core.booleanPreferencesKey("dlc_local_screen_enabled")])
+    }
+
+    @Test
     fun 未登记的未知键仍然整包拒收() {
         val dirty = """{"model":"某模型","some_future_key":1}"""
         try {
             SettingsWhitelist.decodeTo(dirty)
             org.junit.Assert.fail("未登记的未知键竟然被放行")
         } catch (expected: ManifestRejectException) {
-            // 预期：宽容只覆盖 RETIRED_KEYS，不放开未知键
+            // 预期：宽容只覆盖 RETIRED_KEYS，不放开任意脏键
         }
     }
 }

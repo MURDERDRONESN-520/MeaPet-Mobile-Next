@@ -501,6 +501,23 @@ class OverlayInputWindow(
         micButton.visibility = if (show) View.VISIBLE else View.GONE
     }
 
+    /**
+     * fa-asr：按住说话期间把输入框 hint **整条**换掉（人裁 2026-12-15，asr-press-capture-first-feedback）。
+     * 采音期「正在录音」、松手后装载/解码期「识别中」、其余回默认占位（带桌宠名那条）。
+     * 变色类反馈已判死——「变色，还全被手指挡住了，不可能看见的」：变色处正是按住的 micButton 本体。
+     * 输入框本体照可用（不换 isEnabled、不变暗、不吞点击）；换的只是 hint 文案。
+     */
+    fun setAsrPhase(phase: com.meapet.mobile.asr.AsrController.State) {
+        val next = when (phase) {
+            is com.meapet.mobile.asr.AsrController.State.Listening ->
+                ctx.getString(R.string.chat_input_recording)
+            is com.meapet.mobile.asr.AsrController.State.Recognizing ->
+                ctx.getString(R.string.chat_input_recognizing)
+            else -> placeholder
+        }
+        if (editText.hint != next) editText.setHint(next)
+    }
+
     // ================ 内部 ================
 
     /**

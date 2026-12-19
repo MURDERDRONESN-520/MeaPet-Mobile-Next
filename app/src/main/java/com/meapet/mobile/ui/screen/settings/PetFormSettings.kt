@@ -83,12 +83,24 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         val formKey = (if (form.type == "png") "png:" else "live2d:") + form.id
         val typePrefix = if (form.type == "png") stringResource(R.string.settings_petform_prefix_png)
         else stringResource(R.string.settings_petform_prefix_live2d)
+        // 派生出来的那套不再给「去水印」：派生的派生要不要允许属未决（提案 §7 第 6 格），先不给入口
+        val washable = form.type == "live2d" && form.derivedFrom == null
+        // 副标题里写的是源形象的名字而不是 id：id 长得像 live2d-1734052800000，
+        // 用户在列表里认不出那是哪一套。源已被删掉时退回 id（至少能看出"来自一个已不在的形象"）。
+        val sourceLabel = form.derivedFrom?.let { srcId ->
+            state.petForms.firstOrNull { it.id == srcId }?.displayName ?: srcId
+        }
         PetFormRow(
             title = form.displayName,
-            subtitle = typePrefix + readableSize(form.bytes),
+            subtitle = typePrefix +
+                (if (sourceLabel != null)
+                    stringResource(R.string.settings_petform_wash_from_fmt, sourceLabel) + " · "
+                else "") +
+                readableSize(form.bytes),
             selected = state.petForm == formKey,
             onClick = { viewModel.selectPetForm(formKey) },
             onDelete = { viewModel.deletePetForm(form.id) },
+            onWash = if (washable && !state.petWashBusy) { { viewModel.washPetForm(form.id) } } else null,
         )
     }
 
@@ -100,7 +112,7 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         // 被微信存成 .bin 的模型包则根本不在 image/* 与 application/zip 两档里。
         // 选错也不会导错：分派之前先识别，识别不出就给一句明话。
         onClick = { pickForm.open(PICK_MIMES) },
-        enabled = !state.petImportBusy,
+        enabled = !state.petImportBusy && !state.petWashBusy,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
@@ -116,11 +128,12 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
         onClick = { viewModel.resetPetPlacement() },
         modifier = Modifier.fillMaxWidth()
     ) { Text(stringResource(R.string.settings_petform_reset_placement)) }
-    if (state.petImportBusy) {
+    if (state.petImportBusy || state.petWashBusy) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(
-                stringResource(R.string.settings_petform_unzipping),
+                if (state.petWashBusy) stringResource(R.string.petform_wash_busy)
+                else stringResource(R.string.settings_petform_unzipping),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -201,6 +214,7 @@ private fun PetFormRow(
     selected: Boolean,
     onClick: () -> Unit,
     onDelete: (() -> Unit)?,
+    onWash: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -217,6 +231,11 @@ private fun PetFormRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        // 「去水印」与删除同在这一行（人裁 2026-12-13：入口好放——产出就是列表里多一行，
+        // 不需要在"修/不修"之间做状态切换）。两个都是 TextButton，不用图标所以不给 contentDescription。
+        if (onWash != null) {
+            TextButton(onClick = onWash) { Text(stringResource(R.string.settings_petform_wash_action)) }
         }
         if (onDelete != null) {
             TextButton(onClick = onDelete) { Text(stringResource(R.string.settings_delete)) }

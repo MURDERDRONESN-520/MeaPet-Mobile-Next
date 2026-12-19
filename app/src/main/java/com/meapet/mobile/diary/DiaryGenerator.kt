@@ -116,17 +116,23 @@ class DiaryGenerator(
         )
 
         repeat(MAX_ATTEMPTS) { attempt ->
-            val raw = try {
-                ApiResponse.chatCompletionContent(client.chatCompletion(body))
+            val parsed = try {
+                ApiResponse.completion(client.chatCompletion(body))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "日记生成请求失败（不重试）", e)
                 return DiaryGeneration.Failed(e)
             }
-            val card = raw?.let { parse(it, material) }
+            val card = parsed.content?.let { parse(it, material) }
             if (card != null) return DiaryGeneration.Generated(card)
-            Log.w(TAG, "日记输出不合契约（第 ${attempt + 1}/$MAX_ATTEMPTS 次）")
+            // error-passthrough A6：「正文坏/空」与「真不守契约」不再塌成同一句——类别与网关原文进日志
+            Log.w(
+                TAG,
+                "日记输出不合契约（第 ${attempt + 1}/$MAX_ATTEMPTS 次，" +
+                    "outcome=${parsed.outcome}" +
+                    (parsed.gatewayDetail?.let { "，网关：$it" } ?: "") + "）",
+            )
         }
         return DiaryGeneration.Failed(IllegalStateException("模型连续 $MAX_ATTEMPTS 次未按 JSON 契约输出"))
     }

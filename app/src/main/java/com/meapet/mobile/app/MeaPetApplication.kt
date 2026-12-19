@@ -63,6 +63,11 @@ class MeaPetApplication : Application() {
         super.onCreate()
         Log.i(TAG, "MeaPetApplication onCreate")
 
+        // -1) 崩溃捕获（crash-stack-trace-activity，人裁 2026-12-17）：常开、把 Java 堆栈写进
+        //     cache/logs 留存链路并当场拉起只读崩溃页。放在容器初始化之前——捕获越早越能兜住
+        //     初始化期崩溃；handler 内部把默认 handler 复位为旧的，不循环崩。
+        com.meapet.mobile.core.CrashHandler.install(this)
+
         // 0) 先把当前 logcat 缓冲固化成一份日志（人裁 2026-12-04）：崩溃现场只留在系统缓冲里，
         //    等用户事后点导出可能已被冲掉；每次冷启动抓一份，导出时打包多次启动的日志。
         //    必须在容器初始化之前发起——越早抓越能保住上一次的崩溃上下文。

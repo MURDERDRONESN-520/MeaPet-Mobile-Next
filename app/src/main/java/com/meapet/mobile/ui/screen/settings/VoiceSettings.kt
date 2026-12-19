@@ -125,21 +125,9 @@ internal fun TtsSection(
                 onCheckedChange = { viewModel.updateTtsSkipParentheses(it) },
                 enabled = true
             )
-            // 语音识别仅填写（默认开）：结果只进输入框不自动发送，与 talk-to-mea 口径一致。
-            // DLC 双闸：ASR 未导入/未装载时这是死配置，直接不渲染（与识屏页装载闸同口径）。
-            if (state.asrModelState != com.meapet.mobile.asr.AsrModelState.NotImported &&
-                state.dlcAsrEnabled
-            ) {
-                SettingsSwitchRow(
-                    label = stringResource(R.string.settings_asr_only_fill),
-                    description = stringResource(R.string.settings_asr_only_fill_desc),
-                    checked = state.asrOnlyFill,
-                    darkTheme = darkTheme,
-                    onCheckedChange = { viewModel.updateAsrOnlyFill(it) },
-                    enabled = true
-                )
-            }
-            // 整屏翻译目标语言已移到 DLC 页「装载端侧翻译包」行的目标语言按钮（见 DlcSettings）
+            // 语音识别的两格（功能开关 + 仅填写）落对话页的 AsrSection（人裁 2026-12-15：ASR 归对话）：
+            // 它不是发声的一部分
+            // 整屏翻译（模型卡 + 开关 + 目标语言）落小工具页（人裁 2026-12-15：它是 Toolbox 的子项）
         }
     }
 

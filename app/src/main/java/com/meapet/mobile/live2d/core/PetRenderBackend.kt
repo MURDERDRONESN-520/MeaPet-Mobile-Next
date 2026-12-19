@@ -214,6 +214,10 @@ object PetRenderBackend {
 
     /** 读 model3.json → FileReferences 解析 moc/贴图 → JNI loadModel/loadMotion。 */
     private fun parseAndLoad(dir: String) {
+        // 性能成分分解（pet-form-load-latency §2）：三段 uptime 计时，只读、不改加载逻辑。
+        // T0=进入 → T1=读盘完(json/moc/tex/motion) → T2=JNI loadModel 完(含 Rust 解码/探针/mip)。
+        // 探针段在 Rust 内，要单独测须改 vendor，另格处理；这里先把 Java 能判死的两段拆开。
+        val tEnter = android.os.SystemClock.uptimeMillis()
         val normalized = if (dir.endsWith("/")) dir else "$dir/"
         fun read(rel: String): ByteArray = Live2dPal.loadFileAsBytes(normalized + rel)
 
@@ -223,7 +227,16 @@ object PetRenderBackend {
         val texNames = refs.getJSONArray("Textures").let { arr ->
             (0 until arr.length()).map { arr.getString(it) }
         }
-        val loadResult = AyagamiBridge.loadModel(read(mocName), texNames.map { read(it) }.toTypedArray())
+        val mocBytes = read(mocName)
+        val texBytes = texNames.map { read(it) }.toTypedArray()
+        val tDiskDone = android.os.SystemClock.uptimeMillis()
+        val loadResult = AyagamiBridge.loadModel(mocBytes, texBytes)
+        val tJniDone = android.os.SystemClock.uptimeMillis()
+        // 把 Rust 侧四段计时（jnicopy/wgpu/decode/probe）从 loadResult 提取出来一起打，
+        // 一条 LATENCY 日志即拿到「读盘 / JNI传输 / wgpu device / 解码mip / 探针」全程分解。
+        val rustMs = Regex("(jnicopy_ms=\\d+|wgpu_ms=\\d+|decode_ms=\\d+|probe_ms=\\d+)")
+            .findAll(loadResult).joinToString(" ") { it.value }
+        Log.i(TAG, "LATENCY dir=$dir 读盘_ms=${tDiskDone - tEnter} JNI_loadModel_ms=${tJniDone - tDiskDone} $rustMs tex=${texBytes.size}")
         check(loadResult.startsWith("OK:")) { "loadModel: $loadResult" }
         canvasAspect = Regex("canvasW=([0-9.]+)").find(loadResult)?.groupValues?.get(1)?.toFloatOrNull()
             ?.let { w -> Regex("canvasH=([0-9.]+)").find(loadResult)?.groupValues?.get(1)?.toFloatOrNull()?.let { w / it } }

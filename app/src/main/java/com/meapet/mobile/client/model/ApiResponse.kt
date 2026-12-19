@@ -57,6 +57,65 @@ data class DiscoveredModel(
     val maxTokens: Int? = null,
 )
 
+/**
+ * 2xx 响应里正文这一层的**可分辨结论**（error-passthrough）。
+ *
+ * 存在的理由：旧 `chatCompletionContent` 把「JSON 解析失败」「没有 choices」「正文真为空」
+ * 「思考型模型只出了 reasoning 就被截断」全塌成同一个 null，调用点只能在 null 上写一句笼统判词
+ * （「模型没有返回摘要」这类），四种不同事实用户看到同一句话。
+ * 这里不塌：类别就是给用户的事实，判语按类别选、网关原文按 classifier 口径拼。
+ */
+enum class CompletionOutcome {
+    /** 正文在（`content` 非空）。 */
+    HasContent,
+
+    /** 只给了思考（`reasoning_content` / `reasoning` 有值、正文空）——上下文或 max_tokens 不够时被截断。 */
+    ReasoningOnly,
+
+    /** 正文确实为空且没有思考。 */
+    EmptyContent,
+
+    /** 响应里没有 `choices`，或结构不是预期的那个形状（解析失败也算这档）。 */
+    NoChoices,
+}
+
+/**
+ * 网关给出的终止原因（DSH `FinishReasonMap` 口径，人 2026-12-18 裁「接 finish_reason，DSH 对齐」）。
+ *
+ * 它与 [CompletionOutcome] 是**正交的两轴**——DSH 那边 FinishReason 与 content blocks 也各自独立：
+ * 「有正文」与「正文被上限截断」可以同时成立，塌进同一个枚举就说不清这层区别。
+ * 这里只归一判语需要的档位；归一化照 DSH 适配器：OpenAI `length`、Anthropic `max_tokens`、
+ * Google `MAX_TOKENS` 都归成 `MAX_TOKENS`（`llm-pi-ai/src/stream.ts:117`、`llm-deepseek/src/translate.ts:101`）。
+ * 其余值（`stop`/`end_turn`/`STOP`…）归 `STOP`；未知或字段缺席归 null——网关杂值不猜、不硬报错。
+ */
+enum class CompletionFinishReason {
+    /** 正常收尾。 */
+    STOP,
+
+    /** 输出撞到 token 上限被截断：这段的结尾不可信。 */
+    MAX_TOKENS,
+    ;
+
+    companion object {
+        /** 各家 wire 值 → 档位；大小写不敏感（Anthropic `stop_reason`、Google `finishReason` 各有形状）。 */
+        private val maxTokensWire = setOf("length", "max_tokens", "max_output_tokens")
+        private val stopWire = setOf(
+            "stop", "end_turn", "stop_sequence", "completed", "finished",
+            "tool-calls", "tool_use", "tool_calls", "function_call",
+        )
+
+        /** wire 缺席或未知值返回 null——网关杂值不猜（DSH 对未映射值 fail-closed 报错，我方判语侧只需两档）。 */
+        fun fromWire(wire: String?): CompletionFinishReason? {
+            val key = wire?.trim()?.lowercase() ?: return null
+            return when {
+                key in maxTokensWire -> MAX_TOKENS
+                key in stopWire -> STOP
+                else -> null
+            }
+        }
+    }
+}
+
 object ApiResponse {
 
     private const val TAG = "ApiResponse"
@@ -147,6 +206,81 @@ object ApiResponse {
     }
 
     /**
+     * 正文这一层的结论 + 正文本身（不塌缩，见 [CompletionOutcome]）。
+     *
+     * 与 [chatCompletionContent] 的分工：后者是「正文有就用、没有就 null」的快路径（老调用点零回归）；
+     * 这一条给需要**说清为什么没有**的调用点用（compact / 本地识屏 / 取诗 / 识图探测）。
+     *
+     * `body` 里带 error/message/detail 时一并取回（[gatewayDetail]）——2xx 但网关塞了错误说明的端点
+     * 存在，那种原文比「没有内容」更该进判语。
+     */
+    fun completion(body: String): ParsedCompletion {
+        val choice = runCatching { json.parseToJsonElement(body).jsonObject["choices"] }
+            .getOrNull()?.jsonArray?.firstOrNull()?.jsonObject
+        val message = choice?.get("message")?.jsonObject
+        val finishReason = CompletionFinishReason.fromWire(choice?.get("finish_reason")?.jsonPrimitive?.contentOrNull)
+        if (message == null) {
+            // 解析失败与「真没有 choices」在用户侧同形（都是「接口没给出这段回复」），
+            // 但原文里若有 error/message/detail 就带出去——那是网关自己说的话。
+            return ParsedCompletion(
+                CompletionOutcome.NoChoices,
+                null,
+                errorMessage(body),
+                finishReason,
+            )
+        }
+        val content = message["content"]?.jsonPrimitive?.contentOrNull
+        if (!content.isNullOrBlank()) {
+            return ParsedCompletion(CompletionOutcome.HasContent, content, null, finishReason)
+        }
+        val reasoning = message["reasoning_content"]?.jsonPrimitive?.contentOrNull
+            ?: message["reasoning"]?.jsonPrimitive?.contentOrNull
+        return ParsedCompletion(
+            if (!reasoning.isNullOrBlank()) CompletionOutcome.ReasoningOnly else CompletionOutcome.EmptyContent,
+            null,
+            errorMessage(body),
+            finishReason,
+        )
+    }
+
+    /**
+     * 按协议取正文层的结论（compact 摘要请求协议化后用：非 completions 协议的响应没有
+     * `choices`，硬套 [completion] 会把正常协议判成 NoChoices）。
+     * 非 completions 协议没有「结构异常」这一档——正文/思考两轴直接分。
+     */
+    fun completionFor(protocol: ProtocolKind, body: String): ParsedCompletion {
+        if (protocol == ProtocolKind.OPENAI_COMPLETIONS) return completion(body)
+        val adapter = adapter(protocol)
+        val finishReason = adapter.parseFinishReason(body)
+        val content = adapter.parseContent(body)
+        if (!content.isNullOrBlank()) {
+            return ParsedCompletion(CompletionOutcome.HasContent, content, null, finishReason)
+        }
+        val reasoning = adapter.parseReasoning(body)
+        return ParsedCompletion(
+            if (!reasoning.isNullOrBlank()) CompletionOutcome.ReasoningOnly else CompletionOutcome.EmptyContent,
+            null,
+            errorMessage(body),
+            finishReason,
+        )
+    }
+
+    /** 按协议取终止原因（整响应或流式末帧通用）；该协议不披露或未识别值 = null。 */
+    fun finishReasonFor(protocol: ProtocolKind, body: String): CompletionFinishReason? =
+        adapter(protocol).parseFinishReason(body)
+
+    /**
+     * [completion] 的返回：类别 + 正文（仅 HasContent 时非空）+ 网关原文 + 终止原因。
+     * [finishReason] 与 [outcome] 正交：`HasContent + MAX_TOKENS` = 半截正文，是真存在形状。
+     */
+    data class ParsedCompletion(
+        val outcome: CompletionOutcome,
+        val content: String?,
+        val gatewayDetail: String? = null,
+        val finishReason: CompletionFinishReason? = null,
+    )
+
+    /**
      * 从首个 choice 的 `message.tool_calls` 解析工具调用；没有/结构不符返回空列表。
      * 工具循环据此决定是否执行工具并回灌结果。
      */
@@ -166,22 +300,9 @@ object ApiResponse {
             }
     } ?: emptyList()
 
-    /**
-     * 首个 choice 是否只给了「思考」（`reasoning_content` / `reasoning`）而没有正文。
-     *
-     * 思考型模型（Qwen3 等）在上下文或 max_tokens 不足时会**只输出思考就被截断**，`content` 为空；
-     * 这时报「响应中没有内容」会让用户以为是接口坏了。区分开来才能给出可操作的提示。
-     */
-    fun chatCompletionOnlyHasReasoning(body: String): Boolean = runCatchingLog(TAG) {
-        val message = json.parseToJsonElement(body).jsonObject["choices"]
-            ?.jsonArray?.firstOrNull()
-            ?.jsonObject?.get("message")
-            ?.jsonObject ?: return@runCatchingLog false
-        val reasoning = message["reasoning_content"]?.jsonPrimitive?.contentOrNull
-            ?: message["reasoning"]?.jsonPrimitive?.contentOrNull
-        val content = message["content"]?.jsonPrimitive?.contentOrNull
-        !reasoning.isNullOrBlank() && content.isNullOrBlank()
-    } ?: false
+    // 「只出思考就截断」的判据不在此单列：它已并入 completion() 的 CompletionOutcome.ReasoningOnly
+    // （error-passthrough 解析层接回 6eebca1b 丢弃的 chatCompletionOnlyHasReasoning），
+    // 判语按类别选；旧函数全仓 0 调用点，删。
 
     /**
      * 从 `/models` 响应中提取模型 id 列表。

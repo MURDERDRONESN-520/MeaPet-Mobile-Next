@@ -19,11 +19,12 @@
 package com.meapet.mobile.screen.dlc
 
 /**
- * 小工具能力目录（toolbox-dlc-pack）。
+ * 小工具能力目录。
  *
- * 声明包里写的是能力 id 字符串，app 只认这里登记过的 id——未知 id 静默忽略，
- * 避免包声明任意内容就把入口注册进菜单。label/icon/点击回调由消费方悬浮菜单按 id 解析，
- * 本目录只负责"这个 id 是否已知"。
+ * dlc-as-plain-import 步 6 之后这里只是「五项能力的 id 常量 + 菜单文案映射」：
+ * 原先还负责「声明包里的 id 哪些算已知」（未知 id 静默忽略，避免包声明任意内容就把入口
+ * 注册进菜单），那条过滤随声明判死一并退役——能力直接内置进 CapabilityRegistry，
+ * 不存在外部声明往里写 id 这回事。label/点击回调仍由消费方悬浮菜单按 id 解析。
  */
 object ToolboxCapabilities {
     /** OCR 识别并复制（fa-ocr-copy；小工具合集第一项）。 */
@@ -41,14 +42,10 @@ object ToolboxCapabilities {
     /** FPS 读数（fps-overlay-dlc；点击 toggle 一个可拖曳的品红数字悬浮窗）。 */
     const val FPS_OVERLAY = "toolbox:fps-overlay"
 
-    /** 已知 id 集合；新增能力在此登记，声明包里的其他 id 一律忽略。 */
+    /** 已知 id 集合；新增能力在此登记（同时要在 CapabilityRegistry 与悬浮菜单的分发里接上）。 */
     val KNOWN: Set<String> = setOf(
         OCR_COPY, OCR_READ_ALOUD, SCREEN_TRANSLATE, CLEAR_TRANSLATION, FPS_OVERLAY,
     )
-
-    /** 过滤出已知 id（去重、去空白）。 */
-    fun filterKnown(ids: List<String>): List<String> =
-        ids.distinct().filter { it in KNOWN }
 
     /** 能力 id → 菜单展示名 string res（菜单侧解析，不塞进 CapabilityRegistry）。 */
     fun labelResOf(id: String): Int? = when (id) {

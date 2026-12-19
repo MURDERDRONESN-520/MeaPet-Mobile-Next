@@ -68,9 +68,7 @@ class OverlayMenuWindow(
     private val onToggleLock: () -> Unit,
     private val onOpenAlpha: () -> Unit,
     private val onTriggerScreenRecognition: () -> Unit,
-    /** 小工具行是否可见（读 settingsManager 的 imported && enabled；显隐在 show() 时动态判）。 */
-    private val toolboxVisible: () -> Boolean = { false },
-    /** 小工具能力点击分发（id → 动作）。 */
+    /** 小工具能力点击分发（id → 动作）。这一组的显隐绑功能开关 `TOOLBOX_ENABLED`（见 [setToolboxAvailable]）。 */
     private val onToolboxAction: (String) -> Unit = {},
     /**
      * 真正关闭菜单时回调（幂等闸之后，每条关闭路径都会走）：服务侧借此取消待执行的
@@ -169,6 +167,8 @@ class OverlayMenuWindow(
     private var toolboxRow: LinearLayout? = null
     private var toolboxExpanded = false
     private val toolboxChildViews = mutableListOf<View>()
+    /** 当前可用的小工具 id（开关开 ∧ 模型就绪）；没开启的功能不进菜单。null=未初始化（全显）。 */
+    private var toolboxAvailableIds: Set<String>? = null
 
     init {
         rootView = LinearLayout(ctx).apply {
@@ -216,7 +216,8 @@ class OverlayMenuWindow(
                 hide()
                 onTriggerScreenRecognition()
             })
-            // 小工具：常态折叠合集（人裁 2026-11-26）。显隐在 show() 时按两态动态判；
+            // 小工具：常态折叠合集（人裁 2026-11-26）；这一组的显隐绑功能开关 TOOLBOX_ENABLED
+            // （人裁 2026-12-15，见 setToolboxAvailable；五项内置、不靠导入/声明存在）。
             // 点击就地展开/收起子项、不关菜单（与锁定行的就地刷新同范式）。
             toolboxRow = menuItemRow(R.drawable.ic_toolbox, toolboxLabel) {
                 toolboxExpanded = !toolboxExpanded
@@ -236,7 +237,7 @@ class OverlayMenuWindow(
         anchor = anchorRect
         showing = true
         hiding = false   // 重新打开：解除上一次淡出的幂等闸
-        refreshToolboxVisibility()
+        resetToolboxChildren()
         // 先加全屏遮罩，再加菜单面板 → 菜单在上，遮罩兜住面板外的点击
         if (!scrimView.isAttachedToWindow) {
             try { windowManager.addView(scrimView, scrimParams) } catch (_: Exception) {}
@@ -416,17 +417,36 @@ class OverlayMenuWindow(
     }
 
     /**
-     * show() 时按两态决定小工具行显隐：导入 + 启用 + 有可见能力才出现（能力两态）。
-     * 显隐动态判（真值在 DataStore/能力表，构造时未必就绪），且收起展开态。
+     * show() 时收起小工具组（每次开菜单都从折叠态开始）。
+     *
+     * 这一组**不靠导入、不靠声明**存在（dlc-as-plain-import 步 6：五项能力内置进
+     * CapabilityRegistry，「导入声明包 + 拨装载开关」判死）；它的显绑功能开关
+     * `TOOLBOX_ENABLED`（人裁 2026-12-15「Toolbox 需要允许是否启用功能」，见 [setToolboxAvailable]）。
+     * 开着时恒在，点了跑不跑由各能力自己的前置条件决定，跑不了给回执（见 FloatingLive2dService）。
      */
-    private fun refreshToolboxVisibility() {
-        val row = toolboxRow ?: return
+    private fun resetToolboxChildren() {
         toolboxExpanded = false
         toolboxChildViews.forEach { rootView.removeView(it) }
         toolboxChildViews.clear()
-        val visible = com.meapet.mobile.screen.dlc.CapabilityRegistry.dlcEntries
-            .any { it.visibleInUi && com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(it.id) != null }
-        row.visibility = if (toolboxVisible() && visible) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * 「小工具」折叠组显隐绑功能开关 `TOOLBOX_ENABLED`（人裁 2026-12-15，与
+     * `OverlayInputWindow.setAsrAvailable` 同口径：功能开关关 ⇒ 入口隐藏是合法的）。
+     * 关时顺带收起已展开的子项。子项不单独判断——整组在不在由这一处决定。
+     */
+    fun setToolboxAvailable(available: Boolean) {
+        toolboxRow?.visibility = if (available) View.VISIBLE else View.GONE
+        if (!available) resetToolboxChildren()
+    }
+
+    /**
+     * 更新「当前可用的小工具」集合：每项开关开 ∧（依赖模型的）模型已导入才进菜单。
+     * 没开启的功能不该显示（人裁 2026-12-15）。若正展开则就地重建子项。
+     */
+    fun setToolboxItemsAvailable(ids: Set<String>) {
+        toolboxAvailableIds = ids
+        if (toolboxExpanded) refreshToolboxChildren()
     }
 
     /** 点击小工具行：就地展开/收起子项（不关菜单，与锁定行同范式）。 */
@@ -437,8 +457,9 @@ class OverlayMenuWindow(
         // 插在小工具行之后：先找到它的 index
         val row = toolboxRow ?: return
         val rowIndex = rootView.indexOfChild(row)
-        com.meapet.mobile.screen.dlc.CapabilityRegistry.dlcEntries
-            .filter { it.visibleInUi && com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(it.id) != null }
+        com.meapet.mobile.screen.dlc.CapabilityRegistry.toolboxEntries
+            .filter { com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(it.id) != null }
+            .filter { id -> toolboxAvailableIds?.contains(id.id) ?: true }
             .forEachIndexed { offset, entry ->
                 val label = ctx.getString(com.meapet.mobile.screen.dlc.ToolboxCapabilities.labelResOf(entry.id)!!)
                 // 子项无图标（人裁 2026-11-26）：纯文字 + 缩进，视觉上归属小工具行

@@ -52,7 +52,6 @@ import com.meapet.mobile.tts.model.TtsModelState
 import com.meapet.mobile.backup.SettingsWhitelist
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
-import com.meapet.mobile.screen.dlc.DlcPackManager
 import com.meapet.mobile.screen.localVisionAfterCloudOn
 import com.meapet.mobile.screen.VisionProbe
 import com.meapet.mobile.screen.VisionProbeOutcome
@@ -198,6 +197,8 @@ data class SettingsUiState(
     /** 已导入的形象清单。 */
     val petForms: List<com.meapet.mobile.live2d.PetFormStore.Installed> = emptyList(),
     val petImportBusy: Boolean = false,
+    /** 去水印派生进行中（与导入分开：两者都要写 `pet/`，但进度文案不同）。 */
+    val petWashBusy: Boolean = false,
     /** 导入结果/失败原因（一次性文案，切页后清空）。 */
     val petImportMessage: String? = null,
     /** 渲染侧加载不动当前形象时的说法；null = 一切正常。持续存在直到下次加载成功。 */
@@ -287,43 +288,27 @@ data class SettingsUiState(
     val screenAutoTriggerEnabled: Boolean = SettingsKeys.Defaults.SCREEN_AUTO_TRIGGER_ENABLED,
     /** 本地识图子开关（端侧 SmolVLM2；默认关）。 */
     val screenLocalVisionEnabled: Boolean = SettingsKeys.Defaults.SCREEN_LOCAL_VISION_ENABLED,
-    /** DLC「本地识屏」包装载态：识屏页那两格显示与否、运行时生效与否都看它。 */
-    val dlcLocalScreenEnabled: Boolean = false,
-    /**
-     * 「本地识屏」DLC 包是否**已导入**（包级，与装载态两轴分开，丙）。
-     * 派生值：两路状态机任一出现过 Importing/Error/Ready ⇒ 包在设备上；
-     * 双双 NotImported ⇒ 没导入过（或刚删干净），DLC 页就不该有那一行。
-     */
-    val dlcLocalScreenImported: Boolean = false,
-    /** 最近一次包导入的失败信息（成功或从未导过为 null）。 */
-    val dlcImportError: String? = null,
-    /**
-     * 包级导入进行中（选完文件立刻真，整条链跑完才假）。
-     * 与两路状态机的 Importing 并列：转圈判据**取或**，别只看状态机——
-     * 读声明/开 SAF 流/验包那一段状态机还没进 Importing，只看它会漏。
-     */
-    val dlcPackBusy: Boolean = false,
     /** 本地识图模型导入状态。 */
     val smolVlmModelState: SmolVlmModelState = SmolVlmModelState.NotImported,
     /** 语义嵌入模型导入状态（DLC 包；检索 dense 腿的底座）。 */
     val embeddingModelState: com.meapet.mobile.knowledge.embedding.EmbeddingModelState =
         com.meapet.mobile.knowledge.embedding.EmbeddingModelState.NotImported,
-    /** DLC「语义嵌入」包装载态：检索语义路走不走端侧 dense 腿（显式值优先，无记录默认开）。 */
-    val dlcEmbeddingEnabled: Boolean = true,
-    /** DLC「小工具」包是否已导入（包在不在设备上；两轴分离，与装载态分开）。 */
-    val dlcToolboxImported: Boolean = false,
-    /** DLC「小工具」包装载态：悬浮双击菜单是否出现"小工具"折叠合集（默认开）。 */
-    val dlcToolboxEnabled: Boolean = true,
-    /** DLC「端侧语音识别」包是否已导入（两轴分离，与装载态分开）。 */
+    /** 语义嵌入功能开关：检索语义路走不走端侧 dense 腿（显式值优先，无记录默认开）。 */
+    val embeddingEnabled: Boolean = SettingsKeys.Defaults.EMBEDDING_ENABLED,
+    /** 端侧语音识别导入状态。 */
     val asrModelState: com.meapet.mobile.asr.AsrModelState =
         com.meapet.mobile.asr.AsrModelState.NotImported,
-    /** DLC「端侧语音识别」包装载态：悬浮输入条是否显示按住说话（默认开）。 */
-    val dlcAsrEnabled: Boolean = true,
-    /** DLC「端侧翻译」包是否已导入（两轴分离，与装载态分开）。 */
+    /** 端侧语音识别功能开关（默认开）。只管用不用，界面显隐由模型状态决定。 */
+    val asrMainEnabled: Boolean = SettingsKeys.Defaults.ASR_MAIN_ENABLED,
+    /** 端侧翻译导入状态。 */
     val translationModelState: com.meapet.mobile.tts.translation.TranslationModelState =
         com.meapet.mobile.tts.translation.TranslationModelState.NotImported,
-    /** DLC「端侧翻译」包装载态（默认开）。 */
-    val dlcTranslationEnabled: Boolean = true,
+    /** 整屏翻译功能开关（默认开）。 */
+    val translationEnabled: Boolean = SettingsKeys.Defaults.TRANSLATION_ENABLED,
+    /** 小工具功能开关（默认开；人裁 2026-12-15，悬浮菜单「小工具」组显隐绑它）。 */
+    val toolboxEnabled: Boolean = SettingsKeys.Defaults.TOOLBOX_ENABLED,
+    /** 五项小工具各自独立开关（翻译那项的真值在 translationEnabled，这里也镜像一份便于统一渲染）。 */
+    val toolboxItemEnabled: Map<String, Boolean> = emptyMap(),
     /** 整屏翻译目标语言（默认 English）。 */
     val translationTargetLang: String = "en",
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
@@ -400,7 +385,6 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         container.embeddingModelManager
     private val asrModelManager: com.meapet.mobile.asr.AsrModelManager = container.asrModelManager
     private val translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager = container.translationModelManager
-    private val dlcPackManager: DlcPackManager = container.dlcPackManager
     private val updateChecker: UpdateChecker = container.updateChecker
     private val petFormStore = com.meapet.mobile.live2d.PetFormStore(application)
 
@@ -523,31 +507,19 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             screenVisionTwoModel = settingsManager.isScreenVisionTwoModel(),
             screenAutoTriggerEnabled = settingsManager.isScreenAutoTriggerEnabled(),
             screenLocalVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
-            dlcLocalScreenEnabled = settingsManager.isDlcLocalScreenEnabled(),
-            dlcLocalScreenImported = dlcLocalPackImported(ppOcrModelManager.state.value, smolVlmModelManager.state.value),
-            dlcPackBusy = dlcPackManager.busy.value,
             smolVlmModelState = smolVlmModelManager.state.value,
             embeddingModelState = embeddingModelManager.state.value,
-            dlcEmbeddingEnabled = settingsManager.isDlcEmbeddingEnabled(),
-            dlcToolboxImported = settingsManager.isDlcToolboxImported(),
-            dlcToolboxEnabled = settingsManager.isDlcToolboxEnabled(),
+            embeddingEnabled = settingsManager.isEmbeddingEnabled(),
             asrModelState = asrModelManager.state.value,
-            dlcAsrEnabled = settingsManager.isDlcAsrEnabled(),
+            asrMainEnabled = settingsManager.isAsrMainEnabled(),
             translationModelState = translationModelManager.state.value,
-            dlcTranslationEnabled = settingsManager.isDlcTranslationEnabled(),
+            translationEnabled = settingsManager.isTranslationEnabled(),
+            toolboxEnabled = settingsManager.isToolboxEnabled(),
+            toolboxItemEnabled = com.meapet.mobile.screen.dlc.ToolboxCapabilities.KNOWN.associateWith {
+                settingsManager.isToolboxItemEnabled(it)
+            },
             translationTargetLang = settingsManager.getTranslationTargetLang(),
         )
-        // 小工具包是声明包（无状态机）：真值在 DataStore，内存注册表只是菜单消费的镜像。
-        // 启动时按持久化导入态回填，否则重启后菜单里的小工具能力会凭空消失。
-        syncToolboxRegistry(settingsManager.isDlcToolboxImported())
-    }
-
-    /** 把持久化的小工具导入态同步到内存能力表（真值在 DataStore）。 */
-    private fun syncToolboxRegistry(imported: Boolean) {
-        val ids = if (imported) {
-            com.meapet.mobile.screen.dlc.ToolboxCapabilities.KNOWN.toList()
-        } else emptyList()
-        com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(ids)
     }
 
     init {
@@ -639,9 +611,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.widgetsFlow) { s, w -> s.copy(widgets = w) }
         subscribe(settingsManager.firstChatDateFlow) { s, t -> s.copy(firstChatDate = t) }
         subscribe(settingsManager.regionFlow) { s, r -> s.copy(regionCode = r) }
-        subscribe(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
-        subscribe(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
-        subscribe(settingsManager.petScaleFlow) { s, v -> s.copy(petScale = v) }
+        // 摆位三值在调位态是「草稿」（未落盘的 state），磁盘值此刻不该覆盖草稿——
+        // 这几条 flow 监听整个 DataStore，写 calib/任何 key 都会重发射磁盘旧值：
+        // 缩放到 b（草稿）→ 保存基准写 DataStore → petScaleFlow 发射磁盘 a → state 被覆回 a
+        // → 拖曳 publishPlacement 用 a 渲染，症状就是「b 跳变回 a」（用户 2026-12-17 报）。
+        // 调位态下忽略磁盘发射，草稿是权威；退出调位（草稿已 commit 落盘）后恢复订阅。
+        subscribePlacement(settingsManager.petOffsetXFlow) { s, v -> s.copy(petOffsetX = v) }
+        subscribePlacement(settingsManager.petOffsetYFlow) { s, v -> s.copy(petOffsetY = v) }
+        subscribePlacement(settingsManager.petScaleFlow) { s, v -> s.copy(petScale = v) }
         subscribe(settingsManager.updateCheckUrlFlow) { s, v -> s.copy(updateCheckUrl = v) }
         // 形象列表是目录快照，备份恢复会绕过本 VM 直接换掉整个目录，靠递增号重扫
         subscribe(com.meapet.mobile.live2d.PetFormsRevision.value) { s, _ ->
@@ -658,13 +635,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenRecognitionJitterSecFlow) { s, v -> s.copy(screenRecJitterSec = v) }
         subscribe(settingsManager.screenRecognitionBlacklistFlow) { s, set -> s.copy(screenRecBlacklist = set) }
         subscribe(settingsManager.screenRecognitionBlacklistLabelsFlow) { s, m -> s.copy(screenRecBlacklistLabels = m) }
-        subscribe(ppOcrModelManager.state) { s, st ->
-            s.copy(
-                ppOcrModelState = st,
-                dlcLocalScreenImported = dlcLocalPackImported(st, s.smolVlmModelState),
-            )
-        }
-        subscribe(dlcPackManager.busy) { s, b -> s.copy(dlcPackBusy = b) }
+        subscribe(ppOcrModelManager.state) { s, st -> s.copy(ppOcrModelState = st) }
         subscribe(settingsManager.screenOcrEnabledFlow) { s, e -> s.copy(screenOcrEnabled = e) }
         subscribe(settingsManager.screenVisionEnabledFlow) { s, e -> s.copy(screenVisionEnabled = e) }
         subscribe(settingsManager.screenVisionChatModelFlow) { s, e -> s.copy(screenVisionChatModel = e) }
@@ -673,24 +644,22 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.screenVisionTwoModelFlow) { s, e -> s.copy(screenVisionTwoModel = e) }
         subscribe(settingsManager.screenAutoTriggerEnabledFlow) { s, e -> s.copy(screenAutoTriggerEnabled = e) }
         subscribe(settingsManager.screenLocalVisionEnabledFlow) { s, e -> s.copy(screenLocalVisionEnabled = e) }
-        subscribe(settingsManager.dlcLocalScreenEnabledFlow) { s, e -> s.copy(dlcLocalScreenEnabled = e) }
-        subscribe(smolVlmModelManager.state) { s, st ->
-            s.copy(
-                smolVlmModelState = st,
-                dlcLocalScreenImported = dlcLocalPackImported(s.ppOcrModelState, st),
-            )
-        }
+        subscribe(smolVlmModelManager.state) { s, st -> s.copy(smolVlmModelState = st) }
         subscribe(embeddingModelManager.state) { s, st -> s.copy(embeddingModelState = st) }
-        subscribe(settingsManager.dlcEmbeddingEnabledFlow) { s, e -> s.copy(dlcEmbeddingEnabled = e) }
-        subscribe(settingsManager.dlcToolboxImportedFlow) { s, imported ->
-            syncToolboxRegistry(imported)
-            s.copy(dlcToolboxImported = imported)
-        }
-        subscribe(settingsManager.dlcToolboxEnabledFlow) { s, e -> s.copy(dlcToolboxEnabled = e) }
+        subscribe(settingsManager.embeddingEnabledFlow) { s, e -> s.copy(embeddingEnabled = e) }
         subscribe(asrModelManager.state) { s, st -> s.copy(asrModelState = st) }
-        subscribe(settingsManager.dlcAsrEnabledFlow) { s, e -> s.copy(dlcAsrEnabled = e) }
+        subscribe(settingsManager.asrMainEnabledFlow) { s, e -> s.copy(asrMainEnabled = e) }
         subscribe(translationModelManager.state) { s, st -> s.copy(translationModelState = st) }
-        subscribe(settingsManager.dlcTranslationEnabledFlow) { s, e -> s.copy(dlcTranslationEnabled = e) }
+        subscribe(settingsManager.translationEnabledFlow) { s, e -> s.copy(translationEnabled = e) }
+        subscribe(settingsManager.toolboxEnabledFlow) { s, e -> s.copy(toolboxEnabled = e) }
+        // 五项小工具独立开关：四项各订自己的 flow，翻译那项镜像 translationEnabled。
+        settingsManager.toolboxItemFlows.forEach { (id, flow) ->
+            subscribe(flow) { s, e -> s.copy(toolboxItemEnabled = s.toolboxItemEnabled + (id to e)) }
+        }
+        subscribe(settingsManager.translationEnabledFlow) { s, e ->
+            s.copy(toolboxItemEnabled = s.toolboxItemEnabled +
+                (com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE to e))
+        }
         subscribe(settingsManager.translationTargetLangFlow) { s, v -> s.copy(translationTargetLang = v) }
 
 
@@ -708,6 +677,21 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private fun <T> subscribe(flow: Flow<T>, reducer: (SettingsUiState, T) -> SettingsUiState) {
         viewModelScope.launch {
             flow.collect { value -> _state.update { reducer(it, value) } }
+        }
+    }
+
+    /**
+     * 摆位三值（offsetX/offsetY/scale）专用订阅：调位态 [SettingsUiState.petAdjusting] 下忽略磁盘发射。
+     *
+     * 原因见 init 里那三条订阅的注释——pet-hitbox-debt 的基准校准写入会触发 DataStore 重发射，
+     * 把未落盘的草稿缩放覆回磁盘旧值。草稿态只有 state 是权威；beginPetAdjust 时从磁盘读草稿起点
+     * 是显式同步调用（不经过这里），end/commit 会把草稿落盘，故门控不会丢真值。
+     */
+    private fun <T> subscribePlacement(flow: Flow<T>, reducer: (SettingsUiState, T) -> SettingsUiState) {
+        viewModelScope.launch {
+            flow.collect { value ->
+                _state.update { s -> if (s.petAdjusting) s else reducer(s, value) }
+            }
         }
     }
 
@@ -980,9 +964,23 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setAsrOnlyFill(enabled) }
     }
 
-    /** DLC「端侧翻译」包装载开关。 */
-    fun updateDlcTranslationEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcTranslationEnabled(enabled) }
+    /** 整屏翻译功能开关。 */
+    fun updateTranslationEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setTranslationEnabled(enabled) }
+    }
+
+    /** 小工具功能开关。 */
+    fun updateToolboxEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setToolboxEnabled(enabled) }
+    }
+
+    /** 某一项小工具的独立开关（翻译那项走 updateTranslationEnabled）。 */
+    fun updateToolboxItemEnabled(id: String, enabled: Boolean) {
+        if (id == com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE) {
+            updateTranslationEnabled(enabled)
+            return
+        }
+        viewModelScope.launch { settingsManager.setToolboxItemEnabled(id, enabled) }
     }
 
     /** 整屏翻译目标语言。 */
@@ -1451,20 +1449,136 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /** 删除一个已导入的形象；删的是当前形象就退回内置。 */
+    /**
+     * 把一套已导入的 Live2D 形象**另存成「去水印」派生形象**（人裁 2026-12-13）。
+     *
+     * 派生形象是列表里的新行（与普通形象同样可选、可删），源形象不动。
+     * 派生成功后**自动切过去**（人裁 2026-12-13 16:2x：「应当自动切，理由是用户期望为自动切」）。
+     * 此前刻意不切，配合 7 秒级的形象加载空窗（`pet-form-switch-feedback`：切换信号到
+     * `Model ready` 实测 7.468 秒）会让人误读成「去水印失败」——屏幕上仍是带水印的源形象，
+     * 而用户不知道自己还得再点一次。
+     *
+     * 校准键（pet-hitbox-debt 那套 `pet_calib_*`）按源形象的值复制过来——派生件与源件
+     * 只有"少了几块注入网格"的差别，基准矩形不该要求用户重调一次位。
+     */
+    fun washPetForm(id: String) {
+        if (_state.value.petWashBusy) return
+        viewModelScope.launch {
+            _state.update { it.copy(petWashBusy = true, petImportMessage = null) }
+            val sourceName = _state.value.petForms.firstOrNull { it.id == id }?.displayName ?: id
+            val outcome = washSource(id, text(R.string.petform_wash_name_fmt, sourceName))
+            val message = when (outcome) {
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Done -> {
+                    val r = outcome.report
+                    copyPetCalib("live2d:${outcome.report.sourceId}", "live2d:${r.id}")
+                    // 自动切过去：切完再给回执，回执里的"已切到"才是当时界面上的事实。
+                    // 加载本体在渲染线程上排（`PetFormReload` 只置旗标），所以这一下不阻塞本次协程；
+                    // 空窗的可见性归 `pet-form-switch-feedback` 那一格治。
+                    switchPetForm("live2d:${r.id}")
+                    if (r.reused) {
+                        // 幂等复用：没新建，只说"已存在、已切到"（人裁，不带数字免误导）
+                        text(R.string.petform_wash_reused_switched_fmt, r.displayName)
+                    } else {
+                        text(
+                            R.string.petform_wash_done_switched_fmt,
+                            r.displayName, r.hiddenMeshes, r.changedSlots, readableMb(r.bytes),
+                        )
+                    }
+                }
+
+                com.meapet.mobile.live2d.PetFormStore.WashOutcome.NothingToWash ->
+                    text(R.string.petform_wash_nothing)
+
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Refused ->
+                    text(R.string.petform_wash_refused_fmt, outcome.targets, com.meapet.mobile.live2d.moc3.Moc3FixGate.MAX_HIDE)
+
+                is com.meapet.mobile.live2d.PetFormStore.WashOutcome.Failed -> washFailureText(outcome)
+            }
+            _state.update {
+                it.copy(petWashBusy = false, petForms = petFormStore.installed(), petImportMessage = message)
+            }
+        }
+    }
+
+    /** 派生失败的类别 → 给用户的那句话；[detail] 只进日志括注，不给用户看技术串。 */
+    private fun washFailureText(failed: com.meapet.mobile.live2d.PetFormStore.WashOutcome.Failed): String {
+        if (failed.detail != null) android.util.Log.w("SettingsViewModel", "派生去水印失败：${failed.failure} ${failed.detail}")
+        return when (failed.failure) {
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.SOURCE_MISSING -> text(R.string.petform_wash_err_source_missing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.NOT_LIVE2D -> text(R.string.petform_wash_err_not_live2d)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MODEL_JSON_MISSING -> text(R.string.petform_wash_err_model_json_missing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MOC_MISSING -> text(R.string.petform_wash_err_moc_missing, failed.detail.orEmpty())
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.PARSE -> text(R.string.petform_wash_err_parse, failed.detail.orEmpty())
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.VERIFY -> text(R.string.petform_wash_err_verify)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.MKDIR -> text(R.string.petform_error_mkdir_tmp)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.LANDING -> text(R.string.petform_error_rename_landing)
+            com.meapet.mobile.live2d.PetFormStore.WashFailure.INTERNAL -> text(R.string.petform_wash_err_failed, failed.detail.orEmpty())
+        }
+    }
+
+    /**
+     * 派生本体。做成 protected open 的口径与 [ioDispatcher] 那几条一样：
+     * 测试要钉的是「派生成功后切不切过去」这条接线，不是派生怎么落盘（那归
+     * [com.meapet.mobile.live2d.PetFormWashTest] 钉），而真跑派生要一套脏的 moc3 夹具。
+     */
+    protected open suspend fun washSource(
+        id: String,
+        derivedName: String,
+    ): com.meapet.mobile.live2d.PetFormStore.WashOutcome =
+        petFormStore.washMark(id, derivedName)
+
+    /** 把一套形象的基准校准复制给另一套（派生形象继承源形象的位）。 */
+    private suspend fun copyPetCalib(from: String, to: String) {
+        val x = settingsManager.getPetCalibX(from)
+        val y = settingsManager.getPetCalibY(from)
+        if (x == 0f && y == 0f) return
+        settingsManager.setPetCalibX(to, x)
+        settingsManager.setPetCalibY(to, y)
+    }
+
+    private fun readableMb(bytes: Long): String =
+        if (bytes >= 1024 * 1024) "${bytes / 1024 / 1024} MB" else "${(bytes / 1024).coerceAtLeast(1)} KB"
+
+    /**
+     * 删除一个已导入的形象（人裁 2026-12-13：删源先把派生补完为完全体再真删）。
+     * 删的是当前选中的源 → 补完成功后自动切到补完的派生；删派生（无子）→ 维持退回内置。
+     */
     fun deletePetForm(id: String) {
         viewModelScope.launch {
             val current = _state.value.petForm
             val currentId = if (current.contains(':')) current.substringAfter(':') else ""
-            if (currentId == id) switchPetForm("")
-            petFormStore.delete(id)
+            val message: String
+            when (val outcome = deleteSourceWithDerivative(id)) {
+                is com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.Deleted -> {
+                    val completedId = outcome.completedDerivedId
+                    if (currentId == id) {
+                        switchPetForm(if (completedId != null) "live2d:$completedId" else "")
+                    }
+                    message = ""
+                }
+                is com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.CompletionFailed -> {
+                    // 源与派生都没动，不切；只给回执（技术串进日志）
+                    android.util.Log.w("SettingsViewModel", "删源补完失败：$id ${outcome.detail}")
+                    message = text(R.string.petform_delete_complete_failed_fmt)
+                }
+                com.meapet.mobile.live2d.PetFormStore.DeleteOutcome.NotFound -> {
+                    message = ""
+                }
+            }
             // 派生校准键不随形象目录走，删目录时必须显式清，否则孤儿键随备份漂在各机上
             // （pet-hitbox-debt）。id 不会跨类型撞，两把都清最诚实、本来没有的清掉也无害。
             settingsManager.removePetCalib("png:$id")
             settingsManager.removePetCalib("live2d:$id")
-            _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = null) }
+            _state.update { it.copy(petForms = petFormStore.installed(), petImportMessage = message.ifBlank { null }) }
         }
     }
+
+    /**
+     * 删源本体。做成 protected open 测试缝（口径同 [washSource]）：测试钉的是"删源后选中态切到
+     * 补完派生"这条接线，不是补完怎么落盘（那归 PetFormWashTest）。无派生时走裸删。
+     */
+    protected open suspend fun deleteSourceWithDerivative(id: String): com.meapet.mobile.live2d.PetFormStore.DeleteOutcome =
+        petFormStore.deleteSourceWithDerivative(id)
 
     /**
      * 改变选中的形象：先撤掉上一套的加载失败说明，再落盘并让渲染侧切过去。
@@ -1990,140 +2104,106 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /**
-     * DLC「本地识屏」包装载开关。
-     *
-     * 关包只把这一路的两个子开关**挡在生效之外**，不动它们的值：
-     * 重新装载后回到用户原来配的样子，关一次包等于把 OCR 与本地识图设置清零是没法接受的。
-     */
-    fun updateDlcLocalScreenEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcLocalScreenEnabled(enabled) }
+    /** 从本地 zip 导入 SmolVLM2 三件套 + 词表；导入前释放旧引擎。 */
+    fun importSmolVlmModelZip(uri: android.net.Uri) {
+        viewModelScope.launch {
+            container.releaseSmolVlmEngine()
+            smolVlmModelManager.importFromZip(uri)
+        }
     }
 
-    /**
-     * 卸载（多选态垃圾桶）：删掉两路**资源文件**，装载开关与子开关的值都不动——
-     * 资源没了装载自然落空（两路状态机回 NotImported，DLC 页那行随之消失），
-     * 配置保留，重新导入即回到原样。删前先释放引擎，别让 session 抱着将被覆盖/删除的文件。
-     */
-    fun unloadDlcLocalScreenPack() {
+    /** 删除本地识图模型（引擎随之释放）。 */
+    fun deleteSmolVlmModel() {
         viewModelScope.launch {
-            container.releaseOcrEngine()
             container.releaseSmolVlmEngine()
-            ppOcrModelManager.deleteModel()
             smolVlmModelManager.deleteModel()
         }
     }
 
     /**
-     * 「本地识屏」包是否已导入：两路状态机任一离开 NotImported 就算包在设备上。
-     * 纯派生，不落盘——没有"导入"这个独立存储，设备上有没有文件是唯一现值。
+     * 从本地 zip 资源包手动导入 PP-OCRv4 模型（det/rec/dict 三件）。
+     * 导入前先释放旧引擎，避免旧 session 占用即将被覆盖的模型文件。
      */
-    private fun dlcLocalPackImported(ocr: PpOcrModelState, vlm: SmolVlmModelState): Boolean =
-        ocr != PpOcrModelState.NotImported || vlm != SmolVlmModelState.NotImported
+    fun importPpOcrModelZip(uri: android.net.Uri) {
+        viewModelScope.launch {
+            container.releaseOcrEngine()
+            ppOcrModelManager.importFromZip(uri)
+        }
+    }
 
-    /**
-     * DLC「语义嵌入」包装载开关。与本地识屏包同形：关包只挡生效，不动其他配置。
-     * 默认值相反（无记录=开，检索主路没有"装了还要第二下打开"的空窗），消毒在 SettingsManager。
-     */
-    fun updateDlcEmbeddingEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcEmbeddingEnabled(enabled) }
+    /** 删除 OCR 模型并关掉图像通道子开关（引擎随之释放）。 */
+    fun deletePpOcrModel() {
+        viewModelScope.launch {
+            container.releaseOcrEngine()
+            ppOcrModelManager.deleteModel()
+            settingsManager.setScreenOcrEnabled(false)
+        }
     }
 
     /**
-     * 卸载嵌入包：删模型资源、释放引擎；**向量不动**——同模型同维度再导入时向量仍然有效，
-     * 索引快照里多着的行对不上号的事件自然不参与（回填时清理）。
+     * 语义嵌入功能开关。与识屏两开关同形：关掉只挡生效，不动其他配置。
+     * 默认值相反（无记录=开，检索主路没有"装了还要第二下打开"的空窗），消毒在 SettingsManager。
      */
-    fun unloadDlcEmbeddingPack() {
+    fun updateEmbeddingEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setEmbeddingEnabled(enabled) }
+    }
+
+    /**
+     * 从本地 zip 导入语义嵌入模型。先释放旧引擎再换文件（引擎常驻，同 OCR/VLM）。
+     *
+     * 导入成功后回填向量（fire-and-forget，导入不等它）——原先这条挂在 DLC 包导入的
+     * onSuccess 上，容器随步 7 退役，落点搬到本页独立导入口。开关关 = 包惰性：
+     * 回填等拨回开再由 warmUp 补，不在导入后空烧 CPU。
+     */
+    fun importEmbeddingModelZip(uri: android.net.Uri) {
+        viewModelScope.launch {
+            container.releaseEmbeddingEngine()
+            val result = embeddingModelManager.importFromZip(uri)
+            if (result.isFailure || !settingsManager.isEmbeddingEnabled()) return@launch
+            container.applicationScope.launch {
+                runCatching { container.embeddingIndexer.backfillAll(container.knowledgeStore) }
+                    .onFailure { e ->
+                        android.util.Log.w("SettingsViewModel", "嵌入模型导入后回填失败（下次启动再补）", e)
+                    }
+            }
+        }
+    }
+
+    /**
+     * 删除嵌入模型：删模型资源、释放引擎；**向量不动**——同模型同维度再导入时向量仍然有效，
+     * 索引快照里多着的行对不上号的事件自然不参与（回填时清理）。
+     * （原 `unloadDlcEmbeddingPack` 的口径，随 DLC 页嵌入行撤出改成本页独立入口。）
+     */
+    fun deleteEmbeddingModel() {
         viewModelScope.launch {
             container.releaseEmbeddingEngine()
             embeddingModelManager.deleteModel()
         }
     }
 
-    /**
-     * DLC「小工具」包装载开关。与另外两包同形：关开关只挡菜单显隐，导入态（该行在不在）不动。
-     */
-    fun updateDlcToolboxEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcToolboxEnabled(enabled) }
+    /** 端侧语音识别功能开关：关掉只是按住说话不生效，导入态与按钮显隐都不受它决定。 */
+    fun updateAsrMainEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setAsrMainEnabled(enabled) }
     }
 
-    /** DLC「端侧语音识别」包装载开关：关掉后悬浮输入条不显示按住说话，导入态不动。 */
-    fun updateDlcAsrEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsManager.setDlcAsrEnabled(enabled) }
+    /** 从本地 zip 导入 ASR 三件套（Paraformer + tokens + VAD）。 */
+    fun importAsrModelZip(uri: android.net.Uri) {
+        viewModelScope.launch { asrModelManager.importFromZip(uri) }
     }
 
-    /**
-     * 卸载小工具包：声明包无模型资源可删，只清导入态并撤掉内存注册（装载开关保留，
-     * 重新导入即回到原样——对齐其他 DLC 两轴分离）。
-     */
-    fun unloadDlcToolboxPack() {
-        viewModelScope.launch {
-            settingsManager.setDlcToolboxImported(false)
-            com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(emptyList())
-        }
+    /** 删除 ASR 模型（引擎不常驻，无需先释放）。 */
+    fun deleteAsrModel() {
+        viewModelScope.launch { asrModelManager.deleteModel() }
     }
 
-    /**
-     * 导入一个 DLC 包（`DLC-LocalScreen.zip`，平铺模型文件 + 包内 `dlc.json`）。
-     *
-     * 包级三件事（读声明 / 验包 / 分发）在 [DlcPackManager]，落盘仍走各家模型管理器
-     * 自己的 `importFromZip`——它们只解压自己认得的文件名，同一包喂三家各取所需，两层零耦合。
-     * 嵌入包落成后先释放旧引擎再回填向量（fire-and-forget，导入不等它）。
-     */
-    fun importDlcPack(uri: android.net.Uri) {
-        viewModelScope.launch {
-            val result = dlcPackManager.importPack(
-                uri,
-                ocrImport = { u ->
-                    container.releaseOcrEngine()
-                    ppOcrModelManager.importFromZip(u)
-                },
-                vlmImport = { u ->
-                    container.releaseSmolVlmEngine()
-                    smolVlmModelManager.importFromZip(u)
-                },
-                embeddingImport = { u ->
-                    container.releaseEmbeddingEngine()
-                    embeddingModelManager.importFromZip(u)
-                },
-                asrImport = { u ->
-                    asrModelManager.importFromZip(u)
-                },
-                translationImport = { u ->
-                    translationModelManager.importFromZip(u)
-                },
-                toolboxImport = { ids ->
-                    // 小工具声明包：真值落 DataStore（导入态），内存表随之回填；
-                    // 未知 id 静默忽略（只认 app 已知能力）。落盘走 launch（本回调是同步 lambda）。
-                    val known = com.meapet.mobile.screen.dlc.ToolboxCapabilities.filterKnown(ids)
-                    viewModelScope.launch { settingsManager.setDlcToolboxImported(true) }
-                    com.meapet.mobile.screen.dlc.CapabilityRegistry.registerToolboxCapabilities(known)
-                    Result.success(Unit)
-                },
-            )
-            result.onFailure { failure ->
-                _state.update {
-                    it.copy(
-                        dlcImportError = text(
-                            R.string.settings_dlc_import_failed_fmt,
-                            failure.message ?: text(R.string.settings_import_failed)
-                        )
-                    )
-                }
-            }
-            result.onSuccess {
-                _state.update { it.copy(dlcImportError = null) }
-                // 开关关 = 包惰性：回填等拨回开再由 warmUp 补，不在导入后空烧 CPU
-                if (!settingsManager.isDlcEmbeddingEnabled()) return@launch
-                container.applicationScope.launch {
-                    runCatching {
-                        container.embeddingIndexer.backfillAll(container.knowledgeStore)
-                    }.onFailure { e ->
-                        android.util.Log.w("SettingsViewModel", "嵌入包导入后回填失败（下次启动再补）", e)
-                    }
-                }
-            }
-        }
+    /** 从本地 zip 导入端侧翻译模型五件套（Hy-MT3 q4f16）。 */
+    fun importTranslationModelZip(uri: android.net.Uri) {
+        viewModelScope.launch { translationModelManager.importFromZip(uri) }
+    }
+
+    /** 删除端侧翻译模型（引擎按次构造、用完即 close，无需先释放）。 */
+    fun deleteTranslationModel() {
+        viewModelScope.launch { translationModelManager.deleteModel() }
     }
 
     /** 本地识图子开关（端侧 SmolVLM2 给画面补一句描述）。 */

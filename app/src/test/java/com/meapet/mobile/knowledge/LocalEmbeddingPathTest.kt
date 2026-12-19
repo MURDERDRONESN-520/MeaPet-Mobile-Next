@@ -23,6 +23,7 @@ import com.meapet.mobile.knowledge.embedding.FakeTextEmbedder
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -76,11 +77,27 @@ class LocalEmbeddingPathTest {
     }
 
     @Test
-    fun queryDimMismatchWithIndexDimReturnsEmpty() = runTest {
+    fun queryDimMismatchWithIndexDimReportsFailureNotSilence() = runTest {
         val embedder = FakeTextEmbedder(result = floatArrayOf(1f, 0f, 0f))
         val index = FakeEventVectorIndex(dim = 2)
-        val out = LocalEmbeddingPath(embedder, index).score("问题", listOf(unit("a")))
-        assertTrue(out.isEmpty(), "查询维数与索引 dim 不一致说明模型换过，旧向量一概不可信")
+        // A8：模型在场（available=true）却算不出对得上的向量，是被吞的真问题，不是"没查到"
+        val failure = assertFailsWith<SemanticSearchFailure> {
+            LocalEmbeddingPath(embedder, index).score("问题", listOf(unit("a")))
+        }
+        assertEquals(SemanticSearchFault.Kind.EMBED, failure.fault.kind)
+        assertTrue(failure.fault.detail.orEmpty().contains("维"), "原因要带出维度错配这个事实")
+    }
+
+    /** 前向失败（embed 返回 null）同样是 EMBED 故障——此前这里塌成空列表，与真无命中同形。 */
+    @Test
+    fun embedderReturningNullReportsEmbedFailure() = runTest {
+        val embedder = FakeTextEmbedder(ready = true, result = null)
+        val index = FakeEventVectorIndex(dim = 2).apply { map["a"] = floatArrayOf(1f, 0f) }
+        val failure = assertFailsWith<SemanticSearchFailure> {
+            LocalEmbeddingPath(embedder, index).score("问题", listOf(unit("a")))
+        }
+        assertEquals(SemanticSearchFault.Kind.EMBED, failure.fault.kind)
+        assertEquals(1, embedder.calls.size, "确实发起过一次前向才判定它失败")
     }
 
     @Test

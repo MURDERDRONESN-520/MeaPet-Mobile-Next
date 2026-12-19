@@ -23,6 +23,8 @@
  * SOFTWARE.
 */
 
+import java.io.File
+
 pluginManagement {
     repositories {
         google {
@@ -58,3 +60,14 @@ dependencyResolutionManagement {
 
 rootProject.name = "MeaPet"
 include(":app")
+
+// 收口 Room 编译器（KSP 处理器）的 sqlite-jdbc native 提取目录。
+// 泄漏链实测（2026-12-13）：room-compiler 2.8.5 → org.xerial:sqlite-jdbc 3.41.2.2（runtime），
+// 它把 native 提取成 /tmp/sqlite-<ver>-<uuid>-libsqlitejdbc.so + .lck，清理只挂 deleteOnExit；
+// Gradle daemon 常驻不退，系统 /tmp 只增不减（仅 :app:kspDebugUnitTestKotlin --rerun-tasks 即 +4 对，
+// lsof 证实 .so 映射在 daemon JVM 内——本 settings 求值与 KSP 同进程，下面的 System.setProperty 可达）。
+// 该属性目录必须预先存在：sqlite-jdbc 不自建目录，缺失则 native 加载直接失败（探针实测）。
+// 提取件收进 build/tmp/ 后随 ./gradlew clean 回收，不再散落系统 /tmp。
+val sqliteTmpDir = File(settingsDir, "build/tmp/sqlite-jdbc")
+sqliteTmpDir.mkdirs()
+System.setProperty("org.sqlite.tmpdir", sqliteTmpDir.absolutePath)

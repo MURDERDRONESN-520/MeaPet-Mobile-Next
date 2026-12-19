@@ -102,9 +102,7 @@ import com.meapet.mobile.ui.component.PrivacyPolicyContent
 import com.meapet.mobile.ui.theme.findPreset
 import com.meapet.mobile.ui.theme.isDarkTheme
 import com.meapet.mobile.viewmodel.BackupViewModel
-import com.meapet.mobile.live2d.moc3.Moc3ToolController
 import com.meapet.mobile.viewmodel.SettingsUiState
-import kotlinx.coroutines.launch
 import com.meapet.mobile.viewmodel.SettingsUndo
 import com.meapet.mobile.viewmodel.SettingsViewModel
 
@@ -122,6 +120,8 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     PROVIDER(R.string.settings_page_provider),
     // MCP（远程工具服务器）：配置 + 状态（2026-12-13）
     MCP(R.string.settings_page_mcp),
+    // 小工具（dlc-as-plain-import 收口，人裁 2026-12-15）：五项小工具的功能开关 + 整屏翻译子项
+    TOOLS(R.string.settings_page_tools),
     CHAT(R.string.settings_page_chat),
     // 开场白独立成页（daily-opening-story，人裁 2026-12-03）：开关 + RSS 订阅源增删
     DAILY_OPENING(R.string.settings_page_daily_opening),
@@ -130,7 +130,6 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     VOICE(R.string.settings_page_voice),
     SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
     SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
-    DLC(R.string.settings_page_dlc),
     DATA(R.string.settings_page_data),
     LOCATION(R.string.settings_page_location),
     ABOUT(R.string.settings_page_about),
@@ -138,8 +137,6 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     LICENSE_DOC(R.string.settings_page_license_doc),
     NOTICE_DOC(R.string.settings_page_notice_doc),
     DEVELOPER(R.string.settings_page_developer),
-    // 「扩展」：额外能力入口（当前只有 moc3tool 图形化版：模型体检 / 修复）
-    EXTENSION(R.string.settings_page_extension),
 }
 
 /**
@@ -201,13 +198,6 @@ internal fun SettingsScreen(
     // 本地编辑状态（进入设置时取一次已存值，失焦/离开设置时才写回）。
     // 提到根页持有，这样在子页之间来回切不会丢掉正在编辑的内容。
     val local = rememberSettingsLocalState(state, settingsViewModel)
-
-    // ── 扩展页：moc3tool 图形化版（模型体检 / 修复）──
-    // 状态与协程域提到根页：切到别的子页再回来，分析结果还在，不需要重选文件重扫。
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val moc3Controller = remember { Moc3ToolController(appContext) }
-    val moc3State by moc3Controller.state.collectAsState()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // ── 可撤销操作的撤销条 ──
     // 快照与到期定时器都在 SettingsViewModel 里：转屏、切子页都不影响窗口，
@@ -362,14 +352,22 @@ internal fun SettingsScreen(
                         SettingsCard { McpSection(mcpState, mcpViewModel) }
                     }
 
+                    SettingsPage.TOOLS -> ToolboxPage(state, settingsViewModel, darkTheme)
+
                     SettingsPage.CHAT -> {
                         Box(Modifier.fillMaxWidth()) {
                             SettingsCard { SystemPromptSection(settingsViewModel, local) }
                         }
+                        // 语音识别落对话页（人裁 2026-12-15「ASR 应该归到对话」）：它做的是对话的输入
+                        // ——按住说话把话送进对话，模型导入面与开关就该和对话设置在同一页
+                        SettingsCard { AsrSection(state, settingsViewModel, darkTheme) }
                         // 日记生成开关（unified-ack-gates：AckGate.DIARY 的 enabled 真值）
                         SettingsCard { DiaryGenerationSection(state, settingsViewModel, darkTheme) }
                         // #7 棋风与提示词同页可改（都属 Mea 性格）
                         SettingsCard { GomokuStyleSection(state, settingsViewModel) }
+                        // 语义嵌入落对话页（dlc-as-plain-import 步 5，新做）：它服务的检索发生在对话，
+                        // 模型导入面与开关就该在这一页；关或模型不在 ⇒ 端侧 dense 腿与回填都不跑
+                        SettingsCard { EmbeddingSection(state, settingsViewModel, darkTheme) }
                     }
 
                     // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →
@@ -412,6 +410,10 @@ internal fun SettingsScreen(
 
                     SettingsPage.VOICE -> {
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
+                        // 语音识别不再落本页：人裁 2026-12-15「ASR 应该归到对话」——它服务的是对话输入
+                        // （按住说话把话送进对话），模型导入面与开关随之搬到对话页（见 SettingsPage.CHAT）
+                        // 整屏翻译不再落本页：人裁 2026-12-15 它是「小工具」这一家的子项，
+                        // 模型卡 + 开关 + 目标语言整区随小工具页走（见 SettingsPage.TOOLS）
                         // 取诗两张卡放一起：这两格是一件事的两条线。
                         // 必须套 Column——Box 会把两个子节点叠在同一处画，
                         // 于是「任意关键词」压在「古诗词」上、两行标签互相穿字（2026-11-05 真机截屏所见）。
@@ -461,10 +463,8 @@ internal fun SettingsScreen(
                         ScreenBlacklistPage(state = state, viewModel = settingsViewModel)
                     }
 
-                    // DLC 页：装载面（一行开关）。＋ 是包级导入口，走下面的 FAB 槽
-                    SettingsPage.DLC -> {
-                        DlcScreen(state, settingsViewModel, darkTheme)
-                    }
+                    // DLC 页已随 dlc-as-plain-import 步 7 删除：五家模型的导入面各自落在
+                    // 它服务的那一页（识屏 / 语音 / 对话），小工具五项内置恒在
 
                     SettingsPage.ABOUT -> {
                         SettingsCard { AppInfoSection(settingsViewModel) }
@@ -503,43 +503,11 @@ internal fun SettingsScreen(
                     SettingsPage.DEVELOPER -> {
                         SettingsCard { DeveloperSection(state, settingsViewModel) }
                     }
-
-                    SettingsPage.EXTENSION -> {
-                        SettingsCard {
-                            Moc3ToolSection(
-                                state = moc3State,
-                                viewModel = settingsViewModel,
-                                onPick = { uri -> uri?.let { scope.launch { moc3Controller.pick(it) } } },
-                                onSelectMode = { moc3Controller.selectMode(it) },
-                                onApply = {
-                                    scope.launch { moc3Controller.applyFix() }
-                                },
-                                onReset = { moc3Controller.reset() },
-                                onRefresh = {
-                                    // 重扫：清结果但保留已选文件，让用户看到"修后再检一次"
-                                    scope.launch { moc3Controller.rescan() }
-                                },
-                            )
-                        }
-                    }
                 }
 
-                // 底部留白：DLC 页右下角悬浮了 48dp 导入按钮（距底 24dp），
-                // 内容末尾必须多让出按钮高度 + 间距，否则最后一张卡会被 FAB 盖住。
-                Spacer(Modifier.height(if (current == SettingsPage.DLC) 96.dp else 24.dp))
+                // DLC 页已随 dlc-as-plain-import 步 7 删除，不再有悬浮导入按钮；底部留白回到常规值。
+                Spacer(Modifier.height(24.dp))
             }
-        }
-
-        // ＋ 只在 DLC 页有：包级导入口。放在 Scaffold 内容层（Box 叠加），不在滚动的
-        // Column 里——固定屏幕右下角，与内容不在一个层面，不随页面滚动（人 2026-11-15 指出）
-        if (page == SettingsPage.DLC) {
-            DlcImportFab(
-                state = state,
-                viewModel = settingsViewModel,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 24.dp),
-            )
         }
 
         }
@@ -566,10 +534,19 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.MCP,
-                // 图标借「工具箱」：MCP 是外部工具服务器，与 DLC 小工具同属工具面
-                iconRes = R.drawable.ic_toolbox,
+                // 图标从「借扳手」改为 API 插头：小工具页立起来之后扳手有了正主，
+                // MCP 是外部工具服务器、语义上就是接外部 API
+                iconRes = R.drawable.ic_settings_api,
                 summary = if (state.mcpServerCount == 0) stringResource(R.string.settings_summary_mcp_none)
                           else stringResource(R.string.settings_summary_mcp_count, state.mcpServerCount)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.TOOLS,
+                iconRes = R.drawable.ic_toolbox,
+                summary = if (state.toolboxEnabled) stringResource(R.string.settings_summary_tools_on)
+                          else stringResource(R.string.settings_summary_tools_off)
             )
         )
         add(
@@ -614,15 +591,6 @@ private fun RootPage(
         )
         add(
             SettingsEntry(
-                page = SettingsPage.DLC,
-                // 图标暂借"参数"那枚：仓里没有 DLC/拼图形状资源，开发者选项那行也是这么借的。
-                // 真做图标属外观债，不塞进这一刀
-                iconRes = R.drawable.ic_settings_params,
-                summary = dlcLocalPackSummary(state)
-            )
-        )
-        add(
-            SettingsEntry(
                 page = SettingsPage.DATA,
                 iconRes = R.drawable.ic_settings_data,
                 summary = stringResource(R.string.settings_summary_data)
@@ -642,16 +610,6 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_about,
                 summary = if (state.appVersion.isBlank()) stringResource(R.string.settings_summary_about_no_version)
                           else stringResource(R.string.settings_summary_about_version, state.appVersion)
-            )
-        )
-        // 「扩展」：额外能力入口（模型体检 / 修复）。与功能域并列，不藏在开发者选项后面——
-        // 它是给普通用户排查"模型显示异常"用的，不是调试工具。
-        add(
-            SettingsEntry(
-                page = SettingsPage.EXTENSION,
-                // 图标借「参数」那枚：仓里没有扩展/拼图形状资源，DLC 与开发者选项也是这么借的
-                iconRes = R.drawable.ic_settings_params,
-                summary = stringResource(R.string.settings_summary_extension)
             )
         )
         // 开发者选项：关于页连点 5 下版本号解锁后才出现在入口列表

@@ -111,6 +111,14 @@ SOFTWARE.
         android:theme="@style/Theme.MeaPet"
         tools:targetApi="tiramisu">
 
+        <!-- 崩溃堆栈只读展示页（crash-stack-trace-activity）：崩溃后由 CrashHandler 拉起，
+             常开、只读、按返回退出。exported=false——只本应用显式 Intent 拉起，无对外入口。 -->
+        <activity
+            android:name=".ui.CrashReportActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/crash_report_title" />
+
         <!-- 主入口（UI 外壳） -->
         <activity
             android:name=".ui.MainActivity"
@@ -123,6 +131,10 @@ SOFTWARE.
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 静态应用快捷方式（长按桌面图标：悬浮窗 / 设置） -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- 系统文本气泡「朗读」入口：在其他 App 选中文字后，系统菜单多出「朗读」项。

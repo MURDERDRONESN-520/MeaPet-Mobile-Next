@@ -43,10 +43,16 @@ class DefaultResponseClassifier(
     override fun classify(statusCode: Int, body: String, error: Throwable?): RequestOutcome.Failure? {
         if (statusCode in 200..299) return null
         val kind = if (statusCode in 400..499) FailureKind.HTTP_4XX else FailureKind.HTTP_5XX
-        val base = text(ApiException.baseMessageRes(statusCode), ApiException.baseMessageArgs(statusCode))
-        val detail = ApiResponse.errorMessage(body)?.trim()?.take(200)
-        val message = if (detail.isNullOrBlank()) base else text(
-            com.meapet.mobile.R.string.api_error_detail_fmt, arrayOf(base, detail)
+        // 组句口径收进 ApiException.composeMessage：这里与 compact / 本地识屏 / 取诗 / 主聊天 /
+        // 识图探测共用同一份「判语 + 网关原文」（人 2026-12-18 裁「要按 classifier 都治了」）。
+        val gateway = ApiResponse.errorMessage(body)
+        // Failure.detail 保持原语义（截 200 不加省略号，供日志/排错）；UI 文案走 composeMessage
+        val detail = gateway?.trim()?.take(200)
+        val message = ApiException.composeMessage(
+            text,
+            ApiException.baseMessageRes(statusCode),
+            ApiException.baseMessageArgs(statusCode),
+            gateway,
         )
         return RequestOutcome.Failure(kind, message, statusCode, detail)
     }

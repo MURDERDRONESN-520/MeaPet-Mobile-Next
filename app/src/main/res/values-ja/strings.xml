@@ -41,6 +41,7 @@ SOFTWARE.
     <string name="settings_page_root">設定</string>
     <string name="settings_page_provider">プロバイダー</string>
     <string name="settings_page_mcp">MCP</string>
+    <string name="settings_page_tools">ツールボックス</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>
     <string name="settings_page_avatar">アバター</string>
@@ -58,6 +59,8 @@ SOFTWARE.
     <!-- McpSettings.kt: MCP リモートツールサーバー -->
     <string name="settings_summary_mcp_none">外部ツールサーバーに接続</string>
     <string name="settings_summary_mcp_count">%1$d 台のサーバー</string>
+    <string name="settings_summary_tools_on">OCRコピー/読み上げ、画面翻訳、FPS表示</string>
+    <string name="settings_summary_tools_off">オフ：フローティングメニューにツールボックスを表示しません</string>
     <string name="settings_mcp_intro">リモート MCP（Model Context Protocol）サーバーに接続すると、そのツールをチャットモデルから呼び出せるようになります。現在は Streamable HTTP のみ対応。token はこの端末に保存され、既定では設定バックアップに含まれません。</string>
     <string name="settings_mcp_empty">サーバーがまだ設定されていません。</string>
     <string name="settings_mcp_add">サーバーを追加</string>
@@ -315,6 +318,8 @@ SOFTWARE.
     <string name="settings_petform_builtin_sub">アプリ同梱</string>
     <string name="settings_petform_prefix_png">"画像 · "</string>
     <string name="settings_petform_prefix_live2d">"Live2D · "</string>
+    <string name="settings_petform_wash_action">水印除去</string>
+    <string name="settings_petform_wash_from_fmt">"水印除去 · 元は %1$s"</string>
     <string name="settings_petform_import">フォームをインポート（PNG / Live2D）</string>
     <string name="settings_petform_importing">インポート中…</string>
     <string name="settings_petform_reset_placement">位置とサイズをリセット</string>
@@ -499,7 +504,7 @@ SOFTWARE.
     <string name="settings_screen_vision_off">画像認識オフ</string>
     <string name="settings_screen_channel_enable">画像チャネルを有効化</string>
     <string name="settings_screen_channel_need_api">Android 11 以上が必要</string>
-    <string name="settings_screen_channel_need_model">先に DLC ページでローカル画面認識パックをインポート</string>
+    <string name="settings_screen_channel_need_model">先にこのページで OCR モデルをインポート</string>
     <string name="settings_screen_channel_on">オン：ウィンドウテキストが空のとき画面ピクセルを取り込み、端末内でのみ文字認識、アップロードはしません</string>
     <string name="settings_screen_channel_off">オフ：ウィンドウテキストのみ読み取り、スクリーンショットは一切撮りません</string>
     <string name="settings_screen_vision_enable">画像認識を有効化</string>
@@ -515,8 +520,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_probe">画像認識能力を検出</string>
     <string name="settings_screen_cloud_fail_fmt">クラウド画像認識が連続 %1$d 回失敗し、ローカルスクリーン認識へフォールバックしました。設定を変更するか再検出で復旧できます。</string>
     <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
-    <string name="settings_screen_local_enable">ローカル画像認識モデルを有効化</string>
-    <string name="settings_screen_local_need_model">先に DLC ページでローカル画面認識パックをインポート</string>
+    <string name="settings_screen_local_enable">ローカル画像認識を有効化</string>
+    <string name="settings_screen_local_need_model">先にこのページで画像認識モデルをインポート</string>
     <string name="settings_screen_local_on">オン：スクリーンショット後、端末内で画像を見て画面描写を一言添えます（10〜30 秒余分にかかります）</string>
     <string name="settings_screen_local_off">オフ：テキストのみ読み取り、画像は見ません</string>
     <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
@@ -538,6 +543,27 @@ SOFTWARE.
     <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません：あなたの設定の問題ではなく、システム側でバインドに失敗しています——起動して長い時間が経ちサービス接続数が満杯のときに多く（多数のアクセシビリティ・オーバーレイサービスが同時に動いている端末で特に顕著）。\n試せる 2 つの手：スマホを 1 回再起動する。またはシステムのアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
     <string name="settings_screen_open_system_settings">システム設定で有効化</string>
     <string name="settings_import_failed">インポート失敗</string>
+    <!-- ローカルモデルカードとローカル画像認識サマリ（dlc-as-plain-import ステップ 2 で a8109868 が削除した形状を復元） -->
+    <string name="settings_import_again">再インポート</string>
+    <string name="settings_ocr_model_ready">OCR モデルはインポート済み</string>
+    <string name="settings_ocr_model_ready_desc">端末内文字認識モデルの準備完了。スクリーンショットはローカルでのみ認識し、アップロードしません</string>
+    <string name="settings_ocr_model_importing">OCR モデルをインポート中…</string>
+    <string name="settings_ocr_model_importing_desc">リソースパッケージを展開しています。しばらくお待ちください</string>
+    <string name="settings_ocr_model_not_imported">OCR モデル未インポート</string>
+    <string name="settings_ocr_model_not_imported_desc">端末内文字認識には PP-OCRv4 モデル（検出＋認識＋辞書、約 15MB）が必要。ローカル zip からインポート。ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_ocr_import_wrong_pack_fmt">この zip は端末内文字認識のモデルパックではありません</string>
+    <string name="settings_vision_model_ready">画像認識モデルはインポート済み</string>
+    <string name="settings_vision_model_ready_desc">端末内画像認識モデルの準備完了。画像は端末内でのみ推論し、アップロードしません</string>
+    <string name="settings_vision_model_importing">画像認識モデルをインポート中…</string>
+    <string name="settings_vision_model_importing_desc">3 点セットで約 262MB。解凍に少し時間がかかります</string>
+    <string name="settings_vision_model_not_imported">画像認識モデル未インポート</string>
+    <string name="settings_vision_model_not_imported_desc">端末内で画像を見るには SmolVLM2-256M（視覚エンコーダ／デコーダ／埋め込み／語彙表、約 262MB）が必要。ローカル zip からインポートし、ダウンロードはしません。</string>
+    <string name="settings_vision_import_wrong_pack_fmt">この zip は端末内画像認識のモデルパックではありません</string>
+    <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
+    <string name="settings_screen_local_ready">モデルはインポート済み</string>
+    <string name="settings_screen_local_not_ready">モデル未インポート</string>
+    <string name="settings_screen_local_watch_on">端末内で見るはオン</string>
+    <string name="settings_screen_local_watch_off">端末内で見るはオフ</string>
     <string name="settings_shizuku_not_installed">Shizuku：未インストール</string>
     <string name="settings_shizuku_not_running">Shizuku：インストール済み、未起動</string>
     <string name="settings_shizuku_no_permission">Shizuku：起動済み、未許可</string>
@@ -581,6 +607,8 @@ SOFTWARE.
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：チャット領域 -->
     <string name="chat_input_placeholder">%1$s にメッセージを送る...</string>
+    <string name="chat_input_recording">録音中...</string>
+    <string name="chat_input_recognizing">認識中...</string>
     <!-- attachment-input：入力バー上の添付 chip 行 -->
     <string name="chat_attach_add">添付を追加</string>
     <string name="chat_attach_remove">添付 %1$s を削除</string>
@@ -796,6 +824,22 @@ SOFTWARE.
     <string name="petform_error_zip_too_large">このアーカイブは展開後のサイズが大きすぎるため、インポートを中止しました</string>
     <string name="petform_default_name">立ち絵 %1$d</string>
 
+    <!-- ウォーターマーク除去の派生フォーム（moc3-washmark-per-form） -->
+    <string name="petform_wash_name_fmt">%1$s（水印除去）</string>
+    <string name="petform_wash_err_source_missing">このフォームが見つかりません（削除された可能性）</string>
+    <string name="petform_wash_err_not_live2d">水印除去は Live2D フォームのみ、画像は対象外です</string>
+    <string name="petform_wash_busy">水印除去フォームを保存中…</string>
+    <string name="petform_wash_err_model_json_missing">このフォームのフォルダに mea.model3.json がないため moc3 を特定できません</string>
+    <string name="petform_wash_err_moc_missing">model3.json が指す moc3 がフォルダにありません：%1$s</string>
+    <string name="petform_wash_err_parse">moc3 の解析に失敗：%1$s</string>
+    <string name="petform_wash_err_verify">パッチの読み戻し検証に失敗したため保存しませんでした。元フォームは無変更です。</string>
+    <string name="petform_wash_err_failed">保存に失敗：%1$s（元フォームは無変更）</string>
+    <string name="petform_wash_done_switched_fmt">「%1$s」を保存して切り替えました：メッシュ %2$d 個を非表示、%3$d 箇所を変更、%4$s を占有。元フォームは無変更です。戻すにはこれを削除してください。</string>
+    <string name="petform_wash_reused_switched_fmt">「%1$s」は既に存在するため、そちらに切り替えました（テクスチャ等は元フォームを再利用、新規作成なし）</string>
+    <string name="petform_delete_complete_failed_fmt">削除が完了しませんでした：去水印フォームの補完に失敗。元フォームと派生はそのままです。再試行してください。</string>
+    <string name="petform_wash_nothing">このフォームでは怪しいメッシュが検出されませんでした。保存は不要です</string>
+    <string name="petform_wash_refused_fmt">判定対象 %1$d 個は上限 %2$d 個を超えたため保存を拒否しました。これほど多い場合は、判定が背景やエフェクトなど正常な要素に当たっていることが多く、削除によるリスクが利益を上回ります。</string>
+
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内蔵モデル</string>
     <string name="petform_fail_fmt">フォーム「%1$s」の読み込みに失敗し、内蔵レンダリングへ戻りました（設定での選択は変更されていません）。「原画質」で取り込んだ場合、この端末ではそのテクスチャサイズに耐えられない可能性があります——一段低い画質で再取り込みしてください。画質を下げて再取り込みしても失敗する場合は、ファイル一式自体に問題があります。技術的な原因：%2$s</string>
@@ -883,7 +927,6 @@ SOFTWARE.
     <string name="memory_importance_fmt">重要度 %1$d%%</string>
     <string name="memory_save">保存</string>
     <string name="memory_cancel">キャンセル</string>
-    <string name="screen_model_missing_fmt">リソースパックに欠落：%1$s</string>
     <string name="screen_model_import_incomplete">インポート失敗：ファイルが不完全です</string>
     <string name="screen_model_import_failed">インポート失敗</string>
 
@@ -903,6 +946,8 @@ SOFTWARE.
     <string name="chat_retry_target_unavailable">元のメッセージと添付ファイルを確認できません。履歴は保持されています。もう一度入力するか、添付してから送信してください。</string>
     <string name="chat_compact_done_fmt">古い会話 %1$d 件を前情摘要に圧縮し、直近 %2$d 件はそのまま残しました</string>
     <string name="chat_compact_failed_hint">圧縮失敗。履歴は元のままです</string>
+    <!-- error-passthrough A1：兜底句は真因の代わりに使わない。判定＋サーバー原文を括弧内に入れる -->
+    <string name="chat_compact_failed_hint_fmt">圧縮失敗（%1$s）、履歴は元のままです</string>
     <string name="chat_edit_done_question">この質問を修正しました</string>
     <string name="chat_edit_done_reply">この返信を修正しました</string>
     <string name="chat_cleared">会話を消去しました</string>
@@ -961,6 +1006,13 @@ SOFTWARE.
     <string name="api_error_generic">API リクエストに失敗しました（HTTP %1$d）</string>
     <string name="api_error_detail_fmt">%1$s\n（サーバーの応答：%2$s）</string>
     <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>
+    <string name="api_error_no_content">モデルは本文を空で返したため、今回表示できる内容がありません</string>
+    <string name="api_error_reasoning_only">モデルは思考のみを返し、回答を返しませんでした（通常はコンテキストまたは出力上限が不足しています）</string>
+    <string name="api_error_no_choices">エンドポイントから返信内容が返されませんでした（応答構造が想定外）</string>
+    <string name="api_error_max_tokens">モデルの出力がトークン上限に達して途切れ、完全な結果ではありません（再試行または出力上限を大きくできます）</string>
+    <string name="knowledge_search_failed_network">日記検索は今回失敗しました：送信リクエストが失敗しました</string>
+    <string name="knowledge_search_failed_contract">日記検索は今回失敗しました：モデルの出力を検索結果として解析できませんでした</string>
+    <string name="knowledge_search_failed_embed">日記検索は今回失敗しました：オンデバイスの埋め込みモデルがベクトルを出力できませんでした</string>
 
     <!-- バッチE：アップデート確認 -->
     <string name="update_no_releases_yet">正式版はまだリリースされていません</string>
@@ -1051,21 +1103,20 @@ SOFTWARE.
     <!-- バッチE：ログエクスポートの共有ダイアログ -->
     <string name="log_export_share_subject">MeaPet ログ %1$s</string>
     <string name="log_export_share_title">開発者にログを共有します</string>
-    <!-- ── DLCSettings.kt：オプションパックのロード面 ──
-         表記の鉄則：ロード ≠ インポート。「未ロード（待ち）」は端末に資源がない事だけを意味する -->
-    <string name="settings_page_dlc">DLC</string>
-    <string name="settings_screen_ocr_not_loaded">端末内文字認識は未ロード</string>
-    <string name="settings_dlc_local_enable">ローカル画面認識パックをロード</string>
-    <string name="settings_dlc_embedding_enable">意味埋め込みパックをロード</string>
-    <string name="settings_dlc_toolbox_enable">ツールボックスパックをロード</string>
-    <string name="settings_dlc_pack_loaded">ロード済み</string>
-    <string name="settings_dlc_pack_off">未ロード</string>
-    <string name="settings_dlc_pack_res_present">資源インポート済み（1 系統以上）</string>
-    <string name="settings_dlc_pack_res_missing">ロード待ち：モデル未インポート</string>
-    <string name="settings_dlc_import_desc">DLC パックをインポート</string>
-    <string name="settings_dlc_unload_desc">選択したDLCパックをアンロード</string>
-    <string name="settings_dlc_exit_select_desc">選択を終了</string>
-    <string name="settings_dlc_import_failed_fmt">インポート失敗：%1$s</string>
+    <!-- DLC ページとロード面はなくなった（dlc-as-plain-import ステップ 7）：各モデルのインポート面は
+         その機能が起きるページに移った -->
+    <!-- 意味埋め込み：モデルのインポート面とスイッチはチャットページに移った（dlc-as-plain-import ステップ 5） -->
+    <string name="settings_section_embedding">意味埋め込み</string>
+    <string name="settings_embedding_main">オンデバイス意味埋め込みを有効化</string>
+    <string name="settings_embedding_main_on">オン：日記検索のベクトルを端末内で計算、外部送信はしません</string>
+    <string name="settings_embedding_main_off">オフ：オンデバイスベクトル検索は動きません。日記検索は字面とタグ照合に落ちます</string>
+    <string name="settings_embedding_need_model">先にこのページで意味埋め込みモデルをインポート</string>
+    <string name="settings_embedding_model_ready">意味埋め込みモデルはインポート済み</string>
+    <string name="settings_embedding_model_ready_desc">オンデバイスベクトルモデルの準備完了。計算済みのベクトルは副次生成物で、モデルを削除しても消えません</string>
+    <string name="settings_embedding_model_importing">意味埋め込みモデルをインポート中…</string>
+    <string name="settings_embedding_model_not_imported">意味埋め込みモデル未インポート</string>
+    <string name="settings_embedding_model_not_imported_desc">オンデバイス意味埋め込みには Qwen3-Embedding-0.6B int8（モデル＋トークナイザ、約 625MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_embedding_import_wrong_pack_fmt">この zip は意味埋め込みのモデルパックではありません</string>
     <string name="settings_web_search_title">ウェブ検索</string>
     <string name="settings_web_search_provider">サービス</string>
     <string name="settings_web_search_provider_auto">自動</string>
@@ -1114,7 +1165,6 @@ SOFTWARE.
     <string name="page_intro_chat">会話の設定です：人設、記憶、コンテキスト予算。</string>
     <string name="page_intro_appearance">外観の設定です：テーマ、配色、壁紙、キャラクター（立ち絵やモデルの取り込み可）。</string>
     <string name="page_intro_data">データの設定です：バックアップ、書き出し・読み込み、ストレージ。</string>
-    <string name="page_intro_dlc">オプション機能パックです：取り込むと入口が現れます。なくても桌宠は動作します。</string>
     <string name="game_action_rules">ルール</string>
     <string name="game_rules_title">ルール · %1$s</string>
     <string name="game_rules_gomoku">15×15 の盤面で交互に石を置き、先に五つ並べた方の勝ち。
@@ -1214,6 +1264,16 @@ SOFTWARE.
 
     <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
     <string name="overlay_menu_toolbox">ツールボックス</string>
+    <string name="settings_section_toolbox">ツールボックス</string>
+    <string name="settings_toolbox_enable">ツールボックスを有効にする</string>
+    <string name="settings_toolbox_enable_on">オン：フローティングメニューにツールボックスを表示します</string>
+    <string name="settings_toolbox_enable_off">オフ：フローティングメニューではツールボックス非表示、このページの下位項目はグレー表示</string>
+    <string name="settings_section_toolbox_list">5つのツール</string>
+    <string name="settings_toolbox_prereq_ocr">前提：「画面認識」ページでローカルOCRモデルをインポート</string>
+    <string name="settings_toolbox_prereq_translate">前提：このページでオンデバイス翻訳モデルをインポート</string>
+    <string name="settings_toolbox_prereq_clear">前提：画面翻訳に追従、独立したスイッチなし</string>
+    <string name="settings_toolbox_prereq_fps">前提：Shizuku の認可が必要</string>
+    <string name="settings_toolbox_prereq_default">既存エンジンを利用、独立したスイッチなし</string>
     <string name="toolbox_ocr_copy">OCRコピー</string>
     <string name="toolbox_ocr_copy_done">クリップボードにコピーしました</string>
     <string name="toolbox_ocr_no_text">文字が認識されませんでした</string>
@@ -1224,14 +1284,38 @@ SOFTWARE.
     <string name="overlay_region_hint">ドラッグで文字を選択 · 離すとコピー · タップでキャンセル</string>
     <string name="asr_state_listening">聞き取り中…話し終わったら離してください</string>
     <string name="asr_state_error">音声認識に失敗しました</string>
-    <string name="settings_dlc_asr_enable">オンデバイス音声認識パックをロード</string>
+    <!-- オンデバイス音声認識：インポート面とスイッチを音声ページへ移動（dlc-as-plain-import ステップ 3） -->
+    <string name="settings_section_asr">音声認識</string>
+    <string name="settings_asr_main">オンデバイス音声認識を有効化</string>
+    <string name="settings_asr_main_on">オン：押し続けた音声を端末内で認識して反映、アップロードはしません</string>
+    <string name="settings_asr_main_off">オフ：押し続けても認識せず、マイクボタンも非表示になります</string>
+    <string name="settings_asr_need_model">先にこのページで音声認識モデルをインポート</string>
+    <string name="settings_asr_model_ready">音声認識モデルはインポート済み</string>
+    <string name="settings_asr_model_ready_desc">オンデバイス認識モデルの準備完了。音声は端末内でのみ処理し、アップロードしません</string>
+    <string name="settings_asr_model_importing">音声認識モデルをインポート中…</string>
+    <string name="settings_asr_model_not_imported">音声認識モデル未インポート</string>
+    <string name="settings_asr_model_not_imported_desc">オンデバイス音声認識には Paraformer（モデル＋トークン＋VAD、約 75MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_asr_import_wrong_pack_fmt">この zip は音声認識のモデルパックではありません</string>
     <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
+    <string name="asr_switch_off">音声認識はオフです：このページでオンにしてから使ってください</string>
     <string name="asr_need_record_permission">マイク権限がありません。設定で許可してからもう一度お試しください</string>
     <string name="settings_asr_only_fill">入力のみ（自動送信なし）</string>
     <string name="settings_asr_only_fill_desc">認識結果を入力欄に入れるだけで自動送信しません</string>
-    <string name="settings_dlc_translation_enable">オンデバイス翻訳パックをロード</string>
+    <!-- 画面翻訳：インポート面とスイッチは音声ページに戻った（dlc-as-plain-import ステップ 4） -->
+    <string name="settings_section_translation">画面翻訳</string>
+    <string name="settings_translation_main">画面翻訳を有効化</string>
+    <string name="settings_translation_main_on">オン：画面の文字を端末内で翻訳、アップロードはしません</string>
+    <string name="settings_translation_main_off">オフ：画面翻訳は動きません。メニュー項目はそのままあり、押すと通知が出ます</string>
+    <string name="settings_translation_need_model">先にこのページでオンデバイス翻訳モデルをインポート</string>
+    <string name="settings_translation_model_ready">オンデバイス翻訳モデルはインポート済み</string>
+    <string name="settings_translation_model_ready_desc">画面翻訳モデルの準備完了。文字は端末内でのみ処理し、アップロードしません</string>
+    <string name="settings_translation_model_importing">オンデバイス翻訳モデルをインポート中…</string>
+    <string name="settings_translation_model_not_imported">オンデバイス翻訳モデル未インポート</string>
+    <string name="settings_translation_model_not_imported_desc">画面翻訳には Hy-MT3 q4f16（モデル＋重み＋トークナイザ＋設定＋テンプレート、約 1GiB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_translation_import_wrong_pack_fmt">この zip はオンデバイス翻訳のモデルパックではありません</string>
+    <string name="translation_switch_off">画面翻訳はオフです：このページでオンにしてから使ってください</string>
     <string name="overlay_menu_screen_translate">画面翻訳</string>
-    <string name="overlay_translate_not_ready">先に翻訳パックをインポート・ロードしてください</string>
+    <string name="overlay_translate_not_ready">先にこのページでオンデバイス翻訳モデルをインポートしてください</string>
     <string name="overlay_translate_working">翻訳中…</string>
     <string name="overlay_translate_empty">画面に翻訳できる文字がありません</string>
     <string name="overlay_translate_read_fail">画面の文字を読み取れません</string>
@@ -1328,54 +1412,16 @@ SOFTWARE.
     <string name="custom_text_edit_alpha_default">既定</string>
     <string name="custom_text_edit_alpha_pct_fmt">%d%%</string>
 
-    <!-- ═══ 拡張 → モデル検査 / 修復（moc3tool の GUI 版）═══ -->
-    <string name="moc3_section_file">モデルファイルを選択</string>
-    <string name="moc3_intro">Live2D モデル（.moc3）を選び、まず検査してから不審なメッシュを非表示にするか決めます。</string>
-    <string name="moc3_pick">.moc3 ファイルを選択</string>
-    <string name="moc3_picked_fmt">選択中：%1$s（%2$s）</string>
-    <string name="moc3_analyzing">ファイルを解析中…</string>
-    <string name="moc3_fixing">削除中…</string>
-    <string name="moc3_section_report">検査結果</string>
-    <string name="moc3_row_scale">規模</string>
-    <string name="moc3_scale_fmt">%1$d メッシュ / %2$d パート / %3$d デフォーマ / %4$d テクスチャ / %5$d パラメータ</string>
-    <string name="moc3_row_canvas">キャンバス</string>
-    <string name="moc3_canvas_fmt">%1$d × %2$d</string>
-    <string name="moc3_row_result">判定</string>
-    <string name="moc3_clean">注入メッシュは見つかりません。ファイルは正常です</string>
-    <string name="moc3_counts_fmt">主犯 %1$d / 連帯 %2$d / 低スコア候補 %3$d</string>
-    <string name="moc3_row_hidden">既に非表示</string>
-    <string name="moc3_hidden_fmt">%1$d 個のメッシュが非表示です（処理済みファイルの可能性）</string>
-    <string name="moc3_finding_fmt">#%1$d %2$s（%3$d 点）：%4$s</string>
-    <string name="moc3_more_fmt">…ほか %1$d 件は省略</string>
-    <string name="moc3_section_mode">削除モード</string>
-    <string name="moc3_mode_normal">a) 通常削除</string>
-    <string name="moc3_mode_normal_desc">主犯と連帯のみ、計 %1$d 個。変更は最小で、部位が欠けません。</string>
-    <string name="moc3_mode_deep">b) 深い削除</string>
-    <string name="moc3_mode_deep_desc">低スコア候補も削除、計 %1$d 個。より徹底的です。</string>
-    <string name="moc3_mode_deep_warn">背景やエフェクトなど正常なメッシュを巻き込む恐れ</string>
-    <string name="moc3_deep_confirm">深い削除を選択中：部位が消えた場合は元ファイルからやり直してください。</string>
-    <string name="moc3_apply">削除を開始</string>
-    <string name="moc3_nothing_to_fix">現在のモードでは削除対象がありません</string>
-    <string name="moc3_section_done">結果</string>
-    <string name="moc3_done_fmt">%1$d 個のメッシュを非表示、%2$d 箇所を変更</string>
-    <string name="moc3_row_changed">変更箇所</string>
-    <string name="moc3_row_verify">読み戻し検証</string>
-    <string name="moc3_verify_ok">合格</string>
-    <string name="moc3_verify_failed">不合格。このファイルは使わないでください</string>
-    <string name="moc3_row_size">ファイル長</string>
-    <string name="moc3_size_same">元ファイルと同一（等長パッチ）</string>
-    <string name="moc3_size_diff">元ファイルと不一致。使わないでください</string>
-    <string name="moc3_rescan">再検査</string>
-    <string name="moc3_another">別のファイル</string>
-    <string name="moc3_risk_note">削除はメッシュを非表示にするだけで、データを消さずファイル長も変えません。修復前に元ファイルを Download/MeaPet-moc3/ へバックアップし、成功後に元ファイルを置き換えます。深い削除は正常なメッシュを巻き込む恐れがあるため、まず通常削除を試してください。</string>
-    <string name="moc3_err_read_fmt">選択したファイルを読めません：%1$s</string>
-    <string name="moc3_err_parse">解析に失敗しました。有効な .moc3 ではない可能性があります</string>
-    <string name="moc3_err_parse_fmt">解析に失敗：%1$s</string>
-    <string name="moc3_err_fix_fmt">削除に失敗：%1$s</string>
-    <string name="moc3_backing_up">元ファイルをダウンロードへバックアップ中…</string>
-    <string name="moc3_backup_fmt">元ファイルのバックアップ：%1$s</string>
-    <string name="moc3_replaced_note">選択したファイルをその場で置き換えました。元の版はダウンロードにあります。</string>
-    <string name="moc3_not_replaced_note">検証に失敗したため元ファイルは変更していません。ダウンロードの控えが今回のバックアップです。</string>
-    <string name="moc3_done_backup_only_fmt">バックアップのみ完了（%1$s）。元ファイルはそのままです</string>
-    <string name="moc3_err_write_back_fmt">元ファイルへの書き戻しに失敗：%1$s</string>
+    <!-- クラッシュスタックトレース表示画面（crash-stack-trace-activity） -->
+    <string name="crash_report_title">クラッシュ情報</string>
+    <string name="crash_report_hint">アプリが予期せず終了しました。以下はクラッシュのスタックトレースです。長押しでコピーして開発者に送れます：</string>
+    <string name="crash_report_no_stack">（スタックトレースなし）</string>
+    <string name="crash_report_back">戻る</string>
+
+    <!-- アプリショートカット（ランチャーアイコン長押し）：フローティングウィンドウ / 設定 -->
+    <string name="shortcut_overlay_short">フローティング</string>
+    <string name="shortcut_overlay_long">フローティングウィンドウを起動</string>
+    <string name="shortcut_settings_short">設定</string>
+    <string name="shortcut_settings_long">MeaPet 設定を開く</string>
+    <string name="shortcut_disabled">ショートカットは利用できません</string>
 </resources>

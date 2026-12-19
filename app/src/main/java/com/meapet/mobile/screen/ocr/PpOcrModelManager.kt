@@ -130,7 +130,19 @@ class PpOcrModelManager(private val context: Context) {
                 if (rel.contains('/')) null else rel
             }
 
-            // 先清理旧文件再解压，防止残留半套模型
+            // 定 3（人裁 2026-12-15）：第一遍枚举就能定包型——只在写盘**之前**判，不符就直接
+            // 拒收，绝不让别家/残缺文件落盘制造「报错了却就绪」的假象。present = 包内平铺文件全集。
+            val present = entries.mapNotNull(resolve).toSet()
+            val missing = REQUIRED_MODEL_FILES.filterNot { it in present }
+            val extra = present - REQUIRED_MODEL_FILES.toSet()
+            if (missing.isNotEmpty() || extra.isNotEmpty()) {
+                // 只指认包型，不列缺件清单（列文件名是 DLC「按包内容认能力」的残留）。
+                val msg = context.getString(R.string.settings_ocr_import_wrong_pack_fmt)
+                _state.value = PpOcrModelState.Error(msg)
+                return@withContext Result.failure(IllegalStateException(msg))
+            }
+
+            // 包型合格才清旧文件再解压，防止残留半套模型
             modelDir.mkdirs()
             modelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
 
@@ -152,26 +164,14 @@ class PpOcrModelManager(private val context: Context) {
                 }
             }
 
-            val missing = REQUIRED_MODEL_FILES.filterNot { it in seen }
             refreshState()
-            when {
-                _state.value == PpOcrModelState.Ready -> {
-                    Log.i(TAG, "zip 导入完成：${seen.size} 件资源")
-                    Result.success("导入成功")
-                }
-                missing.isNotEmpty() -> {
-                    val msg = context.getString(
-                        R.string.screen_model_missing_fmt,
-                        missing.joinToString(context.getString(R.string.common_list_separator))
-                    )
-                    _state.value = PpOcrModelState.Error(msg)
-                    Result.failure(IllegalStateException(msg))
-                }
-                else -> {
-                    val msg = context.getString(R.string.screen_model_import_incomplete)
-                    _state.value = PpOcrModelState.Error(msg)
-                    Result.failure(IllegalStateException(msg))
-                }
+            if (_state.value == PpOcrModelState.Ready) {
+                Log.i(TAG, "zip 导入完成：${seen.size} 件资源")
+                Result.success("导入成功")
+            } else {
+                val msg = context.getString(R.string.screen_model_import_incomplete)
+                _state.value = PpOcrModelState.Error(msg)
+                Result.failure(IllegalStateException(msg))
             }
         } catch (e: Exception) {
             Log.e(TAG, "zip 导入失败", e)

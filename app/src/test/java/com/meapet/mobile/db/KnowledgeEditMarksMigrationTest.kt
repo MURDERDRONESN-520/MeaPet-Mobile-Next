@@ -43,8 +43,11 @@ import org.robolectric.annotation.Config
  * 用**手工按 v3 形状建的库**（tone 列已在、无 editedAt/originalContent）走真迁移，
  * 旧行完好 + 埋点两列落默认（0 / ''）+ 真实基调原样 + vec 原样 + 新行埋点走得进读得出。
  */
+// application 显式裸 Application：isIncludeAndroidResources 开了之后 Robolectric 读真 manifest，
+// 默认会实例化 MeaPetApplication，其 warmUp 协程会抢在 wipeDb 前把共享库建到 v6，
+// 手造 v3 库即报 "Can't downgrade database from version 6 to 3"（2026-12-17 复现）。
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], application = android.app.Application::class)
 class KnowledgeEditMarksMigrationTest {
 
     companion object {

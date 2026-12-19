@@ -43,6 +43,7 @@ SOFTWARE.
     <string name="settings_page_root">设置</string>
     <string name="settings_page_provider">供应商</string>
     <string name="settings_page_mcp">MCP</string>
+    <string name="settings_page_tools">小工具</string>
     <string name="settings_page_chat">对话</string>
     <string name="settings_page_appearance">外观</string>
     <string name="settings_page_avatar">头像</string>
@@ -56,11 +57,12 @@ SOFTWARE.
     <string name="settings_page_license_doc">开源许可证</string>
     <string name="settings_page_notice_doc">第三方组件声明</string>
     <string name="settings_page_developer">开发者选项</string>
-    <string name="settings_page_extension">扩展</string>
 
     <!-- McpSettings.kt：MCP 远程工具服务器 -->
     <string name="settings_summary_mcp_none">连接外部工具服务器</string>
     <string name="settings_summary_mcp_count">%1$d 个服务器</string>
+    <string name="settings_summary_tools_on">OCR 复制/朗读、整屏翻译、FPS 读数</string>
+    <string name="settings_summary_tools_off">已关闭：悬浮菜单不显示小工具组</string>
     <string name="settings_mcp_intro">连接远程 MCP（Model Context Protocol）服务器，服务器上的工具会出现在聊天模型的可调用工具里。目前只支持 Streamable HTTP；token 存在本机，默认不随设置包导出。</string>
     <string name="settings_mcp_empty">还没有配置服务器。</string>
     <string name="settings_mcp_add">添加服务器</string>
@@ -100,7 +102,6 @@ SOFTWARE.
     <string name="settings_summary_screen_on">识屏已开启</string>
     <string name="settings_summary_screen_off">识屏已关闭</string>
     <string name="settings_summary_data">加密导出与导入：设置、对话、记忆、壁纸</string>
-    <string name="settings_summary_extension">模型体检与修复（Live2D .moc3）</string>
     <string name="settings_summary_location_unset">未设置——供地点与天气组件</string>
     <string name="settings_summary_location">供地点与天气组件</string>
     <string name="settings_summary_about_no_version">版本信息、隐私策略</string>
@@ -319,6 +320,8 @@ SOFTWARE.
     <string name="settings_petform_builtin_sub">随应用分发</string>
     <string name="settings_petform_prefix_png">"图片 · "</string>
     <string name="settings_petform_prefix_live2d">"Live2D · "</string>
+    <string name="settings_petform_wash_action">去水印</string>
+    <string name="settings_petform_wash_from_fmt">"去水印 · 来自 %1$s"</string>
     <string name="settings_petform_import">导入形象（PNG / Live2D）</string>
     <string name="settings_petform_importing">导入中…</string>
     <string name="settings_petform_reset_placement">复位位置与大小</string>
@@ -504,7 +507,7 @@ SOFTWARE.
     <string name="settings_screen_vision_off">识图未开</string>
     <string name="settings_screen_channel_enable">启用图像通道</string>
     <string name="settings_screen_channel_need_api">需 Android 11 及以上</string>
-    <string name="settings_screen_channel_need_model">需先在 DLC 页导入本地识屏包</string>
+    <string name="settings_screen_channel_need_model">需先在本页导入本地识字模型</string>
     <string name="settings_screen_channel_on">已开启：文字读空时截取屏幕像素，仅在本地识字、不上传</string>
     <string name="settings_screen_channel_off">关闭中：只读窗口文字，绝不截屏</string>
     <string name="settings_screen_vision_enable">启用识图</string>
@@ -520,8 +523,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_probe">检测识图能力</string>
     <string name="settings_screen_cloud_fail_fmt">云端识图已连续失败 %1$d 次，已回退本地识屏。修改配置或重新检测可恢复。</string>
     <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
-    <string name="settings_screen_local_enable">启用本地识图模型</string>
-    <string name="settings_screen_local_need_model">需先在 DLC 页导入本地识屏包</string>
+    <string name="settings_screen_local_enable">启用本地识图</string>
+    <string name="settings_screen_local_need_model">需先在本页导入本地识图模型</string>
     <string name="settings_screen_local_on">已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）</string>
     <string name="settings_screen_local_off">关闭中：只读文字，不看画面</string>
     <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
@@ -543,6 +546,27 @@ SOFTWARE.
     <string name="settings_screen_service_bound_notice">系统里这一格已经打开，但服务没绑上：不是你的设置问题，是系统侧绑不动它——常见于开机久了服务连接数占满（这台机器上同时挂着不少无障碍与悬浮服务时尤其明显）。\n可行的两步：重启一次手机；或在系统无障碍列表里把「梅尔识屏」关掉再打开一次。仍不行就先关掉几个不用的无障碍服务，再回来开本服务。</string>
     <string name="settings_screen_open_system_settings">去系统设置启用</string>
     <string name="settings_import_failed">导入失败</string>
+    <!-- 本地模型卡与本地识图摘要（dlc-as-plain-import 步 2 还原 a8109868 删掉的形状） -->
+    <string name="settings_import_again">重新导入</string>
+    <string name="settings_ocr_model_ready">OCR 模型已导入</string>
+    <string name="settings_ocr_model_ready_desc">端侧识字模型就绪；截图仅在本地识别、不上传</string>
+    <string name="settings_ocr_model_importing">正在导入 OCR 模型…</string>
+    <string name="settings_ocr_model_importing_desc">正在解压资源包，请稍候</string>
+    <string name="settings_ocr_model_not_imported">OCR 模型未导入</string>
+    <string name="settings_ocr_model_not_imported_desc">端侧识字需 PP-OCRv4 模型（检测+识别+字典，约 15MB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_ocr_import_wrong_pack_fmt">这个 zip 不是本地识字模型包</string>
+    <string name="settings_vision_model_ready">识图模型已导入</string>
+    <string name="settings_vision_model_ready_desc">端侧看图模型就绪；画面只在本机推理、不上传</string>
+    <string name="settings_vision_model_importing">正在导入识图模型…</string>
+    <string name="settings_vision_model_importing_desc">三件套约 262MB，解压需要一点时间</string>
+    <string name="settings_vision_model_not_imported">识图模型未导入</string>
+    <string name="settings_vision_model_not_imported_desc">端侧看图需 SmolVLM2-256M（视觉编码器/解码器/词嵌入/词表，约 262MB）。从本地 zip 导入，不下载。</string>
+    <string name="settings_vision_import_wrong_pack_fmt">这个 zip 不是本地识图模型包</string>
+    <string name="settings_screen_local_section">导入本地识图模型</string>
+    <string name="settings_screen_local_ready">模型已导入</string>
+    <string name="settings_screen_local_not_ready">模型未导入</string>
+    <string name="settings_screen_local_watch_on">本机看图已开</string>
+    <string name="settings_screen_local_watch_off">本机看图未开</string>
     <string name="settings_shizuku_not_installed">Shizuku：未安装</string>
     <string name="settings_shizuku_not_running">Shizuku：已安装，未激活</string>
     <string name="settings_shizuku_no_permission">Shizuku：已激活，未授权</string>
@@ -586,6 +610,10 @@ SOFTWARE.
 
     <!-- ChatInputBar.kt / ChatBubble.kt / MessageActions.kt：聊天区 -->
     <string name="chat_input_placeholder">给 %1$s 发个消息...</string>
+    <!-- asr-press-capture-first-feedback（人裁 2026-12-15）：按住说话期间，输入框占位**整条**换成
+         这两条（不是只换里面的桌宠名）。变色类反馈已判死——变色处正是手指按住的位置，必被遮。 -->
+    <string name="chat_input_recording">正在录音...</string>
+    <string name="chat_input_recognizing">识别中...</string>
     <!-- attachment-input：输入区附件 chip 行 -->
     <string name="chat_attach_add">添加附件</string>
     <string name="chat_attach_remove">移除附件 %1$s</string>
@@ -801,6 +829,22 @@ SOFTWARE.
     <string name="petform_error_zip_too_large">这个包解压后体积过大，已中止导入</string>
     <string name="petform_default_name">立绘 %1$d</string>
 
+    <!-- 去水印派生形象（moc3-washmark-per-form） -->
+    <string name="petform_wash_name_fmt">%1$s（去水印）</string>
+    <string name="petform_wash_err_source_missing">找不到这套形象（可能已被删除）</string>
+    <string name="petform_wash_err_not_live2d">只有 Live2D 形象能去水印，图片不行</string>
+    <string name="petform_wash_busy">正在另存去水印形象…</string>
+    <string name="petform_wash_err_model_json_missing">这套形象目录里没有 mea.model3.json，无法定位 moc3</string>
+    <string name="petform_wash_err_moc_missing">model3.json 指向的 moc3 不在目录里：%1$s</string>
+    <string name="petform_wash_err_parse">moc3 解析失败：%1$s</string>
+    <string name="petform_wash_err_verify">补丁回读校验未通过，未另存；源形象未改动</string>
+    <string name="petform_wash_err_failed">另存失败：%1$s（源形象未改动）</string>
+    <string name="petform_wash_done_switched_fmt">已另存并切到「%1$s」：隐藏 %2$d 个网格、改动 %3$d 处，占 %4$s。源形象保持原样，要还原就删掉这套。</string>
+    <string name="petform_wash_reused_switched_fmt">「%1$s」已存在，已切到它（贴图等复用源形象，没有新建）</string>
+    <string name="petform_delete_complete_failed_fmt">删除未完成：补完去水印形象时出错，源形象和派生都保持原样，请重试</string>
+    <string name="petform_wash_nothing">这套没有判出可疑网格，无需另存</string>
+    <string name="petform_wash_refused_fmt">判定目标 %1$d 个，超过上限 %2$d 个，已拒绝另存。目标多到这个数，通常说明判据撞上的是背景、特效等正常元素。</string>
+
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内置模型</string>
     <string name="petform_fail_fmt">形象「%1$s」加载失败，已退回内置渲染（设置里选的仍是它，没改）。选过「原画质」的话，可能是这台机器扛不住这个纹理尺寸——换低一档重新导入；换档重导还不行，就是这套文件本身有问题。技术原因：%2$s</string>
@@ -888,7 +932,6 @@ SOFTWARE.
     <string name="memory_importance_fmt">重要性 %1$d%%</string>
     <string name="memory_save">保存</string>
     <string name="memory_cancel">取消</string>
-    <string name="screen_model_missing_fmt">资源包缺少：%1$s</string>
     <string name="screen_model_import_incomplete">导入失败：文件不完整</string>
     <string name="screen_model_import_failed">导入失败</string>
 
@@ -908,6 +951,8 @@ SOFTWARE.
     <string name="chat_retry_target_unavailable">无法确认这轮的原消息和附件。已保留历史，请重新输入或添加附件后发送。</string>
     <string name="chat_compact_done_fmt">已把 %1$d 条旧对话压成前情摘要，最近 %2$d 条原样留着</string>
     <string name="chat_compact_failed_hint">压缩失败，历史原样保留</string>
+    <!-- error-passthrough A1：兜底句不再顶替真因，真因（判语+网关原文）插在括号里 -->
+    <string name="chat_compact_failed_hint_fmt">压缩失败（%1$s），历史原样保留</string>
     <string name="chat_edit_done_question">已修改这条提问</string>
     <string name="chat_edit_done_reply">已修改这条回复</string>
     <string name="chat_cleared">对话已清除</string>
@@ -966,6 +1011,17 @@ SOFTWARE.
     <string name="api_error_generic">API 请求失败（HTTP %1$d）</string>
     <string name="api_error_detail_fmt">%1$s\n（服务端返回：%2$s）</string>
     <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>
+    <!-- 2xx 但正文坏掉的三档判语（CompletionOutcome，error-passthrough）：
+         旧实现把这三种塌成 null 后统一写「模型没有返回…」，用户无从分辨。 -->
+    <string name="api_error_no_content">模型返回了空正文，这次没有可展示的内容</string>
+    <string name="api_error_reasoning_only">模型只返回了思考、没有给出正文（通常是上下文或输出上限不够）</string>
+    <string name="api_error_no_choices">接口没有返回回复内容（响应结构异常）</string>
+    <string name="api_error_max_tokens">模型输出达到 token 上限被截断，这次没有完整结果（可重试或调大输出上限）</string>
+    <!-- 语义检索运行时故障判语（error-passthrough A8，人裁 2026-12-18）：
+         判据是「本该有却没有的」——用户选的档位（没装嵌入）与「翻完真无条目」都不进这里。 -->
+    <string name="knowledge_search_failed_network">日记检索这次没成功：出网请求失败</string>
+    <string name="knowledge_search_failed_contract">日记检索这次没成功：模型返回的内容解析不成检索结果</string>
+    <string name="knowledge_search_failed_embed">日记检索这次没成功：端侧嵌入模型没能算出向量</string>
 
     <!-- 批E：更新检测 -->
     <string name="update_no_releases_yet">尚未发布正式版本</string>
@@ -1058,21 +1114,19 @@ SOFTWARE.
     <!-- 批E：日志导出分享对话框 -->
     <string name="log_export_share_subject">MeaPet 日志 %1$s</string>
     <string name="log_export_share_title">分享日志给开发者</string>
-    <!-- ── DLCSettings.kt：可选包的装载面（人 2026-11-15 裁：DLC 页管启用，功能格留在原页）──
-         措辞铁律：装载 ≠ 导入。"待装载"只说资源没进设备，不许暗示拨了开关模型就到了 -->
-    <string name="settings_page_dlc">DLC</string>
-    <string name="settings_screen_ocr_not_loaded">本地识字未装载</string>
-    <string name="settings_dlc_local_enable">装载本地识屏包</string>
-    <string name="settings_dlc_embedding_enable">装载语义嵌入包</string>
-    <string name="settings_dlc_toolbox_enable">装载小工具包</string>
-    <string name="settings_dlc_pack_loaded">已装载</string>
-    <string name="settings_dlc_pack_off">未装载</string>
-    <string name="settings_dlc_pack_res_present">资源已导入（至少一路）</string>
-    <string name="settings_dlc_pack_res_missing">待装载：模型未导入</string>
-    <string name="settings_dlc_import_desc">导入 DLC 包</string>
-    <string name="settings_dlc_import_failed_fmt">导入失败：%1$s</string>
-    <string name="settings_dlc_unload_desc">卸载选中的 DLC 包</string>
-    <string name="settings_dlc_exit_select_desc">退出多选</string>
+    <!-- DLC 页及其装载面已随 dlc-as-plain-import 步 7 删除：五家模型的导入面各自落在它服务的那一页 -->
+    <!-- 语义嵌入：模型导入面与开关落对话页（dlc-as-plain-import 步 5，新做——对话页此前没有这一格） -->
+    <string name="settings_section_embedding">语义嵌入</string>
+    <string name="settings_embedding_main">启用端侧语义嵌入</string>
+    <string name="settings_embedding_main_on">已开启：日记检索在本机算向量、不出端</string>
+    <string name="settings_embedding_main_off">关闭中：端侧向量检索不跑，日记检索落字面与标签路</string>
+    <string name="settings_embedding_need_model">需先在本页导入语义嵌入模型</string>
+    <string name="settings_embedding_model_ready">语义嵌入模型已导入</string>
+    <string name="settings_embedding_model_ready_desc">端侧向量模型就绪；算好的向量是旁挂派生物，删模型不删向量</string>
+    <string name="settings_embedding_model_importing">正在导入语义嵌入模型…</string>
+    <string name="settings_embedding_model_not_imported">语义嵌入模型未导入</string>
+    <string name="settings_embedding_model_not_imported_desc">端侧语义嵌入需 Qwen3-Embedding-0.6B int8（模型 + 词表，约 625MB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_embedding_import_wrong_pack_fmt">这个 zip 不是语义嵌入模型包</string>
     <string name="settings_web_search_title">联网搜索</string>
     <string name="settings_web_search_provider">服务商</string>
     <string name="settings_web_search_provider_auto">自动</string>
@@ -1121,7 +1175,6 @@ SOFTWARE.
     <string name="page_intro_chat">这里管对话：人设、记忆与上下文预算。</string>
     <string name="page_intro_appearance">这里管外观：主题、配色、壁纸，还有形象（可导入立绘或模型）。</string>
     <string name="page_intro_data">这里管数据：备份、导入导出与存储。</string>
-    <string name="page_intro_dlc">这里管可选能力包：导入后才出现入口，不导入不影响桌宠本体。</string>
     <string name="game_action_rules">规则</string>
     <string name="game_rules_title">规则 · %1$s</string>
     <string name="game_rules_gomoku">15×15 棋盘，黑白轮流落子，先连成五子者胜。
@@ -1222,6 +1275,16 @@ SOFTWARE.
 
     <!-- 悬浮窗双击菜单「小工具」折叠合集 -->
     <string name="overlay_menu_toolbox">小工具</string>
+    <string name="settings_section_toolbox">小工具</string>
+    <string name="settings_toolbox_enable">启用小工具组</string>
+    <string name="settings_toolbox_enable_on">已开启：悬浮菜单显示小工具组</string>
+    <string name="settings_toolbox_enable_off">关闭中：悬浮菜单不显示小工具组，本页子项置灰</string>
+    <string name="settings_section_toolbox_list">五项小工具</string>
+    <string name="settings_toolbox_prereq_ocr">前置：在「识屏」页导入本地识字模型</string>
+    <string name="settings_toolbox_prereq_translate">前置：在本页导入端侧翻译模型</string>
+    <string name="settings_toolbox_prereq_clear">前置：跟着整屏翻译，没有独立开关</string>
+    <string name="settings_toolbox_prereq_fps">前置：需要 Shizuku 授权</string>
+    <string name="settings_toolbox_prereq_default">复用既有引擎，无独立开关</string>
     <string name="toolbox_ocr_copy">OCR复制</string>
     <string name="toolbox_ocr_copy_done">已复制到剪贴板</string>
     <string name="toolbox_ocr_no_text">未识别到文字</string>
@@ -1232,14 +1295,38 @@ SOFTWARE.
     <string name="overlay_region_hint">拖动框选要识别的文字 · 松手复制 · 轻点取消</string>
     <string name="asr_state_listening">正在听…松开说完</string>
     <string name="asr_state_error">语音识别失败</string>
-    <string name="settings_dlc_asr_enable">装载端侧语音识别包</string>
+    <!-- 端侧语音识别：导入面与开关已搬到语音页（dlc-as-plain-import 步 3），DLC 装载行随之撤销 -->
+    <string name="settings_section_asr">语音识别</string>
+    <string name="settings_asr_main">启用端侧语音识别</string>
+    <string name="settings_asr_main_on">已开启：按住说话在本机识别并填入，不上传</string>
+    <string name="settings_asr_main_off">关闭中：按住说话不识别，麦克风按钮随之隐藏</string>
+    <string name="settings_asr_need_model">需先在本页导入语音识别模型</string>
+    <string name="settings_asr_model_ready">语音识别模型已导入</string>
+    <string name="settings_asr_model_ready_desc">端侧识别模型就绪；语音只在本机处理、不上传</string>
+    <string name="settings_asr_model_importing">正在导入语音识别模型…</string>
+    <string name="settings_asr_model_not_imported">语音识别模型未导入</string>
+    <string name="settings_asr_model_not_imported_desc">端侧语音识别需 Paraformer（模型 + 词表 + VAD，约 75MB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_asr_import_wrong_pack_fmt">这个 zip 不是语音识别模型包</string>
     <string name="asr_need_import">请先导入端侧语音识别包</string>
+    <string name="asr_switch_off">语音识别已关闭：在本页打开后才能用</string>
     <string name="asr_need_record_permission">无录音权限，请在设置中允许后重试</string>
     <string name="settings_asr_only_fill">语音仅填写</string>
     <string name="settings_asr_only_fill_desc">识别结果只填进输入框，不自动发送</string>
-    <string name="settings_dlc_translation_enable">装载端侧翻译包</string>
+    <!-- 整屏翻译：导入面与开关已回到语音页（dlc-as-plain-import 步 4，还原 673e99d8 搬走前的分区） -->
+    <string name="settings_section_translation">整屏翻译</string>
+    <string name="settings_translation_main">启用整屏翻译</string>
+    <string name="settings_translation_main_on">已开启：屏幕文字在本机翻译，不上传</string>
+    <string name="settings_translation_main_off">关闭中：整屏翻译不跑；菜单项仍在，按了会提示</string>
+    <string name="settings_translation_need_model">需先在本页导入端侧翻译模型</string>
+    <string name="settings_translation_model_ready">端侧翻译模型已导入</string>
+    <string name="settings_translation_model_ready_desc">整屏翻译模型就绪；文字只在本机处理、不上传</string>
+    <string name="settings_translation_model_importing">正在导入端侧翻译模型…</string>
+    <string name="settings_translation_model_not_imported">端侧翻译模型未导入</string>
+    <string name="settings_translation_model_not_imported_desc">整屏翻译需 Hy-MT3 q4f16（模型 + 权重 + 词表 + 配置 + 模板，约 1GiB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_translation_import_wrong_pack_fmt">这个 zip 不是端侧翻译模型包</string>
+    <string name="translation_switch_off">整屏翻译已关闭：在本页打开后才能用</string>
     <string name="overlay_menu_screen_translate">整屏翻译</string>
-    <string name="overlay_translate_not_ready">请先导入并装载端侧翻译包</string>
+    <string name="overlay_translate_not_ready">需先在本页导入端侧翻译模型</string>
     <string name="overlay_translate_working">正在翻译…</string>
     <string name="overlay_translate_empty">屏幕上没有可翻译的文字</string>
     <string name="overlay_translate_read_fail">无法读取屏幕文字</string>
@@ -1345,54 +1432,16 @@ SOFTWARE.
     <string name="custom_text_edit_alpha_default">默认</string>
     <string name="custom_text_edit_alpha_pct_fmt">%d%%</string>
 
-    <!-- ═══ 扩展 → 模型体检 / 修复（moc3tool 图形化版）═══ -->
-    <string name="moc3_section_file">选择模型文件</string>
-    <string name="moc3_intro">选中一个 Live2D 模型文件（.moc3），先做体检，再决定是否清除可疑网格。</string>
-    <string name="moc3_pick">选择 .moc3 文件</string>
-    <string name="moc3_picked_fmt">已选择：%1$s（%2$s）</string>
-    <string name="moc3_analyzing">正在解析文件…</string>
-    <string name="moc3_fixing">正在清除…</string>
-    <string name="moc3_section_report">体检结论</string>
-    <string name="moc3_row_scale">规模</string>
-    <string name="moc3_scale_fmt">%1$d 网格 / %2$d part / %3$d 形变器 / %4$d 张贴图 / %5$d 参数</string>
-    <string name="moc3_row_canvas">画布</string>
-    <string name="moc3_canvas_fmt">%1$d × %2$d</string>
-    <string name="moc3_row_result">判定</string>
-    <string name="moc3_clean">未发现注入网格，文件干净</string>
-    <string name="moc3_counts_fmt">主犯 %1$d 个 / 连带 %2$d 个 / 低分候选 %3$d 个</string>
-    <string name="moc3_row_hidden">已有隐藏</string>
-    <string name="moc3_hidden_fmt">%1$d 个网格处于隐藏状态（像是处理过的文件）</string>
-    <string name="moc3_finding_fmt">#%1$d %2$s（%3$d 分）：%4$s</string>
-    <string name="moc3_more_fmt">…另有 %1$d 个未列出</string>
-    <string name="moc3_section_mode">清除模式</string>
-    <string name="moc3_mode_normal">a) 普通清除</string>
-    <string name="moc3_mode_normal_desc">只清主犯与连带，共 %1$d 个。改动最小，清除后角色不会缺件。</string>
-    <string name="moc3_mode_deep">b) 深度清除</string>
-    <string name="moc3_mode_deep_desc">再清低分候选，共 %1$d 个。更彻底。</string>
-    <string name="moc3_mode_deep_warn">可能误伤背景、特效等正常网格</string>
-    <string name="moc3_deep_confirm">已选深度清除：若清完发现少了部件，请用原文件重来。</string>
-    <string name="moc3_apply">开始清除</string>
-    <string name="moc3_nothing_to_fix">当前模式下没有可清除的目标</string>
-    <string name="moc3_section_done">修复结果</string>
-    <string name="moc3_done_fmt">已隐藏 %1$d 个网格，改动 %2$d 处</string>
-    <string name="moc3_row_changed">改动处数</string>
-    <string name="moc3_row_verify">回读校验</string>
-    <string name="moc3_verify_ok">通过</string>
-    <string name="moc3_verify_failed">未通过，请勿使用该文件</string>
-    <string name="moc3_row_size">文件长度</string>
-    <string name="moc3_size_same">与原文件一致（等长修补）</string>
-    <string name="moc3_size_diff">与原文件不一致，请勿使用</string>
-    <string name="moc3_rescan">重新体检</string>
-    <string name="moc3_another">换一个文件</string>
-    <string name="moc3_risk_note">清除只把网格设为不可见，不删数据、不改文件长度。修复前会先把源文件备份到 Download/MeaPet-moc3/，修复成功后直接替换源文件；深度清除可能误伤正常网格，建议先用普通清除。</string>
-    <string name="moc3_err_read_fmt">读不到所选文件：%1$s</string>
-    <string name="moc3_err_parse">文件解析失败，可能不是有效的 .moc3</string>
-    <string name="moc3_err_parse_fmt">文件解析失败：%1$s</string>
-    <string name="moc3_err_fix_fmt">清除失败：%1$s</string>
-    <string name="moc3_backing_up">正在备份源文件到下载目录…</string>
-    <string name="moc3_backup_fmt">源文件备份：%1$s</string>
-    <string name="moc3_replaced_note">已就地替换所选文件；原始版本在下载目录里，需要时可换回。</string>
-    <string name="moc3_not_replaced_note">校验未通过，源文件未被改动；下载目录里那份是本次的备份。</string>
-    <string name="moc3_done_backup_only_fmt">仅完成备份（%1$s），源文件保持原样</string>
-    <string name="moc3_err_write_back_fmt">写回源文件失败：%1$s</string>
+    <!-- 崩溃堆栈只读展示页（crash-stack-trace-activity） -->
+    <string name="crash_report_title">崩溃信息</string>
+    <string name="crash_report_hint">应用意外退出。以下是崩溃堆栈，可长按复制发给开发者：</string>
+    <string name="crash_report_no_stack">（无堆栈信息）</string>
+    <string name="crash_report_back">返回</string>
+
+    <!-- 应用快捷方式（长按桌面图标）：悬浮窗 / 设置 -->
+    <string name="shortcut_overlay_short">悬浮窗</string>
+    <string name="shortcut_overlay_long">一步开启悬浮窗</string>
+    <string name="shortcut_settings_short">设置</string>
+    <string name="shortcut_settings_long">打开 MeaPet 设置</string>
+    <string name="shortcut_disabled">快捷方式暂不可用</string>
 </resources>

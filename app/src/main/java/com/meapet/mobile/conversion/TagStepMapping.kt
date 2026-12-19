@@ -58,12 +58,26 @@ object TagStepMapping {
             ConversionStepId.KNOWLEDGE_SCHEMA_5_6,
             ConversionStepId.CHAT_SCHEMA_1_6,
             ConversionStepId.MEMORY_TO_DIARY,
+            // DLC 装载开关引入版本实证（git tag 逐档 grep）：1.8.1 有 dlc_embedding_enabled，
+            // 1.8.2 起再加 dlc_asr_enabled / dlc_translation_enabled。搬家步按 tag 全挂 ——
+            // 缺席的键在 migrate 里是「旧名不在即跳过」，无副作用；挂漏了某档，那档用户
+            // 拨过的值读不到新名、直接落默认值（等于升级后档位被静默改掉）。
+            ConversionStepId.DLC_SWITCH_RENAME,
         )
         ConversionTag.V1_8_2 -> listOf(
             ConversionStepId.CHAT_SCHEMA_1_6,
             ConversionStepId.MEMORY_TO_DIARY,
+            ConversionStepId.DLC_SWITCH_RENAME,
         )
-        ConversionTag.V1_8_3 -> listOf(ConversionStepId.MEMORY_TO_DIARY)
+        ConversionTag.V1_8_3 -> listOf(
+            ConversionStepId.MEMORY_TO_DIARY,
+            ConversionStepId.DLC_SWITCH_RENAME,
+        )
+        // 这三条已发布版本此前不在 ConversionTag 表上，fromVersionCode 反查为 null（见该处补登记注释）：
+        // 它们到当前的转换动作只有 DLC 开关改名——记忆迁完与 Room schema 迁移都已在各自版本闭合。
+        ConversionTag.V1_8_4 -> listOf(ConversionStepId.DLC_SWITCH_RENAME)
+        ConversionTag.V1_9_0 -> listOf(ConversionStepId.DLC_SWITCH_RENAME)
+        ConversionTag.V1_10_0 -> listOf(ConversionStepId.DLC_SWITCH_RENAME)
         ConversionTag.CURRENT -> emptyList()
     }
 }

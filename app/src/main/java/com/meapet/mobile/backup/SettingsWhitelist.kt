@@ -93,10 +93,14 @@ object SettingsWhitelist {
      * 2026-12-11 再加 1 键（OVERLAY_CONTENT_PROBE_DONE：探针初始化标记，换机后不重跑采样）→ 99。
      * 2026-12-11 新手引导整套删除（merge-mea-pet-mobile-n），两个引导进度键退出表 → 97。
      * 2026-12-13 再加 1 键（MCP 服务器列表）→ 98；MCP token 走凭据前缀，不计入。
+     * 2026-12-15 toolbox 两键随内置裁定退出表（dlc-as-plain-import 步 6）→ 95。
+     * 2026-12-15 再加 1 键（TOOLBOX_ENABLED：小工具功能开关，人裁它作并列设置页、允许是否启用）→ 96。
+     * 2026-12-15 再加 4 键（五项小工具各配独立开关，翻译那项复用 TRANSLATION_ENABLED）→ 100。
      * 2026-12-14 联网搜索自定义档两键（协议 / 端点）入包，原 DeepSeek、AnySearch
-     * 各自的自定义端点两键退役 → 100。
+     * 各自的自定义端点两键退役 → 对面分支同样算到 100（98+2，未含上面的 dlc 键增减）。
+     * 2026-12-19 合并 abd601c8（自定义搜索第四档）后：两条独立演进叠加，实际键数 102。
      */
-    const val KEY_COUNT = 100
+    const val KEY_COUNT = 102
 
     /**
      * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。
@@ -104,8 +108,17 @@ object SettingsWhitelist {
      * 导入侧**静默跳过**：不写回 DataStore，也不整包拒收。没有它们运行如常——
      * 引导已连根删，那份进度无处可去；但拒收会让 1.10.0 及更早的真实备份包在新版本上导不进来。
      */
+    /**
+     * DLC 装载轴退役（人裁 2026-12-13 / 2026-12-14，dlc-as-plain-import）：三条改名键的旧名先登记。
+     * 用户在用值已由 `SettingsManager.migrateDlcKeyNames()` 搬进新名；旧导出包里还带着旧名，
+     * 不登记就整包拒收。`dlc_local_screen_enabled` 随步 2（装载轴整条退役、无对应新名）登记；
+     * `dlc_toolbox_*` 两条随步 6（能力内置、不留开关）登记——旧包里的它们静默跳过即可：
+     * 小工具五项内置恒在，旧值 True 不劣化、False 也只是把「靠声明的装载态」留在旧版本里。
+     */
     private val RETIRED_KEYS = setOf(
         "onboarding_stage", "onboarding_open_count",
+        "dlc_asr_enabled", "dlc_embedding_enabled", "dlc_translation_enabled",
+        "dlc_local_screen_enabled", "dlc_toolbox_imported", "dlc_toolbox_enabled",
         // 2026-12-14 自定义端点独立成第四档前，曾按 provider 存过两份端点；已并入 CUSTOM 档。
         "web_search_deepseek_endpoint", "web_search_anysearch_endpoint",
     )
