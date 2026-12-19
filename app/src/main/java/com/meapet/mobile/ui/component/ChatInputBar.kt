@@ -26,12 +26,13 @@
 
 package com.meapet.mobile.ui.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -97,17 +99,23 @@ fun ChatInputBar(
     // 占位里的桌宠名（人 2026-11-14 指认「给 Mea 发个消息」也是桌宠名）与关于页同源。
     val effectivePlaceholder = placeholder
         ?: stringResource(R.string.chat_input_placeholder, petName)
+    // 档位切换时药丸背景色平滑淡入淡出（M3 指南 1.6 / 6.2）。
+    val barContainerColor by animateColorAsState(
+        targetValue = if (barVisible) MaterialTheme.colorScheme.surfaceContainerHigh
+                      else Color.Transparent,
+        animationSpec = tween(200),
+        label = "chatInputBarColor"
+    )
     Surface(
         modifier = modifier
             .fillMaxWidth()
             // 下边距收窄（12→6）：给下方紧贴的上下文用量条让位，输入框与彩条间距砍半。
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
-        shape = RoundedCornerShape(28.dp),
-        tonalElevation = 8.dp,
+        shape = MaterialTheme.shapes.extraLarge,
+        tonalElevation = 0.dp,
         // 保持 0：投影会渗过半透明填充，在浅色模式下形成一条亮带
         shadowElevation = 0.dp,
-        color = if (barVisible) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
-                else Color.Transparent
+        color = barContainerColor
     ) {
         Row(
             modifier = Modifier

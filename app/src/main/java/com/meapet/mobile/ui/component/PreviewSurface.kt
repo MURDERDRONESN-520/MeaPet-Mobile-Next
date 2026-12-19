@@ -19,7 +19,6 @@
 package com.meapet.mobile.ui.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,7 +35,7 @@ import androidx.compose.ui.unit.dp
 internal fun Modifier.previewSurface(backgroundAlpha: Float): Modifier {
     val stripeColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f * backgroundAlpha)
     return this
-        .clip(RoundedCornerShape(16.dp))
+        .clip(MaterialTheme.shapes.large)
         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f * backgroundAlpha))
         .drawBehind {
             val stroke = 1.dp.toPx()

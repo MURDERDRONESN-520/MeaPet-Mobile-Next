@@ -29,12 +29,22 @@ package com.meapet.mobile.ui.screen.settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +55,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -74,6 +84,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
@@ -242,16 +255,26 @@ internal fun SettingsScreen(
         page = page.parent
     }
 
+    // 滚动联动：内容滚动时顶栏容器色从 surface 平滑过渡到 surfaceContainer（M3 指南 3.1）。
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     // 外层全屏 Box：供全屏层（FAB 等）使用
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         // 让整页躲开软键盘：内容区与 snackbar 槽位都会随之收窄，
         // 撤销条因此落在键盘上方（见 AppSnackbarHost 的说明）
-        modifier = Modifier.imePadding(),
+        modifier = Modifier
+            .imePadding()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(page.titleRes)) },
+                title = {
+                    Text(
+                        text = stringResource(page.titleRes),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
                 navigationIcon = {
                     IconButton(
                         modifier = Modifier,
@@ -270,8 +293,11 @@ internal fun SettingsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = ALPHA_TOP_BAR)
-                )
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                scrollBehavior = scrollBehavior
             )
         }
     ) { padding ->
@@ -282,14 +308,31 @@ internal fun SettingsScreen(
         AnimatedContent(
             targetState = page,
             transitionSpec = {
-                // 与 ChatScreen 的页面过渡保持一致：进入深层从右滑入，返回从左滑入
+                // Shared Axis X（M3 指南 6.3）：进入深层从右滑入，返回从左滑入；
+                // 320ms FastOutSlowIn + 1/4 位移 + 淡入淡出，方向感明确又不生硬。
                 val forward = targetState.ordinal > initialState.ordinal
+                val enterSpec = tween<androidx.compose.ui.unit.IntOffset>(
+                    durationMillis = 320,
+                    easing = FastOutSlowInEasing
+                )
+                val exitSpec = tween<androidx.compose.ui.unit.IntOffset>(
+                    durationMillis = 320,
+                    easing = FastOutSlowInEasing
+                )
                 if (forward) {
-                    (slideInHorizontally { w -> w } + fadeIn())
-                        .togetherWith(slideOutHorizontally { w -> -w / 3 } + fadeOut())
+                    (slideInHorizontally(animationSpec = enterSpec) { w -> w / 4 } +
+                        fadeIn(animationSpec = tween(250)))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = exitSpec) { w -> -w / 4 } +
+                                fadeOut(animationSpec = tween(200))
+                        )
                 } else {
-                    (slideInHorizontally { w -> -w } + fadeIn())
-                        .togetherWith(slideOutHorizontally { w -> w / 3 } + fadeOut())
+                    (slideInHorizontally(animationSpec = enterSpec) { w -> -w / 4 } +
+                        fadeIn(animationSpec = tween(250)))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = exitSpec) { w -> w / 4 } +
+                                fadeOut(animationSpec = tween(200))
+                        )
                 }
             },
             label = "settingsPageTransition"
@@ -481,7 +524,9 @@ internal fun SettingsScreen(
                     }
                 }
 
-                Spacer(Modifier.height(24.dp))
+                // 底部留白：DLC 页右下角悬浮了 48dp 导入按钮（距底 24dp），
+                // 内容末尾必须多让出按钮高度 + 间距，否则最后一张卡会被 FAB 盖住。
+                Spacer(Modifier.height(if (current == SettingsPage.DLC) 96.dp else 24.dp))
             }
         }
 
@@ -625,15 +670,21 @@ private fun RootPage(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
-        shape = RoundedCornerShape(16.dp)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.large,
+        tonalElevation = 0.dp,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = ALPHA_DIVIDER)
+        )
     ) {
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
                 SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
                 if (index != entries.lastIndex) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
+                        modifier = Modifier.padding(start = 72.dp),
                         color = MaterialTheme.colorScheme.outlineVariant
                             .copy(alpha = ALPHA_DIVIDER)
                     )
@@ -649,25 +700,59 @@ private data class SettingsEntry(    val page: SettingsPage,
     val summary: String,
 )
 
-/** 入口行：MD3 ListItem（前置图标 + 标题 + 摘要 + 右侧箭头）。 */
+/** 入口行：MD3 ListItem（色调容器图标 + 标题 + 摘要 + 右侧箭头）。 */
 @Composable
 private fun SettingsEntryRow(
     entry: SettingsEntry,
     onClick: () -> Unit
 ) {
+    // 微交互（M3 指南 7.1）：按压时轻微收缩 + 弹簧回弹，保留系统涟漪。
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.98f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "settingsRowScale"
+    )
+    val indication = LocalIndication.current
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        // 容器透明，露出外层卡片的半透明底色（否则 ListItem 会盖上不透明 surface）
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = indication,
+                onClick = onClick
+            ),
+        // 容器透明，露出外层卡片的表面容器色（否则 ListItem 会盖上不透明 surface）
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = {
-            Icon(
-                painter = painterResource(entry.iconRes),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(entry.iconRes),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        },
+        headlineContent = {
+            Text(
+                text = stringResource(entry.page.titleRes),
+                style = MaterialTheme.typography.titleMedium
             )
         },
-        headlineContent = { Text(stringResource(entry.page.titleRes)) },
         supportingContent = {
             Text(
                 text = entry.summary,
