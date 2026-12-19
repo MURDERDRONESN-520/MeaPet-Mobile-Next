@@ -245,20 +245,17 @@ object TouchMapping {
     /**
      * 已知「来自 [device] 这台设备」的原始坐标 → 屏幕像素（按 0..max 的比例缩放）。
      *
-     * - 设备 max 已知（`getevent -i` 里读到了）→ 直接用 `raw / max * screenPx`；
-     * - 设备 max 未知 → 用**这台设备自己报过的最大 raw 值**当 max（`observedMax(raw)`，
-     *   调用方在流里累积）；还没见过更大的值（就是第一次的那个 raw）→ 比例就是
-     *   `raw / raw = 1` → 饱和成满屏 [screenPx]，不会把坐标压到左/上边缘变成「只偏一边」。
-     *
-     * 这样 max 误取成别台设备的（手写笔 0..255、横屏面板 0..4799 …）也不会把坐标夹死。
+     * 口径：`m = maxOf(设备 max, 这台设备实测最大 raw)`。
+     * - 设备 max 已知且 ≥ 实测最大 raw（正常情况）→ 用设备 max：`raw / max * screenPx`；
+     * - 设备 max 未知（0）→ 用实测最大 raw：第一次见过时 `raw / raw = 1`（满屏），
+     *   之后 raw 越来越小时比例线性下降，不会把坐标压到 0；
+     * - 设备 max 比实测 raw 还小（max 误取成别台设备的，如手写笔 0..255）→ 以实测最大 raw 为准，
+     *   否则 `coerceIn(0, max)` 会把触屏坐标全夹成 max → 饱和到屏幕最右/最下（「只偏一边」）。
+     * - 两者都 0 → 以 screenPx 兜底。
      */
     fun rawToPixelForDevice(raw: Int, max: Int, observedMax: Int, screenPx: Int): Float {
         if (screenPx <= 0) return 0f
-        val m = when {
-            max > 0 -> max
-            observedMax > 0 -> observedMax
-            else -> screenPx
-        }
+        val m = maxOf(max, observedMax).takeIf { it > 0 } ?: screenPx
         val v = raw.toFloat().coerceIn(0f, m.toFloat())
         return v / m * screenPx
     }
