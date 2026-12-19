@@ -584,7 +584,7 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        shape = RoundedCornerShape(12.dp)
+        shape = MaterialTheme.shapes.medium
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             when (val st = state.smolVlmModelState) {
@@ -654,7 +654,7 @@ private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        shape = RoundedCornerShape(12.dp)
+        shape = MaterialTheme.shapes.medium
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             when (val st = state.ppOcrModelState) {
