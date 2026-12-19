@@ -803,6 +803,9 @@ class MainActivity : ComponentActivity() {
             // 1. 悬浮窗菜单「关闭悬浮窗」；2. 设置里「悬浮窗」开关关掉；3. 进程被杀。
             // （原来这里有个「从桌面返回时自动关悬浮窗」——它导致「开悬浮窗→进软件→退软件」
             // 时悬浮窗被杀，本次删掉。）
+            // Activity 重新回到前台：清零「销毁 Activity 时托付 Service 收尾共享单例」的标记，
+            // 否则之后关悬浮窗时 Service onDestroy 会把本 Activity 正在用的 PetRenderBackend 单例释放掉。
+            Live2dRenderState.setPendingSharedDispose(false)
         } catch (e: Exception) {
             Log.e(TAG, "onStart error: ${e.message}")
         }

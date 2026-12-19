@@ -172,6 +172,7 @@ class OverlayTouchHandler(
         cancelLongPressTimer()
         longPressFired = false
         longPressResizing = false
+        gestureActive = false   // 服务销毁后不再接续任何手势
     }
 
     fun handleTouch(event: MotionEvent) {
