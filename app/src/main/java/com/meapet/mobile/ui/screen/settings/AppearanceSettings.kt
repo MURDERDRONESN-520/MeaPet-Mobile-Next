@@ -187,6 +187,16 @@ internal fun OverlayWindowSection(
         darkTheme = darkTheme,
         onCheckedChange = { viewModel.updateOverlayWinAuto(it) }
     )
+
+    // 跟随手指：手指在屏幕任意位置移动时模型转头看过去。
+    // 说明只给状态提示（需 Shizuku 授权读触摸），介绍归 README。
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_overlay_touch_follow),
+        description = stringResource(R.string.settings_overlay_touch_follow_desc),
+        checked = state.overlayTouchFollow,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateOverlayTouchFollow(it) }
+    )
 }
 
 /**

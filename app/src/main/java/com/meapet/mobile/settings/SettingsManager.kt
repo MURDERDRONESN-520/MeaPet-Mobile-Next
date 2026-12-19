@@ -178,6 +178,7 @@ class SettingsManager(
     private val KEY_OVERLAY_ART_H_DP = floatPreferencesKey(SettingsKeys.OVERLAY_ART_H_DP)
     private val KEY_OVERLAY_WIN_AUTO = booleanPreferencesKey(SettingsKeys.OVERLAY_WIN_AUTO)
     private val KEY_OVERLAY_CONTENT_PROBE_DONE = booleanPreferencesKey(SettingsKeys.OVERLAY_CONTENT_PROBE_DONE)
+    private val KEY_OVERLAY_TOUCH_FOLLOW = booleanPreferencesKey(SettingsKeys.OVERLAY_TOUCH_FOLLOW)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_SHOW_AVATAR = booleanPreferencesKey(SettingsKeys.SHOW_AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
@@ -483,6 +484,11 @@ class SettingsManager(
      */
     val overlayWinSpecFlow: Flow<OverlayWinSpec> = dataStore.data.map { prefs ->
         overlayWinSpecFrom(prefs)
+    }
+
+    /** 悬浮窗「跟随手指」开关流（默认开）。 */
+    val overlayTouchFollowFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_OVERLAY_TOUCH_FOLLOW] ?: SettingsKeys.Defaults.OVERLAY_TOUCH_FOLLOW
     }
 
     /** 形象摆位的全局偏移（屏幕比例，正=右/下）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -1026,6 +1032,15 @@ class SettingsManager(
     /** 标记探针初始化完成（首次量测回填后调用一次）。 */
     suspend fun setOverlayContentProbeDone() {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_CONTENT_PROBE_DONE] = true }
+    }
+
+    /** 悬浮窗「跟随手指」是否开启（默认开）。同步读，供服务侧建窗时取初值。 */
+    fun isOverlayTouchFollow(): Boolean =
+        currentPrefs()[KEY_OVERLAY_TOUCH_FOLLOW] ?: SettingsKeys.Defaults.OVERLAY_TOUCH_FOLLOW
+
+    /** 写悬浮窗「跟随手指」开关。 */
+    suspend fun setOverlayTouchFollow(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_TOUCH_FOLLOW] = enabled }
     }
 
     /**
