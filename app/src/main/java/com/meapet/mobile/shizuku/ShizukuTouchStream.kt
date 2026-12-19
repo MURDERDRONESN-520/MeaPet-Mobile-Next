@@ -40,8 +40,8 @@ import kotlin.coroutines.coroutineContext
  *
  * ## 设备坐标最大值
  * `getevent -l` 的 ABS_MT 坐标是设备原始值（0..max），不是屏幕像素。最大值靠
- * `getevent -i` 的 `ABS_MT_POSITION_X : ... max N` 读（[GeteventParser.parseMaxFromInfo]），
- * 读不到时由 [com.meapet.mobile.live2d.overlay.TouchMapping] 兜底。
+ * `getevent -i` 按设备分块读（[readDeviceMaxes] → [GeteventParser.parseDeviceMaxes]），
+ * 读不到时由 [com.meapet.mobile.live2d.overlay.TouchMapping.rawToPixelForDevice] 用实测最大 raw 兜底。
  *
  * ## 生命周期
  * [stream] 是挂起函数：在调用方的协程里一直读到流结束（`getevent` 被杀 / 进程死亡）。
@@ -51,9 +51,6 @@ import kotlin.coroutines.coroutineContext
 object ShizukuTouchStream {
 
     private const val TAG = "ShizukuTouchStream"
-
-    /** 读流时每多久检查一次协程活性（`readLine` 阻塞时用不了 isActive，故不单靠它）。 */
-    private const val POLL_MS = 1000L
 
     /** 读 `getevent -i` 拿坐标最大值时的超时。 */
     private const val INFO_TIMEOUT_MS = 5000L
@@ -100,26 +97,13 @@ object ShizukuTouchStream {
         }
     }
 
-    /**
-     * 读 `getevent -i` 输出，取 `ABS_MT_POSITION_X` 的 max（设备原始坐标最大值）。
-     * 拿不到（无 Shizuku / 没输出 / 解析不出）返回 null。
-     */
-    suspend fun readMaxCoordinate(): Int? {
+    /** 按设备分组的坐标 max（设备节点 → max），取自 `getevent -i`。 */
+    suspend fun readDeviceMaxes(): GeteventParser.DeviceMaxes? {
         val svc = ShizukuShell.service() ?: return null
         val out = withTimeoutOrNull(INFO_TIMEOUT_MS) {
             runCatching { ShizukuShell.exec(svc, arrayOf("getevent", "-i")) }.getOrNull()
         } ?: return null
-        return GeteventParser.parseMaxFromInfo(out)
-    }
-
-    /** 同 [readMaxCoordinate]，X/Y 一起取（各自 max 可能不同；拿不到返回 null）。 */
-    data class MaxXY(val x: Int?, val y: Int?)
-
-    suspend fun readMaxXY(): MaxXY {
-        val svc = ShizukuShell.service() ?: return MaxXY(null, null)
-        val out = withTimeoutOrNull(INFO_TIMEOUT_MS) {
-            runCatching { ShizukuShell.exec(svc, arrayOf("getevent", "-i")) }.getOrNull()
-        } ?: return MaxXY(null, null)
-        return MaxXY(GeteventParser.parseMaxFromInfo(out), GeteventParser.parseMaxYFromInfo(out))
+        val m = GeteventParser.parseDeviceMaxes(out)
+        return if (m.x.isEmpty() && m.y.isEmpty()) null else m
     }
 }

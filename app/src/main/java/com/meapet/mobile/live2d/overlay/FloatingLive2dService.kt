@@ -279,7 +279,21 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     /** 全局触摸流（getevent）的会话 job；无 Shizuku 授权时为 null。 */
     private var globalTouchJob: Job? = null
-    /** 全局触摸坐标的最大值（设备原始值，getevent -i 读；0 = 用 TouchMapping 兜底）。 */
+    /**
+     * 全局触摸的「主触屏」设备路径（第一次见到有 X/Y 帧的设备；之后再见到别台设备的帧就忽略）。
+     *
+     * `getevent -l` 是多设备混流：手写笔、虚拟面板、外接触屏都可能带 `ABS_MT_POSITION_X/Y`。
+     * 只认第一台真的发了坐标的设备（就是用户手指用的那块触屏），避免别台设备的坐标把视线拽偏。
+     * 旧实现不看设备，A 设备的 X 和 B 设备的 Y 还会被拼成同一帧。
+     */
+    @Volatile private var touchDevice: String = ""
+    /** 每台设备实测过的坐标最大值（设备原始值；稀疏映射，IO 线程写、IO 线程读）。 */
+    private var touchObservedMaxX = HashMap<String, Int>()
+    private var touchObservedMaxY = HashMap<String, Int>()
+    /** 每台设备在 `getevent -i` 里读到的 ABS_MT_POSITION_X/Y 最大值。 */
+    private val touchDeviceMaxX = HashMap<String, Int>()
+    private val touchDeviceMaxY = HashMap<String, Int>()
+    /** 全局触摸坐标的最大值（所有设备里取最大，兼容旧的「X/Y 各一个 max」口径；0 = 未知）。 */
     @Volatile private var touchMaxX = 0
     @Volatile private var touchMaxY = 0
     /** 本次悬浮窗生命周期内是否已经提示过「没 Shizuku 授权，全局跟手不可用」（只提醒一次）。 */
@@ -421,7 +435,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     val finX = if (kotlin.math.abs(tx - nx) < OverlayTouchLook.REST_EPSILON) tx else nx
                     val finY = if (kotlin.math.abs(ty - ny) < OverlayTouchLook.REST_EPSILON) ty else ny
                     lookX = finX; lookY = finY
-                    PetRenderBackend.setLook(finX, finY)
+                    PetRenderBackend.setLook(finX, finY, fromOverlay = true)
                 }
                 delay(16L)
             }
@@ -433,6 +447,13 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      *
      * 没 Shizuku 授权 / 拿不到服务 → 不起流，只保留 [onFingerPosition] 的窗口内跟手，
      * 并在气泡里提示一次（不强制、不拦启动）。
+     *
+     * 多设备口径（2026-12-19 修「只往右偏」）：
+     * - `getevent -l` 是所有输入设备的混流（触屏 / 手写笔 / 虚拟面板 …）。[GeteventParser.Accumulator]
+     *   已按设备分开攒 X/Y；这里再只认「第一台真的发了坐标的设备」为主触屏，别台设备的帧忽略。
+     * - 设备 max 取 `getevent -i` 里**这台设备**的 max；读不到就用这台设备实测过的最大 raw 当 max，
+     *   避免把别的设备的小 max 当成自己的把坐标夹死。
+     * - 流一结束就把视线目标归零，不会停在最后那个方向。
      */
     private fun startGlobalTouchIfPermitted() {
         if (!touchFollowEnabled) return
@@ -446,41 +467,78 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             return
         }
         globalTouchJob = serviceScope.launch(Dispatchers.IO) {
-            // 设备原始坐标的最大值（getevent -i 的 ABS_MT_POSITION_X max）。读不到就留 0，
-            // TouchMapping 兜底按 1080 算。X/Y 一般同一个最大值（竖屏设备），沿用 X。
-            ShizukuTouchStream.readMaxXY().let { mm ->
-                val mx = mm.x
-                val my = mm.y
-                if (mx != null) touchMaxX = mx
-                if (my != null) touchMaxY = my
-                Log.d(TAG, "getevent max: x=${mx ?: "null"} y=${my ?: "null"} (0 = 兜底 ${TouchMapping.FALLBACK_MAX})")
+            // 设备原始坐标的最大值（getevent -i 的 ABS_MT_POSITION_X/Y max，每台设备单独一份）。
+            // 设备 max 拿不到时由 TouchMapping.rawToPixelForDevice 用「这台设备实测最大 raw」兜底。
+            val info = runCatching { ShizukuTouchStream.readDeviceMaxes() }.getOrNull()
+            if (info != null) {
+                touchDeviceMaxX.clear(); touchDeviceMaxX.putAll(info.x)
+                touchDeviceMaxY.clear(); touchDeviceMaxY.putAll(info.y)
+                touchMaxX = info.x.values.maxOrNull() ?: 0
+                touchMaxY = info.y.values.maxOrNull() ?: 0
+                Log.d(TAG, "getevent device max: x=$touchMaxX y=$touchMaxY (${info.x.size} devices)")
+            } else {
+                Log.w(TAG, "getevent -i 读不到设备 max，用实测最大 raw 兜底")
             }
+            // 每次起流都重新确定主触屏（用户可能换了设备）。上一轮锁定的设备作废。
+            touchDevice = ""
+            touchObservedMaxX.clear(); touchObservedMaxY.clear()
             val acc = GeteventParser.Accumulator()
-            val started = ShizukuTouchStream.stream { line ->
-                when (val ev = acc.feed(line)) {
-                    is GeteventParser.Event.TouchDown -> {
-                        if (!ev.present) { pendingLookX = 0f; pendingLookY = 0f }
+            var lastLogMs = 0L
+            val started = ShizukuTouchStream.stream lineLoop@{ line ->
+                val ev = acc.feed(line) ?: return@lineLoop
+                if (ev is GeteventParser.Event.TouchDown) {
+                    // 只有主触屏的抬手才算（别台设备的抬手不能把主屏上的手指归零）
+                    val fromMain = touchDevice.isEmpty() || ev.device == touchDevice ||
+                        ev.device == GeteventParser.UNKNOWN_DEVICE
+                    if (!ev.present && fromMain) {
+                        pendingLookX = 0f; pendingLookY = 0f
                     }
-                    is GeteventParser.Event.Move -> {
-                        if (touchFollowEnabled) {
-                            val dm = resources.displayMetrics
-                            val s = winSnap()
-                            if (s[2] > 0 && s[3] > 0) {
-                                val px = TouchMapping.rawToPixel(ev.x, touchMaxX, dm.widthPixels)
-                                val py = TouchMapping.rawToPixel(ev.y, touchMaxY, dm.heightPixels)
-                                val (dx, dy) = OverlayTouchLook.mapToLook(
-                                    fingerX = px, fingerY = py,
-                                    winX = s[0], winY = s[1], winW = s[2], winH = s[3],
-                                    screenW = dm.widthPixels, screenH = dm.heightPixels,
-                                )
-                                pendingLookX = dx; pendingLookY = dy
-                                // pump 在主线程常驻（ensureLookPump 在 onCreate 已启动），
-                                // 这里只改 pending，不切主线程。
-                            }
-                        }
-                    }
-                    null -> Unit
+                    return@lineLoop
                 }
+                val move = ev as GeteventParser.Event.Move
+                if (!touchFollowEnabled) return@lineLoop
+                // 锁定主触屏：第一台真的发坐标的设备。别台设备（手写笔/虚拟面板/外接触屏）
+                // 的帧直接忽略，避免把视线拽到不该去的地方。
+                val dev = move.device
+                if (dev.isNotEmpty()) {
+                    if (touchDevice.isEmpty()) {
+                        touchDevice = dev
+                        Log.d(TAG, "跟随手指：锁定触屏设备 $dev")
+                    } else if (dev != touchDevice) {
+                        return@lineLoop   // 别台设备的帧 → 不处理
+                    }
+                }
+                // 记下这台设备见过的最大 raw（设备 max 未知时的比例尺兜底）
+                val omx = maxOf(touchObservedMaxX[dev] ?: 0, move.x)
+                val omy = maxOf(touchObservedMaxY[dev] ?: 0, move.y)
+                touchObservedMaxX[dev] = omx
+                touchObservedMaxY[dev] = omy
+                val dm = resources.displayMetrics
+                val s = winSnap()
+                if (s[2] <= 0 || s[3] <= 0) return@lineLoop
+                val mx = touchDeviceMaxX[dev] ?: touchMaxX
+                val my = touchDeviceMaxY[dev] ?: touchMaxY
+                val px = TouchMapping.rawToPixelForDevice(move.x, mx, omx, dm.widthPixels)
+                val py = TouchMapping.rawToPixelForDevice(move.y, my, omy, dm.heightPixels)
+                val (dx, dy) = OverlayTouchLook.mapToLook(
+                    fingerX = px, fingerY = py,
+                    winX = s[0], winY = s[1], winW = s[2], winH = s[3],
+                    screenW = dm.widthPixels, screenH = dm.heightPixels,
+                )
+                pendingLookX = dx; pendingLookY = dy
+                // 诊断日志：每 1s 一条。定位「只往右偏」时看 raw/max/om/px/win/screen/look 哪一环偏了。
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastLogMs >= 1000L) {
+                    lastLogMs = now
+                    Log.d(TAG, "follow raw=(${move.x},${move.y}) max=($mx,$my) om=($omx,$omy) " +
+                        "px=($px,$py) win=(${s[0]},${s[1]},${s[2]},${s[3]}) " +
+                        "screen=(${dm.widthPixels},${dm.heightPixels}) look=($dx,$dy)")
+                }
+                // pump 在主线程常驻（ensureLookPump 在 onCreate 已启动），这里只改 pending，不切主线程。
+            }
+            // 流结束（正常 EOF 或异常）：把视线目标归零，否则会停在最后那个方向（「一直往右偏」的来源之一）
+            withContext(Dispatchers.Main.immediate) {
+                pendingLookX = 0f; pendingLookY = 0f
             }
             if (!started) {
                 // 流没起来（Shizuku 中途失效）：退回窗口内跟手
@@ -823,7 +881,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         stopWindowPosPolling()
         // touchHandler 是 by lazy：直接调会触发懒初始化（无害），runCatching 兜底
         runCatching { touchHandler.cancelPending() }
-        PetRenderBackend.setLook(0f, 0f)
+        PetRenderBackend.setLook(0f, 0f, fromOverlay = true)
         // 收尾子窗口：先取消协程与延迟任务、隐藏输入框（收起键盘），再逐个销毁，
         // 避免服务销毁后 Handler 任务仍引用已移除的视图
         serviceScope.cancel()

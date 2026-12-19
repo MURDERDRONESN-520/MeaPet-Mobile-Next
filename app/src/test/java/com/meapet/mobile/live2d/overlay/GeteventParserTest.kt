@@ -137,4 +137,130 @@ class GeteventParserTest {
         assertEquals(4799, GeteventParser.parseMaxYFromInfo(info))
         assertNull(GeteventParser.parseMaxYFromInfo("no abs"))
     }
+
+    /**
+     * 回归（2026-12-19，「只往右偏」）：X/Y 必须来自同一台设备。
+     * 旧实现不记设备：A 设备的 X + B 设备的 Y + A 的 SYN_REPORT 会拼出一帧乱坐标。
+     * 现在 A 只有 X 时 SYN 不成帧；B 的 Y 与 B 的 SYN 才成帧。
+     */
+    @Test
+    fun interleavedDevicesDoNotMixCoordinates() {
+        val acc = GeteventParser.Accumulator()
+        // 设备 A（如手写笔）只来了 X
+        assertNull(acc.feed("/dev/input/event1: EV_ABS ABS_MT_POSITION_X 00000010"))
+        // 设备 B（触屏）来了 Y
+        assertNull(acc.feed("/dev/input/event5: EV_ABS ABS_MT_POSITION_Y 00000c00"))
+        // A 的 SYN：A 只有 X 没有 Y → 不成帧
+        assertNull(acc.feed("/dev/input/event1: EV_SYN SYN_REPORT 00000000"))
+        // B 补了 X，然后 B 的 SYN → 成帧且是 B 自己的坐标
+        assertNull(acc.feed("/dev/input/event5: EV_ABS ABS_MT_POSITION_X 00000800"))
+        val ev = acc.feed("/dev/input/event5: EV_SYN SYN_REPORT 00000000")
+        assertTrue(ev is GeteventParser.Event.Move)
+        ev as GeteventParser.Event.Move
+        assertEquals(0x800, ev.x)
+        assertEquals(0xc00, ev.y)
+        assertEquals("/dev/input/event5", ev.device)
+    }
+
+    /** 同一台设备连续两帧：帧后清空，不会把上一帧的 X 带到下一帧。 */
+    @Test
+    fun singleDeviceFrameResetsAfterSyn() {
+        val acc = GeteventParser.Accumulator()
+        assertNull(acc.feed("/dev/input/event5: EV_ABS ABS_MT_POSITION_X 00000100"))
+        assertNull(acc.feed("/dev/input/event5: EV_ABS ABS_MT_POSITION_Y 00000200"))
+        val first = acc.feed("/dev/input/event5: EV_SYN SYN_REPORT 00000000") as GeteventParser.Event.Move
+        assertEquals(0x100, first.x)
+        assertNull(acc.feed("/dev/input/event5: EV_SYN SYN_REPORT 00000000"))
+        // 只来 Y 不来 X → 不成帧（不会沿用旧 X）
+        assertNull(acc.feed("/dev/input/event5: EV_ABS ABS_MT_POSITION_Y 00000300"))
+        assertNull(acc.feed("/dev/input/event5: EV_SYN SYN_REPORT 00000000"))
+    }
+
+    /** TouchDown 也带设备路径；行里没有设备前缀时是 UNKNOWN_DEVICE。 */
+    @Test
+    fun touchDownCarriesDevicePath() {
+        val acc = GeteventParser.Accumulator()
+        val down = acc.feed("/dev/input/event5: EV_ABS ABS_MT_TRACKING_ID 00000001") as GeteventParser.Event.TouchDown
+        assertEquals("/dev/input/event5", down.device)
+        assertTrue(down.present)
+        val bare = GeteventParser.parseLine("EV_ABS ABS_MT_POSITION_X 00000100")
+        assertTrue(bare is GeteventParser.Parsed.PositionX)
+        val acc2 = GeteventParser.Accumulator()
+        val up = acc2.feed("EV_ABS ABS_MT_TRACKING_ID ffffffff") as GeteventParser.Event.TouchDown
+        assertEquals(GeteventParser.UNKNOWN_DEVICE, up.device)
+    }
+
+    /** 带时间戳前缀的行（getevent -t）里设备路径仍能抠出来。 */
+    @Test
+    fun timestampedLineStillYieldsDevicePath() {
+        val line = "[  123.456789] /dev/input/event5: EV_ABS ABS_MT_POSITION_X 00000100"
+        assertEquals("/dev/input/event5", GeteventParser.deviceOf(line))
+        val acc = GeteventParser.Accumulator()
+        assertNull(acc.feed(line))
+        assertNull(acc.feed("[  123.456789] /dev/input/event5: EV_ABS ABS_MT_POSITION_Y 00000200"))
+        val ev = acc.feed("[  123.456789] /dev/input/event5: EV_SYN SYN_REPORT 00000000") as GeteventParser.Event.Move
+        assertEquals(0x100, ev.x)
+        assertEquals(0x200, ev.y)
+        assertEquals("/dev/input/event5", ev.device)
+    }
+
+    /**
+     * 回归（「只往右偏」）：max 误取到别台设备（手写笔 0..255）时，按**本设备实测最大 raw**
+     * 当比例尺，不会把触屏坐标（如 x=1000）夹成 255 然后饱和到屏幕右边。
+     */
+    @Test
+    fun rawToPixelForDeviceUsesObservedMaxWhenDeviceMaxWrong() {
+        // 设备 max 读错了（255），但本设备见过的最大 raw 是 1000 → 用 1000
+        val px = TouchMapping.rawToPixelForDevice(raw = 500, max = 255, observedMax = 1000, screenPx = 1000)
+        assertEquals(500f, px, 1e-3f)
+        // 设备 max 正确时优先用它
+        val px2 = TouchMapping.rawToPixelForDevice(raw = 500, max = 2000, observedMax = 1000, screenPx = 1000)
+        assertEquals(250f, px2, 1e-3f)
+        // 刚按下第一帧：observedMax == raw → 比例 raw/raw = 1（饱和满屏而不是 0）
+        val px3 = TouchMapping.rawToPixelForDevice(raw = 1000, max = 0, observedMax = 1000, screenPx = 1000)
+        assertEquals(1000f, px3, 1e-3f)
+    }
+
+    /** `getevent -i` 的输出按设备分块解析：每台设备各自的 max，只收带 ABS_MT_POSITION_X/Y 的。 */
+    @Test
+    fun parseDeviceMaxesGroupsByDevice() {
+        val info = """
+            add device 6: /dev/input/event5
+              name:     "Goodix Capacitive TouchScreen"
+              ABS_MT_POSITION_X : value 0, min 0, max 1439, fuzz 0, flat 0, resolution 0
+              ABS_MT_POSITION_Y : value 0, min 0, max 3199, fuzz 0, flat 0, resolution 0
+            add device 7: /dev/input/event1
+              name:     "gpio-keys"
+              KEY_POWER : value 0, min 0, max 1
+            add device 8: /dev/input/event2
+              name:     "Stylus"
+              ABS_MT_POSITION_X : value 0, min 0, max 255, fuzz 0
+              ABS_MT_POSITION_Y : value 0, min 0, max 255, fuzz 0
+        """.trimIndent()
+        val m = GeteventParser.parseDeviceMaxes(info)
+        assertEquals(1439, m.x["/dev/input/event5"])
+        assertEquals(3199, m.y["/dev/input/event5"])
+        assertEquals(255, m.x["/dev/input/event2"])
+        assertNull(m.x["/dev/input/event1"])
+        assertEquals(2, m.x.size)
+    }
+
+    /** 旧格式（没有 `add device` 前缀，直接 `/dev/input/eventN` 起头）也认。 */
+    @Test
+    fun parseDeviceMaxesAcceptsPlainDeviceLines() {
+        val info = """
+            /dev/input/event5
+              ABS_MT_POSITION_X : value 0, min 0, max 2159, fuzz 0, flat 0, resolution 0
+              ABS_MT_POSITION_Y : value 0, min 0, max 4799
+        """.trimIndent()
+        val m = GeteventParser.parseDeviceMaxes(info)
+        assertEquals(2159, m.x["/dev/input/event5"])
+        assertEquals(4799, m.y["/dev/input/event5"])
+    }
+
+    @Test
+    fun parseDeviceMaxesReturnsEmptyWhenNoAbs() {
+        val m = GeteventParser.parseDeviceMaxes("no devices here")
+        assertTrue(m.x.isEmpty() && m.y.isEmpty())
+    }
 }

@@ -50,16 +50,32 @@ object GeteventParser {
 
     /** 一条解析出来的 getevent 事件。 */
     sealed interface Event {
-        /** 一根手指按下/抬起变化：`present=true` 表示有手指在屏幕上。 */
-        data class TouchDown(val present: Boolean) : Event
+        /**
+         * 一根手指按下/抬起变化：`present=true` 表示有手指在屏幕上。
+         * [device] 是这条事件来自的设备节点（如 `/dev/input/event5`），没有设备前缀时为 [UNKNOWN_DEVICE]。
+         */
+        data class TouchDown(val present: Boolean, val device: String = UNKNOWN_DEVICE) : Event
 
-        /** 一批事件里攒下的坐标（到 SYN_REPORT 才发）。x/y 为原始坐标，未换算。 */
-        data class Move(val x: Int, val y: Int) : Event
+        /**
+         * 一批事件里攒下的坐标（到 SYN_REPORT 才发）。x/y 为原始坐标，未换算。
+         * [device] 同 [TouchDown.device]：这一帧的 X/Y 只来自**同一台**设备。
+         */
+        data class Move(val x: Int, val y: Int, val device: String = UNKNOWN_DEVICE) : Event
     }
 
-    private val DEVICE_PREFIX = Regex("""^(/dev/input/\S+):\s+(.*)$""")
+    /** 行里抠不出设备前缀时的占位（行格式不带 `/dev/input/eventN:`，如部分 ROM）。 */
+    const val UNKNOWN_DEVICE = ""
+
+    /**
+     * 从一行里抠设备路径。`getevent -l` 的行是 `/dev/input/eventN: ...`；带时间戳前缀
+     * （`getevent -t`）时前面会多一段 `[ 123.456] `，所以设备路径不锚在行首。
+     */
+    private val DEVICE_PATH = Regex("""(?:^|\s)(/dev/input/\S+?):""")
     private val TAG = Regex("""(ABS_MT_TRACKING_ID|ABS_MT_POSITION_X|ABS_MT_POSITION_Y|SYN_REPORT)\s+([0-9a-fA-F]+)""")
     private const val TRACKING_ID_UP = -1
+
+    /** 一行里出现的设备路径；没有则 [UNKNOWN_DEVICE]。 */
+    fun deviceOf(line: String): String = DEVICE_PATH.find(line)?.groupValues?.get(1) ?: UNKNOWN_DEVICE
 
     /**
      * 一行 → [Parsed]；解析不出来返回 null（读循环里直接跳过）。
@@ -86,27 +102,45 @@ object GeteventParser {
         object Syn : Parsed
     }
 
+    /** 一台设备攒着的坐标（X/Y 必须来自同一台设备）。 */
+    private class Pending {
+        var x: Int? = null
+        var y: Int? = null
+    }
+
     /**
      * 逐行喂给一个累加器：把「一行一行 parse」和「到 SYN_REPORT 才吐一帧」的时序
      * 收在一处。Service 侧的读循环只需要调 [feed]。
+     *
+     * ## 为什么要按设备分开攒
+     * `getevent -l` 输出是**所有输入设备的混流**：同一台手机常有触屏、手写笔、虚拟/外接面板
+     * 等多台带 `ABS_MT_POSITION_X/Y` 的设备。旧实现对 X/Y 不记设备，A 设备的 X 和 B 设备的 Y
+     * 会被拼进同一帧（A 的 X、B 的 SYN_REPORT 也能成帧），手指坐标变成乱值 → 视线恒偏同一方向。
+     * 现在每台设备的坐标各攒一份，SYN_REPORT 只结算**该设备自己**的那份。只有一个设备发数据时
+     * 行为与旧实现完全一致。
      */
     class Accumulator {
-        private var pendingX: Int? = null
-        private var pendingY: Int? = null
+        private val pendingByDevice = HashMap<String, Pending>()
 
         /** 喂一行，返回需要消费的事件；通常为 null，到 SYN_REPORT 时返回一帧 Move。 */
         fun feed(line: String): Event? {
-            when (val p = parseLine(line)) {
-                null -> return null
-                is Parsed.TrackingId -> return Event.TouchDown(p.present)
-                is Parsed.PositionX -> { pendingX = p.x; return null }
-                is Parsed.PositionY -> { pendingY = p.y; return null }
+            val p = parseLine(line) ?: return null
+            val dev = deviceOf(line)
+            return when (p) {
+                is Parsed.TrackingId -> Event.TouchDown(p.present, dev)
+                is Parsed.PositionX -> {
+                    pendingByDevice.getOrPut(dev) { Pending() }.x = p.x
+                    null
+                }
+                is Parsed.PositionY -> {
+                    pendingByDevice.getOrPut(dev) { Pending() }.y = p.y
+                    null
+                }
                 Parsed.Syn -> {
-                    val x = pendingX
-                    val y = pendingY
-                    pendingX = null
-                    pendingY = null
-                    return if (x != null && y != null) Event.Move(x, y) else null
+                    val d = pendingByDevice.remove(dev) ?: return null
+                    val x = d.x
+                    val y = d.y
+                    if (x != null && y != null) Event.Move(x, y, dev) else null
                 }
             }
         }
@@ -134,6 +168,50 @@ object GeteventParser {
         val all = re.findAll(info).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
         return all.maxOrNull()
     }
+
+    /** 按设备分组的 `getevent -i` max 表（设备路径 → max）。 */
+    data class DeviceMaxes(val x: Map<String, Int>, val y: Map<String, Int>)
+
+    /**
+     * 解析 `getevent -i` 的输出，按设备节点分块取 `ABS_MT_POSITION_X/Y` 的 max。
+     *
+     * 输出形如（每台设备先一行 `add device N: /dev/input/eventN`，随后一行 `name: ...` 和若干 `ABS_MT...` 行）：
+     * ```
+     * add device 6: /dev/input/event5
+     *   name:     "Goodix Capacitive TouchScreen"
+     *   ABS_MT_POSITION_X : value 0, min 0, max 1439, fuzz 0 ...
+     *   ABS_MT_POSITION_Y : value 0, min 0, max 3199, ...
+     * add device 7: /dev/input/event1
+     *   name:     "gpio-keys"
+     * ```
+     * 也兼容不带 `add device` 前缀、直接以 `/dev/input/eventN` 开头的旧格式。
+     * 返回的表里只含**真的带了 ABS_MT_POSITION_X/Y** 的设备；解析不到时表为空。
+     */
+    fun parseDeviceMaxes(info: String): DeviceMaxes {
+        val x = HashMap<String, Int>()
+        val y = HashMap<String, Int>()
+        var current: String? = null
+        val devLine = Regex("""(?:add device\s+\d+:\s*)?(/dev/input/\S+)""")
+        val xLine = Regex("""ABS_MT_POSITION_X[^\n]*?\bmax\s*[:=]?\s*(\d+)""")
+        val yLine = Regex("""ABS_MT_POSITION_Y[^\n]*?\bmax\s*[:=]?\s*(\d+)""")
+        for (raw in info.lineSequence()) {
+            val line = raw.trim()
+            val d = devLine.find(line)
+            // 「add device N: /dev/input/eventN」或一张以设备路径开头的行 → 换设备
+            if (d != null && (line.startsWith("add device") || line.startsWith("/dev/input"))) {
+                current = d.groupValues[1]
+                continue
+            }
+            val dev = current ?: continue
+            xLine.find(line)?.groupValues?.get(1)?.toIntOrNull()?.let { v ->
+                x[dev] = maxOf(x[dev] ?: 0, v)
+            }
+            yLine.find(line)?.groupValues?.get(1)?.toIntOrNull()?.let { v ->
+                y[dev] = maxOf(y[dev] ?: 0, v)
+            }
+        }
+        return DeviceMaxes(x, y)
+    }
 }
 
 /**
@@ -159,6 +237,27 @@ object TouchMapping {
             max > 0 -> max
             screenPx > 0 -> screenPx
             else -> FALLBACK_MAX
+        }
+        val v = raw.toFloat().coerceIn(0f, m.toFloat())
+        return v / m * screenPx
+    }
+
+    /**
+     * 已知「来自 [device] 这台设备」的原始坐标 → 屏幕像素（按 0..max 的比例缩放）。
+     *
+     * - 设备 max 已知（`getevent -i` 里读到了）→ 直接用 `raw / max * screenPx`；
+     * - 设备 max 未知 → 用**这台设备自己报过的最大 raw 值**当 max（`observedMax(raw)`，
+     *   调用方在流里累积）；还没见过更大的值（就是第一次的那个 raw）→ 比例就是
+     *   `raw / raw = 1` → 饱和成满屏 [screenPx]，不会把坐标压到左/上边缘变成「只偏一边」。
+     *
+     * 这样 max 误取成别台设备的（手写笔 0..255、横屏面板 0..4799 …）也不会把坐标夹死。
+     */
+    fun rawToPixelForDevice(raw: Int, max: Int, observedMax: Int, screenPx: Int): Float {
+        if (screenPx <= 0) return 0f
+        val m = when {
+            max > 0 -> max
+            observedMax > 0 -> observedMax
+            else -> screenPx
         }
         val v = raw.toFloat().coerceIn(0f, m.toFloat())
         return v / m * screenPx

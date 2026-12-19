@@ -206,6 +206,8 @@ class OverlayTouchHandler(
                 longPressFired = false
                 longPressResizing = false
                 gestureActive = false
+                // 手势被系统打断：同样要报「抬起」，否则跟手目标停在最后那个方向（「一直往右偏」的来源）
+                onTouchPosition(event.rawX, event.rawY, false)
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
