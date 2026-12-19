@@ -112,10 +112,27 @@ object GeteventParser {
         }
     }
 
-    /** 从 `getevent -i` 输出里抠 `ABS_MT_POSITION_X : ... max 2159` 的最大值；解析不到 null。 */
+    /**
+     * 从 `getevent -i` 输出里抠 `ABS_MT_POSITION_X : ... max 2159` 的最大值；解析不到 null。
+     *
+     * 一部机器可能注册多个带 `ABS_MT_POSITION_X` 的设备（触屏 + 虚拟面板 / 手写笔 / 外部，
+     * 它们的 max 各不相同）。**取所有匹配中的最大值**——旧实现只取第一个（regex.find），
+     * 命中到 max 很小的设备（如 0..255）会让 `rawToPixel` 把手指坐标全部 clamp 到边缘，症状
+     * 「无论点哪都偏同一边」。
+     *
+     * 格式容忍：`max 2159` / `max: 2159` / `max=2159` / `max 2159,` 都认。
+     */
     fun parseMaxFromInfo(info: String): Int? {
-        val re = Regex("""ABS_MT_POSITION_X\s*:.*?\bmax\s+(\d+)""")
-        return re.find(info)?.groupValues?.get(1)?.toIntOrNull()
+        val re = Regex("""ABS_MT_POSITION_X[^\n]*?\bmax\s*[:=]?\s*(\d+)""")
+        val all = re.findAll(info).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
+        return all.maxOrNull()
+    }
+
+    /** 从 `getevent -i` 输出里抠 `ABS_MT_POSITION_Y : ... max ...` 的最大值（同 X 的口径）。 */
+    fun parseMaxYFromInfo(info: String): Int? {
+        val re = Regex("""ABS_MT_POSITION_Y[^\n]*?\bmax\s*[:=]?\s*(\d+)""")
+        val all = re.findAll(info).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
+        return all.maxOrNull()
     }
 }
 
@@ -125,13 +142,24 @@ object GeteventParser {
  */
 object TouchMapping {
 
-    /** 取不到设备最大值时的兜底（常见 1080p 屏）。 */
+    /**
+     * 取不到设备最大值时的兜底。
+     *
+     * 旧实现固定用 1080：1440×3200 这类屏上 raw 坐标会被 `coerceIn(0,1080)` 全部夹到
+     * 1080 → 手指在右/下方始终饱和，表现为「不管点哪都偏同一边」。
+     * 现在的口径：**首选设备实测 max；拿不到就按屏幕像素当 max（多数触屏 max = 屏宽−1）**，
+     * 参数 `screenPx` 由调用方传入。
+     */
     const val FALLBACK_MAX = 1080
 
-    /** 原始坐标 → 屏幕像素。max 为 0/非法时按 [FALLBACK_MAX] 兜底。 */
+    /** 原始坐标 → 屏幕像素。max 为 0/非法时按 screenPx（屏幕像素）兜底。 */
     fun rawToPixel(raw: Int, max: Int, screenPx: Int): Float {
         if (screenPx <= 0) return 0f
-        val m = if (max > 0) max else FALLBACK_MAX
+        val m = when {
+            max > 0 -> max
+            screenPx > 0 -> screenPx
+            else -> FALLBACK_MAX
+        }
         val v = raw.toFloat().coerceIn(0f, m.toFloat())
         return v / m * screenPx
     }

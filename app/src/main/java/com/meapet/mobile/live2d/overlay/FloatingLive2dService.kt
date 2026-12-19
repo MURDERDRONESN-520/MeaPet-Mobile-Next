@@ -285,6 +285,65 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** 本次悬浮窗生命周期内是否已经提示过「没 Shizuku 授权，全局跟手不可用」（只提醒一次）。 */
     private var touchFollowNoticeShown = false
 
+    // ── 窗口位置快照（0.5s 轮询刷新） ────────────────────
+    /**
+     * 悬浮窗位置快照（`layoutParams.x/y/width/height`）。每 0.5 秒在窗口线程读一次
+     * （`startWindowPosPolling`）。getevent 在 IO 线程读这 4 个字段算相对方位——不直接
+     * 跨线程读 `WindowManager.LayoutParams`（那是可变对象，主线程可能正在改它）。
+     */
+    @Volatile private var winSnapX = 0
+    @Volatile private var winSnapY = 0
+    @Volatile private var winSnapW = 0
+    @Volatile private var winSnapH = 0
+
+    /** 0.5 秒位置轮询 job（窗口建好后启动，onDestroy 取消）。 */
+    private var windowPosPollJob: Job? = null
+
+    /**
+     * 每 0.5 秒把 `layoutParams` 的 x/y/w/h 抄进快照字段（[winSnapX] 等），
+     * 让 IO 线程的 getevent 回调读到一致的窗口位置。
+     *
+     * 用户 2026-12-19 明确要求「每隔 0.5 秒获取一次自己的位置」——这里照做：
+     * 虽然等 drag 分支会原地修改 `layoutParams`，但直接跨线程读它不安全，
+     * 定期快照保证 getevent 读到的总是 0.5 秒内的最新值。
+     */
+    private fun startWindowPosPolling() {
+        if (windowPosPollJob?.isActive == true) return
+        windowPosPollJob = serviceScope.launch {
+            while (isActive) {
+                val lp = layoutParams
+                if (lp != null) {
+                    winSnapX = lp.x
+                    winSnapY = lp.y
+                    winSnapW = lp.width
+                    winSnapH = lp.height
+                }
+                delay(500L)
+            }
+        }
+    }
+
+    private fun stopWindowPosPolling() {
+        windowPosPollJob?.cancel()
+        windowPosPollJob = null
+    }
+
+    /** 主线程调用：把 `layoutParams` 的当前位置立即抄进快照（拖动路径即时响应）。 */
+    private fun refreshWinSnap() {
+        val lp = layoutParams ?: return
+        winSnapX = lp.x
+        winSnapY = lp.y
+        winSnapW = lp.width
+        winSnapH = lp.height
+    }
+
+    /** 读快照；快照还是 0（轮询第一拍还没跑）时退回当前 layoutParams。 */
+    private fun winSnap(): IntArray {
+        if (winSnapW > 0 && winSnapH > 0) return intArrayOf(winSnapX, winSnapY, winSnapW, winSnapH)
+        val lp = layoutParams ?: return intArrayOf(0, 0, 0, 0)
+        return intArrayOf(lp.x, lp.y, lp.width, lp.height)
+    }
+
     /** 触摸/手势处理器（拖动 / 捏合 / 轻触判定）。 */
     private val touchHandler by lazy {
         OverlayTouchHandler(
@@ -293,7 +352,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             layoutParams = { layoutParams },
             windowManager = { windowManager },
             glSurfaceView = { if (::glSurfaceView.isInitialized) glSurfaceView else null },
-            onWindowChanged = { repositionOverlayAnchors(); syncBoundsSize() },
+            onWindowChanged = { refreshWinSnap(); repositionOverlayAnchors(); syncBoundsSize() },
             onTap = { onOverlayTap() },
             onArtPinchStart = { beginArtPinch() },
             onArtPinchRatio = { r -> onArtPinch(r) },
@@ -337,22 +396,31 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      */
     private var lookPumpJob: Job? = null
 
+    /**
+     * 视线泵：**常驻**在主线程循环（16ms 一拍），把 [lookX]/[lookY] 向 [pendingLookX]/
+     * [pendingLookY] 平滑推进并写入渲染后端。
+     *
+     * 常驻而非「有事才起、归中就停」：getevent 的 IO 回调只改 pending（不切主线程、
+     * 不走 withContext），泵自己统一把变化送进 setLook；归中时也继续跑（每拍比对
+     * lookX==pending 即空转，无 JNI 调用，开销可以忽略），省掉唤醒/取消竞态。
+     */
     private fun ensureLookPump() {
         if (lookPumpJob?.isActive == true) return
         lookPumpJob = serviceScope.launch {
             while (isActive) {
-                val nx = OverlayTouchLook.smooth(lookX, pendingLookX)
-                val ny = OverlayTouchLook.smooth(lookY, pendingLookY)
-                val changed = nx != lookX || ny != lookY
-                lookX = nx; lookY = ny
-                if (changed) PetRenderBackend.setLook(nx, ny)
-                if (OverlayTouchLook.isRest(nx, ny) && pendingLookX == 0f && pendingLookY == 0f) {
-                    // 已经归中且没新目标：停掉推送（省电，免得每帧空转）
-                    break
+                val tx = pendingLookX
+                val ty = pendingLookY
+                if (tx != lookX || ty != lookY) {
+                    val nx = OverlayTouchLook.smooth(lookX, tx)
+                    val ny = OverlayTouchLook.smooth(lookY, ty)
+                    // 距目标已小于 REST_EPSILON 就直接吸到目标，避免永远追浮点尾巴
+                    val finX = if (kotlin.math.abs(tx - nx) < OverlayTouchLook.REST_EPSILON) tx else nx
+                    val finY = if (kotlin.math.abs(ty - ny) < OverlayTouchLook.REST_EPSILON) ty else ny
+                    lookX = finX; lookY = finY
+                    PetRenderBackend.setLook(finX, finY)
                 }
                 delay(16L)
             }
-            lookPumpJob = null
         }
     }
 
@@ -376,9 +444,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         globalTouchJob = serviceScope.launch(Dispatchers.IO) {
             // 设备原始坐标的最大值（getevent -i 的 ABS_MT_POSITION_X max）。读不到就留 0，
             // TouchMapping 兜底按 1080 算。X/Y 一般同一个最大值（竖屏设备），沿用 X。
-            ShizukuTouchStream.readMaxCoordinate()?.let { mx ->
-                touchMaxX = mx
-                touchMaxY = mx
+            ShizukuTouchStream.readMaxXY().let { mm ->
+                val mx = mm.x
+                val my = mm.y
+                if (mx != null) touchMaxX = mx
+                if (my != null) touchMaxY = my
+                Log.d(TAG, "getevent max: x=${mx ?: "null"} y=${my ?: "null"} (0 = 兜底 ${TouchMapping.FALLBACK_MAX})")
             }
             val acc = GeteventParser.Accumulator()
             val started = ShizukuTouchStream.stream { line ->
@@ -388,18 +459,19 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     }
                     is GeteventParser.Event.Move -> {
                         if (touchFollowEnabled) {
-                            val lp = layoutParams
                             val dm = resources.displayMetrics
-                            if (lp != null) {
+                            val s = winSnap()
+                            if (s[2] > 0 && s[3] > 0) {
                                 val px = TouchMapping.rawToPixel(ev.x, touchMaxX, dm.widthPixels)
                                 val py = TouchMapping.rawToPixel(ev.y, touchMaxY, dm.heightPixels)
                                 val (dx, dy) = OverlayTouchLook.mapToLook(
                                     fingerX = px, fingerY = py,
-                                    winX = lp.x, winY = lp.y, winW = lp.width, winH = lp.height,
+                                    winX = s[0], winY = s[1], winW = s[2], winH = s[3],
                                     screenW = dm.widthPixels, screenH = dm.heightPixels,
                                 )
                                 pendingLookX = dx; pendingLookY = dy
-                                withContext(Dispatchers.Main) { ensureLookPump() }
+                                // pump 在主线程常驻（ensureLookPump 在 onCreate 已启动），
+                                // 这里只改 pending，不切主线程。
                             }
                         }
                     }
@@ -512,6 +584,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             com.meapet.mobile.live2d.PetFormApplier.awaitInitialFormApplied()
             createFloatingWindow()
             initOverlayWindows()
+            // 0.5 秒窗口位置轮询（用户 2026-12-19 要求）：让 getevent 的 IO 回调能读到
+            // 最新的窗口位置快照，而不是跨线程读 layoutParams。
+            startWindowPosPolling()
             // 全局触摸流要等窗口和 bubbleWindow 都建好（没有 bubbleWindow 时提示无处可挂）
             startGlobalTouchIfPermitted()
         }
@@ -741,6 +816,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         Live2dRenderState.setShuttingDown(true)
         // 停止全局触摸流（读 getevent 的 shell 进程要杀），视线复位
         stopGlobalTouch()
+        stopWindowPosPolling()
         PetRenderBackend.setLook(0f, 0f)
         // 收尾子窗口：先取消协程与延迟任务、隐藏输入框（收起键盘），再逐个销毁，
         // 避免服务销毁后 Handler 任务仍引用已移除的视图
@@ -1353,6 +1429,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     /** 人物悬浮窗被拖动/缩放后，同步气泡、菜单与透明度面板的位置。 */
     private fun repositionOverlayAnchors() {
+        refreshWinSnap()   // 窗口位置/尺寸任何变更都同步快照（getevent IO 回调读它）
         val r = anchorRect()
         bubbleWindow?.setAnchor(r)
         menuWindow?.takeIf { it.isVisible }?.reposition(r)

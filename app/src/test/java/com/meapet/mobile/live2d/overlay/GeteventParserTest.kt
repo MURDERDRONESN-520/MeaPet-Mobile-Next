@@ -97,4 +97,44 @@ class GeteventParserTest {
         // screenPx<=0 → 0
         assertEquals(0f, TouchMapping.rawToPixel(100, 1080, 0), 1e-3f)
     }
+
+    /**
+     * 回归（2026-12-19）：「点哪都偏同一边」根因之一——max 读不到时旧兜底固定 1080，
+     * 1440 屏的 raw 坐标（0..1439）会被 clamp 到 1080 → 右/下饱和。
+     * 新口径：max 未知时按屏幕像素当 max。
+     */
+    @Test
+    fun rawToPixelFallsBackToScreenPxNot1080() {
+        // 1440 屏：raw 1000 应落在约 1000（而不是被 1080 夹成 ~1000*1440/1080）
+        val px = TouchMapping.rawToPixel(raw = 1000, max = 0, screenPx = 1440)
+        assertEquals(1000f, px, 1e-3f)
+        // screenPx=1440 → 兜底 max=1440，raw=1440 → 1440
+        assertEquals(1440f, TouchMapping.rawToPixel(1440, 0, 1440), 1e-3f)
+    }
+
+    /** 多设备：getevent -i 里可能有多个 ABS_MT_POSITION_X（触屏 + 虚拟面板），取最大那个。 */
+    @Test
+    fun parseMaxTakesLargestAcrossDevices() {
+        val info = """
+            /dev/input/event1
+              ABS_MT_POSITION_X : value 0, min 0, max 255, fuzz 0
+            /dev/input/event5
+              ABS_MT_POSITION_X : value 0, min 0, max 2159, fuzz 0
+        """.trimIndent()
+        assertEquals(2159, GeteventParser.parseMaxFromInfo(info))
+    }
+
+    /** 格式容忍：max 与值之间可以有冒号/等号/不同空白。 */
+    @Test
+    fun parseMaxToleratesColonAndEquals() {
+        assertEquals(1440, GeteventParser.parseMaxFromInfo("ABS_MT_POSITION_X : value 0, max: 1440"))
+        assertEquals(1440, GeteventParser.parseMaxFromInfo("ABS_MT_POSITION_X max=1440"))
+    }
+
+    @Test
+    fun parseMaxYFromInfoReadsYMax() {
+        val info = "ABS_MT_POSITION_Y : value 0, min 0, max 4799, fuzz 0"
+        assertEquals(4799, GeteventParser.parseMaxYFromInfo(info))
+        assertNull(GeteventParser.parseMaxYFromInfo("no abs"))
+    }
 }

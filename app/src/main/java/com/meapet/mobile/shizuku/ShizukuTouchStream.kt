@@ -111,4 +111,15 @@ object ShizukuTouchStream {
         } ?: return null
         return GeteventParser.parseMaxFromInfo(out)
     }
+
+    /** 同 [readMaxCoordinate]，X/Y 一起取（各自 max 可能不同；拿不到返回 null）。 */
+    data class MaxXY(val x: Int?, val y: Int?)
+
+    suspend fun readMaxXY(): MaxXY {
+        val svc = ShizukuShell.service() ?: return MaxXY(null, null)
+        val out = withTimeoutOrNull(INFO_TIMEOUT_MS) {
+            runCatching { ShizukuShell.exec(svc, arrayOf("getevent", "-i")) }.getOrNull()
+        } ?: return MaxXY(null, null)
+        return MaxXY(GeteventParser.parseMaxFromInfo(out), GeteventParser.parseMaxYFromInfo(out))
+    }
 }
