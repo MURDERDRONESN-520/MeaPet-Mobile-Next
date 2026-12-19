@@ -360,7 +360,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onWinPinchStart = { beginWindowPinch() },
             onWinPinchEnd = { r -> endWindowPinch(r) },
             // 窗口内触摸 → 跟随手指（屏幕坐标的 rawX/rawY；与 getevent 全局流同一套映射）
-            onTouchPosition = { x, y, down -> onFingerPosition(x, y, down) }
+            onTouchPosition = { x, y, down -> onFingerPosition(x, y, down) },
+            // 长按（overlay-long-press-resize）：长按 500ms 进入尺寸调节模式
+            onLongPressStart = { beginLongPressResize() },
+            onLongPressDrag = { dyFraction -> onLongPressResizeDrag(dyFraction) },
+            onLongPressEnd = { endLongPressResize() }
         )
     }
 
@@ -817,6 +821,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 停止全局触摸流（读 getevent 的 shell 进程要杀），视线复位
         stopGlobalTouch()
         stopWindowPosPolling()
+        // touchHandler 是 by lazy：直接调会触发懒初始化（无害），runCatching 兜底
+        runCatching { touchHandler.cancelPending() }
         PetRenderBackend.setLook(0f, 0f)
         // 收尾子窗口：先取消协程与延迟任务、隐藏输入框（收起键盘），再逐个销毁，
         // 避免服务销毁后 Handler 任务仍引用已移除的视图
@@ -1171,6 +1177,38 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
         spec = spec.copy(winHDp = sm.clampOverlayWinDp(pinchStartWinHDp * ratio))
         applyOverlaySpec()
+        persistSpec()
+    }
+
+    // ── 长按缩放（overlay-long-press-resize，用户 2026-12-19 要求）──
+    // 长按悬浮窗 500ms → 进入尺寸调节模式：手指上下滑动，窗口与模型（立绘）大小一起缩放。
+    private var longPressStartWinHDp = 0f
+    private var longPressStartArtHDp = 0f
+
+    /** 长按触发：记起点、显边框（与捏合同一视觉反馈）。 */
+    private fun beginLongPressResize() {
+        longPressStartWinHDp = effectiveWinHDp()
+        longPressStartArtHDp = effectiveArtHDp()
+        setShowBounds(true)
+    }
+
+    /**
+     * 长按后手指上下滑动（dyFraction: 向上为正、屏高为 1）→ 同比例缩放窗口高与立绘高。
+     * 手指上滑 > 变大，下滑 > 变小；系数 2.0 让滑 1/4 屏就翻一倍（手感够快）。
+     */
+    private fun onLongPressResizeDrag(dyFraction: Float) {
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        val ratio = (1f + dyFraction * 2f).coerceAtLeast(0.05f)
+        val newWin = sm.clampOverlayWinDp(longPressStartWinHDp * ratio)
+        val newArt = sm.clampOverlayWinDp(longPressStartArtHDp * ratio)
+        if (newWin == spec.winHDp && newArt == spec.artHDp) return
+        spec = spec.copy(winHDp = newWin, artHDp = newArt)
+        applyOverlaySpec()
+    }
+
+    /** 长按松手：收边框并落盘。 */
+    private fun endLongPressResize() {
+        setShowBounds(false)
         persistSpec()
     }
 

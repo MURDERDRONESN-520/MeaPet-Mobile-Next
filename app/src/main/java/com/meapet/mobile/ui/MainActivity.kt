@@ -91,11 +91,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -168,8 +166,6 @@ class MainActivity : ComponentActivity() {
     @Volatile private var initialWallpaperBlur: Double = 0.0
     private var insetsController: WindowInsetsControllerCompat? = null
 
-    /** 等待悬浮窗 Service 完全停止后再恢复本 Activity GL 渲染的订阅任务。 */
-    private var resumeJob: Job? = null
 
     /**
      * Shizuku 按需授权在途标记（**悬浮窗 / 运行时权限各自独立**，互不吞点击）。
@@ -197,8 +193,6 @@ class MainActivity : ComponentActivity() {
          */
         private const val MAIN_ASR_RECORD_AUDIO_REQUEST = 1004
 
-        /** 等悬浮窗 Service 停止的上限：超时则照常恢复 GL，不允许无上限等待。 */
-        private const val GL_RESUME_WAIT_TIMEOUT_MS = 2_000L
     }
 
     // ── 生命周期 ──────────────────────────────────────
@@ -804,11 +798,11 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         try {
             Live2dDelegate.getInstance().onStart(this)
-            // 从桌面返回时自动关悬浮窗
-            if (Live2dRenderState.overlayActive.value) {
-                Live2dRenderState.setOverlayActive(false)
-                FloatingLive2dService.stop(this)
-            }
+            // 悬浮窗保持常驻（用户 2026-12-19 裁）：从悬浮窗回到软件、再退出软件，
+            // 悬浮窗不消失。只有三种情况会关：
+            // 1. 悬浮窗菜单「关闭悬浮窗」；2. 设置里「悬浮窗」开关关掉；3. 进程被杀。
+            // （原来这里有个「从桌面返回时自动关悬浮窗」——它导致「开悬浮窗→进软件→退软件」
+            // 时悬浮窗被杀，本次删掉。）
         } catch (e: Exception) {
             Log.e(TAG, "onStart error: ${e.message}")
         }
@@ -817,46 +811,19 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
-        // 从悬浮窗返回时，Service 的 onDestroy（含其 GL 线程暂停）是异步的。
-        // 若此刻立即恢复本 Activity 的 GL 线程，两条 GL 线程会并发访问共享的
-        // PetRenderBackend（Ayagami 进程级 JNI 单例），Service 侧的销毁与
-        // 本 Activity 的绘制交错 → 黑屏/GL 报错。
-        // 因此等 Service 完全停止（isRunning=false）后再恢复渲染。
-        resumeJob?.cancel()
-        resumeJob = null
-        if (Live2dRenderState.isRunning.value) {
-            resumeJob = lifecycleScope.launch {
-                // 订阅 StateFlow 而非轮询；必须带超时上限：Service 若异常退出、
-                // 没能把 isRunning 置回 false，无上限等待会让 GL 永不恢复（主界面永久黑屏）。
-                // 超时后照常恢复——宁可冒一次 shader 竞争，也不能把界面卡死。
-                val stopped = withTimeoutOrNull(GL_RESUME_WAIT_TIMEOUT_MS) {
-                    Live2dRenderState.isRunning.first { !it }
-                    true
-                } == true
-                if (!stopped) {
-                    Log.w(TAG, "Overlay service still running after ${GL_RESUME_WAIT_TIMEOUT_MS}ms, resuming GL anyway")
-                }
-                resumeJob = null
-                try {
-                    glSurfaceView.onResume()
-                } catch (e: Exception) {
-                    Log.e(TAG, "onResume(gated) error: ${e.message}")
-                }
-            }
-        } else {
-            try {
-                glSurfaceView.onResume()
-            } catch (e: Exception) {
-                Log.e(TAG, "onResume error: ${e.message}")
-            }
+        // 悬浮窗保持常驻后，Service 存活时主界面也要恢复渲染（用户 2026-12-19 裁）。
+        // 两条 GL 线程并发调共享 PetRenderBackend 是安全的：JNI 侧 `INSTANCE: Mutex`
+        // 串行化；各自的 PetTexturePresenter（纹理/shader）本就按 GL 上下文独立。
+        // 旧逻辑「等 Service 停止再 resume GL」已删（那是悬浮窗一进软件就被杀时的产物）。
+        try {
+            glSurfaceView.onResume()
+        } catch (e: Exception) {
+            Log.e(TAG, "onResume error: ${e.message}")
         }
     }
 
     override fun onPause() {
         super.onPause()
-        // 取消等待 Service 停止的订阅，避免 Activity 已 pause 后还去 onResume GL
-        resumeJob?.cancel()
-        resumeJob = null
         try {
             glSurfaceView.onPause()
         } catch (e: Exception) {

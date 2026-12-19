@@ -26,6 +26,8 @@
 package com.meapet.mobile.live2d.overlay
 
 import android.content.res.Resources
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -71,11 +73,23 @@ class OverlayTouchHandler(
      * 头部/眼睛的朝向由服务统一算（[com.meapet.mobile.live2d.overlay.OverlayTouchLook]），
      * 这里只报事实。
      */
-    private val onTouchPosition: (x: Float, y: Float, down: Boolean) -> Unit = { _, _, _ -> }
+    private val onTouchPosition: (x: Float, y: Float, down: Boolean) -> Unit = { _, _, _ -> },
+    /**
+     * 长按（overlay-long-press-resize，用户 2026-12-19 要求）：按住悬浮窗不动 500ms 触发。
+     * - [onLongPressStart]：进入尺寸调节模式（服务侧显边框、记起点）；
+     * - [onLongPressDrag]：长按后手指上下滑动，归一化位移（向上为正，屏高为 1）；
+     * - [onLongPressEnd]：松手（服务侧落盘尺寸）。
+     */
+    private val onLongPressStart: () -> Unit = {},
+    private val onLongPressDrag: (dyFraction: Float) -> Unit = {},
+    private val onLongPressEnd: () -> Unit = {}
 ) {
     companion object {
         /** 判定为轻触（而非拖动）的最大位移，单位 dp。 */
         private const val TAP_SLOP_DP = 24f
+
+        /** 长按触发时长（ms）。与系统 ViewConfiguration.getLongPressTimeout 同量级。 */
+        private const val LONG_PRESS_MS = 500L
 
         /**
          * 窗口单边合法区间（dp）。
@@ -130,6 +144,36 @@ class OverlayTouchHandler(
      */
     private var gestureActive = false
 
+    // ── 长按（overlay-long-press-resize）状态机 ──
+    /** 当前是否处于长按触发的「尺寸调节模式」（进入后 MOVE 不再拖窗，而是缩放）。 */
+    private var longPressResizing = false
+    /** 长按计时已触发过（本次手势就要当缩放手势处理，UP 不再当 tap）。 */
+    private var longPressFired = false
+    /** 长按的起始 rawY（开始缩放时的锚点）。 */
+    private var longPressAnchorRawY = 0f
+    private val handler = Handler(Looper.getMainLooper())
+    /** 最近一次手指位置（长按时记锚点用）。 */
+    private var lastMoveRawY = 0f
+    /** 长按计时：DOWN 起 500ms，到点时手指仍按着且未移动超 slop → 触发 onLongPressStart。 */
+    private val longPressRunnable = Runnable {
+        if (!gestureActive || longPressResizing) return@Runnable
+        longPressFired = true
+        longPressResizing = true
+        longPressAnchorRawY = lastMoveRawY
+        onLongPressStart()
+    }
+
+    private fun cancelLongPressTimer() {
+        handler.removeCallbacks(longPressRunnable)
+    }
+
+    /** Service 销毁时调用：撤掉还没到点的长按计时（防 handler 持有过期的 runnable）。 */
+    fun cancelPending() {
+        cancelLongPressTimer()
+        longPressFired = false
+        longPressResizing = false
+    }
+
     fun handleTouch(event: MotionEvent) {
         val params = layoutParams() ?: return
         val wm = windowManager() ?: return
@@ -146,13 +190,32 @@ class OverlayTouchHandler(
                 dragStartY = params.y
                 dragStartRawX = event.rawX
                 dragStartRawY = event.rawY
+                // 长按计时：500ms 内不动 → 进入尺寸调节模式（overlay-long-press-resize）
+                longPressResizing = false
+                longPressFired = false
+                lastMoveRawY = event.rawY
+                cancelLongPressTimer()
+                handler.postDelayed(longPressRunnable, LONG_PRESS_MS)
                 onTouchPosition(event.rawX, event.rawY, true)
             }
 
-            MotionEvent.ACTION_CANCEL -> gestureActive = false
+            MotionEvent.ACTION_CANCEL -> {
+                cancelLongPressTimer()
+                if (longPressFired) onLongPressEnd()
+                longPressFired = false
+                longPressResizing = false
+                gestureActive = false
+            }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
                 maxPointers = event.pointerCount
+                // 第二指进来：长按尺寸模式让位给捏合（不然两套手势打架）
+                if (longPressFired) {
+                    cancelLongPressTimer()
+                    longPressFired = false
+                    longPressResizing = false
+                    onLongPressEnd()
+                }
                 when (event.pointerCount) {
                     // 两指 → 捏立绘：窗口尺寸不动，尺度交回服务（两指改窗是旧语义，
                     // 那时窗与立绘是同一个东西，现在拆开了）
@@ -177,6 +240,23 @@ class OverlayTouchHandler(
                 // ACTION_UP 的轻触位移判定仍以最初按下点为基准，不受影响
                 // 跟手不受锁定影响（锁的是窗口，不是视线）——先报位置再判 locked。
                 onTouchPosition(event.rawX, event.rawY, true)
+                // 长按模式：手指上下滑动 → 尺寸调节（不拖窗）
+                if (longPressResizing) {
+                    val dm = resources.displayMetrics
+                    val dyFraction = (longPressAnchorRawY - event.rawY) / dm.heightPixels.coerceAtLeast(1)
+                    onLongPressDrag(dyFraction)
+                    lastMoveRawY = event.rawY
+                    return
+                }
+                lastMoveRawY = event.rawY
+                // 还没到长按时间但手指移动超 slop → 这是拖窗/捏合，取消长按计时
+                if (!longPressFired) {
+                    val dx0 = event.rawX - dragStartRawX
+                    val dy0 = event.rawY - dragStartRawY
+                    if (sqrt((dx0 * dx0 + dy0 * dy0).toDouble()) >= TAP_SLOP_DP * density) {
+                        cancelLongPressTimer()
+                    }
+                }
                 if (locked) return
                 if (pinchFingers == 2 && pinchStartDist > 0f && event.pointerCount == 2) {
                     // --- 两指：立绘大小，窗口不动 ---
@@ -235,12 +315,20 @@ class OverlayTouchHandler(
 
             MotionEvent.ACTION_UP -> {
                 // 轻触判定：位移在 TAP_SLOP 内视为轻触，交由调用方处理（双击/三击）
+                cancelLongPressTimer()
                 gestureActive = false
                 pinchStartDist = 0f
                 val twoOrMore = maxPointers >= 2
                 maxPointers = 0
                 pinchFingers = 0
                 onTouchPosition(event.rawX, event.rawY, false)
+                if (longPressFired) {
+                    // 长按过的这一发：收尾尺寸调节、不当作 tap（不触发双击菜单/取诗）
+                    longPressFired = false
+                    longPressResizing = false
+                    onLongPressEnd()
+                    return
+                }
                 val dx = event.rawX - dragStartRawX
                 val dy = event.rawY - dragStartRawY
                 if (!twoOrMore && sqrt((dx * dx + dy * dy).toDouble()) < TAP_SLOP_DP * density) {
