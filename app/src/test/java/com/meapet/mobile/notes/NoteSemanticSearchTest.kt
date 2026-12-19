@@ -60,6 +60,30 @@ class NoteSemanticSearchTest {
         assertNull(result.fault)
     }
 
+    /** VM 的 semanticSearchResult 必须把 fault 带到 UI（此前 semanticSearch 只取 .hits，fault 被吞）。 */
+    @Test
+    fun `VM语义检索结果带出故障供UI呈现`() = runTest {
+        val store = InMemoryNoteStore()
+        store.write(NoteItem("", "测试", NoteItem.Kind.BOOLEAN))
+        val broken = object : SemanticPath {
+            override val available = true
+            override suspend fun score(question: String, candidates: List<EventUnit>): List<RetrievalPolicy.Hit> =
+                throw SemanticSearchFailure(
+                    SemanticSearchFault(
+                        SemanticSearchFault.Kind.NETWORK,
+                        detail = "quota exceeded",
+                        status = 429,
+                    ),
+                )
+        }
+        val vm = com.meapet.mobile.viewmodel.NotesViewModel(store, NoteSemanticSearch(store, listOf(broken)))
+        val result = vm.semanticSearchResult("测")
+        assertTrue(result.hits.isEmpty())
+        assertEquals(429, result.fault?.status)
+        assertEquals("quota exceeded", result.fault?.detail)
+        assertEquals("旧形状 semanticSearch 仍只给 hits", 0, vm.semanticSearch("测").size)
+    }
+
     /** 路可用却运行时失败（A8）：不炸调用方（关键词降级照走），但 fault 带因——被吞与降级区别就在这一格。 */
     @Test
     fun `语义路运行时故障不炸调用方且带因`() = runTest {

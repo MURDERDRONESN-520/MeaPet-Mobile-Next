@@ -109,6 +109,25 @@ class ChatViewModelKnowledgeFaultCardTest {
         )
     }
 
+    /** 端点明确回 429 的语义路（sweep-http-status-kind）：判语要说准，且只发一次不撞第二次。 */
+    private class Always429FaultPath : SemanticPath {
+        var calls = 0
+        override val available = true
+        override suspend fun score(
+            question: String,
+            candidates: List<EventUnit>,
+        ): List<RetrievalPolicy.Hit> {
+            calls++
+            throw SemanticSearchFailure(
+                SemanticSearchFault(
+                    SemanticSearchFault.Kind.NETWORK,
+                    detail = "upstream: quota exceeded",
+                    status = 429,
+                )
+            )
+        }
+    }
+
     private fun engine() = FakeHttpClientEngine {
         HttpResponse(
             statusCode = 200,
@@ -204,6 +223,28 @@ class ChatViewModelKnowledgeFaultCardTest {
         return vm to engine
     }
 
+    private suspend fun sentWith429Card(path: Always429FaultPath): Pair<ChatViewModel, FakeHttpClientEngine> {
+        val engine = engine()
+        val r = KnowledgeRetriever(
+            repository = KnowledgeRepository(tmp.newFolder()).also {
+                it.save(
+                    KnowledgeCard(
+                        id = "rec-1", date = "2026-11-02",
+                        content = "散文", events = listOf(KnowledgeEvent(id = "e-sea", text = "去了海边")),
+                    )
+                )
+            },
+            semanticPaths = listOf(path),
+            today = { today },
+        )
+        Mockito.doReturn(service(engine, r)).`when`(container).chatService
+        val vm = ChatViewModel(application)
+        vm.advance()
+        vm.onEvent(ChatEvent.SendMessage("我们在哪看过雪"))
+        settleSend(vm)
+        return vm to engine
+    }
+
     /** ①：不拦发送——回复气泡与错误卡并存，且这条提问不被标 failed。 */
     @Test
     fun `检索断了回复气泡与错误卡并存`() = runTest(dispatcher.scheduler) {
@@ -226,6 +267,25 @@ class ChatViewModelKnowledgeFaultCardTest {
             error!!.contains("«R${R.string.knowledge_search_failed_network}»") &&
                 error.contains("connection reset"),
         )
+    }
+
+    /** sweep-http-status-kind（人裁 2026-12-19）：端点回 429 时判语说准，且检索只打一次。 */
+    @Test
+    fun `限流故障卡的判语说准且检索只打一次`() = runTest(dispatcher.scheduler) {
+        val path = Always429FaultPath()
+        val (vm, _) = sentWith429Card(path)
+        val state = vm.state.value
+
+        val error = state.error
+        assertNotNull("故障必须落到错误卡", error)
+        assertTrue(
+            "429 判语必须说准（api_error_429），不得笼统说出网失败: $error",
+            error!!.contains("«R${R.string.api_error_429}»") &&
+                !error.contains("«R${R.string.knowledge_search_failed_network}»"),
+        )
+        assertTrue("原因行仍要带网关原文: $error", error.contains("quota exceeded"))
+        assertEquals("429 是明确拒绝，检索只打一次、绝不撞第二次", 1, path.calls)
+        assertNotNull("不拦发送：本轮助手回复仍在", state.messages.lastOrNull { it.isAssistant })
     }
 
     /** ②（VM 侧那一半）：这张卡不挂 errorRetryTargetId——界面那行 takeIf 之后只剩 dismiss。 */

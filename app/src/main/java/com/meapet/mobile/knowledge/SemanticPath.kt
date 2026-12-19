@@ -62,6 +62,15 @@ data class SemanticSearchFault(
     val outcome: com.meapet.mobile.client.model.CompletionOutcome? = null,
     /** 可拼进判语的详情（网关原文或内部事实）；缺席是事实，不编。 */
     val detail: String? = null,
+    /**
+     * 端点明确应答的 HTTP 状态码（sweep-http-status-kind，人裁 2026-12-19「把类别说准」）。
+     *
+     * null = 请求没到端点（传输层断）；非 null = 端点回了非 2xx，此时判语按
+     * [com.meapet.mobile.client.exception.ApiException.baseMessageRes] 那套现成状态码映射取，
+     * 429 就说「请求过于频繁，请稍后再试」，不再笼统说「出网请求失败」。
+     * 只影响**说法**，不影响重试行为——429 不撞第二次（同一裁定）。
+     */
+    val status: Int? = null,
 ) {
     enum class Kind {
         /** 路在，请求断了（网络/连接层异常，不烧重试）。 */
@@ -144,8 +153,19 @@ class CloudSweepPath(
                 ApiResponse.completion(client.chatCompletion(body))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (e: com.meapet.mobile.client.exception.ApiException) {
+                // 端点明确回了非 2xx：带状态码上报，判语按状态码说准（429 →「请求过于频繁，请稍后再试」）。
+                // 不重试——429 是服务端明确拒绝，客户端不该反复撞（人裁 2026-12-19）。
+                Log.w(TAG, "Cloud sweep request rejected (HTTP ${e.statusCode})", e)
+                throw SemanticSearchFailure(
+                    SemanticSearchFault(
+                        SemanticSearchFault.Kind.NETWORK,
+                        detail = e.message,
+                        status = e.statusCode,
+                    ),
+                )
             } catch (e: Exception) {
-                // 网络失败不是"翻不出来"，是这条路断了：直接放弃，不烧掉剩下的重试次数。
+                // 请求没到端点（传输层断）：直接放弃，不烧掉剩下的重试次数。
                 // 断不是档位也不是无命中，带因上报（A8：此前这里只留一句 Log.w 就空手而归）。
                 Log.w(TAG, "Cloud sweep request failed", e)
                 throw SemanticSearchFailure(

@@ -54,8 +54,15 @@ class NotesViewModel(
 
     suspend fun search(query: String): List<NoteItem> = store.search(query)
 
-    /** 语义检索（不可用/无命中返回空）；UI 与关键词结果并列展示。
-     *  A8：路运行时故障不炸这里——照样降级关键词，UI 消费形状不变（notes 页是否显示故障未裁）。 */
+    /**
+     * 语义检索（不可用/无命中返回空 hits）；UI 与关键词结果并列展示。
+     *  A8：路运行时故障不炸这里——照样降级关键词。fault 供 UI 显示，判语在 UI 侧用现成资源拼。
+     */
+    suspend fun semanticSearchResult(query: String): com.meapet.mobile.notes.NoteSemanticSearch.SearchResult =
+        semanticSearch?.search(query)
+            ?: com.meapet.mobile.notes.NoteSemanticSearch.SearchResult(emptyList())
+
+    /** 兼容旧调用形状：只要 hits 时沿用；notes 页搜索框已改用 [semanticSearchResult] 取 fault。 */
     suspend fun semanticSearch(query: String): List<Pair<NoteItem, Float>> =
-        semanticSearch?.search(query)?.hits.orEmpty()
+        semanticSearchResult(query).hits
 }

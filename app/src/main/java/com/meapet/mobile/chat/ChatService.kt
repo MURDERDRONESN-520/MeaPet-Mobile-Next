@@ -173,7 +173,8 @@ class ChatService(
             assembler = com.meapet.mobile.chat.pipeline.DefaultRequestAssembler(),
             transport = com.meapet.mobile.chat.pipeline.ClientBackedRequestTransport(clientProvider),
             classifier = com.meapet.mobile.chat.pipeline.DefaultResponseClassifier { res, args -> errorText(res, args) },
-            // step 内重试：429/5XX/网络类最多重试 2 次，复用同一 FrozenRequest（对齐 DSH）。
+            // step 内重试：5XX/网络类最多重试 2 次；4XX（含 429）一律不撞第二次（人裁 2026-12-19）。
+            // 与 DSH 的 RATE_LIMIT 可重试口径相反——这里是人裁覆盖标杆，理由见 DefaultRetryPolicy 的 KDoc。
             retryPolicy = com.meapet.mobile.chat.pipeline.DefaultRetryPolicy(maxRetries = 2),
             observer = com.meapet.mobile.chat.pipeline.DefaultRequestObserver { turnId, outcome, elapsedMs ->
                 // attempt 落库（不进模型历史）；用 supervisor 子协程不阻塞请求返回
@@ -308,10 +309,16 @@ class ChatService(
             ?.takeIf { it != com.meapet.mobile.client.model.CompletionOutcome.HasContent }
             ?.let { ApiException.contentMessageRes(it) }
         val reason = fault.detail ?: outcomeRes?.let { errorText(it, emptyArray()) }
+        // 端点明确回了状态码（sweep-http-status-kind，人裁 2026-12-19「把类别说准」）：
+        // 判语走现成 api_error_* 映射（429 →「请求过于频繁，请稍后再试」），不再笼统说「出网请求失败」。
+        // 只改说法：重试行为不变（429 不撞第二次，由 DefaultRetryPolicy 与 CloudSweepPath 各自保证）。
+        val (baseRes, baseArgs) = fault.status?.let { status ->
+            ApiException.baseMessageRes(status) to ApiException.baseMessageArgs(status)
+        } ?: (fault.kind.baseMessageRes() to emptyArray())
         return ApiException.composeReasonMessage(
             { res, args -> errorText(res, args) },
-            fault.kind.baseMessageRes(),
-            emptyArray(),
+            baseRes,
+            baseArgs,
             reason,
         )
     }

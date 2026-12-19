@@ -58,6 +58,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -595,17 +596,44 @@ internal fun NoteRow(
     }
 }
 
+/**
+ * 语义路运行时故障 → 用户可见判语（sweep-http-status-kind / A8，人裁 2026-12-19「notes 页呈现、复用现成判语」）。
+ *
+ * 与聊天侧 `ChatService.knowledgeFaultMessage` 同一口径：fault.status 非空（端点明确回非 2xx）时按状态码取
+ * 现成 `api_error_*` 映射（429 →「请求过于频繁，请稍后再试」），否则取 `fault.kind.baseMessageRes()`；
+ * 有详情就拼 `api_error_exception_fmt`（「原因：…」），缺席不编。判语在此处组是因为只有这里握有 stringResource。
+ * **档位缺席与真无命中不产生 fault，不会走到这里**（SemanticPath 三档语义）。
+ */
+internal fun semanticFaultMessage(
+    fault: com.meapet.mobile.knowledge.SemanticSearchFault,
+    text: (res: Int, args: Array<out Any?>) -> String,
+): String {
+    val (baseRes, baseArgs) = fault.status?.let { status ->
+        com.meapet.mobile.client.exception.ApiException.baseMessageRes(status) to
+            com.meapet.mobile.client.exception.ApiException.baseMessageArgs(status)
+    } ?: (fault.kind.baseMessageRes() to emptyArray())
+    val base = text(baseRes, baseArgs)
+    val detail = fault.detail
+    return if (detail.isNullOrBlank()) base else text(
+        com.meapet.mobile.R.string.api_error_exception_fmt, arrayOf(base, detail),
+    )
+}
+
 @Composable
 private fun SearchDialog(vm: NotesViewModel, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf(emptyList<NoteItem>()) }
     var semanticHits by remember { mutableStateOf(emptyList<Pair<NoteItem, Float>>()) }
+    var semanticFault by remember { mutableStateOf<com.meapet.mobile.knowledge.SemanticSearchFault?>(null) }
     androidx.compose.runtime.LaunchedEffect(query) {
         if (query.isBlank()) {
-            hits = emptyList(); semanticHits = emptyList()
+            hits = emptyList(); semanticHits = emptyList(); semanticFault = null
         } else {
             hits = vm.search(query).take(10)
-            semanticHits = vm.semanticSearch(query).take(5) // 语义路不可用/无命中时为空
+            val result = vm.semanticSearchResult(query)
+            semanticHits = result.hits.take(5) // 语义路不可用/无命中时为空
+            semanticFault = result.fault // 运行时故障带因呈现；档位缺席/真无命中为 null
         }
     }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("搜索记事") },
@@ -618,6 +646,14 @@ private fun SearchDialog(vm: NotesViewModel, onDismiss: () -> Unit) {
                     semanticHits.forEach { (n, score) ->
                         Text("· ${n.content}（${"%.2f".format(score)}）", style = MaterialTheme.typography.bodySmall)
                     }
+                    Spacer(Modifier.height(8.dp))
+                }
+                semanticFault?.let { fault ->
+                    Text(
+                        semanticFaultMessage(fault) { res, args -> context.getString(res, *args) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                     Spacer(Modifier.height(8.dp))
                 }
                 hits.forEach { Text("· ${it.content}", style = MaterialTheme.typography.bodySmall) }
