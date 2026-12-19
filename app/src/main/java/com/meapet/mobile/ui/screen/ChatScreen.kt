@@ -34,6 +34,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -325,15 +326,28 @@ fun ChatScreenContent(
     AnimatedContent(
         targetState = currentPage,
         transitionSpec = {
+            // Shared Axis X（M3 指南 6.3）：320ms FastOutSlowIn + 1/4 位移 + 淡入淡出。
             val forward = targetState.ordinal > initialState.ordinal
+            val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(
+                durationMillis = 320,
+                easing = FastOutSlowInEasing
+            )
             if (forward) {
                 // 进入深层页面：新页从右滑入，当前页向左滑出
-                (slideInHorizontally { width -> width } + fadeIn())
-                    .togetherWith(slideOutHorizontally { width -> -width / 3 } + fadeOut())
+                (slideInHorizontally(animationSpec = slideSpec) { width -> width / 4 } +
+                    fadeIn(animationSpec = tween(250)))
+                    .togetherWith(
+                        slideOutHorizontally(animationSpec = slideSpec) { width -> -width / 4 } +
+                            fadeOut(animationSpec = tween(200))
+                    )
             } else {
                 // 返回浅层页面：新页从左滑入，当前页向右滑出
-                (slideInHorizontally { width -> -width } + fadeIn())
-                    .togetherWith(slideOutHorizontally { width -> width / 3 } + fadeOut())
+                (slideInHorizontally(animationSpec = slideSpec) { width -> -width / 4 } +
+                    fadeIn(animationSpec = tween(250)))
+                    .togetherWith(
+                        slideOutHorizontally(animationSpec = slideSpec) { width -> width / 4 } +
+                            fadeOut(animationSpec = tween(200))
+                    )
             }
         },
         label = "pageTransition"

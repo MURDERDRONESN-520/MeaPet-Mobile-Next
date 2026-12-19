@@ -165,7 +165,7 @@ private fun QuickActionIcon(
         tint = MaterialTheme.colorScheme.primary,
         // 图标本体 24dp，四周再让出 6dp 给命中区（纯图标最容易点不中）
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
             .padding(6.dp)
             .size(24.dp)

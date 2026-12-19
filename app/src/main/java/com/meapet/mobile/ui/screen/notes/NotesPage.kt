@@ -234,7 +234,7 @@ fun NotesPage(vm: NotesViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                 val noteDays = notes.mapNotNull { n -> n.remindAt?.let { dateOf(it) } }.toSet()
                 val monthWpx = with(density) { viewportW.toPx() }
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 4.dp, vertical = 4.dp)
                 ) {
@@ -378,7 +378,7 @@ private fun CalendarCanvas(
                         Column(horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier.size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(MaterialTheme.shapes.medium)
                                 .background(if (isSel) MaterialTheme.colorScheme.primary else Color.Transparent)
                                 .clickable { onSelect(date) }
                                 .graphicsLayer {
@@ -431,7 +431,7 @@ private fun ThreeDayView(selected: LocalDate, notes: List<NoteItem>, dayOffset: 
                     val isSel = d == selected
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.graphicsLayer { translationX = xShiftPx + colWpx * i }.width(colW)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.medium)
                             .background(if (isSel) MaterialTheme.colorScheme.primary else Color.Transparent)
                             .clickable { onSelect(d) }.padding(8.dp)) {
                         Text(when (d.dayOfWeek.value) { 7 -> "日"; 1 -> "一"; 2 -> "二"; 3 -> "三"; 4 -> "四"; 5 -> "五"; else -> "六" },
@@ -564,7 +564,7 @@ internal fun NoteRow(
     onEdit: (() -> Unit)? = null,
 ) {
     // 小米日历的列表项：独立白色圆角卡片（与日历卡分开）
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
         .background(MaterialTheme.colorScheme.surface)
         .then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier)
         .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

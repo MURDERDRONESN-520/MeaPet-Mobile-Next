@@ -200,7 +200,7 @@ private fun UserBubble(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .clickable { onRetry() }
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
@@ -255,7 +255,7 @@ private fun AttachmentBubble(
                         contentDescription = ref.fileName,
                         modifier = Modifier
                             .sizeIn(maxWidth = 220.dp, maxHeight = 220.dp)
-                            .clip(RoundedCornerShape(10.dp)),
+                            .clip(MaterialTheme.shapes.medium),
                         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     )
                 } else {
@@ -299,7 +299,7 @@ private fun AttachmentBubble(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .clickable { onRetry() }
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
@@ -330,7 +330,7 @@ private fun InjectedNotice(message: ChatMessage, modifier: Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 10.dp, vertical = 3.dp)
@@ -384,7 +384,7 @@ private fun SummaryBubble(message: ChatMessage, modifier: Modifier, alpha: Float
         Box(
             modifier = Modifier
                 .widthIn(max = bubbleMaxWidth())
-                .clip(RoundedCornerShape(14.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f * alpha))
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -562,7 +562,7 @@ private fun SystemBanner(
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f * alpha))
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {

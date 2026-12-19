@@ -156,11 +156,11 @@ fun OverlayMenu(
                                 scaleY = 0.85f + 0.15f * animProgress.value
                                 transformOrigin = TransformOrigin(1f, 0f) // 右上角锚点缩放
                             },
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        shape = RoundedCornerShape(8.dp),
-                        tonalElevation = 2.dp,
-                        shadowElevation = 8.dp
+                        shape = MaterialTheme.shapes.small,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 6.dp
                     ) {
                         Column {
                             MenuEntry(stringResource(R.string.settings_page_root), R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }

@@ -28,6 +28,8 @@ package com.meapet.mobile.ui.screen.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -126,6 +128,7 @@ internal fun SystemPromptSection(
  * 五子棋棋风（#7）：与提示词同属"Mea 是什么性格"，故此页可改。
  * 只影响引擎评估权重，不改棋规；三档对应冷静稳健 / 均衡 / 激进。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GomokuStyleSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     SectionTitle(stringResource(R.string.settings_gomoku_style_title))
@@ -135,7 +138,11 @@ internal fun GomokuStyleSection(state: SettingsUiState, viewModel: SettingsViewM
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(6.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 用 FlowRow 自动换行：窄屏 / 大字体下三个 FilterChip 不会挤出屏幕或互相覆盖。
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         com.meapet.mobile.game.GomokuStyle.entries.forEach { style ->
             FilterChipLike(
                 label = stringResource(when (style) {

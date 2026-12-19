@@ -33,11 +33,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,7 +58,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -254,7 +255,7 @@ internal fun BackgroundWallpaperSection(
         modifier = Modifier
             .fillMaxWidth()
             .height(160.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG)),
         contentAlignment = Alignment.Center
     ) {
@@ -509,11 +510,7 @@ internal fun ThemeSection(
     )
 
     // ── 颜色预设选择区（关闭动态颜色时展开） ──
-    AnimatedVisibility(
-        visible = !(state.enableDynamicColor && dynamicColorSupported),
-        enter = expandVertically(),
-        exit = shrinkVertically()
-    ) {
+    SettingsExpandableContent(visible = !(state.enableDynamicColor && dynamicColorSupported)) {
         ColorPresetSelector(
             currentPreset = state.colorPreset,
             onSelect = { viewModel.updateColorPreset(it) }
@@ -597,11 +594,11 @@ private fun ThemeModeSelector(
                             scaleY = 0.95f + 0.05f * animProgress.value
                             transformOrigin = TransformOrigin(0f, 0f)
                         },
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = RoundedCornerShape(8.dp),
-                    tonalElevation = 2.dp,
-                    shadowElevation = 8.dp
+                    shape = MaterialTheme.shapes.medium,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 6.dp
                 ) {
                     Column {
                         options.forEach { (value, label) ->
@@ -708,11 +705,11 @@ private fun LanguageSelector(
                             scaleY = 0.95f + 0.05f * animProgress.value
                             transformOrigin = TransformOrigin(0f, 0f)
                         },
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = RoundedCornerShape(8.dp),
-                    tonalElevation = 2.dp,
-                    shadowElevation = 8.dp
+                    shape = MaterialTheme.shapes.medium,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 6.dp
                 ) {
                     Column {
                         options.forEach { (value, label) ->
@@ -750,6 +747,27 @@ private fun ColorPresetSelector(
         ) {
             THEME_PRESETS.forEach { preset ->
                 val isSelected = preset.id == currentPreset
+                // 选中态微交互（M3 指南 7.1）：边框宽度 / 颜色渐变 + 色块弹簧放大。
+                val borderWidth by animateDpAsState(
+                    targetValue = if (isSelected) 3.dp else 1.dp,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "presetBorderWidth"
+                )
+                val borderColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+                                  else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    animationSpec = tween(200),
+                    label = "presetBorderColor"
+                )
+                val scale by animateFloatAsState(
+                    // 放大控制在 1.08×（40dp → ~43dp），保证不会压到下方名称标签。
+                    targetValue = if (isSelected) 1.08f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "presetScale"
+                )
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -758,19 +776,19 @@ private fun ColorPresetSelector(
                         .width(56.dp)
                 ) {
                     // 色块圆
-                    val borderMod = if (isSelected) {
-                        Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                    } else {
-                        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape)
-                    }
                     Box(
                         modifier = Modifier
                             .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
                             .clip(CircleShape)
                             .background(preset.seed)
-                            .then(borderMod)
+                            .border(borderWidth, borderColor, CircleShape)
                     )
-                    Spacer(Modifier.height(4.dp))
+                    // 与放大后的色块保持安全距离（缩放是图形层，不占布局高度）。
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = stringResource(preset.nameRes),
                         style = MaterialTheme.typography.labelSmall,
