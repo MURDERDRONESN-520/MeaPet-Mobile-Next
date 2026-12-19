@@ -32,8 +32,14 @@ import kotlin.math.abs
  * - `dy = (fingerY - centerY) / spanY`：注意 **Y 轴向上为正**（Live2D 的 ParamAngleY /
  *   ParamEyeBallY 都是「正 = 向上」），而 Android 屏幕坐标向下增大，所以这里取负号。
  *
- * spanX / spanY 取「窗口半宽/半高」与屏幕半宽/半高的较小者——手指离窗口越远，方向越饱和
- * （贴到 ±1 为止）。最后经 [smooth] 做一阶指数平滑，避免手指一跳姿态就硬切。
+ * spanX 取「窗口中心到较远那条屏幕边的距离」：`max(centerX, screenW - centerX)`。
+ * （旧口径用窗口半宽当 span，窗口只有 300px 宽 → span=150px，手指在窗口外几乎全饱和到 ±1，
+ * 症状是「无论点哪都偏向同一个方向」。）
+ *
+ * 这样窗口贴在屏幕左缘时，右半边 0..+1 全程连续，左半边只有 0..-1 的窄带（贴边到不了 ×
+ * 方向之外的屏幕）——手指仍能得到连续、有方向感的输出；窗口在屏幕中间时两边各占一半。
+ *
+ * 最后经 [smooth] 做一阶指数平滑，避免手指一跳姿态就硬切。
  *
  * 单位：全部是屏幕像素（px），与 MotionEvent.getRawX/Y、getevent 的 ABS_MT_POSITION 同口径。
  */
@@ -56,9 +62,10 @@ object OverlayTouchLook {
         if (winW <= 0 || winH <= 0 || screenW <= 0 || screenH <= 0) return 0f to 0f
         val centerX = winX + winW / 2f
         val centerY = winY + winH / 2f
-        // 归一化跨度：取「窗口半径」与「屏幕半径」的较小者，窗口越大对应越灵敏的范围越宽。
-        val spanX = minOf(winW / 2f, screenW / 2f).coerceAtLeast(1f)
-        val spanY = minOf(winH / 2f, screenH / 2f).coerceAtLeast(1f)
+        // 归一化跨度 = 窗口中心到较远那条屏幕边的距离。手指在屏幕内任意位置都落在 [-1,1]
+        // 的连续区间里（不饱和），窗口在屏幕正中时两侧各 0.5 屏。
+        val spanX = maxOf(centerX, screenW - centerX).coerceAtLeast(1f)
+        val spanY = maxOf(centerY, screenH - centerY).coerceAtLeast(1f)
         val dx = ((fingerX - centerX) / spanX).coerceIn(-1f, 1f)
         val dy = (-(fingerY - centerY) / spanY).coerceIn(-1f, 1f)
         return dx to dy

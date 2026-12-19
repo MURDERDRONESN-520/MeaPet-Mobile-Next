@@ -68,6 +68,32 @@ class OverlayTouchLookTest {
         assertEquals(0f, dy, 1e-3f)
     }
 
+    /**
+     * 回归：旧口径 span=窗口半宽（150px），手指挪出窗口就饱和到 ±1（症状「点哪都偏一边」）。
+     * 新口径 span=窗口中心到较远屏幕边，两只窗内偏侧位置必须给出**不同且不饱和**的值。
+     */
+    @Test
+    fun fingerPositionsWithinScreenStayUnsaturated() {
+        // 窗口在屏幕中央：中心 (540, 1200)
+        val wx = 390; val wy = 1000; val ww = 300; val wh = 400
+        val (dxIn, _) = OverlayTouchLook.mapToLook(
+            fingerX = 600f, fingerY = 1200f, winX = wx, winY = wy, winW = ww, winH = wh,
+            screenW = screenW, screenH = screenH,
+        )
+        val (dxFar, _) = OverlayTouchLook.mapToLook(
+            fingerX = 1000f, fingerY = 1200f, winX = wx, winY = wy, winW = ww, winH = wh,
+            screenW = screenW, screenH = screenH,
+        )
+        assertTrue("刚出窗口右缘应小幅正偏移 $dxIn", dxIn > 0f && dxIn < 0.3f)
+        assertTrue("屏幕右缘应更大但不越 1 $dxFar", dxFar > dxIn && dxFar <= 1f)
+        // 左半边同样连续
+        val (dxLeft, _) = OverlayTouchLook.mapToLook(
+            fingerX = 100f, fingerY = 1200f, winX = wx, winY = wy, winW = ww, winH = wh,
+            screenW = screenW, screenH = screenH,
+        )
+        assertTrue("屏幕左缘应负且不越 -1 $dxLeft", dxLeft < 0f && dxLeft >= -1f)
+    }
+
     @Test
     fun farFingerClampsToOne() {
         val (dx, dy) = OverlayTouchLook.mapToLook(
