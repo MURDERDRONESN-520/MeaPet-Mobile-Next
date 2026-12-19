@@ -210,7 +210,11 @@ class SettingsViewModelTest {
         whenever(settingsManager.getTemperature()).thenReturn(0.7)
         whenever(settingsManager.getMaxTokens()).thenReturn(1024)
         whenever(settingsManager.getSystemPrompt()).thenReturn("")
+        // 带语言参数的同步 getter（initialState 走的是这个重载，不 stub 会返回 null 触发 NPE）
+        whenever(settingsManager.getSystemPrompt(any())).thenReturn("")
         whenever(settingsManager.isMemoryEnabled()).thenReturn(true)
+        whenever(settingsManager.getMemoryMode()).thenReturn(com.meapet.mobile.config.MemoryMode.DEFAULT)
+        whenever(settingsManager.getGomokuStyle()).thenReturn(com.meapet.mobile.game.GomokuStyle.DEFENSIVE)
         whenever(settingsManager.isAutoSummaryEnabled()).thenReturn(true)
         whenever(settingsManager.getSummaryInterval()).thenReturn(10)
         whenever(settingsManager.isTtsMainEnabled()).thenReturn(false)
@@ -242,6 +246,15 @@ class SettingsViewModelTest {
         whenever(settingsManager.isScreenLocalVisionEnabled()).thenReturn(false)
         whenever(settingsManager.isScreenVisionTwoModel()).thenReturn(false)
         whenever(settingsManager.isScreenAutoTriggerEnabled()).thenReturn(false)
+        // 联网搜索配置（initialState 同步读取；自定义协议/端点未 stub 时 mock 返回 null）
+        whenever(settingsManager.getWebSearchProvider()).thenReturn(
+            com.meapet.mobile.config.WebSearchProviderId.OFF
+        )
+        whenever(settingsManager.getWebSearchCustomProtocol()).thenReturn(
+            com.meapet.mobile.config.WebSearchProtocol.OPENAI
+        )
+        whenever(settingsManager.getWebSearchCustomEndpoint()).thenReturn("")
+        whenever(settingsManager.getMcpServers()).thenReturn(emptyList())
 
         // TTS 模型管理器（state 流）
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))
