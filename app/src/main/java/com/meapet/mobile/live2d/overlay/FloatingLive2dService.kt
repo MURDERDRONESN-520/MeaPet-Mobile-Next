@@ -69,6 +69,8 @@ import com.meapet.mobile.shizuku.ShizukuAuth
 import com.meapet.mobile.shizuku.ShizukuA11y
 import com.meapet.mobile.shizuku.ShizukuAutoGrant
 import com.meapet.mobile.shizuku.ShizukuShell
+import com.meapet.mobile.shizuku.ShizukuTouchStream
+import com.meapet.mobile.live2d.core.PetRenderBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -264,6 +266,25 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         return _density
     }
 
+    // ── 跟随手指（overlay-touch-follow）──────────────────
+    /** 跟手开关（设置里那格，默认开；变更时经 [observeOverlayTouchFollow] 同步进来）。 */
+    @Volatile private var touchFollowEnabled = true
+
+    /**
+     * 当前视线状态（平滑后的 dx/dy，-1..1，dy 向上为正）。
+     * 主线程写、GL 线程不需要读——写的时候直接调 [PetRenderBackend.setLook]（JNI 侧有锁）。
+     */
+    @Volatile private var lookX = 0f
+    @Volatile private var lookY = 0f
+
+    /** 全局触摸流（getevent）的会话 job；无 Shizuku 授权时为 null。 */
+    private var globalTouchJob: Job? = null
+    /** 全局触摸坐标的最大值（设备原始值，getevent -i 读；0 = 用 TouchMapping 兜底）。 */
+    @Volatile private var touchMaxX = 0
+    @Volatile private var touchMaxY = 0
+    /** 本次悬浮窗生命周期内是否已经提示过「没 Shizuku 授权，全局跟手不可用」（只提醒一次）。 */
+    private var touchFollowNoticeShown = false
+
     /** 触摸/手势处理器（拖动 / 捏合 / 轻触判定）。 */
     private val touchHandler by lazy {
         OverlayTouchHandler(
@@ -278,8 +299,151 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onArtPinchRatio = { r -> onArtPinch(r) },
             onArtPinchEnd = { endArtPinch() },
             onWinPinchStart = { beginWindowPinch() },
-            onWinPinchEnd = { r -> endWindowPinch(r) }
+            onWinPinchEnd = { r -> endWindowPinch(r) },
+            // 窗口内触摸 → 跟随手指（屏幕坐标的 rawX/rawY；与 getevent 全局流同一套映射）
+            onTouchPosition = { x, y, down -> onFingerPosition(x, y, down) }
         )
+    }
+
+    /** 手指在屏幕上的位置（像素）→ 更新视线目标（平滑在 [ensureLookPump] 里跑）。 */
+    private fun onFingerPosition(screenX: Float, screenY: Float, down: Boolean) {
+        if (!touchFollowEnabled) return
+        if (down) {
+            val lp = layoutParams
+            val dm = resources.displayMetrics
+            if (lp != null) {
+                val (dx, dy) = OverlayTouchLook.mapToLook(
+                    fingerX = screenX, fingerY = screenY,
+                    winX = lp.x, winY = lp.y, winW = lp.width, winH = lp.height,
+                    screenW = dm.widthPixels, screenH = dm.heightPixels,
+                )
+                pendingLookX = dx
+                pendingLookY = dy
+            }
+        } else {
+            pendingLookX = 0f
+            pendingLookY = 0f
+        }
+        ensureLookPump()
+    }
+
+    /** 视线目标（[ensureLookPump] 每帧向它平滑推进）。主线程写、主线程读。 */
+    @Volatile private var pendingLookX = 0f
+    @Volatile private var pendingLookY = 0f
+
+    /**
+     * 视线平滑推手：每帧把 [lookX]/[lookY] 向 [pendingLookX]/[pendingLookY] 推一步并写入
+     * 渲染后端。松手后目标为 0，会一路平滑回中直到归一，最后一次写 0 后停下。
+     */
+    private var lookPumpJob: Job? = null
+
+    private fun ensureLookPump() {
+        if (lookPumpJob?.isActive == true) return
+        lookPumpJob = serviceScope.launch {
+            while (isActive) {
+                val nx = OverlayTouchLook.smooth(lookX, pendingLookX)
+                val ny = OverlayTouchLook.smooth(lookY, pendingLookY)
+                val changed = nx != lookX || ny != lookY
+                lookX = nx; lookY = ny
+                if (changed) PetRenderBackend.setLook(nx, ny)
+                if (OverlayTouchLook.isRest(nx, ny) && pendingLookX == 0f && pendingLookY == 0f) {
+                    // 已经归中且没新目标：停掉推送（省电，免得每帧空转）
+                    break
+                }
+                delay(16L)
+            }
+            lookPumpJob = null
+        }
+    }
+
+    /**
+     * 全局触摸流（Shizuku 读 `getevent -l`）→ 手指在屏幕任意位置都能驱动视线。
+     *
+     * 没 Shizuku 授权 / 拿不到服务 → 不起流，只保留 [onFingerPosition] 的窗口内跟手，
+     * 并在气泡里提示一次（不强制、不拦启动）。
+     */
+    private fun startGlobalTouchIfPermitted() {
+        if (!touchFollowEnabled) return
+        if (globalTouchJob?.isActive == true) return
+        if (ShizukuAuth.state(this) != ShizukuAuth.State.GRANTED) {
+            // 提示一次：全局跟手不可用（窗口内触摸仍然有效，不强制）
+            if (!touchFollowNoticeShown) {
+                touchFollowNoticeShown = true
+                bubbleWindow?.addBubble(getString(R.string.overlay_touch_follow_needs_shizuku))
+            }
+            return
+        }
+        globalTouchJob = serviceScope.launch(Dispatchers.IO) {
+            // 设备原始坐标的最大值（getevent -i 的 ABS_MT_POSITION_X max）。读不到就留 0，
+            // TouchMapping 兜底按 1080 算。X/Y 一般同一个最大值（竖屏设备），沿用 X。
+            ShizukuTouchStream.readMaxCoordinate()?.let { mx ->
+                touchMaxX = mx
+                touchMaxY = mx
+            }
+            val acc = GeteventParser.Accumulator()
+            val started = ShizukuTouchStream.stream { line ->
+                when (val ev = acc.feed(line)) {
+                    is GeteventParser.Event.TouchDown -> {
+                        if (!ev.present) { pendingLookX = 0f; pendingLookY = 0f }
+                    }
+                    is GeteventParser.Event.Move -> {
+                        if (touchFollowEnabled) {
+                            val lp = layoutParams
+                            val dm = resources.displayMetrics
+                            if (lp != null) {
+                                val px = TouchMapping.rawToPixel(ev.x, touchMaxX, dm.widthPixels)
+                                val py = TouchMapping.rawToPixel(ev.y, touchMaxY, dm.heightPixels)
+                                val (dx, dy) = OverlayTouchLook.mapToLook(
+                                    fingerX = px, fingerY = py,
+                                    winX = lp.x, winY = lp.y, winW = lp.width, winH = lp.height,
+                                    screenW = dm.widthPixels, screenH = dm.heightPixels,
+                                )
+                                pendingLookX = dx; pendingLookY = dy
+                                withContext(Dispatchers.Main) { ensureLookPump() }
+                            }
+                        }
+                    }
+                    null -> Unit
+                }
+            }
+            if (!started) {
+                // 流没起来（Shizuku 中途失效）：退回窗口内跟手
+                withContext(Dispatchers.Main) {
+                    if (!touchFollowNoticeShown) {
+                        touchFollowNoticeShown = true
+                        bubbleWindow?.addBubble(getString(R.string.overlay_touch_follow_needs_shizuku))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stopGlobalTouch() {
+        globalTouchJob?.cancel()
+        globalTouchJob = null
+    }
+
+    /** 订阅「跟随手指」开关：变更时启停全局触摸流，关掉时视线回中。 */
+    private fun observeOverlayTouchFollow() {
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        val initial = sm.isOverlayTouchFollow()
+        touchFollowEnabled = initial
+        var first = true
+        serviceScope.launch {
+            sm.overlayTouchFollowFlow.collect { enabled ->
+                val changed = enabled != touchFollowEnabled
+                touchFollowEnabled = enabled
+                if (!enabled) {
+                    stopGlobalTouch()
+                    pendingLookX = 0f; pendingLookY = 0f
+                } else if (changed || (!first && globalTouchJob == null)) {
+                    // 首次收流（与初值相同）不在这里启动：建窗后由 startGlobalTouchIfPermitted()
+                    // 统一拉起，避免 bubbleWindow 还没建好时丢掉「未授权」提示。
+                    startGlobalTouchIfPermitted()
+                }
+                first = false
+            }
+        }
     }
 
     // ── 生命周期 ──────────────────────────────────────
@@ -327,6 +491,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         observeOverlayWinSize()
         observeAsrAvailability()
         observeToolboxAvailability()
+        observeOverlayTouchFollow()
+        ensureLookPump()
     }
 
     /**
@@ -346,6 +512,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             com.meapet.mobile.live2d.PetFormApplier.awaitInitialFormApplied()
             createFloatingWindow()
             initOverlayWindows()
+            // 全局触摸流要等窗口和 bubbleWindow 都建好（没有 bubbleWindow 时提示无处可挂）
+            startGlobalTouchIfPermitted()
         }
     }
 
@@ -571,6 +739,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             ?.takeIf { it.captureShield === this }?.captureShield = null
         // 标记服务正在关闭：GL 线程每帧检查，立刻停止绘制
         Live2dRenderState.setShuttingDown(true)
+        // 停止全局触摸流（读 getevent 的 shell 进程要杀），视线复位
+        stopGlobalTouch()
+        PetRenderBackend.setLook(0f, 0f)
         // 收尾子窗口：先取消协程与延迟任务、隐藏输入框（收起键盘），再逐个销毁，
         // 避免服务销毁后 Handler 任务仍引用已移除的视图
         serviceScope.cancel()

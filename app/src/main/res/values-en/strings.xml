@@ -181,6 +181,8 @@ SOFTWARE.
     <string name="settings_bubble_alpha_fmt">Chat bubble opacity: %1$d%%</string>
     <string name="settings_slash_alpha_fmt">Command preview opacity: %1$d%%</string>
         <string name="settings_overlay_auto">Use automatic ratio</string>
+    <string name="settings_overlay_touch_follow">Follow finger</string>
+    <string name="settings_overlay_touch_follow_desc">The model turns toward your finger anywhere on screen (needs Shizuku to read touches; without it only touches inside the overlay follow)</string>
     <string name="settings_overlay_ratio_title">Window aspect ratio</string>
     <string name="settings_overlay_ratio_w">Width</string>
     <string name="settings_overlay_ratio_h">Height</string>
@@ -1264,6 +1266,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="talk_to_mea_draft_kept">Unsent draft kept; selected text copied to clipboard</string>
 
     <!-- Floating double-tap menu "Toolbox" collapsible group -->
+    <string name="overlay_touch_follow_needs_shizuku">Shizuku is not authorized, so global finger-follow is off (touch inside the overlay still works)</string>
     <string name="overlay_menu_toolbox">Toolbox</string>
     <string name="settings_section_toolbox">Toolbox</string>
     <string name="settings_toolbox_enable">Enable toolbox group</string>

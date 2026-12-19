@@ -64,7 +64,14 @@ class OverlayTouchHandler(
     private val onWinPinchStart: () -> Unit = {},
     private val onWinPinchEnd: (Float) -> Unit = {},
     /** 两指捏合结束（落盘用，别在 MOVE 里写 DataStore）。 */
-    private val onArtPinchEnd: () -> Unit = {}
+    private val onArtPinchEnd: () -> Unit = {},
+    /**
+     * 触摸位置回调（窗口内触摸时）：屏幕坐标的 rawX/rawY 与是否按下。
+     * 服务侧用它让模型「跟手」——没有 Shizuku 全局触摸时的后备数据源。
+     * 头部/眼睛的朝向由服务统一算（[com.meapet.mobile.live2d.overlay.OverlayTouchLook]），
+     * 这里只报事实。
+     */
+    private val onTouchPosition: (x: Float, y: Float, down: Boolean) -> Unit = { _, _, _ -> }
 ) {
     companion object {
         /** 判定为轻触（而非拖动）的最大位移，单位 dp。 */
@@ -139,6 +146,7 @@ class OverlayTouchHandler(
                 dragStartY = params.y
                 dragStartRawX = event.rawX
                 dragStartRawY = event.rawY
+                onTouchPosition(event.rawX, event.rawY, true)
             }
 
             MotionEvent.ACTION_CANCEL -> gestureActive = false
@@ -167,6 +175,8 @@ class OverlayTouchHandler(
             MotionEvent.ACTION_MOVE -> {
                 // 锁定期间不改变窗口位置/尺寸；dragStart* 锚点在 DOWN 时已记录，
                 // ACTION_UP 的轻触位移判定仍以最初按下点为基准，不受影响
+                // 跟手不受锁定影响（锁的是窗口，不是视线）——先报位置再判 locked。
+                onTouchPosition(event.rawX, event.rawY, true)
                 if (locked) return
                 if (pinchFingers == 2 && pinchStartDist > 0f && event.pointerCount == 2) {
                     // --- 两指：立绘大小，窗口不动 ---
@@ -230,6 +240,7 @@ class OverlayTouchHandler(
                 val twoOrMore = maxPointers >= 2
                 maxPointers = 0
                 pinchFingers = 0
+                onTouchPosition(event.rawX, event.rawY, false)
                 val dx = event.rawX - dragStartRawX
                 val dy = event.rawY - dragStartRawY
                 if (!twoOrMore && sqrt((dx * dx + dy * dy).toDouble()) < TAP_SLOP_DP * density) {
