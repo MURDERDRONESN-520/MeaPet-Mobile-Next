@@ -47,9 +47,11 @@ import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
 
 /**
- * 附件图「由谁看」的分流契约（unified-vision-module 阶段 4）：
- * - 当前模型可看（decide 非 LOCAL）→ 照旧 image_url 直发，旧行为不回归；
- * - 本机看（decide=LOCAL）→ 请求里不出现 image_url，附件换成本机描述文本；
+ * 附件图「由谁看」的分流契约（unified-vision-module 阶段 4 + attachment-local-view-choice）：
+ * - 未指定本机看（本地识图开关关）且目录放行 → 照旧 image_url 直发，旧行为不回归；
+ * - 指定本机看（开关开 + VLM 就绪）→ 压过目录放行，请求里不出现 image_url，
+ *   附件换成本机读的 OCR 文字 + VLM 描述两节（人裁 2026-12-20②「OCR 和 VLM 一起」）；
+ * - 某条腿缺席（OCR 未导入）→ 只投另一腿，不谎称读过；
  * - 本机看的结果按附件 id 记忆——历史回放不逐轮重跑推理。
  */
 class ChatServiceLocalVisionTest {
@@ -70,7 +72,7 @@ class ChatServiceLocalVisionTest {
     private fun imageRef(id: String, name: String) =
         AttachmentRef(id = id, kind = AttachmentKind.IMAGE, fileName = name, mimeType = "image/jpeg")
 
-    private fun settings(): SettingsManager {
+    private fun settings(localEnabled: Boolean = true): SettingsManager {
         val sm = mock<SettingsManager>()
         whenever(sm.getSystemPrompt(com.meapet.mobile.i18n.AiLanguage.ZH)).thenReturn("你是梅尔")
         whenever(sm.getModel()).thenReturn("chat-model")
@@ -79,14 +81,14 @@ class ChatServiceLocalVisionTest {
         whenever(sm.getReasoningEffort()).thenReturn("")
         whenever(sm.getTemperature()).thenReturn(0.8)
         whenever(sm.getMaxTokens()).thenReturn(1024)
-        wheneverBlocking { sm.isScreenLocalVisionEnabled() }.thenReturn(true)
+        wheneverBlocking { sm.isScreenLocalVisionEnabled() }.thenReturn(localEnabled)
         return sm
     }
 
-    private fun visionService(catalogAccepts: Boolean): VisionService {
+    private fun visionService(catalogAccepts: Boolean, localEnabled: Boolean = true): VisionService {
         val ps = mock<ProviderStore>()
         whenever(ps.supportsImageInput("chat-model")).thenReturn(catalogAccepts)
-        val capability = VisionCapability(settings(), ps, vlmReadyProvider = { true })
+        val capability = VisionCapability(settings(localEnabled), ps, vlmReadyProvider = { true })
         return VisionService(capability, VisionRouter(capability), VisionFailure(mock()))
     }
 
@@ -95,6 +97,8 @@ class ChatServiceLocalVisionTest {
         engine: FakeHttpClientEngine,
         vision: VisionService?,
         describer: LocalImageDescriber?,
+        localEnabled: Boolean = true,
+        textReader: com.meapet.mobile.vision.LocalTextReader? = null,
     ): ChatService = ChatService(
         clientProvider = {
             OpenAiCompatibleClient(
@@ -103,12 +107,13 @@ class ChatServiceLocalVisionTest {
             )
         },
         conversationManager = ConversationManager(),
-        settingsManager = settings(),
+        settingsManager = settings(localEnabled),
         postProcessScope = CoroutineScope(Dispatchers.Unconfined),
         errorText = { res, _ -> "«R$res»" },
         attachmentStore = store,
         visionService = vision,
         localImageDescriber = describer,
+        localTextReader = textReader,
     )
 
     private fun okResponse() = HttpResponse(
@@ -119,17 +124,82 @@ class ChatServiceLocalVisionTest {
 
     private fun imageUrlsIn(body: String) = body.contains("image_url")
 
+    // 未指定本机看（本地识图开关关）时，目录放行的附件照旧直发——旧行为不回归。
+    // （旧契约「当前模型可看即直发」随人裁 2026-12-20「本地指定在前」换掉：开关开着就不再直发。）
     @Test
-    fun `当前模型可看_附件照旧image_url直发`() = runTest {
+    fun `未指定本机看_目录放行照旧image_url直发`() = runTest {
         val engine = FakeHttpClientEngine { okResponse() }
-        val svc = service(storeWithFiles("att-1.jpg"), engine, visionService(catalogAccepts = true), null)
+        val svc = service(
+            storeWithFiles("att-1.jpg"), engine,
+            visionService(catalogAccepts = true, localEnabled = false), null,
+            localEnabled = false,
+        )
         val result = svc.sendMessage(
             ChatMessage(role = ChatRole.user, content = "看这张图"),
             attachments = listOf(imageRef("att-1", "a.jpg")),
         )
         assertTrue(result.isSuccess)
         val body = (engine.requests.last().body as RequestBody.Json).content
-        assertTrue("非 LOCAL 档应带图：$body", imageUrlsIn(body))
+        assertTrue("未指定 + 目录放行应带图：$body", imageUrlsIn(body))
+    }
+
+    // 指定本机看（开关开 + VLM 就绪）压过目录放行：即便当前模型可看，也不塞 image_url，换本机看。
+    @Test
+    fun `指定本机看压过目录放行_不带image_url`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val svc = service(
+            storeWithFiles("att-1.jpg"), engine,
+            visionService(catalogAccepts = true, localEnabled = true), // 目录放行 + 指定本机看
+            LocalImageDescriber { _ -> "一张猫咪照片" },
+        )
+        val result = svc.sendMessage(
+            ChatMessage(role = ChatRole.user, content = "看这张图"),
+            attachments = listOf(imageRef("att-1", "a.jpg")),
+        )
+        assertTrue(result.isSuccess)
+        val body = (engine.requests.last().body as RequestBody.Json).content
+        assertFalse("指定了本机看就不该塞图给云端：$body", imageUrlsIn(body))
+        assertTrue("应投本机看图结果：$body", body.contains("一张猫咪照片"))
+    }
+
+    // 两腿一起投（人裁 2026-12-20②「需要 OCR 和 VLM 一起」）：合并注含读字节 + 看图节。
+    @Test
+    fun `本机看投OCR加VLM两节`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val svc = service(
+            storeWithFiles("att-1.jpg"), engine,
+            visionService(catalogAccepts = false, localEnabled = true),
+            LocalImageDescriber { _ -> "一张猫咪照片" },
+            textReader = com.meapet.mobile.vision.LocalTextReader { _ -> "菜单\n确认取消" },
+        )
+        val result = svc.sendMessage(
+            ChatMessage(role = ChatRole.user, content = "看这张图"),
+            attachments = listOf(imageRef("att-1", "a.jpg")),
+        )
+        assertTrue(result.isSuccess)
+        val body = (engine.requests.last().body as RequestBody.Json).content
+        assertFalse("LOCAL 档不该塞图：$body", imageUrlsIn(body))
+        assertTrue("应含本机读字节：$body", body.contains("本机读字") && body.contains("确认取消"))
+        assertTrue("应含本机看图节：$body", body.contains("本机看图结果") && body.contains("一张猫咪照片"))
+    }
+
+    // OCR 引擎缺席（未导入）= 只投 VLM 腿，不谎称读过字（降级口径）。
+    @Test
+    fun `OCR缺席只投VLM腿`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val svc = service(
+            storeWithFiles("att-1.jpg"), engine,
+            visionService(catalogAccepts = false, localEnabled = true),
+            LocalImageDescriber { _ -> "一张猫咪照片" },
+            textReader = null, // OCR 腿缺席
+        )
+        svc.sendMessage(
+            ChatMessage(role = ChatRole.user, content = "看这张图"),
+            attachments = listOf(imageRef("att-1", "a.jpg")),
+        )
+        val body = (engine.requests.last().body as RequestBody.Json).content
+        assertTrue("仍投看图腿：$body", body.contains("一张猫咪照片"))
+        assertFalse("不该谎称读过字：$body", body.contains("本机读字"))
     }
 
     @Test

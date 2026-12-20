@@ -497,9 +497,10 @@ object SettingsKeys {
     const val SCREEN_AUTO_TRIGGER_ENABLED = "screen_auto_trigger_enabled"
 
     /**
-     * 本地识图子开关（片 6）——端侧 SmolVLM2 给"这一屏长什么样"补一句描述。
-     * 与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
-     * 与 OCR 子开关同样分档：读字归 OCR，读画面归它。
+     * 本地识图子开关（片 6）——**同时管识屏与聊天附件的看图**（人裁 2026-12-20，attachment-local-view-choice）。
+     * 识屏侧：端侧给"这一屏长什么样"补看字与描述；附件侧：开着它 = 已指定「我的附件图由本机看」，
+     * 可兑现（VLM 就绪）即压过目录放行。与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
+     * 与 OCR 子开关同样分档：读字归 OCR，读画面归它——本机看是两腿一起（人裁 2026-12-20②）。
      */
     const val SCREEN_LOCAL_VISION_ENABLED = "screen_local_vision_enabled"
 

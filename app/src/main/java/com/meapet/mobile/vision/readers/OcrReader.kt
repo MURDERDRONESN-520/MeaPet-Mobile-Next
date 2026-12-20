@@ -19,6 +19,9 @@
 package com.meapet.mobile.vision.readers
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import com.meapet.mobile.vision.LocalTextReader
+import com.meapet.mobile.vision.VisionEncoder
 import com.meapet.mobile.vision.ocr.OcrPageResult
 import com.meapet.mobile.vision.ocr.PpOcrEngine
 
@@ -32,11 +35,28 @@ import com.meapet.mobile.vision.ocr.PpOcrEngine
  */
 class OcrReader(
     private val engineProvider: () -> PpOcrEngine?,
-) {
+) : LocalTextReader {
     /** 引擎在场性（框选 OCR 等通路据此判「模型未导入」并给日志）。 */
     fun engineReady(): Boolean = engineProvider() != null
 
     /** 看一张图读字。[skipTopOverride] 语义同引擎（选区图传 0，防选区顶文字被当状态栏伪框过滤）。 */
     fun recognize(bitmap: Bitmap, skipTopOverride: Int? = null): OcrPageResult? =
         engineProvider()?.recognize(bitmap, skipTopOverride)
+
+    /**
+     * 附件腿（[LocalTextReader]，人裁 2026-12-20②）：data URL 解码后读字，返回按阅读顺序的文字行。
+     * 附件不是屏幕截图，没有状态栏——skipTop 传 0（同框选 OCR 语义）。
+     * 引擎缺席/解码失败/无有效文字返回 null——调用方据此如实降级，绝不抛（同 [LocalVlmReader] 契约）。
+     */
+    override fun readText(dataUrl: String): String? {
+        val engine = engineProvider() ?: return null
+        val bytes = VisionEncoder.decodeDataUrlBytes(dataUrl) ?: return null
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        try {
+            val lines = engine.recognize(bitmap, skipTopOverride = 0)?.lines.orEmpty()
+            return lines.joinToString("\n").trim().takeIf { it.isNotEmpty() }
+        } finally {
+            bitmap.recycle()
+        }
+    }
 }

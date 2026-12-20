@@ -30,8 +30,8 @@ import org.mockito.kotlin.wheneverBlocking
  * 统一路由的档位契约（阶段 2/3/4 的回归钉）。
  *
  * 识屏链逐条对照退役前的 `ScreenRouteTest`（四路径行为不变）；
- * 附件链钉 local-vlm-image-input 要的接法与闸语义映射（反证 R7）：
- * 目录放行→直发；目录拦但本地 VLM 在场→本地看（放行）；两者都没有→CLOSED（拦附件）。
+ * 附件链钉闸语义映射（反证 R7）+ 用户指定权（attachment-local-view-choice，人裁 2026-12-20）：
+ * 指定本机看（开关开 + VLM 就绪）→ LOCAL，压过目录放行；指定不活跃 → 目录放行直发；两者都没有 → CLOSED。
  */
 class VisionRouterTest {
 
@@ -122,10 +122,31 @@ class VisionRouterTest {
     // ── 附件链：看不了图才算 CLOSED（local-vlm-image-input 的接法在此钉住） ──
 
     @Test
-    fun `附件_目录放行走当前模型直发`() {
+    fun `附件_未指定且目录放行走当前模型直发`() {
         assertEquals(
             VisionDecision.CLOUD_UNIMODAL,
             router(false, 0, false, false, "", false, false).decide(VisionSource.ATTACHMENT),
+        )
+    }
+
+    @Test
+    fun `附件_指定本机看压过目录放行`() {
+        // 人裁 2026-12-20「绑在『启用本地识图』上…同时管识屏和识图」：开关开 + VLM 就绪即指定本机看，
+        // 即便目录放行当前模型可看，也落 LOCAL。
+        assertEquals(
+            VisionDecision.LOCAL,
+            router(false, 0, false, false, "", true, true, catalogAcceptsImage = true)
+                .decide(VisionSource.ATTACHMENT),
+        )
+    }
+
+    @Test
+    fun `附件_指定了但VLM未就绪落目录放行`() {
+        // 指定不可兑现（模型没导入）不拦附件：落能力判定，目录放行照旧直发（残留格 1 已裁——该状态 UI 上不可表达）。
+        assertEquals(
+            VisionDecision.CLOUD_UNIMODAL,
+            router(false, 0, false, false, "", true, false, catalogAcceptsImage = true)
+                .decide(VisionSource.ATTACHMENT),
         )
     }
 

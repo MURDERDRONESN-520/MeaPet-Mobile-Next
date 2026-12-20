@@ -756,9 +756,11 @@ class AppContainer(
             // attachment-input：聊天附件落盘存取（filesDir/chat_attachments）
             attachmentStore = attachmentStore,
             // unified-vision-module 阶段 4/5：附件投影分流问统一模块；
-            // LOCAL 档的看图走本机 SmolVlmEngine（经 visionService.localVlm 的 LocalImageDescriber 接缝）。
+            // LOCAL 档本机看两腿（人裁 2026-12-20②「OCR 随本地识图绑定」）：看图走 visionService.localVlm
+            // （LocalImageDescriber 接缝），读字走 ocrReader（它实现 LocalTextReader 接缝）。
             visionService = visionService,
             localImageDescriber = visionService.localVlm,
+            localTextReader = ocrReader,
         )
     }
 

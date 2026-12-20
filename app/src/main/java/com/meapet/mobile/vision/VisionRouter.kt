@@ -51,12 +51,14 @@ class VisionRouter(private val capability: VisionCapability) {
     }
 
     /**
-     * 附件链：看不了图才算 CLOSED。目录放行 → 直发当前模型；
-     * 目录拦但本地 VLM 在场且用户开本地识图 → 本地看（这正是 local-vlm-image-input 要的接法）。
+     * 附件链：看不了图才算 CLOSED。**用户指定在前**（attachment-local-view-choice，人裁 2026-12-20
+     * 「绑在『启用本地识图』上不就解决了，同时管识屏和识图」）：开着本地识图 = 已指定「我的附件图由本机看」，
+     * 指定可兑现（VLM 就绪）即 LOCAL，压过目录放行；指定不活跃（没开或模型不在场）落能力判定——
+     * 目录放行 → 直发当前模型；两边都看不了才 CLOSED。
      */
     private fun decideAttachment(): VisionDecision {
-        if (capability.currentModelAcceptsImageByCatalog()) return VisionDecision.CLOUD_UNIMODAL
         if (capability.localVisionEnabled() && capability.vlmReady()) return VisionDecision.LOCAL
+        if (capability.currentModelAcceptsImageByCatalog()) return VisionDecision.CLOUD_UNIMODAL
         return VisionDecision.CLOSED
     }
 }

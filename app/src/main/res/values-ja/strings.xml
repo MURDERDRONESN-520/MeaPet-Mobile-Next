@@ -524,8 +524,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
     <string name="settings_screen_local_enable">ローカル画像認識を有効化</string>
     <string name="settings_screen_local_need_model">先にこのページで画像認識モデルをインポート</string>
-    <string name="settings_screen_local_on">オン：スクリーンショット後、端末内で画像を見て画面描写を一言添えます（10〜30 秒余分にかかります）</string>
-    <string name="settings_screen_local_off">オフ：テキストのみ読み取り、画像は見ません</string>
+    <string name="settings_screen_local_on">オン：スクリーンの画像とチャットで選んだ添付画像を端末内で見る（文字読み取り＋画像認識、10〜30 秒余分にかかります）</string>
+    <string name="settings_screen_local_off">オフ：端末内では画像を見ません——スクリーンはテキストのみ読み取り、チャットの添付画像も端末内で見ません</string>
     <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
     <string name="settings_screen_section_auto">周期的に見る</string>
     <string name="settings_screen_auto_enable">周期的に見るを有効化</string>
@@ -564,7 +564,7 @@ SOFTWARE.
     <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
     <string name="settings_screen_local_ready">モデルはインポート済み</string>
     <string name="settings_screen_local_not_ready">モデル未インポート</string>
-    <string name="settings_screen_local_watch_on">端末内で見るはオン</string>
+    <string name="settings_screen_local_watch_on">端末内で見るはオン（スクリーンとチャット画像）</string>
     <string name="settings_screen_local_watch_off">端末内で見るはオフ</string>
     <string name="settings_shizuku_not_installed">Shizuku：未インストール</string>
     <string name="settings_shizuku_not_running">Shizuku：インストール済み、未起動</string>
@@ -666,7 +666,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容は既定で読み取り可能になります。ブラックリストは除外リストであり、出荷時には何も除外していません</string>
     <string name="privacy_screen_bullet_3">テキスト経路（アクセシビリティサービスでフォアグラウンドウィンドウのノード文字を読み取る。画面取得なし）：読み取った文字は、あなたが選んだモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリとともに永続化されます。使い捨てではありません</string>
     <string name="privacy_screen_bullet_4">画像経路（独立したサブスイッチ、既定オフ）：画面全体を取得し、本機上で文字認識します。フレームはメモリ内の直近 5 枚のリングバッファにのみ存在し、アプリが強制終了されると消えます。ファイルに書かれず、ログ出力にも入りません。認識された文字はテキスト経路と同様に会話履歴に入ります</string>
-    <string name="privacy_screen_bullet_5">ローカル画像認識（独立したサブスイッチ、既定オフ）：画面を端末内の大規模モデルに渡して一言の説明を生成させます。画面そのものは端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
+    <string name="privacy_screen_bullet_5">ローカル画像認識（独立したサブスイッチ、既定オフ）：スクリーンの画像とチャットで選んだ添付画像を端末内の大規模モデルで見させ、テキスト（文字読み取り＋一言の画面説明）を生成します。画像そのものは端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
     <string name="privacy_screen_bullet_6">クラウドビジョン（独立したサブスイッチ、既定オフ）：画面全体を圧縮・エンコードして、あなた自身が設定した API エンドポイントへ送信します。これは本アプリで唯一、画面が端末の外に出る経路です。オンにすることは、画面の内容をあなたが選んだサービスに預けることを意味します</string>
     <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面の読み取りは、トリガーされたとき、またはあなたが設定した周期での「一目見る」だけで、動画は生成されません</string>
     <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>

@@ -48,7 +48,11 @@ class VisionCapability(
     fun twoModelSelected(): Boolean =
         settingsManager.isScreenVisionTwoModel() && settingsManager.getScreenVisionModel().isNotBlank()
 
-    /** 本地识图子开关（用户意愿——「就绪 → LOCAL」判的就是用户已开启本地识图这一情形，人裁 2026-12-19）。 */
+    /**
+     * 本地识图开关（用户意愿）——同时管识屏与聊天附件两条链（人裁 2026-12-20）。
+     * 「就绪 → LOCAL」判的就是用户已开启本机看这一情形（人裁 2026-12-19）；
+     * 附件链上它即「这颗附件指定由本机看」的载体（attachment-local-view-choice）。
+     */
     fun localVisionEnabled(): Boolean = settingsManager.isScreenLocalVisionEnabled()
 
     fun vlmReady(): Boolean = vlmReadyProvider()

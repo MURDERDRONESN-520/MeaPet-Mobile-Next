@@ -527,8 +527,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
     <string name="settings_screen_local_enable">启用本地识图</string>
     <string name="settings_screen_local_need_model">需先在本页导入本地识图模型</string>
-    <string name="settings_screen_local_on">已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）</string>
-    <string name="settings_screen_local_off">关闭中：只读文字，不看画面</string>
+    <string name="settings_screen_local_on">已开启：截屏的画面与聊天里选的图都在本机看（本机读字＋看图，多花 10–30 秒）</string>
+    <string name="settings_screen_local_off">关闭中：本机不看画面——截屏只读文字，聊天里的图不再本机看</string>
     <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
     <string name="settings_screen_section_auto">周期看</string>
     <string name="settings_screen_auto_enable">启用周期看</string>
@@ -567,8 +567,8 @@ SOFTWARE.
     <string name="settings_screen_local_section">导入本地识图模型</string>
     <string name="settings_screen_local_ready">模型已导入</string>
     <string name="settings_screen_local_not_ready">模型未导入</string>
-    <string name="settings_screen_local_watch_on">本机看图已开</string>
-    <string name="settings_screen_local_watch_off">本机看图未开</string>
+    <string name="settings_screen_local_watch_on">本机看已开（截屏与聊天图）</string>
+    <string name="settings_screen_local_watch_off">本机看未开</string>
     <string name="settings_shizuku_not_installed">Shizuku：未安装</string>
     <string name="settings_shizuku_not_running">Shizuku：已安装，未激活</string>
     <string name="settings_shizuku_no_permission">Shizuku：已激活，未授权</string>
@@ -671,7 +671,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_2">开启后，除你在「黑名单」里勾掉的应用外，前台应用的内容默认可被读取——黑名单是反向勾选，出厂不排除任何应用</string>
     <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读前台窗口的节点文字，不截屏）：读到的文字会拼进发给你所选模型的消息，并作为该消息存入本机的对话历史与记忆、随应用落盘，不是阅后即焚</string>
     <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏画面后在本机识字。画面只留在内存里最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别出的文字与文本通道同样进对话历史</string>
-    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：画面交给本机内的大模型生成一句描述。画面本身不出设备；生成的是文本，会随消息发出</string>
+    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏的画面与聊天里你选的图交给本机内的大模型看，产出文字（读字＋一句画面描述）。画面本身不出设备；生成的是文本，会随消息发出</string>
     <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：把整屏画面压缩编码后发送到你自行配置的接口地址。这是本应用唯一会让屏幕画面离开设备的通道，开启它意味着画面内容交给你自己选的那个服务</string>
     <string name="privacy_screen_bullet_7">本应用不绕过系统的受保护窗口标记，也没有持续录屏：读屏只在被触发、或在你设定的周期上「看一眼」，不产生视频</string>
     <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>

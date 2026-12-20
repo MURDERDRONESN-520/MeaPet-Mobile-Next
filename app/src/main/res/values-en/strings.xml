@@ -525,8 +525,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
     <string name="settings_screen_local_enable">Enable local vision</string>
     <string name="settings_screen_local_need_model">Import the vision model on this page first</string>
-    <string name="settings_screen_local_on">On: after a screenshot, the image is looked at on this device and a description line is added (costs 10–30 extra seconds)</string>
-    <string name="settings_screen_local_off">Off: only text is read; the screen image is never looked at</string>
+    <string name="settings_screen_local_on">On: screenshots and images you attach in chat are looked at on this device (on-device text reading + looking, costs 10–30 extra seconds)</string>
+    <string name="settings_screen_local_off">Off: this device does not look at images — screenshots read text only, and chat images are no longer looked at on-device</string>
     <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
     <string name="settings_screen_section_auto">Periodic look</string>
     <string name="settings_screen_auto_enable">Enable periodic look</string>
@@ -565,7 +565,7 @@ SOFTWARE.
     <string name="settings_screen_local_section">Import a local vision model</string>
     <string name="settings_screen_local_ready">Model imported</string>
     <string name="settings_screen_local_not_ready">Model not imported</string>
-    <string name="settings_screen_local_watch_on">On-device looking is on</string>
+    <string name="settings_screen_local_watch_on">On-device looking is on (screens and chat images)</string>
     <string name="settings_screen_local_watch_off">On-device looking is off</string>
     <string name="settings_shizuku_not_installed">Shizuku: not installed</string>
     <string name="settings_shizuku_not_running">Shizuku: installed, not running</string>
@@ -667,7 +667,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_2">When it is on, the foreground app\'s content is readable by default except for apps you tick off in the \"Blacklist\" — the blacklist is an exclusion list and excludes nothing out of the box</string>
     <string name="privacy_screen_bullet_3">Text channel (reads the foreground window\'s node text via the accessibility service, no screenshots): text read this way is stitched into the message sent to the model you chose, and is stored with that message in this device\'s chat history and memory, persisted with the app — it is not ephemeral</string>
     <string name="privacy_screen_bullet_4">Image channel (a separate sub-switch, off by default): captures the whole screen and recognizes text on this device. Frames live only in an in-memory ring buffer of the most recent 5; they vanish when the app is killed, are never written to files and never enter log exports; recognized text enters chat history just like the text channel</string>
-    <string name="privacy_screen_bullet_5">Local vision (a separate sub-switch, off by default): the frame is given to an on-device large model to produce a one-line description. The frame itself never leaves the device; what is generated is text, and it is sent with the message</string>
+    <string name="privacy_screen_bullet_5">Local vision (a separate sub-switch, off by default): screenshot frames and images you attach in chat are looked at by an on-device large model, producing text (read text + a one-line description). The images themselves never leave the device; what is generated is text, and it is sent with the message</string>
     <string name="privacy_screen_bullet_6">Cloud vision (a separate sub-switch, off by default): the whole screen is compressed, encoded and sent to the API endpoint you configured yourself. This is the only channel in this app that lets the screen leave the device; turning it on means handing the screen content to the service you chose</string>
     <string name="privacy_screen_bullet_7">The app does not bypass the system\'s protected-window flag and does not record the screen continuously: screen reading only happens when triggered or at the period you set — a single \"look\" that produces no video</string>
     <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
