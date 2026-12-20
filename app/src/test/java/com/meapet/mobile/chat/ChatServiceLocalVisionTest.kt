@@ -253,6 +253,47 @@ class ChatServiceLocalVisionTest {
         assertTrue("回放轮仍带记忆里的描述：$body", body.contains("同一张猫图"))
     }
 
+    // memo 按腿分开：OCR 成功腿不重跑，VLM 失败腿（可能是瞬时）下一轮再试补上看图节。
+    @Test
+    fun `memo分腿_OCR成功不重跑_VLM失败腿下轮重试`() = runTest {
+        val engine = FakeHttpClientEngine { okResponse() }
+        val ocrCalls = AtomicInteger(0)
+        val vlmCalls = AtomicInteger(0)
+        val store = storeWithFiles("att-1.jpg")
+        val svc = ChatService(
+            clientProvider = {
+                OpenAiCompatibleClient(
+                    apiKey = "sk-test", baseUrl = "https://api.example.com/v1",
+                    text = { res, _ -> "«R$res»" }, engine = engine,
+                )
+            },
+            conversationManager = ConversationManager(),
+            settingsManager = settings(),
+            postProcessScope = CoroutineScope(Dispatchers.Unconfined),
+            errorText = { res, _ -> "«R$res»" },
+            attachmentStore = store,
+            visionService = visionService(catalogAccepts = false),
+            localImageDescriber = LocalImageDescriber { _ ->
+                if (vlmCalls.incrementAndGet() == 1) null else "第二轮回补上的看图"
+            },
+            localTextReader = com.meapet.mobile.vision.LocalTextReader { _ ->
+                ocrCalls.incrementAndGet(); "稳定的读字"
+            },
+        )
+        // 第一轮：VLM 腿失败 → 只投读字节
+        svc.sendMessage(ChatMessage(role = ChatRole.user, content = "看这张图"),
+            attachments = listOf(imageRef("att-1", "a.jpg")))
+        val body1 = (engine.requests.first().body as RequestBody.Json).content
+        assertTrue("第一轮投读字节：$body1", body1.contains("稳定的读字"))
+        assertFalse("第一轮 VLM 失败不该谎称看过：$body1", body1.contains("本机看图结果"))
+        // 第二轮：OCR 腿 memo 住不重跑，VLM 腿重试成功 → 两节齐
+        svc.sendMessage(ChatMessage(role = ChatRole.user, content = "再说下那张"))
+        val body2 = (engine.requests.last().body as RequestBody.Json).content
+        assertTrue("第二轮两节齐：$body2", body2.contains("本机读字") && body2.contains("第二轮回补上的看图"))
+        assertEquals("OCR 腿只该跑一次（memo 住）", 1, ocrCalls.get())
+        assertEquals("VLM 腿失败后下一轮重试", 2, vlmCalls.get())
+    }
+
     @Test
     fun `本机看失败_如实说明没看懂`() = runTest {
         val engine = FakeHttpClientEngine { okResponse() }

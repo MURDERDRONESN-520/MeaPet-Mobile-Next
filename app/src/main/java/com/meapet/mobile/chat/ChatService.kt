@@ -129,11 +129,12 @@ class ChatService(
         historyProjector ?: com.meapet.mobile.chat.pipeline.DefaultHistoryProjector(conversationManager)
     }
     /**
-     * 本机看过的附件图 → 描述（按附件 id 记忆）。
+     * 本机看过的附件图 → 腿输出（按「腿:附件 id」记忆）。
      *
      * 存在的理由：历史每轮都重新投影同一张附件图，没有这层记忆就会**逐轮重跑端侧推理**
      * （十张图的历史里第十一条消息要推理十次）。附件文件落盘后不可变，按 id 记忆安全。
-     * 推理失败不记（可能是瞬时），下一轮再试。
+     * 推理失败不记（可能是瞬时），下一轮再试——两腿后这句对**每条腿**分别成立：
+     * OCR 成功而 VLM 瞬时失败时，OCR 腿 memo 住不重跑，VLM 腿下一轮重试补上看图节。
      */
     private val localImageMemo = LinkedHashMap<String, String>()
 
@@ -151,20 +152,37 @@ class ChatService(
      *
      * 腿缺席即如实少投一节，绝不谎称读过（镜像识屏侧「两路各自如实降级」）：
      * OCR 未导入 → 只有看图节；VLM 未产出 → 只有读字节；两腿皆空 → null，调用方投「没能看懂」。
-     * memo 存的是合并后的注文本（逐轮防重推理语义不变）。
+     * memo 按「腿:附件 id」分腿存：成功的腿不重跑，失败的腿下一轮再试（失败可能是瞬时）。
+     * 上限淘汰按整颗（同 id 的两条一起丢），不拆单腿。
      */
     private fun describeAttachmentLocally(ref: AttachmentRef, dataUrl: String): String? {
+        val ocrKey = "ocr:" + ref.id
+        val visionKey = "vision:" + ref.id
+        var ocr: String?
+        var desc: String?
         synchronized(localImageMemo) {
-            localImageMemo[ref.id]?.let { return it }
-            val ocr = localTextReader?.readText(dataUrl)
-            val desc = localImageDescriber?.describe(dataUrl)
-            val note = buildLocalAttachmentNote(ref.fileName, ocr, desc) ?: return null
-            if (localImageMemo.size >= LOCAL_IMAGE_MEMO_MAX) {
-                localImageMemo.keys.firstOrNull()?.let { localImageMemo.remove(it) }
+            ocr = localImageMemo[ocrKey]
+            desc = localImageMemo[visionKey]
+            val needOcr = localTextReader != null && ocr == null
+            val needVision = localImageDescriber != null && desc == null
+            if (needOcr) {
+                localTextReader?.readText(dataUrl)?.let { ocr = it }
             }
-            localImageMemo[ref.id] = note
-            return note
+            if (needVision) {
+                localImageDescriber?.describe(dataUrl)?.let { desc = it }
+            }
+            if (ocr != null) localImageMemo[ocrKey] = ocr
+            if (desc != null) localImageMemo[visionKey] = desc
+            if (localImageMemo.size >= LOCAL_IMAGE_MEMO_MAX) {
+                // 按整颗淘汰：取最早那条的附件 id，它的两条腿一起丢
+                val evictId = localImageMemo.keys.firstOrNull()?.substringAfter(':')
+                if (evictId != null) {
+                    localImageMemo.remove("ocr:$evictId")
+                    localImageMemo.remove("vision:$evictId")
+                }
+            }
         }
+        return buildLocalAttachmentNote(ref.fileName, ocr, desc)
     }
 
     /**
