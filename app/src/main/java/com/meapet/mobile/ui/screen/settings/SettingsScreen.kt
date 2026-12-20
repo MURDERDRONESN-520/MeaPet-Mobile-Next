@@ -368,6 +368,11 @@ internal fun SettingsScreen(
                         // 语义嵌入落对话页（dlc-as-plain-import 步 5，新做）：它服务的检索发生在对话，
                         // 模型导入面与开关就该在这一页；关或模型不在 ⇒ 端侧 dense 腿与回填都不跑
                         SettingsCard { EmbeddingSection(state, settingsViewModel, darkTheme) }
+                        // 「图像通道」整坨落对话页（image-channel-card-move-to-chat，人裁 2026-12-20）：
+                        // 载体裁定后这一坨三条通道全部喂对话——云端两枝判的是聊天模型的识图能力，
+                        // 本地枝同时管聊天附件看图（判归属用同 ASR/嵌入的口径：模型导入面与开关和它服务的设置同页）。
+                        // OCR 格随本地识图绑定同搬（人裁 2026-12-20②「OCR 和 VLM 一起」），不留在识屏页。
+                        SettingsCard { ScreenImageChannelCard(state, settingsViewModel, local, darkTheme) }
                     }
 
                     // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →
@@ -442,13 +447,10 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.SCREEN_RECOGNITION -> {
-                        // 四块四张卡（人 2026-11-06 对照对话两块、语音三块后裁）：
-                        // 整页一张卡会把后面几块看起来做成总开关的子项
+                        // 三张卡（原四块四卡，人 2026-11-06 裁「别把后面几块看起来做成总开关的子项」；
+                        // 「图像通道」卡随载体裁定整体搬去对话页，见 SettingsPage.CHAT——卡少一不违该裁定的对象）：
                         SettingsCard {
                             ScreenRecognitionMasterCard(state, settingsViewModel, darkTheme)
-                        }
-                        SettingsCard {
-                            ScreenImageChannelCard(state, settingsViewModel, local, darkTheme)
                         }
                         SettingsCard {
                             ScreenAutoTriggerCard(state, settingsViewModel, darkTheme)
