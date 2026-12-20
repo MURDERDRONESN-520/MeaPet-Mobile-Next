@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -94,7 +93,7 @@ fun AttachmentChipRow(
             modifier = Modifier
                 .padding(start = 6.dp)
                 .size(26.dp)
-                .clip(RoundedCornerShape(13.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                 .clickable { onAdd() },
             contentAlignment = Alignment.Center,
@@ -114,7 +113,7 @@ private fun AttachmentChip(ref: AttachmentRef, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
             .padding(start = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
             .padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -139,7 +138,7 @@ private fun AttachmentChip(ref: AttachmentRef, onRemove: () -> Unit) {
             modifier = Modifier
                 .padding(start = 4.dp)
                 .size(16.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.small)
                 .clickable { onRemove() },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -95,6 +95,13 @@ private fun lightScheme(seed: Color, bg: Color = Color(0xFFF8F8F8)): ColorScheme
         surfaceContainer = tintedBg.darken(0.03f),
         surfaceContainerHigh = tintedBg.darken(0.05f),
         surfaceContainerHighest = tintedBg.darken(0.07f),
+        // 反色 / 表面层级角色：M3 组件（Snackbar、输入法面板等）会读取，补齐避免落回默认紫调。
+        surfaceTint = seed.darken(0.35f),
+        inverseSurface = seed.darken(0.72f),
+        inverseOnSurface = seed.lighten(0.92f),
+        inversePrimary = seed.lighten(0.55f),
+        surfaceBright = tintedBg,
+        surfaceDim = tintedBg.darken(0.08f),
     )
 }
 
@@ -125,6 +132,13 @@ private fun darkScheme(seed: Color, bg: Color = Color(0xFF1A1A1A)): ColorScheme 
         surfaceContainer = tintedBg.lighten(0.04f),
         surfaceContainerHigh = tintedBg.lighten(0.07f),
         surfaceContainerHighest = tintedBg.lighten(0.10f),
+        // 深色反色角色与表面明暗层（同 lightScheme）。
+        surfaceTint = sp,
+        inverseSurface = sp.lighten(0.70f),
+        inverseOnSurface = sp.darken(0.55f),
+        inversePrimary = seed.darken(0.35f),
+        surfaceBright = tintedBg.lighten(0.06f),
+        surfaceDim = tintedBg.darken(0.06f),
     )
 }
 

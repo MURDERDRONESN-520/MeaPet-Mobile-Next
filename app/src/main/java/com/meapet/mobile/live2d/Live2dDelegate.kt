@@ -281,7 +281,9 @@ class Live2dDelegate private constructor() {
     }
 
     fun run() {
-        if (Live2dRenderState.overlayActive.value) return
+        // 悬浮窗开启时主界面照样画（用户 2026-12-19 裁：悬浮窗不再因进入软件而关闭，
+        // 主界面要正常显示模型）。两条 GL 线程并发调 PetRenderBackend.renderFrame 是安全的：
+        // JNI 侧 `INSTANCE: Mutex` 串行化（tools/ayagami-android/src/lib.rs）。
 
         // 内容 aspect 在模型加载完才从默认 1f 变成实测值（日志里 onSurfaceChanged 与
         // "content view=... aspect=..." 相差半秒）。这段窗口里 T 字覆盖层若已画过，框按 aspect=1

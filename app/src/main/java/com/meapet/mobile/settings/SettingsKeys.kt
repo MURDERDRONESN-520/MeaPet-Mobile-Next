@@ -449,6 +449,12 @@ object SettingsKeys {
      * 不能从官方获取，随备份走。
      */
     const val OVERLAY_CONTENT_PROBE_DONE = "overlay_content_probe_done"
+    /**
+     * 悬浮窗「跟随手指」：手指在屏幕任意位置（别的 App 上）移动时，模型头部/眼睛朝手指方向转。
+     * 需要 Shizuku 授权（读 getevent 触摸流）；没授权时这个开关无效，只在窗口内触摸时跟手。
+     * 默认开。
+     */
+    const val OVERLAY_TOUCH_FOLLOW = "overlay_touch_follow"
 
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
@@ -662,6 +668,7 @@ object SettingsKeys {
         const val OVERLAY_ART_H_DP = 0f
         const val OVERLAY_WIN_AUTO = true
         const val OVERLAY_CONTENT_PROBE_DONE = false
+        const val OVERLAY_TOUCH_FOLLOW = true
         const val AVATAR = ""
         const val SHOW_AVATAR = true
         const val PET_TEXTURE_MAX_EDGE = 2048
@@ -801,7 +808,7 @@ object BackupExportKeys {
         SettingsKeys.TOOLBOX_FPS_ENABLED,
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
         SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,
-        SettingsKeys.OVERLAY_CONTENT_PROBE_DONE,
+        SettingsKeys.OVERLAY_CONTENT_PROBE_DONE, SettingsKeys.OVERLAY_TOUCH_FOLLOW,
         SettingsKeys.SCREEN_A11Y_EVER_ENABLED, SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED,
         SettingsKeys.SCREEN_LOCAL_VISION_ENABLED, SettingsKeys.SCREEN_OCR_ENABLED,
         SettingsKeys.SCREEN_RECOGNITION_ENABLED, SettingsKeys.SCREEN_VISION_CHAT_MODEL,

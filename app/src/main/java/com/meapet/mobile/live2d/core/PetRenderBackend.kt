@@ -21,6 +21,7 @@ package com.meapet.mobile.live2d.core
 import android.content.Context
 import android.util.Log
 import com.meapet.mobile.live2d.AyagamiBridge
+import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dPal
 import com.meapet.mobile.live2d.PetFiles
 import com.meapet.mobile.live2d.PetFormApplier
@@ -360,8 +361,14 @@ object PetRenderBackend {
      *
      * 失败要可见：模型缺 `ParamAngleX/Y` 或 `ParamEyeBallX/Y` 时 JNI 返回 false，
      * 旧实现这里套着 runCatching 静默吞掉，"不跟手"就只剩人工试模型一条排查路。
+     *
+     * @param fromOverlay true = 调用方是悬浮窗的视线泵（悬浮窗激活时主界面的触摸**不该**覆盖它）
      */
-    fun setLook(dx: Float, dy: Float) {
+    fun setLook(dx: Float, dy: Float, fromOverlay: Boolean = false) {
+        // 悬浮窗在屏时，主界面那条触摸观察器照收全屏事件（点哪都可能算一次「触摸跟随」），
+        // 会拿它的坐标覆盖悬浮窗正在推的视线 → 表现「视线被别人乱拽」。
+        // 口径：悬浮窗激活期间，主界面的 setLook 一律不加（悬浮窗的泵是唯一来源）。
+        if (!fromOverlay && Live2dRenderState.overlayActive.value) return
         val ok = runCatching { AyagamiBridge.setLook(dx, dy) }.getOrDefault(false)
         if (!ok && warnedParams.add("setLook")) {
             Log.w(TAG, "setLook 部分参数被拒——该模型可能缺 ParamAngleX/Y 或 ParamEyeBallX/Y")

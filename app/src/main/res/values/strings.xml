@@ -183,6 +183,8 @@ SOFTWARE.
     <string name="settings_bubble_alpha_fmt">聊天气泡透明度: %1$d%%</string>
     <string name="settings_slash_alpha_fmt">命令预览不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">启用自动</string>
+    <string name="settings_overlay_touch_follow">跟随手指</string>
+    <string name="settings_overlay_touch_follow_desc">手指在屏幕任意位置移动时模型转头看过去（需 Shizuku 授权读触摸；未授权仅在悬浮窗内触摸时跟手）</string>
     <string name="settings_overlay_ratio_title">窗口长宽比</string>
     <string name="settings_overlay_ratio_w">宽</string>
     <string name="settings_overlay_ratio_h">高</string>
@@ -1274,6 +1276,7 @@ SOFTWARE.
     <string name="talk_to_mea_draft_kept">已有未发送内容，新选中的文字已复制到剪贴板</string>
 
     <!-- 悬浮窗双击菜单「小工具」折叠合集 -->
+    <string name="overlay_touch_follow_needs_shizuku">未获得 Shizuku 授权，全局跟手不可用（悬浮窗内触摸仍可跟手）</string>
     <string name="overlay_menu_toolbox">小工具</string>
     <string name="settings_section_toolbox">小工具</string>
     <string name="settings_toolbox_enable">启用小工具组</string>

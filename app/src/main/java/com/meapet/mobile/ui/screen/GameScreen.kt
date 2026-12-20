@@ -23,7 +23,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -326,7 +325,7 @@ private fun GomokuBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
         modifier = Modifier
             .aspectRatio(1f)
             .fillMaxWidth()
-            .background(boardBg, RoundedCornerShape(12.dp))
+            .background(boardBg, MaterialTheme.shapes.medium)
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     if (!host.playerCanMove()) return@detectTapGestures
@@ -384,7 +383,7 @@ private fun GoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             modifier = Modifier
                 .aspectRatio(1f)
                 .fillMaxWidth()
-                .background(boardBg, RoundedCornerShape(12.dp))
+                .background(boardBg, MaterialTheme.shapes.medium)
                 .pointerInput(Unit) {
                     detectTapGestures { pos ->
                         if (!host.playerCanMove()) return@detectTapGestures
@@ -521,7 +520,7 @@ private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
             modifier = Modifier
                 .aspectRatio(1f)
                 .fillMaxWidth()
-                .background(trackFill.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                .background(trackFill.copy(alpha = 0.3f), MaterialTheme.shapes.medium)
                 .pointerInput(Unit) {
                     detectTapGestures { pos ->
                         if (!host.playerCanMove()) return@detectTapGestures
@@ -720,7 +719,7 @@ private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -> Unit) {
         modifier = Modifier
             .aspectRatio(9f / 10f)
             .fillMaxWidth()
-            .background(boardBg, RoundedCornerShape(12.dp))
+            .background(boardBg, MaterialTheme.shapes.medium)
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     // Mea 在轮时整块吞掉点击：落点预览用的就是引擎那套按行棋方过滤的生成器，

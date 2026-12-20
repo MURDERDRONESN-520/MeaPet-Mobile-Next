@@ -181,6 +181,8 @@ SOFTWARE.
     <string name="settings_bubble_alpha_fmt">チャットバブル不透明度: %1$d%%</string>
     <string name="settings_slash_alpha_fmt">コマンドプレビュー不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">自動で比率を決める</string>
+    <string name="settings_overlay_touch_follow">指に追従</string>
+    <string name="settings_overlay_touch_follow_desc">画面のどこでも指を動かすとモデルがそちらを向きます（Shizuku によるタッチ読み取りの許可が必要。未許可ではオーバーレイ内のタッチのみ追従）</string>
     <string name="settings_overlay_ratio_title">ウィンドウの比率</string>
     <string name="settings_overlay_ratio_w">幅</string>
     <string name="settings_overlay_ratio_h">高さ</string>
@@ -1263,6 +1265,7 @@ SOFTWARE.
     <string name="talk_to_mea_draft_kept">未送信の下書きを保持し、選択文字をクリップボードにコピーしました</string>
 
     <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
+    <string name="overlay_touch_follow_needs_shizuku">Shizuku が許可されていないため、画面全体の指追従は使えません（オーバーレイ内のタッチは有効）</string>
     <string name="overlay_menu_toolbox">ツールボックス</string>
     <string name="settings_section_toolbox">ツールボックス</string>
     <string name="settings_toolbox_enable">ツールボックスを有効にする</string>
