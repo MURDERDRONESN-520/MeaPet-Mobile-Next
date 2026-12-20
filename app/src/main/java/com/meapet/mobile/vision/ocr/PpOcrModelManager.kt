@@ -16,7 +16,7 @@
  * limitations under the License.
 */
 
-package com.meapet.mobile.screen.ocr
+package com.meapet.mobile.vision.ocr
 
 import android.content.Context
 import android.net.Uri

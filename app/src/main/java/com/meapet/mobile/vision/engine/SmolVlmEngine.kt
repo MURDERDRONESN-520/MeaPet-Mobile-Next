@@ -16,7 +16,7 @@
  * limitations under the License.
 */
 
-package com.meapet.mobile.screen.vision
+package com.meapet.mobile.vision.engine
 
 import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor

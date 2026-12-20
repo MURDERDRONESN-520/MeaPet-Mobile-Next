@@ -23,15 +23,14 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import java.io.ByteArrayOutputStream
-import com.meapet.mobile.screen.ocr.PpOcrEngine
 import com.meapet.mobile.screen.whitelist.EntryHealth
 import com.meapet.mobile.screen.whitelist.RoiRect
 import com.meapet.mobile.screen.whitelist.ScreenWhitelist
 import com.meapet.mobile.screen.whitelist.WhitelistEntry
-import com.meapet.mobile.screen.vision.SmolVlmEngine
 import com.meapet.mobile.screen.whitelist.WhitelistMatch
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.shizuku.ShizukuAuth
+import com.meapet.mobile.vision.VisionEncoder
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,7 +41,7 @@ sealed interface ScreenRead {
     data class Ok(
         val text: String,
         /** 逐框 OCR 文字+坐标（供逐框翻译+贴图；非 OCR 路径为空）。 */
-        val items: List<com.meapet.mobile.screen.ocr.OcrItem> = emptyList(),
+        val items: List<com.meapet.mobile.vision.ocr.OcrItem> = emptyList(),
         /** OCR 框坐标所基于的取帧尺寸（贴图换算用）。 */
         val srcW: Int = 0,
         val srcH: Int = 0,
@@ -104,12 +103,12 @@ sealed interface TargetResolution {
  * ## 两路通道与口径
  * - **文本通道**：靠 [ScreenRecognitionService.rootInActiveWindow] 遍历无障碍节点抽字（片 2a）。
  * - **图像通道**（片 2b）：靠 [ScreenRecognitionService.captureScreenBitmap] 取整屏帧 →
- *   [PpOcrEngine.recognize] 端侧 OCR。**受独立子开关 [SettingsManager.isScreenOcrEnabled] 约束**，
+ *   [com.meapet.mobile.vision.readers.OcrReader.recognize] 端侧 OCR。**受独立子开关 [SettingsManager.isScreenOcrEnabled] 约束**，
  *   默认关＝永不截屏。策略「**两路都跑、文本段在前、OCR 段在后、不去重、标记分割**」：
  *   子开关开即无条件取帧跑 OCR——**不**因"文本通道已读到字"就跳过。一屏可同时既有无障碍节点文字、
  *   又有只在像素里的文字（图片型内容、自绘 UI、Canvas 字），两路互补、谁都不覆盖谁，故各自全行保留、
  *   用【无障碍节点文字】/【屏幕像素 OCR 文字】两节标记分开，跨路重复的行也留（用户裁定：不能说谁更好）。
- *   ①有字检测（[PpOcrEngine] 的 probOn）仅作"跳过逐框 rec"的**性能门**，绝不 gate 取帧本身。
+ *   ①有字检测（OCR 引擎的 probOn）仅作"跳过逐框 rec"的**性能门**，绝不 gate 取帧本身。
  *
  * 服务在场性：文本通道需服务已连接并把自身 [attach] 进来（镜像 [com.meapet.mobile.live2d.Live2dDelegate]
  * 的进程级 hook）。图像通道同样经由这个服务实例（`takeScreenshot` 只有 AccessibilityService 能调）。
@@ -118,7 +117,8 @@ sealed interface TargetResolution {
  * 兜底，解析到自家窗即拒读——见 [resolveReadTarget]。据此走 [ScreenRecognitionGate.evaluate]，既避免总
  * 开关在事件之后被切换导致判定过期，也堵住「黑名单 App 躲自包污染快照后逃检」这一隐私洞。
  *
- * @param engineProvider 懒取 OCR 引擎（缺模型时为 null）；用函数注入避免包间反向依赖。
+ * @param ocrReader 端侧 OCR 读字器（引擎懒取在 reader 内，缺模型时通道跳过）；
+ *   用注入的 reader 而非引擎，使本类只认统一识图模块的 readers 接缝（阶段 5）。
  * @param entryHealth 白名单条目失效计数（进程内存，跨调用共享；由 [com.meapet.mobile.app.AppContainer] 提供）。
  */
 class ScreenRecognitionController(
@@ -126,9 +126,12 @@ class ScreenRecognitionController(
     private val gate: ScreenRecognitionGate,
     private val settingsManager: SettingsManager,
     private val entryHealth: EntryHealth,
-    private val engineProvider: () -> PpOcrEngine?,
-    /** 本地识图引擎（端侧 SmolVLM2）；模型未导入时为 null。 */
-    private val visionProvider: () -> SmolVlmEngine? = { null },
+    /** 端侧 OCR 读字器（unified-vision-module readers/OcrReader，内含 PpOcrEngine）；
+     *  模型未导入时 recognize 返回 null——图像通道跳过，绝不崩。 */
+    private val ocrReader: com.meapet.mobile.vision.readers.OcrReader,
+    /** 本地识图描述器（unified-vision-module readers/LocalVlmReader，内含端侧 SmolVLM2 引擎）；
+     *  未装配/模型未导入时为 null——这一路如实返回「模型未导入」一句话，不静默。 */
+    private val localVlmReader: com.meapet.mobile.vision.readers.LocalVlmReader? = null,
     /** 最近几屏的内存留存（片 7：只在运存、不落盘）。 */
     private val frameRing: ScreenFrameRing = ScreenFrameRing(),
 ) {
@@ -217,34 +220,44 @@ class ScreenRecognitionController(
 
         val entry = routeWhitelist(pre.fgPkg, signal, text)
 
-        // 两路都跑：子开关开即无条件取帧跑 OCR，与文本是否读到字无关（用户裁定 2026-10-24）。
-        // 命中条目带合法 ROI 时只裁该像素区送检（隐私正向、省算力），无 ROI/越界回退整帧。
-        var ocrItems: List<com.meapet.mobile.screen.ocr.OcrItem> = emptyList()
-        var ocrSrcW = 0
-        var ocrSrcH = 0
-        val ocrLines: List<String>? =
-            if (settingsManager.isScreenOcrEnabled()) readOcrLines(pre.svc, entry?.roi, pre.fgPkg).let {
-                ocrItems = it.items; ocrSrcW = it.srcW; ocrSrcH = it.srcH; it.lines
-            } else null
-
         // 伞开关（「启用识图」）先管住能不能看画面，端侧这一路再要自己那格同意
-        val visionDesc = if (localVisionActive(
-                visionEnabled = settingsManager.isScreenVisionEnabled(),
-                localVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
-            )
-        ) {
-            readLocalVision(pre.svc, pre.fgPkg)
-        } else null
+        val localVisionOn = localVisionActive(
+            visionEnabled = settingsManager.isScreenVisionEnabled(),
+            localVisionEnabled = settingsManager.isScreenLocalVisionEnabled(),
+        )
 
-        // 翻译专用：丢弃节点文字，只用 OCR 图像通道（已摘除自家窗口）
-        val effectiveText = if (ocrOnly) "" else text
-        val merged = composeMerged(effectiveText, ocrLines, entry?.scenePrompt, visionDesc)
-        return if (merged == null) {
-            Log.i(TAG, "识屏读取：屏幕无可用文字")
-            ScreenRead.Empty
-        } else {
+        // 同源一帧（unified-vision-module 阶段 5，反证 R5 的收帧）：OCR 与本地识图共用这一次取帧——
+        // 两条像素通道看的是**同一时刻**的屏，且少一次跨进程 takeScreenshot（带超时的那一步）。
+        // 只在一路真要像素时才取；取帧失败不整趟退出，两路各自如实降级（原语义）。
+        val needFrame = settingsManager.isScreenOcrEnabled() || localVisionOn
+        val src = if (needFrame) pre.svc.captureScreenBitmap() else null
+        if (src != null) rememberFrame(pre.fgPkg, src)
+        else if (needFrame) Log.i(TAG, "识屏：取帧失败/超时/受保护，像素通道降级")
+
+        try {
+            // 两路都跑：子开关开即无条件跑 OCR，与文本是否读到字无关（用户裁定 2026-10-24）。
+            // 命中条目带合法 ROI 时只裁该像素区送检（隐私正向、省算力），无 ROI/越界回退整帧。
+            var ocrItems: List<com.meapet.mobile.vision.ocr.OcrItem> = emptyList()
+            var ocrSrcW = 0
+            var ocrSrcH = 0
+            val ocrLines: List<String>? =
+                if (settingsManager.isScreenOcrEnabled()) readOcrLines(src, entry?.roi).let {
+                    ocrItems = it.items; ocrSrcW = it.srcW; ocrSrcH = it.srcH; it.lines
+                } else null
+
+            val visionDesc = if (localVisionOn) readLocalVision(src) else null
+
+            // 翻译专用：丢弃节点文字，只用 OCR 图像通道（已摘除自家窗口）
+            val effectiveText = if (ocrOnly) "" else text
+            val merged = composeMerged(effectiveText, ocrLines, entry?.scenePrompt, visionDesc)
+            if (merged == null) {
+                Log.i(TAG, "识屏读取：屏幕无可用文字")
+                return ScreenRead.Empty
+            }
             Log.i(TAG, "识屏读取成功：文本${text.length} 字 / OCR ${ocrLines?.size ?: 0} 行 / 识图 ${visionDesc?.length ?: 0} 字")
-            ScreenRead.Ok(merged, ocrItems, ocrSrcW, ocrSrcH)
+            return ScreenRead.Ok(merged, ocrItems, ocrSrcW, ocrSrcH)
+        } finally {
+            src?.recycle()
         }
     }
 
@@ -274,7 +287,7 @@ class ScreenRecognitionController(
         val cropped = cropToRoi(src, entry?.roi)
         return try {
             // JPEG 压缩是 CPU 活（整屏 1024 边），别占调用方线程。
-            val dataUrl = withContext(Dispatchers.Default) { VisionPayload.encodeJpegDataUrl(cropped) }
+            val dataUrl = withContext(Dispatchers.Default) { VisionEncoder.encodeJpegDataUrl(cropped) }
             Log.i(TAG, "识屏(云端视觉)：已编码 ${dataUrl.length} 字符")
             ScreenRead.Vision(dataUrl, entry?.scenePrompt)
         } finally {
@@ -309,7 +322,7 @@ class ScreenRecognitionController(
             Log.w(TAG, "框选OCR：无 a11y 服务，放弃")
             return@withContext ""
         }
-        val engine = engineProvider() ?: run {
+        if (!ocrReader.engineReady()) {
             Log.w(TAG, "框选OCR：OCR 引擎未就绪（模型未导入？），放弃")
             return@withContext ""
         }
@@ -336,7 +349,8 @@ class ScreenRecognitionController(
             val cut = cropToRoi(bmp, roi)
             try {
                 // 框选裁剪图无状态栏，skipTop 传 0（否则选区顶部文字被当状态栏伪框过滤）
-                val lines = engine.recognize(cut, skipTopOverride = 0).lines
+                // 引擎就绪判定后仍可能被并发释放（模型删除路径）：null 按空结果处理，不抛
+                val lines = ocrReader.recognize(cut, skipTopOverride = 0)?.lines.orEmpty()
                 Log.i(TAG, "框选OCR：cut=${cut.width}x${cut.height} 识别 ${lines.size} 行")
                 lines.joinToString("\n").trim()
             } finally {
@@ -346,14 +360,6 @@ class ScreenRecognitionController(
             bmp.recycle()
         }
     }
-
-    fun currentRoute(): ScreenRoute = resolveScreenRoute(
-        visionEnabled = settingsManager.isScreenVisionEnabled(),
-        chatVisionSupports = settingsManager.isScreenVisionChatModel(),
-        twoModelEnabled = settingsManager.isScreenVisionTwoModel(),
-        visionModel = settingsManager.getScreenVisionModel(),
-        failureCount = settingsManager.getScreenVisionFailCount(),
-    )
 
     /** 一次识屏的前置闸结果：通过则带上服务、root 与权威前台包名；不通过带上该返回的 [ScreenRead]。 */
     private sealed interface Precheck {
@@ -453,36 +459,31 @@ class ScreenRecognitionController(
     }
 
     /**
-     * 图像通道一次取字：截帧 → OCR → 返回识别行（可能为空）。引擎不可用/取帧失败/无字一律返回空表，
-     * 不抛——交回 [readScreen] 与文本段一起判空。取帧失败与"取到帧但屏上无字"都记日志区分。
+     * 图像通道一次取字：用 [readScreen] 已取的那一帧 → OCR → 返回识别行（可能为空）。
+     * 引擎不可用/取帧失败/无字一律返回空表，不抛——交回 [readScreen] 与文本段一起判空。
+     * 帧的所有权与回收留在 [readScreen]（同源一帧，反证 R5）；本函数只裁 ROI、不回收入参。
      */
-    private suspend fun readOcrLines(svc: ScreenRecognitionService, roi: RoiRect?, fgPkg: String): com.meapet.mobile.screen.ocr.OcrPageResult {
-        val engine = engineProvider()
-        if (engine == null) {
+    private suspend fun readOcrLines(src: Bitmap?, roi: RoiRect?): com.meapet.mobile.vision.ocr.OcrPageResult {
+        if (!ocrReader.engineReady()) {
             Log.i(TAG, "识屏(图像)：模型未导入或引擎不可用，跳过")
-            return com.meapet.mobile.screen.ocr.OcrPageResult(emptyList(), emptyList(), false, 0, 0, 0, 0, 0, 0, 0)
+            return com.meapet.mobile.vision.ocr.OcrPageResult(emptyList(), emptyList(), false, 0, 0, 0, 0, 0, 0, 0)
         }
-        val src = svc.captureScreenBitmap()
         if (src == null) {
             Log.i(TAG, "识屏(图像)：取帧失败/超时/受保护，跳过")
-            return com.meapet.mobile.screen.ocr.OcrPageResult(emptyList(), emptyList(), false, 0, 0, 0, 0, 0, 0, 0)
+            return com.meapet.mobile.vision.ocr.OcrPageResult(emptyList(), emptyList(), false, 0, 0, 0, 0, 0, 0, 0)
         }
-        return try {
-            rememberFrame(fgPkg, src)
         val bmp = cropToRoi(src, roi)
-            try {
-                val res = withContext(Dispatchers.Default) { engine.recognize(bmp) }
-                if (res.lines.isNotEmpty()) {
-                    Log.i(TAG, "识屏(图像)读取成功：${res.lines.size} 行")
-                } else {
-                    Log.i(TAG, if (res.hasText) "识屏(图像)：检到前景但识别无有效文字" else "识屏(图像)：屏上无字")
-                }
-                res
-            } finally {
-                if (bmp !== src) bmp.recycle()
+        return try {
+            val res = withContext(Dispatchers.Default) { ocrReader.recognize(bmp) }
+                ?: com.meapet.mobile.vision.ocr.OcrPageResult(emptyList(), emptyList(), false, 0, 0, 0, 0, 0, 0, 0)
+            if (res.lines.isNotEmpty()) {
+                Log.i(TAG, "识屏(图像)读取成功：${res.lines.size} 行")
+            } else {
+                Log.i(TAG, if (res.hasText) "识屏(图像)：检到前景但识别无有效文字" else "识屏(图像)：屏上无字")
             }
+            res
         } finally {
-            src.recycle()
+            if (bmp !== src) bmp.recycle()
         }
     }
 
@@ -492,30 +493,25 @@ class ScreenRecognitionController(
      * **不裁白名单 ROI**——那个 ROI 标的是正文文字区，裁掉就看不见画面本身了。
      * 模型未导入/推理失败都**如实返回一句话**（提案已裁「必须明说、不许无声降级」），
      * 由 [composeMerged] 把它作为一节附在最后。
+     * 帧的所有权与回收留在 [readScreen]（同源一帧，反证 R5）。
      */
-    private suspend fun readLocalVision(svc: ScreenRecognitionService, fgPkg: String): String? {
-        val engine = visionProvider()
+    private suspend fun readLocalVision(src: Bitmap?): String? {
+        val engine = localVlmReader
         if (engine == null) {
             Log.i(TAG, "识屏(本地识图)：模型未导入")
             return "本地识图模型未导入——这一屏只读到了文字，没看懂画面。"
         }
-        val src = svc.captureScreenBitmap()
         if (src == null) {
             Log.i(TAG, "识屏(本地识图)：取帧失败")
             return "这一屏没取到画面，只读到了文字。"
         }
-        rememberFrame(fgPkg, src)
-        return try {
-            val desc = withContext(Dispatchers.Default) { engine.describe(src) }
-            if (desc.isNullOrBlank()) {
-                Log.i(TAG, "识屏(本地识图)：未产出描述")
-                "本地识图没读懂这一屏，只读到了文字。"
-            } else {
-                Log.i(TAG, "识屏(本地识图)读取成功：${desc.length} 字")
-                desc
-            }
-        } finally {
-            src.recycle()
+        val desc = withContext(Dispatchers.Default) { engine.describeBitmap(src) }
+        return if (desc.isNullOrBlank()) {
+            Log.i(TAG, "识屏(本地识图)：未产出描述")
+            "本地识图没读懂这一屏，只读到了文字。"
+        } else {
+            Log.i(TAG, "识屏(本地识图)读取成功：${desc.length} 字")
+            desc
         }
     }
 

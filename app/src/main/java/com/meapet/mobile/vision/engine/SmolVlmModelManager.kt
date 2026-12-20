@@ -16,7 +16,7 @@
  * limitations under the License.
 */
 
-package com.meapet.mobile.screen.vision
+package com.meapet.mobile.vision.engine
 
 import android.content.Context
 import android.net.Uri
@@ -88,7 +88,7 @@ class SmolVlmModelManager(private val context: Context) {
         Log.i(TAG, "ONNX Runtime 原生库已加载（本地识图）")
     }
 
-    /** 同 [com.meapet.mobile.screen.ocr.PpOcrModelManager.importFromZip]：两趟解压、`.part` 原子落盘、缺件报错。 */
+    /** 同 [com.meapet.mobile.vision.ocr.PpOcrModelManager.importFromZip]：两趟解压、`.part` 原子落盘、缺件报错。 */
     suspend fun importFromZip(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
         _state.value = SmolVlmModelState.Importing
         try {

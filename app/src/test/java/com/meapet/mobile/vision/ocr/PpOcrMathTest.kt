@@ -16,7 +16,7 @@
  * limitations under the License.
 */
 
-package com.meapet.mobile.screen.ocr
+package com.meapet.mobile.vision.ocr
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertArrayEquals

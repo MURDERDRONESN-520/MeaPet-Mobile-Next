@@ -16,7 +16,7 @@
  * limitations under the License.
 */
 
-package com.meapet.mobile.screen.vision
+package com.meapet.mobile.vision.engine
 
 /**
  * SmolVLM2 的固定提示词——**token id 全部在开发期用 HF tokenizer 离线算好**，运行期不做 BPE 编码。

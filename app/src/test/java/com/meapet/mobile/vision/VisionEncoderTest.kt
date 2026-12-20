@@ -16,7 +16,7 @@
  * limitations under the License.
 */
 
-package com.meapet.mobile.screen
+package com.meapet.mobile.vision
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,12 +24,12 @@ import org.junit.Test
 import java.util.Base64
 
 /** data URL 的拼装契约（Bitmap 编码部分需真机，不在此测）。 */
-class VisionPayloadTest {
+class VisionEncoderTest {
 
     @Test
     fun dataUrl_hasExpectedPrefix() {
-        assertEquals("data:image/jpeg;base64,AAAA", VisionPayload.dataUrl(VisionPayload.MIME_JPEG, "AAAA"))
-        assertEquals("data:image/png;base64,", VisionPayload.dataUrl("image/png", ""))
+        assertEquals("data:image/jpeg;base64,AAAA", VisionEncoder.dataUrl(VisionEncoder.MIME_JPEG, "AAAA"))
+        assertEquals("data:image/png;base64,", VisionEncoder.dataUrl("image/png", ""))
     }
 
     @Test
@@ -45,8 +45,8 @@ class VisionPayloadTest {
     @Test
     fun sizeBudget_isBelowRequestLimit() {
         // 云端分支靠降采样把请求体压在 1.2MB 以内；阈值本身是契约的一部分，改它要同步看这里。
-        assertEquals(1_200_000, VisionPayload.MAX_BYTES)
-        assertTrue(VisionPayload.FALLBACK_MAX_EDGE < VisionPayload.MAX_EDGE)
-        assertTrue(VisionPayload.FALLBACK_QUALITY < VisionPayload.QUALITY)
+        assertEquals(1_200_000, VisionEncoder.MAX_BYTES)
+        assertTrue(VisionEncoder.FALLBACK_MAX_EDGE < VisionEncoder.MAX_EDGE)
+        assertTrue(VisionEncoder.FALLBACK_QUALITY < VisionEncoder.QUALITY)
     }
 }

@@ -16,7 +16,7 @@
  * limitations under the License.
 */
 
-package com.meapet.mobile.screen.vision
+package com.meapet.mobile.vision.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

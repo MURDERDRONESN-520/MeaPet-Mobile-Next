@@ -16,7 +16,7 @@
  * limitations under the License.
 */
 
-package com.meapet.mobile.screen
+package com.meapet.mobile.vision
 
 import android.graphics.Bitmap
 import android.util.Log
@@ -26,10 +26,10 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * 整屏帧 → `data:` URL（片 6′ 云端视觉分支）。
+ * 整屏帧 → `data:` URL（统一识图模块的编码层，原 screen/VisionPayload）。
  *
- * 只做编码，不碰网络与隐私判定：能不能取帧、要不要发，全由
- * [ScreenRecognitionController.readScreenVision] 在这之前裁。
+ * 只做编码，不碰网络与隐私判定：能不能取帧、要不要发，全由调用方在这之前裁
+ * （现消费者：`screen/ScreenRecognitionController.readScreenVision`、`chat/AttachmentStore`、`screen/VisionProbe`）。
  *
  * 体积策略：整屏原图（720×1600 级）按长边 [MAX_EDGE] 降采样、JPEG 质量 [QUALITY]；
  * 若 base64 前的字节仍超 [MAX_BYTES]，退到 [FALLBACK_MAX_EDGE]／[FALLBACK_QUALITY] 再编一次。
@@ -37,9 +37,9 @@ import kotlin.math.roundToInt
  *
  * `java.util.Base64`（API 26+，与 minSdk 一致）而非 `android.util.Base64`：后者在 JVM 单测里是空桩。
  */
-object VisionPayload {
+object VisionEncoder {
 
-    private const val TAG = "VisionPayload"
+    private const val TAG = "VisionEncoder"
 
     const val MIME_JPEG = "image/jpeg"
 
@@ -49,8 +49,18 @@ object VisionPayload {
     const val FALLBACK_MAX_EDGE = 768
     const val FALLBACK_QUALITY = 60
 
+    /** data URL 里 base64 载荷的起点标记（[dataUrl] 的拼法与之对齐）。 */
+    private const val BASE64_MARKER = ";base64,"
+
     /** 拼 `data:<mime>;base64,<payload>`。纯函数，便于单测。 */
     fun dataUrl(mime: String, base64: String): String = "data:$mime;base64,$base64"
+
+    /** [dataUrl] 的逆：取回原始字节；不是 `data:…;base64,` 形状或解码失败返回 null。 */
+    fun decodeDataUrlBytes(dataUrl: String): ByteArray? {
+        val idx = dataUrl.indexOf(BASE64_MARKER)
+        if (idx < 0) return null
+        return runCatching { Base64.getDecoder().decode(dataUrl.substring(idx + BASE64_MARKER.length)) }.getOrNull()
+    }
 
     /** 整帧编码成可直接塞进 `image_url.url` 的 data URL。位图由调用方持有与回收。 */
     fun encodeJpegDataUrl(

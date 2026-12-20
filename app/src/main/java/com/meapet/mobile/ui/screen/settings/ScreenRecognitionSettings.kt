@@ -71,12 +71,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import rikka.shizuku.Shizuku
 import com.meapet.mobile.R
 import com.meapet.mobile.screen.InstalledApp
-import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
+import com.meapet.mobile.vision.VISION_MAX_FAILURES
 import com.meapet.mobile.screen.visionBranchLocks
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.shizuku.ShizukuAuth
-import com.meapet.mobile.screen.vision.SmolVlmModelState
-import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.vision.engine.SmolVlmModelState
+import com.meapet.mobile.vision.ocr.PpOcrModelState
 import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -188,7 +188,7 @@ internal fun ScreenRecognitionMasterCard(
  *
  * 锁的方向**不对称**：本地枝"云端一开就锁"，云端枝只在"本地独占"时锁。因为两枝同时为真在
  * 改版前是合法状态（老配置与老备份都可能带过来），双向都锁等于把页面锁死；给云端留活口，
- * 它一被操作就把本地关掉，旧状态就此收拢，优先级也和 `resolveScreenRoute` 一致。
+ * 它一被操作就把本地关掉，旧状态就此收拢，优先级也和 [com.meapet.mobile.vision.VisionRouter] 一致。
  */
 @Composable
 internal fun ScreenImageChannelCard(
@@ -254,7 +254,7 @@ internal fun ScreenImageChannelCard(
                 // 云端这枝只在"本地独占"时才锁。不能写成 BlockedRegion(localPicked)：
                 // 改之前两格本来就允许同时开（老配置、老备份恢复出来都可能是 both-on），
                 // 双向都锁就成了死锁——两枝一起灰，用户谁也点不动，只能去关伞开关。
-                // 优先级与 resolveScreenRoute 一致：云端赢，所以 both-on 时云端仍可操作，
+                // 优先级与 VisionRouter 一致：云端赢，所以 both-on 时云端仍可操作，
                 // 用户在这里动一下云端任一档，就顺带把本地那格自动关掉（互斥单选收拢旧状态）。
                 BlockedRegion(blocked = cloudLocked) {
                     CollapsibleSection(
@@ -307,7 +307,7 @@ internal fun ScreenImageChannelCard(
                                 modifier = Modifier.padding(top = 6.dp)
                             )
                         }
-                        if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
+                        if (state.screenVisionFailCount >= VISION_MAX_FAILURES) {
                             Text(
                                 text = stringResource(
                                     R.string.settings_screen_cloud_fail_fmt,

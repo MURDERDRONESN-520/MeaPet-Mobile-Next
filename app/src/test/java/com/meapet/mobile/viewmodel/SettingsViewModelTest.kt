@@ -36,10 +36,10 @@ import com.meapet.mobile.core.WallpaperStore
 import com.meapet.mobile.screen.GateDecision
 import com.meapet.mobile.screen.ForegroundState
 import com.meapet.mobile.screen.ScreenRecognitionGate
-import com.meapet.mobile.screen.ocr.PpOcrModelManager
-import com.meapet.mobile.screen.ocr.PpOcrModelState
-import com.meapet.mobile.screen.vision.SmolVlmModelManager
-import com.meapet.mobile.screen.vision.SmolVlmModelState
+import com.meapet.mobile.vision.ocr.PpOcrModelManager
+import com.meapet.mobile.vision.ocr.PpOcrModelState
+import com.meapet.mobile.vision.engine.SmolVlmModelManager
+import com.meapet.mobile.vision.engine.SmolVlmModelState
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.settings.SettingsManager
 import com.meapet.mobile.tts.TtsManager

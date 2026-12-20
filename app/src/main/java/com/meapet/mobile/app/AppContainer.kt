@@ -51,13 +51,13 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.legacy.LegacyMigration
 import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.screen.ScreenAskFlow
-import com.meapet.mobile.screen.vision.SmolVlmEngine
-import com.meapet.mobile.screen.vision.SmolVlmModelManager
+import com.meapet.mobile.vision.engine.SmolVlmEngine
+import com.meapet.mobile.vision.engine.SmolVlmModelManager
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.ScreenRecognitionGate
-import com.meapet.mobile.screen.ocr.PpOcrEngine
-import com.meapet.mobile.screen.ocr.PpOcrModelManager
+import com.meapet.mobile.vision.ocr.PpOcrEngine
+import com.meapet.mobile.vision.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.whitelist.EntryHealth
 import com.meapet.mobile.knowledge.embedding.EmbeddingEngine
 import com.meapet.mobile.knowledge.embedding.EmbeddingIndexer
@@ -755,7 +755,38 @@ class AppContainer(
             noteReminder = noteReminder,
             // attachment-input：聊天附件落盘存取（filesDir/chat_attachments）
             attachmentStore = attachmentStore,
+            // unified-vision-module 阶段 4/5：附件投影分流问统一模块；
+            // LOCAL 档的看图走本机 SmolVlmEngine（经 visionService.localVlm 的 LocalImageDescriber 接缝）。
+            visionService = visionService,
+            localImageDescriber = visionService.localVlm,
         )
+    }
+
+    /** 本地 VLM 描述器（readers/LocalVlmReader）：引擎懒取仍走 [smolVlmEngine]
+     *  （模型未导入返回 null，描述器据此返回 null，调用方如实说明，不替用户加载权重）。 */
+    val localVlmReader: com.meapet.mobile.vision.readers.LocalVlmReader by lazy {
+        com.meapet.mobile.vision.readers.LocalVlmReader { smolVlmEngine }
+    }
+
+    /** 端侧 OCR 读字器（readers/OcrReader）：引擎懒取仍走 [ppOcrEngine]。 */
+    val ocrReader: com.meapet.mobile.vision.readers.OcrReader by lazy {
+        com.meapet.mobile.vision.readers.OcrReader { ppOcrEngine }
+    }
+
+    /** 云端两模型描述器（readers/CloudTwoModelReader，原 ChatService.describeImage 迁入）。 */
+    val cloudTwoModelReader: com.meapet.mobile.vision.readers.CloudTwoModelReader by lazy {
+        com.meapet.mobile.vision.readers.CloudTwoModelReader(
+            clientProvider = { apiClient },
+            settingsManager = settingsManager,
+            failure = visionFailure,
+            errorText = { res, args -> context.getString(res, *args) },
+            language = { aiLanguage },
+        )
+    }
+
+    /** 熔断计数的唯一实例（识屏编排/两模型 reader/ChatService 共用同一 SettingsManager 真值源）。 */
+    val visionFailure: com.meapet.mobile.vision.VisionFailure by lazy {
+        com.meapet.mobile.vision.VisionFailure(settingsManager)
     }
 
     /** 聊天附件落盘存取（attachment-input）：选图器 URI → 私有目录复制/压缩。 */
@@ -875,8 +906,8 @@ class AppContainer(
     val screenRecognitionController: ScreenRecognitionController by lazy {
         ScreenRecognitionController(
             context, screenRecognitionGate, settingsManager, entryHealth,
-            engineProvider = { ppOcrEngine },
-            visionProvider = { smolVlmEngine },
+            ocrReader = ocrReader,
+            localVlmReader = localVlmReader,
         )
     }
 
@@ -885,10 +916,31 @@ class AppContainer(
 
     /**
      * 识屏「读 → 组装 → 发送」编排（片 6′）：两条触发通路共用，按
-     * [ScreenRecognitionController.currentRoute] 分流到本地分支或云端视觉分支。
+     * [com.meapet.mobile.vision.VisionService.decide]（识图模块）分流到本地分支或云端视觉分支。
      */
     val screenAskFlow: ScreenAskFlow by lazy {
-        ScreenAskFlow(screenRecognitionController, chatService)
+        ScreenAskFlow(screenRecognitionController, chatService, visionService)
+    }
+
+    /**
+     * 统一识图模块（unified-vision-module）：能力判定 / 路由 / 编码 / 失败记账的统一门面。
+     * 阶段 2 并联运行——识屏与附件的现有调用方尚未切过来（阶段 3/4 切）。
+     * `vlmReady` 只查模型文件是否齐备，**不触发**引擎构建（判定不该替用户加载权重）。
+     */
+    val visionService: com.meapet.mobile.vision.VisionService by lazy {
+        val capability = com.meapet.mobile.vision.VisionCapability(
+            settingsManager = settingsManager,
+            providerStore = providerStore,
+            vlmReadyProvider = { smolVlmModelManager.isModelReady() },
+        )
+        com.meapet.mobile.vision.VisionService(
+            capability = capability,
+            router = com.meapet.mobile.vision.VisionRouter(capability),
+            failure = visionFailure,
+            // 阶段 5：readers 进门面——看画面两支（本地 VLM / 云端两模型）都经统一入口。
+            localVlm = localVlmReader,
+            cloudTwoModel = cloudTwoModelReader,
+        )
     }
 
     /** OCR 模型（det/rec/字典三件）本地导入与状态（不打进 APK、不下载）。 */

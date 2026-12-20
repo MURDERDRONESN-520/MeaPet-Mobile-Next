@@ -55,10 +55,10 @@ import com.meapet.mobile.screen.cloudFlagsAfterLocalOn
 import com.meapet.mobile.screen.localVisionAfterCloudOn
 import com.meapet.mobile.screen.VisionProbe
 import com.meapet.mobile.screen.VisionProbeOutcome
-import com.meapet.mobile.screen.ocr.PpOcrModelManager
-import com.meapet.mobile.screen.ocr.PpOcrModelState
-import com.meapet.mobile.screen.vision.SmolVlmModelManager
-import com.meapet.mobile.screen.vision.SmolVlmModelState
+import com.meapet.mobile.vision.ocr.PpOcrModelManager
+import com.meapet.mobile.vision.ocr.PpOcrModelState
+import com.meapet.mobile.vision.engine.SmolVlmModelManager
+import com.meapet.mobile.vision.engine.SmolVlmModelState
 import com.meapet.mobile.update.UpdateCheckResult
 import com.meapet.mobile.update.UpdateChecker
 import kotlinx.coroutines.CancellationException
