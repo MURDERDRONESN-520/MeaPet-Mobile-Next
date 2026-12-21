@@ -1061,6 +1061,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         lp.width = w
         lp.height = h
         touchHandler.aspect = w.toFloat() / h
+        // 首塑用的比例记进 measuredRatio（PNG 没有探针、Live2D 探针之后会被 box 比例覆盖）：
+        // 之后 applyOverlaySpec 重算窗尺寸时不再把已按形象塑过形状的窗塌回正方形。
+        if (measuredRatio == 0f) measuredRatio = aspect
         runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
         repositionOverlayAnchors()
         Log.d(TAG, "Overlay 窗口按画布比例调整为 ${w}x$h（aspect=$aspect）")
@@ -1190,7 +1193,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun pushDrawTarget() {
         val units = measuredUnits
         val pxPerUnit = artPxPerUnit()
-        glSurfaceView.queueEvent { renderer?.setDrawTarget(units, pxPerUnit) }
+        // PNG 立绘的绝对高（overlay-form-switch-and-png-path）：dp 一步换算成 px，不吃探针单位。
+        val pngArtPx = effectiveArtHDp() * density
+        glSurfaceView.queueEvent { renderer?.setDrawTarget(units, pxPerUnit, pngArtPx) }
     }
 
     /** 两指按下：记下起点并显出窗口边框（角色长过矩形时那就是裁切线）。 */

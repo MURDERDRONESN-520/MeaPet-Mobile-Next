@@ -80,6 +80,25 @@ object PortraitFit {
     }
 
     /**
+     * 悬浮窗 PNG 立绘的绝对高矩形（overlay-form-switch-and-png-path）。
+     *
+     * 与 Live2D 的 `OverlayContentFit.fixedScale` 同语义：立绘高恒等于 [fixedH]（立绘高格 +
+     * 两指/长按写它），中心钉在表面中心，矩形可以越出表面——越出部分被 GL 裁掉，
+     * 边框就是裁切线（「窗是命中区，裁不裁是人的事」，2026-11-15 裁）。
+     * 摆位不参与：摆位不管悬浮窗（2026-11-02 裁），悬浮窗定位靠拖窗。
+     *
+     * [fixedH] <= 0 = 没有绝对高可吃（主界面路径），退回 [containRect] 贴底基准。
+     */
+    fun overlayRect(w: Int, h: Int, aspect: Float, fixedH: Float): Rect {
+        if (fixedH <= 0f) return containRect(w, h, aspect)
+        if (w <= 0 || h <= 0 || aspect <= 0f) return Rect(0f, 0f, 0f, 0f)
+        val rw = fixedH * aspect
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        return Rect(cx - rw * 0.5f, cy - fixedH * 0.5f, cx + rw * 0.5f, cy + fixedH * 0.5f)
+    }
+
+    /**
      * 把摆位作用到**任意基准矩形**上。
      *
      * 缩放锚在**底边中心**而不是几何中心：角色的脚在这里，放大时脚不漂、

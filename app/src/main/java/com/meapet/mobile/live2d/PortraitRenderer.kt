@@ -47,6 +47,18 @@ class PortraitRenderer {
     var imageAspect: Float? = null
         private set
 
+    /**
+     * 悬浮窗绝对立绘高（px）；>0 = 立绘按这个高画、中心钉表面中心、越窗被裁
+     * （overlay-form-switch-and-png-path，与 Live2D fixedScale 同语义）。
+     * 0 = 按 contain 随窗（主界面默认，也是悬浮窗没定过立绘高时的兜底）。GL 线程读，服务投。
+     */
+    @Volatile
+    var overlayFixedHeightPx: Float = 0f
+
+    /** 是否套用户摆位。悬浮窗置 false——摆位不管悬浮窗（2026-11-02 裁），悬浮窗定位靠拖窗。 */
+    @Volatile
+    var applyPlacement: Boolean = true
+
     /** 纹理上传前的最长边上限：再大的图在手机上也没意义，只吃显存。 */
     private val maxEdge = 2048
 
@@ -124,21 +136,40 @@ class PortraitRenderer {
         GLES20.glUseProgram(sh.programId)
         val sp = sprite ?: Live2dSprite(0f, 0f, 0f, 0f, 0, sh.programId).also { sprite = it }
 
-        // 与命中判定共用同一份几何：先 contain 出基准框，再套用户摆位（PortraitFit）。
-        // 两边必须同进同退，否则一进调位态就变成"点得到、画不动"。
+        // 悬浮窗固定高路（overlayFixedHeightPx > 0，overlay-form-switch-and-png-path）：
+        // 绝对高 + 中心钉表面中心，矩形可越窗、越出部分被 GL 裁（与 Live2D fixedScale 同语义）。
+        // 这一路不经过 containRect、也不套摆位——摆位不管悬浮窗（2026-11-02 裁），窗定位靠拖。
+        if (overlayFixedHeightPx > 0f) {
+            val r = PortraitFit.overlayRect(w, h, a, overlayFixedHeightPx)
+            sp.resize(
+                (r.left + r.right) * 0.5f,
+                h - (r.top + r.bottom) * 0.5f,
+                r.right - r.left,
+                r.bottom - r.top,
+            )
+            sp.setColor(1f, 1f, 1f, 1f)
+            sp.setWindowSize(w, h)
+            sp.renderImmediate(textureId, UV_BITMAP)
+            return
+        }
+        // 随窗路（主界面，以及悬浮窗没定过立绘高时的兜底）：与命中判定共用同一份几何——
+        // 先 contain 出基准框，再套用户摆位（PortraitFit）。两边必须同进同退，
+        // 否则一进调位态就变成"点得到、画不动"。
         //
         // 唯一的例外是每形象基准校准（pet-hitbox-debt）：它**只加在命中侧**
         // （`Live2dDelegate.baseRect()` 套 `PortraitFit.calibrate`），这里故意不套——
         // 校准的定义是"把可点区域挪去贴角色"，画面里这张图该居中还是居中。
         // 所以这张图与命中框的相对位置会随校准改变，而绝对位置只由全局摆位管。
+        // applyPlacement 在悬浮窗恒 false，它守的是开窗头几帧：服务的首个 pushDrawTarget
+        // 还没投到、pngArtPx 仍 0 时，PNG 会短暂落这条 contain 路——不许把主界面摆位闪进悬浮窗。
         val base = PortraitFit.containRect(w, h, a)
-        val r = PortraitFit.place(base, w, h, PetPlacement.placement())
-        val targetW = r.right - r.left
-        val targetH = r.bottom - r.top
+        val placed = if (applyPlacement) PortraitFit.place(base, w, h, PetPlacement.placement()) else base
+        val targetW = placed.right - placed.left
+        val targetH = placed.bottom - placed.top
         // sprite 的 y 轴向上为正、y=0 是屏幕底，所以这里要给的是"矩形中心离屏幕底多远"。
         // 不写死 targetH*0.5f：摆位之后矩形底边不一定还在屏幕底上。
-        val cx = (r.left + r.right) * 0.5f
-        val cy = h - (r.top + r.bottom) * 0.5f
+        val cx = (placed.left + placed.right) * 0.5f
+        val cy = h - (placed.top + placed.bottom) * 0.5f
         sp.resize(cx, cy, targetW, targetH)
         sp.setColor(1f, 1f, 1f, 1f)
         sp.setWindowSize(w, h)
