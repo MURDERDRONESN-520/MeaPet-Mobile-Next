@@ -322,6 +322,10 @@ dependencies {
     // 6.1.1 的 okhttp 4.12.0/coroutines 与现依赖树零冲突（探针实测）；最新 6.2.0 升 okhttp 5.x 冲突，锁 6.1.1。
     implementation(libs.rssparser)
 
+    // Media3（music-player 正证，2026-12-22）：先 debugImplementation —— 探针只活在 src/debug 变体，
+    // release 包不带这份库、不增体积（apk-size-trim 口径）。正证读数到手后，产品实现接入哪一档另裁。
+    debugImplementation(libs.media3.exoplayer)
+
     testImplementation(libs.junit)
     // blocked-when-scroll-blackhole：灰区「滚得动 / 点不动」是 UI 交互契约，JVM 侧钉
     // （Robolectric + Compose UI test），不依赖真机；真机读数另见状态根 evidence。
