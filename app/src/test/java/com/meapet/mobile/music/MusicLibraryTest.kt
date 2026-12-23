@@ -83,11 +83,27 @@ class MusicLibraryTest {
     }
 
     @Test
+    fun `opus 按自己的后缀入库，不被 mime 兜底改成 ogg`() = runBlocking {
+        val bytes = javaClass.classLoader!!.getResourceAsStream("music/a.opus")!!.use { it.readBytes() }
+        shadowOf(RuntimeEnvironment.getApplication().contentResolver)
+            .registerInputStream(Uri.parse("content://music/a.opus"), bytes.inputStream())
+        val result = library.import(Uri.parse("content://music/a.opus"))
+
+        assertTrue("opus 已入白名单：${result}", result is MusicLibrary.ImportResult.Accepted)
+        val entry = (result as MusicLibrary.ImportResult.Accepted).entry
+        assertEquals("a.opus", entry.name)
+        assertEquals("落盘与展示后缀都必须是 opus，不是 ogg", "opus", entry.extension)
+        val path = library.pathOf(entry.id)!!
+        assertTrue("落盘文件名后缀是 .opus", path.endsWith(".opus"))
+        assertArrayEquals("逐字节一致", bytes, File(path).readBytes())
+    }
+
+    @Test
     fun `白名单外不收：不落文件也不落元数据`() = runBlocking {
         seedStream("content://music/notes.txt", "plain text")
         val result = library.import(Uri.parse("content://music/notes.txt"))
 
-        assertTrue("txt 不在五种白名单内：${result}", result is MusicLibrary.ImportResult.Unsupported)
+        assertTrue("txt 不在六种白名单内：${result}", result is MusicLibrary.ImportResult.Unsupported)
         assertTrue("曲库不得出现半条记录", library.entries().isEmpty())
         assertTrue("目录里不得留下这个文件", library.directory().listFiles().orEmpty().none {
             it.name.endsWith(".txt")

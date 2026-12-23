@@ -688,7 +688,7 @@ private fun RenamePlaylistDialog(vm: MusicViewModel, initialName: String) {
     )
 }
 
-/** SAF 可听的音频 MIME（白名单五种；SAF 侧按 MIME 组过滤，落盘扩展名再按 MusicLibrary.FORMATS 判）。 */
+/** SAF 可听的音频 MIME（白名单六种；SAF 侧按 MIME 组过滤，落盘扩展名再按 MusicLibrary.FORMATS 判）。 */
 private val MUSIC_MIME_GROUPS = listOf(
     "audio/*",
     "application/ogg",

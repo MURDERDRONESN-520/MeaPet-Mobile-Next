@@ -318,8 +318,8 @@ class MusicLibrary(private val context: Context) {
         /** 导入封顶（AI 补：防把超大文件整复制进私有目录，先例 AttachmentStore 的读入封顶）。 */
         const val MAX_IMPORT_BYTES = 512L * 1024 * 1024
 
-        /** 五种格式白名单（人裁 2026-12-04：ogg/mp3/m4a/flac/wav，不做 MIDI/MOD）。 */
-        val FORMATS = listOf("ogg", "mp3", "m4a", "flac", "wav")
+        /** 六种格式白名单（人裁 2026-12-04：ogg/mp3/m4a/flac/wav，不做 MIDI/MOD；2026-12-24 验收加 opus）。 */
+        val FORMATS = listOf("ogg", "mp3", "m4a", "flac", "wav", "opus")
 
         private val SERIALIZER = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
