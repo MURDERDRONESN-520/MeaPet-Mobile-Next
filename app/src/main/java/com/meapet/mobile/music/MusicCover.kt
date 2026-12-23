@@ -20,9 +20,11 @@ package com.meapet.mobile.music
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
+import kotlin.math.min
 
 /**
  * 曲目封面字节读取（music-player 提案「正方形封面的来源与回落」）。
@@ -35,10 +37,11 @@ import java.io.RandomAccessFile
  *   但没有可直接调用的「对一份文件跑一遍拿封面」的公开入口（`DefaultExtractorsFactory` 造的是
  *   需要完整 Sample 管道的轨道 Extractor）；`MiniController` 那个封面槽要 `BitmapLoader`，
  *   media3 侧也没有现成实现接普通文件。
- * ⇒ 本案按提案本来的对象自己读：**手解 ID3v2 的 APIC 帧、FLAC METADATA_BLOCK_PICTURE 与
- *   MP4 的 `moov/udta/meta/ilst/covr/data`**，只做封面这一件事、不建解析框架。
- *   ogg（METADATA_BLOCK_PICTURE）/ wav 没接——回落「名称首字 + 主题色底」那条既有回落，
- *   不塌成圆形或无图（提案字面）。m4a 的 covr 是人 2026-12-24 验收轮加裁接入的。
+ * ⇒ 本案按提案本来的对象自己读：**手解 ID3v2 的 APIC 帧、FLAC METADATA_BLOCK_PICTURE、
+ *   MP4 的 `moov/udta/meta/ilst/covr/data`、Ogg 的 Vorbis comment `METADATA_BLOCK_PICTURE`
+ *   与 WAV 的 `id3 ` chunk**，只做封面这一件事、不建解析框架。
+ *   m4a/ogg/opus/wav 四项都是人 2026-12-24 验收轮加裁接入的；缺封面仍回落
+ *   「名称首字 + 主题色底」，不塌成圆形或无图（提案字面）。
  *
  * 安全与成本：帧/盒数据带长度字段，按字段夹读（上限 [MAX_EMBEDDED_BYTES]），不信文件里的怪值；
  * 只读文件头部（ID3 在头、FLAC 从 STREAMINFO 往后数元数据块、MP4 按 box 头跳转），不解码音频。
@@ -55,7 +58,9 @@ object MusicCover {
             "mp3" -> id3Artwork(file)
             "flac" -> flacPicture(file)
             "m4a" -> m4aArtwork(file)
-            else -> null // ogg / wav：回落占位（见类注释的实测更正）
+            "ogg", "opus" -> oggArtwork(file)
+            "wav" -> wavArtwork(file)
+            else -> null
         }
     }.getOrNull()
 
@@ -66,9 +71,11 @@ object MusicCover {
      * 帧头：帧名 4B + 大小 4B（v2.3/v2.4 都是 32 位；v2.2 是 3 字节、帧名 3 字节——本案只认 v2.3/v2.4，
      * v2.2 太罕见，解析它不值得，回 null 走占位）。
      */
-    private fun id3Artwork(file: File): ByteArray? {
-        file.inputStream().use { input ->
-            val header = readN(input, 10) ?: return null
+    private fun id3Artwork(file: File): ByteArray? = file.inputStream().use { id3ArtworkFrom(it) }
+
+    /** 同一份 ID3v2 解析：mp3 从文件头读，wav 从 `id3 ` chunk 的字节读。 */
+    private fun id3ArtworkFrom(input: InputStream): ByteArray? {
+        val header = readN(input, 10) ?: return null
             if (header[0] != 'I'.code.toByte() || header[1] != 'D'.code.toByte() || header[2] != '3'.code.toByte()) return null
             val major = header[3].toInt()
             if (major < 3 || major > 4) return null
@@ -99,8 +106,7 @@ object MusicCover {
                 skipN(input, frameSize)
                 remaining -= 10 + frameSize
             }
-            return null
-        }
+        return null
     }
 
     /**
@@ -242,6 +248,114 @@ object MusicCover {
         null
     }
 
+    // ── Ogg / Opus（Vorbis comment METADATA_BLOCK_PICTURE）──
+
+    /**
+     * Ogg 页头 `OggS` + 1B 类型 + 8B granule + 4B serial + 4B 序号 + 4B CRC + 1B 段数 + 段长表；
+     * 连续段长 255 属于同一个逻辑包，遇到 <255 即包尾。Vorbis/Opus 的 comment header 是第 2 个包
+     * （第 1 个是 identification header），形状：1B 包类型(3) + "vorbis"/"OpusTag" + vendor +
+     * 4B 小端 comment 条数 + 逐条「4B 小端长度 + 文本」。
+     * `METADATA_BLOCK_PICTURE=<base64>` 解出的就是 FLAC PICTURE 块体，直接复用 [flacPictureBytes]。
+     * 只扫前若干页找 comment header，只读头部与图片段，不解码音频。
+     */
+    private fun oggArtwork(file: File): ByteArray? = RandomAccessFile(file, "r").use { raf ->
+        val fileEnd = raf.length()
+        var off = 0L
+        var packetsSeen = 0
+        var packet = ByteArrayOutputStream()
+        while (off + 27 <= fileEnd && packetsSeen < 8) {
+            raf.seek(off)
+            val magic = ByteArray(4)
+            if (raf.read(magic) != 4 || String(magic, Charsets.ISO_8859_1) != "OggS") return@use null
+            raf.seek(off + 26)
+            val segCount = raf.read() and 0xFF
+            if (segCount == 0 || off + 27 + segCount > fileEnd) return@use null
+            val seg = ByteArray(segCount)
+            if (raf.read(seg) != segCount) return@use null
+            var bodyLen = 0
+            for (v in seg) bodyLen += v.toInt() and 0xFF
+            val bodyStart = off + 27 + segCount
+            if (bodyStart + bodyLen > fileEnd) return@use null
+            raf.seek(bodyStart)
+            val body = raf.readFullyOrNull(minOf(bodyLen, MAX_EMBEDDED_BYTES)) ?: return@use null
+            var p = 0
+            for (v in seg) {
+                val n = v.toInt() and 0xFF
+                if (p + n > body.size) return@use null
+                packet.write(body, p, n)
+                p += n
+                if (n < 255) {
+                    val found = vorbisCommentPicture(packet.toByteArray())
+                    if (found != null) return@use found
+                    packet = ByteArrayOutputStream()
+                    packetsSeen++
+                    if (packetsSeen >= 8) break
+                }
+            }
+            off = bodyStart + bodyLen
+        }
+        null
+    }
+
+    private fun vorbisCommentPicture(packet: ByteArray): ByteArray? {
+        // Vorbis：`0x03` + "vorbis"；Opus：直接 "OpusTags"（无包类型字节）。两者后面都是 4B 小端 vendor 长度。
+        val isVorbis = packet.size >= 8 && packet[0] == 3.toByte() &&
+            String(packet, 1, 6, Charsets.ISO_8859_1) == "vorbis"
+        val isOpus = packet.size >= 8 && String(packet, 0, 8, Charsets.ISO_8859_1) == "OpusTags"
+        if (!isVorbis && !isOpus) return null
+        var i = if (isVorbis) 7 else 8
+        val vendorLen = leInt(packet, i).toLong(); i += 4
+        if (vendorLen < 0 || vendorLen > packet.size - i) return null
+        i += vendorLen.toInt()
+        val count = leInt(packet, i).toLong(); i += 4
+        if (count < 0 || count > 1024) return null
+        for (n in 0 until count.toInt()) {
+            if (i + 4 > packet.size) return null
+            val len = leInt(packet, i).toLong(); i += 4
+            if (len < 0 || len > packet.size - i) return null
+            val comment = String(packet, i, len.toInt(), Charsets.UTF_8)
+            i += len.toInt()
+            if (comment.startsWith("METADATA_BLOCK_PICTURE=")) {
+                val b64 = comment.substring("METADATA_BLOCK_PICTURE=".length)
+                val block = java.util.Base64.getDecoder().decode(b64)
+                return flacPictureBytes(block)
+            }
+        }
+        return null
+    }
+
+    // ── WAV（RIFF `id3 ` chunk）──
+
+    /** RIFF 头 `RIFF` + 4B 长度 + `WAVE`，随后一串「4B id + 4B 小端长度 + 数据（奇数补 1B）」；
+     *  `id3 ` chunk 里就是整份 ID3v2 tag，直接复用 [id3ArtworkFrom]。 */
+    private fun wavArtwork(file: File): ByteArray? = RandomAccessFile(file, "r").use { raf ->
+        val end = raf.length()
+        if (end < 12) return@use null
+        raf.seek(0)
+        val head = ByteArray(12)
+        if (raf.read(head) != 12 || String(head, 0, 4, Charsets.ISO_8859_1) != "RIFF" ||
+            String(head, 8, 4, Charsets.ISO_8859_1) != "WAVE") return@use null
+        var off = 12L
+        while (off + 8 <= end) {
+            raf.seek(off)
+            val id = ByteArray(4)
+            if (raf.read(id) != 4) return@use null
+            // RIFF chunk 长度是小端（与 MP4 的大端相反）
+            val sizeBytes = ByteArray(4)
+            if (raf.read(sizeBytes) != 4) return@use null
+            val size = leInt(sizeBytes, 0).toLong() and 0xFFFFFFFFL
+            val dataStart = off + 8
+            if (size < 0 || dataStart + size > end) return@use null
+            if (String(id, Charsets.ISO_8859_1) == "id3 " && size <= MAX_EMBEDDED_BYTES) {
+                raf.seek(dataStart)
+                val data = raf.readFullyOrNull(size.toInt()) ?: return@use null
+                return@use id3ArtworkFrom(data.inputStream())
+            }
+            off = dataStart + size + (size and 1L)
+        }
+        null
+    }
+
     // ── 小工具 ──
 
     private fun readN(input: InputStream, n: Int): ByteArray? {
@@ -288,6 +402,12 @@ object MusicCover {
             ((b[off + 1].toInt() and 0xFF) shl 16) or
             ((b[off + 2].toInt() and 0xFF) shl 8) or
             (b[off + 3].toInt() and 0xFF)
+
+    private fun leInt(b: ByteArray, off: Int): Int =
+        (b[off].toInt() and 0xFF) or
+            ((b[off + 1].toInt() and 0xFF) shl 8) or
+            ((b[off + 2].toInt() and 0xFF) shl 16) or
+            ((b[off + 3].toInt() and 0xFF) shl 24)
 
     /**
      * 按目标边长降采样解码（缩略图口径：上区 64dp、列表行 48dp，采样 128px 覆盖 2x–3x 屏）。

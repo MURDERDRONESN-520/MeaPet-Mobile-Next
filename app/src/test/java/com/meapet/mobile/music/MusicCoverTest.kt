@@ -94,10 +94,27 @@ class MusicCoverTest {
     }
 
     @Test
-    fun `未接的格式回 null：无 APIC 的 mp3 与 wav、ogg 都不硬造`() {
+    fun `ogg 与 opus 的 Vorbis comment 封面与源 JPEG 逐字节一致`() {
+        for (name in listOf("cover-ogg-pic.ogg", "cover-opus-pic.opus")) {
+            val got = MusicCover.read(fixtureFile(name))
+            assertNotNull("$name 应读出封面", got)
+            assertArrayEquals("$name 的封面字节应与源 JPEG 一致", fixture("cover.jpg"), got!!)
+        }
+    }
+
+    @Test
+    fun `wav 的 id3 chunk 与源 JPEG 逐字节一致`() {
+        val got = MusicCover.read(fixtureFile("cover-wav-id3.wav"))
+        assertNotNull("wav 的 id3 chunk 应读出封面", got)
+        assertArrayEquals("与源 JPEG 一致", fixture("cover.jpg"), got!!)
+    }
+
+    @Test
+    fun `无封面的样本回 null：无 APIC 的 mp3、无图 ogg 与 wav 都不硬造`() {
         assertNull("无 APIC 帧的 mp3 必须回 null（走占位回落）", MusicCover.read(fixtureFile("silent.mp3")))
-        assertNull("wav 未接", MusicCover.read(fixtureFile("cover.wav")))
-        assertNull("ogg 未接", MusicCover.read(fixtureFile("cover.ogg")))
+        assertNull("无封面块的 ogg", MusicCover.read(fixtureFile("cover.ogg")))
+        assertNull("无 id3 chunk 的 wav", MusicCover.read(fixtureFile("cover.wav")))
+        assertNull("无封面块的 opus", MusicCover.read(fixtureFile("a.opus")))
     }
 
     @Test
