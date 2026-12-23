@@ -116,7 +116,7 @@ fun MusicEntryCover(
     }
 }
 
-/** 封面回落占位（方形、名称首字、主题色底）——缺封面、m4a/ogg/wav、解析失败都落这一格。 */
+/** 封面回落占位（方形、名称首字、主题色底）——缺封面、ogg/wav、解析失败都落这一格。 */
 @Composable
 fun CoverPlaceholder(
     name: String,

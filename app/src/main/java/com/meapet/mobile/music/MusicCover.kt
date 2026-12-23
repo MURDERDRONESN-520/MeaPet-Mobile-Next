@@ -22,6 +22,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.File
 import java.io.InputStream
+import java.io.RandomAccessFile
 
 /**
  * 曲目封面字节读取（music-player 提案「正方形封面的来源与回落」）。
@@ -34,12 +35,13 @@ import java.io.InputStream
  *   但没有可直接调用的「对一份文件跑一遍拿封面」的公开入口（`DefaultExtractorsFactory` 造的是
  *   需要完整 Sample 管道的轨道 Extractor）；`MiniController` 那个封面槽要 `BitmapLoader`，
  *   media3 侧也没有现成实现接普通文件。
- * ⇒ 本案按提案本来的对象自己读：**手解 ID3v2 的 APIC 帧与 FLAC METADATA_BLOCK_PICTURE**，
- *   只做封面这一件事、不建解析框架。m4a（covr atom）/ ogg（METADATA_BLOCK_PICTURE）/ wav
- *   没接——回落「名称首字 + 主题色底」那条既有回落，不塌成圆形或无图（提案字面）。
+ * ⇒ 本案按提案本来的对象自己读：**手解 ID3v2 的 APIC 帧、FLAC METADATA_BLOCK_PICTURE 与
+ *   MP4 的 `moov/udta/meta/ilst/covr/data`**，只做封面这一件事、不建解析框架。
+ *   ogg（METADATA_BLOCK_PICTURE）/ wav 没接——回落「名称首字 + 主题色底」那条既有回落，
+ *   不塌成圆形或无图（提案字面）。m4a 的 covr 是人 2026-12-24 验收轮加裁接入的。
  *
- * 安全与成本：帧数据带长度字段，按字段夹读（上限 [MAX_EMBEDDED_BYTES]），不信文件里的怪值；
- * 只读文件头部（ID3 在头、FLAC 从 STREAMINFO 往后数元数据块），不解码音频。
+ * 安全与成本：帧/盒数据带长度字段，按字段夹读（上限 [MAX_EMBEDDED_BYTES]），不信文件里的怪值；
+ * 只读文件头部（ID3 在头、FLAC 从 STREAMINFO 往后数元数据块、MP4 按 box 头跳转），不解码音频。
  * Compose 侧的解码/降采样缓存在 [MusicCoverThumbnails]。
  */
 object MusicCover {
@@ -52,7 +54,8 @@ object MusicCover {
         when (file.extension.lowercase()) {
             "mp3" -> id3Artwork(file)
             "flac" -> flacPicture(file)
-            else -> null // m4a / ogg / wav：回落占位（见类注释的实测更正）
+            "m4a" -> m4aArtwork(file)
+            else -> null // ogg / wav：回落占位（见类注释的实测更正）
         }
     }.getOrNull()
 
@@ -172,6 +175,71 @@ object MusicCover {
         i += 4
         if (dataLen < 0 || dataLen > body.size - i) return null
         return body.copyOfRange(i, i + dataLen)
+    }
+
+    // ── MP4 / M4A（covr）──
+
+    /**
+     * 路径 `moov/udta/meta/ilst/covr/data`（QuickTime 风格允许 `meta` 直接在 `moov` 下）。
+     * 真样本逐字节取证：covr 是普通 Box（8B 头），内含一个 `data` FullBox
+     * （8B 头 + 4B version/flags + 4B locale + 图片字节），`ffd8ffe0…` 12718 B 与源 JPEG 逐字节一致。
+     * 用 [RandomAccessFile] 按 box 头跳转，不把整份 m4a（可能几百 MB）读进内存。
+     *
+     * size==1 走 64 位 largesize；size==0 表示到父盒尾；任何越界/怪值一律回 null 走占位。
+     */
+    private fun m4aArtwork(file: File): ByteArray? = RandomAccessFile(file, "r").use { raf ->
+        val end = raf.length()
+        val moov = findBox(raf, 0L, end, "moov") ?: return@use null
+        val udta = findBox(raf, moov.bodyStart, moov.end, "udta")
+        val meta = findBox(
+            raf,
+            if (udta != null) udta.bodyStart else moov.bodyStart,
+            if (udta != null) udta.end else moov.end,
+            "meta",
+        ) ?: return@use null
+        // meta 是 FullBox：8B 头后还有 4B version/flags
+        val ilst = findBox(raf, meta.bodyStart + 4, meta.end, "ilst") ?: return@use null
+        val covr = findBox(raf, ilst.bodyStart, ilst.end, "covr") ?: return@use null
+        val data = findBox(raf, covr.bodyStart, covr.end, "data") ?: return@use null
+        // data 是 FullBox：8B 头 + 4B version/flags（低字节是类型 13=JPEG/14=PNG）+ 4B locale
+        val start = data.bodyStart + 8
+        val rawLength = data.end - start
+        if (rawLength <= 0 || rawLength > MAX_EMBEDDED_BYTES) return@use null
+        val length = rawLength.toInt()
+        raf.seek(start)
+        raf.readFullyOrNull(length)
+    }
+
+    private data class Mp4Box(val bodyStart: Long, val end: Long)
+
+    /** 从 [from] 到 [to] 顺序找名为 [name] 的直接子盒；找不到或盒长越界回 null。 */
+    private fun findBox(raf: RandomAccessFile, from: Long, to: Long, name: String): Mp4Box? {
+        var off = from
+        while (off + 8 <= to) {
+            raf.seek(off)
+            val size32 = raf.readInt().toLong() and 0xFFFFFFFFL
+            val type = ByteArray(4)
+            if (raf.read(type) != 4) return null
+            var header = 8L
+            var size = size32
+            if (size == 1L) {
+                if (off + 16 > to) return null
+                size = raf.readLong()
+                header = 16L
+            } else if (size == 0L) {
+                size = to - off
+            }
+            if (size < header || off + size > to) return null
+            if (String(type, Charsets.ISO_8859_1) == name) return Mp4Box(off + header, off + size)
+            off += size
+        }
+        return null
+    }
+
+    private fun RandomAccessFile.readFullyOrNull(n: Int): ByteArray? = try {
+        ByteArray(n).also { readFully(it) }
+    } catch (_: Throwable) {
+        null
     }
 
     // ── 小工具 ──

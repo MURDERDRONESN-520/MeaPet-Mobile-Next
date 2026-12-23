@@ -36,8 +36,8 @@ import org.robolectric.RobolectricTestRunner
  * - 音频轨一律本机 lavfi 合成（`sine` / `gradients` / `testsrc`），不把个人曲库内容提交进仓；
  * - 封面块由权威工具写：mp3 走 ffmpeg `-disposition:v attached_pic`（v2.3 四字节大端 / v2.4 syncsafe）、
  *   flac 走 `metaflac --import-picture-from`，并由 `ffprobe` / `metaflac --list` / `--export-picture-to` 复核；
- * - 未接的格式也备齐真样本（m4a 的 `covr` atom、wav 的 `pcm_f32le` 形状、ogg vorbis），
- *   断言它们回 null 而不是假装读得出（提案那条回落口径）。
+ * - m4a 的 `covr` 由人 2026-12-24 验收轮加裁接入（`moov/udta/meta/ilst/covr/data`），
+ *   与源 JPEG 逐字节对齐；未接的 wav（`pcm_f32le` 形状）、ogg（vorbis）断言回 null。
  *
  * 一条实测更正钉在下面：FLAC 块内字段是**大端**。我方起初按小端读，把小端口径做成样本喂 ffmpeg，
  * 它当场报 `Invalid picture type: 50331648`（=0x03000000）⇒ 改回大端才与权威读数一致。
@@ -87,10 +87,15 @@ class MusicCoverTest {
     }
 
     @Test
-    fun `未接的格式回 null：无 APIC 的 mp3 与 m4a、wav、ogg 都不硬造`() {
+    fun `m4a 的 covr data 盒按 MP4 盒长读：与源 JPEG 逐字节一致`() {
+        val got = MusicCover.read(fixtureFile("cover.m4a"))
+        assertNotNull("m4a 内含真 covr，应读得出", got)
+        assertArrayEquals("与 metaflac/ffprobe 验过的源 JPEG 一致", coverJpeg, got!!)
+    }
+
+    @Test
+    fun `未接的格式回 null：无 APIC 的 mp3 与 wav、ogg 都不硬造`() {
         assertNull("无 APIC 帧的 mp3 必须回 null（走占位回落）", MusicCover.read(fixtureFile("silent.mp3")))
-        // 这三份都备了真样本：m4a 的 covr atom 经 ffprobe 读得出（aac+mjpeg），本案没接 ⇒ 如实回 null
-        assertNull("m4a 未接：内含真 covr atom，按回落档处理", MusicCover.read(fixtureFile("cover.m4a")))
         assertNull("wav 未接", MusicCover.read(fixtureFile("cover.wav")))
         assertNull("ogg 未接", MusicCover.read(fixtureFile("cover.ogg")))
     }
