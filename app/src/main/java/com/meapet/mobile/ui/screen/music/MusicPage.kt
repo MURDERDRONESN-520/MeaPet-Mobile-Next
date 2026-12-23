@@ -21,6 +21,7 @@ package com.meapet.mobile.ui.screen.music
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -53,6 +55,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +82,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -292,7 +298,10 @@ private fun quadOf(a: String?, b: String, c: String, d: String) = Quad(a, b, c, 
 
 private data class Quad(val a: String?, val b: String, val c: String, val d: String)
 
-// ── 中区 ①：当前档的歌曲列表（首行＝同款「添加音乐」横条；左滑两档不同语义）──
+// ── 中区 ①：当前档的歌曲列表（末行＝同款「添加音乐」横条；左滑两档不同语义、长按排序）──
+
+/** 放置目标边缘（抄 ProviderPage 的 DropEdge，对齐 dsh data-drop-target）。 */
+private enum class EntryDropEdge { BEFORE, AFTER }
 
 @Composable
 private fun EntryList(
@@ -302,10 +311,13 @@ private fun EntryList(
     playbackState: com.meapet.mobile.music.MusicPlaybackState,
     onAddRow: () -> Unit,
 ) {
+    // 长按排序的视觉态（抄 ProviderPage 的 ModelListSection/ModelRow：跟手半透明 + 斜纹细线 + 半行判定）
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dropTarget by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    // 半行判定用的行高：封面 48dp + 上下 8dp padding（ProviderPage 用 72f 对应它自己的行几何）
+    val rowH = with(LocalDensity.current) { 64.dp.toPx() }
+    val accent = MaterialTheme.colorScheme.primary
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item(key = "add-row") {
-            AddRow(onClick = onAddRow)
-        }
         if (entries.isEmpty()) {
             item(key = "empty-hint") {
                 Text(
@@ -316,7 +328,7 @@ private fun EntryList(
                 )
             }
         }
-        items(entries, key = { it.id }) { entry ->
+        itemsIndexed(entries, key = { _, e -> e.id }) { index, entry ->
             // 两档同手势、不同语义（人裁 12-22 20:33:50 + 20:41:15）：
             // 曲库档左滑＝删本体（连带清归属）；自建盘档左滑＝只去这一条归属、文件不动。
             // 不二次确认、不做撤销条（人裁 20:33:50；本案无回收站）。
@@ -328,7 +340,41 @@ private fun EntryList(
             val offsetX = remember(entry.id) { Animatable(0f) }
             val scope = rememberCoroutineScope()
             val revealed by remember { derivedStateOf { offsetX.value <= -revealPx * 0.5f } }
-            Box(modifier = Modifier.fillMaxWidth()) {
+            // 长按排序（人裁 2026-12-24T04:03:18 ③）：detectDragGesturesAfterLongPress＝长按后不抬手直接拖；
+            // 快速横滑仍归左滑删除那一格（两个手势靠 slop/长按超时天然互斥）。
+            var dragY by remember(entry.id) { mutableStateOf(0f) }
+            val dragging = draggingId == entry.id
+            val dropEdge = run {
+                val dt = dropTarget
+                when {
+                    dt != null && dt.first == index && dt.second -> EntryDropEdge.BEFORE
+                    dt != null && dt.first == index && !dt.second -> EntryDropEdge.AFTER
+                    else -> null
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = if (dragging) 0.5f else 1f
+                        translationY = if (dragging) dragY else 0f
+                    }
+                    // 斜纹细线：对齐 ProviderPage/dsh 的 55°/125° 斑马线，画在目标行的上/下边缘
+                    .drawBehind {
+                        val edgeY = when (dropEdge) {
+                            EntryDropEdge.BEFORE -> 0f
+                            EntryDropEdge.AFTER -> size.height
+                            null -> return@drawBehind
+                        }
+                        val step = 7f
+                        var x = -size.height
+                        while (x < size.width) {
+                            drawLine(accent, Offset(x, edgeY + 6f), Offset(x + 6f, edgeY), strokeWidth = 1.5f)
+                            drawLine(accent, Offset(x, edgeY), Offset(x + 6f, edgeY + 6f), strokeWidth = 1.5f)
+                            x += step
+                        }
+                    },
+            ) {
                 Row(
                     modifier = Modifier
                         .matchParentSize()
@@ -380,14 +426,42 @@ private fun EntryList(
                                     offsetX.snapTo((offsetX.value + dragAmount).coerceIn(-revealPx, 0f))
                                 }
                             }
+                        }
+                        .pointerInput(entry.id, index, entries.size) {
+                            // key 带上 index 与条目数：排序提交后列表重排，这个手势必须重启，
+                            // 否则 lambda 里捕获的 index/lastIndex 是上一次组合的旧值（ProviderPage 里
+                            // models 在弹窗内不变、没这个问题；本页每次挪完都 refresh，必须带）
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { dragY = 0f; draggingId = entry.id },
+                                onDragEnd = {
+                                    val dt = dropTarget
+                                    if (dt != null && dt.first != index) vm.moveEntry(entry.id, dt.first - index)
+                                    dragY = 0f; draggingId = null; dropTarget = null
+                                },
+                                onDragCancel = {
+                                    dragY = 0f; draggingId = null; dropTarget = null
+                                },
+                            ) { change, drag ->
+                                change.consume()
+                                dragY += drag.y
+                                // 越过半个行高就锁定相邻行；before=指针在上半(插到该行前)，after=下半（同 ProviderPage）
+                                val delta = (dragY / rowH).toInt()
+                                val target = (index + delta).coerceIn(0, entries.lastIndex)
+                                dropTarget = if (target == index) null else target to (delta < 0)
+                            }
                         },
                 )
             }
         }
+        // 「添加音乐」沉在列表最下面（人裁 2026-12-24T04:03:18 ①）
+        item(key = "add-row") {
+            AddRow(onClick = onAddRow)
+        }
     }
 }
 
-/** 「添加音乐」与歌同列、做成同款横条，加号放在本应是封面的正方形位置（人裁 14:26:41 + 15:43:53）。 */
+/** 「添加音乐」与歌同列、做成同款横条，加号放在本应是封面的正方形位置（人裁 14:26:41 + 15:43:53）；
+ * 行位置沉在本列最下面（人裁 2026-12-24T04:03:18 ①）。 */
 @Composable
 private fun AddRow(onClick: () -> Unit) {
     Row(
@@ -555,6 +629,8 @@ private fun PlayerControls(
     keepPlaying: Boolean,
 ) {
     val player = vm.playback.playerOrNull()
+    var volumeDialog by remember { mutableStateOf(false) }
+    val volumePercent = (playbackState.volume * 100).roundToInt()
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         // 当前播放状态显示（随下部复述自带）
         Text(
@@ -620,12 +696,27 @@ private fun PlayerControls(
                     ),
                 )
             }
-            Text(stringResource(R.string.music_volume), style = MaterialTheme.typography.bodyMedium)
-            Slider(
-                value = playbackState.volume,
-                onValueChange = { vm.setVolume(it) },
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            )
+            // 音量＝一行百分比读数，点它开弹窗调（人裁 2026-12-24T04:03:18 ②：音量条太占地方）。
+            // 弹窗里的 Slider 拖动即生效（内核 setVolume 现调现落盘），读数实时跟。
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { volumeDialog = true },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.VolumeUp,
+                    contentDescription = stringResource(R.string.music_volume),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.music_volume), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.music_volume_percent, volumePercent),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -641,9 +732,40 @@ private fun PlayerControls(
             )
         }
     }
+    if (volumeDialog) {
+        VolumeDialog(vm = vm, initialVolume = playbackState.volume, onDismiss = { volumeDialog = false })
+    }
 }
 
-// ── 弹窗两枚 ──
+/**
+ * 音量弹窗（人裁 2026-12-24T04:03:18 ②）：滑标放弹窗里、实时显示百分比。
+ * 滑标用本地值驱动（拖动即所见），每一格都现调 vm.setVolume——内核那边现落 player.volume 并持久化。
+ */
+@Composable
+private fun VolumeDialog(vm: MusicViewModel, initialVolume: Float, onDismiss: () -> Unit) {
+    var volume by remember { mutableStateOf(initialVolume) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.music_volume)) },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Slider(
+                    value = volume,
+                    onValueChange = { v -> volume = v; vm.setVolume(v) },
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.music_volume_percent, (volume * 100).roundToInt()),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
+    )
+}
+
+// ── 弹窗三枚 ──
 
 /** 盘档「添加音乐」的映射选择面：我方曲库索引列表（SAF browse 不到私有目录，取证见提案）。 */
 @Composable

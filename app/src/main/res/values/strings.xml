@@ -394,7 +394,7 @@ SOFTWARE.
     <string name="music_entries_count">%1$d 首</string>
     <string name="music_playlists_count">%1$d 张自建盘</string>
     <string name="music_add_entry">添加音乐</string>
-    <string name="music_empty_hint">还没有音乐，点上面那一行导入</string>
+    <string name="music_empty_hint">还没有音乐，点最下面那一行导入</string>
     <string name="music_remove_from_playlist">移出本盘</string>
     <string name="music_new_playlist_default">新建歌单</string>
     <string name="music_no_playlist_hint">还没有自建盘，点上面那一行新建</string>
@@ -409,6 +409,7 @@ SOFTWARE.
     <string name="music_search_empty">没有匹配的曲目</string>
     <string name="music_no_current">当前没有曲目</string>
     <string name="music_volume">音量</string>
+    <string name="music_volume_percent">%1$d%%</string>
     <string name="music_mode_sequential">顺序播放</string>
     <string name="music_mode_list_loop">列表循环</string>
     <string name="music_mode_single_loop">单曲循环</string>

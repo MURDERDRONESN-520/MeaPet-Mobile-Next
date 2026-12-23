@@ -35,10 +35,14 @@ data class MusicEntry(
     val id: String = UUID.randomUUID().toString(),
     /** 展示名取 SAF 元数据，与落盘文件名无关；搜索按它、不按文件名。 */
     val name: String,
-    /** 五种白名单扩展名之一，随落盘时确定。 */
+    /** 六种白名单扩展名之一，随落盘时确定。 */
     val extension: String,
     val mimeType: String,
-    /** 导入时刻（毫秒），列表默认序就是它。 */
+    /**
+     * 导入时刻（毫秒）：默认序按它（最新在前，人裁 12-04 那条的口径）。
+     * 长按排序之后，显示顺序改由元数据列表自身的顺序表达（见 [MusicLibrary.entries]），
+     * addedAt 只保留「它是哪一次导入」这个事实，不再决定位置。
+     */
     val addedAt: Long = System.currentTimeMillis(),
 ) {
     val title: String get() = name.substringBeforeLast('.', name)
@@ -80,6 +84,7 @@ class MusicLibrary(private val context: Context) {
     private var cachedEntries: List<MusicEntry>? = null
     private var cachedPlaylists: List<MusicPlaylist> = emptyList()
     private var cachedMemberships: List<MusicMembership> = emptyList()
+    private var cachedPlaylistOrders: Map<String, List<String>> = emptyMap()
 
     fun directory(): File = dir
 
@@ -88,11 +93,15 @@ class MusicLibrary(private val context: Context) {
         mutex.withLock {
             cachedEntries?.let { return it }
             val meta = readMeta()
-            val live = meta.entries.filter { e -> fileOf(e.id) != null }.sortedByDescending { it.addedAt }
-            cachedEntries = live
+            val live = meta.entries.filter { e -> fileOf(e.id) != null }
+            // 未手动排过序 = 默认序「最新在前」（提案裁过的口径）；
+            // 排过序之后显示顺序就是元数据列表自身的顺序（人裁 2026-12-24T04:03:18 ③）
+            val ordered = if (meta.entriesOrdered) live else live.sortedByDescending { it.addedAt }
+            cachedEntries = ordered
             cachedPlaylists = meta.playlists
-            cachedMemberships = meta.memberships.filter { m -> live.any { it.id == m.entryId } }
-            return live
+            cachedMemberships = meta.memberships.filter { m -> ordered.any { it.id == m.entryId } }
+            cachedPlaylistOrders = meta.playlistOrders
+            return ordered
         }
     }
 
@@ -123,11 +132,65 @@ class MusicLibrary(private val context: Context) {
         }
     }
 
-    /** 某张盘里的条目，按导入先后。 */
+    /**
+     * 某张盘里的条目。未排过序 = 默认序「最新在前」；
+     * 排过序 = 这张盘自己的那份顺序（人裁 2026-12-24T04:03:18 乙档：每盘各一份、互不影响）。
+     */
     fun entriesOf(playlistId: String): List<MusicEntry> {
         val all = entries()
-        val owned = cachedMemberships.filter { it.playlistId == playlistId }.map { it.entryId }.toSet()
-        return all.filter { it.id in owned }.sortedByDescending { it.addedAt }
+        return mutex.withLock {
+            val owned = cachedMemberships.filter { it.playlistId == playlistId }.map { it.entryId }.toSet()
+            val members = all.filter { it.id in owned }
+            val order = cachedPlaylistOrders[playlistId]
+            if (order == null) return@withLock members.sortedByDescending { it.addedAt }
+            val byId = members.associateBy { it.id }
+            val placed = order.mapNotNull { byId[it] }
+            // 排在后头的是「这份序记下来之后才映射进来的」条目：按默认序追加，不让它凭空插到中间
+            val placedIds = placed.map { e -> e.id }.toSet()
+            val late = members.filter { it.id !in placedIds }.sortedByDescending { it.addedAt }
+            return@withLock placed + late
+        }
+    }
+
+    /** 曲库档长按挪曲：把 [entryId] 往 [delta] 方向移一格（出界即不动）。第一次挪即定下这份序。 */
+    fun moveLibraryEntry(entryId: String, delta: Int) {
+        val visible = entries()
+        mutex.withLock {
+            val from = visible.indexOfFirst { it.id == entryId }
+            if (from < 0) return
+            val to = (from + delta).coerceIn(0, visible.lastIndex)
+            if (from == to) return
+            val reordered = visible.toMutableList()
+            reordered.add(to, reordered.removeAt(from))
+            val liveIds = reordered.map { it.id }.toSet()
+            writeMeta(
+                readMeta().let {
+                    // 末尾保留元数据里那些文件已不在的条目（它们不进显示，也不该被这次挪动抹掉）
+                    it.copy(
+                        entries = reordered + it.entries.filterNot { e -> e.id in liveIds },
+                        entriesOrdered = true,
+                    )
+                }
+            )
+            cachedEntries = reordered
+        }
+    }
+
+    /** 盘档长按挪曲：只改这张盘的那份序，别的盘与曲库都不动（乙档）。 */
+    fun movePlaylistEntry(playlistId: String, entryId: String, delta: Int) {
+        val visible = entriesOf(playlistId)
+        mutex.withLock {
+            val from = visible.indexOfFirst { it.id == entryId }
+            if (from < 0) return
+            val to = (from + delta).coerceIn(0, visible.lastIndex)
+            if (from == to) return
+            val reordered = visible.toMutableList()
+            reordered.add(to, reordered.removeAt(from))
+            // 整份重写：顺带清掉这份序里已被移出/已删的悬空 id
+            val newOrder = reordered.map { it.id }
+            writeMeta(readMeta().let { it.copy(playlistOrders = it.playlistOrders + (playlistId to newOrder)) })
+            cachedPlaylistOrders = cachedPlaylistOrders + (playlistId to newOrder)
+        }
     }
 
     /**
@@ -171,7 +234,12 @@ class MusicLibrary(private val context: Context) {
                 return ImportResult.Failed("落盘失败")
             }
             mutex.withLock {
-                writeMeta(readMeta().let { it.copy(entries = it.entries + entry) })
+                // 排过序之后元数据列表自身就是显示序：新条目落在最前，保住「最新在前」这个默认口径
+                writeMeta(
+                    readMeta().let {
+                        it.copy(entries = if (it.entriesOrdered) listOf(entry) + it.entries else it.entries + entry)
+                    }
+                )
                 cachedEntries = null
             }
             ImportResult.Accepted(entry)
@@ -289,6 +357,14 @@ class MusicLibrary(private val context: Context) {
         val entries: List<MusicEntry> = emptyList(),
         val playlists: List<MusicPlaylist> = emptyList(),
         val memberships: List<MusicMembership> = emptyList(),
+        /**
+         * 曲库档是否被手动排过序（人裁 2026-12-24T04:03:18 ③）。
+         * 未排 = 显示序回落 addedAt「最新在前」（提案裁过的默认口径）；
+         * 排过 = 显示序就是 entries 列表自身的顺序。
+         */
+        val entriesOrdered: Boolean = false,
+        /** 每盘一份自己的序（人裁 2026-12-24T04:03:18 乙档）：playlistId → entryId 顺序，互不影响。 */
+        val playlistOrders: Map<String, List<String>> = emptyMap(),
     )
 
     private fun readMeta(): MusicMeta = try {

@@ -67,6 +67,12 @@ class MusicLibraryTest {
             .registerInputStream(Uri.parse(uri), bytes.byteInputStream())
     }
 
+    private suspend fun importOne(name: String): MusicEntry {
+        val uri = "content://music/$name"
+        seedStream(uri, "bytes-$name")
+        return (library.import(Uri.parse(uri)) as MusicLibrary.ImportResult.Accepted).entry
+    }
+
     @Test
     fun `导入成功落文件与条目，曲库档即扫描结果`() = runBlocking {
         seedStream("content://music/first.mp3", "ID3fake-mp3-bytes")
@@ -260,6 +266,85 @@ class MusicLibraryTest {
         )
         // 搜索按展示名命中两条（不是只剩一条）
         assertEquals(setOf(one.id, two.id), library.search("test").map { it.id }.toSet())
+    }
+
+    /**
+     * 长按排序的存储语义（人裁 2026-12-24T04:03:18 ③ ＋ 归属裁乙档：每盘各一份序）。
+     * 钉四件事：默认序仍是「最新在前」；曲库档那一份序；每盘各一份、互不影响；顺序落盘。
+     */
+    @Test
+    fun `未排过序时默认序是最新在前`() = runBlocking {
+        val older = importOne("older.mp3")
+        Thread.sleep(2)
+        val newer = importOne("newer.mp3")
+        assertEquals("导入时刻决定默认序，新格在前", listOf(newer.id, older.id), library.entries().map { it.id })
+        val p = library.createPlaylist("盘")
+        library.addMembership(older.id, p.id)
+        library.addMembership(newer.id, p.id)
+        assertEquals("未排过序的盘同样最新在前", listOf(newer.id, older.id), library.entriesOf(p.id).map { it.id })
+    }
+
+    @Test
+    fun `曲库档挪一格并落盘：换个实例读仍是挪过的顺序`() = runBlocking {
+        val a = importOne("a.mp3")
+        Thread.sleep(2)
+        val b = importOne("b.mp3")
+        Thread.sleep(2)
+        val c = importOne("c.mp3")
+        // 默认序：c b a
+        library.moveLibraryEntry(a.id, -1)
+        assertEquals(listOf(c.id, a.id, b.id), library.entries().map { it.id })
+        library.moveLibraryEntry(c.id, -1) // 已在首位：出界不动
+        assertEquals(listOf(c.id, a.id, b.id), library.entries().map { it.id })
+        library.moveLibraryEntry("不存在", 1)
+        assertEquals(listOf(c.id, a.id, b.id), library.entries().map { it.id })
+
+        val reopened = MusicLibrary(RuntimeEnvironment.getApplication())
+        assertEquals(listOf(c.id, a.id, b.id), reopened.entries().map { it.id })
+
+        // 排过序之后新导入的条目落在最前，默认口径不断档（落盘后换个实例读也一样）
+        val d = importOne("d.mp3")
+        assertEquals(listOf(d.id, c.id, a.id, b.id), library.entries().map { it.id })
+        assertEquals(listOf(d.id, c.id, a.id, b.id),
+            MusicLibrary(RuntimeEnvironment.getApplication()).entries().map { it.id })
+    }
+
+    @Test
+    fun `每盘各一份序：A 盘挪曲不影响 B 盘与曲库`() = runBlocking {
+        val x = importOne("x.mp3")
+        Thread.sleep(2)
+        val y = importOne("y.mp3")
+        val pa = library.createPlaylist("A")
+        val pb = library.createPlaylist("B")
+        for (e in listOf(x, y)) {
+            library.addMembership(e.id, pa.id)
+            library.addMembership(e.id, pb.id)
+        }
+        // 两盘初始都是默认序：y x
+        library.movePlaylistEntry(pa.id, x.id, -1)
+        assertEquals("A 盘换成自己的那份序", listOf(x.id, y.id), library.entriesOf(pa.id).map { it.id })
+        assertEquals("B 盘不受牵连", listOf(y.id, x.id), library.entriesOf(pb.id).map { it.id })
+        assertEquals("曲库档不受牵连", listOf(y.id, x.id), library.entries().map { it.id })
+
+        val reopened = MusicLibrary(RuntimeEnvironment.getApplication())
+        assertEquals(listOf(x.id, y.id), reopened.entriesOf(pa.id).map { it.id })
+        assertEquals(listOf(y.id, x.id), reopened.entriesOf(pb.id).map { it.id })
+    }
+
+    @Test
+    fun `盘排过序后新映射进来的条目追加在末尾`() = runBlocking {
+        val x = importOne("x.mp3")
+        Thread.sleep(2)
+        val y = importOne("y.mp3")
+        val p = library.createPlaylist("盘")
+        library.addMembership(x.id, p.id)
+        library.addMembership(y.id, p.id)
+        library.movePlaylistEntry(p.id, x.id, -1) // 这份序 = x y
+        Thread.sleep(2)
+        val z = importOne("z.mp3")
+        library.addMembership(z.id, p.id)
+        assertEquals("后映射的不在那份序里：按默认序追加，不凭空插中间",
+            listOf(x.id, y.id, z.id), library.entriesOf(p.id).map { it.id })
     }
 
     @Test

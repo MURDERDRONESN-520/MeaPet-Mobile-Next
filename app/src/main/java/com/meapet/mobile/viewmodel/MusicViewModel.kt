@@ -270,6 +270,21 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         refresh()
     }
 
+    /**
+     * 长按乐曲后挪位置（人裁 2026-12-24T04:03:18 ③）。两档各改各的那份序（乙档）：
+     * 曲库档改曲库那份、盘档只改这张盘那份，别的盘与曲库都不动。
+     * 写元数据是磁盘活，离开 UI 线程；挪完重推队列，内核那边按 id 重新定位，正在播的曲不断。
+     */
+    fun moveEntry(entryId: String, delta: Int) {
+        val slot = _state.value.currentSlot
+        val isLibrary = slot is MusicSlot.Library
+        val playlistId = (slot as? MusicSlot.Playlist)?.id
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if (isLibrary) library.moveLibraryEntry(entryId, delta) else if (playlistId != null) library.movePlaylistEntry(playlistId, entryId, delta)
+            launch(kotlinx.coroutines.Dispatchers.Main) { refresh() }
+        }
+    }
+
     /** 点一首即播放；队列＝当前可见的那份列表（提案「当前可播队列由 UI 按所在档位喂进来」）。 */
     fun play(entry: MusicEntry) {
         pushQueue()
