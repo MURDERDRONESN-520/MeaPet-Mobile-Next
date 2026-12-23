@@ -374,7 +374,14 @@ SOFTWARE.
     <string name="backup_cat_pet_form">フォーム</string>
     <string name="backup_cat_avatar">アバター</string>
     <string name="backup_cat_attachments">チャット添付</string>
+    <string name="backup_cat_music">音楽ライブラリ</string>
     <string name="backup_cat_local_state">ローカル状態（検索履歴／消去記録）</string>
+
+    <!-- 音楽再生中のフローティング通知（music-player） -->
+    <string name="music_overlay_playing">デスクトップペット BGM</string>
+    <string name="music_action_previous">前へ</string>
+    <string name="music_action_play_pause">再生／一時停止</string>
+    <string name="music_action_next">次へ</string>
     <string name="settings_data_has_content">内容あり</string>
     <string name="settings_data_no_content">この端末にはまだこの種類のデータがありません</string>
     <string name="settings_data_pwd_label">エクスポートパスフレーズ</string>

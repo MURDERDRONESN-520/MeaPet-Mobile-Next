@@ -61,6 +61,10 @@ class BackupImportTest {
         val attachments = File(dir, "chat_attachments").apply { mkdirs() }
         File(attachments, "att-1.jpg").writeBytes(ByteArray(5) { 6 })
         File(attachments, "att-2.txt").writeText("附件正文")
+        // 曲库（music-player）：曲目本体 + 元数据 JSON，整个目录打成一个内嵌 bundle
+        val music = File(dir, "music").apply { mkdirs() }
+        File(music, "m-11111111-1111-1111-1111-111111111111.mp3").writeBytes(ByteArray(9) { 7 })
+        File(music, "meapet_music.json").writeText("""{"entries":[],"playlists":[],"memberships":[]}""")
         val items = BackupCollector.collect(
             selected,
             BackupSources(
@@ -78,6 +82,7 @@ class BackupImportTest {
                 selectedPetForm = "live2d:live2d-7",
                 cacheDir = dir,
                 attachmentFilesDir = attachments,
+                musicFilesDir = music,
                 searchHistoryText = "[\"历史词\"]",
                 knowledgeClearedDate = "2026-12-01",
             )
@@ -125,6 +130,15 @@ class BackupImportTest {
             attachmentsBundleBytes = bundle.readBytes()
             landed += BackupCategory.ATTACHMENTS
             return suspend { rolledBack += BackupCategory.ATTACHMENTS }
+        }
+
+        var musicBundleBytes: ByteArray? = null
+
+        override suspend fun applyMusic(bundle: File): BackupUndo? {
+            if (failOn == BackupCategory.MUSIC) throw IllegalStateException("boom-music")
+            musicBundleBytes = bundle.readBytes()
+            landed += BackupCategory.MUSIC
+            return suspend { rolledBack += BackupCategory.MUSIC }
         }
 
         var avatarBytes: ByteArray? = null
@@ -178,6 +192,8 @@ class BackupImportTest {
         assertEquals("头像成品应整份落到 applier", 7, applier.avatarBytes!!.size)
         assertNotNull("聊天附件 bundle 应落到 applier", applier.attachmentsBundleBytes)
         assertTrue(applier.attachmentsBundleBytes!!.isNotEmpty())
+        assertNotNull("曲库 bundle 应落到 applier", applier.musicBundleBytes)
+        assertTrue(applier.musicBundleBytes!!.isNotEmpty())
         // 解出的中间体不留在暂存目录
         assertNull(File(zip.parentFile, "wallpaper_in_wallpaper_42.jpg").takeIf { it.exists() })
     }

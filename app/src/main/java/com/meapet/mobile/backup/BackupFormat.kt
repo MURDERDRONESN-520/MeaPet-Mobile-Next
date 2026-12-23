@@ -77,6 +77,9 @@ object BackupFormat {
         "avatar" to 1,
         // 聊天附件（attachment-input）：文件类条目，与 pet_form 同形（内嵌 bundle），恒 1。
         "attachments" to 1,
+        // 曲库（music-player，人裁 2026-12-23：导入的曲目不能从官方重新获取，进备份包）：
+        // 文件类条目，与 attachments 同形（内嵌 bundle：曲目本体 + 元数据 JSON），恒 1。
+        "music" to 1,
         // 本地状态（搜索历史 + 清除锚点）：JSON 单条目，首版 schema 1
         "local_state" to 1,
     )
@@ -161,6 +164,13 @@ enum class BackupCategory(val entryName: String) {
      * 换机后带附件的消息可回看，不变 `[附件缺失]` 占位。
      */
     ATTACHMENTS("attachments"),
+
+    /**
+     * 曲库（music-player）。人裁 2026-12-23 乙档 1：SAF 导入的曲目本体是用户产生、
+     * 官方拿不到的数据，按 2026-11-25 判据进备份包。整个 `filesDir/music` 打成一个
+     * 内嵌 bundle（ATTACHMENTS 先例）——曲目本体与那份元数据 JSON 同目录同包。
+     */
+    MUSIC("music"),
 
     /**
      * 本地状态（2026-12-07 严格口径）：日记搜索历史 + 知识库清除锚点。

@@ -374,7 +374,14 @@ SOFTWARE.
     <string name="backup_cat_pet_form">Form</string>
     <string name="backup_cat_avatar">Avatar</string>
     <string name="backup_cat_attachments">Chat attachments</string>
+    <string name="backup_cat_music">Music library</string>
     <string name="backup_cat_local_state">Local state (search history / clear record)</string>
+
+    <!-- Overlay foreground-service notification while music plays (music-player) -->
+    <string name="music_overlay_playing">Pet background music</string>
+    <string name="music_action_previous">Previous</string>
+    <string name="music_action_play_pause">Play or pause</string>
+    <string name="music_action_next">Next</string>
     <string name="settings_data_has_content">Has content</string>
     <string name="settings_data_no_content">Nothing in this category on this device yet</string>
     <string name="settings_data_pwd_label">Export passphrase</string>

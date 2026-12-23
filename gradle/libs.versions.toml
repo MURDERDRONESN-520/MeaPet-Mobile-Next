@@ -127,6 +127,10 @@ robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "
 # Media3（music-player 正证 2026-12-22）：exoplayer 内含 media3-common/decoder/datasource/extractor，
 # FlacExtractor 就在 extractor 里（stable 模块列表没有 media3-decoder-flac，选型理由见状态根 evidence）
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+# 下区复述＝接官方槽位（人裁 2026-12-21 15:16:43「下区也是烂大街的设计」→ 不自己画控件）
+media3-ui-compose-material3 = { group = "androidx.media3", name = "media3-ui-compose-material3", version.ref = "media3" }
+# 锁屏/通知栏播控：MediaSession 挂现有那条前台通知（12-04 裁「并入现有前台服务」），不建 MediaSessionService
+media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

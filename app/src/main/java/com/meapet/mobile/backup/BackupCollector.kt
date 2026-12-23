@@ -52,6 +52,8 @@ data class BackupSources(
     val cacheDir: File? = null,
     /** 聊天附件目录（`filesDir/chat_attachments`）；没有附件时为 null 或空目录。 */
     val attachmentFilesDir: File? = null,
+    /** 曲库目录（`filesDir/music`）；没有导入过曲目时为 null 或空目录（music-player）。 */
+    val musicFilesDir: File? = null,
     /** 日记搜索历史的编码原文（DiarySearchHistory.encode）；没有为 null。 */
     val searchHistoryText: String? = null,
     /** 知识库清除锚点（ISO 日期）；没清过为 null。 */
@@ -153,6 +155,18 @@ object BackupCollector {
                 }
             }
         }
+        if (BackupCategory.MUSIC in selected) {
+            val dir = sources.musicFilesDir?.takeIf { it.isDirectory }
+            val cache = sources.cacheDir
+            if (dir != null && cache != null) {
+                val bundle = File(cache, "music_export_${System.currentTimeMillis()}.zip")
+                if (com.meapet.mobile.music.MusicBundle.build(dir, bundle)) {
+                    items += BackupItem.FileSource(
+                        BackupExporter.pathFor(BackupCategory.MUSIC) + "/music.zip", bundle
+                    )
+                }
+            }
+        }
         if (BackupCategory.WALLPAPER in selected) {
             sources.wallpaperFile?.backupOrNull()?.let {
                 items += BackupItem.FileSource(
@@ -202,6 +216,9 @@ object BackupCollector {
         }
         if (sources.attachmentFilesDir?.listFiles { f -> f.isFile }?.isNotEmpty() == true) {
             available += BackupCategory.ATTACHMENTS
+        }
+        if (sources.musicFilesDir?.listFiles { f -> f.isFile }?.isNotEmpty() == true) {
+            available += BackupCategory.MUSIC
         }
         return available
     }

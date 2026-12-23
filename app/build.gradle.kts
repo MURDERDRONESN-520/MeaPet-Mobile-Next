@@ -322,9 +322,12 @@ dependencies {
     // 6.1.1 的 okhttp 4.12.0/coroutines 与现依赖树零冲突（探针实测）；最新 6.2.0 升 okhttp 5.x 冲突，锁 6.1.1。
     implementation(libs.rssparser)
 
-    // Media3（music-player 正证，2026-12-22）：先 debugImplementation —— 探针只活在 src/debug 变体，
-    // release 包不带这份库、不增体积（apk-size-trim 口径）。正证读数到手后，产品实现接入哪一档另裁。
-    debugImplementation(libs.media3.exoplayer)
+    // Media3（music-player）：正证读数到手（2026-12-22）、提案已 promote，依赖从 debugImplementation 转正。
+    // exoplayer = 播放内核；ui-compose-material3 = 下区接官方槽位（人裁 2026-12-21 15:16:43，不自己画控件）；
+    // session = 锁屏/通知栏播控的 MediaSession（12-04 裁「并入现有前台服务」那条通知，不建 MediaSessionService）。
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui.compose.material3)
+    implementation(libs.media3.session)
 
     testImplementation(libs.junit)
     // blocked-when-scroll-blackhole：灰区「滚得动 / 点不动」是 UI 交互契约，JVM 侧钉

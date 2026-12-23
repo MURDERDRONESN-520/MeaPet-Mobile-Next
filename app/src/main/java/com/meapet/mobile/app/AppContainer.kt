@@ -796,6 +796,25 @@ class AppContainer(
         com.meapet.mobile.chat.AttachmentStore(context)
     }
 
+    // ── 音乐（music-player）────────────────────────────
+    /** 曲库存储与映射层：私有目录扫描＝曲库档，歌单是条目 ↔ 盘 的多对多映射。 */
+    val musicLibrary: com.meapet.mobile.music.MusicLibrary by lazy {
+        com.meapet.mobile.music.MusicLibrary(context)
+    }
+
+    /** 音乐侧六个设置键的读写（键名真值在 SettingsKeys，是否进包在 BackupExportKeys）。 */
+    val musicStore: com.meapet.mobile.music.MusicStore by lazy {
+        com.meapet.mobile.music.MusicStore(context)
+    }
+
+    /**
+     * 播放内核：常驻在容器上，被音乐页、悬浮窗、最小组件三头消费同一实例
+     * （形制同 [ttsManager] / [chatService]——跨页共享的东西落 container，不落 VM）。
+     */
+    val musicPlayback: com.meapet.mobile.music.MusicPlayback by lazy {
+        com.meapet.mobile.music.MusicPlayback(context, musicStore, musicLibrary)
+    }
+
     /**
      * 构建一次会话的工具注册表。
      * - web 工具：仅当独立开关打开时挂（llz 7f96bd2，不受记忆模式门控）；
@@ -1073,6 +1092,7 @@ class AppContainer(
         stashDir = stashDir,
         petRoot = File(context.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR),
         chatAttachmentsDir = File(context.filesDir, com.meapet.mobile.chat.AttachmentStore.CHAT_ATTACHMENTS_DIR),
+        musicDir = File(context.filesDir, com.meapet.mobile.music.MusicLibrary.DIRECTORY_NAME),
         onPetFormChanged = {
             // 备份换掉的正是「选中的那套」，上一套的加载失败说明到此到期（见 PetFormLoadFailure）。
             com.meapet.mobile.live2d.PetFormLoadFailure.clear()
@@ -1359,6 +1379,10 @@ class AppContainer(
                 launch { memoryStore.loadFromDisk() },
                 launch { knowledgeStore.loadFromDisk() },
                 launch { conversationManager.restore(conversationStore.loadEnvelope()) },
+                // 播放内核预热：一是把上次曲目/档位/音量读回状态（冷启动不丢那一格），
+                // 二是让后台播放真值表的订阅从启动即成立（内核 init 里的 combine 订阅
+                // 要有人读 lazy 才建起来；悬浮窗侧只走 MusicNotificationBridge，不建内核）。
+                launch { runCatching { musicPlayback.warmUp() }.onFailure { Log.w(TAG, "音乐状态预热失败（数据不受损）", it) } },
                 // 嵌入包在位且装载开关开时查漏补缺（装载后没跑完的回填、新写入缺的向量都补上）；
                 // 全是现值时零嵌入开销。开关关 = 包整体惰性（回填算的是派生物，没有读者就不烧 CPU），
                 // 剪枝补缺自愈：拨回开后下次 warmUp 照常补。可取消：块间 yield，随进程退出自然终止
