@@ -100,9 +100,27 @@ class MusicLibrary(private val context: Context) {
 
     fun pathOf(entryId: String): String? = fileOf(entryId)?.absolutePath
 
+    /**
+     * 盘的顺序＝元数据列表自身的顺序（管理档「增删改排」里那一格「排」要能改，
+     * 只按 createdAt 排就没有可改的余地；新建追加在末尾，创建先后即初始顺序）。
+     */
     fun playlists(): List<MusicPlaylist> {
         entries() // 保证元数据已加载且归属已剪过
-        mutex.withLock { return cachedPlaylists.sortedBy { it.createdAt } }
+        mutex.withLock { return cachedPlaylists.toList() }
+    }
+
+    /** 管理档挪盘：把 [playlistId] 往 [delta] 方向移一格（出界即不动）。 */
+    fun movePlaylist(playlistId: String, delta: Int) {
+        mutex.withLock {
+            val from = cachedPlaylists.indexOfFirst { it.id == playlistId }
+            if (from < 0) return
+            val to = (from + delta).coerceIn(0, cachedPlaylists.lastIndex)
+            if (from == to) return
+            val reordered = cachedPlaylists.toMutableList()
+            reordered.add(to, reordered.removeAt(from))
+            writeMeta(readMeta().let { it.copy(playlists = reordered) })
+            cachedPlaylists = reordered
+        }
     }
 
     /** 某张盘里的条目，按导入先后。 */

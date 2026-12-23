@@ -160,7 +160,7 @@ import com.meapet.mobile.ui.component.EditMessageDialog
 import com.meapet.mobile.ui.component.filePickerHost
 
 /** 内部页面导航。 */
-private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, NOTES, AFFECTION }
+private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, NOTES, AFFECTION, MUSIC }
 
 /**
  * 聊天界面入口。
@@ -203,6 +203,8 @@ fun ChatScreenContent(
 
     // 日记页与搜索页共享同一 activity 级 VM（搜索结果 open(id) 后切回详情能直接命中 selected）
     val diaryViewModel: com.meapet.mobile.viewmodel.DiaryViewModel = viewModel()
+    // 音乐页 VM（music-player）：档位/搜索/映射这些页面态只有本页消费，activity 级一份即可
+    val musicViewModel: com.meapet.mobile.viewmodel.MusicViewModel = viewModel()
 
     // 后台切前台时固定刷新一次聊天历史：悬浮窗期间对话发生在共享的会话里，
     // 主界面内存状态不会自动同步。ON_RESUME 每次前台都会触发（首次启动时
@@ -234,6 +236,8 @@ fun ChatScreenContent(
         // 否则清完回页面还看见旧条目，像没清一样（真机实测 2026-12-04）。
         if (currentPage == Page.NOTES) notesViewModel?.reload()
         if (currentPage == Page.DIARY || currentPage == Page.DIARY_SEARCH) diaryViewModel.refresh()
+        // 曲库是「目录扫描 ∩ 元数据」，备份导入等外部改动它不知情——进页即重读（同上一条的日记口径）
+        if (currentPage == Page.MUSIC) musicViewModel.refresh()
     }
 
     val chatState = chatViewModel.state.collectAsState().value
@@ -397,6 +401,11 @@ fun ChatScreenContent(
                 onBack = { currentPage = Page.CHAT },
             )
 
+            Page.MUSIC -> com.meapet.mobile.ui.screen.music.MusicPage(
+                vm = musicViewModel,
+                onBack = { currentPage = Page.CHAT },
+            )
+
             Page.CHAT -> ChatPage(
                 chatViewModel = chatViewModel,
                 settingsViewModel = settingsViewModel,
@@ -407,6 +416,7 @@ fun ChatScreenContent(
                 onOpenDiary = { currentPage = Page.DIARY },
                 onShowNotes = { if (notesViewModel != null) currentPage = Page.NOTES },
                 onOpenAffection = { currentPage = Page.AFFECTION },
+                onOpenMusic = { currentPage = Page.MUSIC },
                 asrState = asrState,
                 notesFlow = notesViewModel?.notes,
                 notesViewModel = notesViewModel,
@@ -461,6 +471,8 @@ private fun ChatPage(
     onOpenDiary: () -> Unit,
     onShowNotes: () -> Unit,
     onOpenAffection: () -> Unit,
+    /** 音乐页入口（music-player，人裁 2026-12-21：进专门音乐页的入口＝桌宠主界面菜单）。 */
+    onOpenMusic: () -> Unit = {},
     /** 主界面语音输入：阶段流（驱动占位文案）+ 按住说话回调（MainActivity 持有 AsrController + 权限）。 */
     asrState: kotlinx.coroutines.flow.StateFlow<com.meapet.mobile.asr.AsrController.State>? = null,
     /** 记事本待办流（calendar-notes-linkage）：null=无记事本入口，日历不显示待办标贴。 */
@@ -519,6 +531,9 @@ private fun ChatPage(
     val appContainer = remember { (context.applicationContext as MeaPetApplication).container }
     val weatherRepo = remember { appContainer.weatherRepository }
     val weatherState by weatherRepo.state.collectAsState()
+    // 最小组件只投影内核那份播放态（组件不另持状态、不建 MusicViewModel）
+    val musicPlayback = appContainer.musicPlayback
+    val musicPlaybackState by musicPlayback.state.collectAsState()
     val regionTable = remember { com.meapet.mobile.region.DivisionTable.load(context) }
 
     // 日历↔记事本联动（calendar-notes-linkage）：把 noteStore 的 remindAt 落成待办日期集合，
@@ -748,6 +763,11 @@ private fun ChatPage(
                 weather = weatherState,
                 todoDays = todoDays,
                 onGameClick = { style -> chatViewModel.onEvent(ChatEvent.OpenGame(com.meapet.mobile.game.GameType.valueOf(style.uppercase()))) },
+                // 播放态与音乐页下区同源：都投影内核那一份（组件不另持状态）。
+                // 这一层不建 MusicViewModel——它管的是音乐页的档位/搜索态，组件只需要读数；
+                // 开关直接打内核（togglePlay 在无 player 时按当前曲目或队列起播，见 MusicPlayback）。
+                musicState = musicPlaybackState,
+                onMusicToggle = { musicPlayback.togglePlay() },
                 onWidgetOpen = { id ->
                     // 入口组件点按开对应页（menu-to-widget-entry）；调位态 WidgetLayer 已让位（onWidgetOpen=null）。
                     when (id) {
@@ -888,6 +908,7 @@ private fun ChatPage(
                 chatViewModel.onEvent(ChatEvent.CompactContext)
             },
             onSettings = onOpenSettings,
+            onOpenMusic = onOpenMusic,
             onAdjustPlacement = { settingsViewModel.beginPetAdjust() },
             modifier = Modifier.align(Alignment.TopEnd),
         )

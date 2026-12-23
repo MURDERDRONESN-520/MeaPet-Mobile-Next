@@ -45,6 +45,7 @@ mdi/trash-can-outline           ic_menu_clear
 hand-drawn                      ic_menu_affection       # L型坐标轴+三段折线+末端箭头（用户提供SVG转制）
 mdi/bookmark-outline            ic_menu_memory
 mdi/picture-in-picture-top-right-outline  ic_menu_overlay
+mdi/music-note-outline          ic_menu_music         # 主界面菜单「音乐」入口 + 设置页「音乐」子页入口（music-player）
 
 # ── TTS 喇叭快捷钮（主界面）──
 mdi/volume-high                 ic_tts_volume_on

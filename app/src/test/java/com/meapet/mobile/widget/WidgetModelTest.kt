@@ -526,7 +526,8 @@ class WidgetModelTest {
         )
         val rows = shelfRows(placed)
         assertEquals(
-            listOf("clock", "calendar", "weather", "games", "location", "diary", "notes", "affection", "custom_text"),
+            // music 类目是 music-player 新增的货架行（最小组件投影内核那份播放态）
+            listOf("clock", "calendar", "weather", "games", "location", "diary", "notes", "affection", "music", "custom_text"),
             rows.map { it.category.id }
         )
         // 时钟行 7 减 1；日历行 2 减 1；games 行 5 款全部可拿（#137 游戏本体已做）

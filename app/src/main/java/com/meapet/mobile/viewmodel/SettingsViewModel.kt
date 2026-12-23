@@ -313,6 +313,13 @@ data class SettingsUiState(
     val toolboxItemEnabled: Map<String, Boolean> = emptyMap(),
     /** 整屏翻译目标语言（默认 English）。 */
     val translationTargetLang: String = "en",
+    /**
+     * 自动关音乐（后台播放总闸，music-player；人裁 2026-12-22 18:09:19）。
+     * UI 落点＝设置页（人裁 2026-12-23T00:30:16），不进音乐页。
+     */
+    val musicAutoStopOnExit: Boolean = SettingsKeys.Defaults.MUSIC_AUTO_STOP_ON_EXIT,
+    /** 锁屏继续播（12-04 独立布尔）。设置页与音乐页下区同源读这一份。 */
+    val musicKeepPlayingWhenLocked: Boolean = SettingsKeys.Defaults.MUSIC_KEEP_PLAYING_WHEN_LOCKED,
     /** 刚执行、仍在撤销窗口内的破坏性操作（null = 无可撤销项）。 */
     val pendingUndo: SettingsUndo? = null,
 ) {
@@ -388,6 +395,8 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     private val asrModelManager: com.meapet.mobile.asr.AsrModelManager = container.asrModelManager
     private val translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager = container.translationModelManager
     private val updateChecker: UpdateChecker = container.updateChecker
+    /** 后台播放两把开关的真值存储（与播放内核共用同一份，不另起一条读路径）。 */
+    private val musicStore: com.meapet.mobile.music.MusicStore = container.musicStore
     private val petFormStore = com.meapet.mobile.live2d.PetFormStore(application)
 
     /** 前台包名 + 闸判定的实时快照，供识屏页展示"链路是否通"。 */
@@ -665,6 +674,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
                 (com.meapet.mobile.screen.dlc.ToolboxCapabilities.SCREEN_TRANSLATE to e))
         }
         subscribe(settingsManager.translationTargetLangFlow) { s, v -> s.copy(translationTargetLang = v) }
+
+        // 音乐后台播放的两把开关：真值在 MusicStore（六个音乐设置键归它读写，见提案实现设计节），
+        // 不经 settingsManager——那里没有这两格的 flow。
+        subscribe(musicStore.autoStopOnExitFlow) { s, e -> s.copy(musicAutoStopOnExit = e) }
+        subscribe(musicStore.keepPlayingWhenLockedFlow) { s, e -> s.copy(musicKeepPlayingWhenLocked = e) }
 
 
         // 从 PackageManager 读取版本号（统一实现见 core.AppInfo）
@@ -990,6 +1004,16 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 整屏翻译目标语言。 */
     fun updateTranslationTargetLang(lang: String) {
         viewModelScope.launch { settingsManager.setTranslationTargetLang(lang) }
+    }
+
+    /** 自动关音乐（后台播放总闸）。落 `MusicStore`，内核侧的内存快照随同一条 flow 跟上。 */
+    fun updateMusicAutoStopOnExit(on: Boolean) {
+        viewModelScope.launch { musicStore.setAutoStopOnExit(on) }
+    }
+
+    /** 锁屏继续播。与音乐页下区那把开关写的是同一个键。 */
+    fun updateMusicKeepPlayingWhenLocked(on: Boolean) {
+        viewModelScope.launch { musicStore.setKeepPlayingWhenLocked(on) }
     }
 
     /** 设置页试听：直接把给定文本交给 TTS（跳过来源开关，仅要求模型就绪）。 */

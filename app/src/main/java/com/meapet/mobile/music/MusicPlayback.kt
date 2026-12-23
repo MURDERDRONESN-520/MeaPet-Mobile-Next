@@ -164,6 +164,20 @@ class MusicPlayback(
         }
     }
 
+    /**
+     * UI 侧给一次用户侧信号（哪一档）。
+     *
+     * 人裁 2026-12-22 20:41:15：导入链路的失败/取消要有用户侧信号、载体＝Toast；
+     * 12-23T00:29:39：文案分档。内核自己出错（播放失败）走 listener 递增 seq，
+     * UI 侧的「选择被取消」这类不在内核里发生，由页面经这里落进同一条 noticeSeq 通路。
+     */
+    fun publishNotice(notice: MusicNotice) {
+        _state.update { it.copy(noticeSeq = it.noticeSeq + 1, notice = notice) }
+    }
+
+    /** 下区接 media3 官方槽位要一份 Player 引用；player 惰性建，没建时槽位不渲染（见 MusicPage）。 */
+    fun playerOrNull(): Player? = player
+
     /** 读上次曲目/档位/音量，回到重启前的那一格。 */
     suspend fun warmUp() {
         val mode = store.playMode()
@@ -457,7 +471,12 @@ class MusicPlayback(
 
     private fun onTrackEnded() {
         val mode = _state.value.mode
-        if (mode == MusicPlayMode.LIST_LOOP || mode == MusicPlayMode.SHUFFLE) {
+        if (mode == MusicPlayMode.SINGLE_LOOP) {
+            // 单曲循环：当前曲从头重播。不能用 advance()——那个档里 queueIndex 原样不动，
+            // advance 取 queue[queueIndex] 恰好也是同一首，但它走的是「换曲」那条 prepare，
+            // 语义上绕了一圈；这里直接对当前条目从头 prepare，更贴字面。
+            prepareCurrent(0L, play = true)
+        } else if (mode == MusicPlayMode.LIST_LOOP || mode == MusicPlayMode.SHUFFLE) {
             advance(forward = true)
         } else {
             _state.update { it.copy(isPlaying = false, positionMs = _state.value.durationMs) }

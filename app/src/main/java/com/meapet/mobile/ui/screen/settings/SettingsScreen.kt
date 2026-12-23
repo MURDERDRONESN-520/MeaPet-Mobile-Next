@@ -128,6 +128,8 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     APPEARANCE(R.string.settings_page_appearance),
     AVATAR(R.string.settings_page_avatar),
     VOICE(R.string.settings_page_voice),
+    // 音乐（music-player）：后台播放的两把开关（自动关音乐＝总闸，UI 落设置页，人裁 2026-12-23T00:30:16）
+    MUSIC(R.string.settings_page_music),
     SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
     SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
     DATA(R.string.settings_page_data),
@@ -446,6 +448,10 @@ internal fun SettingsScreen(
                         SettingsCard { LocationSection(state, settingsViewModel) }
                     }
 
+                    SettingsPage.MUSIC -> {
+                        SettingsCard { MusicSection(state, settingsViewModel, darkTheme) }
+                    }
+
                     SettingsPage.SCREEN_RECOGNITION -> {
                         // 三张卡（原四块四卡，人 2026-11-06 裁「别把后面几块看起来做成总开关的子项」；
                         // 「图像通道」卡随载体裁定整体搬去对话页，见 SettingsPage.CHAT——卡少一不违该裁定的对象）：
@@ -581,6 +587,13 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_voice,
                 summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) stringResource(R.string.settings_summary_voice_on)
                           else stringResource(R.string.settings_summary_voice_off)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.MUSIC,
+                iconRes = R.drawable.ic_menu_music,
+                summary = stringResource(musicSummaryRes(state.musicAutoStopOnExit))
             )
         )
         add(

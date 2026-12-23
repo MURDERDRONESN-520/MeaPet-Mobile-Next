@@ -1,0 +1,235 @@
+/*
+ * Copyright 2026 FlexiAtom
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+package com.meapet.mobile.music
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.File
+import java.io.InputStream
+
+/**
+ * 曲目封面字节读取（music-player 提案「正方形封面的来源与回落」）。
+ *
+ * 提案写的是「从音频 ID3 标签读（Media3 `MetadataRetriever`，MP3 的 APIC 帧 / FLAC 的 PICTURE 块）」。
+ * **实测更正落点**（media3 1.11.2，对本地 aar 逐个 `unzip -l`/`javap`：common / container /
+ * extractor / exoplayer / ui-compose / ui-compose-material3）：
+ * - 提案点名的 `DefaultMetadataExtractor` 在 androidx.media3 里**不存在**（六包零命中）；
+ * - extractor 包里有帧模型（`metadata/id3/ApicFrame`、`metadata/flac/PictureFrame`），
+ *   但没有可直接调用的「对一份文件跑一遍拿封面」的公开入口（`DefaultExtractorsFactory` 造的是
+ *   需要完整 Sample 管道的轨道 Extractor）；`MiniController` 那个封面槽要 `BitmapLoader`，
+ *   media3 侧也没有现成实现接普通文件。
+ * ⇒ 本案按提案本来的对象自己读：**手解 ID3v2 的 APIC 帧与 FLAC METADATA_BLOCK_PICTURE**，
+ *   只做封面这一件事、不建解析框架。m4a（covr atom）/ ogg（METADATA_BLOCK_PICTURE）/ wav
+ *   没接——回落「名称首字 + 主题色底」那条既有回落，不塌成圆形或无图（提案字面）。
+ *
+ * 安全与成本：帧数据带长度字段，按字段夹读（上限 [MAX_EMBEDDED_BYTES]），不信文件里的怪值；
+ * 只读文件头部（ID3 在头、FLAC 从 STREAMINFO 往后数元数据块），不解码音频。
+ * Compose 侧的解码/降采样缓存在 [MusicCoverThumbnails]。
+ */
+object MusicCover {
+
+    /** 内嵌封面封顶（AI 补：异常大的 APIC 块不该把整份读进内存；48dp/64dp 展示用不到这么大）。 */
+    const val MAX_EMBEDDED_BYTES = 2 * 1024 * 1024
+
+    /** @return 封面原始字节；没有封面 / 格式没接 / 解析失败都回 null（调用方走占位回落）。 */
+    fun read(file: File): ByteArray? = runCatching {
+        when (file.extension.lowercase()) {
+            "mp3" -> id3Artwork(file)
+            "flac" -> flacPicture(file)
+            else -> null // m4a / ogg / wav：回落占位（见类注释的实测更正）
+        }
+    }.getOrNull()
+
+    // ── ID3v2（mp3）──
+
+    /**
+     * 头部形状：`ID3` + 版本 2B + 标志 1B + 大小 4B（synchsafe：每字节只低 7 位）。
+     * 帧头：帧名 4B + 大小 4B（v2.3/v2.4 都是 32 位；v2.2 是 3 字节、帧名 3 字节——本案只认 v2.3/v2.4，
+     * v2.2 太罕见，解析它不值得，回 null 走占位）。
+     */
+    private fun id3Artwork(file: File): ByteArray? {
+        file.inputStream().use { input ->
+            val header = readN(input, 10) ?: return null
+            if (header[0] != 'I'.code.toByte() || header[1] != 'D'.code.toByte() || header[2] != '3'.code.toByte()) return null
+            val major = header[3].toInt()
+            if (major < 3 || major > 4) return null
+            val flags = header[5].toInt()
+            val tagSize = synchsafe(header, 6)
+            if (tagSize <= 0 || tagSize > MAX_EMBEDDED_BYTES) return null
+            // 两版的 tag 大小都是「10 字节头之后」的字节数（含扩展头与填充），帧循环按它走不越界。
+            var remaining = tagSize
+            if (flags and 0x40 != 0) { // extended header（v2.3：4 字节计数含自身 / v2.4：含自身）
+                val ext = readN(input, 4) ?: return null
+                val extSize = if (major == 4) synchsafe(ext, 0) else beInt(ext, 0) + 4
+                if (extSize < 4) return null
+                skipN(input, extSize - 4)
+                remaining -= extSize
+            } else if (major == 3) {
+                remaining -= 10
+            }
+            while (remaining >= 10) {
+                val frameHeader = readN(input, 10) ?: return null
+                val id = String(frameHeader, 0, 4, Charsets.ISO_8859_1)
+                val frameSize = if (major == 4) synchsafe(frameHeader, 4) else beInt(frameHeader, 4)
+                if (frameSize < 0 || frameSize > remaining) return null
+                if (id == "APIC") {
+                    val data = readN(input, frameSize) ?: return null
+                    return apicPictureBytes(data)
+                }
+                if (id[0] == 0.toChar()) return null // 填充区
+                skipN(input, frameSize)
+                remaining -= 10 + frameSize
+            }
+            return null
+        }
+    }
+
+    /**
+     * APIC 帧内容：编码 1B（0=ISO-8859-1，1=UTF-16，2=UTF-16BE，3=UTF-8）+ MIME（NUL 终止）
+     * + 图片类型 1B + 描述（NUL 终止）+ 图片数据（到帧尾）。类型优先取 0x06（封面）。
+     */
+    private fun apicPictureBytes(data: ByteArray): ByteArray? {
+        if (data.size < 5) return null
+        var i = 1 // 跳过文本编码字节
+        val mimeEnd = nulIndex(data, i) ?: return null
+        i = mimeEnd + 1
+        if (i >= data.size) return null
+        val pictureType = data[i].toInt() and 0xFF
+        i += 1
+        i = nulIndex(data, i) ?: return null // 描述（可能紧跟图片数据，NUL 在 i 处）
+        i += 1
+        if (i >= data.size) return null
+        // pictureType 不筛：本案只取文件里的第一个 APIC 帧（多帧文件罕见，遍历多帧不值这点成本），
+        // 0x06（封面）在绝大多数文件里就是它。
+        return data.copyOfRange(i, data.size)
+    }
+
+    // ── FLAC ──
+
+    /**
+     * fLaC 魔数 + STREAMINFO（块类型 0）后依次数元数据块，找 LAST flag=0 的 type=6（PICTURE）。
+     * 块体：type(7b)|last(1b) + 长度 3B(大端) + 体。Picture 体：类型 4B + MIME 长 4B + MIME
+     * + 描述长 4B + 描述 + 宽 4 + 高 4 + 色深 4 + 索引数 4 + 数据长 4 + 数据。
+     */
+    private fun flacPicture(file: File): ByteArray? {
+        file.inputStream().use { input ->
+            val magic = readN(input, 4) ?: return null
+            if (String(magic, 0, 4, Charsets.ISO_8859_1) != "fLaC") return null
+            while (true) {
+                val blockHeader = readN(input, 4) ?: return null
+                val type = blockHeader[0].toInt() and 0x7F
+                val last = blockHeader[0].toInt() and 0x80 != 0
+                val size = (blockHeader[1].toInt() and 0xFF) shl 16 or
+                    (blockHeader[2].toInt() and 0xFF) shl 8 or
+                    (blockHeader[3].toInt() and 0xFF)
+                if (size > MAX_EMBEDDED_BYTES) return null
+                if (type == 6) {
+                    val body = readN(input, size) ?: return null
+                    return flacPictureBytes(body)
+                }
+                if (last) return null
+                skipN(input, size)
+            }
+        }
+    }
+
+    /**
+     * 字段全按**大端**读——FLAC 所有元数据都是大端（与 ID3v2 的 Picture 块同为 32 位大端）。
+     * 这条口径是真样本逼出来的：先按小端构造过一份样本，ffmpeg 读它当场报
+     * `Invalid picture type: 50331648`（=0x03000000，即把大端 3 读成小端 3），
+     * 据此把我方实现从 `leAt` 改成 `beInt`（取证见状态根 evidence）。
+     */
+    private fun flacPictureBytes(body: ByteArray): ByteArray? {
+        if (body.size < 20) return null
+        var i = 4 // 类型（32b）——不筛类型，PICTURE 块里的第一张就是它
+        val mimeLen = beInt(body, i)
+        if (mimeLen < 0 || mimeLen > body.size - i - 4) return null
+        i += 4 + mimeLen
+        if (i + 4 > body.size) return null
+        val descLen = beInt(body, i)
+        if (descLen < 0 || descLen > body.size - i - 4) return null
+        i += 4 + descLen + 16 // 宽高/色深/索引数各 4B
+        if (i + 4 > body.size) return null
+        val dataLen = beInt(body, i)
+        i += 4
+        if (dataLen < 0 || dataLen > body.size - i) return null
+        return body.copyOfRange(i, i + dataLen)
+    }
+
+    // ── 小工具 ──
+
+    private fun readN(input: InputStream, n: Int): ByteArray? {
+        if (n <= 0) return null
+        val buf = ByteArray(n)
+        var off = 0
+        while (off < n) {
+            val r = input.read(buf, off, n - off)
+            if (r <= 0) return null
+            off += r
+        }
+        return buf
+    }
+
+    private fun skipN(input: InputStream, n: Int) {
+        var left = n.toLong()
+        while (left > 0) {
+            val s = input.skip(left)
+            if (s <= 0) {
+                if (input.read() < 0) return
+                left -= 1
+            } else left -= s
+        }
+    }
+
+    private fun nulIndex(data: ByteArray, from: Int): Int? {
+        var i = from
+        while (i < data.size) {
+            if (data[i] == 0.toByte()) return i
+            i += 1
+        }
+        return null
+    }
+
+    private fun synchsafe(b: ByteArray, off: Int): Int =
+        (b[off].toInt() and 0x7F) shl 21 or (b[off + 1].toInt() and 0x7F) shl 14 or
+            (b[off + 2].toInt() and 0x7F) shl 7 or (b[off + 3].toInt() and 0x7F)
+
+    private fun beInt(b: ByteArray, off: Int): Int =
+        (b[off].toInt() and 0xFF) shl 24 or (b[off + 1].toInt() and 0xFF) shl 16 or
+            (b[off + 2].toInt() and 0xFF) shl 8 or (b[off + 3].toInt() and 0xFF)
+
+    /**
+     * 按目标边长降采样解码（缩略图口径：上区 64dp、列表行 48dp，采样 128px 覆盖 2x–3x 屏）。
+     * 先 `inJustDecodeBounds` 算 inSampleSize 再解码，不把全图进内存（提案「避免滚动时逐帧全图解码」的一半；
+     * 另一半是 [MusicCoverThumbnails] 的内存缓存）。
+     */
+    fun decodeThumbnail(bytes: ByteArray, targetPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, targetPx) }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    }
+
+    private fun sampleSizeFor(w: Int, h: Int, targetPx: Int): Int {
+        var s = 1
+        while (w / (s * 2) >= targetPx && h / (s * 2) >= targetPx) s *= 2
+        return s
+    }
+}

@@ -179,6 +179,7 @@ class SettingsViewModelTest {
     private lateinit var embeddingModelManager: com.meapet.mobile.knowledge.embedding.EmbeddingModelManager
     private lateinit var asrModelManager: com.meapet.mobile.asr.AsrModelManager
     private lateinit var translationModelManager: com.meapet.mobile.tts.translation.TranslationModelManager
+    private lateinit var musicStore: com.meapet.mobile.music.MusicStore
     private lateinit var screenRecognitionGate: ScreenRecognitionGate
 
     @Before
@@ -209,6 +210,7 @@ class SettingsViewModelTest {
         embeddingModelManager = mock()
         asrModelManager = mock()
         translationModelManager = mock()
+        musicStore = mock()
         screenRecognitionGate = mock()
 
         // container 经 doReturn 注入（by lazy 属性）
@@ -220,6 +222,8 @@ class SettingsViewModelTest {
         Mockito.doReturn(embeddingModelManager).`when`(container).embeddingModelManager
         Mockito.doReturn(asrModelManager).`when`(container).asrModelManager
         Mockito.doReturn(translationModelManager).`when`(container).translationModelManager
+        // 音乐两把开关的存储（music-player）：VM 经 container 取它，不 stub 会在构造处 NPE
+        Mockito.doReturn(musicStore).`when`(container).musicStore
         whenever(translationModelManager.state).thenReturn(
             kotlinx.coroutines.flow.MutableStateFlow(com.meapet.mobile.tts.translation.TranslationModelState.NotImported)
         )
@@ -359,8 +363,11 @@ class SettingsViewModelTest {
         whenever(settingsManager.screenRecognitionJitterSecFlow).thenReturn(MutableStateFlow(0))
         whenever(settingsManager.screenRecognitionBlacklistFlow).thenReturn(MutableStateFlow(emptySet()))
         whenever(settingsManager.screenRecognitionBlacklistLabelsFlow).thenReturn(MutableStateFlow(emptyMap()))
-    }
 
+        // 音乐后台播放两把开关（music-player）：init 订阅 MusicStore 那两条流
+        whenever(musicStore.autoStopOnExitFlow).thenReturn(MutableStateFlow(true))
+        whenever(musicStore.keepPlayingWhenLockedFlow).thenReturn(MutableStateFlow(false))
+    }
     /**
      * 建一台 VM 并登记。
      *
@@ -1005,5 +1012,27 @@ class SettingsViewModelTest {
             com.meapet.mobile.live2d.PetFormApplier.resetForTest()
             root.deleteRecursively()
         }
+    }
+
+    /**
+     * 音乐后台播放的两把开关（music-player）：设置页的读写走 MusicStore，不走 SettingsManager。
+     *
+     * 钉的是接线：UI 拨开关 ⇒ VM 调 `musicStore.setAutoStopOnExit`/`setKeepPlayingWhenLocked`；
+     * 设置页读到的是 MusicStore 那条流的值（出厂默认：总闸开、锁屏继续播关，见 SettingsKeys.Defaults）。
+     */
+    @Test
+    fun `音乐两把开关走 MusicStore 并回读进 UI 状态`() = runTest(dispatcher.scheduler) {
+        val vm = newVm()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue("出厂：自动关音乐开", vm.state.value.musicAutoStopOnExit)
+        assertFalse("出厂：锁屏继续播关", vm.state.value.musicKeepPlayingWhenLocked)
+
+        vm.updateMusicAutoStopOnExit(false)
+        vm.updateMusicKeepPlayingWhenLocked(true)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        verifyBlocking(musicStore) { setAutoStopOnExit(false) }
+        verifyBlocking(musicStore) { setKeepPlayingWhenLocked(true) }
+        verifyBlocking(settingsManager, never()) { setToolboxEnabled(any()) }
     }
 }
