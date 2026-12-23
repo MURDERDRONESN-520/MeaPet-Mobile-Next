@@ -18,8 +18,10 @@
 
 package com.meapet.mobile.ui.screen.music
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,27 +63,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import com.meapet.mobile.R
 import com.meapet.mobile.music.MusicEntry
 import com.meapet.mobile.music.MusicNotice
@@ -313,40 +320,67 @@ private fun EntryList(
             // 两档同手势、不同语义（人裁 12-22 20:33:50 + 20:41:15）：
             // 曲库档左滑＝删本体（连带清归属）；自建盘档左滑＝只去这一条归属、文件不动。
             // 不二次确认、不做撤销条（人裁 20:33:50；本案无回收站）。
-            val dismissState = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
-                if (value == SwipeToDismissBoxValue.EndToStart) {
-                    if (isLibrarySlot) vm.deleteEntry(entry.id) else vm.removeFromPlaylist(entry.id)
-                    true
-                } else false
-            })
-            SwipeToDismissBox(
-                state = dismissState,
-                enableDismissFromStartToEnd = false,
-                backgroundContent = {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(if (isLibrarySlot) R.string.common_delete else R.string.music_remove_from_playlist),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                },
-            ) {
+            // 形状＝「左滑滑出删除按钮、点它直接删」。用自绘横向位移而不是 SwipeToDismissBox：
+            // 后者一旦滑到阈值就在松手瞬间删掉，没有可点的按钮；且背景层在前景透明时会常驻透出，
+            // 与当前曲目的图标重合（真机验收 12-24 两处判红）。
+            val revealWidth = 112.dp
+            val revealPx = with(LocalDensity.current) { revealWidth.toPx() }
+            val offsetX = remember(entry.id) { Animatable(0f) }
+            val scope = rememberCoroutineScope()
+            val revealed by remember { derivedStateOf { offsetX.value <= -revealPx * 0.5f } }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .clickable(enabled = revealed) {
+                            if (isLibrarySlot) vm.deleteEntry(entry.id) else vm.removeFromPlaylist(entry.id)
+                        }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(if (isLibrarySlot) R.string.common_delete else R.string.music_remove_from_playlist),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                    )
+                }
                 EntryRow(
                     entry = entry,
                     isCurrent = playbackState.currentEntry?.id == entry.id,
                     isPlaying = playbackState.isPlaying,
-                    onClick = { vm.play(entry) },
+                    onClick = {
+                        // 已滑出时前景点一下收回去，不误触播放（左滑手势与点即播放不冲突）
+                        if (revealed) scope.launch { offsetX.animateTo(0f) } else vm.play(entry)
+                    },
+                    modifier = Modifier
+                        .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                        .background(MaterialTheme.colorScheme.surface)
+                        .pointerInput(entry.id) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    scope.launch {
+                                        offsetX.animateTo(if (offsetX.value <= -revealPx * 0.5f) -revealPx else 0f)
+                                    }
+                                },
+                                onDragCancel = {
+                                    scope.launch { offsetX.animateTo(0f) }
+                                },
+                            ) { change, dragAmount ->
+                                change.consume()
+                                scope.launch {
+                                    offsetX.snapTo((offsetX.value + dragAmount).coerceIn(-revealPx, 0f))
+                                }
+                            }
+                        },
                 )
             }
         }
@@ -378,9 +412,15 @@ private fun AddRow(onClick: () -> Unit) {
 
 /** 歌列表行 = 左侧正方形歌封面 + 名称（人裁 14:26:41）。 */
 @Composable
-private fun EntryRow(entry: MusicEntry, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit) {
+private fun EntryRow(
+    entry: MusicEntry,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(
                 if (isCurrent) Modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f))
