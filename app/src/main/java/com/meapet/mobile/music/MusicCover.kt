@@ -135,8 +135,10 @@ object MusicCover {
                 val blockHeader = readN(input, 4) ?: return null
                 val type = blockHeader[0].toInt() and 0x7F
                 val last = blockHeader[0].toInt() and 0x80 != 0
-                val size = (blockHeader[1].toInt() and 0xFF) shl 16 or
-                    (blockHeader[2].toInt() and 0xFF) shl 8 or
+                // 每个位移项都加括号：Kotlin 的 shl 与 or 同为同级中缀函数、左结合，
+                // 裸写 `a shl 16 or b shl 8 or c` 会算成 `(((a shl 16) or b) shl 8) or c`（真机判红 12-24）
+                val size = ((blockHeader[1].toInt() and 0xFF) shl 16) or
+                    ((blockHeader[2].toInt() and 0xFF) shl 8) or
                     (blockHeader[3].toInt() and 0xFF)
                 if (size > MAX_EMBEDDED_BYTES) return null
                 if (type == 6) {
@@ -206,13 +208,18 @@ object MusicCover {
         return null
     }
 
+    /** 逐项加括号——`shl` 与 `or` 同级左结合，裸写会把高字节挪错（见 [flacPicture] 处注释）。 */
     private fun synchsafe(b: ByteArray, off: Int): Int =
-        (b[off].toInt() and 0x7F) shl 21 or (b[off + 1].toInt() and 0x7F) shl 14 or
-            (b[off + 2].toInt() and 0x7F) shl 7 or (b[off + 3].toInt() and 0x7F)
+        ((b[off].toInt() and 0x7F) shl 21) or
+            ((b[off + 1].toInt() and 0x7F) shl 14) or
+            ((b[off + 2].toInt() and 0x7F) shl 7) or
+            (b[off + 3].toInt() and 0x7F)
 
     private fun beInt(b: ByteArray, off: Int): Int =
-        (b[off].toInt() and 0xFF) shl 24 or (b[off + 1].toInt() and 0xFF) shl 16 or
-            (b[off + 2].toInt() and 0xFF) shl 8 or (b[off + 3].toInt() and 0xFF)
+        ((b[off].toInt() and 0xFF) shl 24) or
+            ((b[off + 1].toInt() and 0xFF) shl 16) or
+            ((b[off + 2].toInt() and 0xFF) shl 8) or
+            (b[off + 3].toInt() and 0xFF)
 
     /**
      * 按目标边长降采样解码（缩略图口径：上区 64dp、列表行 48dp，采样 128px 覆盖 2x–3x 屏）。

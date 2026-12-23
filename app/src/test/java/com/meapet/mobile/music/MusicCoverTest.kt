@@ -80,6 +80,13 @@ class MusicCoverTest {
     }
 
     @Test
+    fun `真机样本 450x253 JPEG 的 APIC 逐字节读得出`() {
+        val got = MusicCover.read(fixtureFile("cover-mp3-jpeg450.mp3"))
+        assertNotNull("真机 450×253 JPEG APIC 应读得出", got)
+        assertArrayEquals("与源 cover.jpg 逐字节一致", fixture("cover.jpg"), got!!)
+    }
+
+    @Test
     fun `未接的格式回 null：无 APIC 的 mp3 与 m4a、wav、ogg 都不硬造`() {
         assertNull("无 APIC 帧的 mp3 必须回 null（走占位回落）", MusicCover.read(fixtureFile("silent.mp3")))
         // 这三份都备了真样本：m4a 的 covr atom 经 ffprobe 读得出（aac+mjpeg），本案没接 ⇒ 如实回 null
