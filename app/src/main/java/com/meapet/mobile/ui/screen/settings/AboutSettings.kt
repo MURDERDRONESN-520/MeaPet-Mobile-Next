@@ -74,9 +74,6 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 /** 关于卡片中的 Live2D 模型来源链接。 */
 private const val LIVE2D_MODEL_SOURCE_URL = "https://www.bilibili.com/video/BV1AoX7BXEaN"
 
-/** 原作者 B 站主页（FlexiAtom）——关于页链接行里排在模型来源之后的一条。 */
-private const val MODEL_AUTHOR_BILIBILI_URL = "https://space.bilibili.com/3546846588832503"
-
 /**
  * 应用信息：名称/简介/版本、致谢、外部链接与技术栈。
  *
@@ -153,7 +150,7 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
         )
         LinkItem(
             stringResource(R.string.settings_about_link_author_bilibili),
-            MODEL_AUTHOR_BILIBILI_URL, uriHandler, linkStyle
+            AppInfo.authorBilibiliUrl, uriHandler, linkStyle
         )
         LinkItem(
             stringResource(R.string.settings_about_link_repo),

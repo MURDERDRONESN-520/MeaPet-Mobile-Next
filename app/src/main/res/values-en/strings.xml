@@ -739,7 +739,7 @@ SOFTWARE.
     <string name="privacy_section_rights">5. Your rights</string>
     <string name="privacy_rights_bullet_1">You can clear the app\'s data at any time to delete locally stored configuration and records</string>
     <string name="privacy_section_contact">6. Contact us</string>
-    <string name="privacy_contact_body">The subject of this privacy policy is %1$s. For any questions about privacy and data handling, contact the Developer through the Issues of the code repository (%2$s).</string>
+    <string name="privacy_contact_body">The subject of this privacy policy is %1$s. For any questions about privacy and data handling, contact the Developer through the Issues of the code repository (%2$s), email (%3$s), or the author\'s Bilibili page (%4$s).</string>
     <string name="privacy_version_fmt">Version: %1$s</string>
     <string name="privacy_effective_fmt">Effective: %1$s</string>
     <string name="privacy_updated_fmt">Last revised: %1$s</string>

@@ -12,6 +12,10 @@ app.devName=llz121517
 app.gitRepoUrl=https://github.com/llz121517/mea-pet-mobile
 # 交流 QQ 群地址（用于关于弹窗）
 app.qqGroupUrl=https://qm.qq.com/q/pD9vpN6zKg
+# 联系邮箱（隐私政策「联系我们」入口）
+app.contactEmail=3685587367@qq.com
+# 作者 B 站主页（关于页链接行与隐私政策「联系我们」共用）
+app.authorBilibiliUrl=https://space.bilibili.com/3546846588832503
 
 # ── TTS 语音模型 / 日语词典下载地址 ──
 # 语音模型 4 个 onnx 所在目录（GitHub Releases，文件名与远端同名，地址尾部不带文件名）

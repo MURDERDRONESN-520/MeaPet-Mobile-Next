@@ -31,7 +31,7 @@ import com.meapet.mobile.BuildConfig
 /**
  * 应用独特性标识信息的统一访问入口。
  *
- * 开发者名、仓库地址、交流群链接等均通过
+ * 开发者名、仓库地址、交流群链接、联系邮箱、作者 B 站主页等均通过
  * [BuildConfig] 在构建时注入（来源为 local.properties），
  * 源码中不硬编码，便于开源分叉时替换为自己的信息。
  *
@@ -59,6 +59,16 @@ object AppInfo {
      */
     val qqGroupUrl: String = BuildConfig.QQ_GROUP_URL.ifBlank {
         "https://qm.qq.com/q/pD9vpN6zKg"
+    }
+
+    /** 联系邮箱（隐私政策「联系我们」入口之一）。 */
+    val contactEmail: String = BuildConfig.CONTACT_EMAIL.ifBlank {
+        "3685587367@qq.com"
+    }
+
+    /** 作者 B 站主页（关于页链接行与隐私政策「联系我们」共用同一注入）。 */
+    val authorBilibiliUrl: String = BuildConfig.AUTHOR_BILIBILI_URL.ifBlank {
+        "https://space.bilibili.com/3546846588832503"
     }
 
     /** 从 PackageManager 读取当前 versionName（失败回退默认）。 */
