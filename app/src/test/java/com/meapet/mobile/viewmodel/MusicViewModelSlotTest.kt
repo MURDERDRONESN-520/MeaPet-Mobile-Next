@@ -54,4 +54,23 @@ class MusicViewModelSlotTest {
         assertEquals(0, keptSlotIndex(old, 99, new)) // 旧索引越界
         assertEquals(0, keptSlotIndex(emptyList(), 0, new)) // 首次装载
     }
+
+    /** 判红⑧：deletePlaylist 不手工挪 slotIndex，全交给 keptSlotIndex 按身份保档。 */
+    @Test
+    fun `在管理档删盘后仍留管理档，看得见剩下的盘`() {
+        val old = listOf(MusicSlot.Library, MusicSlot.Playlist("p1"), MusicSlot.Playlist("p2"), MusicSlot.PlaylistManager)
+        val new = old.filterNot { it is MusicSlot.Playlist && it.id == "p1" }
+        val kept = keptSlotIndex(old, old.lastIndex, new)
+        assertEquals(MusicSlot.PlaylistManager, new[kept])
+        assertEquals("只剩 p2 一张盘", 1, new.count { it is MusicSlot.Playlist })
+    }
+
+    @Test
+    fun `在某张盘删别张盘留原盘，删当前盘回落曲库`() {
+        val old = listOf(MusicSlot.Library, MusicSlot.Playlist("p1"), MusicSlot.Playlist("p2"), MusicSlot.PlaylistManager)
+        val withoutP2 = old.filterNot { it is MusicSlot.Playlist && it.id == "p2" }
+        assertEquals(MusicSlot.Playlist("p1"), withoutP2[keptSlotIndex(old, 1, withoutP2)])
+        val withoutP1 = old.filterNot { it is MusicSlot.Playlist && it.id == "p1" }
+        assertEquals(MusicSlot.Library, withoutP1[keptSlotIndex(old, 1, withoutP1)])
+    }
 }

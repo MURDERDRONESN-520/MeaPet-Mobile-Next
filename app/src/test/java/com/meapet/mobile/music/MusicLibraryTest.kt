@@ -239,6 +239,20 @@ class MusicLibraryTest {
         }
     }
 
+    @Test
+    fun `删一张盘只解散这一张，其余盘与文件都在`() {
+        val p1 = library.createPlaylist("盘一")
+        val p2 = library.createPlaylist("盘二")
+        val p3 = library.createPlaylist("盘三")
+        assertEquals(listOf(p1.id, p2.id, p3.id), library.playlists().map { it.id })
+
+        library.deletePlaylist(p2.id)
+
+        assertEquals("只少 p2，p1 与 p3 都该在", listOf(p1.id, p3.id), library.playlists().map { it.id })
+        assertEquals(listOf(p1.id, p3.id),
+            MusicLibrary(RuntimeEnvironment.getApplication()).playlists().map { it.id })
+    }
+
     /** 反证表「两份同名不互相覆盖、不需要内容哈希去重」那行的 JVM 半边：真机半边（外部原文件删掉后条目不受影响）另测。 */
     @Test
     fun `两份同名不同内容的源各自成条，展示名相同也不覆盖`() = runBlocking {

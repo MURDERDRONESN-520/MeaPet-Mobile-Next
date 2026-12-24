@@ -269,16 +269,15 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(renamingPlaylist = null) }
     }
 
-    /** 解散：只去这张盘与它的归属，文件不删（人裁 12-21 16:49:48；回到「曲库」档就能看到那些歌）。 */
+    /**
+     * 解散：只去这张盘与它的归属，文件不删（人裁 12-21 16:49:48；回到「曲库」档就能看到那些歌）。
+     *
+     * 档位落点全交给 [refresh] 里的 [keptSlotIndex] 按身份保：在管理档删盘仍留管理档（看得到剩下的盘），
+     * 在别的盘删盘仍留那张盘，删的正是当前盘则找不到身份 ⇒ 回落曲库档 0。
+     * 旧实现在这里按旧表长度手工挪 slotIndex，与新 keptSlotIndex 错配，删盘会从管理档跳出（真机判红⑧）。
+     */
     fun deletePlaylist(playlistId: String) {
         library.deletePlaylist(playlistId)
-        _state.update { s ->
-            // 当前档正是被解散的盘时退回第一档，否则档位索引要跟着表缩短挪一格
-            val slot = s.currentSlot
-            val index = if (slot is MusicSlot.Playlist && slot.id == playlistId) 0
-            else s.slotIndex.coerceIn(0, (s.slots.size - 2).coerceAtLeast(0))
-            s.copy(slotIndex = index)
-        }
         refresh()
     }
 
