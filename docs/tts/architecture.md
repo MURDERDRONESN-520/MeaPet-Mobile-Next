@@ -78,14 +78,14 @@ lexicon 里**没有阿拉伯数字条目**，数字由 sherpa 的 `ruleFsts`（�
 - 相邻是 CJK/假名 → 保持原样，继续走 `ruleFsts`（中文「3 个」= sān、电话逐位、日期读法都不受影响）；
 - 复合数字不转：紧邻 `.` `:` `/` `%` `-` `+` 且再外侧是数字（`3.5`、`10:30`、`3/4`、`-5`）；≥7 位（电话）或 `0` 开头的多位数也不转。
 
-> 已知边界：**日文句子里的数字仍走中文 `ruleFsts`**，读作中文数词（`15 時` → shí wǔ shí、`9 月 1 日` → jiǔ yuè yī rì）；假名数词/日文日期读法（じゅうごじ、くがつついたち）需要量词与日期规则，排在 1.9.0（见 `TODO.md`）。
+> ~~已知边界：日文句子里的数字仍走中文 `ruleFsts`，读作中文数词~~ → **已实装（2026-11-25，`82a3c6d2`，自 v1.8.1 起在主干）**：`rewriteJapaneseNumbers`（`tts/text/TtsTextNormalizer.kt:189`，管线位 `:62`）把日文上下文的数字/日期/时刻/人数/年龄改写为假名数词（`15 時`→じゅうごじ、`9 月 1 日`→くがつついたち），单测 `tts/text/JapaneseNumbersTest.kt`。见 `TODO.md` 待办 D 完成记录。
 
 ## 4. 各语言/符号来源
 
 - 中文：pypinyin BOPOMOFO → bopomofo_to_ipa（训练同源），词组表 47k + 单字 41,923；多音字靠词条（行长 háng zhǎng、重庆 chóng qìng）。
 - 英文：CMUdict ARPAbet → IPA（重音 ˈ/ˌ），词表 126k + 41 条手工 OOV 补条；运行时文本转小写，词表外多字母词由 App 逐字母兜底。
 - 日文：JMdict 常用词 → 假名读音 → pyopenjtalk IPA2；lexicon 里只放**假名**，汉字由 App 改写。
-- 数字：英文上下文由 App `convertEnglishNumbers` 预转英文数词；中文与日文上下文走 ruleFsts（phone→date→number）：电话逐位（1 读幺），年龄/时间按数词（十八岁、八点三十分）；日文数字仍是已知边界（读中文数词，1.9.0 处理）。
+- 数字：英文上下文由 App `convertEnglishNumbers` 预转英文数词；中文上下文走 ruleFsts（phone→date→number）：电话逐位（1 读幺），年龄/时间按数词（十八岁、八点三十分）；日文上下文由 `rewriteJapaneseNumbers` 预转假名数词（自 v1.8.1 起，见上）。
 - 未知内容兜底：中文单字条目、假名单字、英文字母（App 侧把词表外的多字母英文词拆成字母拼读）、日文单字/词干。
 
 ## 5. tokens.txt 约定
@@ -100,7 +100,7 @@ add_blank=1 → 运行时自动生成 `[0,s0,0,s1,…,sN,0]`。
 - 中文：多音字、词边界、数字/日期/电话正常；在 13 条综合样本上 OOV=0（lexicon 覆盖范围外仍会逐字/字母兜底）。
 - 日文：今日→きょう、一緒→いっしょ、天気→てんき、私は→わたし、知らない→しらない。
 - 英文：126k 词覆盖 + 词表外逐字母兜底；中英混排正常；英文句中的整数经 `convertEnglishNumbers` 预转为英文数词（`3`→three、`12`→twelve，单测覆盖）。
-- 数字：中文/日文上下文仍走 ruleFsts；日文数字读法（じゅうごじ 等）是已知边界，排 1.9.0。
+- 数字：中文上下文走 ruleFsts；日文数字/日期读法（じゅうごじ、ついたち 等）已由 `rewriteJapaneseNumbers` 实装并有专测（自 v1.8.1 起）。
 - 综合样本：samples/comprehensive/（13 条）。
 
 ## 7. 真机验证（已完成，2026-11-15）
@@ -108,5 +108,5 @@ add_blank=1 → 运行时自动生成 `[0,s0,0,s1,…,sN,0]`。
 1.8.0 已完成 Android 侧集成（sherpa AAR、`SherpaTtsEngine`、动态采样率播放器、模型包管理、第 3 节日文改写规则）；以下真机确认项已于 2026-11-15 全部通过，逐条记录见归档清单 [`../archive/checklists/2026-11-15-tts-device-test-1.8.0.md`](../archive/checklists/2026-11-15-tts-device-test-1.8.0.md)：
 
 1. 真机验证 lexicon 8.9MB + 模型 75MB 的加载时间与内存占用；
-2. 真机验证 16KB page size / SIGILL（sherpa AAR 内嵌 ORT 1.28.2）、打断抢占、悬浮窗朗读、删除后重新导入；
+2. 真机验证 16KB page size / SIGILL（当时的 sherpa AAR v2.0.1 内嵌 ORT 1.28.2；现已降为 v1.13.0 内嵌 ORT 1.24.3，对齐 `onnxruntime-android`，降级见 `c20d8f84`）、打断抢占、悬浮窗朗读、删除后重新导入；
 3. 旧版 1.7.x 四模块模型覆盖安装后的自动清理（升级后需重新下载 / 导入模型）。

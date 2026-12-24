@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **音乐播放（music-player）**：SAF 导入本地曲库并后台播放。格式白名单六种——ogg / mp3 / m4a / flac / wav / opus（`music/MusicLibrary.FORMATS`；opus 于 12-24 追加，不被 mime 兜底改写成 ogg）。曲库本体与元数据 JSON 同目录存 `filesDir/music/`，按身份保档；封面从内嵌图解析（FLAC PICTURE / MP4 covr / Vorbis comment METADATA_BLOCK_PICTURE / RIFF id3 chunk，逐项真样本单测），缩略缓存派生（`MusicCoverThumbnails`）。播放内核 media3 ExoPlayer + `MediaSession`，**并入现有前台服务的那条通知、不另起常驻媒体 FGS**（人裁 12-04）。主界面菜单进音乐页（三段式：列表 / 播放控制 / 设置入口；添加音乐沉底、音量百分比弹窗、长按拖曳排序——人 12-24 三项）。设置页「音乐」子页两开关：退出桌宠自动关音乐、锁屏继续播。最小音乐小组件（只摆位 + 播放 / 暂停，无封面、不进页）。备份新增 MUSIC 类别（整个 `filesDir/music` 打成内嵌 bundle，ATTACHMENTS 先例；人裁 12-23「曲库本体是用户产生、官方拿不到的数据，进包」）。验证：`MusicLibraryTest` / `MusicCoverTest` / 备份 MUSIC 往返钉等；主干全量 1712 tests / 1 skipped / 0 failures（2026-12-25 重跑）。
+
 - **应用快捷方式：悬浮窗 / 设置（app-shortcuts-floating-window-settings）**：长按桌面 App 图标出现两条静态 App Shortcut——人裁 2026-12-17 只做这两条、标准静态 `res/xml/shortcuts.xml` 挂 launcher 长按菜单（钉桌面是 launcher 对条目自带操作，不主动调 `requestPinShortcut`；不做动态 shortcut）。悬浮窗条目走 `toggleOverlay()` 完整权限链后 `startOverlayAndGoBack()` 一步拉起 service 并退后台；设置条目经 `pendingShortcutSettings` 一次性信号直达 `Page.SETTINGS`。两条各带显式 Intent 指向已 exported 的 MainActivity，在 `readTalkIntent`（onCreate/onNewIntent 两路共用的现成分流点）按 action 分流；图标复用现成 `ic_menu_overlay`/`ic_menu_settings`；三语文案。`AppShortcutsContractTest` 5 格；全量 1545 tests / 1 skipped / 0 failures。真机（包 md5 `ac863954`）长按图标+点条目整体确认成功，读数 `evidence/app-shortcuts-floating-window-settings/2026-12-17-real-device.md`。
 
 - **崩溃堆栈捕获与只读展示（crash-stack-trace-activity）**：应用 Java 层意外闪退时，不再只丢 logcat（台账已证真机 logcat 频繁缺行），而是把堆栈写进应用私有 `cache/logs`（自动进 `LogExporter` 既有「最近 5 份保留 + zip 导出 + FileProvider 分享」链路，**零新增留存机制**），并当场拉起新 Activity 只读显示。人裁 2026-12-17 两项：① **常开（所有用户）**，不用开发者选项门控——排除「打扰用户」顾虑（崩溃页是崩溃后才拉起的独立页、只读、不绑定操作，崩溃本就中断操作；形态与仓内既有 40 处 AlertDialog / 3 个 exported Activity 一致），隐私口径与 LogExporter 导出本就打包版本/设备/tombstone 相同。② **只读、手动返回**——显示堆栈、可选中复制、底部返回退出，不自动重启、不绑定操作（符合大多数用户习惯）。实现：`CrashHandler` 注册 `Thread.setDefaultUncaughtExceptionHandler`，**入口即把默认 handler 复位为旧的**——一处同时覆盖递归防护（自身再崩走系统默认、不循环）与落盘失败兜底；拉起页后 `killProcess`+`System.exit`（不交还系统默认以免系统崩溃框盖掉页面）。`CrashReportActivity` 纯 View 只读展示（不读 AppContainer，容器可能正是崩溃源）。失效边界如实登记：native 崩溃（SIGSEGV，如 sherpa JNI）与系统 kill（ANR/OOM/LMK）不走 Java handler，由 `LogExporter` 的 ApplicationExitInfo/tombstone 补位。开发者选项页加 debug-only「触发测试崩溃」按钮（`BuildConfig.DEBUG` 门控，release 不显示）。测试 `CrashHandlerTest` 8 格；全量 1539 tests / 1 skipped / 0 failures。真机反证两格成立（handler 拦得住主线程崩溃进自建页、拉起 1 次无循环崩、按返回正常退出），读数 `evidence/crash-stack-trace-activity/2026-12-17-real-device-verification.md`。
@@ -249,7 +251,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 1.8.2 可导入对外承诺的全部历史版本包：llz 1.9.0、我方 1.8.0 / 1.8.1-beta.1 / 1.8.1，以及本版 1.8.2。
 源签名识别 + 映射表 + 单向向前转换链承担导入侧兼容（`BackupCompatibilityPromiseTest` 钉死五源）；覆盖安装只做最近一次改动的转换。schema 从 1.8.1 起无变化，本版包为原生直通。
 
-## [1.8.1] - 2026-11-25
+## [1.8.1] - 2026-11-26
+
+> 日期以 `git log -1 v1.8.1` 的 tag 时间戳为准（2026-11-26 +0800）；原条目误写 11-25（那是功能落库日 `82a3c6d2`）。2026-12-25 文档真值核对时更正，其余 v1.8.2~v1.10.0 各项与 tag 逐日吻合。
 
 正式版，作为独立版本管理（`versionCode = 18`）；功能基线等于 `[1.8.1-beta.1]`（17）加下述 beta 后增量。两版同签名，覆盖升级即成。
 

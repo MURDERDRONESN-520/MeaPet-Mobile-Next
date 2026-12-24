@@ -20,13 +20,15 @@
 
 | 被引用 | 引用方 | 说明 |
 |---|---|---|
-| `LegacyMigration.run(context, settingsManager, ttsModelManager)` | `AppContainer.warmUp()`（`app/src/main/java/com/meapet/mobile/app/AppContainer.kt`） | App 启动时异步执行，不 join、不阻塞其它预热 |
+| ~~`LegacyMigration.run(...)` 由 `AppContainer.warmUp()` 全跑~~ → **现值（2026-12-25 核对）**：`LegacyMigration.executeById(id, settingsManager, ttsModelManager)`（`conversion/ConversionExecutorImpl.kt:48`） | 统一转换总线 `AppContainer.conversionBus`（`app/AppContainer.kt:1309-1350`；启动入口 `runStartupConversion`，备份闸放行后按 tag 选择执行；`AppContainer.kt:1395` 注释明写「不再在 warmUp 独立全跑（避免重复）」） | 迁移步骤由总线按 tag 挑选执行，不再启动时独立全跑 |
 | `TtsModelManager.modelDir()` / `refreshState()` | `LegacyMigration.kt` | 只读目录路径与状态刷新，不写模型管理逻辑 |
 | `LegacyMigrationContext` / `LegacyMigrationStep` | 仅本包内 `steps/*` | 业务代码不得直接引用 |
 
 ---
 
 ## 3. 当前迁移步骤
+
+> 状态说明（2026-12-25）：下表「预计移除版本 1.9.0」的三步**至今仍在**（`steps/` 四文件齐全，2026-12-25 `ls` 核对）——v1.9.0 发布时未做删除，原待办 TODO「1.9.0:删除 legacy TTS 迁移步骤」保留未勾。
 
 | 文件 | 职责 | 预计移除版本 | 被引用点 |
 |---|---|---|---|

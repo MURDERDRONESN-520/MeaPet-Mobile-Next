@@ -112,16 +112,22 @@ Interface icons converted to `VectorDrawable`.
 - **License:** Apache License 2.0
 - **URL:** https://pictogrammers.com/library/mdi/
 - **License text:** https://www.apache.org/licenses/LICENSE-2.0
-- **Notes:** 36 icons (the MDI entries of `tools/icons.txt`) covering the
-  settings screens, main / overlay menus and the input bars, converted from
-  Iconify SVG via `tools/svg2vd.py`. Apache 2.0 does not require attribution,
-  but credit is given on the in-app About page as good practice.
+- **Notes:** 36 icons (the `mdi/` entries of `tools/icons.txt`, counted 2026-12-25)
+  covering the settings screens, main / overlay menus and the input bars,
+  converted from Iconify SVG via `tools/svg2vd.py`. Apache 2.0 does not require
+  attribution, but credit is given on the in-app About page as good practice.
 - **Not MDI:** `ic_menu_compact` (the `/compact` menu entry, added in
   1.8.0) is hand-drawn by this project's maintainer, and so are
   `ic_regenerate` / `ic_copy` (the two quick-action icons under the latest
-  assistant reply, added in 1.8.0). They are deliberately listed here so the
-  33-icon MDI count above stays honest, and they carry no third-party
-  license obligation.
+  assistant reply, added in 1.8.0). Also hand-drawn are `ic_menu_affection`
+  (converted from a user-provided SVG, `tools/icons.txt:45`) and `ic_toolbox`
+  (a wrench from the maintainer's own `flexiatom-svg-icons` set,
+  `tools/icons.txt:69` — the toolbox entry added with the toolbox feature).
+  They are deliberately listed here so the 36-icon MDI count above stays
+  honest, and they carry no third-party license obligation. (A few more
+  `ic_*.xml` drawables — e.g. `ic_launcher_background`, `ic_slider_thumb` /
+  `ic_slider_track`, `ic_weather_partly_cloudy` — are internal assets that
+  never came from MDI either.)
 
 ---
 
@@ -185,7 +191,7 @@ memory. Re-derive the resolved set with:
 | okio | transitive via Ktor | Apache-2.0 | POM `<licenses>` |
 | **ONNX Runtime Android** | 1.24.3 | **MIT** | POM `<licenses>`; `libonnxruntime.so` is packaged into the APK (since 1.7.2) rather than downloaded at runtime |
 | zip4j | 2.11.5 | Apache-2.0 | POM `<licenses>`; used by the encrypted export bundle |
-| slf4j-api | 2.0.16 (transitive via Ktor) | MIT | `META-INF/LICENSE.txt` inside the jar (QOS.ch, permission notice) |
+| slf4j-api | 2.0.17 (transitive via Ktor; resolved version re-read from `releaseRuntimeClasspath` on 2026-12-25) | MIT | `META-INF/LICENSE.txt` inside the jar (QOS.ch, permission notice) |
 | **jlatexmath-android** | 0.2.0 | **GPL-2.0-or-later WITH the Classpath linking exception** | 上游仓库 `LICENSE` 原文为准（见下一节）；它自己的 **POM 只写了 `GNU General Public License, version 2`**，把 "or later" 和链接例外都丢了。经 `markwon:ext-latex` 传递引入，插件在 `MarkdownText.kt` 里注册（`JLatexMathPlugin.create`），debug 与 release 两个 APK 各含 77 个它的 class/字体条目 |
 
 Three artifacts ship as jars that carry no license file, and the local module
@@ -326,9 +332,10 @@ Android tree and ship in no APK from this repository.
 ## sherpa-onnx / ONNX Runtime in the TTS pipeline
 
 The on-device text-to-speech pipeline uses the **sherpa-onnx** Android AAR
-(`com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.1`, see
-`gradle/libs.versions.toml`). It is fetched from JitPack at build time and is
-**not distributed** in this repository.
+(`com.github.k2-fsa:sherpa-onnx:v1.13.0` — `gradle/libs.versions.toml`
+`sherpaOnnx = "v1.13.0"`, line 43; the coordinate at line 102 has no
+`.sherpa-onnx` group suffix, which only the v2.x packages use). It is fetched
+from JitPack at build time and is **not distributed** in this repository.
 
 - **Project:** https://github.com/k2-fsa/sherpa-onnx
 - **License:** Apache License 2.0
