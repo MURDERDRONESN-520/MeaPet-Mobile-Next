@@ -27,6 +27,8 @@
 package com.meapet.mobile.ui.screen.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +73,9 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
 
 /** 关于卡片中的 Live2D 模型来源链接。 */
 private const val LIVE2D_MODEL_SOURCE_URL = "https://www.bilibili.com/video/BV1AoX7BXEaN"
+
+/** 原作者 B 站主页（FlexiAtom）——关于页链接行里排在模型来源之后的一条。 */
+private const val MODEL_AUTHOR_BILIBILI_URL = "https://space.bilibili.com/3546846588832503"
 
 /**
  * 应用信息：名称/简介/版本、致谢、外部链接与技术栈。
@@ -137,20 +142,28 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(3.dp))
-    LinkItem(
-        stringResource(R.string.settings_about_link_model_source),
-        LIVE2D_MODEL_SOURCE_URL, uriHandler, linkStyle
-    )
-    Spacer(Modifier.height(3.dp))
-    LinkItem(
-        stringResource(R.string.settings_about_link_repo),
-        AppInfo.gitRepoUrl, uriHandler, linkStyle
-    )
-    Spacer(Modifier.height(3.dp))
-    LinkItem(
-        stringResource(R.string.settings_about_link_qq),
-        AppInfo.qqGroupUrl, uriHandler, linkStyle
-    )
+    // 四条链接横排、放不下自动折行（人 2026-12-25 裁：原先一链一行被误回退过，照裁定重落）
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        LinkItem(
+            stringResource(R.string.settings_about_link_model_source),
+            LIVE2D_MODEL_SOURCE_URL, uriHandler, linkStyle
+        )
+        LinkItem(
+            stringResource(R.string.settings_about_link_author_bilibili),
+            MODEL_AUTHOR_BILIBILI_URL, uriHandler, linkStyle
+        )
+        LinkItem(
+            stringResource(R.string.settings_about_link_repo),
+            AppInfo.gitRepoUrl, uriHandler, linkStyle
+        )
+        LinkItem(
+            stringResource(R.string.settings_about_link_qq),
+            AppInfo.qqGroupUrl, uriHandler, linkStyle
+        )
+    }
 
     Spacer(Modifier.height(6.dp))
     Text(
@@ -265,7 +278,7 @@ internal fun LegalDocsSection(
     onOpenNotice: () -> Unit
 ) {
     SectionTitle(stringResource(R.string.settings_section_license))
-    NavRow(stringResource(R.string.settings_license_mit_full), onOpenLicense)
+    NavRow(stringResource(R.string.settings_license_apache_full), onOpenLicense)
     Spacer(Modifier.height(8.dp))
     NavRow(stringResource(R.string.settings_page_notice_doc), onOpenNotice)
     Spacer(Modifier.height(8.dp))

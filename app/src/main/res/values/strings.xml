@@ -112,7 +112,7 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">动态取色</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">助手头像</string>
-    <string name="settings_license_intro">本应用按文件采用 MIT 与 Apache-2.0 双许可证：仅维护者版权的文件是 Apache-2.0，含其他贡献者的是 MIT。下面两份都是随包全文（构建时从仓库原样复制，逐字节相同）</string>
+    <string name="settings_license_intro">本应用按文件采用 Apache-2.0 与 MIT 双许可证：仅维护者版权的文件是 Apache-2.0，含其他贡献者的是 MIT。下面两份都是随包全文（构建时从仓库原样复制，逐字节相同）</string>
     <string name="settings_notice_intro">第三方组件不受上面的 MIT 许可覆盖，逐条声明如下（同样从仓库根原样复制）</string>
 
     <!-- SettingsCommon.kt -->
@@ -130,6 +130,7 @@ SOFTWARE.
     <string name="settings_about_tagline">一只基于 Live2D 的 AI %1$s 非常不完善 但是初版花了我 0.14B Tokens</string>
     <string name="settings_about_toast_dev_enabled">开发者选项已启用</string>
     <string name="settings_about_link_model_source">Live2D 模型来源</string>
+    <string name="settings_about_link_author_bilibili">作者B站主页（FlexiAtom）</string>
     <string name="settings_about_link_repo">代码仓库</string>
     <string name="settings_about_link_qq">交流 QQ 群</string>
     <string name="settings_about_tech_stack">技术栈：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
@@ -146,9 +147,9 @@ SOFTWARE.
     <string name="settings_privacy_export_log">导出日志</string>
     <string name="settings_privacy_exporting_log">正在导出日志…</string>
     <string name="settings_section_license">开源许可</string>
-    <string name="settings_license_mit_full">MIT 许可证全文</string>
+    <string name="settings_license_apache_full">Apache-2.0许可证全文</string>
     <string name="settings_section_icons">开源图标</string>
-    <string name="settings_icons_attribution">界面图标来自 Material Design Icons (Pictogrammers)，依据 Apache License 2.0 使用。</string>
+    <string name="settings_icons_attribution">界面图标大多来自 Material Design Icons (Pictogrammers)，依据 Apache License 2.0 使用；另有若干枚为 FlexiAtom 自绘。</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API 配置</string>

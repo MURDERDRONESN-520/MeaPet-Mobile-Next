@@ -110,7 +110,7 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">ダイナミックカラー</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">アシスタントアバター</string>
-    <string name="settings_license_intro">本アプリはファイルごとに MIT と Apache-2.0 のデュアルライセンスです。メンテナー単独のファイルは Apache-2.0、他のコントリビューターが含まれるファイルは MIT。以下は同梱の両全文です（ビルド時にそのままコピー、リポジトリ内と同一）</string>
+    <string name="settings_license_intro">本アプリはファイルごとに Apache-2.0 と MIT のデュアルライセンスです。メンテナー単独のファイルは Apache-2.0、他のコントリビューターが含まれるファイルは MIT。以下は同梱の両全文です（ビルド時にそのままコピー、リポジトリ内と同一）</string>
     <string name="settings_notice_intro">サードパーティコンポーネントは上記の MIT ライセンスの適用外です。以下に 1 件ずつ表記します（同様にリポジトリルートからそのままコピー）</string>
 
     <!-- SettingsCommon.kt -->
@@ -128,6 +128,7 @@ SOFTWARE.
     <string name="settings_about_tagline">Live2D ベースの AI %1$s。まだとても未完成ですが、初版には 0.14B トークンを費やしました</string>
     <string name="settings_about_toast_dev_enabled">開発者向けオプションを有効化しました</string>
     <string name="settings_about_link_model_source">Live2D モデル提供元</string>
+    <string name="settings_about_link_author_bilibili">作者のBilibili（FlexiAtom）</string>
     <string name="settings_about_link_repo">コードリポジトリ</string>
     <string name="settings_about_link_qq">交流 QQ グループ</string>
     <string name="settings_about_tech_stack">技術スタック：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
@@ -144,9 +145,9 @@ SOFTWARE.
     <string name="settings_privacy_export_log">ログをエクスポート</string>
     <string name="settings_privacy_exporting_log">ログをエクスポート中…</string>
     <string name="settings_section_license">オープンソースライセンス</string>
-    <string name="settings_license_mit_full">MIT ライセンス全文</string>
+    <string name="settings_license_apache_full">Apache-2.0 ライセンス全文</string>
     <string name="settings_section_icons">オープンソースアイコン</string>
-    <string name="settings_icons_attribution">画面アイコンは Material Design Icons (Pictogrammers) 提供、Apache License 2.0 に基づき使用しています。</string>
+    <string name="settings_icons_attribution">画面アイコンの大半は Material Design Icons (Pictogrammers) 提供、Apache License 2.0 に基づき使用しています。一部は FlexiAtom による自作です。</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API 設定</string>

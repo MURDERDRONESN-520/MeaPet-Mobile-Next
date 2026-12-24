@@ -110,7 +110,7 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">Dynamic color</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">Assistant avatar</string>
-    <string name="settings_license_intro">This app uses a per-file dual license: MIT and Apache-2.0. Files owned solely by the maintainer are Apache-2.0; files with other contributors are MIT. Both full texts are bundled below (copied verbatim at build time, byte-identical to the repo)</string>
+    <string name="settings_license_intro">This app uses a per-file dual license: Apache-2.0 and MIT. Files owned solely by the maintainer are Apache-2.0; files with other contributors are MIT. Both full texts are bundled below (copied verbatim at build time, byte-identical to the repo)</string>
     <string name="settings_notice_intro">Third-party components are not covered by the MIT license above; each is declared below (also copied verbatim from the repository root)</string>
 
     <!-- SettingsCommon.kt -->
@@ -128,6 +128,7 @@ SOFTWARE.
     <string name="settings_about_tagline">A Live2D-based AI %1$s. Very unfinished, but the first version cost me 0.14B tokens</string>
     <string name="settings_about_toast_dev_enabled">Developer options enabled</string>
     <string name="settings_about_link_model_source">Live2D model source</string>
+    <string name="settings_about_link_author_bilibili">Author\'s Bilibili (FlexiAtom)</string>
     <string name="settings_about_link_repo">Code repository</string>
     <string name="settings_about_link_qq">QQ chat group</string>
     <string name="settings_about_tech_stack">Tech stack: Ayagami (Rust + wgpu) · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
@@ -144,9 +145,9 @@ SOFTWARE.
     <string name="settings_privacy_export_log">Export logs</string>
     <string name="settings_privacy_exporting_log">Exporting logs…</string>
     <string name="settings_section_license">Open-source licenses</string>
-    <string name="settings_license_mit_full">Full MIT license text</string>
+    <string name="settings_license_apache_full">Full Apache-2.0 license text</string>
     <string name="settings_section_icons">Open-source icons</string>
-    <string name="settings_icons_attribution">Interface icons are from Material Design Icons (Pictogrammers), used under the Apache License 2.0.</string>
+    <string name="settings_icons_attribution">Most interface icons are from Material Design Icons (Pictogrammers), used under the Apache License 2.0; a few are hand-drawn by FlexiAtom.</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API configuration</string>
