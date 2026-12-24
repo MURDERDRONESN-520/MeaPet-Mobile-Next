@@ -397,7 +397,7 @@ SOFTWARE.
     <string name="music_empty_hint">还没有音乐，点最下面那一行导入</string>
     <string name="music_remove_from_playlist">移出本盘</string>
     <string name="music_new_playlist_default">新建歌单</string>
-    <string name="music_no_playlist_hint">还没有自建盘，点上面那一行新建</string>
+    <string name="music_no_playlist_hint">还没有自建盘，点最下面那一行新建</string>
     <string name="music_rename">重命名</string>
     <string name="music_playlist_name">歌单名称</string>
     <string name="music_move_up">上移</string>

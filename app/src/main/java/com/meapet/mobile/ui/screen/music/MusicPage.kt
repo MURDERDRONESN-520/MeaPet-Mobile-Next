@@ -498,8 +498,8 @@ private fun EntryList(
 }
 
 /** 同款添加横条：加号放在本应是封面的正方形位置（人裁 14:26:41 + 15:43:53）。
- * 文案两处分开（人 2026-12-24 报 BUG）：曲库/盘档＝「添加音乐」且沉在本列最下面；
- * 歌单管理档＝「新建歌单」，仍在首行。 */
+ * 文案两处分开（人 2026-12-24 报 BUG）：曲库/盘档＝「添加音乐」；
+ * 歌单管理档＝「新建歌单」。两处都沉在本列最下面（人 2026-12-24 追加裁）。 */
 @Composable
 private fun AddRow(onClick: () -> Unit, labelRes: Int = R.string.music_add_entry) {
     Row(
@@ -582,9 +582,6 @@ private fun PlaylistManagerList(
     val accent = MaterialTheme.colorScheme.primary
     val revealText = stringResource(R.string.common_delete)
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item(key = "new-playlist") {
-            AddRow(onClick = { vm.createPlaylist(newName) }, labelRes = R.string.music_new_playlist_default)
-        }
         if (playlists.isEmpty()) {
             item(key = "no-playlist") {
                 Text(
@@ -630,6 +627,10 @@ private fun PlaylistManagerList(
                     }
                 }
             }
+        }
+        // 「新建歌单」沉在列表最下面（人裁 2026-12-24：与「添加音乐」一样排在最底下）
+        item(key = "new-playlist") {
+            AddRow(onClick = { vm.createPlaylist(newName) }, labelRes = R.string.music_new_playlist_default)
         }
     }
 }
