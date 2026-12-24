@@ -144,7 +144,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         pushQueue()
     }
 
-    private fun entriesOf(slot: MusicSlot?): List<MusicEntry> = when (slot) {
+    /** 按任意档位取条目（上区左右拖曳预渲染相邻档封面/曲目数用；只读、不改状态）。 */
+    fun entriesOf(slot: MusicSlot?): List<MusicEntry> = when (slot) {
         is MusicSlot.Playlist -> library.entriesOf(slot.id)
         MusicSlot.Library -> library.entries()
         else -> emptyList()

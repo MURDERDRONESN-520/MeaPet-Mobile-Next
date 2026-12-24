@@ -19,8 +19,10 @@
 package com.meapet.mobile.ui.screen.music
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -82,10 +84,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -244,18 +249,98 @@ fun MusicPage(
 
 // ── 上区：切盘（自主设计只剩「箭头循环 + 循环里的特殊盘」；封面+标题+meta 是抄既有模子，15:43:53）──
 
+/**
+ * 上区切盘：箭头循环之外加左右拖曳（人裁 2026-12-24：抄记事本 `NotesPage` 的左右拖曳）。
+ * 形制逐项对齐记事本切月：`Animatable` 承载「档位偏移」、1:1 跟手（`-dx / 内容区宽`）、
+ * 预渲染 -1/0/+1 三档固定不变、动画只平移 `graphicsLayer` 不重建、松手 12dp 阈值吸附一档、
+ * `spring()` 动画结束后切基准档并 `snapTo(0f)` 保证视觉连续。
+ */
 @Composable
 private fun SlotHeader(vm: MusicViewModel, state: com.meapet.mobile.viewmodel.MusicUiState) {
-    val slot = state.currentSlot ?: return
+    val slots = state.slots
+    if (slots.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val slotAnim = remember { Animatable(0f) }
+    val slotOffset by slotAnim.asState()
+    var contentWpx by remember { mutableStateOf(1f) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = {
+                        // 12dp 阈值（抄 NotesPage 切月阈值：轻扫即切一档）
+                        val step = if (contentWpx * kotlin.math.abs(slotAnim.value) >= with(density) { 12.dp.toPx() }) {
+                            if (slotAnim.value > 0) 1 else -1
+                        } else 0
+                        scope.launch {
+                            slotAnim.animateTo(step.toFloat(), spring())
+                            // 动画结束后切基准档并归零：视觉位置不变（档内容整体平移一档），视觉连续不卡
+                            if (step != 0) {
+                                vm.selectSlot(step)
+                                slotAnim.snapTo(0f)
+                            }
+                        }
+                    },
+                    onDragCancel = { scope.launch { slotAnim.animateTo(0f, spring()) } },
+                ) { change, dragAmount ->
+                    change.consume()
+                    // 手指左滑 dx<0 → 下一档（offset 正）；1:1 跟手，无倍率
+                    val deltaSlots = -dragAmount.x / contentWpx
+                    scope.launch {
+                        slotAnim.snapTo((slotAnim.value + deltaSlots).coerceIn(-1.5f, 1.5f))
+                    }
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = { vm.selectSlot(-1) }) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.music_slot_prev))
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .clip(RectangleShape)
+                .onSizeChanged { contentWpx = it.width.coerceAtLeast(1).toFloat() },
+        ) {
+            // 三档固定预渲染：拖曳只改 translationX，文字不重排、不重建
+            (-1..1).forEach { i ->
+                val idx = (state.slotIndex + i + slots.size) % slots.size
+                SlotHeaderContent(
+                    vm = vm,
+                    state = state,
+                    slot = slots[idx],
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { translationX = contentWpx * (i - slotOffset) },
+                )
+            }
+        }
+        IconButton(onClick = { vm.selectSlot(1) }) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.music_slot_next))
+        }
+    }
+}
+
+@Composable
+private fun SlotHeaderContent(
+    vm: MusicViewModel,
+    state: com.meapet.mobile.viewmodel.MusicUiState,
+    slot: MusicSlot,
+    modifier: Modifier = Modifier,
+) {
     val (coverEntryId, coverName, title, metaText) = when (slot) {
         is MusicSlot.Library -> {
-            val first = state.entries.firstOrNull()
+            val all = vm.entriesOf(slot)
+            val first = all.firstOrNull()
             quadOf(first?.id, first?.name ?: "", stringResource(R.string.music_slot_library),
-                stringResource(R.string.music_entries_count, state.entries.size))
+                stringResource(R.string.music_entries_count, all.size))
         }
         is MusicSlot.Playlist -> {
             val playlist = state.playlists.firstOrNull { it.id == slot.id }
-            val owned = state.entries
+            val owned = vm.entriesOf(slot)
             val first = owned.firstOrNull()
             quadOf(first?.id, first?.name ?: "", playlist?.name ?: "",
                 stringResource(R.string.music_entries_count, owned.size))
@@ -265,13 +350,7 @@ private fun SlotHeader(vm: MusicViewModel, state: com.meapet.mobile.viewmodel.Mu
             stringResource(R.string.music_playlists_count, state.playlists.size),
         )
     }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { vm.selectSlot(-1) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.music_slot_prev))
-        }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // 盘的封面＝该盘第一首歌的封面；缺封面回落「名称首字 + 主题色底」（人裁随 3 一起定，照抄 Aurora/椒盐）
         if (coverEntryId != null) {
             MusicEntryCover(entryId = coverEntryId, name = coverName, size = 64.dp)
@@ -288,9 +367,6 @@ private fun SlotHeader(vm: MusicViewModel, state: com.meapet.mobile.viewmodel.Mu
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(metaText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        IconButton(onClick = { vm.selectSlot(1) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.music_slot_next))
         }
     }
 }
