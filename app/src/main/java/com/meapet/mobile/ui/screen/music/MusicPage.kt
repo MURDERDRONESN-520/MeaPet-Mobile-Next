@@ -468,10 +468,11 @@ private fun EntryList(
     }
 }
 
-/** 「添加音乐」与歌同列、做成同款横条，加号放在本应是封面的正方形位置（人裁 14:26:41 + 15:43:53）；
- * 行位置沉在本列最下面（人裁 2026-12-24T04:03:18 ①）。 */
+/** 同款添加横条：加号放在本应是封面的正方形位置（人裁 14:26:41 + 15:43:53）。
+ * 文案两处分开（人 2026-12-24 报 BUG）：曲库/盘档＝「添加音乐」且沉在本列最下面；
+ * 歌单管理档＝「新建歌单」，仍在首行。 */
 @Composable
-private fun AddRow(onClick: () -> Unit) {
+private fun AddRow(onClick: () -> Unit, labelRes: Int = R.string.music_add_entry) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -488,7 +489,7 @@ private fun AddRow(onClick: () -> Unit) {
             Icon(Icons.Default.Add, contentDescription = null)
         }
         Spacer(Modifier.width(12.dp))
-        Text(stringResource(R.string.music_add_entry), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -548,7 +549,7 @@ private fun PlaylistManagerList(
     val newName = stringResource(R.string.music_new_playlist_default)
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "new-playlist") {
-            AddRow(onClick = { vm.createPlaylist(newName) })
+            AddRow(onClick = { vm.createPlaylist(newName) }, labelRes = R.string.music_new_playlist_default)
         }
         if (playlists.isEmpty()) {
             item(key = "no-playlist") {

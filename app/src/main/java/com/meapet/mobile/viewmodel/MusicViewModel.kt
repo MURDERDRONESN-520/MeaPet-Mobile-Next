@@ -55,6 +55,24 @@ sealed interface MusicSlot {
     data object PlaylistManager : MusicSlot
 }
 
+/**
+ * 重建档位表后按「档位身份」保住当前档，而不是按索引位置。
+ *
+ * 真机判红（2026-12-24）：在「歌单管理」档新建一张盘后，新盘插在管理档之前，
+ * 管理档的索引从 N 被挤到 N+1；旧实现比较 `oldSlots[N] == newSlots[N]` 不等就回退到 0（曲库档），
+ * 于是「新建歌单」后莫名其妙跳回曲库。按身份查 `newSlots.indexOf(current)` 则管理档仍在末尾。
+ * 当前档被删（不在新表里）时回退曲库档 0。
+ */
+internal fun keptSlotIndex(
+    oldSlots: List<MusicSlot>,
+    oldIndex: Int,
+    newSlots: List<MusicSlot>,
+): Int {
+    val current = oldSlots.getOrNull(oldIndex) ?: return 0
+    val found = newSlots.indexOf(current)
+    return if (found >= 0) found else 0
+}
+
 /** 音乐页状态：档位与中区那三种内容（当前档列表 / 歌单列表 / 搜索命中）。 */
 data class MusicUiState(
     /** 可切的档位表（随盘表变化）。 */
@@ -114,8 +132,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             add(MusicSlot.PlaylistManager)
         }
         _state.update { s ->
-            val index = s.slotIndex.coerceIn(0, slots.lastIndex)
-            val kept = if (s.slots.getOrNull(index) == slots.getOrNull(index)) index else 0
+            val kept = keptSlotIndex(s.slots, s.slotIndex, slots)
             s.copy(
                 slots = slots,
                 slotIndex = kept,
