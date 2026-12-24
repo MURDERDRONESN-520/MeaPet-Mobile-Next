@@ -652,40 +652,9 @@ private fun PlayerControls(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
         ) {
-            IconButton(onClick = { vm.playback.seekByDelta(false) }) {
-                SeekBackButton(player = player)
-            }
-            PreviousButton(player = player, modifier = Modifier.size(36.dp))
-            PlayPauseButton(
-                player = player,
-                modifier = Modifier.size(44.dp),
-                onClick = { vm.playback.togglePlay() },
-            )
-            NextButton(player = player, modifier = Modifier.size(36.dp))
-            IconButton(onClick = { vm.playback.seekByDelta(true) }) {
-                SeekForwardButton(player = player)
-            }
-        }
-        if (player != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PositionText(player)
-                ProgressSlider(player, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                DurationText(player)
-            }
-        } else {
-            // 内核还没起：进度条位置留白，几何恒定（借 LightMusic 设计文档那条「控制排几何不受曲目文本长度影响」）
-            Spacer(Modifier.height(20.dp))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 播放模式：单按钮循环切态（顺序 → 列表循环 → 单曲循环 → 随机）
+            // 控制排两端（人裁 2026-12-24：音量挪到那一行键的左右去；同一裁里播放模式放左端）：
+            // 左＝播放模式（单按钮循环切态：顺序 → 列表循环 → 单曲循环 → 随机，人裁 15:25:21）
             IconButton(onClick = { vm.cycleMode() }) {
                 Icon(
                     imageVector = when (playbackState.mode) {
@@ -704,27 +673,52 @@ private fun PlayerControls(
                     ),
                 )
             }
-            // 音量＝一行百分比读数，点它开弹窗调（人裁 2026-12-24T04:03:18 ②：音量条太占地方）。
-            // 弹窗里的 Slider 拖动即生效（内核 setVolume 现调现落盘），读数实时跟。
+            // 两个等权占位保证五个走带键仍然居中（两端挪进来后不再用 horizontalArrangement=Center）
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { vm.playback.seekByDelta(false) }) {
+                SeekBackButton(player = player)
+            }
+            PreviousButton(player = player, modifier = Modifier.size(36.dp))
+            PlayPauseButton(
+                player = player,
+                modifier = Modifier.size(44.dp),
+                onClick = { vm.playback.togglePlay() },
+            )
+            NextButton(player = player, modifier = Modifier.size(36.dp))
+            IconButton(onClick = { vm.playback.seekByDelta(true) }) {
+                SeekForwardButton(player = player)
+            }
+            Spacer(Modifier.weight(1f))
+            // 右＝音量：图标＋百分比读数（「音量」二字省掉以保这一行的宽度；无障碍名仍在）。
+            // 点它开弹窗调（人裁 12-24T04:03:18 ②：音量条太占地方），弹窗内滑标拖动即生效。
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { volumeDialog = true },
                 verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable { volumeDialog = true },
             ) {
                 Icon(
                     imageVector = Icons.Default.VolumeUp,
                     contentDescription = stringResource(R.string.music_volume),
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.music_volume), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.music_volume_percent, volumePercent),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        if (player != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PositionText(player)
+                ProgressSlider(player, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                DurationText(player)
+            }
+        } else {
+            // 内核还没起：进度条位置留白，几何恒定（借 LightMusic 设计文档那条「控制排几何不受曲目文本长度影响」）
+            Spacer(Modifier.height(20.dp))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
