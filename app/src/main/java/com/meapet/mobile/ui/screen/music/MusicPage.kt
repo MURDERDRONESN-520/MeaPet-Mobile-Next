@@ -304,6 +304,144 @@ private data class Quad(val a: String?, val b: String, val c: String, val d: Str
 /** 放置目标边缘（抄 ProviderPage 的 DropEdge，对齐 dsh data-drop-target）。 */
 private enum class EntryDropEdge { BEFORE, AFTER }
 
+/** 列表级拖拽排序态：正拖的行 id + 放置目标 (目标行 index, before?)。 */
+private class ReorderState {
+    var draggingId by mutableStateOf<String?>(null)
+    var dropTarget by mutableStateOf<Pair<Int, Boolean>?>(null)
+}
+
+/**
+ * 歌曲列表与歌单管理列表共用的「左滑删除 ＋ 长按拖拽排序」行外壳
+ * （人裁 2026-12-24：歌单管理的上下和删除对齐歌曲的左划删除和长按拖曳）。
+ *
+ * 手势与视觉只落这一处：左滑滑出可点删除按钮（自绘横滑＋前景不透明 surface 底）；
+ * 长按起步纵向拖（detectDragGesturesAfterLongPress）＋ graphicsLayer 半透明跟手＋zIndex 浮顶
+ * ＋目标行斜纹斑马线（drawWithContent），松手把目标位移交给 [onMove]。
+ */
+@Composable
+private fun SwipeReorderRow(
+    itemId: String,
+    index: Int,
+    itemCount: Int,
+    rowH: Float,
+    reorder: ReorderState,
+    accent: androidx.compose.ui.graphics.Color,
+    revealText: String,
+    onDelete: () -> Unit,
+    onMove: (Int) -> Unit,
+    foreground: @Composable (Modifier, Boolean, () -> Unit) -> Unit,
+) {
+    val revealWidth = 112.dp
+    val revealPx = with(LocalDensity.current) { revealWidth.toPx() }
+    val offsetX = remember(itemId) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val revealed by remember { derivedStateOf { offsetX.value <= -revealPx * 0.5f } }
+    val collapse: () -> Unit = { scope.launch { offsetX.animateTo(0f) } }
+    // 长按排序（人裁 2026-12-24T04:03:18 ③）：快速横滑归左滑删除，长按起步归排序（slop/超时天然互斥）
+    var dragY by remember(itemId) { mutableStateOf(0f) }
+    val dragging = reorder.draggingId == itemId
+    val dt = reorder.dropTarget
+    val dropEdge = when {
+        dt != null && dt.first == index && dt.second -> EntryDropEdge.BEFORE
+        dt != null && dt.first == index && !dt.second -> EntryDropEdge.AFTER
+        else -> null
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            // 提层级（真机验收 12-24 判红⑥）：LazyColumn 按文档序绘制，向下拖时下文序在后的行
+            // 会盖在跟手的行之上；zIndex 让正拖的那行浮在最上。
+            .zIndex(if (dragging) 1f else 0f)
+            .graphicsLayer {
+                alpha = if (dragging) 0.5f else 1f
+                translationY = if (dragging) dragY else 0f
+            }
+            // 斜纹细线：对齐 ProviderPage/dsh 的 55°/125° 斑马线，画在目标行上/下边缘。
+            // drawWithContent 先画内容再画线（行紧贴＋不透明前景会把 drawBehind 的线整个盖掉）。
+            .drawWithContent {
+                drawContent()
+                val edgeY = when (dropEdge) {
+                    EntryDropEdge.BEFORE -> 0f
+                    EntryDropEdge.AFTER -> size.height
+                    null -> return@drawWithContent
+                }
+                val step = 7f
+                var x = -size.height
+                while (x < size.width) {
+                    drawLine(accent, Offset(x, edgeY + 6f), Offset(x + 6f, edgeY), strokeWidth = 1.5f)
+                    drawLine(accent, Offset(x, edgeY), Offset(x + 6f, edgeY + 6f), strokeWidth = 1.5f)
+                    x += step
+                }
+            },
+    ) {
+        // 左滑滑出的删除层：滑出过半 enabled 才可点，点它直接删/解散（不二次确认、不撤销条）
+        Row(
+            modifier = Modifier
+                .matchParentSize()
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .clickable(enabled = revealed) { onDelete() }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = revealText,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+            )
+        }
+        foreground(
+            Modifier
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .background(MaterialTheme.colorScheme.surface)
+                .pointerInput(itemId) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                offsetX.animateTo(if (offsetX.value <= -revealPx * 0.5f) -revealPx else 0f)
+                            }
+                        },
+                        onDragCancel = { scope.launch { offsetX.animateTo(0f) } },
+                    ) { change, dragAmount ->
+                        change.consume()
+                        scope.launch {
+                            offsetX.snapTo((offsetX.value + dragAmount).coerceIn(-revealPx, 0f))
+                        }
+                    }
+                }
+                .pointerInput(itemId, index, itemCount) {
+                    // key 带 index 与条目数：排序提交后列表重排，手势必须重启，否则捕获的 index 陈旧
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { dragY = 0f; reorder.draggingId = itemId },
+                        onDragEnd = {
+                            val target = reorder.dropTarget
+                            if (target != null && target.first != index) onMove(target.first - index)
+                            dragY = 0f; reorder.draggingId = null; reorder.dropTarget = null
+                        },
+                        onDragCancel = {
+                            dragY = 0f; reorder.draggingId = null; reorder.dropTarget = null
+                        },
+                    ) { change, drag ->
+                        change.consume()
+                        dragY += drag.y
+                        val delta = (dragY / rowH).toInt()
+                        val target = (index + delta).coerceIn(0, itemCount - 1)
+                        reorder.dropTarget = if (target == index) null else target to (delta < 0)
+                    }
+                },
+            revealed,
+            collapse,
+        )
+    }
+}
+
 @Composable
 private fun EntryList(
     vm: MusicViewModel,
@@ -312,12 +450,11 @@ private fun EntryList(
     playbackState: com.meapet.mobile.music.MusicPlaybackState,
     onAddRow: () -> Unit,
 ) {
-    // 长按排序的视觉态（抄 ProviderPage 的 ModelListSection/ModelRow：跟手半透明 + 斜纹细线 + 半行判定）
-    var draggingId by remember { mutableStateOf<String?>(null) }
-    var dropTarget by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    val reorder = remember { ReorderState() }
     // 半行判定用的行高：封面 48dp + 上下 8dp padding（ProviderPage 用 72f 对应它自己的行几何）
     val rowH = with(LocalDensity.current) { 64.dp.toPx() }
     val accent = MaterialTheme.colorScheme.primary
+    val revealText = stringResource(if (isLibrarySlot) R.string.common_delete else R.string.music_remove_from_playlist)
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         if (entries.isEmpty()) {
             item(key = "empty-hint") {
@@ -332,132 +469,24 @@ private fun EntryList(
         itemsIndexed(entries, key = { _, e -> e.id }) { index, entry ->
             // 两档同手势、不同语义（人裁 12-22 20:33:50 + 20:41:15）：
             // 曲库档左滑＝删本体（连带清归属）；自建盘档左滑＝只去这一条归属、文件不动。
-            // 不二次确认、不做撤销条（人裁 20:33:50；本案无回收站）。
-            // 形状＝「左滑滑出删除按钮、点它直接删」。用自绘横向位移而不是 SwipeToDismissBox：
-            // 后者一旦滑到阈值就在松手瞬间删掉，没有可点的按钮；且背景层在前景透明时会常驻透出，
-            // 与当前曲目的图标重合（真机验收 12-24 两处判红）。
-            val revealWidth = 112.dp
-            val revealPx = with(LocalDensity.current) { revealWidth.toPx() }
-            val offsetX = remember(entry.id) { Animatable(0f) }
-            val scope = rememberCoroutineScope()
-            val revealed by remember { derivedStateOf { offsetX.value <= -revealPx * 0.5f } }
-            // 长按排序（人裁 2026-12-24T04:03:18 ③）：detectDragGesturesAfterLongPress＝长按后不抬手直接拖；
-            // 快速横滑仍归左滑删除那一格（两个手势靠 slop/长按超时天然互斥）。
-            var dragY by remember(entry.id) { mutableStateOf(0f) }
-            val dragging = draggingId == entry.id
-            val dropEdge = run {
-                val dt = dropTarget
-                when {
-                    dt != null && dt.first == index && dt.second -> EntryDropEdge.BEFORE
-                    dt != null && dt.first == index && !dt.second -> EntryDropEdge.AFTER
-                    else -> null
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // 提层级（真机验收 12-24 判红）：LazyColumn 按文档序绘制，向下拖时文档序在后的行
-                    // 会盖在跟手的行之上。zIndex 让同一批兄弟项按 zIndex 重排绘制序，正拖的那行浮在最上。
-                    .zIndex(if (dragging) 1f else 0f)
-                    .graphicsLayer {
-                        alpha = if (dragging) 0.5f else 1f
-                        translationY = if (dragging) dragY else 0f
-                    }
-                    // 斜纹细线：对齐 ProviderPage/dsh 的 55°/125° 斑马线，画在目标行的上/下边缘。
-                    // 用 drawWithContent 先 drawContent 再画线，而不是 ProviderPage 的 drawBehind：
-                    // 本页行与行紧贴、前景有不透明 surface 底色，drawBehind 会被行内容整个盖掉
-                    // （ProviderPage 靠行间 4dp Spacer 才露出）。
-                    .drawWithContent {
-                        drawContent()
-                        val edgeY = when (dropEdge) {
-                            EntryDropEdge.BEFORE -> 0f
-                            EntryDropEdge.AFTER -> size.height
-                            null -> return@drawWithContent
-                        }
-                        val step = 7f
-                        var x = -size.height
-                        while (x < size.width) {
-                            drawLine(accent, Offset(x, edgeY + 6f), Offset(x + 6f, edgeY), strokeWidth = 1.5f)
-                            drawLine(accent, Offset(x, edgeY), Offset(x + 6f, edgeY + 6f), strokeWidth = 1.5f)
-                            x += step
-                        }
-                    },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(MaterialTheme.colorScheme.errorContainer)
-                        .clickable(enabled = revealed) {
-                            if (isLibrarySlot) vm.deleteEntry(entry.id) else vm.removeFromPlaylist(entry.id)
-                        }
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(if (isLibrarySlot) R.string.common_delete else R.string.music_remove_from_playlist),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                    )
-                }
+            SwipeReorderRow(
+                itemId = entry.id,
+                index = index,
+                itemCount = entries.size,
+                rowH = rowH,
+                reorder = reorder,
+                accent = accent,
+                revealText = revealText,
+                onDelete = { if (isLibrarySlot) vm.deleteEntry(entry.id) else vm.removeFromPlaylist(entry.id) },
+                onMove = { delta -> vm.moveEntry(entry.id, delta) },
+            ) { modifier, revealed, collapse ->
                 EntryRow(
                     entry = entry,
                     isCurrent = playbackState.currentEntry?.id == entry.id,
                     isPlaying = playbackState.isPlaying,
-                    onClick = {
-                        // 已滑出时前景点一下收回去，不误触播放（左滑手势与点即播放不冲突）
-                        if (revealed) scope.launch { offsetX.animateTo(0f) } else vm.play(entry)
-                    },
-                    modifier = Modifier
-                        .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                        .background(MaterialTheme.colorScheme.surface)
-                        .pointerInput(entry.id) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    scope.launch {
-                                        offsetX.animateTo(if (offsetX.value <= -revealPx * 0.5f) -revealPx else 0f)
-                                    }
-                                },
-                                onDragCancel = {
-                                    scope.launch { offsetX.animateTo(0f) }
-                                },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                scope.launch {
-                                    offsetX.snapTo((offsetX.value + dragAmount).coerceIn(-revealPx, 0f))
-                                }
-                            }
-                        }
-                        .pointerInput(entry.id, index, entries.size) {
-                            // key 带上 index 与条目数：排序提交后列表重排，这个手势必须重启，
-                            // 否则 lambda 里捕获的 index/lastIndex 是上一次组合的旧值（ProviderPage 里
-                            // models 在弹窗内不变、没这个问题；本页每次挪完都 refresh，必须带）
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { dragY = 0f; draggingId = entry.id },
-                                onDragEnd = {
-                                    val dt = dropTarget
-                                    if (dt != null && dt.first != index) vm.moveEntry(entry.id, dt.first - index)
-                                    dragY = 0f; draggingId = null; dropTarget = null
-                                },
-                                onDragCancel = {
-                                    dragY = 0f; draggingId = null; dropTarget = null
-                                },
-                            ) { change, drag ->
-                                change.consume()
-                                dragY += drag.y
-                                // 越过半个行高就锁定相邻行；before=指针在上半(插到该行前)，after=下半（同 ProviderPage）
-                                val delta = (dragY / rowH).toInt()
-                                val target = (index + delta).coerceIn(0, entries.lastIndex)
-                                dropTarget = if (target == index) null else target to (delta < 0)
-                            }
-                        },
+                    // 已滑出时前景点一下收回去，不误触播放（左滑手势与点即播放不冲突）
+                    onClick = { if (revealed) collapse() else vm.play(entry) },
+                    modifier = modifier,
                 )
             }
         }
@@ -547,6 +576,11 @@ private fun PlaylistManagerList(
 ) {
     // 新建那一行的默认名在 Compose 上下文取好再交给 lambda：stringResource 不能在非组合调用里跑
     val newName = stringResource(R.string.music_new_playlist_default)
+    // 与歌曲列表共用 SwipeReorderRow：左滑＝解散这张盘、长按＝调盘序（人裁 2026-12-24：对齐歌曲手势）
+    val reorder = remember { ReorderState() }
+    val rowH = with(LocalDensity.current) { 64.dp.toPx() }
+    val accent = MaterialTheme.colorScheme.primary
+    val revealText = stringResource(R.string.common_delete)
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "new-playlist") {
             AddRow(onClick = { vm.createPlaylist(newName) }, labelRes = R.string.music_new_playlist_default)
@@ -561,33 +595,39 @@ private fun PlaylistManagerList(
                 )
             }
         }
-        items(playlists, key = { it.id }) { playlist ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CoverPlaceholder(name = playlist.name, modifier = Modifier.size(48.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(playlist.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.music_entries_count, counts[playlist.id] ?: 0),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = { vm.movePlaylist(playlist.id, -1) }) {
-                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = stringResource(R.string.music_move_up))
-                }
-                IconButton(onClick = { vm.movePlaylist(playlist.id, 1) }) {
-                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(R.string.music_move_down))
-                }
-                IconButton(onClick = { vm.beginRename(playlist) }) {
-                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.music_rename))
-                }
-                IconButton(onClick = { vm.deletePlaylist(playlist.id) }) {
-                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.common_delete),
-                        tint = MaterialTheme.colorScheme.error)
+        itemsIndexed(playlists, key = { _, p -> p.id }) { index, playlist ->
+            SwipeReorderRow(
+                itemId = playlist.id,
+                index = index,
+                itemCount = playlists.size,
+                rowH = rowH,
+                reorder = reorder,
+                accent = accent,
+                revealText = revealText,
+                onDelete = { vm.deletePlaylist(playlist.id) },
+                onMove = { delta -> vm.movePlaylist(playlist.id, delta) },
+            ) { modifier, revealed, collapse ->
+                Row(
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = revealed) { collapse() }
+                        .padding(vertical = 8.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoverPlaceholder(name = playlist.name, modifier = Modifier.size(48.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(playlist.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.music_entries_count, counts[playlist.id] ?: 0),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    // 重命名没动：人裁只把「上下 + 删除」换成歌曲那套手势
+                    IconButton(onClick = { vm.beginRename(playlist) }) {
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.music_rename))
+                    }
                 }
             }
         }
