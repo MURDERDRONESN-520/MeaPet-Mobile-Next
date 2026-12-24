@@ -82,7 +82,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -90,6 +90,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -355,16 +356,23 @@ private fun EntryList(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // 提层级（真机验收 12-24 判红）：LazyColumn 按文档序绘制，向下拖时文档序在后的行
+                    // 会盖在跟手的行之上。zIndex 让同一批兄弟项按 zIndex 重排绘制序，正拖的那行浮在最上。
+                    .zIndex(if (dragging) 1f else 0f)
                     .graphicsLayer {
                         alpha = if (dragging) 0.5f else 1f
                         translationY = if (dragging) dragY else 0f
                     }
-                    // 斜纹细线：对齐 ProviderPage/dsh 的 55°/125° 斑马线，画在目标行的上/下边缘
-                    .drawBehind {
+                    // 斜纹细线：对齐 ProviderPage/dsh 的 55°/125° 斑马线，画在目标行的上/下边缘。
+                    // 用 drawWithContent 先 drawContent 再画线，而不是 ProviderPage 的 drawBehind：
+                    // 本页行与行紧贴、前景有不透明 surface 底色，drawBehind 会被行内容整个盖掉
+                    // （ProviderPage 靠行间 4dp Spacer 才露出）。
+                    .drawWithContent {
+                        drawContent()
                         val edgeY = when (dropEdge) {
                             EntryDropEdge.BEFORE -> 0f
                             EntryDropEdge.AFTER -> size.height
-                            null -> return@drawBehind
+                            null -> return@drawWithContent
                         }
                         val step = 7f
                         var x = -size.height
