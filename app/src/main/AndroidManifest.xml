@@ -37,6 +37,10 @@ SOFTWARE.
     <!-- Required for floating overlay window -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- pet-keepalive：boot 唤醒入口（反证 1）。漏此行时 HyperOS 在 enqueue 阶段直接拒
+         BOOT_COMPLETED（实测 12-25：dumpsys broadcasts history「skipped by policy at enqueue:
+         Permission Denial … requires RECEIVE_BOOT_COMPLETED」），receiver 收了声明也不响。 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:targetApi="34" />
     <!-- fa-asr 步骤2：麦克风前台服务类型 + 录音权限。Android 12/13+ 非 microphone 类型前台服务时
          AudioRecord 静默喂全零帧（不报错），悬浮窗 specialUse 正落在坑里，必须补此类型。 -->
@@ -187,10 +191,13 @@ SOFTWARE.
         </service>
 
         <!-- 在场唤醒入口：BOOT（反证 1）+ 闹钟链 BEAT（反证 2）共用一个接收器。
-             exported=false——BOOT 广播系统直投本应用组件即可，不需对外。 -->
+             exported=true 是收系统隐式广播（BOOT_COMPLETED 由 system_server uid 1000 发出）的前提
+             ——exported=false 时广播根本不投递（实测 12-25：接收器注册在案、Denial 已消、但零到达）。
+             对外面可接受：BOOT 非 protected broadcast，但外部伪造广播只触发本进程冷启 + 一行 log，
+             起机器仍须本进程注册表里有真实 demand（内存态，外部写不进）。 -->
         <receiver
             android:name=".keepalive.KeepAliveBootReceiver"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
