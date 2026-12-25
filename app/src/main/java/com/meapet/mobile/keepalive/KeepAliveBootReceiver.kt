@@ -26,16 +26,29 @@ import android.util.Log
 /**
  * 在场唤醒的统一入口：BOOT（开机自续，反证 1 的实测对象）与 ALARM（闹钟链一拍，反证 2）共用。
  *
- * 行为一致：到达即记一行观测 log，再按注册表决定要不要起机器。骨架阶段注册表在
- * boot 后必为空（声明不残留），所以 boot 一拍的真实读数预期是
- * `wakeup: registry empty, no demand`——**它本身就是反证 1 的判定行**：
- * vivo ROM 放不放行 boot 广播、App 进程起没起，都从这一行数出来。
+ * 判红④修复保持：BOOT 到达即**同步**走 [PetKeepAlive.onBootWakeup]——boot 冷启进程处于
+ * cached 态（实测 adj 905），lowmemorykiller 在 onReceive 后 ~28ms 就下刀，异步恢复需求
+ * （等 warmUp/awaitLoaded）输竞态。同步入口经已建好的 container（`MeaPetApplication.onCreate`
+ * 里 `container = AppContainer(this)` 是同步的，`petKeepAlive` lazy 构建无网络/无 IO）。
+ *
+ * BEAT 一拍只重排链、不起服务（判红⑤：alarm 唤醒无 FGS 豁免）。
  */
 class KeepAliveBootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         Log.d(TAG, "wakeup received action=${intent.action}")
-        KeepAliveChain.handleWakeup(context)
+        // container 尚未初始化完成就到达（理论上 onCreate 同步段之后才会分发广播）：
+        // 如实放弃这一拍，不崩、不硬造需求。
+        val app = context.applicationContext as? com.meapet.mobile.app.MeaPetApplication
+        val keepAlive = runCatching { app?.container?.petKeepAlive }.getOrNull()
+        if (keepAlive == null) {
+            Log.w(TAG, "wakeup dropped: container/petKeepAlive 未就绪")
+            return
+        }
+        when (intent.action) {
+            KeepAliveChain.ACTION_BEAT -> keepAlive.onBeat()
+            else -> keepAlive.onBootWakeup()
+        }
     }
 
     companion object {
