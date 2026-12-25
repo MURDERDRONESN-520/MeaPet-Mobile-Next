@@ -1505,4 +1505,10 @@ SOFTWARE.
     <string name="shortcut_settings_short">设置</string>
     <string name="shortcut_settings_long">打开 MeaPet 设置</string>
     <string name="shortcut_disabled">快捷方式暂不可用</string>
+
+    <!-- pet-keepalive-system（骨架）：常驻通知 = 保活机器的组成部分（16 层：必要性是保活，非呈现设计） -->
+    <string name="keepalive_channel_name">桌宠在场</string>
+    <string name="keepalive_channel_desc">桌宠保活机器的常驻通知</string>
+    <string name="keepalive_notification_title">桌宠在场</string>
+    <string name="keepalive_notification_text">保活机器运行中</string>
 </resources>

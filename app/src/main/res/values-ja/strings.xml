@@ -1485,4 +1485,10 @@ SOFTWARE.
     <string name="shortcut_settings_short">設定</string>
     <string name="shortcut_settings_long">MeaPet 設定を開く</string>
     <string name="shortcut_disabled">ショートカットは利用できません</string>
+
+    <!-- pet-keepalive-system（スケルトン）：常駐通知＝保活機械の一部（16 層） -->
+    <string name="keepalive_channel_name">ペット常駐</string>
+    <string name="keepalive_channel_desc">ペット保活機械の常駐通知</string>
+    <string name="keepalive_notification_title">ペット常駐中</string>
+    <string name="keepalive_notification_text">保活機械稼働中</string>
 </resources>

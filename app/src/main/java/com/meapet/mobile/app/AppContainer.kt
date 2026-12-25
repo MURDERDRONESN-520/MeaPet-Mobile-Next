@@ -764,6 +764,19 @@ class AppContainer(
         )
     }
 
+    /**
+     * 桌宠保活系统（pet-keepalive-system）：与 initiativeKernel 平级的顶层系统（第十三层裁定），
+     * 声明序紧随 [chatService] = 层级裁定的字面落地（仅次于聊天系统）。互不引用、
+     * 消费者侧单向依赖（自发起 → 保活）。契约 = acquire/release（注册制，第十七层推导稿落码）。
+     */
+    val petKeepAlive: com.meapet.mobile.keepalive.PetKeepAlive by lazy {
+        com.meapet.mobile.keepalive.PetKeepAlive(context)
+    }
+
+    /** 唤醒接收器侧的注册表入口（lazy 构建无副作用：起机器只发生在 acquire）。 */
+    val keepAliveRegistry: com.meapet.mobile.keepalive.KeepAliveRegistry
+        get() = petKeepAlive.registry
+
     /** 本地 VLM 描述器（readers/LocalVlmReader）：引擎懒取仍走 [smolVlmEngine]
      *  （模型未导入返回 null，描述器据此返回 null，调用方如实说明，不替用户加载权重）。 */
     val localVlmReader: com.meapet.mobile.vision.readers.LocalVlmReader by lazy {
@@ -1371,6 +1384,19 @@ class AppContainer(
             // 且容量探测的 401 会被负缓存。丢弃可能用空 Key 建好的客户端，保证首次请求正确。
             settingsManager.awaitLoaded()
             reloadClient()
+            // pet-keepalive 骨架（仅 DEBUG 构建）：awaitLoaded 之后注册「在场」需求——
+            // 这就是 K4（boot 恢复次序）的现值落点：boot 广播 → Application.onCreate → warmUp →
+            // awaitLoaded → acquire → 机器起 + 闹钟链 arm。反证 1/2 的 logcat 读数从这条链出。
+            // release 构建不注册：真实消费者（initiativeKernel、悬浮窗改接）都在 M 阶段，
+            // 没消费者就不留常驻 FGS（不留假在场）。
+            launch {
+                if (!com.meapet.mobile.BuildConfig.DEBUG) return@launch
+                petKeepAlive.acquire(
+                    com.meapet.mobile.keepalive.PetKeepAlive.SKELETON_CONSUMER,
+                    com.meapet.mobile.keepalive.KeepAliveKind.Background,
+                    com.meapet.mobile.keepalive.RestartPolicy.Sticky,
+                )
+            }
             // MCP 服务器连接与工具发现：配置为空时只是订阅一次空列表，不产生网络请求。
             mcpManager.start()
             // 首次启动后台探测上下文容量（失败降级兜底；手填值优先，不覆盖）
