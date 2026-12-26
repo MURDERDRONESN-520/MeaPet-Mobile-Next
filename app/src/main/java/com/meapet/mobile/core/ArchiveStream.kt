@@ -188,7 +188,7 @@ class ArchiveStream private constructor(
     /** 关闭当前条目（跳过未读完的条目时必须调，语义同 [ZipInputStream.closeEntry]）。 */
     fun closeEntry() {
         zip?.closeEntry()
-        tar?.closeEntry()
+        // tar 无 closeEntry：TarArchiveInputStream.getNextEntry 自己会跳过当前条目剩余字节
         indexed?.closeCurrent()
         // gzSingle 只有一个条目，无需按条目关闭
     }
@@ -218,14 +218,17 @@ class ArchiveStream private constructor(
             }.getOrNull()
 
         /** 便捷口：自己解析显示名再开流。各导入点的两趟循环都用它。 */
-        fun openFor(resolver: ContentResolver, uri: Uri, input: InputStream): ArchiveStream =
+        fun openFor(resolver: ContentResolver, uri: Uri, input: InputStream?): ArchiveStream =
             open(input, displayName(resolver, uri))
 
         /**
          * 打开任意受支持格式的归档流。魔数优先、扩展名兜底；都不认识抛 [IOException]。
          * 返回的流由本类负责关闭（顺序路会顺带关掉传入的 [input]）。
+         * [input] 可空：`ContentResolver.openInputStream` 带 @Nullable，三个模型管理器的
+         * 第二趟循环直接 `.use { }` 进来的就是可空引用——空流在这里拒掉。
          */
-        fun open(input: InputStream, fileName: String?): ArchiveStream {
+        fun open(input: InputStream?, fileName: String?): ArchiveStream {
+            if (input == null) throw IOException("无法读取所选文件")
             val buffered = if (input is BufferedInputStream) input else BufferedInputStream(input, 16 * 1024)
             buffered.mark(300)
             // 读 263 字节够看到 tar 的 ustar 魔数（偏移 257）；zip/rar/7z/gz 只看前几字节
