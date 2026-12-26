@@ -26,9 +26,14 @@
 
 package com.meapet.mobile.ui.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import com.meapet.mobile.R
 import com.meapet.mobile.avatar.AvatarSpec
+import com.meapet.mobile.ui.theme.MD3Motion
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatRole
 import com.meapet.mobile.chat.ChatService
@@ -453,7 +459,13 @@ private fun AssistantBubble(
                             .graphicsLayer { rotationZ = rotation }
                             .clickable { expanded = !expanded },
                     )
-                    if (expanded) {
+                    // 思考正文展开/收起：垂直伸缩 + 淡入淡出（md3_animations_kotlin_guide 5.3），
+                    // 顺滑弹簧统一令牌，不再瞬间弹出。
+                    AnimatedVisibility(
+                        visible = expanded,
+                        enter = expandVertically(animationSpec = MD3Motion.smoothSpring()) + fadeIn(),
+                        exit = shrinkVertically(animationSpec = MD3Motion.smoothSpring()) + fadeOut()
+                    ) {
                         Text(
                             text = message.reasoning!!,
                             style = MaterialTheme.typography.bodySmall,

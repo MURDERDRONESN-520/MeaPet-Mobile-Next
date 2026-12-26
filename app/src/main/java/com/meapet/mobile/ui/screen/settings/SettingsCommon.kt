@@ -27,8 +27,7 @@ package com.meapet.mobile.ui.screen.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -81,6 +81,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
+import com.meapet.mobile.ui.theme.MD3Motion
 import kotlinx.coroutines.launch
 
 // ═══════════════════════════════════════════════════
@@ -298,18 +299,13 @@ internal fun SettingsCard(
     }
 }
 
-/** 设置子项统一沿垂直方向展开、收起（llz 联网搜索区同款）。 */
+/** 设置子项统一沿垂直方向展开、收起（llz 联网搜索区同款）。弹簧统一到 MD3 动效令牌。 */
 @Composable
 internal fun SettingsExpandableContent(visible: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(
         visible = visible,
-        enter = expandVertically(
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        ) + fadeIn(),
-        exit = shrinkVertically() + fadeOut()
+        enter = expandVertically(animationSpec = MD3Motion.smoothSpring()) + fadeIn(),
+        exit = shrinkVertically(animationSpec = MD3Motion.smoothSpring()) + fadeOut()
     ) {
         content()
     }
@@ -398,11 +394,16 @@ internal fun SettingsSwitchRow(
     }
 }
 
-/** 轻量进度条（包一层避免引入额外 import 差异）。 */
+/** 轻量进度条（包一层避免引入额外 import 差异）。进度变化经 animateFloatAsState 平滑过渡（指南 3.1）。 */
 @Composable
 internal fun LinearProgressLike(progress: Float) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = "linearProgress"
+    )
     LinearProgressIndicator(
-        progress = { progress.coerceIn(0f, 1f) },
+        progress = { animatedProgress },
         modifier = Modifier
             .fillMaxWidth()
             .height(6.dp)
