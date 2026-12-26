@@ -46,6 +46,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Maven Central 的公共镜像（兜底）：GitHub runner 的出口 IP 常被 Central 限流
+        // （2026-12-26 拉 org.tukaani:xz 吃 429，整轮 Build 挂）。Central 命中不了的
+        // 模块才会问到这儿；制品与 Central 同源，校验和一致。
+        maven("https://maven.aliyun.com/repository/public")
         // sherpa-onnx Android AAR（含 JNI + libonnxruntime.so），仅这些 group 走 JitPack，避免拖慢其它依赖解析。
         // v1.13.0 group 是 com.github.k2-fsa（ORT 1.24.3，与 onnxruntime-android 对齐）；
         // v2.x group 是 com.github.k2-fsa.sherpa-onnx（ORT 1.28.2）。
