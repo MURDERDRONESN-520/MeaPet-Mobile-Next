@@ -44,9 +44,9 @@ import com.meapet.mobile.core.AppInfo
 // ═══════════════════════════════════════════════════
 // 硬编码在此而非 local.properties：修订政策必然改动本文件文案，版本号/日期随代码一起
 // 提交，避免放配置里时漏改。
-const val PRIVACY_POLICY_VERSION = "1.6"
+const val PRIVACY_POLICY_VERSION = "1.7"
 const val PRIVACY_POLICY_EFFECTIVE_DATE = "2026-07-29"
-const val PRIVACY_POLICY_UPDATE_DATE = "2026-12-25"
+const val PRIVACY_POLICY_UPDATE_DATE = "2026-12-27"
 
 /**
  * 「数据导出与自动备份」小节：这一节的真值由应用自身的数据通道决定。
@@ -119,6 +119,16 @@ private fun PrivacyPolicyWithoutSdk() {
                 R.string.privacy_contact_body,
                 AppInfo.devName, AppInfo.gitRepoUrl, AppInfo.contactEmail, AppInfo.authorBilibiliUrl,
             ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    // 责任人（人裁 2026-12-27）：全文最底下的署名块——这份政策与数据处理由谁负责。
+    // 署名随 AppInfo 注入走（与概述主体、联系邮箱同一来源），fork 换维护者时署名跟着换。
+    PrivacySection(stringResource(R.string.privacy_section_owner)) {
+        Text(
+            text = "Signed-off-By: ${AppInfo.devName} <${AppInfo.contactEmail}>",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -162,6 +162,8 @@ SOFTWARE.
     <string name="settings_about_link_author_bilibili">Author\'s Bilibili (FlexiAtom)</string>
     <string name="settings_about_link_repo">Code repository</string>
     <string name="settings_about_link_qq">QQ chat group</string>
+    <!-- About page "Copy author phone" (owner decision 2026-12-27): click writes to clipboard; the number itself lives in AppInfo -->
+    <string name="settings_about_link_author_phone">Copy author phone (FlexiAtom)</string>
     <string name="settings_about_tech_stack">Tech stack: Ayagami (Rust + wgpu) · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">Updates</string>
     <string name="settings_update_auto_check">Check for updates on launch</string>
@@ -779,6 +781,8 @@ SOFTWARE.
     <string name="privacy_rights_bullet_1">You can clear the app\'s data at any time to delete locally stored configuration and records</string>
     <string name="privacy_section_contact">6. Contact us</string>
     <string name="privacy_contact_body">The subject of this privacy policy is %1$s. For any questions about privacy and data handling, contact the Developer through the Issues of the code repository (%2$s), email (%3$s), or the author\'s Bilibili page (%4$s).</string>
+    <!-- Owner block (owner decision 2026-12-27): the signature at the very bottom of the privacy policy -->
+    <string name="privacy_section_owner">Responsible person</string>
     <string name="privacy_version_fmt">Version: %1$s</string>
     <string name="privacy_effective_fmt">Effective: %1$s</string>
     <string name="privacy_updated_fmt">Last revised: %1$s</string>

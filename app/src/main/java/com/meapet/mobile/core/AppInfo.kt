@@ -46,9 +46,14 @@ object AppInfo {
     /** 开发者名称。 */
     val devName: String = BuildConfig.DEV_NAME.ifBlank { "FlexiAtom" }
 
-    /** 代码仓库主页地址。 */
+    /**
+     * 代码仓库主页地址。
+     *
+     * 2026-12-27 随发布线搬家（人裁）：旧仓 mea-pet-mobile-fork-fo-pr 已在其 README 里
+     * 自证废弃并指向新仓；本兜底随之换成 Next 线仓库，隐私政策的「联系我们」同吃这一注入。
+     */
     val gitRepoUrl: String = BuildConfig.GIT_REPO_URL.ifBlank {
-        "https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr"
+        "https://gitee.com/flexiatom/MeaPet-Mobile-Next"
     }
 
     /**
@@ -64,6 +69,11 @@ object AppInfo {
     /** 联系邮箱（隐私政策「联系我们」入口之一）。 */
     val contactEmail: String = BuildConfig.CONTACT_EMAIL.ifBlank {
         "3685587367@qq.com"
+    }
+
+    /** 作者电话（关于页「复制作者电话」用；2026-12-27 人裁新增，分叉时按需替换或留空）。 */
+    val authorPhone: String = BuildConfig.AUTHOR_PHONE.ifBlank {
+        "18525515206"
     }
 
     /** 作者 B 站主页（关于页链接行与隐私政策「联系我们」共用同一注入）。 */

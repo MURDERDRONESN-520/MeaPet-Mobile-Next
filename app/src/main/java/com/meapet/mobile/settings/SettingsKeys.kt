@@ -361,7 +361,7 @@ object SettingsKeys {
      * 2026-11-04 曾裁「用户自填、空=不检查」（因旧默认值误指上游作者仓库）；
      * 2026-12-01 人裁改为**预填本 fork 自己的 Gitee 仓库**——出厂即检查本站发布线，
      * 用户仍可在关于页清空（空=不检查）或改填别的 releases API。
-     * 默认值见 [Defaults.UPDATE_CHECK_URL]，实测 GET 返回 200 + releases 数组。
+     * 默认值见 [Defaults.UPDATE_CHECK_URL]，新仓地址实测 GET 返回 200（尚未发版时为 `[]`）。
      */
     const val UPDATE_CHECK_URL = "update_check_url"
 
@@ -693,8 +693,13 @@ object SettingsKeys {
         const val AVATAR = ""
         const val SHOW_AVATAR = true
         const val PET_TEXTURE_MAX_EDGE = 2048
-        /** 预填本 fork 的 Gitee releases API（2026-12-01 人裁；用户可清空=不检查）。 */
-        const val UPDATE_CHECK_URL = "https://gitee.com/api/v5/repos/flexiatom/mea-pet-mobile-fork-fo-pr/releases"
+        /**
+         * 预填本 fork 的 Gitee releases API（2026-12-01 人裁；用户可清空=不检查）。
+         * 2026-12-27 随发布线搬家换成 Next 线仓库（人裁「需要同时把更新检查地址改了」）：
+         * 实测新仓 API 返回 200 + `[]`（仓库已建、尚未发版），[UpdateChecker] 对空清单走
+         * 「暂无发行版」文案，不误报解析失败。
+         */
+        const val UPDATE_CHECK_URL = "https://gitee.com/api/v5/repos/flexiatom/MeaPet-Mobile-Next/releases"
         const val PET_OFFSET_X = 0f
         const val PET_OFFSET_Y = 0f
         const val PET_SCALE = 1f

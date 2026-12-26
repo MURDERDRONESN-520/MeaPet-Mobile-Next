@@ -139,7 +139,8 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(3.dp))
-    // 四条链接横排、放不下自动折行（人 2026-12-25 裁：原先一链一行被误回退过，照裁定重落）
+    // 五条信息行横排、放不下自动折行（人 2026-12-25 裁：原先一链一行被误回退过，照裁定重落；
+    // 2026-12-27 增「复制作者电话」成第五项——它不是链接，是点击写剪贴板）
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -159,6 +160,28 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
         LinkItem(
             stringResource(R.string.settings_about_link_qq),
             AppInfo.qqGroupUrl, uriHandler, linkStyle
+        )
+        // 复制作者电话（人裁 2026-12-27）：不是链接——点击写入系统剪贴板并 Toast，样式与链接同族
+        val phoneText = stringResource(R.string.settings_about_link_author_phone)
+        val copyDoneText = stringResource(R.string.toolbox_ocr_copy_done)
+        Text(
+            phoneText,
+            style = linkStyle.copy(
+                color = MaterialTheme.colorScheme.primary,
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            ),
+            modifier = Modifier.clickable {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                    as android.content.ClipboardManager
+                clipboard.setPrimaryClip(
+                    android.content.ClipData.newPlainText("MeaPet author phone", AppInfo.authorPhone)
+                )
+                android.widget.Toast.makeText(
+                    context,
+                    copyDoneText,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            },
         )
     }
 

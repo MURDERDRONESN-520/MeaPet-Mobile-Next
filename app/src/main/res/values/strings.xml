@@ -164,6 +164,8 @@ SOFTWARE.
     <string name="settings_about_link_author_bilibili">作者B站主页（FlexiAtom）</string>
     <string name="settings_about_link_repo">代码仓库</string>
     <string name="settings_about_link_qq">交流 QQ 群</string>
+    <!-- 关于页「复制作者电话」（人裁 2026-12-27）：点击写入剪贴板，号码本体在 AppInfo 注入 -->
+    <string name="settings_about_link_author_phone">复制作者电话（FlexiAtom）</string>
     <string name="settings_about_tech_stack">技术栈：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">更新</string>
     <string name="settings_update_auto_check">启动时自动检查更新</string>
@@ -783,6 +785,8 @@ SOFTWARE.
     <string name="privacy_rights_bullet_1">你可以随时清除应用数据，以删除本地保存的配置与记录</string>
     <string name="privacy_section_contact">六、联系我们</string>
     <string name="privacy_contact_body">本隐私策略主体为 %1$s。如有任何关于隐私与数据处理的疑问，可通过代码仓库（%2$s）Issues、邮箱（%3$s）或作者 B 站主页（%4$s）联系开发者。</string>
+    <!-- 责任人（人裁 2026-12-27）：隐私政策全文最底下的署名块 -->
+    <string name="privacy_section_owner">责任人</string>
     <string name="privacy_version_fmt">版本：%1$s</string>
     <string name="privacy_effective_fmt">生效时间：%1$s</string>
     <string name="privacy_updated_fmt">修订时间：%1$s</string>
