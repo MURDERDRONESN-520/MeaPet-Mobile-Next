@@ -724,6 +724,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             // 读 PetFiles.modelDir，source 没定过时读到内置初值。建窗前先等定源完成，
             // 首帧按真值加载——不闪内置再换。与主界面共用统一后端（PetRenderBackend），同一信号。
             com.meapet.mobile.live2d.PetFormApplier.awaitInitialFormApplied()
+            // 触摸穿透锁定是「本次悬浮窗存活期」的状态（用户 2026-12-26 裁）：
+            // 悬浮窗一关就回默认（解锁），下次开窗默认可触摸——防止关了再开发现怎么都点不动。
+            // 与 onDestroy 的复位成对：这里兜「上次没走 onDestroy（被系统杀/崩溃）」的残留。
+            if (settings?.isOverlayTouchLocked() == true) {
+                runCatching { settings.setOverlayTouchLocked(false) }
+            }
             createFloatingWindow()
             initOverlayWindows()
             // 0.5 秒窗口位置轮询（用户 2026-12-19 要求）：让 getevent 的 IO 回调能读到
@@ -951,6 +957,14 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     override fun onDestroy() {
         Live2dRenderState.setRunning(false)
         Live2dRenderState.setOverlayActive(false)
+        // 悬浮窗关闭 → 触摸穿透锁定回默认（解锁）：下次开窗默认可触摸。
+        // serviceScope 下面会 cancel，所以借 applicationScope 写这一笔。
+        (application as? MeaPetApplication)?.container?.let { container ->
+            val sm = container.settingsManager
+            if (sm.isOverlayTouchLocked()) {
+                container.applicationScope.launch { runCatching { sm.setOverlayTouchLocked(false) } }
+            }
+        }
         // 注销截屏自窗排除钩子（仅当仍登记的是本实例才清，避免误清后来接管的实例）
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController
             ?.takeIf { it.captureShield === this }?.captureShield = null
