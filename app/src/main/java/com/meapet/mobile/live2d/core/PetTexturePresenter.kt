@@ -117,6 +117,9 @@ class PetTexturePresenter {
     }
 
     private fun upload(pixels: ByteArray, edgeMargin: Int) {
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
+        pixelsBuf.clear(); pixelsBuf.put(pixels); pixelsBuf.position(0)
         if (edgeMargin > 0) {
             // overlay-stray-line：悬浮窗的 windowUv 会把窗口透明带（fit 的 letterbox /
             // fixedScale 的留白）沿 v 反解到纹理 [0,1] 之外，纹理 WRAP 是 CLAMP_TO_EDGE，
@@ -124,11 +127,12 @@ class PetTexturePresenter {
             // 钉满整条带 → 窗里一条不属于立绘的垂直亮线。主界面 fullUv 恰 [0,1]
             // 永不越界，看不到这条带——两前端对同一纹理的唯一差异（evidence 2026-12-11）。
             // 外圈恒透明后 clamp 只会拉伸透明：letterbox 回归「应当是空的」本意。
-            zeroTransparentEdge(pixels, PetRenderBackend.frameWidth, PetRenderBackend.frameHeight, edgeMargin)
+            //
+            // perf: buffer-reuse——清零改在 [pixelsBuf] 这份拷贝上做、不动源数组：
+            // 源数组是共享帧缓冲（同帧去重时两窗拿同一块），就地清零会与主界面
+            // 并发上传竞态（主界面可能上传到已清外圈的版本，边缘留透明边）。
+            zeroTransparentEdgeBuf(pixelsBuf, PetRenderBackend.frameWidth, PetRenderBackend.frameHeight, edgeMargin)
         }
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
-        pixelsBuf.clear(); pixelsBuf.put(pixels); pixelsBuf.position(0)
         GLES20.glTexImage2D(
             GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
             PetRenderBackend.frameWidth, PetRenderBackend.frameHeight, 0,
@@ -160,6 +164,41 @@ class PetTexturePresenter {
                 java.util.Arrays.fill(pixels, row, row + m * 4, 0.toByte())
                 java.util.Arrays.fill(pixels, row + (w - m) * 4, row + w * 4, 0.toByte())
             }
+        }
+
+        /** [zeroTransparentEdgeBuf] 用的零块（只读，跨线程共享安全）。 */
+        private val edgeZeroChunk = ByteArray(8192)
+
+        /**
+         * [zeroTransparentEdge] 的 ByteBuffer 版：在**已拷贝好**的缓冲里清外圈，
+         * 不改源 ByteArray。perf: buffer-reuse——源数组是共享帧缓冲（同帧去重时
+         * 两窗拿同一块），就地改会与另一窗的并发上传竞态。调用前缓冲须已
+         * position(0) 且装好整帧；调用后恢复 position(0) 供 glTexImage2D 读取。
+         */
+        internal fun zeroTransparentEdgeBuf(buf: java.nio.ByteBuffer, w: Int, h: Int, margin: Int) {
+            require(buf.remaining() >= w * h * 4) { "buffer too small for ${w}x${h}" }
+            val m = margin.coerceAtMost((minOf(w, h) - 1) / 2) // 至少留 1 行/列中心不被清
+            fun zeroSeg(offset: Int, len: Int) {
+                buf.position(offset)
+                var left = len
+                while (left > 0) {
+                    val n = minOf(left, edgeZeroChunk.size)
+                    buf.put(edgeZeroChunk, 0, n)
+                    left -= n
+                }
+            }
+            // 上、下 m 行整行清零
+            for (y in 0 until m) {
+                zeroSeg(y * w * 4, w * 4)
+                zeroSeg((h - 1 - y) * w * 4, w * 4)
+            }
+            // 左、右 m 列逐行清零（上下行区已清，从 m 到 h-m）
+            for (y in m until h - m) {
+                val row = y * w * 4
+                zeroSeg(row, m * 4)
+                zeroSeg(row + (w - m) * 4, m * 4)
+            }
+            buf.position(0)
         }
     }
 
