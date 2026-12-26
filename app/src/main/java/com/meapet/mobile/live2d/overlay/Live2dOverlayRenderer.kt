@@ -62,6 +62,8 @@ class Live2dOverlayRenderer(
     private val contentPadPx: Int = 0,
     /** 边框线宽（px，由服务按密度换算）。 */
     private val boundsThicknessPx: Int = 4,
+    /** 编辑模式四角手柄的边长（px，由服务按密度换算）；<=0 = 不画手柄。 */
+    private val editHandleSizePx: Int = 0,
     private val probeEnabled: Boolean = true,
     private val onContentBox:
         (w: Int, h: Int, centerX: Int, centerY: Int, padPx: Int, units: OverlayContentFit.Units) -> Unit =
@@ -132,6 +134,39 @@ class Live2dOverlayRenderer(
     /** 设置是否画窗口边框（GL 线程投递）。 */
     fun setShowBounds(show: Boolean) {
         showBounds = show
+    }
+
+    @Volatile
+    private var showEditHandles = false
+
+    /** 设置是否画编辑模式的四角手柄（GL 线程投递，overlay-edit-mode）。 */
+    fun setEditHandles(show: Boolean) {
+        showEditHandles = show
+    }
+
+    /**
+     * 编辑模式的四角手柄：四个白色小方块钉在窗口四角（overlay-edit-mode）。
+     * 与 [drawWindowBounds] 同一套 scissor+clear 画法；在边框之后调用，压在线上更醒目。
+     */
+    private fun drawEditHandles() {
+        if (editHandleSizePx <= 0) return
+        val w = minOf(if (boundsW > 0) boundsW else winWidth, winWidth)
+        val h = minOf(if (boundsH > 0) boundsH else winHeight, winHeight)
+        if (w <= 0 || h <= 0) return
+        val s = editHandleSizePx.coerceAtMost(minOf(w, h) / 3)
+        GLES20.glClearColor(1f, 1f, 1f, 1f)
+        GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
+        // GL 原点在左下：左下、右下、左上、右上
+        GLES20.glScissor(0, 0, s, s)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glScissor(w - s, 0, s, s)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glScissor(0, h - s, s, s)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glScissor(w - s, h - s, s, s)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        GLES20.glViewport(0, 0, w, h)
     }
 
     /**
@@ -259,6 +294,7 @@ class Live2dOverlayRenderer(
                 }
                 // 边框要画——三指捏的是窗口，PNG 立绘越窗时它同样是裁切线（11-15 指令）。
                 if (showBounds) drawWindowBounds(boundsThicknessPx)
+                if (showEditHandles) drawEditHandles()
                 return
             }
 
@@ -323,6 +359,7 @@ class Live2dOverlayRenderer(
             // measuredUnits 由服务开机即置为满幅离屏框，两指缩放第一帧就能用。
             if (probeEnabled) probe.step(winWidth, winHeight)
             if (showBounds) drawWindowBounds(boundsThicknessPx)
+            if (showEditHandles) drawEditHandles()
         } catch (e: Exception) {
             Log.e(TAG, "Render error: ${e.message}")
         }

@@ -456,6 +456,9 @@ object SettingsKeys {
      */
     const val OVERLAY_TOUCH_FOLLOW = "overlay_touch_follow"
 
+    /** 悬浮窗「触摸穿透锁定」：true 时窗口带 FLAG_NOT_TOUCHABLE，完全不响应触摸（overlay-touch-lock）。 */
+    const val OVERLAY_TOUCH_LOCKED = "overlay_touch_locked"
+
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
     /**
@@ -686,6 +689,7 @@ object SettingsKeys {
         const val OVERLAY_WIN_AUTO = true
         const val OVERLAY_CONTENT_PROBE_DONE = false
         const val OVERLAY_TOUCH_FOLLOW = true
+        const val OVERLAY_TOUCH_LOCKED = false
         const val AVATAR = ""
         const val SHOW_AVATAR = true
         const val PET_TEXTURE_MAX_EDGE = 2048
@@ -843,6 +847,7 @@ object BackupExportKeys {
         SettingsKeys.FIRST_LAUNCH, SettingsKeys.KNOWLEDGE_CLOUD_SWEEP_ACKED,
         SettingsKeys.KNOWLEDGE_GEN_ACKED, SettingsKeys.OVERLAY_WIN_AUTO,
         SettingsKeys.OVERLAY_CONTENT_PROBE_DONE, SettingsKeys.OVERLAY_TOUCH_FOLLOW,
+        SettingsKeys.OVERLAY_TOUCH_LOCKED,
         SettingsKeys.SCREEN_A11Y_EVER_ENABLED, SettingsKeys.SCREEN_AUTO_TRIGGER_ENABLED,
         SettingsKeys.SCREEN_LOCAL_VISION_ENABLED, SettingsKeys.SCREEN_OCR_ENABLED,
         SettingsKeys.SCREEN_RECOGNITION_ENABLED, SettingsKeys.SCREEN_VISION_CHAT_MODEL,

@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.zip.ZipInputStream
+import com.meapet.mobile.core.ArchiveStream
 
 /** fa-screen-translate 翻译模型导入状态。 */
 sealed interface TranslationModelState {
@@ -89,11 +89,11 @@ class TranslationModelManager(private val context: Context) {
             val resolver = context.contentResolver
             val entries = resolver.openInputStream(uri)?.use { input ->
                 buildList<String> {
-                    ZipInputStream(input).use { zis ->
+                    ArchiveStream.openFor(resolver, uri, input).use { arch ->
                         while (true) {
-                            val e = zis.nextEntry ?: break
+                            val e = arch.nextEntry() ?: break
                             if (!e.isDirectory) add(e.name)
-                            zis.closeEntry()
+                            arch.closeEntry()
                         }
                     }
                 }
@@ -124,17 +124,17 @@ class TranslationModelManager(private val context: Context) {
             val seen = mutableSetOf<String>()
             val maxEntrySize = 1500L * 1024 * 1024  // 1.0GiB 权重 + 余量
             resolver.openInputStream(uri).use { input ->
-                val zis = ZipInputStream(input)
+                val arch = ArchiveStream.openFor(resolver, uri, input)
                 val buf = ByteArray(64 * 1024)
                 while (true) {
-                    val e = zis.nextEntry ?: break
-                    if (e.isDirectory) { zis.closeEntry(); continue }
-                    val rel = relOf(e.name) ?: run { zis.closeEntry(); continue }
+                    val e = arch.nextEntry() ?: break
+                    if (e.isDirectory) { arch.closeEntry(); continue }
+                    val rel = relOf(e.name) ?: run { arch.closeEntry(); continue }
                     if (rel in REQUIRED_MODEL_FILES) {
-                        writeEntry(zis, File(modelDir, rel), maxEntrySize, buf)
+                        writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
                         seen.add(rel)
                     }
-                    zis.closeEntry()
+                    arch.closeEntry()
                 }
             }
             refreshState()
@@ -169,12 +169,12 @@ class TranslationModelManager(private val context: Context) {
         return if (entries.all { it.startsWith("$first/") }) first else ""
     }
 
-    private fun writeEntry(zis: ZipInputStream, target: File, maxSize: Long, buf: ByteArray) {
+    private fun writeEntry(arch: ArchiveStream, target: File, maxSize: Long, buf: ByteArray) {
         var written = 0L
         val part = File(target.path + ".part")
         part.outputStream().use { out ->
             while (true) {
-                val n = zis.read(buf)
+                val n = arch.read(buf)
                 if (n < 0) break
                 written += n
                 if (written > maxSize) throw IllegalStateException("条目过大: ${target.name}")

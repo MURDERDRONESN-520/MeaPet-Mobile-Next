@@ -73,6 +73,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.io.File
 import kotlinx.coroutines.withContext
 
 /**
@@ -97,6 +99,21 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
         /** 双击后延迟开菜单的确认时长，ms——留出时间判断是否会有第三击（三击关悬浮窗）。 */
         private const val TAP_CONFIRM_MS = 250L
+
+        /** 连续轻触达到该数 → 弹「要锁定悬浮窗吗」（overlay-touch-lock，用户 2026-12-26 要求）。 */
+        private const val LOCK_TAP_COUNT = 5
+
+        /** 编辑模式四角手柄的命中半径（dp）——画得小、命中判定放宽，手指够得着。 */
+        private const val EDIT_CORNER_HIT_DP = 36f
+
+        /** 编辑模式四角手柄的绘制边长（dp）。 */
+        private const val EDIT_HANDLE_DP = 14f
+
+        /** 编辑模式里「窗内轻触」的位移上限（dp），超过算拖不算点。 */
+        private const val EDIT_TAP_SLOP_DP = 24f
+
+        /** 全局触摸（getevent）算「轻触」的最长按下时长（ms），超过不算点窗外。 */
+        private const val GLOBAL_TAP_MAX_MS = 400L
 
         /** 内容框四周留白基数（dp）；实际 pad 取 max(本值, 2×实测待机振幅)。 */
         private const val CONTENT_PAD_DP = 8f
@@ -172,9 +189,28 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** 轻触计数与时间戳（区分双击开菜单 / 三击关悬浮窗）。 */
+    /** 轻触计数与时间戳（区分双击开菜单 / 三击关悬浮窗 / 五连击问锁定）。 */
     private var lastTapTime = 0L
     private var tapCount = 0
+
+    /**
+     * 连击裁决（第 3 击起挂起）：等连击窗口过去再看最终计数——
+     * ==3 关悬浮窗（旧语义，只是延后一个窗口判定）；>= [LOCK_TAP_COUNT] 问是否锁定；4 是歧义区间，什么都不做。
+     * 不即时关是为了给五连击留出判定空间（否则第 3 击就把窗关了，永远数不到 5）。
+     */
+    private val pendingBurstResolve = Runnable {
+        when {
+            tapCount >= LOCK_TAP_COUNT -> askLockOverlay()
+            tapCount == 3 -> {
+                closeMenuIntent()
+                mainHandler.removeCallbacks(pendingShowPoetry)
+                Log.d(TAG, "Triple-tap: closing overlay")
+                stopSelf()
+            }
+            else -> Unit
+        }
+        tapCount = 0
+    }
 
     /**
      * 单击取诗：首击后等 [TAP_INTERVAL_MS] 确认不是双击/三击再触发（延迟确认，与双击开菜单同模式）。
@@ -260,6 +296,14 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** Live2D 悬浮窗当前透明度（内存态，不保存）。 */
     private var overlayAlpha = 1f
 
+    // ── 触摸穿透锁定（overlay-touch-lock）与边框编辑模式 ──
+    /** 当前窗是否带 FLAG_NOT_TOUCHABLE（建窗时读设置；变更靠 [observeOverlayTouchLock] 重建）。 */
+    @Volatile
+    private var overlayTouchLocked = false
+
+    /** 「要锁定悬浮窗吗」询问窗（五连击触发；null = 没在显示）。 */
+    private var lockAskWindow: OverlayLockAskWindow? = null
+
     /** Screen-density conversion cache */
     private var _density = 0f
     private val density: Float get() {
@@ -297,6 +341,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** 全局触摸坐标的最大值（所有设备里取最大，兼容旧的「X/Y 各一个 max」口径；0 = 未知）。 */
     @Volatile private var touchMaxX = 0
     @Volatile private var touchMaxY = 0
+    /** 全局触摸最近一次按下时刻（ms）与最近位置（px；-1 = 还没收到过坐标）。映射函数给 Float，这里跟着用 Float。 */
+    @Volatile private var globalTouchDownAtMs = 0L
+    @Volatile private var globalLastTouchPx = -1f
+    @Volatile private var globalLastTouchPy = -1f
     /** 本次悬浮窗生命周期内是否已经提示过「没 Shizuku 授权，全局跟手不可用」（只提醒一次）。 */
     private var touchFollowNoticeShown = false
 
@@ -313,6 +361,46 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     /** 0.5 秒位置轮询 job（窗口建好后启动，onDestroy 取消）。 */
     private var windowPosPollJob: Job? = null
+
+    // ── 悬浮窗位置持久化（overlay-position-persist，用户 2026-12-26 要求）──
+    // 「固定文件」：files/overlay_window_position.json，存窗口左上角的屏幕比例坐标（xRatio/yRatio）。
+    // 为什么存比例不存像素：跨分辨率/横竖屏还原时比例更稳。大小不在这里——它归 spec
+    // （winHDp/ratio 已由 persistSpec 落 DataStore），这里只补位置这块缺口。
+    // 落盘时机：0.5s 轮询差量写（拖动中最多每 0.5s 一笔，停手后最后一笔即终值）+ 重建/销毁立即写。
+    private var lastSavedPosX = Int.MIN_VALUE
+    private var lastSavedPosY = Int.MIN_VALUE
+
+    private fun savedPositionFile(): File = File(filesDir, "overlay_window_position.json")
+
+    /** 读上次位置（屏幕比例）；没有/坏了给 null（调用方回出厂位）。 */
+    private fun loadSavedPositionRatio(): Pair<Float, Float>? = try {
+        val f = savedPositionFile()
+        if (!f.isFile) null
+        else {
+            val o = JSONObject(f.readText())
+            val xr = o.optDouble("xRatio", Double.NaN).toFloat()
+            val yr = o.optDouble("yRatio", Double.NaN).toFloat()
+            if (xr.isNaN() || yr.isNaN() || xr < 0f || xr > 1f || yr < 0f || yr > 1f) null else xr to yr
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** 把当前位置写进固定文件（与上次相同则跳过——轮询每 0.5s 都调，不能每拍都写盘）。 */
+    private fun savePositionNow(x: Int, y: Int) {
+        if (x == lastSavedPosX && y == lastSavedPosY) return
+        lastSavedPosX = x
+        lastSavedPosY = y
+        val dm = resources.displayMetrics
+        val w = dm.widthPixels.coerceAtLeast(1)
+        val h = dm.heightPixels.coerceAtLeast(1)
+        runCatching {
+            val o = JSONObject()
+            o.put("xRatio", x.toFloat() / w)
+            o.put("yRatio", y.toFloat() / h)
+            savedPositionFile().writeText(o.toString())
+        }
+    }
 
     /**
      * 每 0.5 秒把 `layoutParams` 的 x/y/w/h 抄进快照字段（[winSnapX] 等），
@@ -332,6 +420,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     winSnapY = lp.y
                     winSnapW = lp.width
                     winSnapH = lp.height
+                    // 位置变了就落盘（差量在 savePositionNow 里挡着，没动不写）
+                    savePositionNow(lp.x, lp.y)
                 }
                 delay(500L)
             }
@@ -376,10 +466,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onWinPinchEnd = { r -> endWindowPinch(r) },
             // 窗口内触摸 → 跟随手指（屏幕坐标的 rawX/rawY；与 getevent 全局流同一套映射）
             onTouchPosition = { x, y, down -> onFingerPosition(x, y, down) },
-            // 长按（overlay-long-press-resize）：长按 500ms 进入尺寸调节模式
-            onLongPressStart = { beginLongPressResize() },
-            onLongPressDrag = { dyFraction -> onLongPressResizeDrag(dyFraction) },
-            onLongPressEnd = { endLongPressResize() }
+            // 长按（overlay-edit-mode）：长按 500ms 进入边框编辑模式（四角手柄调大小）。
+            // 进入后当前手势移交给 handleEditTouch（glSurfaceView 入口按 editMode 分叉），
+            // drag/end 两个回调不再有事可做——事件不走这里了。
+            onLongPressStart = { enterEditMode() },
+            onLongPressDrag = { },
+            onLongPressEnd = { }
         )
     }
 
@@ -491,8 +583,18 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     // 只有主触屏的抬手才算（别台设备的抬手不能把主屏上的手指归零）
                     val fromMain = touchDevice.isEmpty() || ev.device == touchDevice ||
                         ev.device == GeteventParser.UNKNOWN_DEVICE
+                    if (ev.present && fromMain) {
+                        globalTouchDownAtMs = android.os.SystemClock.uptimeMillis()
+                        globalLastTouchPx = -1f
+                        globalLastTouchPy = -1f
+                    }
                     if (!ev.present && fromMain) {
                         pendingLookX = 0f; pendingLookY = 0f
+                        // 编辑模式：窗外轻触 → 退出编辑模式（overlay-edit-mode 的「点窗外关闭」；
+                        // 依赖本流在跑——Shizuku 授权 + 跟随手指开。没有就靠窗内轻触退出）
+                        if (editMode) {
+                            mainHandler.post { onGlobalFingerUp() }
+                        }
                     }
                     return@lineLoop
                 }
@@ -521,6 +623,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 val my = touchDeviceMaxY[dev] ?: touchMaxY
                 val px = TouchMapping.rawToPixelForDevice(move.x, mx, omx, dm.widthPixels)
                 val py = TouchMapping.rawToPixelForDevice(move.y, my, omy, dm.heightPixels)
+                globalLastTouchPx = px
+                globalLastTouchPy = py
                 val (dx, dy) = OverlayTouchLook.mapToLook(
                     fingerX = px, fingerY = py,
                     winX = s[0], winY = s[1], winW = s[2], winH = s[3],
@@ -556,6 +660,23 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun stopGlobalTouch() {
         globalTouchJob?.cancel()
         globalTouchJob = null
+    }
+
+    /**
+     * 全局手指抬起（getevent 流，已切回主线程）：编辑模式下、抬手点在窗外且是短按 → 退出编辑模式。
+     * 窗内轻触的退出在 [handleEditTouch] 里做；两条路谁先到都行（exitEditMode 幂等）。
+     */
+    private fun onGlobalFingerUp() {
+        if (!editMode) return
+        val downAt = globalTouchDownAtMs
+        if (downAt != 0L && android.os.SystemClock.uptimeMillis() - downAt > GLOBAL_TAP_MAX_MS) return
+        val x = globalLastTouchPx
+        val y = globalLastTouchPy
+        if (x < 0f || y < 0f) return  // 一个坐标帧都没收到，判不了位置，不动
+        val s = winSnap()
+        if (s[2] <= 0 || s[3] <= 0) return
+        val outside = x < s[0] || x >= s[0] + s[2] || y < s[1] || y >= s[1] + s[3]
+        if (outside) exitEditMode()
     }
 
     /** 订阅「跟随手指」开关：变更时启停全局触摸流，关掉时视线回中。 */
@@ -627,6 +748,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         observeAsrAvailability()
         observeToolboxAvailability()
         observeOverlayTouchFollow()
+        // 合并（murderdrone/main #12）：只取 observeOverlayTouchLock()——窗触摸穿透锁定的
+        // 订阅属窗宿主自身状态。observeMusicMedia() 在 M 迁移（12-26）已从窗侧删除，
+        // 媒体通知宿主归 keepalive.KeepAliveService，不得回流。
+        observeOverlayTouchLock()
         ensureLookPump()
     }
 
@@ -645,6 +770,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             // 读 PetFiles.modelDir，source 没定过时读到内置初值。建窗前先等定源完成，
             // 首帧按真值加载——不闪内置再换。与主界面共用统一后端（PetRenderBackend），同一信号。
             com.meapet.mobile.live2d.PetFormApplier.awaitInitialFormApplied()
+            // 触摸穿透锁定是「本次悬浮窗存活期」的状态（用户 2026-12-26 裁）：
+            // 悬浮窗一关就回默认（解锁），下次开窗默认可触摸——防止关了再开发现怎么都点不动。
+            // 与 onDestroy 的复位成对：这里兜「上次没走 onDestroy（被系统杀/崩溃）」的残留。
+            if (settings?.isOverlayTouchLocked() == true) {
+                runCatching { settings.setOverlayTouchLocked(false) }
+            }
             createFloatingWindow()
             initOverlayWindows()
             // 0.5 秒窗口位置轮询（用户 2026-12-19 要求）：让 getevent 的 IO 回调能读到
@@ -877,6 +1008,18 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 侧的 release 与此幂等重叠，不构成双撤问题。
         (applicationContext as? MeaPetApplication)?.container?.petKeepAlive
             ?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
+        // 悬浮窗关闭 → 触摸穿透锁定回默认（解锁）：下次开窗默认可触摸。
+        // serviceScope 下面会 cancel，所以借 applicationScope 写这一笔。
+        // （合并 murderdrone/main #12：三者各管各的状态——注册需求归 PetKeepAlive 仲裁、
+        // 锁态归 SettingsManager、位置归窗渲染宿主自身文件，不参与保活存续判断。）
+        (application as? MeaPetApplication)?.container?.let { container ->
+            val sm = container.settingsManager
+            if (sm.isOverlayTouchLocked()) {
+                container.applicationScope.launch { runCatching { sm.setOverlayTouchLocked(false) } }
+            }
+        }
+        // 关闭前把最后位置落盘（轮询的差量写可能停在拖动中途）
+        layoutParams?.let { savePositionNow(it.x, it.y) }
         // 注销截屏自窗排除钩子（仅当仍登记的是本实例才清，避免误清后来接管的实例）
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController
             ?.takeIf { it.captureShield === this }?.captureShield = null
@@ -885,6 +1028,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 停止全局触摸流（读 getevent 的 shell 进程要杀），视线复位
         stopGlobalTouch()
         stopWindowPosPolling()
+        mainHandler.removeCallbacks(pendingBurstResolve)
+        lockAskWindow?.hide()
+        lockAskWindow = null
         // touchHandler 是 by lazy：直接调会触发懒初始化（无害），runCatching 兜底
         runCatching { touchHandler.cancelPending() }
         PetRenderBackend.setLook(0f, 0f, fromOverlay = true)
@@ -943,6 +1089,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         spec = settings?.getOverlayWinSpec() ?: spec
         // overlay-pinch-zoom-gone：探针只在首次初始化跑一次，之后三件已回填 spec、窗口/立绘归手势。
         val probeDone = settings?.isOverlayContentProbeDone() ?: false
+        // 触摸穿透锁定（overlay-touch-lock）：建窗时读一次，之后靠 observeOverlayTouchLock 重建换旗
+        overlayTouchLocked = settings?.isOverlayTouchLocked() == true
         val (winWidth, winHeight) = windowSizePx()
 
         renderer = Live2dOverlayRenderer(
@@ -951,6 +1099,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             onModelAspect = { aspect -> mainHandler.post { applyModelAspect(aspect) } },
             contentPadPx = (CONTENT_PAD_DP * density).toInt(),
             boundsThicknessPx = (2 * density).toInt(),
+            editHandleSizePx = (EDIT_HANDLE_DP * density).toInt(),
             probeEnabled = !probeDone,
             onContentBox = { w, h, cx, cy, padPx, units ->
                 mainHandler.post { applyContentBox(w, h, cx, cy, padPx, units) }
@@ -959,6 +1108,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
         glSurfaceView = object : GLSurfaceView(this) {
             override fun onTouchEvent(event: MotionEvent): Boolean {
+                // 编辑模式接管全部触摸（角拖调大小/轻触退出），不进手势处理器
+                if (editMode) {
+                    handleEditTouch(event)
+                    return true
+                }
                 touchHandler.handleTouch(event)
                 return true
             }
@@ -986,15 +1140,30 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             flags,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                // 触摸穿透锁定：窗口完全不收触摸，点击直接映射到悬浮窗底下（overlay-touch-lock）
+                if (overlayTouchLocked) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 80
-            y = 160
+            // 恢复上次位置（固定文件 overlay_window_position.json）；没记录就回出厂位。
+            // 重建（含锁定重建）也走这里——「锁定后位置变默认」的洞从根上堵掉。
+            val saved = loadSavedPositionRatio()
+            val dm = resources.displayMetrics
+            x = if (saved != null) {
+                (saved.first * dm.widthPixels).toInt()
+                    .coerceIn(0, (dm.widthPixels - winWidth).coerceAtLeast(0))
+            } else 80
+            y = if (saved != null) {
+                (saved.second * dm.heightPixels).toInt()
+                    .coerceIn(0, (dm.heightPixels - winHeight).coerceAtLeast(0))
+            } else 160
         }
 
         windowManager?.addView(glSurfaceView, layoutParams)
+        // 建窗即投一次绘制目标（立绘绝对尺度）：与 applyModelAspect 里的补投双保险——
+        // 模型已就绪的暖启动这发就能落地，冷启动由模型就绪回调补。
+        pushDrawTarget()
         Log.d(TAG, "Floating window created: ${winWidth}x$winHeight")
     }
 
@@ -1012,6 +1181,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             // 规格已经定过（用户捏过或量测回填过），画布比例不再抢方向盘——
             // 窗的形状归比例，大小归手势，画布比例只在第一次塑形时说话。
             touchHandler.aspect = lp.width.toFloat() / lp.height
+            // 把持久化的立绘尺度投给渲染器（overlay-size-persist-fix）：重启后探针不跑、
+            // 设置流首值等于 spec 被跳过，没人调 pushDrawTarget 的话渲染器停在 fit 模式
+            // （角色铺满窗口、无视 artHDp）——用户看到的就是「角色大小没固定」。
+            // 这里必中：首次量测回填后 winHDp 恒 >0，模型一就绪（onModelAspect）就补投。
+            pushDrawTarget()
             return
         }
         val minPx = (OverlayTouchHandler.MIN_WIN_DP * density).toInt()
@@ -1229,36 +1403,194 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         persistSpec()
     }
 
-    // ── 长按缩放（overlay-long-press-resize，用户 2026-12-19 要求）──
-    // 长按悬浮窗 500ms → 进入尺寸调节模式：手指上下滑动，窗口与模型（立绘）大小一起缩放。
-    private var longPressStartWinHDp = 0f
-    private var longPressStartArtHDp = 0f
+    // ── 边框编辑模式（overlay-edit-mode，用户 2026-12-26 要求）──
+    // 长按悬浮窗 500ms → 进入编辑模式：四角出现白色手柄，拖手柄调窗口大小
+    // （对角锚定），立绘随窗高等比缩放（保留在窗内、一起放大缩小）。
+    // 退出：窗内轻触（没碰手柄）/ 窗外轻触（有 Shizuku 全局触摸流时）/ 服务销毁。
+    // 进入后事件由 handleEditTouch 接管，不再进 OverlayTouchHandler（drag/捏合全停）。
+    private var editMode = false
+    /** 当前拖的手柄角：0=左上 1=右上 2=左下 3=右下；-1 = 没抓着。 */
+    private var editDragCorner = -1
+    private var editStartRawX = 0f
+    private var editStartRawY = 0f
+    private var editStartWinX = 0
+    private var editStartWinY = 0
+    private var editStartWinW = 0
+    private var editStartWinH = 0
+    private var editStartArtHDp = 0f
+    /** 本次编辑手势有没有真的动过（区分轻触退出与拖角）。 */
+    private var editMoved = false
 
-    /** 长按触发：记起点、显边框（与捏合同一视觉反馈）。 */
-    private fun beginLongPressResize() {
-        longPressStartWinHDp = effectiveWinHDp()
-        longPressStartArtHDp = effectiveArtHDp()
+    private fun enterEditMode() {
+        if (editMode) return
+        editMode = true
+        // 当前手势已移交给编辑模式：把触摸处理器的手势态清掉，
+        // 后续 MOVE/UP 由 glSurfaceView 入口分给 handleEditTouch。
+        touchHandler.cancelPending()
+        editDragCorner = -1
         setShowBounds(true)
+        setEditHandles(true)
+        bubbleWindow?.addBubble(getString(R.string.overlay_edit_mode_hint))
+        Log.d(TAG, "Overlay edit mode: enter")
+    }
+
+    private fun exitEditMode() {
+        if (!editMode) return
+        editMode = false
+        editDragCorner = -1
+        setShowBounds(false)
+        setEditHandles(false)
+        persistSpec()
+        Log.d(TAG, "Overlay edit mode: exit")
+    }
+
+    /** 四角手柄的显隐（GL 线程投递）。 */
+    private fun setEditHandles(show: Boolean) {
+        if (!::glSurfaceView.isInitialized) return
+        runCatching { glSurfaceView.queueEvent { renderer?.setEditHandles(show) } }
+    }
+
+    /** 事件是否落在某角手柄的命中区（窗口局部坐标）。 */
+    private fun hitEditCorner(event: MotionEvent): Int {
+        if (!::glSurfaceView.isInitialized) return -1
+        val r = EDIT_CORNER_HIT_DP * density
+        val x = event.x
+        val y = event.y
+        val w = glSurfaceView.width
+        val h = glSurfaceView.height
+        if (w <= 0 || h <= 0) return -1
+        val nearL = x < r
+        val nearR = x > w - r
+        val nearT = y < r
+        val nearB = y > h - r
+        return when {
+            nearL && nearT -> 0
+            nearR && nearT -> 1
+            nearL && nearB -> 2
+            nearR && nearB -> 3
+            else -> -1
+        }
+    }
+
+    /** 编辑模式的触摸入口（仅 editMode=true 时被调；事件不进 OverlayTouchHandler）。 */
+    private fun handleEditTouch(event: MotionEvent) {
+        val lp = layoutParams ?: return
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                editMoved = false
+                editStartRawX = event.rawX
+                editStartRawY = event.rawY
+                editStartWinX = lp.x
+                editStartWinY = lp.y
+                editStartWinW = lp.width
+                editStartWinH = lp.height
+                editStartArtHDp = effectiveArtHDp()
+                editDragCorner = hitEditCorner(event)
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // 多指：放弃当前角拖（角拖只认单指）
+                editDragCorner = -1
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val corner = editDragCorner
+                if (corner < 0) {
+                    val dx = event.rawX - editStartRawX
+                    val dy = event.rawY - editStartRawY
+                    val slop = EDIT_TAP_SLOP_DP * density
+                    if (dx * dx + dy * dy >= slop * slop) editMoved = true
+                    return
+                }
+                editMoved = true
+                resizeFromCorner(corner, event, lp)
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val corner = editDragCorner
+                editDragCorner = -1
+                if (corner >= 0 && editMoved) {
+                    // 拖过角：落盘并同步子窗锚点；编辑模式保持（退出靠轻触/窗外点/再长按）
+                    persistSpec()
+                    repositionOverlayAnchors()
+                } else if (event.actionMasked == MotionEvent.ACTION_UP && corner < 0 && !editMoved) {
+                    // 窗内轻触（没碰手柄、没挪动）→ 退出编辑模式
+                    exitEditMode()
+                }
+            }
+        }
     }
 
     /**
-     * 长按后手指上下滑动（dyFraction: 向上为正、屏高为 1）→ 同比例缩放窗口高与立绘高。
-     * 手指上滑 > 变大，下滑 > 变小；系数 2.0 让滑 1/4 屏就翻一倍（手感够快）。
+     * 角拖缩放：被拖角跟手，对角锚定不动；尺寸夹进 [MIN,MAX]，位置夹回屏幕。
+     * 立绘随窗高同比例缩放——「保留在悬浮窗内，放大放小」（用户 2026-12-26）。
      */
-    private fun onLongPressResizeDrag(dyFraction: Float) {
-        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
-        val ratio = (1f + dyFraction * 2f).coerceAtLeast(0.05f)
-        val newWin = sm.clampOverlayWinDp(longPressStartWinHDp * ratio)
-        val newArt = sm.clampOverlayWinDp(longPressStartArtHDp * ratio)
-        if (newWin == spec.winHDp && newArt == spec.artHDp) return
-        spec = spec.copy(winHDp = newWin, artHDp = newArt)
-        applyOverlaySpec()
-    }
-
-    /** 长按松手：收边框并落盘。 */
-    private fun endLongPressResize() {
-        setShowBounds(false)
-        persistSpec()
+    private fun resizeFromCorner(corner: Int, event: MotionEvent, lp: WindowManager.LayoutParams) {
+        val dm = resources.displayMetrics
+        val minPx = (OverlayTouchHandler.MIN_WIN_DP * density).toInt()
+        val maxPx = (OverlayTouchHandler.MAX_WIN_DP * density).toInt()
+        var w: Int
+        var h: Int
+        var x: Int
+        var y: Int
+        when (corner) {
+            0 -> { // 左上：右下锚定
+                val ax = editStartWinX + editStartWinW
+                val ay = editStartWinY + editStartWinH
+                w = (ax - event.rawX).toInt()
+                h = (ay - event.rawY).toInt()
+                x = ax - w
+                y = ay - h
+            }
+            1 -> { // 右上：左下锚定
+                val ax = editStartWinX
+                val ay = editStartWinY + editStartWinH
+                w = (event.rawX - ax).toInt()
+                h = (ay - event.rawY).toInt()
+                x = ax
+                y = ay - h
+            }
+            2 -> { // 左下：右上锚定
+                val ax = editStartWinX + editStartWinW
+                val ay = editStartWinY
+                w = (ax - event.rawX).toInt()
+                h = (event.rawY - ay).toInt()
+                x = ax - w
+                y = ay
+            }
+            else -> { // 右下：左上锚定
+                w = (event.rawX - editStartWinX).toInt()
+                h = (event.rawY - editStartWinY).toInt()
+                x = editStartWinX
+                y = editStartWinY
+            }
+        }
+        w = w.coerceIn(minPx, maxPx)
+        h = h.coerceIn(minPx, maxPx)
+        x = x.coerceIn(0, (dm.widthPixels - w).coerceAtLeast(0))
+        y = y.coerceIn(0, (dm.heightPixels - h).coerceAtLeast(0))
+        if (w == lp.width && h == lp.height && x == lp.x && y == lp.y) return
+        lp.width = w
+        lp.height = h
+        lp.x = x
+        lp.y = y
+        windowManager?.updateViewLayout(glSurfaceView, lp)
+        // 立绘随窗高等比缩放；规格同步落内存（UP 时 persistSpec 写盘）
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager
+        if (sm != null && editStartWinH > 0) {
+            val ratio = h.toFloat() / editStartWinH
+            val newArt = sm.clampOverlayWinDp(editStartArtHDp * ratio)
+            spec = spec.copy(
+                ratioW = w / density,
+                ratioH = h / density,
+                winHDp = h / density,
+                artHDp = newArt
+            )
+        }
+        touchHandler.aspect = w.toFloat() / h
+        refreshWinSnap()
+        pushDrawTarget()
+        syncBoundsSize()
     }
 
     private fun setShowBounds(show: Boolean) {
@@ -1295,6 +1627,52 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 )
                 applyOverlaySpec()
             }
+        }
+    }
+
+    /**
+     * 订阅「触摸穿透锁定」（overlay-touch-lock）：变更时重建主窗换 FLAG_NOT_TOUCHABLE。
+     * 两个入口都会走到这：设置页开关、五连击询问窗确认。首帧跳过（建窗时已按当前值加过旗）。
+     */
+    private fun observeOverlayTouchLock() {
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        var first = true
+        serviceScope.launch {
+            sm.overlayTouchLockedFlow.collect { locked ->
+                if (first) {
+                    first = false
+                    return@collect
+                }
+                if (locked == overlayTouchLocked) return@collect
+                overlayTouchLocked = locked
+                recreateFloatingWindow()
+            }
+        }
+    }
+
+    /**
+     * 重建主悬浮窗（保位置）：锁定态变了要换窗口旗标，旗标只能在 addView 时定。
+     * 收尾顺序照 [onDestroy]：GL 线程释放模型 → onPause → 延迟 removeView → 重新建窗。
+     */
+    private fun recreateFloatingWindow() {
+        if (!::glSurfaceView.isInitialized) return
+        val oldX = layoutParams?.x ?: 80
+        val oldY = layoutParams?.y ?: 160
+        // 重建前先把当前位置落盘（轮询可能还没来得及写最后一笔）
+        layoutParams?.let { savePositionNow(it.x, it.y) }
+        glSurfaceView.queueEvent { renderer?.releaseModel() }
+        glSurfaceView.onPause()
+        mainHandler.post {
+            try { windowManager?.removeView(glSurfaceView) } catch (_: Exception) {}
+            createFloatingWindow()
+            layoutParams?.let {
+                it.x = oldX
+                it.y = oldY
+                runCatching { windowManager?.updateViewLayout(glSurfaceView, it) }
+            }
+            startWindowPosPolling()
+            repositionOverlayAnchors()
+            Log.d(TAG, "Overlay window recreated (touchLocked=$overlayTouchLocked)")
         }
     }
 
@@ -1543,13 +1921,19 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      */
     private fun onOverlayTap() {
         val now = System.currentTimeMillis()
+        // 连击串判定：前两击已发生且本击间隔在窗口内 → 这一击属于连击串。
+        // 没有它，第二击后弹出的菜单会把第三击截成「点菜单收起」并重置计数，五连击永远数不满。
+        val burstContinuing = tapCount >= 2 && now - lastTapTime <= TAP_INTERVAL_MS
 
-        // 菜单开着：任何轻触直接收起（统一关闭意图），并重置连击计数
+        // 菜单开着：轻触收起（统一关闭意图）。
+        // 连击串中的一击只收菜单、**不重置计数**——菜单是第二击的待显示产物，不能截胡连击。
         if (menuWindow?.isVisible == true) {
             closeMenuIntent()
-            lastTapTime = now
-            tapCount = 1
-            return
+            if (!burstContinuing) {
+                lastTapTime = now
+                tapCount = 1
+                return
+            }
         }
 
         // 连击计数（间隔超过 TAP_INTERVAL_MS 视为新一轮）
@@ -1575,13 +1959,35 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 mainHandler.postDelayed(pendingShowMenu, TAP_CONFIRM_MS)
             }
             tapCount >= 3 -> {
-                // 第三击=关悬浮窗：关闭意图作废任何待显示的菜单
+                // 第 3 击起：作废待显示的菜单（closeMenuIntent 会 removeCallbacks + phase 归 HIDDEN，
+                // 菜单不可能再中途弹出来截胡连击），然后挂延迟裁决：
+                // 等连击窗口过去再看最终计数——==3 关悬浮窗（旧语义延后判定），
+                // >=5 问是否锁定（否则第 3 击就把窗关了，数不到 5）。
                 closeMenuIntent()
                 mainHandler.removeCallbacks(pendingShowPoetry)
-                Log.d(TAG, "Triple-tap: closing overlay")
-                stopSelf()
+                mainHandler.removeCallbacks(pendingBurstResolve)
+                mainHandler.postDelayed(pendingBurstResolve, TAP_INTERVAL_MS)
             }
         }
+    }
+
+    /** 五连击裁决出口：弹「要锁定悬浮窗吗」。锁定确认 → 落设置 → 流驱动重建窗口换 FLAG_NOT_TOUCHABLE。 */
+    private fun askLockOverlay() {
+        if (lockAskWindow?.isVisible == true) return
+        val sm = (applicationContext as? MeaPetApplication)?.container?.settingsManager ?: return
+        lockAskWindow = OverlayLockAskWindow(
+            ctx = this,
+            onLock = {
+                lockAskWindow?.hide()
+                lockAskWindow = null
+                bubbleWindow?.addBubble(getString(R.string.overlay_touch_locked_on))
+                serviceScope.launch { sm.setOverlayTouchLocked(true) }
+            },
+            onCancel = {
+                lockAskWindow?.hide()
+                lockAskWindow = null
+            },
+        ).also { it.show(anchorRect()) }
     }
 
     /**

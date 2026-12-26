@@ -34,7 +34,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -136,6 +135,9 @@ import com.meapet.mobile.viewmodel.ChatEvent
 import com.meapet.mobile.chat.ChatUiState
 import com.meapet.mobile.ui.screen.settings.SettingsPage
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.meapet.mobile.ui.theme.GoogleDotsLoading
+import com.meapet.mobile.ui.theme.MD3Motion
+import com.meapet.mobile.ui.theme.bounceClick
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.ui.component.AppSnackbarHost
 import com.meapet.mobile.ui.component.ChatBubble
@@ -344,11 +346,12 @@ fun ChatScreenContent(
     AnimatedContent(
         targetState = currentPage,
         transitionSpec = {
-            // Shared Axis X（M3 指南 6.3）：320ms FastOutSlowIn + 1/4 位移 + 淡入淡出。
+            // Shared Axis X（M3 指南 6.3）：MD3 强调型减速曲线 + 1/4 位移 + 淡入淡出，
+            // 快速启动柔和减速（md3_animations_kotlin_guide 二）。
             val forward = targetState.ordinal > initialState.ordinal
             val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(
                 durationMillis = 320,
-                easing = FastOutSlowInEasing
+                easing = MD3Motion.EmphasizedDecelerate
             )
             if (forward) {
                 // 进入深层页面：新页从右滑入，当前页向左滑出
@@ -1185,6 +1188,8 @@ private fun TierIconButton(
         modifier = Modifier
             .size(28.dp)
             .clip(CircleShape)
+            // 按压弹性缩放（md3_animations_kotlin_guide 5.1）：与既有涟漪共存，不吃事件
+            .bounceClick(scaleDown = 0.88f)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -1335,6 +1340,12 @@ private fun MessageList(
                     onRecall = { onRecall(listOf(message.id)) },
                     onEdit = { editing = it },
                     archived = message.id in archivedIds,
+                    // 列表项动效（md3_animations_kotlin_guide 5.4）：新消息淡入、
+                    // 撤回/翻旧页时其余条目平滑位移，不硬跳。key 已在 itemsIndexed 给足。
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = MD3Motion.smoothSpring(),
+                        placementSpec = MD3Motion.smoothSpring(),
+                    ),
                 )
             }
 
@@ -1412,10 +1423,18 @@ private fun PendingReply(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = stringResource(R.string.chat_thinking),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f * bubbleAlpha),
-            )
+            // MD3 三点波浪加载（md3_animations_kotlin_guide 3.2）：等待首字时给个会动的
+            // 呼吸占位，比一行静止文字更像「正在想」。
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                GoogleDotsLoading(
+                    dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f * bubbleAlpha)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.chat_thinking),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f * bubbleAlpha),
+                )
+            }
         }
     } else {
         ChatBubble(

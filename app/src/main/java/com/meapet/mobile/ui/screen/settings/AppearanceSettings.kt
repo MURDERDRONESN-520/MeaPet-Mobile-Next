@@ -197,6 +197,17 @@ internal fun OverlayWindowSection(
         darkTheme = darkTheme,
         onCheckedChange = { viewModel.updateOverlayTouchFollow(it) }
     )
+
+    // 触摸穿透锁定（overlay-touch-lock）：锁定后窗口带 FLAG_NOT_TOUCHABLE，
+    // 完全不响应触摸、点击直接映射到窗下应用；解锁也在这里（锁定后窗上没有任何入口）。
+    // 悬浮窗上连续 5 次轻触也会弹询问，确认后落到同一格。
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_overlay_touch_locked),
+        description = stringResource(R.string.settings_overlay_touch_locked_desc),
+        checked = state.overlayTouchLocked,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateOverlayTouchLocked(it) }
+    )
 }
 
 /**
@@ -606,9 +617,11 @@ private fun ThemeModeSelector(
                         },
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = MaterialTheme.shapes.medium,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 6.dp
+                    // MD3 菜单规范（M3 指南 1.2：悬浮菜单用 surfaceContainerHigh）：
+                    // 小圆角 + 色调高度表达层级、不用投影（M3 菜单无 drop shadow）。
+                    shape = MaterialTheme.shapes.extraSmall,
+                    tonalElevation = 1.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column {
                         options.forEach { (value, label) ->
@@ -717,9 +730,11 @@ private fun LanguageSelector(
                         },
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = MaterialTheme.shapes.medium,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 6.dp
+                    // MD3 菜单规范（M3 指南 1.2：悬浮菜单用 surfaceContainerHigh）：
+                    // 小圆角 + 色调高度表达层级、不用投影（M3 菜单无 drop shadow）。
+                    shape = MaterialTheme.shapes.extraSmall,
+                    tonalElevation = 1.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column {
                         options.forEach { (value, label) ->

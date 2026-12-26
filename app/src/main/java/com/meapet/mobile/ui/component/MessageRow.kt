@@ -93,6 +93,8 @@ fun MessageRow(
      * 修改与多选删除照常——它们已经能落到片上（`ChatService.recall` / `replaceContent`）。
      */
     archived: Boolean = false,
+    /** 列表项动效挂点（ChatScreen 传 `Modifier.animateItem(...)`：增删/重排的进出与位移）。 */
+    modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var copyOpen by remember { mutableStateOf(false) }
@@ -122,7 +124,7 @@ fun MessageRow(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .onGloballyPositioned { coords -> rowOrigin = coords.positionInRoot() }
             .pointerInput(selecting) {

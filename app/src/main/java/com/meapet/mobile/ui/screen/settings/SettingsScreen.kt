@@ -29,10 +29,8 @@ package com.meapet.mobile.ui.screen.settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -84,6 +82,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -99,12 +99,14 @@ import com.meapet.mobile.ui.component.AppSnackbarHost
 import com.meapet.mobile.ui.component.LegalDocumentContent
 import com.meapet.mobile.ui.component.UndoSnackbarEffect
 import com.meapet.mobile.ui.component.PrivacyPolicyContent
+import com.meapet.mobile.ui.theme.MD3Motion
 import com.meapet.mobile.ui.theme.findPreset
 import com.meapet.mobile.ui.theme.isDarkTheme
 import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsUndo
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import kotlinx.coroutines.delay
 
 /**
  * 设置页的二级页面。
@@ -117,21 +119,23 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  */
 internal enum class SettingsPage(@StringRes val titleRes: Int) {
     ROOT(R.string.settings_page_root),
-    PROVIDER(R.string.settings_page_provider),
-    // MCP（远程工具服务器）：配置 + 状态（2026-12-13）
-    MCP(R.string.settings_page_mcp),
-    // 小工具（dlc-as-plain-import 收口，人裁 2026-12-15）：五项小工具的功能开关 + 整屏翻译子项
-    TOOLS(R.string.settings_page_tools),
-    CHAT(R.string.settings_page_chat),
-    // 开场白独立成页（daily-opening-story，人裁 2026-12-03）：开关 + RSS 订阅源增删
-    DAILY_OPENING(R.string.settings_page_daily_opening),
-    APPEARANCE(R.string.settings_page_appearance),
-    AVATAR(R.string.settings_page_avatar),
-    VOICE(R.string.settings_page_voice),
-    // 音乐（music-player）：后台播放的两把开关（自动关音乐＝总闸，UI 落设置页，人裁 2026-12-23T00:30:16）
-    MUSIC(R.string.settings_page_music),
+    // AI配置（设置页重构 2026-12-26）：供应商 API + 联网搜索 + 系统提示词（后者自对话页搬入）
+    AI_CONFIG(R.string.settings_page_ai_config),
+    // 宠物配置（设置页重构）：音乐 + 语音 + 取诗 + 开场白，合并一页
+    PET_CONFIG(R.string.settings_page_pet_config),
+    // 角色导入（设置页重构）：自外观页单开入口
+    PET_FORM(R.string.settings_page_pet_form),
+    // 拓展（设置页重构，原「小工具」）：总开关 + 整屏翻译 + MCP（后者自独立页搬入）
+    EXTENSIONS(R.string.settings_page_extensions),
+    // 应用主题（设置页重构）：应用相关的主题设置聚在此处（后续扩充）
+    APP_THEME(R.string.settings_page_app_theme),
+    // 权限管理（设置页重构）：Shizuku / 悬浮窗 / 识屏总闸 + 系统权限清单
+    PERMISSIONS(R.string.settings_page_permissions),
     SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
     SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
+    CHAT(R.string.settings_page_chat),
+    APPEARANCE(R.string.settings_page_appearance),
+    AVATAR(R.string.settings_page_avatar),
     DATA(R.string.settings_page_data),
     LOCATION(R.string.settings_page_location),
     ABOUT(R.string.settings_page_about),
@@ -236,8 +240,8 @@ internal fun SettingsScreen(
     // 离开关于页时清掉手动检测更新的结果文案，避免下次进入还残留着上次的回执
     LaunchedEffect(page) {
         if (page != SettingsPage.ABOUT) settingsViewModel.dismissUpdateMessage()
-        // 同理：离开开场白页清掉订阅源校验报错
-        if (page != SettingsPage.DAILY_OPENING) settingsViewModel.dismissDailyOpeningRssMessage()
+        // 同理：离开宠物配置页（开场白节所在页，设置页重构后）清掉订阅源校验报错
+        if (page != SettingsPage.PET_CONFIG) settingsViewModel.dismissDailyOpeningRssMessage()
     }
 
     // 子页优先拦截返回：政策页回"关于"、黑名单页回"识屏"，其余子页回入口列表。
@@ -301,15 +305,16 @@ internal fun SettingsScreen(
             targetState = page,
             transitionSpec = {
                 // Shared Axis X（M3 指南 6.3）：进入深层从右滑入，返回从左滑入；
-                // 320ms FastOutSlowIn + 1/4 位移 + 淡入淡出，方向感明确又不生硬。
+                // MD3 强调型曲线（进场减速、退场加速）+ 1/4 位移 + 淡入淡出，
+                // 方向感明确又不生硬（md3_animations_kotlin_guide 二）。
                 val forward = targetState.ordinal > initialState.ordinal
                 val enterSpec = tween<androidx.compose.ui.unit.IntOffset>(
                     durationMillis = 320,
-                    easing = FastOutSlowInEasing
+                    easing = MD3Motion.EmphasizedDecelerate
                 )
                 val exitSpec = tween<androidx.compose.ui.unit.IntOffset>(
                     durationMillis = 320,
-                    easing = FastOutSlowInEasing
+                    easing = MD3Motion.EmphasizedAccelerate
                 )
                 if (forward) {
                     (slideInHorizontally(animationSpec = enterSpec) { w -> w / 4 } +
@@ -339,27 +344,65 @@ internal fun SettingsScreen(
                 when (current) {
                     SettingsPage.ROOT -> RootPage(state = state, onNavigate = { page = it })
 
-                    SettingsPage.PROVIDER -> {
-                        // multi-provider：供应商页取代原单份 ApiConfig/ModelParams（两套 UI 共享 ProviderStore 内核）
+                    SettingsPage.AI_CONFIG -> {
+                        // AI配置（设置页重构 2026-12-26）：供应商 API + 联网搜索 + 系统提示词
+                        // （系统提示词自对话页搬入——它定义的是「AI 怎么回答」，与供应商同属 AI 配置面）
                         SettingsCard { ProviderPage(settingsViewModel, local, darkTheme) }
                         SettingsCard {
                             com.meapet.mobile.ui.screen.settings.WebSearchSection(
                                 state, settingsViewModel, local, darkTheme
                             )
                         }
+                        SettingsCard { SystemPromptSection(settingsViewModel, local) }
                     }
 
-                    SettingsPage.MCP -> {
+                    SettingsPage.PET_CONFIG -> {
+                        // 宠物配置（设置页重构）：音乐 + 语音 + 取诗 + 开场白，合并一页
+                        SettingsCard { MusicSection(state, settingsViewModel, darkTheme) }
+                        SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
+                        // 取诗两张卡放一起：这两格是一件事的两条线。
+                        // 必须套 Column——Box 会把两个子节点叠在同一处画，
+                        // 于是「任意关键词」压在「古诗词」上、两行标签互相穿字（2026-11-05 真机截屏所见）。
+                        Box(Modifier.fillMaxWidth()) {
+                            Column {
+                                SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
+                                SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
+                            }
+                        }
+                        SettingsCard { DailyOpeningSection(state, settingsViewModel, darkTheme) }
+                        SettingsCard { RssFeedsSection(state, settingsViewModel) }
+                    }
+
+                    SettingsPage.PET_FORM -> {
+                        // 角色导入（设置页重构）：自外观页单开入口
+                        Box(Modifier.fillMaxWidth()) {
+                            SettingsCard(title = stringResource(R.string.settings_section_form)) {
+                                PetFormSection(state, settingsViewModel)
+                            }
+                        }
+                    }
+
+                    SettingsPage.EXTENSIONS -> {
+                        // 拓展（原「小工具」）：总开关 + 整屏翻译 + 五项一览，
+                        // 外加 MCP（设置页重构搬入：外部工具服务器，与拓展同属「接外部能力」）
+                        ToolboxPage(state, settingsViewModel, darkTheme)
                         val mcpState by mcpViewModel.state.collectAsState()
                         SettingsCard { McpSection(mcpState, mcpViewModel) }
                     }
 
-                    SettingsPage.TOOLS -> ToolboxPage(state, settingsViewModel, darkTheme)
+                    SettingsPage.APP_THEME -> {
+                        // 应用主题（设置页重构）：主题模式 + 语言 + 动态颜色/配色预设聚在此处，
+                        // 后续应用相关的主题设置继续往这页加
+                        SettingsCard { ThemeSection(state, settingsViewModel, darkTheme) }
+                    }
+
+                    SettingsPage.PERMISSIONS -> {
+                        PermissionPage(state, settingsViewModel, darkTheme)
+                    }
 
                     SettingsPage.CHAT -> {
-                        Box(Modifier.fillMaxWidth()) {
-                            SettingsCard { SystemPromptSection(settingsViewModel, local) }
-                        }
+                        // 系统提示词已搬 AI配置页（设置页重构 2026-12-26——它定义「AI 怎么回答」，
+                        // 与供应商同属 AI 配置面）。
                         // 语音识别落对话页（人裁 2026-12-15「ASR 应该归到对话」）：它做的是对话的输入
                         // ——按住说话把话送进对话，模型导入面与开关就该和对话设置在同一页
                         SettingsCard { AsrSection(state, settingsViewModel, darkTheme) }
@@ -380,24 +423,13 @@ internal fun SettingsScreen(
                         SettingsCard { BatteryOptimizationSection() }
                     }
 
-                    // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →
-                    // 桌宠外观 → 主题。标题一律卡内左上角黑灰字（SettingsCard 出）。
-                    // 开场白页两卡（daily-opening-story）：开关卡 + RSS 订阅源卡。
-                    // 介绍归统一知情页那条告知，开关行只给状态提示（人 2026-11-15 裁）
-                    SettingsPage.DAILY_OPENING -> {
-                        SettingsCard { DailyOpeningSection(state, settingsViewModel, darkTheme) }
-                        SettingsCard { RssFeedsSection(state, settingsViewModel) }
-                    }
-
+                    // 外观页卡序（设置页重构后）：壁纸与背景 → 悬浮窗窗口 → 桌宠外观。
+                    // 角色导入已单开页（PET_FORM）、主题已搬应用主题（APP_THEME）。
+                    // 标题一律卡内左上角黑灰字（SettingsCard 出）。
                     SettingsPage.APPEARANCE -> {
                         Box(Modifier.fillMaxWidth()) {
                             SettingsCard(title = stringResource(R.string.settings_section_wallpaper)) {
                                 BackgroundWallpaperSection(state, settingsViewModel, darkTheme)
-                            }
-                        }
-                        Box(Modifier.fillMaxWidth()) {
-                            SettingsCard(title = stringResource(R.string.settings_section_form)) {
-                                PetFormSection(state, settingsViewModel)
                             }
                         }
                         SettingsCard(title = stringResource(R.string.settings_section_overlay)) {
@@ -409,31 +441,14 @@ internal fun SettingsScreen(
                             Spacer(Modifier.height(8.dp))
                             NavRow(stringResource(R.string.settings_nav_avatar), onClick = { page = SettingsPage.AVATAR })
                         }
-                        SettingsCard(title = stringResource(R.string.settings_section_theme)) {
-                            ThemeSection(state, settingsViewModel, darkTheme)
-                        }
                     }
 
                     SettingsPage.AVATAR -> {
                         SettingsCard { AvatarSection(state, settingsViewModel, darkTheme) }
                     }
 
-                    SettingsPage.VOICE -> {
-                        SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
-                        // 语音识别不再落本页：人裁 2026-12-15「ASR 应该归到对话」——它服务的是对话输入
-                        // （按住说话把话送进对话），模型导入面与开关随之搬到对话页（见 SettingsPage.CHAT）
-                        // 整屏翻译不再落本页：人裁 2026-12-15 它是「小工具」这一家的子项，
-                        // 模型卡 + 开关 + 目标语言整区随小工具页走（见 SettingsPage.TOOLS）
-                        // 取诗两张卡放一起：这两格是一件事的两条线。
-                        // 必须套 Column——Box 会把两个子节点叠在同一处画，
-                        // 于是「任意关键词」压在「古诗词」上、两行标签互相穿字（2026-11-05 真机截屏所见）。
-                        Box(Modifier.fillMaxWidth()) {
-                            Column {
-                                SettingsCard { ClickPoetrySection(state, settingsViewModel, darkTheme) }
-                                SettingsCard { ClickPoetrySearchSection(state, settingsViewModel, darkTheme) }
-                            }
-                        }
-                    }
+                    // 语音页已并入宠物配置（PET_CONFIG）：TTS 与取诗卡随音乐、开场白同页
+                    // （设置页重构 2026-12-26）；ASR 仍在对话页（人裁 2026-12-15「ASR 应该归到对话」）。
 
                     SettingsPage.DATA -> {
                         Box(Modifier.fillMaxWidth()) {
@@ -451,16 +466,11 @@ internal fun SettingsScreen(
                         SettingsCard { LocationSection(state, settingsViewModel) }
                     }
 
-                    SettingsPage.MUSIC -> {
-                        SettingsCard { MusicSection(state, settingsViewModel, darkTheme) }
-                    }
+                    // 音乐页已并入宠物配置（PET_CONFIG）（设置页重构 2026-12-26）
 
                     SettingsPage.SCREEN_RECOGNITION -> {
-                        // 三张卡（原四块四卡，人 2026-11-06 裁「别把后面几块看起来做成总开关的子项」；
-                        // 「图像通道」卡随载体裁定整体搬去对话页，见 SettingsPage.CHAT——卡少一不违该裁定的对象）：
-                        SettingsCard {
-                            ScreenRecognitionMasterCard(state, settingsViewModel, darkTheme)
-                        }
+                        // 两张卡：总闸卡整卡搬去权限管理（设置页重构 2026-12-26——「启不启用」
+                        // 属权限面），本页保留自动触发与黑名单。
                         SettingsCard {
                             ScreenAutoTriggerCard(state, settingsViewModel, darkTheme)
                         }
@@ -536,88 +546,82 @@ private fun RootPage(
     val entries = buildList {
         add(
             SettingsEntry(
-                page = SettingsPage.PROVIDER,
-                iconRes = R.drawable.ic_settings_provider,
+                page = SettingsPage.AI_CONFIG,
+                iconRes = R.drawable.ic_settings_ai_config,
                 summary = if (state.model.isBlank()) stringResource(R.string.settings_summary_model_unset)
                           else state.model
             )
         )
         add(
             SettingsEntry(
-                page = SettingsPage.MCP,
-                // 图标从「借扳手」改为 API 插头：小工具页立起来之后扳手有了正主，
-                // MCP 是外部工具服务器、语义上就是接外部 API
-                iconRes = R.drawable.ic_settings_api,
-                summary = if (state.mcpServerCount == 0) stringResource(R.string.settings_summary_mcp_none)
-                          else stringResource(R.string.settings_summary_mcp_count, state.mcpServerCount)
+                page = SettingsPage.PET_CONFIG,
+                iconRes = R.drawable.ic_settings_pet,
+                summary = stringResource(R.string.settings_summary_pet_config)
             )
         )
         add(
             SettingsEntry(
-                page = SettingsPage.TOOLS,
-                iconRes = R.drawable.ic_toolbox,
+                page = SettingsPage.PET_FORM,
+                iconRes = R.drawable.ic_settings_petform,
+                summary = if (state.petForms.isEmpty()) stringResource(R.string.settings_summary_petform_none)
+                          else stringResource(R.string.settings_summary_petform_count, state.petForms.size)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.EXTENSIONS,
+                iconRes = R.drawable.ic_settings_extensions,
                 summary = if (state.toolboxEnabled) stringResource(R.string.settings_summary_tools_on)
                           else stringResource(R.string.settings_summary_tools_off)
             )
         )
         add(
             SettingsEntry(
-                page = SettingsPage.CHAT,
-                iconRes = R.drawable.ic_settings_chat,
-                summary = stringResource(R.string.settings_summary_chat_simple)
+                page = SettingsPage.APP_THEME,
+                iconRes = R.drawable.ic_settings_app_theme,
+                summary = stringResource(R.string.settings_summary_app_theme)
             )
         )
         add(
             SettingsEntry(
-                page = SettingsPage.DAILY_OPENING,
-                // 图标借「记忆」那枚（与日记同属 Mea 的每日叙事）；仓里无开场白形状资源，
-                // 真做图标属外观债，不塞进这一刀
-                iconRes = R.drawable.ic_settings_memory,
-                summary = if (state.dailyOpeningEnabled) stringResource(R.string.settings_summary_daily_opening_on)
-                          else stringResource(R.string.settings_summary_daily_opening_off)
-            )
-        )
-        add(
-            SettingsEntry(
-                page = SettingsPage.APPEARANCE,
-                iconRes = R.drawable.ic_settings_appearance,
-                summary = appearanceSummary(state)
-            )
-        )
-        add(
-            SettingsEntry(
-                page = SettingsPage.VOICE,
-                iconRes = R.drawable.ic_settings_voice,
-                summary = if (state.ttsMainEnabled || state.ttsOverlayEnabled) stringResource(R.string.settings_summary_voice_on)
-                          else stringResource(R.string.settings_summary_voice_off)
-            )
-        )
-        add(
-            SettingsEntry(
-                page = SettingsPage.MUSIC,
-                iconRes = R.drawable.ic_menu_music,
-                summary = stringResource(musicSummaryRes(state.musicAutoStopOnExit))
+                page = SettingsPage.PERMISSIONS,
+                iconRes = R.drawable.ic_settings_permissions,
+                summary = stringResource(R.string.settings_summary_permissions)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.SCREEN_RECOGNITION,
-                iconRes = R.drawable.ic_settings_screen,
+                iconRes = R.drawable.ic_settings_screen_scan,
                 summary = if (state.screenRecEnabled) stringResource(R.string.settings_summary_screen_on)
                           else stringResource(R.string.settings_summary_screen_off)
             )
         )
         add(
             SettingsEntry(
+                page = SettingsPage.CHAT,
+                iconRes = R.drawable.ic_settings_chat_bubble,
+                summary = stringResource(R.string.settings_summary_chat_simple)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.APPEARANCE,
+                iconRes = R.drawable.ic_settings_appearance_palette,
+                summary = appearanceSummary(state)
+            )
+        )
+        add(
+            SettingsEntry(
                 page = SettingsPage.DATA,
-                iconRes = R.drawable.ic_settings_data,
+                iconRes = R.drawable.ic_settings_data_backup,
                 summary = stringResource(R.string.settings_summary_data)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.LOCATION,
-                iconRes = R.drawable.ic_settings_location,
+                iconRes = R.drawable.ic_settings_location_pin,
                 summary = if (state.regionCode.isBlank()) stringResource(R.string.settings_summary_location_unset)
                           else stringResource(R.string.settings_summary_location)
             )
@@ -625,7 +629,7 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.ABOUT,
-                iconRes = R.drawable.ic_settings_about,
+                iconRes = R.drawable.ic_settings_about_info,
                 summary = if (state.appVersion.isBlank()) stringResource(R.string.settings_summary_about_no_version)
                           else stringResource(R.string.settings_summary_about_version, state.appVersion)
             )
@@ -657,7 +661,11 @@ private fun RootPage(
     ) {
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
-                SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
+                // 错峰入场（md3_animations_kotlin_guide 二·弹簧）：逐条淡入 + 轻微上移，
+                // 回到根页重进时整列表像 Google 设置那样「流」进来，而不是一起闪现。
+                StaggeredEntrance(index = index) {
+                    SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
+                }
                 if (index != entries.lastIndex) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 72.dp),
@@ -667,6 +675,32 @@ private fun RootPage(
                 }
             }
         }
+    }
+}
+
+/**
+ * 错峰入场容器：第 [index] 条延迟一小段后以顺滑弹簧淡入 + 上移归位。
+ * 位移走 graphicsLayer（GPU 绘制阶段，不触发重组/测量，指南六·1）。
+ */
+@Composable
+private fun StaggeredEntrance(
+    index: Int,
+    content: @Composable () -> Unit,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        // 前 8 条逐条错开 35ms，之后的不再加延时（长列表不会等到天荒地老）
+        if (index > 0) delay(35L * index.coerceAtMost(8))
+        progress.animateTo(1f, animationSpec = MD3Motion.smoothSpring())
+    }
+    val risePx = with(LocalDensity.current) { 12.dp.toPx() }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * risePx
+        }
+    ) {
+        content()
     }
 }
 
@@ -682,15 +716,12 @@ private fun SettingsEntryRow(
     entry: SettingsEntry,
     onClick: () -> Unit
 ) {
-    // 微交互（M3 指南 7.1）：按压时轻微收缩 + 弹簧回弹，保留系统涟漪。
+    // 微交互（M3 指南 7.1 + md3_animations_kotlin_guide 5.1）：按压时轻微收缩 + 弹簧回弹，保留系统涟漪。
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.98f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = MD3Motion.pressSpring(),
         label = "settingsRowScale"
     )
     val indication = LocalIndication.current
@@ -726,7 +757,9 @@ private fun SettingsEntryRow(
         headlineContent = {
             Text(
                 text = stringResource(entry.page.titleRes),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         supportingContent = {
@@ -734,7 +767,11 @@ private fun SettingsEntryRow(
                 text = entry.summary,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-                    .copy(alpha = ALPHA_FAINT_TEXT)
+                    .copy(alpha = ALPHA_FAINT_TEXT),
+                // 行高统一:过长摘要单行截断——长文折两行会让条目行高不一、
+                // 视觉间距不均(人 2026-12-26 反馈:每个选项卡片距离相同)。
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         trailingContent = {

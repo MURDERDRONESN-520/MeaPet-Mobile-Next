@@ -179,6 +179,7 @@ class SettingsManager(
     private val KEY_OVERLAY_WIN_AUTO = booleanPreferencesKey(SettingsKeys.OVERLAY_WIN_AUTO)
     private val KEY_OVERLAY_CONTENT_PROBE_DONE = booleanPreferencesKey(SettingsKeys.OVERLAY_CONTENT_PROBE_DONE)
     private val KEY_OVERLAY_TOUCH_FOLLOW = booleanPreferencesKey(SettingsKeys.OVERLAY_TOUCH_FOLLOW)
+    private val KEY_OVERLAY_TOUCH_LOCKED = booleanPreferencesKey(SettingsKeys.OVERLAY_TOUCH_LOCKED)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_SHOW_AVATAR = booleanPreferencesKey(SettingsKeys.SHOW_AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
@@ -489,6 +490,11 @@ class SettingsManager(
     /** 悬浮窗「跟随手指」开关流（默认开）。 */
     val overlayTouchFollowFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_OVERLAY_TOUCH_FOLLOW] ?: SettingsKeys.Defaults.OVERLAY_TOUCH_FOLLOW
+    }
+
+    /** 悬浮窗「触摸穿透锁定」流（默认关）：悬浮窗服务订阅它重建窗口（换 FLAG_NOT_TOUCHABLE）。 */
+    val overlayTouchLockedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_OVERLAY_TOUCH_LOCKED] ?: SettingsKeys.Defaults.OVERLAY_TOUCH_LOCKED
     }
 
     /** 形象摆位的全局偏移（屏幕比例，正=右/下）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -1041,6 +1047,15 @@ class SettingsManager(
     /** 写悬浮窗「跟随手指」开关。 */
     suspend fun setOverlayTouchFollow(enabled: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_TOUCH_FOLLOW] = enabled }
+    }
+
+    /** 悬浮窗「触摸穿透锁定」当前值。 */
+    fun isOverlayTouchLocked(): Boolean =
+        currentPrefs()[KEY_OVERLAY_TOUCH_LOCKED] ?: SettingsKeys.Defaults.OVERLAY_TOUCH_LOCKED
+
+    /** 写悬浮窗「触摸穿透锁定」开关（悬浮窗服务订阅 [overlayTouchLockedFlow] 重建窗口）。 */
+    suspend fun setOverlayTouchLocked(locked: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_TOUCH_LOCKED] = locked }
     }
 
     /**

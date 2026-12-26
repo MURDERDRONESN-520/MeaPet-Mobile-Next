@@ -100,7 +100,7 @@ private fun toolboxPrerequisiteRes(id: String, modelReady: Boolean): Int = when 
 }
 
 /**
- * 小工具页（SettingsPage.TOOLS）：总开关卡 + 整屏翻译卡 + 五项一览卡。
+ * 拓展页（SettingsPage.EXTENSIONS，原「小工具」）：总开关卡 + 整屏翻译卡 + 五项一览卡。
  *
  * 整屏翻译模型（`translation-model-v1.zip`）是这一家的子项（人裁 2026-12-15），
  * 模型卡、子开关与目标语言从语音页搬来、整区不拆散。总开关关掉时翻译卡与子项

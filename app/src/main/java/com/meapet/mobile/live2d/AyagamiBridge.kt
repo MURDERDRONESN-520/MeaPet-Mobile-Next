@@ -66,8 +66,15 @@ object AyagamiBridge {
         return accepted.all { it }
     }
 
-    /** 渲染一帧：按 timeSec 求值 motion 曲线 → pose → 离屏渲染 → RGBA 像素（width*height*4）。 */
-    external fun renderFrame(timeSec: Float, width: Int, height: Int): ByteArray
+    /**
+     * 渲染一帧：按 timeSec 求值 motion 曲线 → pose → 离屏渲染（持久资源、同步回读）。
+     *
+     * perf: frame-pipeline——像素直写常驻的 [out]（width*height*4），JNI 侧不再
+     * 每帧新分配字节数组；离屏纹理与 staging 常驻、渲染+拷贝合并一次 submit。
+     *
+     * @return 本帧是否成功；成功时 [out] 为最新一帧像素（每帧必新，无旧帧残留）
+     */
+    external fun renderFrame(timeSec: Float, width: Int, height: Int, out: ByteArray): Boolean
 
     fun isLoaded(): Boolean = runCatching { smokeTest().startsWith("OK:") }.getOrDefault(false)
 }
