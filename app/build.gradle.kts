@@ -297,6 +297,10 @@ dependencies {
     // zip4j：数据导出/导入整包 AES-256（父案 app-data-export 00:35 封形 A）
     implementation(libs.zip4j)
 
+    // 多格式压缩包导入（rar/tar/gz/7z）：统一读口在 core/ArchiveStream.kt
+    implementation(libs.commons.compress)
+    implementation(libs.junrar)
+
     // Room + SQLCipher：存储迁移底座（sqlite-storage-migration 第一刀，会话库）。
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

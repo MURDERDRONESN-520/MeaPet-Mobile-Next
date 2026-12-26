@@ -216,6 +216,13 @@ SOFTWARE.
         <string name="settings_overlay_auto">启用自动</string>
     <string name="settings_overlay_touch_follow">跟随手指</string>
     <string name="settings_overlay_touch_follow_desc">手指在屏幕任意位置移动时模型转头看过去（需 Shizuku 授权读触摸；未授权仅在悬浮窗内触摸时跟手）</string>
+    <string name="settings_overlay_touch_locked">锁定悬浮窗（触摸穿透）</string>
+    <string name="settings_overlay_touch_locked_desc">锁定后悬浮窗不响应任何触摸，点击直接穿透到下方应用；解锁也在这里操作。在悬浮窗上连续点 5 次也会弹出询问</string>
+    <string name="overlay_edit_mode_hint">拖动四角调整大小，点击窗内退出编辑</string>
+    <string name="overlay_ask_lock_text">检测到连续点击：要锁定悬浮窗吗？锁定后悬浮窗将不响应任何触摸（点击穿透到下方应用），可在应用设置中解除</string>
+    <string name="overlay_ask_lock_confirm">锁定</string>
+    <string name="overlay_ask_lock_cancel">取消</string>
+    <string name="overlay_touch_locked_on">悬浮窗已锁定：触摸穿透</string>
     <string name="settings_overlay_ratio_title">窗口长宽比</string>
     <string name="settings_overlay_ratio_w">宽</string>
     <string name="settings_overlay_ratio_h">高</string>

@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.zip.ZipInputStream
+import com.meapet.mobile.core.ArchiveStream
 
 /** 语义嵌入模型（Qwen3-Embedding-0.6B int8 + 词表）的导入状态。 */
 sealed interface EmbeddingModelState {
@@ -98,11 +98,11 @@ class EmbeddingModelManager(private val context: Context) {
             val resolver = context.contentResolver
             val entries: List<String> = resolver.openInputStream(uri)?.use { input ->
                 val names = ArrayList<String>()
-                ZipInputStream(input).use { zis ->
+                ArchiveStream.openFor(resolver, uri, input).use { arch ->
                     while (true) {
-                        val entry = zis.nextEntry ?: break
+                        val entry = arch.nextEntry() ?: break
                         if (!entry.isDirectory) names.add(entry.name)
-                        zis.closeEntry()
+                        arch.closeEntry()
                     }
                 }
                 names
@@ -133,17 +133,17 @@ class EmbeddingModelManager(private val context: Context) {
             val seen = mutableSetOf<String>()
             val maxEntrySize = 1024L * 1024 * 1024
             resolver.openInputStream(uri)?.use { input ->
-                val zis = ZipInputStream(input)
+                val arch = ArchiveStream.openFor(resolver, uri, input)
                 val buf = ByteArray(128 * 1024)
                 while (true) {
-                    val entry = zis.nextEntry ?: break
-                    if (entry.isDirectory) { zis.closeEntry(); continue }
+                    val entry = arch.nextEntry() ?: break
+                    if (entry.isDirectory) { arch.closeEntry(); continue }
                     val rel = entry.name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
                     if (!rel.contains('/') && rel in REQUIRED_MODEL_FILES) {
-                        writeEntry(zis, File(modelDir, rel), maxEntrySize, buf)
+                        writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
                         seen.add(rel)
                     }
-                    zis.closeEntry()
+                    arch.closeEntry()
                 }
             }
 
@@ -181,12 +181,12 @@ class EmbeddingModelManager(private val context: Context) {
         return ""
     }
 
-    private fun writeEntry(zis: ZipInputStream, target: File, maxBytes: Long, buf: ByteArray) {
+    private fun writeEntry(arch: ArchiveStream, target: File, maxBytes: Long, buf: ByteArray) {
         val part = File(target.parentFile, "${target.name}.part")
         var total = 0L
         part.outputStream().use { out ->
             while (true) {
-                val n = zis.read(buf)
+                val n = arch.read(buf)
                 if (n <= 0) break
                 total += n
                 if (total > maxBytes) throw IllegalStateException("条目过大：${target.name}")

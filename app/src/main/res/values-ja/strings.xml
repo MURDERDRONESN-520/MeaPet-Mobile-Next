@@ -214,6 +214,13 @@ SOFTWARE.
         <string name="settings_overlay_auto">自動で比率を決める</string>
     <string name="settings_overlay_touch_follow">指に追従</string>
     <string name="settings_overlay_touch_follow_desc">画面のどこでも指を動かすとモデルがそちらを向きます（Shizuku によるタッチ読み取りの許可が必要。未許可ではオーバーレイ内のタッチのみ追従）</string>
+    <string name="settings_overlay_touch_locked">オーバーレイをロック（タッチ透過）</string>
+    <string name="settings_overlay_touch_locked_desc">ロック中はオーバーレイがあらゆるタッチを無視し、タップは下のアプリへそのまま透過します。解除もここから。オーバーレイを5回連続タップしても確認が表示されます</string>
+    <string name="overlay_edit_mode_hint">四隅をドラッグでサイズ変更。窓内タップで編集終了</string>
+    <string name="overlay_ask_lock_text">連続タップを検出：オーバーレイをロックしますか？ロック中はあらゆるタッチが無効になり（下のアプリへ透過）、アプリ設定で解除できます</string>
+    <string name="overlay_ask_lock_confirm">ロック</string>
+    <string name="overlay_ask_lock_cancel">キャンセル</string>
+    <string name="overlay_touch_locked_on">オーバーレイをロック：タッチは透過</string>
     <string name="settings_overlay_ratio_title">ウィンドウの比率</string>
     <string name="settings_overlay_ratio_w">幅</string>
     <string name="settings_overlay_ratio_h">高さ</string>

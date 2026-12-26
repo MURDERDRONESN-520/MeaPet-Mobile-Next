@@ -543,11 +543,15 @@ internal fun NoteDayList(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(notes, key = { it.id }) { n ->
-            NoteRow(
-                note = n,
-                onToggle = onToggle?.let { cb -> { cb(n) } },
-                onEdit = onEdit?.let { cb -> { cb(n) } },
-            )
+            // 列表项动效（md3_animations_kotlin_guide 5.4）：记一条/删一条时平滑淡入淡出，
+            // 其余条目顺带位移归位，不硬跳。key 已有，animateItem 能追踪身份。
+            Box(Modifier.animateItem()) {
+                NoteRow(
+                    note = n,
+                    onToggle = onToggle?.let { cb -> { cb(n) } },
+                    onEdit = onEdit?.let { cb -> { cb(n) } },
+                )
+            }
         }
         if (onAdd != null) {
             item {

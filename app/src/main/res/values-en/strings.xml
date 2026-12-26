@@ -214,6 +214,13 @@ SOFTWARE.
         <string name="settings_overlay_auto">Use automatic ratio</string>
     <string name="settings_overlay_touch_follow">Follow finger</string>
     <string name="settings_overlay_touch_follow_desc">The model turns toward your finger anywhere on screen (needs Shizuku to read touches; without it only touches inside the overlay follow)</string>
+    <string name="settings_overlay_touch_locked">Lock floating window (touch-through)</string>
+    <string name="settings_overlay_touch_locked_desc">When locked, the floating window ignores all touches and taps pass straight through to apps below; unlock here too. Tapping the overlay 5 times in a row also asks</string>
+    <string name="overlay_edit_mode_hint">Drag the corners to resize. Tap inside to exit editing</string>
+    <string name="overlay_ask_lock_text">Repeated taps detected. Lock the floating window? Once locked it will not respond to any touches (they pass through to apps below). You can unlock it in app settings</string>
+    <string name="overlay_ask_lock_confirm">Lock</string>
+    <string name="overlay_ask_lock_cancel">Cancel</string>
+    <string name="overlay_touch_locked_on">Floating window locked: touch passes through</string>
     <string name="settings_overlay_ratio_title">Window aspect ratio</string>
     <string name="settings_overlay_ratio_w">Width</string>
     <string name="settings_overlay_ratio_h">Height</string>

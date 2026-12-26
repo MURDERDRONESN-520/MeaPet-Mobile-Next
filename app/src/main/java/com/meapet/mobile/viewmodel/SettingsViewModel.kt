@@ -154,6 +154,7 @@ data class SettingsUiState(
     val overlayWinAuto: Boolean = SettingsKeys.Defaults.OVERLAY_WIN_AUTO,
     /** 悬浮窗「跟随手指」开关（需 Shizuku 授权；默认开）。 */
     val overlayTouchFollow: Boolean = SettingsKeys.Defaults.OVERLAY_TOUCH_FOLLOW,
+    val overlayTouchLocked: Boolean = SettingsKeys.Defaults.OVERLAY_TOUCH_LOCKED,
     /** 已配置的 MCP 服务器数（根页入口摘要用；详细状态在 MCP 页自己的 ViewModel）。 */
     val mcpServerCount: Int = 0,
     // ── 更新 ──
@@ -473,6 +474,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             overlayArtHDp = settingsManager.getOverlayWinSpec().artHDp,
             overlayWinAuto = settingsManager.getOverlayWinSpec().auto,
             overlayTouchFollow = settingsManager.isOverlayTouchFollow(),
+            overlayTouchLocked = settingsManager.isOverlayTouchLocked(),
             mcpServerCount = settingsManager.getMcpServers().size,
             // 语言现值必须问 AppLocales：33+ 真值在系统 per-app locale（DataStore 恒 system），
             // 只读 DataStore 会把「系统里已设 en」错显成「跟随系统」
@@ -590,6 +592,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             )
         }
         subscribe(settingsManager.overlayTouchFollowFlow) { s, e -> s.copy(overlayTouchFollow = e) }
+        subscribe(settingsManager.overlayTouchLockedFlow) { s, e -> s.copy(overlayTouchLocked = e) }
         subscribe(settingsManager.mcpServersFlow) { s, servers ->
             s.copy(mcpServerCount = servers.size)
         }
@@ -2056,6 +2059,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 悬浮窗「跟随手指」开关。 */
     fun updateOverlayTouchFollow(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setOverlayTouchFollow(enabled) }
+    }
+
+    /** 悬浮窗「触摸穿透锁定」开关（悬浮窗服务订阅后重建窗口换 FLAG_NOT_TOUCHABLE）。 */
+    fun updateOverlayTouchLocked(locked: Boolean) {
+        viewModelScope.launch { settingsManager.setOverlayTouchLocked(locked) }
     }
 
     // ── 识屏 ──────────────────────────────────────────

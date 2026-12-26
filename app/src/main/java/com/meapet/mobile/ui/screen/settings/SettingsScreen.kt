@@ -29,10 +29,8 @@ package com.meapet.mobile.ui.screen.settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -84,6 +82,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -100,12 +99,14 @@ import com.meapet.mobile.ui.component.AppSnackbarHost
 import com.meapet.mobile.ui.component.LegalDocumentContent
 import com.meapet.mobile.ui.component.UndoSnackbarEffect
 import com.meapet.mobile.ui.component.PrivacyPolicyContent
+import com.meapet.mobile.ui.theme.MD3Motion
 import com.meapet.mobile.ui.theme.findPreset
 import com.meapet.mobile.ui.theme.isDarkTheme
 import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsUndo
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import kotlinx.coroutines.delay
 
 /**
  * 设置页的二级页面。
@@ -304,15 +305,16 @@ internal fun SettingsScreen(
             targetState = page,
             transitionSpec = {
                 // Shared Axis X（M3 指南 6.3）：进入深层从右滑入，返回从左滑入；
-                // 320ms FastOutSlowIn + 1/4 位移 + 淡入淡出，方向感明确又不生硬。
+                // MD3 强调型曲线（进场减速、退场加速）+ 1/4 位移 + 淡入淡出，
+                // 方向感明确又不生硬（md3_animations_kotlin_guide 二）。
                 val forward = targetState.ordinal > initialState.ordinal
                 val enterSpec = tween<androidx.compose.ui.unit.IntOffset>(
                     durationMillis = 320,
-                    easing = FastOutSlowInEasing
+                    easing = MD3Motion.EmphasizedDecelerate
                 )
                 val exitSpec = tween<androidx.compose.ui.unit.IntOffset>(
                     durationMillis = 320,
-                    easing = FastOutSlowInEasing
+                    easing = MD3Motion.EmphasizedAccelerate
                 )
                 if (forward) {
                     (slideInHorizontally(animationSpec = enterSpec) { w -> w / 4 } +
@@ -656,7 +658,11 @@ private fun RootPage(
     ) {
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
-                SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
+                // 错峰入场（md3_animations_kotlin_guide 二·弹簧）：逐条淡入 + 轻微上移，
+                // 回到根页重进时整列表像 Google 设置那样「流」进来，而不是一起闪现。
+                StaggeredEntrance(index = index) {
+                    SettingsEntryRow(entry = entry, onClick = { onNavigate(entry.page) })
+                }
                 if (index != entries.lastIndex) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 72.dp),
@@ -666,6 +672,32 @@ private fun RootPage(
                 }
             }
         }
+    }
+}
+
+/**
+ * 错峰入场容器：第 [index] 条延迟一小段后以顺滑弹簧淡入 + 上移归位。
+ * 位移走 graphicsLayer（GPU 绘制阶段，不触发重组/测量，指南六·1）。
+ */
+@Composable
+private fun StaggeredEntrance(
+    index: Int,
+    content: @Composable () -> Unit,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        // 前 8 条逐条错开 35ms，之后的不再加延时（长列表不会等到天荒地老）
+        if (index > 0) delay(35L * index.coerceAtMost(8))
+        progress.animateTo(1f, animationSpec = MD3Motion.smoothSpring())
+    }
+    val risePx = with(LocalDensity.current) { 12.dp.toPx() }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * risePx
+        }
+    ) {
+        content()
     }
 }
 
@@ -681,15 +713,12 @@ private fun SettingsEntryRow(
     entry: SettingsEntry,
     onClick: () -> Unit
 ) {
-    // 微交互（M3 指南 7.1）：按压时轻微收缩 + 弹簧回弹，保留系统涟漪。
+    // 微交互（M3 指南 7.1 + md3_animations_kotlin_guide 5.1）：按压时轻微收缩 + 弹簧回弹，保留系统涟漪。
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.98f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = MD3Motion.pressSpring(),
         label = "settingsRowScale"
     )
     val indication = LocalIndication.current
