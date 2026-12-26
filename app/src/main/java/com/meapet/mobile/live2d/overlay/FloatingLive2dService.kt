@@ -1251,6 +1251,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
 
         windowManager?.addView(glSurfaceView, layoutParams)
+        // 建窗即投一次绘制目标（立绘绝对尺度）：与 applyModelAspect 里的补投双保险——
+        // 模型已就绪的暖启动这发就能落地，冷启动由模型就绪回调补。
+        pushDrawTarget()
         Log.d(TAG, "Floating window created: ${winWidth}x$winHeight")
     }
 
@@ -1268,6 +1271,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             // 规格已经定过（用户捏过或量测回填过），画布比例不再抢方向盘——
             // 窗的形状归比例，大小归手势，画布比例只在第一次塑形时说话。
             touchHandler.aspect = lp.width.toFloat() / lp.height
+            // 把持久化的立绘尺度投给渲染器（overlay-size-persist-fix）：重启后探针不跑、
+            // 设置流首值等于 spec 被跳过，没人调 pushDrawTarget 的话渲染器停在 fit 模式
+            // （角色铺满窗口、无视 artHDp）——用户看到的就是「角色大小没固定」。
+            // 这里必中：首次量测回填后 winHDp 恒 >0，模型一就绪（onModelAspect）就补投。
+            pushDrawTarget()
             return
         }
         val minPx = (OverlayTouchHandler.MIN_WIN_DP * density).toInt()
