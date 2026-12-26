@@ -31,7 +31,7 @@ import com.github.junrar.Archive as JunrarArchive
 import com.github.junrar.rarfile.FileHeader as JunrarFileHeader
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
-import org.apache.commons.compress.archivers.tar.TarInputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.Closeable
@@ -75,7 +75,7 @@ class ArchiveStream private constructor(
     /** 顺序路的底层流（close 时一并关闭）；索引路为 null。 */
     private val input: InputStream?,
     private val zip: ZipInputStream?,
-    private val tar: TarInputStream?,
+    private val tar: TarArchiveInputStream?,
     /** 单文件 gz：唯一那个条目的内容流。 */
     private val gzSingle: GzSingle?,
     /** 7z / rar 的索引路。 */
@@ -97,8 +97,8 @@ class ArchiveStream private constructor(
 
     /** 7z：commons-compress SevenZFile，索引全量在构造时拿到。 */
     private class SevenZIndexed(private val file: File, private val zf: SevenZFile) : IndexedSource {
-        // 不写显式泛型：getEntries() 的元素类型在 commons-compress 历史上改过名，让编译器自己推
-        private val list = zf.entries
+        // getEntries() 给的是 Iterable（commons-compress 1.28），转 List 好按位取
+        private val list = zf.entries.toList()
         private var pos = 0
         private var current: SevenZArchiveEntry? = null
         private var currentStream: InputStream? = null
@@ -266,7 +266,7 @@ class ArchiveStream private constructor(
                 val peek = readHead(gz, 512)
                 val combined: InputStream = SequenceInputStream(ByteArrayInputStream(peek), gz)
                 if (isTarMagicAt257(peek)) {
-                    return ArchiveStream(buffered, null, TarInputStream(combined), null, null)
+                    return ArchiveStream(buffered, null, TarArchiveInputStream(combined), null, null)
                 }
                 val entryName = fileName?.removeSuffix(".gz")?.takeIf { it.isNotBlank() } ?: "content"
                 return ArchiveStream(buffered, null, null, GzSingle(combined, entryName), null)
@@ -274,13 +274,13 @@ class ArchiveStream private constructor(
 
             // 平铺 tar：偏移 257 的 "ustar"
             if (isTarMagicAt257(head)) {
-                return ArchiveStream(buffered, null, TarInputStream(buffered), null, null)
+                return ArchiveStream(buffered, null, TarArchiveInputStream(buffered), null, null)
             }
 
             // 魔数不认识：扩展名兜底（个别提供方给的文件魔数残缺但名字可信）
             when (fileName?.substringAfterLast('.', "")?.lowercase()) {
                 "zip" -> return ArchiveStream(buffered, openZip(buffered), null, null, null)
-                "tar" -> return ArchiveStream(buffered, null, TarInputStream(buffered), null, null)
+                "tar" -> return ArchiveStream(buffered, null, TarArchiveInputStream(buffered), null, null)
                 "gz" -> {
                     val gz = GZIPInputStream(buffered)
                     val entryName = fileName?.removeSuffix(".gz")?.takeIf { it.isNotBlank() } ?: "content"

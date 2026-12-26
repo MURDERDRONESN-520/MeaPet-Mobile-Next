@@ -82,7 +82,7 @@ class AsrModelManager(private val context: Context) {
                 val names = ArrayList<String>()
                 ArchiveStream.openFor(resolver, uri, input).use { arch ->
                     while (true) {
-                        val e = arch.nextEntry ?: break
+                        val e = arch.nextEntry() ?: break
                         if (!e.isDirectory) names.add(e.name)
                         arch.closeEntry()
                     }
@@ -120,7 +120,7 @@ class AsrModelManager(private val context: Context) {
             resolver.openInputStream(uri)?.use { input ->
                 val arch = ArchiveStream.openFor(resolver, uri, input)
                 while (true) {
-                    val e = arch.nextEntry ?: break
+                    val e = arch.nextEntry() ?: break
                     if (e.isDirectory) { arch.closeEntry(); continue }
                     val rel = e.name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
                     if (!rel.contains('/') && rel in REQUIRED_FILES) {

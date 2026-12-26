@@ -91,7 +91,7 @@ class TranslationModelManager(private val context: Context) {
                 buildList<String> {
                     ArchiveStream.openFor(resolver, uri, input).use { arch ->
                         while (true) {
-                            val e = arch.nextEntry ?: break
+                            val e = arch.nextEntry() ?: break
                             if (!e.isDirectory) add(e.name)
                             arch.closeEntry()
                         }
@@ -127,7 +127,7 @@ class TranslationModelManager(private val context: Context) {
                 val arch = ArchiveStream.openFor(resolver, uri, input)
                 val buf = ByteArray(64 * 1024)
                 while (true) {
-                    val e = arch.nextEntry ?: break
+                    val e = arch.nextEntry() ?: break
                     if (e.isDirectory) { arch.closeEntry(); continue }
                     val rel = relOf(e.name) ?: run { arch.closeEntry(); continue }
                     if (rel in REQUIRED_MODEL_FILES) {

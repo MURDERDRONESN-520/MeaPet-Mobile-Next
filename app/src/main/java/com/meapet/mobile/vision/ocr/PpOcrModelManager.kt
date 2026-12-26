@@ -115,7 +115,7 @@ class PpOcrModelManager(private val context: Context) {
             val entries = ArchiveStream.openFor(resolver, uri, stream).use { arch ->
                 buildList {
                     while (true) {
-                        val entry = arch.nextEntry ?: break
+                        val entry = arch.nextEntry() ?: break
                         if (!entry.isDirectory) add(entry.name)
                         arch.closeEntry()
                     }
@@ -153,7 +153,7 @@ class PpOcrModelManager(private val context: Context) {
                 val arch = ArchiveStream.openFor(resolver, uri, input)
                 val buf = ByteArray(64 * 1024)
                 while (true) {
-                    val entry = arch.nextEntry ?: break
+                    val entry = arch.nextEntry() ?: break
                     if (entry.isDirectory) { arch.closeEntry(); continue }
                     val rel = resolve(entry.name) ?: run { arch.closeEntry(); continue }
                     if (rel in REQUIRED_MODEL_FILES) {

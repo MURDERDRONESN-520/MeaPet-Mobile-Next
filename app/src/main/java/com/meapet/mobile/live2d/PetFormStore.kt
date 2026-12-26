@@ -957,7 +957,7 @@ class PetFormStore(private val context: Context) {
         return com.meapet.mobile.core.ArchiveStream.openFor(context.contentResolver, uri, stream).use { arch ->
             buildList {
                 while (true) {
-                    val e = arch.nextEntry ?: break
+                    val e = arch.nextEntry() ?: break
                     if (!e.isDirectory) add(sanitizeEntry(e.name))
                     arch.closeEntry()
                 }
@@ -984,7 +984,7 @@ class PetFormStore(private val context: Context) {
             val buf = ByteArray(64 * 1024)
             var totalOut = 0L
             while (true) {
-                val e = arch.nextEntry ?: break
+                val e = arch.nextEntry() ?: break
                 if (e.isDirectory) { arch.closeEntry(); continue }
                 val name = sanitizeEntry(e.name)
                 if (!name.startsWith(prefix)) { arch.closeEntry(); continue }

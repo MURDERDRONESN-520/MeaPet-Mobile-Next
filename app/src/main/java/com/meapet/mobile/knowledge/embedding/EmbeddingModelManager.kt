@@ -100,7 +100,7 @@ class EmbeddingModelManager(private val context: Context) {
                 val names = ArrayList<String>()
                 ArchiveStream.openFor(resolver, uri, input).use { arch ->
                     while (true) {
-                        val entry = arch.nextEntry ?: break
+                        val entry = arch.nextEntry() ?: break
                         if (!entry.isDirectory) names.add(entry.name)
                         arch.closeEntry()
                     }
@@ -136,7 +136,7 @@ class EmbeddingModelManager(private val context: Context) {
                 val arch = ArchiveStream.openFor(resolver, uri, input)
                 val buf = ByteArray(128 * 1024)
                 while (true) {
-                    val entry = arch.nextEntry ?: break
+                    val entry = arch.nextEntry() ?: break
                     if (entry.isDirectory) { arch.closeEntry(); continue }
                     val rel = entry.name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
                     if (!rel.contains('/') && rel in REQUIRED_MODEL_FILES) {

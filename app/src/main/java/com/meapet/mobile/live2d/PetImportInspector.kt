@@ -261,7 +261,7 @@ object PetImportInspector {
             // 否则 GBK 名的包在这里认得出来、到落地那步又对不上名字，两侧判据就分叉了
             com.meapet.mobile.core.ArchiveStream.openFor(context.contentResolver, uri, stream).use { arch ->
                 while (true) {
-                    val entry = arch.nextEntry ?: break
+                    val entry = arch.nextEntry() ?: break
                     entries++
                     if (entries > MAX_ZIP_ENTRIES) {
                         truncated = true
