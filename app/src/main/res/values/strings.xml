@@ -44,9 +44,9 @@ SOFTWARE.
     <string name="settings_page_provider">供应商</string>
     <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_tools">小工具</string>
-    <!-- 设置页重构(2026-12-26):AI配置/宠物配置/角色导入/应用主题/权限管理/拓展 -->
+    <!-- 设置页重构(2026-12-26):AI配置/桌宠配置/角色导入/应用主题/权限管理/拓展（页名措辞人裁 2026-12-27：宠物配置→桌宠配置） -->
     <string name="settings_page_ai_config">AI配置</string>
-    <string name="settings_page_pet_config">宠物配置</string>
+    <string name="settings_page_pet_config">桌宠配置</string>
     <string name="settings_page_pet_form">角色导入</string>
     <string name="settings_page_app_theme">应用主题</string>
     <string name="settings_page_permissions">权限管理</string>
@@ -59,8 +59,8 @@ SOFTWARE.
     <string name="settings_perm_section_features">功能开关</string>
     <string name="settings_perm_section_system">系统权限</string>
     <string name="settings_perm_overlay">悬浮窗</string>
-    <string name="settings_perm_overlay_on">窗口已开启，宠物窗口显示在桌面上</string>
-    <string name="settings_perm_overlay_off">已关闭，宠物窗口不会显示</string>
+    <string name="settings_perm_overlay_on">窗口已开启，桌宠窗口显示在桌面上</string>
+    <string name="settings_perm_overlay_off">已关闭，桌宠窗口不会显示</string>
     <string name="settings_perm_overlay_need_permission">未授予悬浮窗权限，授权后才能开启</string>
     <string name="settings_perm_grant">去授权</string>
     <string name="settings_perm_notifications">通知</string>

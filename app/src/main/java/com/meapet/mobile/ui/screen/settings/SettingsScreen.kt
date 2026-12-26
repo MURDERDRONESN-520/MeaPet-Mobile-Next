@@ -121,7 +121,7 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     ROOT(R.string.settings_page_root),
     // AI配置（设置页重构 2026-12-26）：供应商 API + 联网搜索 + 系统提示词（后者自对话页搬入）
     AI_CONFIG(R.string.settings_page_ai_config),
-    // 宠物配置（设置页重构）：音乐 + 语音 + 取诗 + 开场白，合并一页
+    // 桌宠配置（设置页重构）：音乐 + 语音 + 取诗 + 开场白，合并一页
     PET_CONFIG(R.string.settings_page_pet_config),
     // 角色导入（设置页重构）：自外观页单开入口
     PET_FORM(R.string.settings_page_pet_form),
@@ -240,7 +240,7 @@ internal fun SettingsScreen(
     // 离开关于页时清掉手动检测更新的结果文案，避免下次进入还残留着上次的回执
     LaunchedEffect(page) {
         if (page != SettingsPage.ABOUT) settingsViewModel.dismissUpdateMessage()
-        // 同理：离开宠物配置页（开场白节所在页，设置页重构后）清掉订阅源校验报错
+        // 同理：离开桌宠配置页（开场白节所在页，设置页重构后）清掉订阅源校验报错
         if (page != SettingsPage.PET_CONFIG) settingsViewModel.dismissDailyOpeningRssMessage()
     }
 
@@ -357,7 +357,7 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.PET_CONFIG -> {
-                        // 宠物配置（设置页重构）：音乐 + 语音 + 取诗 + 开场白，合并一页
+                        // 桌宠配置（设置页重构）：音乐 + 语音 + 取诗 + 开场白，合并一页
                         SettingsCard { MusicSection(state, settingsViewModel, darkTheme) }
                         SettingsCard { TtsSection(state, settingsViewModel, darkTheme) }
                         // 取诗两张卡放一起：这两格是一件事的两条线。
@@ -444,7 +444,7 @@ internal fun SettingsScreen(
                         SettingsCard { AvatarSection(state, settingsViewModel, darkTheme) }
                     }
 
-                    // 语音页已并入宠物配置（PET_CONFIG）：TTS 与取诗卡随音乐、开场白同页
+                    // 语音页已并入桌宠配置（PET_CONFIG）：TTS 与取诗卡随音乐、开场白同页
                     // （设置页重构 2026-12-26）；ASR 仍在对话页（人裁 2026-12-15「ASR 应该归到对话」）。
 
                     SettingsPage.DATA -> {
@@ -463,7 +463,7 @@ internal fun SettingsScreen(
                         SettingsCard { LocationSection(state, settingsViewModel) }
                     }
 
-                    // 音乐页已并入宠物配置（PET_CONFIG）（设置页重构 2026-12-26）
+                    // 音乐页已并入桌宠配置（PET_CONFIG）（设置页重构 2026-12-26）
 
                     SettingsPage.SCREEN_RECOGNITION -> {
                         // 两张卡：总闸卡整卡搬去权限管理（设置页重构 2026-12-26——「启不启用」

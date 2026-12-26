@@ -42,9 +42,10 @@ SOFTWARE.
     <string name="settings_page_provider">Provider</string>
     <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_tools">Toolbox</string>
-    <!-- Settings restructure (2026-12-26): AI setup / pet setup / character import / app theme / permissions / extensions -->
+    <!-- Settings restructure (2026-12-26): AI setup / desk pet setup / character import / app theme / permissions / extensions
+         (page wording revised by owner decision 2026-12-27: "Pet Setup" → "Desk Pet Setup") -->
     <string name="settings_page_ai_config">AI Setup</string>
-    <string name="settings_page_pet_config">Pet Setup</string>
+    <string name="settings_page_pet_config">Desk Pet Setup</string>
     <string name="settings_page_pet_form">Character Import</string>
     <string name="settings_page_app_theme">App Theme</string>
     <string name="settings_page_permissions">Permissions</string>

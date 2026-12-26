@@ -42,9 +42,10 @@ SOFTWARE.
     <string name="settings_page_provider">プロバイダー</string>
     <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_tools">ツールボックス</string>
-    <!-- 設定リファクタ（2026-12-26）：AI設定 / ペット設定 / キャラクター読み込み / アプリテーマ / 権限管理 / 拡張 -->
+    <!-- 設定リファクタ（2026-12-26）：AI設定 / デスクトップペット設定 / キャラクター読み込み / アプリテーマ / 権限管理 / 拡張
+         （ページ名の文言は 2026-12-27 の人の裁定で「ペット設定」→「デスクトップペット設定」。呼称は同ファイル settings_music_auto_stop の デスクトップペット に従う） -->
     <string name="settings_page_ai_config">AI設定</string>
-    <string name="settings_page_pet_config">ペット設定</string>
+    <string name="settings_page_pet_config">デスクトップペット設定</string>
     <string name="settings_page_pet_form">キャラクター読み込み</string>
     <string name="settings_page_app_theme">アプリテーマ</string>
     <string name="settings_page_permissions">権限管理</string>
