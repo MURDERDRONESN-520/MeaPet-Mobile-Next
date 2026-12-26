@@ -872,6 +872,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     override fun onDestroy() {
         Live2dRenderState.setRunning(false)
         Live2dRenderState.setOverlayActive(false)
+        // M 迁移（12-26）补格：窗服务自己死（被停 / 无权限自停 / ABI 自停）就把窗在场需求一并
+        // 撤回——「声明不得在消费者已死时残留」（契约推导稿审阅点③）。MainActivity/ChatScreen
+        // 侧的 release 与此幂等重叠，不构成双撤问题。
+        (applicationContext as? MeaPetApplication)?.container?.petKeepAlive
+            ?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
         // 注销截屏自窗排除钩子（仅当仍登记的是本实例才清，避免误清后来接管的实例）
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController
             ?.takeIf { it.captureShield === this }?.captureShield = null

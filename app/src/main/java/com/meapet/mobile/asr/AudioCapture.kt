@@ -148,6 +148,11 @@ class AudioCapture(
         val startAt = System.currentTimeMillis()
         captureJob = scope.launch(Dispatchers.IO) {
             val buf = ShortArray(READ_BLOCK)
+            // 反证 5 观测面（pet-keepalive M 迁移 12-26，DEBUG）：首 8 块（≈1s）振幅探针——
+            // 零帧坑（后台录音无 microphone 前台类型时 AudioRecord 静默喂全零、不报错）的判定
+            // 读数：types 读数只证豁免声明到位，振幅才证采到的声音是真的。
+            val probeMaxAbs = MutableList<Int>(8) { 0 }
+            var probeBlocks = 0
             try {
                 while (_recording.get() && System.currentTimeMillis() - startAt < MAX_DURATION_MS) {
                     val n = rec.read(buf, 0, buf.size)
@@ -159,6 +164,12 @@ class AudioCapture(
                         continue
                     }
                     val block = if (n == buf.size) buf.copyOf() else buf.copyOf(n)
+                    if (com.meapet.mobile.BuildConfig.DEBUG && probeBlocks < probeMaxAbs.size) {
+                        probeMaxAbs[probeBlocks++] = block.maxOf { kotlin.math.abs(it.toInt()) }
+                        if (probeBlocks == probeMaxAbs.size) {
+                            Log.i(TAG, "振幅探针(首${probeMaxAbs.size}块≈1s) maxAbs=${probeMaxAbs.max()} 各块=$probeMaxAbs")
+                        }
+                    }
                     // 队列容量覆盖 MAX_DURATION_MS（见 QUEUE_CAPACITY）；万一仍满，计数并如实出声，
                     // 不再静默丢块——丢块就是"按住的音频没进来"那种事故的可见读数。
                     if (channel.trySend(block).isFailure) {
