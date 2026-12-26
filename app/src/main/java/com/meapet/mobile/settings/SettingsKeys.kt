@@ -365,6 +365,15 @@ object SettingsKeys {
      */
     const val UPDATE_CHECK_URL = "update_check_url"
 
+    /**
+     * 2026-12-01 至 2026-12-26 期间出厂预填的旧默认值（指旧仓 mea-pet-mobile-fork-fo-pr）。
+     *
+     * 只作一次性迁移的**识别值**（解析见 SettingsManager.resolveUpdateCheckUrl）：
+     * 存储里恰好等于它的，是当年默认写进去的，搬家时一律换成新仓；用户自己填的别的地址
+     * 不在此列、一律不动。缺席与空串（=不检查）也不动。
+     */
+    const val LEGACY_UPDATE_CHECK_URL = "https://gitee.com/api/v5/repos/flexiatom/mea-pet-mobile-fork-fo-pr/releases"
+
     // ── 数据与备份 ──────────────────────────────────
     /**
      * 「导出包里有什么、口令意味着什么」这份告知是否已确认过。

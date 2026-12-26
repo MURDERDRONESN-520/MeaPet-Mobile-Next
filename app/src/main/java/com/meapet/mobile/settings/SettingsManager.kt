@@ -510,9 +510,23 @@ class SettingsManager(
         )
     }
 
+    /**
+     * 更新检查地址读侧的一次性解析（2026-12-27 仓库搬家，人裁「加一次性迁移」）：
+     * 存储值恰等于旧默认 [SettingsKeys.LEGACY_UPDATE_CHECK_URL]（当年出厂默认写进去的）
+     * → 一律给新仓地址；缺席给新默认；空串（=不检查）与用户自填的别的地址原样不动。
+     *
+     * 挂总线不行：总线按存储的旧 versionCode 派发、表外拒（升级路径不可达），
+     * 且已装机用户的那格恰恰是「默认值被显式写过」——只有读侧解析对谁都成立。
+     * 解析不写盘：存储脏值留着也无妨，每个读点都经这里；用户下次显式编辑自然覆盖。
+     */
+    private fun resolveUpdateCheckUrl(stored: String?): String = when (stored) {
+        null, SettingsKeys.LEGACY_UPDATE_CHECK_URL -> SettingsKeys.Defaults.UPDATE_CHECK_URL
+        else -> stored
+    }
+
     /** 更新检查地址（完整 releases API URL）。空串 = 不检查。 */
     val updateCheckUrlFlow: Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_UPDATE_CHECK_URL] ?: SettingsKeys.Defaults.UPDATE_CHECK_URL
+        resolveUpdateCheckUrl(prefs[KEY_UPDATE_CHECK_URL])
     }
 
     /** 形象摆位的全局缩放（倍数）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -1096,9 +1110,9 @@ class SettingsManager(
         currentPrefs()[KEY_PET_OFFSET_Y] ?: SettingsKeys.Defaults.PET_OFFSET_Y
     )
 
-    /** 更新检查的 releases API 地址；空串 = 不检查。 */
+    /** 更新检查的 releases API 地址；空串 = 不检查。旧默认存储值经 [resolveUpdateCheckUrl] 换到新仓。 */
     fun getUpdateCheckUrl(): String =
-        currentPrefs()[KEY_UPDATE_CHECK_URL] ?: SettingsKeys.Defaults.UPDATE_CHECK_URL
+        resolveUpdateCheckUrl(currentPrefs()[KEY_UPDATE_CHECK_URL])
 
     /**
      * 更新检查 opt-in 是否已答复（unified-ack-gates CHOICE 闸）。
