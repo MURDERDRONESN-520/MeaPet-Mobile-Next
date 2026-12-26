@@ -78,6 +78,10 @@ class MeaPetApplication : Application() {
         // 1) 创建依赖容器
         container = AppContainer(this)
 
+        // 7z/rar 导入要物化临时文件：java.io.tmpdir 在 Android 上不可靠（可能指向不可写位置），
+        // 显式指定应用 cache 目录（本仓临时文件一律放 cacheDir 的惯例，见 BackupService 等）。
+        com.meapet.mobile.core.ArchiveStream.tempDir = cacheDir
+
         // 2) 形象来源 + 摆位：定源前要等 DataStore 快照就绪（pet-form-cold-start-fix）。
         //    原来在这条主线程同步读 getPetForm()/摆位 getter——此时 warmUp 的 IO 预热还没跑完，
         //    读到空快照的默认值：pet_form=""→resolve 定成内置，选了非内置立绘也要手动切一次才恢复；
