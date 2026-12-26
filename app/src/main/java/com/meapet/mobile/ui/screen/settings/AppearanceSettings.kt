@@ -606,9 +606,11 @@ private fun ThemeModeSelector(
                         },
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = MaterialTheme.shapes.medium,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 6.dp
+                    // MD3 菜单规范（M3 指南 1.2：悬浮菜单用 surfaceContainerHigh）：
+                    // 小圆角 + 色调高度表达层级、不用投影（M3 菜单无 drop shadow）。
+                    shape = MaterialTheme.shapes.extraSmall,
+                    tonalElevation = 1.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column {
                         options.forEach { (value, label) ->
@@ -717,9 +719,11 @@ private fun LanguageSelector(
                         },
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = MaterialTheme.shapes.medium,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 6.dp
+                    // MD3 菜单规范（M3 指南 1.2：悬浮菜单用 surfaceContainerHigh）：
+                    // 小圆角 + 色调高度表达层级、不用投影（M3 菜单无 drop shadow）。
+                    shape = MaterialTheme.shapes.extraSmall,
+                    tonalElevation = 1.dp,
+                    shadowElevation = 0.dp
                 ) {
                     Column {
                         options.forEach { (value, label) ->

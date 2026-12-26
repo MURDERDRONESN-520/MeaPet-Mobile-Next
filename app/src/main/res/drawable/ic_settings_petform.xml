@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 角色导入：向下箭头落入托盘 -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M11,3h2v6.1h3.4L12,13.7L7.6,9.1H11V3zM4,16.2h16v2.5a1.6,1.6 0 0 1-1.6,1.6H5.6A1.6,1.6 0 0 1,4,18.7z" />
+</vector>

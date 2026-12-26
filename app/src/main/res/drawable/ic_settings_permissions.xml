@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 权限管理：盾牌 + 对勾镂空（evenOdd） -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M12,2L4.5,5v6.1c0,4.9 3.2,9.5 7.5,10.6c4.3,-1.1 7.5,-5.7 7.5,-10.6V5L12,2zM7,12.6l1.4,-1.4l1.8,1.8l5.4,-5.4l1.4,1.4l-6.8,6.8z" />
+</vector>
