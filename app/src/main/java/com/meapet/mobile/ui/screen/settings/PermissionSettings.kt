@@ -60,6 +60,8 @@ import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.shizuku.ShizukuAuth
+import com.meapet.mobile.viewmodel.SettingsUiState
+import com.meapet.mobile.viewmodel.SettingsViewModel
 
 /**
  * 权限管理页（设置页重构 2026-12-26）：功能开关（Shizuku / 悬浮窗）+ 识屏总闸
