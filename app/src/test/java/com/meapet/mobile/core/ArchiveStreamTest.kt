@@ -46,6 +46,11 @@ import java.util.zip.ZipOutputStream
  * rar 变体的兼容性）找。
  *
  * rar 不在测试范围：junrar 只读不写，JVM 侧造不出 .rar。
+ *
+ * 所有用例都包在 [diag] 里：失败时把完整 cause 链、栈顶、commons-io/lang3 的类路径位置
+ * 与关键新类（FileTimes/ArrayFill）在不在，全部塞进一行 AssertionError 消息——
+ * commons-compress 1.28 强依赖 commons-io/lang3 的新类，CI 控制台只打异常首行，
+ * 不带诊断就只能猜（2026-12-26 真机+CI 双端排查的教训）。
  */
 class ArchiveStreamTest {
 
@@ -83,8 +88,32 @@ class ArchiveStreamTest {
     private fun openBytes(bytes: ByteArray, fileName: String?): ArchiveStream =
         ArchiveStream.open(bytes.inputStream(), fileName)
 
+    /** 诊断包装：失败时把 cause 链 + 栈顶 + commons-io/lang3 位置塞进一行消息抛出。 */
+    private fun diag(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (t: Throwable) {
+            val chain = generateSequence<Throwable>(t) { it.cause }
+                .distinctBy { it.javaClass.name to it.message }
+                .joinToString(" <- ") { it.javaClass.name + ":" + it.message }
+            val stack = t.stackTrace.take(8).joinToString(" | ") { "${it.className}:${it.lineNumber}" }
+            fun loc(fqcn: String): String = runCatching {
+                val c = Class.forName(fqcn)
+                fqcn.substringAfterLast('.') + "@" + (c.protectionDomain?.codeSource?.location ?: "?")
+            }.getOrDefault(fqcn.substringAfterLast('.') + "=MISSING")
+            throw AssertionError(
+                "DIAG[$name] $chain | $stack | " +
+                    loc("org.apache.commons.io.IOUtils") + " | " +
+                    loc("org.apache.commons.lang3.StringUtils") + " | " +
+                    loc("org.apache.commons.io.file.attribute.FileTimes") + " | " +
+                    loc("org.apache.commons.lang3.ArrayFill"),
+                t
+            )
+        }
+    }
+
     @Test
-    fun zip_roundTrip() {
+    fun zip_roundTrip() = diag("zip") {
         val f = File(tmp.root, "t.zip")
         ZipOutputStream(f.outputStream()).use { z ->
             z.putNextEntry(ZipEntry("a.txt")); z.write("hello".toByteArray()); z.closeEntry()
@@ -102,7 +131,7 @@ class ArchiveStreamTest {
     }
 
     @Test
-    fun tar_roundTrip() {
+    fun tar_roundTrip() = diag("tar") {
         val f = File(tmp.root, "t.tar")
         TarArchiveOutputStream(f.outputStream()).use { t ->
             t.putArchiveEntry(TarArchiveEntry("a.txt"))
@@ -116,7 +145,7 @@ class ArchiveStreamTest {
     }
 
     @Test
-    fun tarGz_roundTrip() {
+    fun tarGz_roundTrip() = diag("tar.gz") {
         val f = File(tmp.root, "t.tar.gz")
         GZIPOutputStream(f.outputStream()).use { g ->
             TarArchiveOutputStream(g).use { t ->
@@ -132,7 +161,7 @@ class ArchiveStreamTest {
     }
 
     @Test
-    fun gzSingle_roundTrip() {
+    fun gzSingle_roundTrip() = diag("gz") {
         val f = File(tmp.root, "model.onnx.gz")
         GZIPOutputStream(f.outputStream()).use { it.write("weights-bytes".toByteArray()) }
         f.inputStream().use { input ->
@@ -143,10 +172,9 @@ class ArchiveStreamTest {
     }
 
     @Test
-    fun sevenZ_roundTrip() {
-        val f = File(tmp.root, "t.7z")
+    fun sevenZ_roundTrip() = diag("7z") {
         // 1.28 的 7z 写类只有 File / SeekableByteChannel 两种构造（没有 OutputStream 口）
-        SevenZOutputFile(f).use { z ->
+        SevenZOutputFile(File(tmp.root, "t.7z")).use { z ->
             val e = SevenZArchiveEntry()
             e.name = "a.txt"
             z.putArchiveEntry(e)
@@ -154,7 +182,7 @@ class ArchiveStreamTest {
             z.closeArchiveEntry()
         }
         val tempBefore = tmp.root.listFiles { x -> x.name.startsWith("meapet-archive-") }?.size ?: 0
-        f.inputStream().use { input ->
+        File(tmp.root, "t.7z").inputStream().use { input ->
             val m = roundTrip(ArchiveStream.open(input, "t.7z"))
             assertEquals(mapOf("a.txt" to "hello-7z"), m)
         }
@@ -164,7 +192,7 @@ class ArchiveStreamTest {
     }
 
     @Test
-    fun unsupportedExtension_throws() {
+    fun unsupportedExtension_throws() = diag("unsupported") {
         val bytes = "not an archive at all".toByteArray()
         try {
             openBytes(bytes, "t.mp3")
