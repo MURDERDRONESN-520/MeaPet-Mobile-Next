@@ -18,6 +18,9 @@
 
 package com.meapet.mobile.keepalive
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -57,13 +60,28 @@ class KeepAliveRegistry(
 ) {
     private val demands = ConcurrentHashMap<KeepAliveConsumerId, KeepAliveDemand>()
 
+    /**
+     * 活动集的 StateFlow 投影（M 迁移 12-26：音乐侧 `onBackgroundPlaybackCheck` 的在场输入源）。
+     * 判据要订阅「桌宠在不在」这个状态而不是各入口接线（16:21:59 口径），StateFlow 是唯一
+     * 可 collect 的形；只在活动集真变化时发新值，重复 acquire（更新）不重发。
+     */
+    private val _active = MutableStateFlow<Set<KeepAliveConsumerId>>(emptySet())
+    val active: StateFlow<Set<KeepAliveConsumerId>> = _active.asStateFlow()
+
+    private fun publishActive() {
+        val snapshot = activeConsumers()
+        if (snapshot != _active.value) _active.value = snapshot
+    }
+
     fun acquire(consumerId: KeepAliveConsumerId, kind: KeepAliveKind, restart: RestartPolicy) {
         demands[consumerId] = KeepAliveDemand(kind, restart)
+        publishActive()
         onDemandChange(activeConsumers())
     }
 
     fun release(consumerId: KeepAliveConsumerId) {
         if (demands.remove(consumerId) != null) {
+            publishActive()
             onDemandChange(activeConsumers())
         }
     }

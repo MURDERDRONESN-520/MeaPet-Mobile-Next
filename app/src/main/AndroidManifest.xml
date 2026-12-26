@@ -179,12 +179,14 @@ SOFTWARE.
         </activity>
 
         <!-- pet-keepalive-system：桌宠保活机器（FGS + boot/闹钟链）。
-             第十五层「搬出即独立行为本身」的机器本体；骨架阶段与悬浮窗并存（窗未迁移），
-             M 后窗侧 startForeground 退役。specialUse subtype 沿用「桌宠」口径。 -->
+             第十五层「搬出即独立行为本身」的机器本体；M 迁移（12-26）后它是进程里唯一的常驻
+             前台服务（窗侧 startForeground 已退役）。类型集中声明在此、运行时按租户现值 re-call
+             （媒体在→mediaPlayback、录音在→microphone，见 KeepAliveService.currentTypesMask）；
+             反证 5 实测成败，零帧回归走 BC4 后备（窗侧按需自持）。specialUse subtype 沿用「桌宠」口径。 -->
         <service
             android:name=".keepalive.KeepAliveService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone|mediaPlayback">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live2D pet presence keep-alive" />
@@ -203,15 +205,11 @@ SOFTWARE.
             </intent-filter>
         </receiver>
 
-        <!-- Floating overlay service -->
+        <!-- Floating overlay service（M 迁移 12-26：纯渲染宿主——foregroundServiceType 与
+             subtype 已随窗侧 FGS 退役；常驻前台与类型豁免归 KeepAliveService）。 -->
         <service
             android:name=".live2d.overlay.FloatingLive2dService"
-            android:exported="false"
-            android:foregroundServiceType="microphone|specialUse|mediaPlayback">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Live2D pet overlay window" />
-        </service>
+            android:exported="false" />
 
         <!-- 通知栏/锁屏播控的落点（music-player）：MediaStyle 通知上的三个按钮走这里，
              它只把动作转给播放内核，不持状态。exported=false——intent 由本应用自己发出。 -->

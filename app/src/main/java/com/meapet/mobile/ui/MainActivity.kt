@@ -77,6 +77,9 @@ import com.meapet.mobile.R
 import com.meapet.mobile.diary.DiaryBackfillOutcome
 import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.DiaryViewModel
+import com.meapet.mobile.keepalive.KeepAliveKind
+import com.meapet.mobile.keepalive.PetKeepAlive
+import com.meapet.mobile.keepalive.RestartPolicy
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dRenderer
@@ -987,6 +990,8 @@ class MainActivity : ComponentActivity() {
         if (Live2dRenderState.overlayActive.value) {
             Live2dRenderState.setOverlayActive(false)
             FloatingLive2dService.stop(this)
+            // M 迁移（12-26）：窗停 → 撤回窗在场需求（最后一个需求撤回时链与机器一并下线）
+            container.petKeepAlive.release(PetKeepAlive.WINDOW_CONSUMER)
         } else {
             ensureThen(ManagedPermission.SYSTEM_ALERT_WINDOW, ::overlayEnsureJob) { proceedOverlayToggle() }
         }
@@ -1063,6 +1068,10 @@ class MainActivity : ComponentActivity() {
             try { glSurfaceView.onPause() } catch (_: Exception) {}
         }
         Live2dRenderState.setOverlayActive(true)
+        // M 迁移（12-26）：先 acquire 窗在场需求（起保活机器、抬进程），再起窗宿主（纯渲染）
+        container.petKeepAlive.acquire(
+            PetKeepAlive.WINDOW_CONSUMER, KeepAliveKind.WithWindow, RestartPolicy.NotSticky,
+        )
         FloatingLive2dService.start(this)
         moveTaskToBack(true)
     }

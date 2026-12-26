@@ -592,6 +592,10 @@ private fun ChatPage(
         if (state.exitRequest > 0) {
             com.meapet.mobile.live2d.overlay.FloatingLive2dService.stop(context.applicationContext)
             com.meapet.mobile.live2d.Live2dRenderState.setOverlayActive(false)
+            // M 迁移（12-26）：/quit 连窗在场需求一并撤回（release 幂等——窗没开时是 no-op）
+            (context.applicationContext as? com.meapet.mobile.app.MeaPetApplication)
+                ?.container?.petKeepAlive
+                ?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
             (context as? android.app.Activity)?.finishAffinity()
         }
     }

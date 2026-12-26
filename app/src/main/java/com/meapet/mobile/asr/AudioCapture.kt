@@ -128,6 +128,9 @@ class AudioCapture(
         }
         recorder = rec
         rec.startRecording()
+        // M 迁移（12-26）：采音真正起来 → 向保活机器发布录音态（机器据此给 startForeground 挂
+        // microphone 类型；Android 12/13+ 无 microphone 前台服务时 AudioRecord 静默喂全零帧）。
+        RecordingActiveBridge.publish(true)
         // AEC 状态挂在本次会话上读（不再另开 AudioRecord 探测）：available=系统支持，enabled=默认生效
         val available = android.media.audiofx.AcousticEchoCanceler.isAvailable()
         _aecStatus = if (!available) {
@@ -170,6 +173,8 @@ class AudioCapture(
                 if (recorder === rec) recorder = null
                 _recording.set(false)
                 channel.close()
+                // 采音收尾（自然结束或 stop 取消，finally 都执行）→ 桥退位，机器 types 里的 microphone 一并退。
+                RecordingActiveBridge.publish(false)
                 Log.d(TAG, "采音结束，耗时 ${System.currentTimeMillis() - startAt}ms")
             }
         }

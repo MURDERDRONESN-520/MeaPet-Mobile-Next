@@ -823,9 +823,10 @@ class AppContainer(
     /**
      * 播放内核：常驻在容器上，被音乐页、悬浮窗、最小组件三头消费同一实例
      * （形制同 [ttsManager] / [chatService]——跨页共享的东西落 container，不落 VM）。
+     * 保活需求登记经 [petKeepAlive]（M 迁移 12-26）；声明序 petKeepAlive 在前，依赖顺。
      */
     val musicPlayback: com.meapet.mobile.music.MusicPlayback by lazy {
-        com.meapet.mobile.music.MusicPlayback(context, musicStore, musicLibrary)
+        com.meapet.mobile.music.MusicPlayback(context, musicStore, musicLibrary, petKeepAlive)
     }
 
     /**

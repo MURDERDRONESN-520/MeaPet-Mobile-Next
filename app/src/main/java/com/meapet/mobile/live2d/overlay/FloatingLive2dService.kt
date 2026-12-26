@@ -26,10 +26,6 @@
 
 package com.meapet.mobile.live2d.overlay
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -95,8 +91,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     companion object {
         private const val TAG = "FloatingLive2d"
-        private const val NOTIFICATION_ID = 1001
-        private const val CHANNEL_ID = "live2d_overlay"
 
         /** 连击判定时间窗，ms（两次轻触间隔超过则重新计数）。 */
         private const val TAP_INTERVAL_MS = 500L
@@ -110,8 +104,14 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         /** 默认基准窗高度（dp）——「立绘缩放」这一格就是以它为 1.0 倍。 */
         private const val OVERLAY_DEFAULT_HEIGHT_DP = 218f
 
+        /**
+         * 起窗（M 迁移 12-26）：窗不再是前台服务——常驻前台只剩保活机器
+         * （`keepalive.KeepAliveService`，由 `PetKeepAlive` 按注册表起）。
+         * 起窗只发生在 Activity 前台（`toggleOverlay`/`startOverlayAndGoBack` 皆 UI 交互），
+         * 后台起限制不适用，故 `startService` 即可。调用方须先 acquire 窗需求（见 MainActivity）。
+         */
         fun start(context: Context) {
-            context.startForegroundService(Intent(context, FloatingLive2dService::class.java))
+            context.startService(Intent(context, FloatingLive2dService::class.java))
         }
 
         fun stop(context: Context) {
@@ -600,8 +600,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         Live2dRenderState.setRunning(true)
         // 提供 application context，Activity 已销毁时悬浮窗仍能加载模型资源
         Live2dDelegate.getInstance().attachContext(applicationContext)
-        createNotificationChannel()
-        startForeground(NOTIFICATION_ID, createNotification())
+        // M 迁移（12-26，第十五/十六层裁定的字面执行）：窗降为纯渲染宿主——startForeground 与
+        // 常驻通知整体搬家到保活机器（keepalive.KeepAliveService，1002/pet_keepalive）。
         // 无悬浮窗权限时（如权限被用户在后台撤销后服务被重启）直接退出，
         // 否则会留下一个加不上视图/吞触摸的空壳服务
         if (!Settings.canDrawOverlays(this)) {
@@ -627,7 +627,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         observeAsrAvailability()
         observeToolboxAvailability()
         observeOverlayTouchFollow()
-        observeMusicMedia()
         ensureLookPump()
     }
 
@@ -927,108 +926,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         super.onDestroy()
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID, "Live2D Overlay", NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "Shows Live2D model floating over other apps" }
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun createNotification(): Notification {
-        mediaUi?.let { return createMediaNotification(it) }
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            Notification.Builder(this)
-        }
-        return builder
-            .setContentTitle("Live2D Overlay")
-            .setContentText("Double-tap for menu · Drag to move · Pinch to resize")
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setOngoing(true)
-            .build()
-    }
-
     // ── 音乐（music-player）────────────────────────────
-
-    /** 当前媒体格（null＝没有播放内核建着的媒体）。只由 [observeMusicMedia] 写。 */
-    private var mediaUi: com.meapet.mobile.music.MusicMediaUi? = null
-
-    /**
-     * 订阅「播放内核 → 本服务这条前台通知」的桥（12-04T09:15:33 裁「并入现有前台服务、
-     * `MediaSession` 挂同一条通知」）。有媒体时这条通知换 MediaStyle＋播控按钮，媒体没了换回普通通知。
-     *
-     * 服务**不读** `container.musicPlayback`——那个 lazy 一读就把播放内核整个建起来
-     * （DataStore 订阅也白建），而本服务常驻；它订阅的中立桥在没有音乐功能被用过时恒为 null。
-     */
-    private fun observeMusicMedia() {
-        serviceScope.launch {
-            com.meapet.mobile.music.MusicNotificationBridge.media.collect { ui ->
-                if (ui == mediaUi) return@collect
-                mediaUi = ui
-                runCatching { startForeground(NOTIFICATION_ID, createNotification()) }
-                    .onFailure { Log.w(TAG, "前台通知媒体态更新失败：${it.message}") }
-            }
-        }
-    }
-
-    /**
-     * 媒体态那条通知：MediaStyle 由 media3 的 helper 挂到会话（实测字节码：它把 `MediaSession`
-     * 的平台 token 注入 `Notification.MediaStyle`），播控按钮走本仓现成的 BroadcastReceiver 形制
-     * （[com.meapet.mobile.music.MusicControlReceiver]）——media3 自带的 `DefaultActionFactory`
-     * 只认 `MediaSessionService`，本案按 β 裁不建那个服务，故按钮 PendingIntent 自己发。
-     */
-    @Suppress("DEPRECATION")
-    private fun createMediaNotification(ui: com.meapet.mobile.music.MusicMediaUi): Notification {
-        fun action(requestCode: Int, icon: Int, label: String, intentAction: String) =
-            androidx.core.app.NotificationCompat.Action(
-                icon,
-                label,
-                PendingIntent.getBroadcast(
-                    this,
-                    requestCode,
-                    Intent(this, com.meapet.mobile.music.MusicControlReceiver::class.java).setAction(intentAction),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                ),
-            )
-        return androidx.core.app.NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(ui.trackTitle ?: getString(R.string.app_name))
-            .setContentText(getString(R.string.music_overlay_playing))
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .addAction(
-                action(
-                    9101, android.R.drawable.ic_media_previous,
-                    getString(R.string.music_action_previous),
-                    com.meapet.mobile.music.MusicControlReceiver.ACTION_PREVIOUS,
-                )
-            )
-            .addAction(
-                action(
-                    9102,
-                    if (ui.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                    getString(R.string.music_action_play_pause),
-                    com.meapet.mobile.music.MusicControlReceiver.ACTION_PLAY_PAUSE,
-                )
-            )
-            .addAction(
-                action(
-                    9103, android.R.drawable.ic_media_next,
-                    getString(R.string.music_action_next),
-                    com.meapet.mobile.music.MusicControlReceiver.ACTION_NEXT,
-                )
-            )
-            .setStyle(
-                ui.session?.let {
-                    androidx.media3.session.MediaStyleNotificationHelper.MediaStyle(it).setShowActionsInCompactView(0, 1, 2)
-                }
-            )
-            .build()
-    }
+    // M 迁移（12-26）：通知/channel/媒体订阅/播控按钮整体搬家到保活机器
+    // （keepalive.KeepAliveService）。窗侧不再持任何通知代码——通知归机器（第十五/十六层）。
 
     @Suppress("DEPRECATION")
     private fun createFloatingWindow() {

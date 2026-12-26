@@ -26,9 +26,10 @@ import android.util.Log
  * 桌宠保活系统对外的边界（契约推导稿的全形落码；挂 `AppContainer`，与 initiativeKernel 平级装配
  * ——self-initiative A5：`chatService` 之后两兄弟）。
  *
- * 消费者只表达在场需求（[acquire]/[release]），机器起停由注册集仲裁：
- * 注册集从空变非空 → 起保活机器（FGS）+ arm 在场基线链；从非空变空 → [release] 才撤链与机器。
- * 骨架阶段悬浮窗未迁移（仍自持 FGS）；M 后 `start/stop` 三处改接为 acquire/release。
+     * 消费者只表达在场需求（[acquire]/[release]），机器起停由注册集仲裁：
+     * 注册集从空变非空 → 起保活机器（FGS）+ arm 在场基线链；从非空变空 → [release] 才撤链与机器。
+     * M 迁移（12-26）已落：窗侧 `start/stop` 三处改接为 acquire/release（`WINDOW_CONSUMER`），
+     * 音乐内核起播/释放成对登记（`MUSIC_CONSUMER`）；窗降为纯渲染宿主，常驻前台只剩这台机器。
  *
  * 判红⑤（反证 1 实测 12-25，Redmi/HyperOS）定案的落码：**链的所有权在这里，不在 Service**。
  * boot 路径 `startForeground()` 被系统连拒（bg restriction），MIUI SmartPower 按 idle 撤服
@@ -95,5 +96,9 @@ class PetKeepAlive(private val context: Context) {
         const val TAG = "PetKeepAlive"
         /** 骨架验证用的临时消费者（dev 开关下才注册，见 AppContainer）。 */
         val SKELETON_CONSUMER = KeepAliveConsumerId("skeleton")
+        /** 悬浮窗消费者（M 迁移 12-26）：MainActivity 开/关窗、ChatScreen /quit 三处改接的 id。 */
+        val WINDOW_CONSUMER = KeepAliveConsumerId("window")
+        /** 音乐内核消费者（M 迁移 12-26）：起播 acquire、释放 release——租户 2 挂机器的登记面。 */
+        val MUSIC_CONSUMER = KeepAliveConsumerId("music")
     }
 }
