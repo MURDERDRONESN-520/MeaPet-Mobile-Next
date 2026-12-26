@@ -96,6 +96,7 @@ class BackupImportLlzCompatTest {
         override suspend fun applyPetForms(bundle: File): BackupUndo? = null
         override suspend fun applyAvatar(source: File): BackupUndo? = null
         override suspend fun applyAttachments(bundle: File): BackupUndo? = null
+        override suspend fun applyMusic(bundle: File): BackupUndo? = null
     }
 
     private val json = Json { ignoreUnknownKeys = true }

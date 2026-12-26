@@ -24,7 +24,7 @@ import com.meapet.mobile.screen.localVisionActive
 import com.meapet.mobile.screen.localVisionAfterCloudOn
 import com.meapet.mobile.screen.visionBranchLocks
 import com.meapet.mobile.settings.SettingsKeys
-import com.meapet.mobile.screen.vision.SmolVlmModelState
+import com.meapet.mobile.vision.engine.SmolVlmModelState
 import com.meapet.mobile.viewmodel.SettingsUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

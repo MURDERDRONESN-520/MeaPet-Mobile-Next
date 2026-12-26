@@ -1083,12 +1083,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      *
      * 图片闸判在落盘之前（人裁 2026-12-03 修正）：入口照开，选回来的**这一颗**若是图片
      * 而当前模型不吃图片才拦；文本类附件不受该闸——text-only 模型收的正是文本。
+     *
+     * 闸判据已切统一识图模块（unified-vision-module 阶段 4，人裁「decide != CLOSED」）：
+     * 当前模型可直发 → 放行；当前模型看不了但本机 VLM 在场且用户开了本地识图 → 放行（本机看）；
+     * 谁都看不了 → 拦。目录「未知不拦」语义保留在 VisionCapability 的附件链里。
      */
     private fun addAttachment(uri: android.net.Uri) {
         val store = container.attachmentStore
-        // 真值源同 UI 口径：目录里没有这个模型（自定义端点）默认放行
-        val allowImage = container.providerStore
-            ?.supportsImageInput(settingsManager.getModel()) ?: true
+        val allowImage = container.visionService
+            .decide(com.meapet.mobile.vision.VisionSource.ATTACHMENT) !=
+            com.meapet.mobile.vision.VisionDecision.CLOSED
         viewModelScope.launch {
             when (val ingest = store.ingest(uri, allowImage)) {
                 is com.meapet.mobile.chat.AttachmentStore.Ingest.Accepted ->

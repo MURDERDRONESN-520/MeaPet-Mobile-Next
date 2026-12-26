@@ -64,7 +64,7 @@ internal fun ToolboxListSection(
     SectionTitle(stringResource(R.string.settings_section_toolbox_list))
     ToolboxCapabilities.KNOWN.forEach { id ->
         val label = ToolboxCapabilities.labelResOf(id) ?: return@forEach
-        val ocrReady = state.ppOcrModelState is com.meapet.mobile.screen.ocr.PpOcrModelState.Ready
+        val ocrReady = state.ppOcrModelState is com.meapet.mobile.vision.ocr.PpOcrModelState.Ready
         val ttsReady = state.ttsModelState is com.meapet.mobile.tts.model.TtsModelState.Ready
         val translateReady = state.translationModelState is com.meapet.mobile.tts.translation.TranslationModelState.Ready
         val modelReady = when (id) {

@@ -29,6 +29,7 @@ import com.meapet.mobile.client.exception.ApiException
 import com.meapet.mobile.client.model.ApiRequest
 import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.i18n.AiLanguage
+import com.meapet.mobile.vision.VisionEncoder
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 
@@ -150,7 +151,7 @@ object VisionProbe {
             canvas.drawText(EXPECTED, SIZE / 2f, baseline, paint)
             val out = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            return VisionPayload.dataUrl("image/png", Base64.getEncoder().encodeToString(out.toByteArray()))
+            return VisionEncoder.dataUrl("image/png", Base64.getEncoder().encodeToString(out.toByteArray()))
         } finally {
             bitmap.recycle()
         }

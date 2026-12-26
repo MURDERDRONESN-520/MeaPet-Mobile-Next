@@ -107,6 +107,9 @@ class MeaPetApplication : Application() {
 
         // 3) 注册生命周期回调
         registerComponentCallbacks(container.lifecycleManager)
+        // 前后台读数（music-player 后台播放真值表要「App 在不在前台」这一格）：
+        // 数所有 Activity，透明气泡入口在前台时也算前台。
+        registerActivityLifecycleCallbacks(com.meapet.mobile.core.AppForegroundState)
 
         // 4) 异步预热（加载持久化的记忆数据，不阻塞主线程）
         container.warmUp()

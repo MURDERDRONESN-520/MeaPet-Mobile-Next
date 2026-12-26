@@ -374,7 +374,62 @@ SOFTWARE.
     <string name="backup_cat_pet_form">フォーム</string>
     <string name="backup_cat_avatar">アバター</string>
     <string name="backup_cat_attachments">チャット添付</string>
+    <string name="backup_cat_music">音楽ライブラリ</string>
     <string name="backup_cat_local_state">ローカル状態（検索履歴／消去記録）</string>
+
+    <!-- 音楽再生中のフローティング通知（music-player） -->
+    <string name="music_overlay_playing">デスクトップペット BGM</string>
+    <string name="music_action_previous">前へ</string>
+    <string name="music_action_play_pause">再生／一時停止</string>
+    <string name="music_action_next">次へ</string>
+
+    <!-- 音楽ページ三段構成（music-player） -->
+    <string name="music_page_title">音楽</string>
+    <string name="music_slot_library">ライブラリ</string>
+    <string name="music_slot_manager">プレイリスト管理</string>
+    <string name="music_slot_prev">前のスロット</string>
+    <string name="music_slot_next">次のスロット</string>
+    <string name="music_entries_count">%1$d 曲</string>
+    <string name="music_playlists_count">自作プレイリスト %1$d 件</string>
+    <string name="music_add_entry">音楽を追加</string>
+    <string name="music_empty_hint">音楽がありません。下の行から取り込んでください</string>
+    <string name="music_remove_from_playlist">このプレイリストから外す</string>
+    <string name="music_new_playlist_default">新しいプレイリスト</string>
+    <string name="music_no_playlist_hint">自作プレイリストがありません。下の行から作成してください</string>
+    <string name="music_rename">名前を変更</string>
+    <string name="music_playlist_name">プレイリスト名</string>
+    <string name="music_move_up">上へ</string>
+    <string name="music_move_down">下へ</string>
+    <string name="music_mapping_title">ライブラリから選択</string>
+    <string name="music_mapping_empty">追加できる項目がありません——ライブラリが空、またはすべて追加済みです</string>
+    <string name="music_search_entry">ライブラリを検索</string>
+    <string name="music_search_hint">名前で検索</string>
+    <string name="music_search_empty">一致する曲がありません</string>
+    <string name="music_no_current">再生中の曲はありません</string>
+    <string name="music_volume">音量</string>
+    <string name="music_volume_percent">%1$d%%</string>
+    <string name="music_mode_sequential">順番に再生</string>
+    <string name="music_mode_list_loop">リストを繰り返し</string>
+    <string name="music_mode_single_loop">1 曲を繰り返し</string>
+    <string name="music_mode_shuffle">シャッフル</string>
+    <string name="music_keep_playing_row">ロック中でも再生を続ける</string>
+
+    <!-- 取り込み経路の Toast 四档 -->
+    <string name="music_notice_saf_cancelled">選択を取り消しました</string>
+    <string name="music_notice_import_failed">取り込みに失敗しました</string>
+    <string name="music_notice_import_unsupported">この形式には対応していません</string>
+    <string name="music_notice_play_failed">再生に失敗しました</string>
+
+    <!-- 設定 > 音楽：バックグラウンド再生の 2 スイッチ -->
+    <string name="settings_page_music">音楽</string>
+    <string name="settings_music_auto_stop">デスクトップペット終了時に音楽を自動で止める</string>
+    <string name="settings_music_auto_stop_on">オン：ペットがバックグラウンドでフローティングウィンドウが無い場合、再生を終了します</string>
+    <string name="settings_music_auto_stop_off">オフ：こちらからは再生を終了しません。継続できるかはシステム次第です</string>
+    <string name="settings_music_keep_playing">ロック中でも再生を続ける</string>
+    <string name="settings_music_keep_playing_on">オン：フローティングウィンドウ表示中はロック中でも再生継続</string>
+    <string name="settings_music_keep_playing_off">オフ：ロック中では再生しません</string>
+    <string name="settings_summary_music_auto">ペット終了で自動停止</string>
+    <string name="settings_summary_music_manual">自動では止めない</string>
     <string name="settings_data_has_content">内容あり</string>
     <string name="settings_data_no_content">この端末にはまだこの種類のデータがありません</string>
     <string name="settings_data_pwd_label">エクスポートパスフレーズ</string>
@@ -524,8 +579,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
     <string name="settings_screen_local_enable">ローカル画像認識を有効化</string>
     <string name="settings_screen_local_need_model">先にこのページで画像認識モデルをインポート</string>
-    <string name="settings_screen_local_on">オン：スクリーンショット後、端末内で画像を見て画面描写を一言添えます（10〜30 秒余分にかかります）</string>
-    <string name="settings_screen_local_off">オフ：テキストのみ読み取り、画像は見ません</string>
+    <string name="settings_screen_local_on">オン：スクリーンの画像とチャットで選んだ添付画像を端末内で見る（文字読み取り＋画像認識、10〜30 秒余分にかかります）</string>
+    <string name="settings_screen_local_off">オフ：端末内では画像を見ません——スクリーンはテキストのみ読み取り、チャットの添付画像も端末内で見ません</string>
     <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
     <string name="settings_screen_section_auto">周期的に見る</string>
     <string name="settings_screen_auto_enable">周期的に見るを有効化</string>
@@ -564,7 +619,7 @@ SOFTWARE.
     <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
     <string name="settings_screen_local_ready">モデルはインポート済み</string>
     <string name="settings_screen_local_not_ready">モデル未インポート</string>
-    <string name="settings_screen_local_watch_on">端末内で見るはオン</string>
+    <string name="settings_screen_local_watch_on">端末内で見るはオン（スクリーンとチャット画像）</string>
     <string name="settings_screen_local_watch_off">端末内で見るはオフ</string>
     <string name="settings_shizuku_not_installed">Shizuku：未インストール</string>
     <string name="settings_shizuku_not_running">Shizuku：インストール済み、未起動</string>
@@ -666,7 +721,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容は既定で読み取り可能になります。ブラックリストは除外リストであり、出荷時には何も除外していません</string>
     <string name="privacy_screen_bullet_3">テキスト経路（アクセシビリティサービスでフォアグラウンドウィンドウのノード文字を読み取る。画面取得なし）：読み取った文字は、あなたが選んだモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリとともに永続化されます。使い捨てではありません</string>
     <string name="privacy_screen_bullet_4">画像経路（独立したサブスイッチ、既定オフ）：画面全体を取得し、本機上で文字認識します。フレームはメモリ内の直近 5 枚のリングバッファにのみ存在し、アプリが強制終了されると消えます。ファイルに書かれず、ログ出力にも入りません。認識された文字はテキスト経路と同様に会話履歴に入ります</string>
-    <string name="privacy_screen_bullet_5">ローカル画像認識（独立したサブスイッチ、既定オフ）：画面を端末内の大規模モデルに渡して一言の説明を生成させます。画面そのものは端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
+    <string name="privacy_screen_bullet_5">ローカル画像認識（独立したサブスイッチ、既定オフ）：スクリーンの画像とチャットで選んだ添付画像を端末内の大規模モデルで見させ、テキスト（文字読み取り＋一言の画面説明）を生成します。画像そのものは端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
     <string name="privacy_screen_bullet_6">クラウドビジョン（独立したサブスイッチ、既定オフ）：画面全体を圧縮・エンコードして、あなた自身が設定した API エンドポイントへ送信します。これは本アプリで唯一、画面が端末の外に出る経路です。オンにすることは、画面の内容をあなたが選んだサービスに預けることを意味します</string>
     <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面の読み取りは、トリガーされたとき、またはあなたが設定した周期での「一目見る」だけで、動画は生成されません</string>
     <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>
@@ -695,6 +750,7 @@ SOFTWARE.
     <string name="widget_cat_weather">天気</string>
     <string name="widget_cat_games">ミニゲーム</string>
     <string name="widget_cat_location">場所</string>
+    <string name="widget_cat_music">音楽</string>
 
     <!-- WidgetModel.kt：变体名（抽屉货架与调位界面共用） -->
     <string name="widget_v_clock_digital">デジタル時計</string>
@@ -717,6 +773,7 @@ SOFTWARE.
     <string name="widget_v_diary">日記ショートカット</string>
     <string name="widget_v_notes">メモショートカット</string>
     <string name="widget_v_affection">関係ショートカット</string>
+    <string name="widget_v_music">再生／一時停止</string>
     <string name="widget_cat_custom_text">カスタムテキスト</string>
     <string name="widget_v_custom_text">メモ</string>
     <string name="widget_v_custom_text_sample">サンプル</string>

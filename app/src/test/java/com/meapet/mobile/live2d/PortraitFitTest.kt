@@ -268,4 +268,33 @@ class PortraitFitTest {
         assertEquals(72f, jx - bjx, 0.5f)
         assertEquals(-80f, jy - bjy, 0.5f)
     }
+
+    // ── overlayRect（overlay-form-switch-and-png-path：PNG 悬浮窗绝对立绘高）──────
+
+    /** 绝对高生效：立绘高恒等于 fixedH，中心钉表面中心，与窗尺寸无关。 */
+    @Test
+    fun overlayRectFixesHeightAndPinsCenter() {
+        val r = PortraitFit.overlayRect(300, 400, 0.5f, 250f)
+        assertEquals(250f, r.bottom - r.top, 0.5f)     // 高恒等于 fixedH
+        assertEquals(125f, r.right - r.left, 0.5f)     // 宽 = 高 × aspect
+        assertEquals(150f, (r.left + r.right) * 0.5f, 0.5f)
+        assertEquals(200f, (r.top + r.bottom) * 0.5f, 0.5f)  // 中心 = 表面中心
+    }
+
+    /** 立绘长过窗：矩形上下均匀越出表面（被 GL 裁），不是缩回窗内。 */
+    @Test
+    fun overlayRectCanOverflowTheWindowSymmetrically() {
+        val r = PortraitFit.overlayRect(300, 400, 0.5f, 600f)
+        assertEquals(-100f, r.top, 0.5f)    // 上越 100
+        assertEquals(500f, r.bottom, 0.5f)  // 下越 100——均匀
+    }
+
+    /** 立绘高没定过（fixedH<=0）退回 contain 贴底基准——主界面路径与悬浮窗兜底。 */
+    @Test
+    fun overlayRectFallsBackToContainWithoutFixedHeight() {
+        assertEquals(PortraitFit.containRect(300, 400, 0.5f), PortraitFit.overlayRect(300, 400, 0.5f, 0f))
+        assertEquals(PortraitFit.containRect(300, 400, 0.5f), PortraitFit.overlayRect(300, 400, 0.5f, -1f))
+        // 退化输入不炸
+        assertEquals(PortraitFit.Rect(0f, 0f, 0f, 0f), PortraitFit.overlayRect(0, 0, 0.5f, 100f))
+    }
 }

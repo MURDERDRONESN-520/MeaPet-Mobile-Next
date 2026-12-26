@@ -51,13 +51,13 @@ import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.legacy.LegacyMigration
 import com.meapet.mobile.memory.MemoryStore
 import com.meapet.mobile.screen.ScreenAskFlow
-import com.meapet.mobile.screen.vision.SmolVlmEngine
-import com.meapet.mobile.screen.vision.SmolVlmModelManager
+import com.meapet.mobile.vision.engine.SmolVlmEngine
+import com.meapet.mobile.vision.engine.SmolVlmModelManager
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.screen.ScreenRecognitionController
 import com.meapet.mobile.screen.ScreenRecognitionGate
-import com.meapet.mobile.screen.ocr.PpOcrEngine
-import com.meapet.mobile.screen.ocr.PpOcrModelManager
+import com.meapet.mobile.vision.ocr.PpOcrEngine
+import com.meapet.mobile.vision.ocr.PpOcrModelManager
 import com.meapet.mobile.screen.whitelist.EntryHealth
 import com.meapet.mobile.knowledge.embedding.EmbeddingEngine
 import com.meapet.mobile.knowledge.embedding.EmbeddingIndexer
@@ -755,12 +755,64 @@ class AppContainer(
             noteReminder = noteReminder,
             // attachment-input：聊天附件落盘存取（filesDir/chat_attachments）
             attachmentStore = attachmentStore,
+            // unified-vision-module 阶段 4/5：附件投影分流问统一模块；
+            // LOCAL 档本机看两腿（人裁 2026-12-20②「OCR 随本地识图绑定」）：看图走 visionService.localVlm
+            // （LocalImageDescriber 接缝），读字走 ocrReader（它实现 LocalTextReader 接缝）。
+            visionService = visionService,
+            localImageDescriber = visionService.localVlm,
+            localTextReader = ocrReader,
         )
+    }
+
+    /** 本地 VLM 描述器（readers/LocalVlmReader）：引擎懒取仍走 [smolVlmEngine]
+     *  （模型未导入返回 null，描述器据此返回 null，调用方如实说明，不替用户加载权重）。 */
+    val localVlmReader: com.meapet.mobile.vision.readers.LocalVlmReader by lazy {
+        com.meapet.mobile.vision.readers.LocalVlmReader { smolVlmEngine }
+    }
+
+    /** 端侧 OCR 读字器（readers/OcrReader）：引擎懒取仍走 [ppOcrEngine]。 */
+    val ocrReader: com.meapet.mobile.vision.readers.OcrReader by lazy {
+        com.meapet.mobile.vision.readers.OcrReader { ppOcrEngine }
+    }
+
+    /** 云端两模型描述器（readers/CloudTwoModelReader，原 ChatService.describeImage 迁入）。 */
+    val cloudTwoModelReader: com.meapet.mobile.vision.readers.CloudTwoModelReader by lazy {
+        com.meapet.mobile.vision.readers.CloudTwoModelReader(
+            clientProvider = { apiClient },
+            settingsManager = settingsManager,
+            failure = visionFailure,
+            errorText = { res, args -> context.getString(res, *args) },
+            language = { aiLanguage },
+        )
+    }
+
+    /** 熔断计数的唯一实例（识屏编排/两模型 reader/ChatService 共用同一 SettingsManager 真值源）。 */
+    val visionFailure: com.meapet.mobile.vision.VisionFailure by lazy {
+        com.meapet.mobile.vision.VisionFailure(settingsManager)
     }
 
     /** 聊天附件落盘存取（attachment-input）：选图器 URI → 私有目录复制/压缩。 */
     val attachmentStore: com.meapet.mobile.chat.AttachmentStore by lazy {
         com.meapet.mobile.chat.AttachmentStore(context)
+    }
+
+    // ── 音乐（music-player）────────────────────────────
+    /** 曲库存储与映射层：私有目录扫描＝曲库档，歌单是条目 ↔ 盘 的多对多映射。 */
+    val musicLibrary: com.meapet.mobile.music.MusicLibrary by lazy {
+        com.meapet.mobile.music.MusicLibrary(context)
+    }
+
+    /** 音乐侧六个设置键的读写（键名真值在 SettingsKeys，是否进包在 BackupExportKeys）。 */
+    val musicStore: com.meapet.mobile.music.MusicStore by lazy {
+        com.meapet.mobile.music.MusicStore(context)
+    }
+
+    /**
+     * 播放内核：常驻在容器上，被音乐页、悬浮窗、最小组件三头消费同一实例
+     * （形制同 [ttsManager] / [chatService]——跨页共享的东西落 container，不落 VM）。
+     */
+    val musicPlayback: com.meapet.mobile.music.MusicPlayback by lazy {
+        com.meapet.mobile.music.MusicPlayback(context, musicStore, musicLibrary)
     }
 
     /**
@@ -875,8 +927,8 @@ class AppContainer(
     val screenRecognitionController: ScreenRecognitionController by lazy {
         ScreenRecognitionController(
             context, screenRecognitionGate, settingsManager, entryHealth,
-            engineProvider = { ppOcrEngine },
-            visionProvider = { smolVlmEngine },
+            ocrReader = ocrReader,
+            localVlmReader = localVlmReader,
         )
     }
 
@@ -885,10 +937,31 @@ class AppContainer(
 
     /**
      * 识屏「读 → 组装 → 发送」编排（片 6′）：两条触发通路共用，按
-     * [ScreenRecognitionController.currentRoute] 分流到本地分支或云端视觉分支。
+     * [com.meapet.mobile.vision.VisionService.decide]（识图模块）分流到本地分支或云端视觉分支。
      */
     val screenAskFlow: ScreenAskFlow by lazy {
-        ScreenAskFlow(screenRecognitionController, chatService)
+        ScreenAskFlow(screenRecognitionController, chatService, visionService)
+    }
+
+    /**
+     * 统一识图模块（unified-vision-module）：能力判定 / 路由 / 编码 / 失败记账的统一门面。
+     * 阶段 2 并联运行——识屏与附件的现有调用方尚未切过来（阶段 3/4 切）。
+     * `vlmReady` 只查模型文件是否齐备，**不触发**引擎构建（判定不该替用户加载权重）。
+     */
+    val visionService: com.meapet.mobile.vision.VisionService by lazy {
+        val capability = com.meapet.mobile.vision.VisionCapability(
+            settingsManager = settingsManager,
+            providerStore = providerStore,
+            vlmReadyProvider = { smolVlmModelManager.isModelReady() },
+        )
+        com.meapet.mobile.vision.VisionService(
+            capability = capability,
+            router = com.meapet.mobile.vision.VisionRouter(capability),
+            failure = visionFailure,
+            // 阶段 5：readers 进门面——看画面两支（本地 VLM / 云端两模型）都经统一入口。
+            localVlm = localVlmReader,
+            cloudTwoModel = cloudTwoModelReader,
+        )
     }
 
     /** OCR 模型（det/rec/字典三件）本地导入与状态（不打进 APK、不下载）。 */
@@ -1019,6 +1092,7 @@ class AppContainer(
         stashDir = stashDir,
         petRoot = File(context.filesDir, com.meapet.mobile.live2d.PetFiles.ROOT_DIR),
         chatAttachmentsDir = File(context.filesDir, com.meapet.mobile.chat.AttachmentStore.CHAT_ATTACHMENTS_DIR),
+        musicDir = File(context.filesDir, com.meapet.mobile.music.MusicLibrary.DIRECTORY_NAME),
         onPetFormChanged = {
             // 备份换掉的正是「选中的那套」，上一套的加载失败说明到此到期（见 PetFormLoadFailure）。
             com.meapet.mobile.live2d.PetFormLoadFailure.clear()
@@ -1305,6 +1379,10 @@ class AppContainer(
                 launch { memoryStore.loadFromDisk() },
                 launch { knowledgeStore.loadFromDisk() },
                 launch { conversationManager.restore(conversationStore.loadEnvelope()) },
+                // 播放内核预热：一是把上次曲目/档位/音量读回状态（冷启动不丢那一格），
+                // 二是让后台播放真值表的订阅从启动即成立（内核 init 里的 combine 订阅
+                // 要有人读 lazy 才建起来；悬浮窗侧只走 MusicNotificationBridge，不建内核）。
+                launch { runCatching { musicPlayback.warmUp() }.onFailure { Log.w(TAG, "音乐状态预热失败（数据不受损）", it) } },
                 // 嵌入包在位且装载开关开时查漏补缺（装载后没跑完的回填、新写入缺的向量都补上）；
                 // 全是现值时零嵌入开销。开关关 = 包整体惰性（回填算的是派生物，没有读者就不烧 CPU），
                 // 剪枝补缺自愈：拨回开后下次 warmUp 照常补。可取消：块间 yield，随进程退出自然终止

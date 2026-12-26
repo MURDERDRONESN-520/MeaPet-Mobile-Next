@@ -59,6 +59,8 @@ class AppBackupApplier(
     private val petRoot: File,
     /** 聊天附件目录（`filesDir/chat_attachments`）：整目录替换（attachment-input），旧的先挪进 [stashDir]。 */
     private val chatAttachmentsDir: File,
+    /** 曲库目录（`filesDir/music`）：整目录替换（music-player），旧的先挪进 [stashDir]。 */
+    private val musicDir: File,
     /** 形象换过之后的热刷钩子（装配层接 PetFormApplier.apply）。 */
     private val onPetFormChanged: () -> Unit = {},
     /** 设置类热刷钩子（装配层传 AppContainer::reloadClient；导入不需要它时会误留旧 Base URL）。 */
@@ -205,6 +207,30 @@ class AppBackupApplier(
         return suspend {
             chatAttachmentsDir.deleteRecursively()
             if (stash.exists()) stash.renameTo(chatAttachmentsDir)
+        }
+    }
+
+    /**
+     * 曲库目录落地：形状照聊天附件那支（现状整份挪进 [stashDir]，解新的，失败/撤销原样挪回）。
+     * bundle 里是曲目本体与元数据 JSON（`MusicBundle`），条目 id 是 uuid、包内不变，
+     * 故设置侧的 `music_current_entry` 认回的仍是同一首；无需回写任何设置格。
+     */
+    override suspend fun applyMusic(bundle: File): BackupUndo? {
+        val stash = File(stashDir, "music_prev_${System.currentTimeMillis()}")
+        if (musicDir.exists() && !musicDir.renameTo(stash)) {
+            throw BackupImportException("暂存旧曲库失败")
+        }
+        try {
+            musicDir.mkdirs()
+            com.meapet.mobile.music.MusicBundle.restore(bundle, musicDir)
+        } catch (t: Throwable) {
+            musicDir.deleteRecursively()
+            if (stash.exists()) stash.renameTo(musicDir)
+            throw t
+        }
+        return suspend {
+            musicDir.deleteRecursively()
+            if (stash.exists()) stash.renameTo(musicDir)
         }
     }
 

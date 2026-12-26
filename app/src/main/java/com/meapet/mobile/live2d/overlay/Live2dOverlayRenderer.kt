@@ -88,6 +88,14 @@ class Live2dOverlayRenderer(
     @Volatile
     private var artPxPerUnit = 0f
 
+    /**
+     * PNG 立绘的绝对高（px），由服务按「立绘高 dp」直接换算投过来
+     * （overlay-form-switch-and-png-path）。与 [artPxPerUnit] 分开：PNG 没有 clip 单位空间，
+     * 不吃探针换算，dp→px 一步到位。
+     */
+    @Volatile
+    private var pngArtPx = 0f
+
     private var probe = OverlayCoverageProbe(onResult = ::applyMeasurement)
 
     /** 首帧请求过后端加载；此后只等终态（成功上屏 / 失败报给 Service）。GL 线程读写。 */
@@ -235,6 +243,12 @@ class Live2dOverlayRenderer(
             // 静态立绘形象：不取后端模型，画一张图并把比例报给窗口
             PetFiles.imageFile()?.let { imagePath ->
                 portrait.desiredPath = imagePath
+                // overlay-form-switch-and-png-path：PNG 对齐 Live2D 的悬浮窗尺寸语义（人 2026-12-21 裁）。
+                // artPxPerUnit > 0 = 立绘按绝对高画、中心钉窗中心、越窗被裁（与 fixedScale 同语义，
+                // 两指捏/长按写的那格现在 PNG 也吃）；0 = 兜底随窗 contain。
+                // 摆位不参与这一路：摆位不管悬浮窗（2026-11-02 裁）。
+                portrait.overlayFixedHeightPx = pngArtPx
+                portrait.applyPlacement = false
                 portrait.onFrame(winWidth, winHeight)
                 portrait.imageAspect?.let { a ->
                     if (a != reportedAspect) {
@@ -243,9 +257,7 @@ class Live2dOverlayRenderer(
                         onModelAspect(a)
                     }
                 }
-                // PNG 立绘一路不缩窗：它的 contain 还套着用户摆位（PetPlacement），
-                // 窗口尺寸一变摆位分数就换基准，会与摆位叠加漂移。另立工作项再处理。
-                // 但边框要画——三指捏的是窗口，与形象是哪一路无关。
+                // 边框要画——三指捏的是窗口，PNG 立绘越窗时它同样是裁切线（11-15 指令）。
                 if (showBounds) drawWindowBounds(boundsThicknessPx)
                 return
             }
@@ -341,10 +353,12 @@ class Live2dOverlayRenderer(
      *
      * @param units 内容框（clip 单位）；null = 还没量，按整张画布
      * @param pxPerUnit 立绘绝对尺度；<=0 = 让内容铺满窗口
+     * @param pngArtPx PNG 立绘的绝对高（px）；<=0 = PNG 随窗 contain（兜底）
      */
-    fun setDrawTarget(units: OverlayContentFit.Units?, pxPerUnit: Float) {
+    fun setDrawTarget(units: OverlayContentFit.Units?, pxPerUnit: Float, pngArtPx: Float = 0f) {
         if (units != null) fitRect = units
         artPxPerUnit = pxPerUnit.coerceAtLeast(0f)
+        this.pngArtPx = pngArtPx.coerceAtLeast(0f)
     }
 
     private companion object {

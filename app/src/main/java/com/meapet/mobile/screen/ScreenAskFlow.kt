@@ -20,6 +20,9 @@ package com.meapet.mobile.screen
 
 import com.meapet.mobile.chat.ChatMessage
 import com.meapet.mobile.chat.ChatService
+import com.meapet.mobile.vision.VisionDecision
+import com.meapet.mobile.vision.VisionService
+import com.meapet.mobile.vision.VisionSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -42,23 +45,28 @@ sealed interface ScreenAskOutcome {
 /**
  * 识屏触发后的「读 → 组装 → 发送」编排（片 6′），两条触发通路（聊天页关键词、悬浮菜单）共用。
  *
- * 路由由 [ScreenRecognitionController.currentRoute] 决定：
- * - `OFF`/`LOCAL` ⇒ 本地分支（读节点 + 可选 OCR），消息用 [ScreenRecognitionController.buildScreenMessage]
+ * 路由由 [VisionService.decide]（识图模块统一入口）决定：
+ * - `LOCAL` ⇒ 本地分支（读节点 + 可选 OCR），消息用 [ScreenRecognitionController.buildScreenMessage]
  * - `CLOUD_UNIMODAL` ⇒ 整屏图 + 文本一次发给主模型（图只活这一轮）
  * - `CLOUD_TWO_MODEL` ⇒ 识图模型先出描述，再把描述交给主模型
+ *
+ * 「没启用识图」在统一判定里也归 LOCAL（与老 `ScreenRoute.OFF` 走同一条本地整套路径），
+ * 读/不读的隐私闸仍由 [ScreenRecognitionController] 的 precheck 承担——路由不管隐私面。
  *
  * 云端失败的处理是**这一次**落本地并提出重发；三次熔断由失败计数 + 路由负责，不在这里判。
  */
 class ScreenAskFlow(
     private val controller: ScreenRecognitionController,
     private val chatService: ChatService,
+    private val visionService: VisionService,
 ) {
 
     suspend fun askAndSend(userMessage: ChatMessage, ask: String?): ScreenAskOutcome =
-        when (controller.currentRoute()) {
-            ScreenRoute.OFF, ScreenRoute.LOCAL -> local(userMessage, ask, fellBack = false)
-            ScreenRoute.CLOUD_UNIMODAL -> cloudSingle(userMessage, ask)
-            ScreenRoute.CLOUD_TWO_MODEL -> cloudTwoModel(userMessage, ask)
+        when (visionService.decide(VisionSource.SCREEN)) {
+            VisionDecision.CLOUD_UNIMODAL -> cloudSingle(userMessage, ask)
+            VisionDecision.CLOUD_TWO_MODEL -> cloudTwoModel(userMessage, ask)
+            VisionDecision.LOCAL, VisionDecision.OCR_ONLY, VisionDecision.CLOSED ->
+                local(userMessage, ask, fellBack = false)
         }
 
     private suspend fun local(userMessage: ChatMessage, ask: String?, fellBack: Boolean): ScreenAskOutcome {
@@ -98,7 +106,9 @@ class ScreenAskFlow(
         if (read == ScreenRead.CaptureFailed) return local(userMessage, ask, fellBack = true)
         if (read !is ScreenRead.Vision) return ScreenAskOutcome.NotRead(read)
 
-        val described = chatService.describeImage(read.dataUrl, ask)
+        // 两模型描述支已迁 vision/readers/CloudTwoModelReader（阶段 5）；未装配（旧容器）落本地。
+        val reader = visionService.cloudTwoModel ?: return local(userMessage, ask, fellBack = true)
+        val described = reader.describe(read.dataUrl, ask)
         val description = described.getOrElse { return local(userMessage, ask, fellBack = true) }
         val msg = userMessage.copy(
             content = ScreenRecognitionController.buildVisionDescriptionMessage(description, ask, read.sceneNote),

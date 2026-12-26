@@ -47,7 +47,7 @@ sealed interface EmbeddingModelState {
  *
  * zip 形状与识屏包一致：平铺模型文件，只解压自己认得的文件名、多余条目一律跳过
  * （各家各导各的，同一个 zip 喂多家各取所需也仍能落对——包级容器已随 dlc-as-plain-import 退役）。
- * 落盘 `.part` 原子改名、缺件报错，照 [com.meapet.mobile.screen.vision.SmolVlmModelManager]。
+ * 落盘 `.part` 原子改名、缺件报错，照 [com.meapet.mobile.vision.engine.SmolVlmModelManager]。
  * 条目上限提到 1GiB：613MB 的模型过不了识屏包那顶 512MB 的帽。
  */
 class EmbeddingModelManager(private val context: Context) {

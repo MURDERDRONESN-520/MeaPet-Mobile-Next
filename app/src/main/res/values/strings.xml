@@ -376,7 +376,62 @@ SOFTWARE.
     <string name="backup_cat_pet_form">形象</string>
     <string name="backup_cat_avatar">头像</string>
     <string name="backup_cat_attachments">聊天附件</string>
+    <string name="backup_cat_music">曲库</string>
     <string name="backup_cat_local_state">本地状态（搜索历史 / 清除记录）</string>
+
+    <!-- 悬浮窗那条前台通知在「有音乐在播」时的四格（music-player，12-04 裁「通知栏媒体控制」） -->
+    <string name="music_overlay_playing">桌宠背景音乐</string>
+    <string name="music_action_previous">上一首</string>
+    <string name="music_action_play_pause">播放或暂停</string>
+    <string name="music_action_next">下一首</string>
+
+    <!-- 音乐页三段式（music-player）：上区档位、中区三种内容、下区控制 -->
+    <string name="music_page_title">音乐</string>
+    <string name="music_slot_library">曲库</string>
+    <string name="music_slot_manager">歌单管理</string>
+    <string name="music_slot_prev">上一档</string>
+    <string name="music_slot_next">下一档</string>
+    <string name="music_entries_count">%1$d 首</string>
+    <string name="music_playlists_count">%1$d 张自建盘</string>
+    <string name="music_add_entry">添加音乐</string>
+    <string name="music_empty_hint">还没有音乐，点最下面那一行导入</string>
+    <string name="music_remove_from_playlist">移出本盘</string>
+    <string name="music_new_playlist_default">新建歌单</string>
+    <string name="music_no_playlist_hint">还没有自建盘，点最下面那一行新建</string>
+    <string name="music_rename">重命名</string>
+    <string name="music_playlist_name">歌单名称</string>
+    <string name="music_move_up">上移</string>
+    <string name="music_move_down">下移</string>
+    <string name="music_mapping_title">从曲库中选择</string>
+    <string name="music_mapping_empty">没有可归入本盘的条目——曲库为空，或全部已在本盘</string>
+    <string name="music_search_entry">搜索曲库</string>
+    <string name="music_search_hint">按名称搜索</string>
+    <string name="music_search_empty">没有匹配的曲目</string>
+    <string name="music_no_current">当前没有曲目</string>
+    <string name="music_volume">音量</string>
+    <string name="music_volume_percent">%1$d%%</string>
+    <string name="music_mode_sequential">顺序播放</string>
+    <string name="music_mode_list_loop">列表循环</string>
+    <string name="music_mode_single_loop">单曲循环</string>
+    <string name="music_mode_shuffle">随机播放</string>
+    <string name="music_keep_playing_row">锁屏继续播</string>
+
+    <!-- 导入链路的四档 Toast（人裁 2026-12-22 20:41:15 载体＝Toast、12-23 裁文案分档；措辞＝AI 补） -->
+    <string name="music_notice_saf_cancelled">已取消选择</string>
+    <string name="music_notice_import_failed">导入失败</string>
+    <string name="music_notice_import_unsupported">这种格式不支持</string>
+    <string name="music_notice_play_failed">播放失败</string>
+
+    <!-- 设置页「音乐」子页：两把开关（自动关音乐＝后台播放总闸） -->
+    <string name="settings_page_music">音乐</string>
+    <string name="settings_music_auto_stop">退出桌宠自动关音乐</string>
+    <string name="settings_music_auto_stop_on">开着：桌宠在后台且没有悬浮窗时结束播放</string>
+    <string name="settings_music_auto_stop_off">关着：我方不主动结束播放，能否持续由系统定</string>
+    <string name="settings_music_keep_playing">锁屏继续播</string>
+    <string name="settings_music_keep_playing_on">开着：悬浮窗挂着时锁屏继续播</string>
+    <string name="settings_music_keep_playing_off">关着：锁屏不继续播</string>
+    <string name="settings_summary_music_auto">退出桌宠自动关</string>
+    <string name="settings_summary_music_manual">不自动关</string>
     <string name="settings_data_has_content">有内容</string>
     <string name="settings_data_no_content">本机这一类还没有东西</string>
     <string name="settings_data_pwd_label">导出口令</string>
@@ -527,8 +582,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
     <string name="settings_screen_local_enable">启用本地识图</string>
     <string name="settings_screen_local_need_model">需先在本页导入本地识图模型</string>
-    <string name="settings_screen_local_on">已开启：截屏后在本机看图并补一句画面描述（多花 10–30 秒）</string>
-    <string name="settings_screen_local_off">关闭中：只读文字，不看画面</string>
+    <string name="settings_screen_local_on">已开启：截屏的画面与聊天里选的图都在本机看（本机读字＋看图，多花 10–30 秒）</string>
+    <string name="settings_screen_local_off">关闭中：本机不看画面——截屏只读文字，聊天里的图不再本机看</string>
     <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
     <string name="settings_screen_section_auto">周期看</string>
     <string name="settings_screen_auto_enable">启用周期看</string>
@@ -567,8 +622,8 @@ SOFTWARE.
     <string name="settings_screen_local_section">导入本地识图模型</string>
     <string name="settings_screen_local_ready">模型已导入</string>
     <string name="settings_screen_local_not_ready">模型未导入</string>
-    <string name="settings_screen_local_watch_on">本机看图已开</string>
-    <string name="settings_screen_local_watch_off">本机看图未开</string>
+    <string name="settings_screen_local_watch_on">本机看已开（截屏与聊天图）</string>
+    <string name="settings_screen_local_watch_off">本机看未开</string>
     <string name="settings_shizuku_not_installed">Shizuku：未安装</string>
     <string name="settings_shizuku_not_running">Shizuku：已安装，未激活</string>
     <string name="settings_shizuku_no_permission">Shizuku：已激活，未授权</string>
@@ -671,7 +726,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_2">开启后，除你在「黑名单」里勾掉的应用外，前台应用的内容默认可被读取——黑名单是反向勾选，出厂不排除任何应用</string>
     <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读前台窗口的节点文字，不截屏）：读到的文字会拼进发给你所选模型的消息，并作为该消息存入本机的对话历史与记忆、随应用落盘，不是阅后即焚</string>
     <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏画面后在本机识字。画面只留在内存里最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别出的文字与文本通道同样进对话历史</string>
-    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：画面交给本机内的大模型生成一句描述。画面本身不出设备；生成的是文本，会随消息发出</string>
+    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏的画面与聊天里你选的图交给本机内的大模型看，产出文字（读字＋一句画面描述）。画面本身不出设备；生成的是文本，会随消息发出</string>
     <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：把整屏画面压缩编码后发送到你自行配置的接口地址。这是本应用唯一会让屏幕画面离开设备的通道，开启它意味着画面内容交给你自己选的那个服务</string>
     <string name="privacy_screen_bullet_7">本应用不绕过系统的受保护窗口标记，也没有持续录屏：读屏只在被触发、或在你设定的周期上「看一眼」，不产生视频</string>
     <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>
@@ -700,6 +755,7 @@ SOFTWARE.
     <string name="widget_cat_weather">天气</string>
     <string name="widget_cat_games">小游戏</string>
     <string name="widget_cat_location">地点</string>
+    <string name="widget_cat_music">音乐</string>
 
     <!-- WidgetModel.kt：变体名（抽屉货架与调位界面共用） -->
     <string name="widget_v_clock_digital">数字时钟</string>
@@ -722,6 +778,7 @@ SOFTWARE.
     <string name="widget_v_diary">日记入口</string>
     <string name="widget_v_notes">记事本入口</string>
     <string name="widget_v_affection">关系入口</string>
+    <string name="widget_v_music">播放或暂停</string>
     <string name="widget_cat_custom_text">自定义文本</string>
     <string name="widget_v_custom_text">备忘</string>
     <string name="widget_v_custom_text_sample">示例文本</string>

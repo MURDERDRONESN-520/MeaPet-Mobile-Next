@@ -72,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.zIndex
 import com.meapet.mobile.R
 import com.meapet.mobile.settings.ProviderConfig
 import com.meapet.mobile.settings.ProviderModel
@@ -837,6 +838,9 @@ private fun ModelRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            // 提层级：Column/verticalScroll 按文档序绘制，向下拖时后面的模型卡会盖在跟手的卡上
+            // （与音乐页同一处缺陷，同源抄形制时一并带过来）
+            .zIndex(if (dragging) 1f else 0f)
             .graphicsLayer {
                 alpha = if (dragging) 0.5f else 1f
                 translationY = if (dragging) dragY else 0f

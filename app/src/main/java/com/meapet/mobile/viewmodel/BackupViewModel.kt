@@ -380,6 +380,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             attachmentFilesDir = java.io.File(
                 container.filesDir, com.meapet.mobile.chat.AttachmentStore.CHAT_ATTACHMENTS_DIR
             ),
+            // 曲库（music-player，人裁 2026-12-23 乙档 1）：导入的曲目本体随备份走
+            musicFilesDir = java.io.File(
+                container.filesDir, com.meapet.mobile.music.MusicLibrary.DIRECTORY_NAME
+            ),
             // 本地状态（2026-12-07 严格口径）：搜索历史与知识库清除锚点都随包走
             searchHistoryText = com.meapet.mobile.settings.DiarySearchHistoryStore(getApplication()).exportRaw(),
             knowledgeClearedDate = container.knowledgeStore.clearedOn()?.toString(),

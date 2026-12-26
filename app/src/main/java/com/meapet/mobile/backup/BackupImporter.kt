@@ -59,6 +59,9 @@ interface BackupApplier {
 
     /** 聊天附件（attachment-input）：整个 `filesDir/chat_attachments` 目录替换（bundle 里是全部落盘文件）。 */
     suspend fun applyAttachments(bundle: File): BackupUndo?
+
+    /** 曲库（music-player）：整个 `filesDir/music` 目录替换（bundle 里是曲目本体与元数据 JSON）。 */
+    suspend fun applyMusic(bundle: File): BackupUndo?
 }
 
 /** 导入结果：实际回灌的类别与字节数（UI 文案用）。 */
@@ -96,6 +99,8 @@ class BackupImporter(
         BackupCategory.AVATAR,
         // 聊天附件殿后：与 CHAT 各自独立勾选（消息条目与文件条目是两回事），回滚逆序互不牵连
         BackupCategory.ATTACHMENTS,
+        // 曲库紧随附件：同为「整目录 bundle 替换」，与其余类别无依赖
+        BackupCategory.MUSIC,
         // 本地状态最末：与其余类别无依赖，殿后不动既有回滚顺序断言
         BackupCategory.LOCAL_STATE,
     )
@@ -186,6 +191,14 @@ class BackupImporter(
                             throw BackupImportException("聊天附件条解出失败: $path")
                         }
                         applier.applyAttachments(out)
+                    }
+                    BackupCategory.MUSIC -> {
+                        val out = File(stageFile.parentFile, "music_in.zip")
+                        tempFiles += out
+                        if (!BackupInspector.extractTo(contents, category, stageFile, password, out)) {
+                            throw BackupImportException("曲库条解出失败: $path")
+                        }
+                        applier.applyMusic(out)
                     }
                 }
                 if (undo != null) undos += category to undo

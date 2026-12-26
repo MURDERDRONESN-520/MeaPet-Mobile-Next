@@ -374,7 +374,62 @@ SOFTWARE.
     <string name="backup_cat_pet_form">Form</string>
     <string name="backup_cat_avatar">Avatar</string>
     <string name="backup_cat_attachments">Chat attachments</string>
+    <string name="backup_cat_music">Music library</string>
     <string name="backup_cat_local_state">Local state (search history / clear record)</string>
+
+    <!-- Overlay foreground-service notification while music plays (music-player) -->
+    <string name="music_overlay_playing">Pet background music</string>
+    <string name="music_action_previous">Previous</string>
+    <string name="music_action_play_pause">Play or pause</string>
+    <string name="music_action_next">Next</string>
+
+    <!-- Music page, three bands (music-player) -->
+    <string name="music_page_title">Music</string>
+    <string name="music_slot_library">Library</string>
+    <string name="music_slot_manager">Playlist manager</string>
+    <string name="music_slot_prev">Previous slot</string>
+    <string name="music_slot_next">Next slot</string>
+    <string name="music_entries_count">%1$d tracks</string>
+    <string name="music_playlists_count">%1$d playlists</string>
+    <string name="music_add_entry">Add music</string>
+    <string name="music_empty_hint">No music yet — use the row at the bottom to import</string>
+    <string name="music_remove_from_playlist">Remove from this playlist</string>
+    <string name="music_new_playlist_default">New playlist</string>
+    <string name="music_no_playlist_hint">No playlists yet — use the row at the bottom to create one</string>
+    <string name="music_rename">Rename</string>
+    <string name="music_playlist_name">Playlist name</string>
+    <string name="music_move_up">Move up</string>
+    <string name="music_move_down">Move down</string>
+    <string name="music_mapping_title">Pick from the library</string>
+    <string name="music_mapping_empty">Nothing to add — the library is empty, or everything is already here</string>
+    <string name="music_search_entry">Search the library</string>
+    <string name="music_search_hint">Search by name</string>
+    <string name="music_search_empty">No matching tracks</string>
+    <string name="music_no_current">No current track</string>
+    <string name="music_volume">Volume</string>
+    <string name="music_volume_percent">%1$d%%</string>
+    <string name="music_mode_sequential">Play in order</string>
+    <string name="music_mode_list_loop">Repeat list</string>
+    <string name="music_mode_single_loop">Repeat one</string>
+    <string name="music_mode_shuffle">Shuffle</string>
+    <string name="music_keep_playing_row">Keep playing on lock screen</string>
+
+    <!-- Import-path Toasts -->
+    <string name="music_notice_saf_cancelled">Selection cancelled</string>
+    <string name="music_notice_import_failed">Import failed</string>
+    <string name="music_notice_import_unsupported">Format not supported</string>
+    <string name="music_notice_play_failed">Playback failed</string>
+
+    <!-- Settings > Music: the two background-playback switches -->
+    <string name="settings_page_music">Music</string>
+    <string name="settings_music_auto_stop">Stop music when the pet exits</string>
+    <string name="settings_music_auto_stop_on">On: playback ends when the pet is in background with no overlay</string>
+    <string name="settings_music_auto_stop_off">Off: we never end playback ourselves; whether it continues is up to the system</string>
+    <string name="settings_music_keep_playing">Keep playing on lock screen</string>
+    <string name="settings_music_keep_playing_on">On: keeps playing on lock screen while the overlay is up</string>
+    <string name="settings_music_keep_playing_off">Off: no playback on lock screen</string>
+    <string name="settings_summary_music_auto">Stops when pet exits</string>
+    <string name="settings_summary_music_manual">Never stops automatically</string>
     <string name="settings_data_has_content">Has content</string>
     <string name="settings_data_no_content">Nothing in this category on this device yet</string>
     <string name="settings_data_pwd_label">Export passphrase</string>
@@ -525,8 +580,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
     <string name="settings_screen_local_enable">Enable local vision</string>
     <string name="settings_screen_local_need_model">Import the vision model on this page first</string>
-    <string name="settings_screen_local_on">On: after a screenshot, the image is looked at on this device and a description line is added (costs 10–30 extra seconds)</string>
-    <string name="settings_screen_local_off">Off: only text is read; the screen image is never looked at</string>
+    <string name="settings_screen_local_on">On: screenshots and images you attach in chat are looked at on this device (on-device text reading + looking, costs 10–30 extra seconds)</string>
+    <string name="settings_screen_local_off">Off: this device does not look at images — screenshots read text only, and chat images are no longer looked at on-device</string>
     <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
     <string name="settings_screen_section_auto">Periodic look</string>
     <string name="settings_screen_auto_enable">Enable periodic look</string>
@@ -565,7 +620,7 @@ SOFTWARE.
     <string name="settings_screen_local_section">Import a local vision model</string>
     <string name="settings_screen_local_ready">Model imported</string>
     <string name="settings_screen_local_not_ready">Model not imported</string>
-    <string name="settings_screen_local_watch_on">On-device looking is on</string>
+    <string name="settings_screen_local_watch_on">On-device looking is on (screens and chat images)</string>
     <string name="settings_screen_local_watch_off">On-device looking is off</string>
     <string name="settings_shizuku_not_installed">Shizuku: not installed</string>
     <string name="settings_shizuku_not_running">Shizuku: installed, not running</string>
@@ -667,7 +722,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_2">When it is on, the foreground app\'s content is readable by default except for apps you tick off in the \"Blacklist\" — the blacklist is an exclusion list and excludes nothing out of the box</string>
     <string name="privacy_screen_bullet_3">Text channel (reads the foreground window\'s node text via the accessibility service, no screenshots): text read this way is stitched into the message sent to the model you chose, and is stored with that message in this device\'s chat history and memory, persisted with the app — it is not ephemeral</string>
     <string name="privacy_screen_bullet_4">Image channel (a separate sub-switch, off by default): captures the whole screen and recognizes text on this device. Frames live only in an in-memory ring buffer of the most recent 5; they vanish when the app is killed, are never written to files and never enter log exports; recognized text enters chat history just like the text channel</string>
-    <string name="privacy_screen_bullet_5">Local vision (a separate sub-switch, off by default): the frame is given to an on-device large model to produce a one-line description. The frame itself never leaves the device; what is generated is text, and it is sent with the message</string>
+    <string name="privacy_screen_bullet_5">Local vision (a separate sub-switch, off by default): screenshot frames and images you attach in chat are looked at by an on-device large model, producing text (read text + a one-line description). The images themselves never leave the device; what is generated is text, and it is sent with the message</string>
     <string name="privacy_screen_bullet_6">Cloud vision (a separate sub-switch, off by default): the whole screen is compressed, encoded and sent to the API endpoint you configured yourself. This is the only channel in this app that lets the screen leave the device; turning it on means handing the screen content to the service you chose</string>
     <string name="privacy_screen_bullet_7">The app does not bypass the system\'s protected-window flag and does not record the screen continuously: screen reading only happens when triggered or at the period you set — a single \"look\" that produces no video</string>
     <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
@@ -696,6 +751,7 @@ SOFTWARE.
     <string name="widget_cat_weather">Weather</string>
     <string name="widget_cat_games">Mini games</string>
     <string name="widget_cat_location">Location</string>
+    <string name="widget_cat_music">Music</string>
 
     <!-- WidgetModel.kt：变体名（抽屉货架与调位界面共用） -->
     <string name="widget_v_clock_digital">Digital clock</string>
@@ -718,6 +774,7 @@ SOFTWARE.
     <string name="widget_v_diary">Diary shortcut</string>
     <string name="widget_v_notes">Notes shortcut</string>
     <string name="widget_v_affection">Bond shortcut</string>
+    <string name="widget_v_music">Play or pause</string>
     <string name="widget_cat_custom_text">Custom text</string>
     <string name="widget_v_custom_text">Note</string>
     <string name="widget_v_custom_text_sample">Sample text</string>

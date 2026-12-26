@@ -30,7 +30,7 @@ use ayagami_render::{ModelRenderer, RenderColorspace, RenderOptions};
 use glam::f32::Affine2;
 use jni::{
     objects::{JByteArray, JClass, JObject, JString},
-    sys::{jboolean, jbyteArray, jfloat, jint, jstring},
+    sys::{jboolean, jfloat, jint, jstring},
     JNIEnv,
 };
 use pollster::FutureExt;
@@ -129,6 +129,63 @@ struct Instance {
      * 放大导致模糊。None = 探针无内容，退回 IDENTITY 全 `[-1,1]²`。
      */
     view: Option<(f32, f32, f32, f32)>,
+    /**
+     * 帧渲染持久状态（perf: frame-pipeline）：持久离屏纹理 + staging（同步回读）。
+     * 尺寸变化或换模型时重建（None）；详见 [FramePipe]。
+     */
+    pipe: Option<FramePipe>,
+}
+
+/// 帧渲染持久状态（perf: frame-pipeline）。
+///
+/// 旧路径每帧新建离屏纹理、staging buffer、两个 command encoder，渲染后再经
+/// to_vec→逐行拷贝→byte_array_from_slice 三次完整拷贝 + 一个新 10.6MB ByteArray
+/// ——60fps 下 ~640MB/s 分配造成持续 GC 压力。现在：
+/// - 离屏纹理与 staging buffer 常驻（尺寸变化才重建）；
+/// - 渲染与纹理拷贝合并为一次 submit；
+/// - 像素直写调用方常驻的 Java 输出数组（不经中间 Vec）。
+///
+/// 为什么回读仍是同步的：本分支第一版试过「双缓冲 + map_async 异步流水线」
+/// （本帧渲染与上一帧回读重叠），真机回撤——1664² 的拷贝+回读经常赶不上一个
+/// 帧周期，「收割上一帧」的模式长期输出 2~3 帧前的旧像素，宠物一顿一顿跳帧、
+/// 偶尔定格（双窗口同开时 GPU 负载翻倍更糟）。同步回读保证每帧都是新像素；
+/// 持久资源 + 直写 Java 数组已把旧路径的每帧大头消掉，比基线仍快一截。
+struct FramePipe {
+    w: u32,
+    h: u32,
+    /// 行跨距：wgpu 的 copy_texture_to_buffer 要求 bytes_per_row 为 256 的倍数
+    ///（1664×4=6656 恰为 26×256，常规尺寸走无填充快路）。
+    bpr: u32,
+    /// 持久离屏纹理（创建一次，逐帧复用）。
+    tex: ayagami_render::texture::Texture,
+    /// staging：COPY_DST（收纹理拷贝）+ MAP_READ（同步回读映射）。
+    stage: wgpu::Buffer,
+}
+
+impl FramePipe {
+    fn new(device: &wgpu::Device, w: u32, h: u32) -> Self {
+        let bpr = (w * 4).next_multiple_of(256);
+        let tex = ayagami_render::texture::Texture::new(
+            device,
+            glam::UVec2::new(w, h),
+            wgpu::TextureFormat::Rgba8Unorm,
+            Some(1),
+            Some("ayagami-frame"),
+        );
+        let stage = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ayagami-staging"),
+            size: bpr as u64 * h as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        Self {
+            w,
+            h,
+            bpr,
+            tex,
+            stage,
+        }
+    }
 }
 
 static INSTANCE: Mutex<Option<Instance>> = Mutex::new(None);
@@ -444,6 +501,7 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
             last_frame: std::time::Instant::now(),
             param_keys,
             view,
+            pipe: None,
         });
         Ok(info)
     })();
@@ -549,7 +607,11 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_setParam(
     }
 }
 
-/// 渲染一帧：按 timeSec 求值 motion 曲线 → pose → 离屏渲染 → 返回 RGBA 像素字节。
+/// 渲染一帧：按 timeSec 求值 motion 曲线 → pose → 离屏渲染（持久资源、同步回读）。
+///
+/// perf: frame-pipeline + buffer-reuse——像素直写调用方常驻的 `out` 数组；
+/// 离屏纹理与 staging 常驻、渲染+拷贝合并一次 submit，JNI 侧无每帧分配。
+/// 成功必返回 true 且 [out] 为最新一帧像素；失败抛异常并返回 false。
 #[no_mangle]
 pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_renderFrame(
     mut env: JNIEnv<'_>,
@@ -557,8 +619,9 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_renderFrame(
     time_sec: jfloat,
     width: jint,
     height: jint,
-) -> jbyteArray {
-    let result = (|| -> anyhow::Result<Vec<u8>> {
+    out: JByteArray<'_>,
+) -> jboolean {
+    let result = (|| -> anyhow::Result<()> {
         let mut guard = INSTANCE.lock().unwrap();
         let inst = guard.as_mut().ok_or_else(|| anyhow::anyhow!("no model loaded"))?;
         let mut pose = Pose::new(&*inst.model);
@@ -612,16 +675,132 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_renderFrame(
         // 满幅 transform：把探针实测的内容视图映满离屏（见 Instance.view）。
         // 探针缺失（异常）退回 IDENTITY 全 [-1,1]²，与旧行为一致。
         let transform = inst.view.map_or(Affine2::IDENTITY, fit_transform);
-        render_rgba(&inst.device, &inst.queue, &mut inst.renderer, transform, w, h)
+
+        // ── 持久化出帧（perf: frame-pipeline）──
+        // 惰性创建；尺寸变化（换形象等）时重建。
+        if inst
+            .pipe
+            .as_ref()
+            .map_or(true, |p| p.w != w || p.h != h)
+        {
+            inst.pipe = Some(FramePipe::new(&inst.device, w, h));
+        }
+        let pipe = inst
+            .pipe
+            .as_mut()
+            .ok_or_else(|| anyhow::anyhow!("frame pipe missing"))?;
+
+        // 渲染本帧到持久纹理 + 拷贝进 staging（同一 encoder、一次 submit）。
+        {
+            let mut enc = inst
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("ayagami-frame"),
+                });
+            let opts = RenderOptions {
+                transform,
+                mask_dimensions: glam::UVec2::new(w, h),
+                colorspace: RenderColorspace::SRgb,
+            };
+            inst.renderer.prepare(&mut enc, &opts);
+            {
+                let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &pipe.tex.view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                inst.renderer.render(&mut pass, wgpu::TextureFormat::Rgba8Unorm);
+            }
+            enc.copy_texture_to_buffer(
+                wgpu::TexelCopyTextureInfo {
+                    aspect: wgpu::TextureAspect::All,
+                    texture: &pipe.tex.texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                },
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &pipe.stage,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(pipe.bpr),
+                        rows_per_image: None,
+                    },
+                },
+                wgpu::Extent3d {
+                    width: pipe.w,
+                    height: pipe.h,
+                    depth_or_array_layers: 1,
+                },
+            );
+            inst.queue.submit(Some(enc.finish()));
+        }
+
+        // 同步回读：map_async + 等完成（与旧 DownloadBuffer::read_buffer +
+        // wait_indefinitely 同一套已证模式）。直写 Java 输出数组后 unmap。
+        let (tx, rx) = std::sync::mpsc::channel::<bool>();
+        pipe.stage.slice(..).map_async(wgpu::MapMode::Read, move |res| {
+            let _ = tx.send(res.is_ok());
+        });
+        inst.device.poll(wgpu::PollType::wait_indefinitely())?;
+        if !rx.recv().unwrap_or(false) {
+            anyhow::bail!("frame readback failed");
+        }
+        let view = pipe.stage.get_mapped_range(0..pipe.bpr as u64 * pipe.h as u64);
+        let r = write_rows_to_java(&mut env, &view, pipe, &out);
+        drop(view);
+        pipe.stage.unmap();
+        r?;
+        Ok(())
     })();
     match result {
-        Ok(bytes) => match env.byte_array_from_slice(&bytes) {
-            Ok(arr) => arr.into_raw(),
-            Err(_) => std::ptr::null_mut(),
-        },
+        Ok(()) => 1,
         Err(e) => {
             let _ = env.throw_new("java/lang/RuntimeException", e.to_string());
-            std::ptr::null_mut()
+            0
         }
     }
+}
+
+/// 把一帧像素直写 Java 输出数组（不经中间 Vec；perf: buffer-reuse）。
+///
+/// bpr == w*4 时（如 1664×4=6656 恰为 256 的倍数）数据连续，一次 JNI 写入；
+/// 否则逐行写入、跳过行尾填充。jbyte 是 i8，故做指针转视。
+fn write_rows_to_java(
+    env: &mut JNIEnv<'_>,
+    view: &wgpu::BufferView,
+    pipe: &FramePipe,
+    out: &JByteArray<'_>,
+) -> anyhow::Result<()> {
+    let src: &[u8] = &view[..];
+    let w4 = (pipe.w * 4) as usize;
+    let bpr = pipe.bpr as usize;
+    let rows = pipe.h as usize;
+    let total = w4 * rows;
+    debug_assert!(src.len() >= total);
+    if bpr == w4 {
+        let bytes: &[jni::sys::jbyte] = unsafe {
+            std::slice::from_raw_parts(src.as_ptr() as *const jni::sys::jbyte, total)
+        };
+        env.set_byte_array_region(out, 0, bytes)?;
+    } else {
+        for y in 0..rows {
+            let s = y * bpr;
+            let bytes: &[jni::sys::jbyte] = unsafe {
+                std::slice::from_raw_parts(src.as_ptr().add(s) as *const jni::sys::jbyte, w4)
+            };
+            env.set_byte_array_region(out, (y * w4) as jni::sys::jsize, bytes)?;
+        }
+    }
+    Ok(())
 }

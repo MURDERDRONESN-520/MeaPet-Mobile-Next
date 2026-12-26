@@ -90,6 +90,9 @@ object PetRenderBackend {
      */
     const val FRAME_EDGE = 1664
 
+    /** 同帧去重窗口（ms）：两窗 vsync 偏差远小于此、一个帧周期远大于此。 */
+    const val DEDUP_WINDOW_MS = 8L
+
     /** Rust 侧内容视图外扩比例（与 lib.rs pad=0.08 必须一致）。 */
     const val CONTENT_PAD = 0.08f
 
@@ -340,16 +343,52 @@ object PetRenderBackend {
      * 渲染一帧 RGBA（[frameWidth]×[frameHeight]，内容满幅）。GL 线程调用。
      * @return 像素（frameWidth*frameHeight*4），模型未就绪时 null。
      */
+    /**
+     * 帧输出缓冲（perf: buffer-reuse）：双缓冲交替复用，避免每帧新分配 ~10 MB
+     * 字节数组造成持续 GC 压力。主界面与悬浮窗两条 GL 线程并发调用时，原子计数器
+     * 保证双方各拿不同槽位——写入与上传互不踩踏（无撕裂）。
+     */
+    @Volatile private var frameBuf0: ByteArray? = null
+
+    @Volatile private var frameBuf1: ByteArray? = null
+
+    private val frameTick = java.util.concurrent.atomic.AtomicLong(0)
+
+    /**
+     * 同帧去重缓存（perf: dual-window-dedup）：主界面与悬浮窗同开时两条 GL 线程
+     * 每帧各调一次——不去重的话 GPU 会把同一模型渲染两遍（本机实测异步流水线
+     * 因此长期跟不上、输出旧帧跳帧）。[DEDUP_WINDOW_MS] 窗口内第二个调用方直接
+     * 复用上一次渲染结果（不走 JNI），渲染与回读负载减半。8ms 覆盖两线程 vsync
+     * 的自然偏差，又远小于一个帧周期，不牺牲新鲜度。
+     */
+    private class CachedFrame(val buf: ByteArray, val atMs: Long)
+
+    @Volatile private var cachedFrame: CachedFrame? = null
+
     fun renderFrame(): ByteArray? {
         if (!loaded) return null
+        val w = frameWidth; val h = frameHeight
+        val need = w * h * 4
+        val now = android.os.SystemClock.uptimeMillis()
+        cachedFrame?.let { c ->
+            if (c.buf.size == need && now - c.atMs <= DEDUP_WINDOW_MS) return c.buf
+        }
         val relative = (System.nanoTime() - startTimeNanos) / 1_000_000_000f
         // 待机兜底必须在取帧之前写参数，否则这一帧用的还是上一帧的姿态
         applyIdleFallback(relative)
-        val w = frameWidth; val h = frameHeight
         return try {
-            AyagamiBridge.renderFrame(relative, w, h).also {
-                check(it.size == w * h * 4) { "frame size ${it.size} expected ${w * h * 4}" }
+            val useSecond = (frameTick.getAndIncrement() and 1L) == 1L
+            // 尺寸变化（换形象等）时重建对应槽；并发下的重复分配良性（各用各的局部引用）
+            var buf = if (useSecond) frameBuf1 else frameBuf0
+            if (buf == null || buf.size != need) {
+                buf = ByteArray(need)
+                if (useSecond) frameBuf1 = buf else frameBuf0 = buf
             }
+            AyagamiBridge.renderFrame(relative, w, h, buf)
+            // 缓存须在像素写完后才可见（@Volatile 写建立 happens-before，
+            // 命中方读到的必是完整帧）
+            cachedFrame = CachedFrame(buf, android.os.SystemClock.uptimeMillis())
+            buf
         } catch (t: Throwable) {
             Log.e(TAG, "renderFrame failed", t)
             null

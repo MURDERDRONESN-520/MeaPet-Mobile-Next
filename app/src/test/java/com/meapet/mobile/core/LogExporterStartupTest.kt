@@ -18,6 +18,7 @@
 
 package com.meapet.mobile.core
 
+import android.app.Application
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,7 +38,11 @@ import java.io.File
  * - 稳态最多留 5 份（用户口径「5 个以内」）。
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+// 显式指定轻量 Application：默认会按 manifest 实例化 MeaPetApplication，其 onCreate 的启动捕获
+// 经 IO 协程异步落盘，落盘与 logsDir() 的 delete 先后不定——快则被删（绿）、慢则删不到
+// （目录多出一整份，"三次启动应落三份 expected 3 but was 4"）。本测试钉的是 LogExporter 的
+// 落盘/命名/prune 语义，不该被 app 启动副作用注入。2026-12-20 探针实测坐实该竞态。
+@Config(sdk = [36], application = Application::class)
 class LogExporterStartupTest {
 
     private fun logsDir(): File {

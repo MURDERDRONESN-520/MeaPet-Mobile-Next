@@ -24,7 +24,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
-import com.meapet.mobile.screen.VisionPayload
+import com.meapet.mobile.vision.VisionEncoder
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +53,7 @@ data class AttachmentRef(
  * 聊天附件的落盘存取（attachment-input）。
  *
  * - 选图器给的是 content URI，不长期有效——**复制一份**进 App 私有目录才进历史；
- * - 图片先按 [VisionPayload] 口径压缩再存（存 JPEG 字节，回放免再解码）；
+ * - 图片先按 [VisionEncoder] 口径压缩再存（存 JPEG 字节，回放免再解码）；
  * - 文本类 UTF-8 读取、超 [MAX_TEXT_CHARS] 截断（存的是截断后的正文，回放一致）；
  * - 白名单（[kindOf]）外的选择当场 [Ingest.Unsupported]，UI 负责说明原因。
  *
@@ -105,7 +105,7 @@ class AttachmentStore(private val context: Context) {
 
     /** 回放用：落盘字节 → `data:` URL（与识屏同一拼法）。 */
     fun imageDataUrl(ref: AttachmentRef): String? =
-        imageBytes(ref)?.let { VisionPayload.dataUrl(VisionPayload.MIME_JPEG, java.util.Base64.getEncoder().encodeToString(it)) }
+        imageBytes(ref)?.let { VisionEncoder.dataUrl(VisionEncoder.MIME_JPEG, java.util.Base64.getEncoder().encodeToString(it)) }
 
     /** 回放用：读回文本正文（落盘即截断后的正文）。 */
     fun textContent(ref: AttachmentRef): String? = runCatching {
@@ -138,9 +138,9 @@ class AttachmentStore(private val context: Context) {
             BitmapFactory.decodeStream(input)
         } ?: return Ingest.Failed("图片解码失败")
         try {
-            // 统一转 JPEG 落盘（VisionPayload 口径：长边 1024/质量 80，超限退 768/60）
-            val bytes = VisionPayload.encodeJpegBytes(bitmap)
-            val ref = AttachmentRef(kind = AttachmentKind.IMAGE, fileName = name, mimeType = VisionPayload.MIME_JPEG)
+            // 统一转 JPEG 落盘（VisionEncoder 口径：长边 1024/质量 80，超限退 768/60）
+            val bytes = VisionEncoder.encodeJpegBytes(bitmap)
+            val ref = AttachmentRef(kind = AttachmentKind.IMAGE, fileName = name, mimeType = VisionEncoder.MIME_JPEG)
             File(dir, "${ref.id}.jpg").writeBytes(bytes)
             return Ingest.Accepted(ref)
         } catch (e: Exception) {

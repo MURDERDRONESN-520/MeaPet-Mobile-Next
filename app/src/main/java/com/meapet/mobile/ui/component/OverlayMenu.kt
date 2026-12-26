@@ -85,6 +85,8 @@ fun OverlayMenu(
     onCompact: () -> Unit = {},
     /** 进主界面调位态（摆位置与大小）。 */
     onAdjustPlacement: () -> Unit = {},
+    /** 进专门的音乐页（music-player，人裁 2026-12-21 13:52:43：进页入口＝桌宠主界面菜单）。 */
+    onOpenMusic: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** 菜单里「设置」的位置——**屏幕坐标**（菜单在独立 Popup 窗口里，局部坐标换算不出去）。 */
 ) {
@@ -164,6 +166,8 @@ fun OverlayMenu(
                     ) {
                         Column {
                             MenuEntry(stringResource(R.string.settings_page_root), R.drawable.ic_menu_settings) { menuExpanded = false; onSettings() }
+                            HorizontalDivider()
+                            MenuEntry(stringResource(R.string.music_page_title), R.drawable.ic_menu_music) { menuExpanded = false; onOpenMusic() }
                             HorizontalDivider()
                             // 日记/记事本/关系已移出三点菜单，改为桌宠可摆小组件入口（menu-to-widget-entry）。
                             // 名字就叫 compact：它是输入框里那条 /compact 的菜单入口，

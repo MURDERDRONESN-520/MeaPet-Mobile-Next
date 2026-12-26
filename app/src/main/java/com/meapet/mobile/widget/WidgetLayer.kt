@@ -46,6 +46,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Dehaze
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material.icons.filled.WaterDrop
@@ -165,6 +167,13 @@ fun WidgetLayer(
     /** 入口组件点按回调（menu-to-widget-entry），参数=类目 id（diary/notes/affection）；null=不响应。 */
     onWidgetOpen: ((String) -> Unit)? = null,
     /**
+     * 播放态快照（music-player 最小组件）：null=不消费（货架/调位预览）。
+     * 与音乐页下区同源——都投影 `MusicPlayback.state` 那一份，组件不另持状态。
+     */
+    musicState: com.meapet.mobile.music.MusicPlaybackState? = null,
+    /** 音乐组件点按＝播放/暂停（人裁 2026-12-21 13:42:59）；null=不响应（调位态、预览）。 */
+    onMusicToggle: (() -> Unit)? = null,
+    /**
      * 月格日历日期点按回调（widget-calendar-todo-popup）：参数=点中的日期，原地弹待办区（不跳页）。
      * null=不响应（调位模式、或无记事本入口）——与 onWidgetOpen 同一让位口径。
      * 无默认值：漏传编译不过，杜绝「点了没反应」那类断链。
@@ -227,6 +236,8 @@ fun WidgetLayer(
                     onGameClick = if (showFrames) null else onGameClick,
                     onWidgetOpen = if (showFrames) null else onWidgetOpen,
                     onDateClick = if (showFrames) null else onDateClick,
+                    musicState = musicState,
+                    onMusicToggle = if (showFrames) null else onMusicToggle,
                 )
             }
         }
@@ -257,6 +268,10 @@ fun WidgetContent(
     onWidgetOpen: ((String) -> Unit)? = null,
     /** 月格日期点按（widget-calendar-todo-popup）；无默认值，漏传编译不过。调位/预览传 null。 */
     onDateClick: ((LocalDate) -> Unit)?,
+    /** 播放态（最小音乐组件）；null=货架/调位预览，按空态画（置灰）。 */
+    musicState: com.meapet.mobile.music.MusicPlaybackState? = null,
+    /** 音乐组件点按＝播放/暂停；null=不响应。 */
+    onMusicToggle: (() -> Unit)? = null,
 ) {
     val resolved = WidgetCatalog.resolveStyle(id, style)
     CompositionLocalProvider(
@@ -312,6 +327,11 @@ fun WidgetContent(
             WidgetCatalog.GAMES -> GameTileContent(resolved, onGameClick)
             WidgetCatalog.DIARY, WidgetCatalog.NOTES, WidgetCatalog.AFFECTION ->
                 EntryTileContent(id, onWidgetOpen)
+            WidgetCatalog.MUSIC -> MusicTileContent(
+                isPlaying = musicState?.isPlaying == true,
+                hasCurrent = musicState?.hasCurrent == true,
+                onToggle = onMusicToggle,
+            )
             // 非空是调用方的构造保证（customText 参数无默认值）：
             // 这里炸比兜一个空规格更诚实——兜住就等于把接线错藏进渲染里。
             WidgetCatalog.CUSTOM_TEXT -> CustomTextContent(requireNotNull(customText) {
@@ -378,6 +398,37 @@ private fun EntryTileContent(categoryId: String, onWidgetOpen: ((String) -> Unit
             text = stringResource(label),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/**
+ * 最小音乐组件（music-player，人裁 2026-12-21 13:42:59 ＋ 13:52:43）。
+ *
+ * 只有摆位（含尺寸/外观，消费 widget-appearance-tuning 产出）＋ 播放/暂停一格：
+ * 不含封面、不显示曲目名、点它不进音乐页（进页入口在主界面菜单）。
+ *
+ * **空态＝置灰不可按**：还没有当前曲目时整格按下去没反应，也不盲播——
+ * 置灰的来源是「还没选过歌单/曲目」这一合法前置（同「没导入模型/没启用功能」那类合法灰）。
+ * 货架预览与调位态传 musicState=null / onMusicToggle=null，都按这一格画。
+ */
+@Composable
+private fun MusicTileContent(isPlaying: Boolean, hasCurrent: Boolean, onToggle: (() -> Unit)?) {
+    val enabled = hasCurrent && onToggle != null
+    val tint = if (hasCurrent) LocalContentColor.current
+    else LocalContentColor.current.copy(alpha = 0.35f)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(enabled = enabled, onClick = { onToggle?.invoke() }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            // 一格两态，无障碍描述就是「播放或暂停」这条（与通知栏那三枚按钮同源文案）
+            contentDescription = stringResource(R.string.music_action_play_pause),
+            tint = tint,
+            modifier = Modifier.size(24.dp),
         )
     }
 }

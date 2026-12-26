@@ -70,12 +70,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import rikka.shizuku.Shizuku
 import com.meapet.mobile.R
 import com.meapet.mobile.screen.InstalledApp
-import com.meapet.mobile.screen.SCREEN_VISION_MAX_FAILURES
+import com.meapet.mobile.vision.VISION_MAX_FAILURES
 import com.meapet.mobile.screen.visionBranchLocks
 import com.meapet.mobile.screen.ScreenRecognitionAccess
 import com.meapet.mobile.shizuku.ShizukuAuth
-import com.meapet.mobile.screen.vision.SmolVlmModelState
-import com.meapet.mobile.screen.ocr.PpOcrModelState
+import com.meapet.mobile.vision.engine.SmolVlmModelState
+import com.meapet.mobile.vision.ocr.PpOcrModelState
 import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
@@ -178,16 +178,18 @@ internal fun ScreenRecognitionMasterCard(
 }
 
 /**
- * 块二：图像通道（OCR 与画面两路）。
+ * 「图像通道」整坨：OCR 格 + 识图伞开关 + 画面两枝。装配在**对话页**
+ * （image-channel-card-move-to-chat，人裁 2026-12-20：载体裁定后三条通道全部喂对话——
+ * 云端两枝判的是聊天模型的识图能力，本地枝同时管聊天附件看图；OCR 随本地识图绑定同搬）。
  *
- * 「启用识图」是**伞开关**：它关掉时，云端与本地两枝都不存在（不渲染），
+ * 「启用识图」是**伞开关**：它关掉时，画面两枝都不存在（不渲染），
  * 画面既不发出去也不在本机看。伞开着时，云端与本地**二选一**（人 2026-11-06 裁）：
  * 开云端任一档会自动关本地，开本地会自动关云端两档；没被选中的那一枝整块变灰不可点，
  * 并给一句为什么——灰而不说原因，用户会以为那一枝坏了。
  *
  * 锁的方向**不对称**：本地枝"云端一开就锁"，云端枝只在"本地独占"时锁。因为两枝同时为真在
  * 改版前是合法状态（老配置与老备份都可能带过来），双向都锁等于把页面锁死；给云端留活口，
- * 它一被操作就把本地关掉，旧状态就此收拢，优先级也和 `resolveScreenRoute` 一致。
+ * 它一被操作就把本地关掉，旧状态就此收拢，优先级也和 [com.meapet.mobile.vision.VisionRouter] 一致。
  */
 @Composable
 internal fun ScreenImageChannelCard(
@@ -253,7 +255,7 @@ internal fun ScreenImageChannelCard(
                 // 云端这枝只在"本地独占"时才锁。不能写成 BlockedRegion(localPicked)：
                 // 改之前两格本来就允许同时开（老配置、老备份恢复出来都可能是 both-on），
                 // 双向都锁就成了死锁——两枝一起灰，用户谁也点不动，只能去关伞开关。
-                // 优先级与 resolveScreenRoute 一致：云端赢，所以 both-on 时云端仍可操作，
+                // 优先级与 VisionRouter 一致：云端赢，所以 both-on 时云端仍可操作，
                 // 用户在这里动一下云端任一档，就顺带把本地那格自动关掉（互斥单选收拢旧状态）。
                 BlockedRegion(blocked = cloudLocked) {
                     CollapsibleSection(
@@ -306,7 +308,7 @@ internal fun ScreenImageChannelCard(
                                 modifier = Modifier.padding(top = 6.dp)
                             )
                         }
-                        if (state.screenVisionFailCount >= SCREEN_VISION_MAX_FAILURES) {
+                        if (state.screenVisionFailCount >= VISION_MAX_FAILURES) {
                             Text(
                                 text = stringResource(
                                     R.string.settings_screen_cloud_fail_fmt,

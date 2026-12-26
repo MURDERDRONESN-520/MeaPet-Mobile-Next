@@ -71,7 +71,7 @@
 | [`../tools/tts/README.md`](../tools/tts/README.md) | G2P / 词表生成管线：范围、复现命令、脚本职责、数据源 pin、产物断言、格式约定、排查 |
 | [`../tools/tts/build_model.md`](../tools/tts/build_model.md) | `model.onnx` 的来源、指纹与契约约束（不在管线内） |
 | [`../tools/icons.txt`](../tools/icons.txt) | 设置界面图标清单（MDI → VectorDrawable 的对应关系与生成方式） |
-| [`../app/src/main/java/com/meapet/mobile/client/README.md`](../app/src/main/java/com/meapet/mobile/client/README.md) | OpenAI 兼容客户端包（HTTP + JSON，无业务逻辑）的用法与设计原则 |
+| [`../app/src/main/java/com/meapet/mobile/client/README.md`](../app/src/main/java/com/meapet/mobile/client/README.md) | 多协议客户端包（HTTP + JSON，无业务逻辑）的用法与设计原则——现覆盖 openai-completions / openai-responses / anthropic-messages / google-generative-ai 四协议（`client/model/ProtocolKind.kt:26-30`，装配见 `client/model/ApiRequest.kt:91` 的 `ProtocolAdapters.forKind(protocol)`）；README 标题的「OpenAI 兼容」是历史名，四协议口径以上枚举为准 |
 | [`../app/src/main/java/com/meapet/mobile/legacy/README.md`](../app/src/main/java/com/meapet/mobile/legacy/README.md) | 版本迁移模块的纪律 |
 | [`../tools/ayagami-android/README.md`](../tools/ayagami-android/README.md) | 渲染后端 JNI 桥：vendor 的 ayagami 版本与许可证、交叉编译与 .so 落库命令、JNI 接口与已验状态 |
 

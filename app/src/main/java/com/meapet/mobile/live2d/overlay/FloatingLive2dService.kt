@@ -29,6 +29,7 @@ package com.meapet.mobile.live2d.overlay
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -626,6 +627,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         observeAsrAvailability()
         observeToolboxAvailability()
         observeOverlayTouchFollow()
+        observeMusicMedia()
         ensureLookPump()
     }
 
@@ -936,6 +938,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     @Suppress("DEPRECATION")
     private fun createNotification(): Notification {
+        mediaUi?.let { return createMediaNotification(it) }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -946,6 +949,84 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             .setContentText("Double-tap for menu · Drag to move · Pinch to resize")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true)
+            .build()
+    }
+
+    // ── 音乐（music-player）────────────────────────────
+
+    /** 当前媒体格（null＝没有播放内核建着的媒体）。只由 [observeMusicMedia] 写。 */
+    private var mediaUi: com.meapet.mobile.music.MusicMediaUi? = null
+
+    /**
+     * 订阅「播放内核 → 本服务这条前台通知」的桥（12-04T09:15:33 裁「并入现有前台服务、
+     * `MediaSession` 挂同一条通知」）。有媒体时这条通知换 MediaStyle＋播控按钮，媒体没了换回普通通知。
+     *
+     * 服务**不读** `container.musicPlayback`——那个 lazy 一读就把播放内核整个建起来
+     * （DataStore 订阅也白建），而本服务常驻；它订阅的中立桥在没有音乐功能被用过时恒为 null。
+     */
+    private fun observeMusicMedia() {
+        serviceScope.launch {
+            com.meapet.mobile.music.MusicNotificationBridge.media.collect { ui ->
+                if (ui == mediaUi) return@collect
+                mediaUi = ui
+                runCatching { startForeground(NOTIFICATION_ID, createNotification()) }
+                    .onFailure { Log.w(TAG, "前台通知媒体态更新失败：${it.message}") }
+            }
+        }
+    }
+
+    /**
+     * 媒体态那条通知：MediaStyle 由 media3 的 helper 挂到会话（实测字节码：它把 `MediaSession`
+     * 的平台 token 注入 `Notification.MediaStyle`），播控按钮走本仓现成的 BroadcastReceiver 形制
+     * （[com.meapet.mobile.music.MusicControlReceiver]）——media3 自带的 `DefaultActionFactory`
+     * 只认 `MediaSessionService`，本案按 β 裁不建那个服务，故按钮 PendingIntent 自己发。
+     */
+    @Suppress("DEPRECATION")
+    private fun createMediaNotification(ui: com.meapet.mobile.music.MusicMediaUi): Notification {
+        fun action(requestCode: Int, icon: Int, label: String, intentAction: String) =
+            androidx.core.app.NotificationCompat.Action(
+                icon,
+                label,
+                PendingIntent.getBroadcast(
+                    this,
+                    requestCode,
+                    Intent(this, com.meapet.mobile.music.MusicControlReceiver::class.java).setAction(intentAction),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        return androidx.core.app.NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(ui.trackTitle ?: getString(R.string.app_name))
+            .setContentText(getString(R.string.music_overlay_playing))
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                action(
+                    9101, android.R.drawable.ic_media_previous,
+                    getString(R.string.music_action_previous),
+                    com.meapet.mobile.music.MusicControlReceiver.ACTION_PREVIOUS,
+                )
+            )
+            .addAction(
+                action(
+                    9102,
+                    if (ui.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                    getString(R.string.music_action_play_pause),
+                    com.meapet.mobile.music.MusicControlReceiver.ACTION_PLAY_PAUSE,
+                )
+            )
+            .addAction(
+                action(
+                    9103, android.R.drawable.ic_media_next,
+                    getString(R.string.music_action_next),
+                    com.meapet.mobile.music.MusicControlReceiver.ACTION_NEXT,
+                )
+            )
+            .setStyle(
+                ui.session?.let {
+                    androidx.media3.session.MediaStyleNotificationHelper.MediaStyle(it).setShowActionsInCompactView(0, 1, 2)
+                }
+            )
             .build()
     }
 
@@ -1061,6 +1142,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         lp.width = w
         lp.height = h
         touchHandler.aspect = w.toFloat() / h
+        // 首塑用的比例记进 measuredRatio（PNG 没有探针、Live2D 探针之后会被 box 比例覆盖）：
+        // 之后 applyOverlaySpec 重算窗尺寸时不再把已按形象塑过形状的窗塌回正方形。
+        if (measuredRatio == 0f) measuredRatio = aspect
         runCatching { windowManager?.updateViewLayout(glSurfaceView, lp) }
         repositionOverlayAnchors()
         Log.d(TAG, "Overlay 窗口按画布比例调整为 ${w}x$h（aspect=$aspect）")
@@ -1190,7 +1274,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun pushDrawTarget() {
         val units = measuredUnits
         val pxPerUnit = artPxPerUnit()
-        glSurfaceView.queueEvent { renderer?.setDrawTarget(units, pxPerUnit) }
+        // PNG 立绘的绝对高（overlay-form-switch-and-png-path）：dp 一步换算成 px，不吃探针单位。
+        val pngArtPx = effectiveArtHDp() * density
+        glSurfaceView.queueEvent { renderer?.setDrawTarget(units, pxPerUnit, pngArtPx) }
     }
 
     /** 两指按下：记下起点并显出窗口边框（角色长过矩形时那就是裁切线）。 */

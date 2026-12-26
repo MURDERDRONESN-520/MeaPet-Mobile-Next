@@ -497,9 +497,10 @@ object SettingsKeys {
     const val SCREEN_AUTO_TRIGGER_ENABLED = "screen_auto_trigger_enabled"
 
     /**
-     * 本地识图子开关（片 6）——端侧 SmolVLM2 给"这一屏长什么样"补一句描述。
-     * 与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
-     * 与 OCR 子开关同样分档：读字归 OCR，读画面归它。
+     * 本地识图子开关（片 6）——**同时管识屏与聊天附件的看图**（人裁 2026-12-20，attachment-local-view-choice）。
+     * 识屏侧：端侧给"这一屏长什么样"补看字与描述；附件侧：开着它 = 已指定「我的附件图由本机看」，
+     * 可兑现（VLM 就绪）即压过目录放行。与云端识图互不相干：像素不出设备，但要多花 10–30 秒；故独立 opt-in、默认关。
+     * 与 OCR 子开关同样分档：读字归 OCR，读画面归它——本机看是两腿一起（人裁 2026-12-20②）。
      */
     const val SCREEN_LOCAL_VISION_ENABLED = "screen_local_vision_enabled"
 
@@ -561,6 +562,22 @@ object SettingsKeys {
     /** 目标语言合法 code（38 项，见 TranslationLang.ALL）。 */
     val TRANSLATION_TARGET_LANGUAGES: List<String> =
         com.meapet.mobile.tts.translation.TranslationLang.ALL.map { it.code }
+
+    // ── 音乐（music-player）────────────────────────────
+    // 六条都是用户产生、不能从官方重新获取的，按 2026-11-25 判据进备份包（人裁 2026-12-23T00:30:15：
+    // 本案对设置键只做新增、不删不改名）。歌单与归属不在这里——它们是 filesDir/music 那份 JSON，随 MUSIC 类别走。
+    /** 上次播放的曲目 id（空 = 没播过）。id 对应 MusicEntry，文件不在了由播放内核回落。 */
+    const val MUSIC_CURRENT_ENTRY = "music_current_entry"
+    /** 上次播放位置（毫秒）。 */
+    const val MUSIC_POSITION_MS = "music_position_ms"
+    /** 播放模式档位（MusicPlayMode 的 name）。 */
+    const val MUSIC_PLAY_MODE = "music_play_mode"
+    /** App 内独立音量（人裁 2026-12-21：不只跟系统媒体音量），0..1。 */
+    const val MUSIC_VOLUME = "music_volume"
+    /** 锁屏继续播（12-04 裁 3 的那个独立布尔）。 */
+    const val MUSIC_KEEP_PLAYING_WHEN_LOCKED = "music_keep_playing_when_locked"
+    /** 自动关音乐——后台播放总闸（17:28:40 提出、18:09:19 裁定；UI 落设置页，人裁 2026-12-23T00:30:16）。 */
+    const val MUSIC_AUTO_STOP_ON_EXIT = "music_auto_stop_on_exit"
 
     /** 合理的默认值。 */
     object Defaults {
@@ -697,6 +714,15 @@ object SettingsKeys {
 
         // 常驻加密（封形 A 出厂默认关）
         const val AT_REST_ENCRYPTION_ENABLED = false
+
+        // 音乐（music-player）。默认值都是 **AI 补**（提案只裁了键存在与两个布尔的语义，没裁出厂值）：
+        // 出厂保持「退出桌宠就停」这个既有行为，后台播则须用户在设置里点名。
+        const val MUSIC_CURRENT_ENTRY = ""
+        const val MUSIC_POSITION_MS = 0
+        const val MUSIC_PLAY_MODE = "SEQUENTIAL"
+        const val MUSIC_VOLUME = 1.0f
+        const val MUSIC_KEEP_PLAYING_WHEN_LOCKED = false
+        const val MUSIC_AUTO_STOP_ON_EXIT = true
     }
 }
 
@@ -755,6 +781,10 @@ object BackupExportKeys {
         SettingsKeys.TRANSLATION_TARGET_LANG, SettingsKeys.WALLPAPER_PATH, SettingsKeys.WIDGETS,
         // 2026-12-13 MCP：服务器地址/名称/启用态随设置包走；token 走凭据类别
         SettingsKeys.MCP_SERVERS,
+        // 2026-12-23 音乐：上次曲目与模式档位是用户状态，换机必须跟走。六键一律入包
+        // （人裁 2026-12-23T00:30:15「纯加、后兼容代价不存在」）；歌单与条目归属不在这里——
+        // 它们是 filesDir/music 里那份 JSON，随 MUSIC 类别的 bundle 走。
+        SettingsKeys.MUSIC_CURRENT_ENTRY, SettingsKeys.MUSIC_PLAY_MODE,
     )
 
     val INT = listOf(
@@ -766,6 +796,8 @@ object BackupExportKeys {
         SettingsKeys.EXCHANGE_COUNT, SettingsKeys.LAST_SEEN_VERSION_CODE,
         SettingsKeys.PET_TEXTURE_MAX_EDGE, SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC,
         SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC, SettingsKeys.SCREEN_VISION_FAIL_COUNT,
+        // 2026-12-23 音乐：上次播放位置（毫秒）
+        SettingsKeys.MUSIC_POSITION_MS,
     )
 
     val DOUBLE = listOf(
@@ -777,6 +809,8 @@ object BackupExportKeys {
         "pet_offset_x", "pet_offset_y", "pet_scale",
         SettingsKeys.OVERLAY_ART_H_DP, SettingsKeys.OVERLAY_WIN_H_DP,
         SettingsKeys.OVERLAY_WIN_RATIO_H, SettingsKeys.OVERLAY_WIN_RATIO_W,
+        // 2026-12-23 音乐：App 内独立音量滑标值（人裁 2026-12-21）
+        SettingsKeys.MUSIC_VOLUME,
     )
 
     /** 首日时间戳（相处起点）——Long 通道，编码为 JSON 数字不丢精度。 */
@@ -816,6 +850,8 @@ object BackupExportKeys {
         SettingsKeys.SHOW_AVATAR, SettingsKeys.SHOW_TAP_ZONES,
         SettingsKeys.TTS_DIARY_AUTO_READ, SettingsKeys.TTS_SKIP_PARENTHESES,
         SettingsKeys.UPDATE_CHECK_RESOLVED,
+        // 2026-12-23 音乐：两个后台播放开关（自动关音乐是总闸，锁屏继续播是独立布尔）
+        SettingsKeys.MUSIC_AUTO_STOP_ON_EXIT, SettingsKeys.MUSIC_KEEP_PLAYING_WHEN_LOCKED,
     )
 
     val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + LONG + STRING_SET + BOOL

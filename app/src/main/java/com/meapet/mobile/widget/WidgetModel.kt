@@ -123,6 +123,8 @@ object WidgetCatalog {
     const val DIARY = "diary"
     const val NOTES = "notes"
     const val AFFECTION = "affection"
+    /** 最小音乐组件（music-player，人裁 2026-12-21 13:42:59）：只摆位 + 播放/暂停，无封面、不进页。 */
+    const val MUSIC = "music"
     /** 自定义文本（多条并存，人裁 2026-12-04）：同类目唯一允许多实例的类目。 */
     const val CUSTOM_TEXT = "custom_text"
 
@@ -222,6 +224,9 @@ object WidgetCatalog {
         Category(DIARY, R.string.common_diary, STYLE_DEFAULT, listOf(Variant(DIARY, STYLE_DEFAULT, R.string.widget_v_diary, 96f, 44f)), supportsAppearance = true),
         Category(NOTES, R.string.common_notes, STYLE_DEFAULT, listOf(Variant(NOTES, STYLE_DEFAULT, R.string.widget_v_notes, 96f, 44f)), supportsAppearance = true),
         Category(AFFECTION, R.string.menu_affection, STYLE_DEFAULT, listOf(Variant(AFFECTION, STYLE_DEFAULT, R.string.widget_v_affection, 96f, 44f)), supportsAppearance = true),
+        // 最小音乐组件（人裁 2026-12-21）：单变体 48×48；上一轮「非管理操作全在小组件」已撤销，
+        // 切歌单/曲库/进度/音量都在音乐页完成，这里只剩播放/暂停一格。
+        Category(MUSIC, R.string.widget_cat_music, STYLE_DEFAULT, listOf(Variant(MUSIC, STYLE_DEFAULT, R.string.widget_v_music, 48f, 48f)), supportsAppearance = true),
         // 自定义文本（widget-variant-expansion）：类目只有默认变体，多条靠 uid 区分实例。
         // 两族外观全吃（人裁 2026-12-06 字号四档/比例五档 + 2026-12-08 收紧后仍保文本族）。
         Category(CUSTOM_TEXT, R.string.widget_cat_custom_text, STYLE_DEFAULT, listOf(Variant(CUSTOM_TEXT, STYLE_DEFAULT, R.string.widget_v_custom_text, 140f, 60f)), supportsAppearance = true, supportsTextTuning = true),

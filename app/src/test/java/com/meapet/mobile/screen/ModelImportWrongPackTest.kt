@@ -26,10 +26,10 @@ import com.meapet.mobile.asr.AsrModelManager
 import com.meapet.mobile.asr.AsrModelState
 import com.meapet.mobile.knowledge.embedding.EmbeddingModelManager
 import com.meapet.mobile.knowledge.embedding.EmbeddingModelState
-import com.meapet.mobile.screen.ocr.PpOcrModelManager
-import com.meapet.mobile.screen.ocr.PpOcrModelState
-import com.meapet.mobile.screen.vision.SmolVlmModelManager
-import com.meapet.mobile.screen.vision.SmolVlmModelState
+import com.meapet.mobile.vision.ocr.PpOcrModelManager
+import com.meapet.mobile.vision.ocr.PpOcrModelState
+import com.meapet.mobile.vision.engine.SmolVlmModelManager
+import com.meapet.mobile.vision.engine.SmolVlmModelState
 import com.meapet.mobile.tts.translation.TranslationModelManager
 import com.meapet.mobile.tts.translation.TranslationModelState
 import kotlinx.coroutines.runBlocking

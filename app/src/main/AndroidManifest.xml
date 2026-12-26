@@ -42,6 +42,9 @@ SOFTWARE.
          AudioRecord 静默喂全零帧（不报错），悬浮窗 specialUse 正落在坑里，必须补此类型。 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:targetApi="34" />
+    <!-- music-player（12-04 裁「并入现有前台服务」）：同一条悬浮窗服务承载媒体播放，
+         故须补 mediaPlayback 类型；不另起服务、不另起通知（提案乙档 2）。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:targetApi="34" />
 
     <!-- API 33+ 前台服务通知需要运行时通知权限 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -175,11 +178,17 @@ SOFTWARE.
         <service
             android:name=".live2d.overlay.FloatingLive2dService"
             android:exported="false"
-            android:foregroundServiceType="microphone|specialUse">
+            android:foregroundServiceType="microphone|specialUse|mediaPlayback">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live2D pet overlay window" />
         </service>
+
+        <!-- 通知栏/锁屏播控的落点（music-player）：MediaStyle 通知上的三个按钮走这里，
+             它只把动作转给播放内核，不持状态。exported=false——intent 由本应用自己发出。 -->
+        <receiver
+            android:name=".music.MusicControlReceiver"
+            android:exported="false" />
 
         <!-- 识屏前台检测无障碍服务（片 1 底座）：仅收窗口状态事件拿前台包名，供黑名单闸用。
              exported=true 是系统绑定无障碍服务的前提，须同时受 BIND_ACCESSIBILITY_SERVICE 保护。 -->

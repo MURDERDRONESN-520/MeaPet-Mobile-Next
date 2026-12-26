@@ -545,6 +545,7 @@ private fun BackupCategory.labelRes(): Int = when (this) {
     BackupCategory.PET_FORM -> R.string.backup_cat_pet_form
     BackupCategory.AVATAR -> R.string.backup_cat_avatar
     BackupCategory.ATTACHMENTS -> R.string.backup_cat_attachments
+    BackupCategory.MUSIC -> R.string.backup_cat_music
     BackupCategory.LOCAL_STATE -> R.string.backup_cat_local_state
 }
 
