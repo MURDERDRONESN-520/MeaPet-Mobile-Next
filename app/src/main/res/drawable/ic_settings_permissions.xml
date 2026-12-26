@@ -3,9 +3,17 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 权限管理：盾牌 + 对勾镂空（evenOdd） -->
+    <!-- 权限管理:盾牌 + 对勾(线性描边,人供 SVG 2026-12-26) -->
     <path
-        android:fillColor="#FF000000"
-        android:fillType="evenOdd"
-        android:pathData="M12,2L4.5,5v6.1c0,4.9 3.2,9.5 7.5,10.6c4.3,-1.1 7.5,-5.7 7.5,-10.6V5L12,2zM7,12.6l1.4,-1.4l1.8,1.8l5.4,-5.4l1.4,1.4l-6.8,6.8z" />
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9,12L11,14L15,10" />
 </vector>

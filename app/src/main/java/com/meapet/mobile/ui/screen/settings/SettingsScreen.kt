@@ -84,6 +84,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -541,7 +542,7 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.AI_CONFIG,
-                iconRes = R.drawable.ic_settings_provider,
+                iconRes = R.drawable.ic_settings_ai_config,
                 summary = if (state.model.isBlank()) stringResource(R.string.settings_summary_model_unset)
                           else state.model
             )
@@ -564,7 +565,7 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.EXTENSIONS,
-                iconRes = R.drawable.ic_toolbox,
+                iconRes = R.drawable.ic_settings_extensions,
                 summary = if (state.toolboxEnabled) stringResource(R.string.settings_summary_tools_on)
                           else stringResource(R.string.settings_summary_tools_off)
             )
@@ -572,7 +573,7 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.APP_THEME,
-                iconRes = R.drawable.ic_settings_theme,
+                iconRes = R.drawable.ic_settings_app_theme,
                 summary = stringResource(R.string.settings_summary_app_theme)
             )
         )
@@ -586,7 +587,7 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.SCREEN_RECOGNITION,
-                iconRes = R.drawable.ic_settings_screen,
+                iconRes = R.drawable.ic_settings_screen_scan,
                 summary = if (state.screenRecEnabled) stringResource(R.string.settings_summary_screen_on)
                           else stringResource(R.string.settings_summary_screen_off)
             )
@@ -594,28 +595,28 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.CHAT,
-                iconRes = R.drawable.ic_settings_chat,
+                iconRes = R.drawable.ic_settings_chat_bubble,
                 summary = stringResource(R.string.settings_summary_chat_simple)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.APPEARANCE,
-                iconRes = R.drawable.ic_settings_appearance,
+                iconRes = R.drawable.ic_settings_appearance_palette,
                 summary = appearanceSummary(state)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.DATA,
-                iconRes = R.drawable.ic_settings_data,
+                iconRes = R.drawable.ic_settings_data_backup,
                 summary = stringResource(R.string.settings_summary_data)
             )
         )
         add(
             SettingsEntry(
                 page = SettingsPage.LOCATION,
-                iconRes = R.drawable.ic_settings_location,
+                iconRes = R.drawable.ic_settings_location_pin,
                 summary = if (state.regionCode.isBlank()) stringResource(R.string.settings_summary_location_unset)
                           else stringResource(R.string.settings_summary_location)
             )
@@ -623,7 +624,7 @@ private fun RootPage(
         add(
             SettingsEntry(
                 page = SettingsPage.ABOUT,
-                iconRes = R.drawable.ic_settings_about,
+                iconRes = R.drawable.ic_settings_about_info,
                 summary = if (state.appVersion.isBlank()) stringResource(R.string.settings_summary_about_no_version)
                           else stringResource(R.string.settings_summary_about_version, state.appVersion)
             )
@@ -724,7 +725,9 @@ private fun SettingsEntryRow(
         headlineContent = {
             Text(
                 text = stringResource(entry.page.titleRes),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         supportingContent = {
@@ -732,7 +735,11 @@ private fun SettingsEntryRow(
                 text = entry.summary,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-                    .copy(alpha = ALPHA_FAINT_TEXT)
+                    .copy(alpha = ALPHA_FAINT_TEXT),
+                // 行高统一:过长摘要单行截断——长文折两行会让条目行高不一、
+                // 视觉间距不均(人 2026-12-26 反馈:每个选项卡片距离相同)。
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         trailingContent = {

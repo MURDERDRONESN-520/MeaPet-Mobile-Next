@@ -3,8 +3,29 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 宠物配置：爪印（四趾 + 掌） -->
+    <!-- 宠物配置:MD3 圆润爪印(线性描边,人供 SVG 2026-12-26) -->
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M6.8,8.2m-1.7,0a1.7,1.7 0 1,1 3.4,0a1.7,1.7 0 1,1 -3.4,0M10.2,5.8m-1.7,0a1.7,1.7 0 1,1 3.4,0a1.7,1.7 0 1,1 -3.4,0M13.8,5.8m-1.7,0a1.7,1.7 0 1,1 3.4,0a1.7,1.7 0 1,1 -3.4,0M17.2,8.2m-1.7,0a1.7,1.7 0 1,1 3.4,0a1.7,1.7 0 1,1 -3.4,0M12,15.2m-4.4,0a4.4,3.6 0 1,1 8.8,0a4.4,3.6 0 1,1 -8.8,0" />
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9,4a2,2 0 1,0 4,0a2,2 0 1,0 -4,0" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16,8a2,2 0 1,0 4,0a2,2 0 1,0 -4,0" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M18,16a2,2 0 1,0 4,0a2,2 0 1,0 -4,0" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
 </vector>

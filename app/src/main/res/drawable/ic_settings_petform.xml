@@ -3,8 +3,27 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 角色导入：向下箭头落入托盘 -->
+    <!-- 角色导入:人物剪影 + 加号(线性描边,人供 SVG 2026-12-26) -->
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M11,3h2v6.1h3.4L12,13.7L7.6,9.1H11V3zM4,16.2h16v2.5a1.6,1.6 0 0 1-1.6,1.6H5.6A1.6,1.6 0 0 1,4,18.7z" />
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5,7a4,4 0 1,0 8,0a4,4 0 1,0 -8,0" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M19 8v6" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M22 11h-6" />
 </vector>
