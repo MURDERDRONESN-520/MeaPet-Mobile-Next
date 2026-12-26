@@ -77,6 +77,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.io.File
 import kotlinx.coroutines.withContext
 
 /**
@@ -360,6 +362,46 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** 0.5 秒位置轮询 job（窗口建好后启动，onDestroy 取消）。 */
     private var windowPosPollJob: Job? = null
 
+    // ── 悬浮窗位置持久化（overlay-position-persist，用户 2026-12-26 要求）──
+    // 「固定文件」：files/overlay_window_position.json，存窗口左上角的屏幕比例坐标（xRatio/yRatio）。
+    // 为什么存比例不存像素：跨分辨率/横竖屏还原时比例更稳。大小不在这里——它归 spec
+    // （winHDp/ratio 已由 persistSpec 落 DataStore），这里只补位置这块缺口。
+    // 落盘时机：0.5s 轮询差量写（拖动中最多每 0.5s 一笔，停手后最后一笔即终值）+ 重建/销毁立即写。
+    private var lastSavedPosX = Int.MIN_VALUE
+    private var lastSavedPosY = Int.MIN_VALUE
+
+    private fun savedPositionFile(): File = File(filesDir, "overlay_window_position.json")
+
+    /** 读上次位置（屏幕比例）；没有/坏了给 null（调用方回出厂位）。 */
+    private fun loadSavedPositionRatio(): Pair<Float, Float>? = try {
+        val f = savedPositionFile()
+        if (!f.isFile) null
+        else {
+            val o = JSONObject(f.readText())
+            val xr = o.optDouble("xRatio", Double.NaN).toFloat()
+            val yr = o.optDouble("yRatio", Double.NaN).toFloat()
+            if (xr.isNaN() || yr.isNaN() || xr < 0f || xr > 1f || yr < 0f || yr > 1f) null else xr to yr
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** 把当前位置写进固定文件（与上次相同则跳过——轮询每 0.5s 都调，不能每拍都写盘）。 */
+    private fun savePositionNow(x: Int, y: Int) {
+        if (x == lastSavedPosX && y == lastSavedPosY) return
+        lastSavedPosX = x
+        lastSavedPosY = y
+        val dm = resources.displayMetrics
+        val w = dm.widthPixels.coerceAtLeast(1)
+        val h = dm.heightPixels.coerceAtLeast(1)
+        runCatching {
+            val o = JSONObject()
+            o.put("xRatio", x.toFloat() / w)
+            o.put("yRatio", y.toFloat() / h)
+            savedPositionFile().writeText(o.toString())
+        }
+    }
+
     /**
      * 每 0.5 秒把 `layoutParams` 的 x/y/w/h 抄进快照字段（[winSnapX] 等），
      * 让 IO 线程的 getevent 回调读到一致的窗口位置。
@@ -378,6 +420,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                     winSnapY = lp.y
                     winSnapW = lp.width
                     winSnapH = lp.height
+                    // 位置变了就落盘（差量在 savePositionNow 里挡着，没动不写）
+                    savePositionNow(lp.x, lp.y)
                 }
                 delay(500L)
             }
@@ -965,6 +1009,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 container.applicationScope.launch { runCatching { sm.setOverlayTouchLocked(false) } }
             }
         }
+        // 关闭前把最后位置落盘（轮询的差量写可能停在拖动中途）
+        layoutParams?.let { savePositionNow(it.x, it.y) }
         // 注销截屏自窗排除钩子（仅当仍登记的是本实例才清，避免误清后来接管的实例）
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController
             ?.takeIf { it.captureShield === this }?.captureShield = null
@@ -1190,8 +1236,18 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 80
-            y = 160
+            // 恢复上次位置（固定文件 overlay_window_position.json）；没记录就回出厂位。
+            // 重建（含锁定重建）也走这里——「锁定后位置变默认」的洞从根上堵掉。
+            val saved = loadSavedPositionRatio()
+            val dm = resources.displayMetrics
+            x = if (saved != null) {
+                (saved.first * dm.widthPixels).toInt()
+                    .coerceIn(0, (dm.widthPixels - winWidth).coerceAtLeast(0))
+            } else 80
+            y = if (saved != null) {
+                (saved.second * dm.heightPixels).toInt()
+                    .coerceIn(0, (dm.heightPixels - winHeight).coerceAtLeast(0))
+            } else 160
         }
 
         windowManager?.addView(glSurfaceView, layoutParams)
@@ -1684,6 +1740,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         if (!::glSurfaceView.isInitialized) return
         val oldX = layoutParams?.x ?: 80
         val oldY = layoutParams?.y ?: 160
+        // 重建前先把当前位置落盘（轮询可能还没来得及写最后一笔）
+        layoutParams?.let { savePositionNow(it.x, it.y) }
         glSurfaceView.queueEvent { renderer?.releaseModel() }
         glSurfaceView.onPause()
         mainHandler.post {
