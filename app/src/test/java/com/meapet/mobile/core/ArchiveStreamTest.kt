@@ -25,7 +25,7 @@
 package com.meapet.mobile.core
 
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
-import org.apache.commons.compress.archivers.sevenz.SevenZOutputStream
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.junit.Assert.assertEquals
@@ -145,7 +145,7 @@ class ArchiveStreamTest {
     @Test
     fun sevenZ_roundTrip() {
         val f = File(tmp.root, "t.7z")
-        SevenZOutputStream(f.outputStream()).use { z ->
+        SevenZOutputFile(f.outputStream()).use { z ->
             val e = SevenZArchiveEntry()
             e.name = "a.txt"
             z.putArchiveEntry(e)
