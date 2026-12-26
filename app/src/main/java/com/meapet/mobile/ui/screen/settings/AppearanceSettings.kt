@@ -197,6 +197,17 @@ internal fun OverlayWindowSection(
         darkTheme = darkTheme,
         onCheckedChange = { viewModel.updateOverlayTouchFollow(it) }
     )
+
+    // 触摸穿透锁定（overlay-touch-lock）：锁定后窗口带 FLAG_NOT_TOUCHABLE，
+    // 完全不响应触摸、点击直接映射到窗下应用；解锁也在这里（锁定后窗上没有任何入口）。
+    // 悬浮窗上连续 5 次轻触也会弹询问，确认后落到同一格。
+    SettingsSwitchRow(
+        label = stringResource(R.string.settings_overlay_touch_locked),
+        description = stringResource(R.string.settings_overlay_touch_locked_desc),
+        checked = state.overlayTouchLocked,
+        darkTheme = darkTheme,
+        onCheckedChange = { viewModel.updateOverlayTouchLocked(it) }
+    )
 }
 
 /**
