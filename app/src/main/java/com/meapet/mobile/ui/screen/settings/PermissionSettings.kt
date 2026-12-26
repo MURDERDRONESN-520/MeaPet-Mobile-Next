@@ -75,6 +75,7 @@ import com.meapet.mobile.viewmodel.SettingsViewModel
  * 状态刷新口径：进入本页查一次 + 每次 ON_RESUME 重查（用户可能刚从系统设置
  * 授完权回来）。Shizuku 读数走 [ShizukuAuth.state]（四态按依赖链排）。
  */
+@Composable
 internal fun PermissionPage(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
