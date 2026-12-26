@@ -777,6 +777,31 @@ class AppContainer(
     val keepAliveRegistry: com.meapet.mobile.keepalive.KeepAliveRegistry
         get() = petKeepAlive.registry
 
+    /**
+     * 桌宠自发起系统内核（self-initiative-system M1，A0/A5）：与 [petKeepAlive] 并列的第二顶层
+     * 系统（A5 装配序 = 层级裁定的字面落地：chatService 之后两兄弟）。薄内核——注册表 + 闸链 +
+     * 观测，无实例参数。依赖单向：本系统 → 保活（kernel 不引用保活；在场需求的 acquire/release
+     * 接线在 warmUp 与 /quit）。
+     * chat-busy 判据 = 现成 `ChatService.isTurnActive`（A4 已裁死，第十二层 17:29:45）；
+     * 熄屏判据复用 `ScreenCaptureGuard.isInteractive` 先例（A4 第 2 位）。
+     */
+    val initiativeKernel: com.meapet.mobile.initiative.InitiativeKernel by lazy {
+        com.meapet.mobile.initiative.InitiativeKernel(
+            chatBusy = { chatService.isTurnActive },
+            isScreenInteractive = { com.meapet.mobile.screen.ScreenCaptureGuard.isInteractive(context) },
+        )
+    }
+
+    /** 周期模块（A1 触发侧模范）：挂 applicationScope——不挂 Activity / Service（第四层）。 */
+    val initiativePacer: com.meapet.mobile.initiative.InitiativePacer by lazy {
+        com.meapet.mobile.initiative.InitiativePacer(applicationScope, initiativeKernel)
+    }
+
+    /** M1 空实例（观测用，无用户可见产出；开关格 = I4 真裁格，M2 接线时裁，见 KDoc）。 */
+    val noopInitiative: com.meapet.mobile.initiative.NoopInstance by lazy {
+        com.meapet.mobile.initiative.NoopInstance(initiativeKernel).also { initiativeKernel.register(it) }
+    }
+
     /** 本地 VLM 描述器（readers/LocalVlmReader）：引擎懒取仍走 [smolVlmEngine]
      *  （模型未导入返回 null，描述器据此返回 null，调用方如实说明，不替用户加载权重）。 */
     val localVlmReader: com.meapet.mobile.vision.readers.LocalVlmReader by lazy {
@@ -1385,15 +1410,23 @@ class AppContainer(
             // 且容量探测的 401 会被负缓存。丢弃可能用空 Key 建好的客户端，保证首次请求正确。
             settingsManager.awaitLoaded()
             reloadClient()
-            // pet-keepalive 骨架（仅 DEBUG 构建）：awaitLoaded 之后注册「在场」需求——
-            // 这就是 K4（boot 恢复次序）的现值落点：boot 广播 → Application.onCreate → warmUp →
-            // awaitLoaded → acquire → 机器起 + 闹钟链 arm。反证 1/2 的 logcat 读数从这条链出。
-            // release 构建不注册：真实消费者中悬浮窗与音乐已按 M 迁移接上，只剩
-            // initiativeKernel 待 M1；没消费者就不留常驻 FGS（不留假在场）。
+            // 自发起内核启动（self-initiative M1，A5）：awaitLoaded 之后 start + 装配空实例节拍。
+            // 在场需求接线（A6 交接）：进程活着的时候 acquire INITIATIVE_CONSUMER（Background）——
+            // boot 路径的同步 acquire 在 KeepAliveBootReceiver → PetKeepAlive.onBootWakeup（判红④
+            // 次序保持：acquire 赶在这条异步之前）；这里的 acquire 是常规启动路径的补位（warmUp
+            // 晚于/未经历 boot 时）。/quit 全撤见 ChatScreen（release INITIATIVE），否则
+            // 「最后一个需求撤回后机器才下线」不成立。DEBUG 骨架 SKELETON 随本格退役。
             launch {
-                if (!com.meapet.mobile.BuildConfig.DEBUG) return@launch
+                initiativeKernel.start()
+                val inst = noopInitiative
+                initiativePacer.schedule(
+                    inst.id,
+                    periodMs = 60_000L,
+                    jitterMaxMs = 10_000L,
+                    onBeat = inst::onBeat,
+                )
                 petKeepAlive.acquire(
-                    com.meapet.mobile.keepalive.PetKeepAlive.SKELETON_CONSUMER,
+                    com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER,
                     com.meapet.mobile.keepalive.KeepAliveKind.Background,
                     com.meapet.mobile.keepalive.RestartPolicy.Sticky,
                 )

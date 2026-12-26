@@ -602,10 +602,10 @@ private fun ChatPage(
             val container = (context.applicationContext as? com.meapet.mobile.app.MeaPetApplication)?.container
             container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
             container?.musicPlayback?.shutdown()   // 停播 + releasePlayer → release(MUSIC_CONSUMER)、清桥
-            if (com.meapet.mobile.BuildConfig.DEBUG) {
-                // 骨架是 DEBUG 验证用的假需求，随退出清场，否则 DEBUG 构建永远验不到「全撤下线」
-                container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.SKELETON_CONSUMER)
-            }
+            // self-initiative M1（A6 交接「/quit 全撤时须一并 release」）：内核的常驻在场需求随退出
+            // 撤回——不撤它就只剩它一个需求，机器与常驻通知不散，「最后一个需求撤回才下线」不成立。
+            container?.initiativePacer?.cancel(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
+            container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
             (context as? android.app.Activity)?.finishAffinity()
         }
     }

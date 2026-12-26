@@ -65,23 +65,19 @@ class PetKeepAlive(private val context: Context) {
 
     /**
      * BOOT 唤醒路径（反证 1）。boot 冷启后注册表必为空（声明不残留）：
-     * DEBUG 构建在此**同步**恢复骨架需求——判红④修复保持「acquire 赶在 warmUp 异步之前、
-     * 先起机器抬优先级」（voice 22:37:59 的 ROM 生存事实）；判红⑤修复：恢复需求只是恢复
-     * 需求，链立即 arm，FGS 成败由系统裁定、不拖累链。
-     * release 构建无真实消费者 → 不起机器（不留假在场），这一行 log 本身就是反证 1 的判定行。
+     * 在此**同步**恢复常驻在场需求（INITIATIVE_CONSUMER = 自发起内核，M1 起为真实消费者、
+     * 判红④修复保持「acquire 赶在 warmUp 异步之前、先起机器抬优先级」——voice 22:37:59 的
+     * ROM 生存事实，cached 态 adj 905 下异步恢复输 LMK 竞态）；判红⑤修复保持：恢复需求只是
+     * 恢复需求，链立即 arm，FGS 成败由系统裁定、不拖累链。
      */
     fun onBootWakeup() {
-        if (!com.meapet.mobile.BuildConfig.DEBUG) {
-            Log.d(TAG, "boot wakeup: registry empty, no demand (非 DEBUG 构建不建骨架需求)")
-            return
-        }
         if (registry.hasAny()) {
             // warmUp 的异步 acquire 已抢跑（App 刚被拉起过），不重复。
             Log.d(TAG, "boot wakeup: demand already present, re-arming chain only")
             chain.scheduleNext()
             return
         }
-        acquire(SKELETON_CONSUMER, KeepAliveKind.Background, RestartPolicy.Sticky)
+        acquire(INITIATIVE_CONSUMER, KeepAliveKind.Background, RestartPolicy.Sticky)
     }
 
     /**
@@ -94,8 +90,9 @@ class PetKeepAlive(private val context: Context) {
 
     companion object {
         const val TAG = "PetKeepAlive"
-        /** DEBUG 骨架验证用的临时消费者（warmUp 注册，无 release 出口；M1 真实 Background 消费者落地后退役）。 */
-        val SKELETON_CONSUMER = KeepAliveConsumerId("skeleton")
+        /** 自发起内核的常驻 Background 消费者（self-initiative M1，2026-12-27：真实需求，
+         *  取代 DEBUG 骨架 SKELETON_CONSUMER——SKELETON 退役）。boot 同步恢复点 = [onBootWakeup]。 */
+        val INITIATIVE_CONSUMER = KeepAliveConsumerId("initiative")
         /** 悬浮窗消费者（M 迁移 12-26）：MainActivity 开/关窗、ChatScreen /quit 三处改接的 id。 */
         val WINDOW_CONSUMER = KeepAliveConsumerId("window")
         /** 音乐内核消费者（M 迁移 12-26）：起播 acquire、释放 release——租户 2 挂机器的登记面。 */
