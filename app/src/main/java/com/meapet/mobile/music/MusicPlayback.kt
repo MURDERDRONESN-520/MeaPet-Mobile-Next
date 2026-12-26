@@ -126,6 +126,17 @@ class MusicPlayback(
      */
     @Volatile
     private var mediaSession: MediaSession? = null
+
+    /**
+     * 媒体桥的「有可播媒体」真值（M 迁移 12-26 修复）：通知归一后 1002 是唯一常驻通知，
+     * 有媒体时换 MediaStyle、媒体清了必须换回机器自述「桌宠在场」。原先只在 releasePlayer
+     * 才 publish(null)，而内核 release()/shutdown() 全仓无调用点 → 播过一次音乐后桥永不为
+     * null、通知永久停在 MediaStyle。本格在 attachMediaSession 置 true，在「清空媒体」
+     * （onBackgroundPlaybackCheck 停播 / onEntryDeleted / releasePlayer）置 false；
+     * 暂停与自然播完不清（仍可一键续播，保留媒体卡片）。
+     */
+    @Volatile
+    private var mediaAttached = false
     private var queue: List<MusicEntry> = emptyList()
     private var queueIndex: Int = -1
     private var sampling = false
@@ -162,7 +173,9 @@ class MusicPlayback(
         ioScope.launch {
             var last: MusicMediaUi? = null
             _state.collect { s ->
-                val ui = mediaSession?.let { MusicMediaUi(it, s.currentEntry?.title, s.isPlaying) }
+                val ui = if (mediaAttached) {
+                    mediaSession?.let { MusicMediaUi(it, s.currentEntry?.title, s.isPlaying) }
+                } else null
                 if (ui != last) {
                     last = ui
                     MusicNotificationBridge.publish(ui)
@@ -286,6 +299,9 @@ class MusicPlayback(
             player?.pause()
             player?.clearMediaItems()
             queueIndex = -1
+            // 当前曲目被删＝媒体清空：桥退位，1002 通知换回机器自述「桌宠在场」
+            mediaAttached = false
+            publishMediaUi()
             _state.update {
                 it.copy(
                     currentEntry = null,
@@ -324,6 +340,10 @@ class MusicPlayback(
             p.pause()
             p.clearMediaItems()
             persistPosition()
+            // 总闸停播＝媒体清空：桥退位，1002 通知换回机器自述「桌宠在场」（迁移后唯一常驻通知
+            // 不能永久停在 MediaStyle；mediaAttached 在下次起播的 ensurePlayer 恢复）。
+            mediaAttached = false
+            publishMediaUi()
             _state.update { it.copy(isPlaying = false) }
         }
     }
@@ -362,6 +382,9 @@ class MusicPlayback(
             return
         }
         val p = ensurePlayer()
+        // 起播＝媒体重新挂上桥（与停播/删曲的 mediaAttached=false 成对）：1002 通知换回 MediaStyle
+        mediaAttached = true
+        publishMediaUi()
         // 元数据带展示名：通知/锁屏那两侧显示的是条目名，不是落盘的 m<uuid>.ext
         p.setMediaItem(
             MediaItem.Builder()
@@ -446,7 +469,10 @@ class MusicPlayback(
 
     private fun publishMediaUi() {
         val s = _state.value
-        MusicNotificationBridge.publish(mediaSession?.let { MusicMediaUi(it, s.currentEntry?.title, s.isPlaying) })
+        val ui = if (mediaAttached) {
+            mediaSession?.let { MusicMediaUi(it, s.currentEntry?.title, s.isPlaying) }
+        } else null
+        MusicNotificationBridge.publish(ui)
     }
 
     private val listener = object : Player.Listener {
@@ -498,6 +524,7 @@ class MusicPlayback(
         val p = player ?: return
         mediaSession?.release()
         mediaSession = null
+        mediaAttached = false
         MusicNotificationBridge.publish(null)
         // M 迁移（12-26）：内核真正释放（player 死、媒体桥清空）才撤在场需求——
         // 「pause 但内核还持 player」不算释放，需求随内核本体走（成对：prepareCurrent ↔ 这里）。
