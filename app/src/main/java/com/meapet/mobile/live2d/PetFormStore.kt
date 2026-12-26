@@ -34,7 +34,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.util.zip.ZipInputStream
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -61,23 +60,12 @@ class PetFormStore(private val context: Context) {
         const val ORIGINAL_EDGE = 0
 
         /**
-         * 条目名解码字符集。
-         *
-         * **不是笔误，是 GBK。** `ZipInputStream` 的规则是：条目的 general-purpose bit 11（EFS）置位时
-         * 一律按 UTF-8 解，未置位时用这里给的字符集。中文打包的模型 zip 常常是 **GBK 名 + EFS 未置位**
-         * （实测狐坂那个包：`flag=0x0000`，raw 名字节 `d0c2b0e6c8f4d4e5c4a3d0cd` 只有 GBK 能解成「新版若藻模型」）。
-         * 按默认 UTF-8 解会得到一串替换字符，于是**磁盘上的文件名是乱码的**，
-         * 而 model3.json 内部的 `"Moc": "若藻.moc3"` 是真 UTF-8 文本——两边对不上，
-         * 症状就是"缺少 moc3：若藻.moc3"：文件明明在包里，只是落地时名字被解坏了。
-         *
-         * 换成 GBK 之后：EFS 置位的包照旧走 UTF-8（不受影响），未置位的中文包终于能对上。
+         * 唯一的 zip 打开口（测试与识别侧还在用）：条目名解码规则已收编到
+         * [com.meapet.mobile.core.ArchiveStream]（GBK 兜底那套，含完整缘由注释），
+         * 这里只做转发——解码字符集的真值载体只有那一处。
          */
-        private val ENTRY_NAME_CHARSET: java.nio.charset.Charset =
-            runCatching { java.nio.charset.Charset.forName("GBK") }.getOrDefault(Charsets.UTF_8)
-
-        /** 唯一的 zip 打开口：条目名解码规则只允许这一处定义。 */
         fun openZipStream(input: java.io.InputStream): java.util.zip.ZipInputStream =
-            java.util.zip.ZipInputStream(input, ENTRY_NAME_CHARSET)
+            com.meapet.mobile.core.ArchiveStream.openZip(input)
 
         /** 目录内元信息文件名。 */
         const val META = "meta.json"
@@ -966,12 +954,12 @@ class PetFormStore(private val context: Context) {
     private fun openEntries(uri: Uri): List<String> {
         val stream = context.contentResolver.openInputStream(uri)
             ?: throw IOException(context.getString(R.string.petform_error_read_file))
-        return openZipStream(stream).use { zis ->
+        return com.meapet.mobile.core.ArchiveStream.openFor(context.contentResolver, uri, stream).use { arch ->
             buildList {
                 while (true) {
-                    val e = zis.nextEntry ?: break
+                    val e = arch.nextEntry ?: break
                     if (!e.isDirectory) add(sanitizeEntry(e.name))
-                    zis.closeEntry()
+                    arch.closeEntry()
                 }
             }
         }
@@ -992,18 +980,18 @@ class PetFormStore(private val context: Context) {
         val outRoot = outDir.canonicalFile
         val stream = context.contentResolver.openInputStream(uri)
             ?: throw IOException(context.getString(R.string.petform_error_read_file))
-        openZipStream(stream).use { zis ->
+        com.meapet.mobile.core.ArchiveStream.openFor(context.contentResolver, uri, stream).use { arch ->
             val buf = ByteArray(64 * 1024)
             var totalOut = 0L
             while (true) {
-                val e = zis.nextEntry ?: break
-                if (e.isDirectory) { zis.closeEntry(); continue }
+                val e = arch.nextEntry ?: break
+                if (e.isDirectory) { arch.closeEntry(); continue }
                 val name = sanitizeEntry(e.name)
-                if (!name.startsWith(prefix)) { zis.closeEntry(); continue }
+                if (!name.startsWith(prefix)) { arch.closeEntry(); continue }
                 // 子树里嵌着别人的模型目录 ⇒ 整支跳过（那套会由它自己的 model3 单独导成一个形象）
-                if (excludedPrefixes.any { name.startsWith(it) }) { zis.closeEntry(); continue }
+                if (excludedPrefixes.any { name.startsWith(it) }) { arch.closeEntry(); continue }
                 val rel = name.removePrefix(prefix)
-                if (rel.isEmpty()) { zis.closeEntry(); continue }
+                if (rel.isEmpty()) { arch.closeEntry(); continue }
                 val target = File(outDir, rel)
                 require(target.canonicalPath.startsWith(outRoot.path + File.separator)) {
                     context.getString(R.string.petform_error_entry_escape, e.name)
@@ -1011,7 +999,7 @@ class PetFormStore(private val context: Context) {
                 target.parentFile?.mkdirs()
                 target.outputStream().use { out ->
                     while (true) {
-                        val n = zis.read(buf)
+                        val n = arch.read(buf)
                         if (n <= 0) break
                         totalOut += n
                         if (totalOut > MAX_UNCOMPRESSED_BYTES) {
@@ -1020,7 +1008,7 @@ class PetFormStore(private val context: Context) {
                         out.write(buf, 0, n)
                     }
                 }
-                zis.closeEntry()
+                arch.closeEntry()
             }
         }
     }

@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.zip.ZipInputStream
+import com.meapet.mobile.core.ArchiveStream
 
 /**
  * TTS 模型（sherpa-onnx 音素化 VITS，6 个文件共约 84MB）的下载 / 校验 / 导入管理。
@@ -274,12 +274,12 @@ class TtsModelManager(private val context: Context) {
                 }
 
             // 第一遍：列出全部条目，定位模型包（根级平铺或包一层目录）
-            val entries = ZipInputStream(stream).use { zis ->
+            val entries = ArchiveStream.openFor(resolver, uri, stream).use { arch ->
                 buildList {
                     while (true) {
-                        val entry = zis.nextEntry ?: break
+                        val entry = arch.nextEntry ?: break
                         if (!entry.isDirectory) add(entry.name)
-                        zis.closeEntry()
+                        arch.closeEntry()
                     }
                 }
             }
@@ -302,13 +302,13 @@ class TtsModelManager(private val context: Context) {
 
             val maxEntrySize = 256L * 1024 * 1024   // 单条目上限（zip 炸弹粗防御）
             resolver.openInputStream(uri).use { input ->
-                val zis = ZipInputStream(input)
+                val arch = ArchiveStream.openFor(resolver, uri, input)
                 val buf = ByteArray(64 * 1024)
                 while (true) {
-                    val entry = zis.nextEntry ?: break
+                    val entry = arch.nextEntry ?: break
                     val rel = byEntry[entry.name]
-                    if (rel != null) writeEntry(zis, File(modelDir, rel), maxEntrySize, buf)
-                    zis.closeEntry()
+                    if (rel != null) writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
+                    arch.closeEntry()
                 }
             }
             refreshState()
@@ -327,14 +327,14 @@ class TtsModelManager(private val context: Context) {
         }
     }
 
-    /** 把当前 zip entry 逐块写入目标文件（`.part` 临时文件 + 原子改名）。 */
-    private fun writeEntry(zis: ZipInputStream, target: File, maxSize: Long, buf: ByteArray) {
+    /** 把当前归档 entry 逐块写入目标文件（`.part` 临时文件 + 原子改名）。 */
+    private fun writeEntry(arch: ArchiveStream, target: File, maxSize: Long, buf: ByteArray) {
         target.parentFile?.mkdirs()
         val tmp = File(target.parentFile, target.name + ".part")
         tmp.outputStream().buffered().use { out ->
             var total = 0L
             while (true) {
-                val n = zis.read(buf, 0, buf.size)
+                val n = arch.read(buf, 0, buf.size)
                 if (n < 0) break
                 total += n
                 if (total > maxSize) throw IllegalStateException("文件过大：${target.name}")

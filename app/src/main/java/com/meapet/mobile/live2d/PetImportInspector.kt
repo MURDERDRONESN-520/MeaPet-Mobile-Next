@@ -64,7 +64,7 @@ data class PetImportVerdict(
 internal object PetImportMagic {
 
     /** 头部分类结果。 */
-    enum class Container { ZIP, IMAGE, UNKNOWN }
+    enum class Container { ZIP, ARCHIVE, IMAGE, UNKNOWN }
 
     /** 够看到 `ftyp` 的 brand（偏移 8..11）；PNG 的 8 字节签名也在这个窗口内。 */
     const val HEAD_BYTES = 16
@@ -82,6 +82,7 @@ internal object PetImportMagic {
     fun classify(head: ByteArray): Container = when {
         head.isEmpty() -> Container.UNKNOWN
         isZip(head) -> Container.ZIP
+        isRar(head) || isSevenZ(head) || isGzip(head) -> Container.ARCHIVE
         isImage(head) -> Container.IMAGE
         else -> Container.UNKNOWN
     }
@@ -98,6 +99,32 @@ internal object PetImportMagic {
                     (b[2] == 0x05.toByte() && b[3] == 0x06.toByte()) ||
                     (b[2] == 0x07.toByte() && b[3] == 0x08.toByte())
                 )
+
+    /** rar：`Rar!\x1A\x07`（\x00=RAR4，\x01\x00=RAR5+）。16 字节头内可见。 */
+    fun isRar(b: ByteArray): Boolean =
+        b.size >= 6 &&
+            b[0] == 0x52.toByte() && b[1] == 0x61.toByte() && b[2] == 0x72.toByte() &&
+            b[3] == 0x21.toByte() && b[4] == 0x1A.toByte() && b[5] == 0x07.toByte()
+
+    /** 7z：`7z\xBC\xAF\x27\x1C`。16 字节头内可见。 */
+    fun isSevenZ(b: ByteArray): Boolean =
+        b.size >= 6 &&
+            b[0] == 0x37.toByte() && b[1] == 0x7A.toByte() && b[2] == 0xBC.toByte() &&
+            b[3] == 0xAF.toByte() && b[4] == 0x27.toByte() && b[5] == 0x1C.toByte()
+
+    /** gzip：`\x1F\x8B`。是 tar.gz 还是单文件 gz 由解压后再嗅（识别层不细分，都走归档扫描）。 */
+    fun isGzip(b: ByteArray): Boolean =
+        b.size >= 2 && b[0] == 0x1F.toByte() && b[1] == 0x8B.toByte()
+
+    /**
+     * 平铺 tar 的标志：偏移 257..262 的 `ustar`。16 字节头看不到它——
+     * [PetImportInspector] 在魔数全不认识时会补读 263 字节再问这里一次。
+     */
+    fun isTar(b: ByteArray): Boolean =
+        b.size >= 263 &&
+            b[257] == 'u'.code.toByte() && b[258] == 's'.code.toByte() &&
+            b[259] == 't'.code.toByte() && b[260] == 'a'.code.toByte() &&
+            b[261] == 'r'.code.toByte()
 
     /**
      * 常见位图魔数。
@@ -193,12 +220,19 @@ object PetImportInspector {
         when (PetImportMagic.classify(head)) {
             PetImportMagic.Container.ZIP -> inspectZip(context, uri, name, mime)
 
+            // rar / 7z / gzip 系：与 zip 同一套条目扫描（ArchiveStream 统一读口）
+            PetImportMagic.Container.ARCHIVE -> inspectZip(context, uri, name, mime)
+
             PetImportMagic.Container.IMAGE -> PetImportVerdict(PetImportKind.IMAGE, name, mime)
 
-            // 魔数不认识时再给解码器一次机会：某些 OEM 的 HEIF 变体、以及被 ContentProvider
-            // 包了一层的图只有解码器认得。解不出来才算不认识的二进制。
-            PetImportMagic.Container.UNKNOWN ->
-                if (decodable(context, uri)) {
+            // 魔数不认识时再给两次机会：① 平铺 tar 的 ustar 在偏移 257，16 字节头看不到，
+            // 补读 263 字节再判一次；② 某些 OEM 的 HEIF 变体、以及被 ContentProvider
+            // 包了一层的图只有解码器认得。都不是才算不认识的二进制。
+            PetImportMagic.Container.UNKNOWN -> {
+                val tarHead = runCatching { readHead(context, uri, 263) }.getOrNull()
+                if (tarHead != null && PetImportMagic.isTar(tarHead)) {
+                    inspectZip(context, uri, name, mime)
+                } else if (decodable(context, uri)) {
                     PetImportVerdict(PetImportKind.IMAGE, name, mime)
                 } else {
                     PetImportVerdict(
@@ -208,6 +242,7 @@ object PetImportInspector {
                         reason = context.getString(R.string.settings_pet_detect_unknown),
                     )
                 }
+            }
         }
     }
 
@@ -222,11 +257,11 @@ object PetImportInspector {
         try {
             val stream = context.contentResolver.openInputStream(uri)
                 ?: throw IOException(context.getString(R.string.petform_error_read_file))
-            // 复用 PetFormStore 的唯一条目名解码口（GBK 兜底那套），否则 GBK 名的包
-            // 在这里认得出来、到落地那步又对不上名字，两侧判据就分叉了
-            PetFormStore.openZipStream(stream).use { zis ->
+            // 统一归档读口（zip/tar/tar.gz/gz/7z/rar 通吃；GBK 条目名兜底也在里面），
+            // 否则 GBK 名的包在这里认得出来、到落地那步又对不上名字，两侧判据就分叉了
+            com.meapet.mobile.core.ArchiveStream.openFor(context.contentResolver, uri, stream).use { arch ->
                 while (true) {
-                    val entry = zis.nextEntry ?: break
+                    val entry = arch.nextEntry ?: break
                     entries++
                     if (entries > MAX_ZIP_ENTRIES) {
                         truncated = true
@@ -240,7 +275,7 @@ object PetImportInspector {
                             hasMoc3 = true
                         }
                     }
-                    zis.closeEntry()
+                    arch.closeEntry()
                 }
             }
         } catch (t: Throwable) {

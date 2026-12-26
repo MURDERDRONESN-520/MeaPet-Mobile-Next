@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.zip.ZipInputStream
+import com.meapet.mobile.core.ArchiveStream
 
 /** fa-asr 端侧识别模型导入状态。 */
 sealed interface AsrModelState {
@@ -80,11 +80,11 @@ class AsrModelManager(private val context: Context) {
             val resolver = context.contentResolver
             val entries = resolver.openInputStream(uri)?.use { input ->
                 val names = ArrayList<String>()
-                ZipInputStream(input).use { zis ->
+                ArchiveStream.openFor(resolver, uri, input).use { arch ->
                     while (true) {
-                        val e = zis.nextEntry ?: break
+                        val e = arch.nextEntry ?: break
                         if (!e.isDirectory) names.add(e.name)
-                        zis.closeEntry()
+                        arch.closeEntry()
                     }
                 }
                 names
@@ -118,16 +118,16 @@ class AsrModelManager(private val context: Context) {
             val buf = ByteArray(128 * 1024)
             val maxEntrySize = 512L * 1024 * 1024
             resolver.openInputStream(uri)?.use { input ->
-                val zis = ZipInputStream(input)
+                val arch = ArchiveStream.openFor(resolver, uri, input)
                 while (true) {
-                    val e = zis.nextEntry ?: break
-                    if (e.isDirectory) { zis.closeEntry(); continue }
+                    val e = arch.nextEntry ?: break
+                    if (e.isDirectory) { arch.closeEntry(); continue }
                     val rel = e.name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
                     if (!rel.contains('/') && rel in REQUIRED_FILES) {
-                        writeEntry(zis, File(modelDir, rel), maxEntrySize, buf)
+                        writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
                         seen.add(rel)
                     }
-                    zis.closeEntry()
+                    arch.closeEntry()
                 }
             }
             refreshState()
@@ -157,7 +157,7 @@ class AsrModelManager(private val context: Context) {
     }
 
     private fun writeEntry(
-        zis: ZipInputStream,
+        arch: ArchiveStream,
         target: File,
         maxSize: Long,
         buf: ByteArray,
@@ -166,7 +166,7 @@ class AsrModelManager(private val context: Context) {
         val part = File(target.path + ".part")
         part.outputStream().use { out ->
             while (true) {
-                val n = zis.read(buf)
+                val n = arch.read(buf)
                 if (n < 0) break
                 written += n
                 if (written > maxSize) throw IllegalStateException("条目过大: ${target.name}")
