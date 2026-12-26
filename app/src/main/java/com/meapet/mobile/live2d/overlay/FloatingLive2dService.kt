@@ -1931,13 +1931,19 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      */
     private fun onOverlayTap() {
         val now = System.currentTimeMillis()
+        // 连击串判定：前两击已发生且本击间隔在窗口内 → 这一击属于连击串。
+        // 没有它，第二击后弹出的菜单会把第三击截成「点菜单收起」并重置计数，五连击永远数不满。
+        val burstContinuing = tapCount >= 2 && now - lastTapTime <= TAP_INTERVAL_MS
 
-        // 菜单开着：任何轻触直接收起（统一关闭意图），并重置连击计数
+        // 菜单开着：轻触收起（统一关闭意图）。
+        // 连击串中的一击只收菜单、**不重置计数**——菜单是第二击的待显示产物，不能截胡连击。
         if (menuWindow?.isVisible == true) {
             closeMenuIntent()
-            lastTapTime = now
-            tapCount = 1
-            return
+            if (!burstContinuing) {
+                lastTapTime = now
+                tapCount = 1
+                return
+            }
         }
 
         // 连击计数（间隔超过 TAP_INTERVAL_MS 视为新一轮）
@@ -1963,8 +1969,12 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 mainHandler.postDelayed(pendingShowMenu, TAP_CONFIRM_MS)
             }
             tapCount >= 3 -> {
-                // 第 3 击起挂延迟裁决：等连击窗口过去再看最终计数——
-                // ==3 关悬浮窗（旧语义延后判定），>=5 问是否锁定（否则第 3 击就把窗关了，数不到 5）。
+                // 第 3 击起：作废待显示的菜单（closeMenuIntent 会 removeCallbacks + phase 归 HIDDEN，
+                // 菜单不可能再中途弹出来截胡连击），然后挂延迟裁决：
+                // 等连击窗口过去再看最终计数——==3 关悬浮窗（旧语义延后判定），
+                // >=5 问是否锁定（否则第 3 击就把窗关了，数不到 5）。
+                closeMenuIntent()
+                mainHandler.removeCallbacks(pendingShowPoetry)
                 mainHandler.removeCallbacks(pendingBurstResolve)
                 mainHandler.postDelayed(pendingBurstResolve, TAP_INTERVAL_MS)
             }
