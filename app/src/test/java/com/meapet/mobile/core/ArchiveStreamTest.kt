@@ -134,8 +134,13 @@ class ArchiveStreamTest {
     fun tar_roundTrip() = diag("tar") {
         val f = File(tmp.root, "t.tar")
         TarArchiveOutputStream(f.outputStream()).use { t ->
-            t.putArchiveEntry(TarArchiveEntry("a.txt"))
-            t.write("hello-tar".toByteArray())
+            // tar 头里必须带条目大小（默认 -1，write 会判「超出头里声明的大小」抛
+            // ArchiveException）——标准用法就是先 setSize 再 putArchiveEntry。
+            val data = "hello-tar".toByteArray()
+            val e = TarArchiveEntry("a.txt")
+            e.setSize(data.size.toLong())
+            t.putArchiveEntry(e)
+            t.write(data)
             t.closeArchiveEntry()
         }
         f.inputStream().use { input ->
@@ -149,8 +154,11 @@ class ArchiveStreamTest {
         val f = File(tmp.root, "t.tar.gz")
         GZIPOutputStream(f.outputStream()).use { g ->
             TarArchiveOutputStream(g).use { t ->
-                t.putArchiveEntry(TarArchiveEntry("model/a.txt"))
-                t.write("hello-targz".toByteArray())
+                val data = "hello-targz".toByteArray()
+                val e = TarArchiveEntry("model/a.txt")
+                e.setSize(data.size.toLong())
+                t.putArchiveEntry(e)
+                t.write(data)
                 t.closeArchiveEntry()
             }
         }

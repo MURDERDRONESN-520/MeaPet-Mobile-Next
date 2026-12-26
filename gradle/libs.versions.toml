@@ -48,6 +48,8 @@ zip4j = "2.11.5"
 # 多格式压缩包导入（rar/tar/gz/7z）：commons-compress 管 tar/7z，junrar 管 rar（RAR≤v7，纯 Java）
 commonsCompress = "1.28.0"
 junrar = "7.5.5"
+# commons-compress 的 optional 依赖（Gradle 不传递解析）：7z 默认 LZMA2 压缩，读写都要 xz 库
+xz = "1.10"
 shizuku = "13.1.2"
 room = "2.8.5"
 ksp = "2.3.14"
@@ -109,6 +111,7 @@ zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 # 多格式压缩包导入：tar/7z 走 commons-compress，rar 走 junrar（见 core/ArchiveStream.kt）
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 junrar = { group = "com.github.junrar", name = "junrar", version.ref = "junrar" }
+xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 # rssparser（daily-opening-story 的 RSS 输入源；6.1.1 的 okhttp 4.12.0 与本项目现有依赖树一致，
 # 最新 6.2.0 把 okhttp 升到 5.x 并以 api 暴露，与 ktor-client-okhttp 3.1.0 的 4.12.0 冲突，不用）
 rssparser = { group = "com.prof18.rssparser", name = "rssparser", version = "6.1.1" }
