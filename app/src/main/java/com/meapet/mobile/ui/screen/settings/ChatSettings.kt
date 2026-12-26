@@ -26,6 +26,12 @@
 
 package com.meapet.mobile.ui.screen.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -47,9 +53,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.meapet.mobile.ui.component.filePickerHost
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.R
 import com.meapet.mobile.settings.SettingsKeys
@@ -268,4 +284,59 @@ internal fun GomokuStyleSection(state: SettingsUiState, viewModel: SettingsViewM
         }
     }
 }
+
+/**
+ * 电池优化入口（pet-keepalive K2，第十九层裁定 20:17:35）：豁免**不是在场的前提**——
+ * 设置页「对话」常驻可后补入口，点击走系统 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
+ * 对话框；用户拒绝即止、不再劝，无豁免时在场走低频降级且观测显式（本行状态即观测面）。
+ *
+ * 本入口不附带任何主动提醒路径（0 次提醒 ≤ 「至多一次」）；已允许时点击不再弹对话框，
+ * 避免在用户已配合后重复打扰。ON_RESUME 刷新，系统设置返回后状态即时更新。
+ */
+@Composable
+internal fun BatteryOptimizationSection() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var ignored by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) ignored = isIgnoringBatteryOptimizations(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !ignored) {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                            .setData(Uri.parse("package:${context.packageName}"))
+                    )
+                }
+            }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.settings_battery_optimization_title),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                stringResource(
+                    if (ignored) R.string.settings_battery_optimization_allowed
+                    else R.string.settings_battery_optimization_not_allowed
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
+    context.getSystemService(PowerManager::class.java)
+        .isIgnoringBatteryOptimizations(context.packageName)
 

@@ -1511,4 +1511,10 @@ SOFTWARE.
     <string name="keepalive_channel_desc">桌宠保活机器的常驻通知</string>
     <string name="keepalive_notification_title">桌宠在场</string>
     <string name="keepalive_notification_text">保活机器运行中</string>
+
+    <!-- pet-keepalive K2（第十九层裁定）：设置页「对话」常驻电池优化可后补入口；豁免非前提，
+         状态行只报现值，不劝导。 -->
+    <string name="settings_battery_optimization_title">电池优化</string>
+    <string name="settings_battery_optimization_allowed">已允许后台运行</string>
+    <string name="settings_battery_optimization_not_allowed">未允许，后台唤醒低频降级（不影响在场）</string>
 </resources>

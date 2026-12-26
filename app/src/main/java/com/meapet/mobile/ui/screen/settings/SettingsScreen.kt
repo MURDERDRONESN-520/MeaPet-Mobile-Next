@@ -375,6 +375,9 @@ internal fun SettingsScreen(
                         // 本地枝同时管聊天附件看图（判归属用同 ASR/嵌入的口径：模型导入面与开关和它服务的设置同页）。
                         // OCR 格随本地识图绑定同搬（人裁 2026-12-20②「OCR 和 VLM 一起」），不留在识屏页。
                         SettingsCard { ScreenImageChannelCard(state, settingsViewModel, local, darkTheme) }
+                        // pet-keepalive K2（第十九层 20:17:35）：常驻「电池优化」可后补入口——
+                        // 豁免非前提，拒绝即止不再劝；无豁免走低频降级且观测显式
+                        SettingsCard { BatteryOptimizationSection() }
                     }
 
                     // 五卡卡序（人 2026-11-15 裁）：壁纸与背景 → 形象 → 悬浮窗窗口 →
