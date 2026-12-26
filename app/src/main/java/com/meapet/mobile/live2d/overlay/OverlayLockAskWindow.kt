@@ -109,7 +109,7 @@ class OverlayLockAskWindow(
         setPadding(dp(16), dp(14), dp(16), dp(8))
         isFocusableInTouchMode = true
         setOnKeyListener { _, keyCode, event ->
-            if (keyCode == KeyEvent.KEYCODE_BACK && event.actionMasked == MotionEvent.ACTION_UP) {
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
                 hide()
                 onCancel()
                 true

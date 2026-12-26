@@ -339,10 +339,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /** 全局触摸坐标的最大值（所有设备里取最大，兼容旧的「X/Y 各一个 max」口径；0 = 未知）。 */
     @Volatile private var touchMaxX = 0
     @Volatile private var touchMaxY = 0
-    /** 全局触摸最近一次按下时刻（ms）与最近位置（px；-1 = 还没收到过坐标）。 */
+    /** 全局触摸最近一次按下时刻（ms）与最近位置（px；-1 = 还没收到过坐标）。映射函数给 Float，这里跟着用 Float。 */
     @Volatile private var globalTouchDownAtMs = 0L
-    @Volatile private var globalLastTouchPx = -1
-    @Volatile private var globalLastTouchPy = -1
+    @Volatile private var globalLastTouchPx = -1f
+    @Volatile private var globalLastTouchPy = -1f
     /** 本次悬浮窗生命周期内是否已经提示过「没 Shizuku 授权，全局跟手不可用」（只提醒一次）。 */
     private var touchFollowNoticeShown = false
 
@@ -541,8 +541,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                         ev.device == GeteventParser.UNKNOWN_DEVICE
                     if (ev.present && fromMain) {
                         globalTouchDownAtMs = android.os.SystemClock.uptimeMillis()
-                        globalLastTouchPx = -1
-                        globalLastTouchPy = -1
+                        globalLastTouchPx = -1f
+                        globalLastTouchPy = -1f
                     }
                     if (!ev.present && fromMain) {
                         pendingLookX = 0f; pendingLookY = 0f
@@ -628,7 +628,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         if (downAt != 0L && android.os.SystemClock.uptimeMillis() - downAt > GLOBAL_TAP_MAX_MS) return
         val x = globalLastTouchPx
         val y = globalLastTouchPy
-        if (x < 0 || y < 0) return  // 一个坐标帧都没收到，判不了位置，不动
+        if (x < 0f || y < 0f) return  // 一个坐标帧都没收到，判不了位置，不动
         val s = winSnap()
         if (s[2] <= 0 || s[3] <= 0) return
         val outside = x < s[0] || x >= s[0] + s[2] || y < s[1] || y >= s[1] + s[3]
