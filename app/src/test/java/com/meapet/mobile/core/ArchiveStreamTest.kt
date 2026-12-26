@@ -145,7 +145,8 @@ class ArchiveStreamTest {
     @Test
     fun sevenZ_roundTrip() {
         val f = File(tmp.root, "t.7z")
-        SevenZOutputFile(f.outputStream()).use { z ->
+        // 1.28 的 7z 写类只有 File / SeekableByteChannel 两种构造（没有 OutputStream 口）
+        SevenZOutputFile(f).use { z ->
             val e = SevenZArchiveEntry()
             e.name = "a.txt"
             z.putArchiveEntry(e)
