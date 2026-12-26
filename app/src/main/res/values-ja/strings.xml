@@ -42,6 +42,37 @@ SOFTWARE.
     <string name="settings_page_provider">プロバイダー</string>
     <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_tools">ツールボックス</string>
+    <!-- 設定リファクタ（2026-12-26）：AI設定 / ペット設定 / キャラクター読み込み / アプリテーマ / 権限管理 / 拡張 -->
+    <string name="settings_page_ai_config">AI設定</string>
+    <string name="settings_page_pet_config">ペット設定</string>
+    <string name="settings_page_pet_form">キャラクター読み込み</string>
+    <string name="settings_page_app_theme">アプリテーマ</string>
+    <string name="settings_page_permissions">権限管理</string>
+    <string name="settings_page_extensions">拡張機能</string>
+    <string name="settings_summary_pet_config">音楽・ボイス・オープニング</string>
+    <string name="settings_summary_petform_count">%1$d 件のキャラクター済み</string>
+    <string name="settings_summary_petform_none">キャラクター未読み込み</string>
+    <string name="settings_summary_app_theme">アプリの見ため</string>
+    <string name="settings_summary_permissions">機能スイッチとシステム権限</string>
+    <string name="settings_perm_section_features">機能スイッチ</string>
+    <string name="settings_perm_section_system">システム権限</string>
+    <string name="settings_perm_overlay">フローティングウィンドウ</string>
+    <string name="settings_perm_overlay_on">ウィンドウ表示中 — ペットがデスクトップに表示されます</string>
+    <string name="settings_perm_overlay_off">オフ — ペットウィンドウは非表示です</string>
+    <string name="settings_perm_overlay_need_permission">オーバーレイ権限未付与 — 付与すると有効になります</string>
+    <string name="settings_perm_grant">付与する</string>
+    <string name="settings_perm_notifications">通知</string>
+    <string name="settings_perm_microphone">マイク</string>
+    <string name="settings_perm_location">位置情報（おおよそ）</string>
+    <string name="settings_perm_overlay_window">他アプリの上に表示</string>
+    <string name="settings_perm_granted">許可済み</string>
+    <string name="settings_perm_denied">未許可</string>
+    <string name="settings_perm_go_settings">設定を開く</string>
+    <string name="settings_perm_shizuku_not_installed">未インストール — フォロー機能等は利用できません</string>
+    <string name="settings_perm_shizuku_not_running">未起動 — 先に Shizuku を起動してください</string>
+    <string name="settings_perm_shizuku_granted">承認済み — フォロー機能等は利用できます</string>
+    <string name="settings_perm_shizuku_denied">未承認 — 下のボタンでタッチ読み取りを承認</string>
+    <string name="settings_perm_shizuku_request">承認する</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>
     <string name="settings_page_avatar">アバター</string>
@@ -1324,7 +1355,7 @@ SOFTWARE.
     <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
     <string name="overlay_touch_follow_needs_shizuku">Shizuku が許可されていないため、画面全体の指追従は使えません（オーバーレイ内のタッチは有効）</string>
     <string name="overlay_menu_toolbox">ツールボックス</string>
-    <string name="settings_section_toolbox">ツールボックス</string>
+    <string name="settings_section_toolbox">拡張</string>
     <string name="settings_toolbox_enable">ツールボックスを有効にする</string>
     <string name="settings_toolbox_enable_on">オン：フローティングメニューにツールボックスを表示します</string>
     <string name="settings_toolbox_enable_off">オフ：フローティングメニューではツールボックス非表示、このページの下位項目はグレー表示</string>
