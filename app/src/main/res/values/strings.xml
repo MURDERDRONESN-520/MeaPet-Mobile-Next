@@ -785,8 +785,8 @@ SOFTWARE.
     <string name="privacy_rights_bullet_1">你可以随时清除应用数据，以删除本地保存的配置与记录</string>
     <string name="privacy_section_contact">六、联系我们</string>
     <string name="privacy_contact_body">本隐私策略主体为 %1$s。如有任何关于隐私与数据处理的疑问，可通过代码仓库（%2$s）Issues、邮箱（%3$s）或作者 B 站主页（%4$s）联系开发者。</string>
-    <!-- 责任人（人裁 2026-12-27）：隐私政策全文最底下的署名块 -->
-    <string name="privacy_section_owner">责任人</string>
+    <!-- 第一责任人（人裁 2026-12-27，同日措辞更正：原「责任人」）：隐私政策全文最底下的署名块 -->
+    <string name="privacy_section_owner">第一责任人</string>
     <string name="privacy_version_fmt">版本：%1$s</string>
     <string name="privacy_effective_fmt">生效时间：%1$s</string>
     <string name="privacy_updated_fmt">修订时间：%1$s</string>

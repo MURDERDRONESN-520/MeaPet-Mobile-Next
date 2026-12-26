@@ -779,8 +779,8 @@ SOFTWARE.
     <string name="privacy_rights_bullet_1">アプリのデータはいつでも消去でき、ローカルに保存された設定と記録を削除できます</string>
     <string name="privacy_section_contact">六、お問い合わせ</string>
     <string name="privacy_contact_body">本プライバシーポリシーの主体は %1$s です。プライバシーとデータの取り扱いに関するご質問は、コードリポジトリ（%2$s）の Issues、メール（%3$s）、または作者の Bilibili ページ（%4$s）から開発者へご連絡ください。</string>
-    <!-- 責任者（2026-12-27）：プライバシーポリシー全文の最下部の署名ブロック -->
-    <string name="privacy_section_owner">責任者</string>
+    <!-- 第一責任者（2026-12-27、同日文言修正：旧「責任者」）：プライバシーポリシー全文の最下部の署名ブロック -->
+    <string name="privacy_section_owner">第一責任者</string>
     <string name="privacy_version_fmt">バージョン：%1$s</string>
     <string name="privacy_effective_fmt">発効日：%1$s</string>
     <string name="privacy_updated_fmt">改訂日：%1$s</string>

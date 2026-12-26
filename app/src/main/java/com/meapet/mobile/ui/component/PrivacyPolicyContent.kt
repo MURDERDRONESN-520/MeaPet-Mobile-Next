@@ -124,7 +124,7 @@ private fun PrivacyPolicyWithoutSdk() {
         )
     }
 
-    // 责任人（人裁 2026-12-27）：全文最底下的署名块——这份政策与数据处理由谁负责。
+    // 第一责任人（人裁 2026-12-27，同日措辞更正：原「责任人」）：全文最底下的署名块——这份政策与数据处理由谁负责。
     // 署名随 AppInfo 注入走（与概述主体、联系邮箱同一来源），fork 换维护者时署名跟着换。
     PrivacySection(stringResource(R.string.privacy_section_owner)) {
         Text(
