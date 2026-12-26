@@ -1388,8 +1388,8 @@ class AppContainer(
             // pet-keepalive 骨架（仅 DEBUG 构建）：awaitLoaded 之后注册「在场」需求——
             // 这就是 K4（boot 恢复次序）的现值落点：boot 广播 → Application.onCreate → warmUp →
             // awaitLoaded → acquire → 机器起 + 闹钟链 arm。反证 1/2 的 logcat 读数从这条链出。
-            // release 构建不注册：真实消费者（initiativeKernel、悬浮窗改接）都在 M 阶段，
-            // 没消费者就不留常驻 FGS（不留假在场）。
+            // release 构建不注册：真实消费者中悬浮窗与音乐已按 M 迁移接上，只剩
+            // initiativeKernel 待 M1；没消费者就不留常驻 FGS（不留假在场）。
             launch {
                 if (!com.meapet.mobile.BuildConfig.DEBUG) return@launch
                 petKeepAlive.acquire(

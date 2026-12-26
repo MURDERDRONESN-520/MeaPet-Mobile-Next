@@ -380,7 +380,8 @@ SOFTWARE.
     <string name="backup_cat_music">曲库</string>
     <string name="backup_cat_local_state">本地状态（搜索历史 / 清除记录）</string>
 
-    <!-- 悬浮窗那条前台通知在「有音乐在播」时的四格（music-player，12-04 裁「通知栏媒体控制」） -->
+    <!-- 保活机器常驻通知（1002/pet_keepalive）在「有音乐在播」时的四格（music-player，12-04 裁
+         「通知栏媒体控制」；M 迁移 12-26 后宿主由窗换成机器，键名 music_overlay_playing 历史沿用） -->
     <string name="music_overlay_playing">桌宠背景音乐</string>
     <string name="music_action_previous">上一首</string>
     <string name="music_action_play_pause">播放或暂停</string>

@@ -94,7 +94,7 @@ class PetKeepAlive(private val context: Context) {
 
     companion object {
         const val TAG = "PetKeepAlive"
-        /** 骨架验证用的临时消费者（dev 开关下才注册，见 AppContainer）。 */
+        /** DEBUG 骨架验证用的临时消费者（warmUp 注册，无 release 出口；M1 真实 Background 消费者落地后退役）。 */
         val SKELETON_CONSUMER = KeepAliveConsumerId("skeleton")
         /** 悬浮窗消费者（M 迁移 12-26）：MainActivity 开/关窗、ChatScreen /quit 三处改接的 id。 */
         val WINDOW_CONSUMER = KeepAliveConsumerId("window")

@@ -121,7 +121,7 @@ class MusicPlayback(
     /**
      * 媒体会话：与 player 同建同放（12-04 裁「`MediaSession` 挂同一条通知」）。
      * 服务侧不直接读内核（一读会把内核 lazy 建起来），只经 [MusicNotificationBridge] 取这一份引用，
-     * 用它给现有那条前台通知挂 MediaStyle。`@Volatile`：建/放在内核 app 线程（＝主线程），
+     * 用它给保活机器那条常驻通知（1002）挂 MediaStyle。`@Volatile`：建/放在内核 app 线程（＝主线程），
      * 桥的镜像订阅在另一条协程上读它。
      */
     @Volatile
@@ -168,7 +168,7 @@ class MusicPlayback(
                 fg to (active - PetKeepAlive.MUSIC_CONSUMER).isNotEmpty()
             }.collect { (fg, petPresent) -> onBackgroundPlaybackCheck(fg, petPresent) }
         }
-        // 播放态 → 服务那条前台通知的镜像（标题/是否在播/会话引用）。
+        // 播放态 → 保活机器那条常驻通知（1002）的镜像（标题/是否在播/会话引用）。
         // 这里先按三格去重：250ms 采样只动位置、不动这三格，不能让服务每 250ms 重发一次通知。
         ioScope.launch {
             var last: MusicMediaUi? = null
@@ -450,7 +450,7 @@ class MusicPlayback(
 
     /**
      * `MediaSession` 只包 player、不另起服务（12-04T09:15:33「并入现有前台服务」；β 裁不常驻媒体 FGS）。
-     * 会话引用经 [MusicNotificationBridge] 交给 `FloatingLive2dService`，由它挂在现有那条通知上。
+     * 会话引用经 [MusicNotificationBridge] 交给 `keepalive.KeepAliveService`，由它挂在 1002 通知上。
      * 会话必须与 player 同线程建（同一条 app-thread 契约）。
      */
     private fun attachMediaSession(p: ExoPlayer) {
