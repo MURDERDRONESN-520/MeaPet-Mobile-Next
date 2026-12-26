@@ -1532,8 +1532,9 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="keepalive_notification_title">Pet present</string>
     <string name="keepalive_notification_text">Keep-alive machine running</string>
 
-    <!-- pet-keepalive K2 (19th layer): persistent battery-optimization entry under Chat settings;
-         exemption is not a prerequisite, the status line reports state only. -->
+    <!-- pet-keepalive K2 (19th layer): persistent battery-optimization entry under Permissions
+         settings (moved from Chat after the settings IA refactor); exemption is not a
+         prerequisite, the status line reports state only. -->
     <string name="settings_battery_optimization_title">Battery optimization</string>
     <string name="settings_battery_optimization_allowed">Background allowed</string>
     <string name="settings_battery_optimization_not_allowed">Not allowed; background wakeups degrade (presence unaffected)</string>

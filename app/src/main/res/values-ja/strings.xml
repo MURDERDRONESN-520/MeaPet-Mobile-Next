@@ -1530,7 +1530,8 @@ SOFTWARE.
     <string name="keepalive_notification_title">ペット常駐中</string>
     <string name="keepalive_notification_text">保活機械稼働中</string>
 
-    <!-- pet-keepalive K2（第19層）：設定「会話」の常駐バッテリー最適化エントリ。例外は前提ではなく、状態行は現値のみ表示。 -->
+    <!-- pet-keepalive K2（第19層）：常駐バッテリー最適化エントリ、「権限管理」ページに帰属
+         （設定ページ再編後の再配置、2026-12-27；旧「会話」ページ尾部）。例外は前提ではなく、状態行は現値のみ表示。 -->
     <string name="settings_battery_optimization_title">バッテリー最適化</string>
     <string name="settings_battery_optimization_allowed">バックグラウンド許可済み</string>
     <string name="settings_battery_optimization_not_allowed">未許可：起動間隔は低頻度に低下（常駐は維持）</string>

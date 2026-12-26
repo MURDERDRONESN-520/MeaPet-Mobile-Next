@@ -26,19 +26,10 @@
 
 package com.meapet.mobile.ui.screen.settings
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.PowerManager
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,22 +46,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.meapet.mobile.ui.component.filePickerHost
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meapet.mobile.R
 import com.meapet.mobile.settings.SettingsKeys
@@ -289,80 +267,4 @@ internal fun GomokuStyleSection(state: SettingsUiState, viewModel: SettingsViewM
         }
     }
 }
-
-/**
- * 电池优化入口（pet-keepalive K2，第十九层裁定 20:17:35）：豁免**不是在场的前提**——
- * 设置页「对话」常驻可后补入口，点击走系统 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
- * 对话框；用户拒绝即止、不再劝，无豁免时在场走低频降级且观测显式（本行状态即观测面）。
- *
- * 本入口不附带任何主动提醒路径（0 次提醒 ≤ 「至多一次」）；已允许时点击不再弹对话框，
- * 避免在用户已配合后重复打扰。
- *
- * 状态刷新（修「假的未允许」）：系统对话框返回时不一定发 ON_RESUME，且用户点「允许」后
- * DeviceIdleController 白名单落盘可能略晚于返回那一刻——只读 ON_RESUME 会把旧 false 定格成
- * 假的「未允许」。故三条并施：① `startActivityForResult` 回调保证对话框返回即复查；
- * ② ON_RESUME 复查（覆盖从系统设置页手动返回等路径）；③ 每次复查后短延迟 400ms 再读一次
- * 系统真值，覆盖白名单异步落盘。复查纯只读，不构成提醒、不劝导。
- */
-@Composable
-internal fun BatteryOptimizationSection() {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var ignored by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
-    /** 每次「回到 APP」递增，驱动一次短延迟复查（覆盖系统白名单异步落盘）。 */
-    var refreshSeq by remember { mutableIntStateOf(0) }
-    LaunchedEffect(refreshSeq) {
-        if (refreshSeq == 0) return@LaunchedEffect
-        delay(400L)
-        ignored = isIgnoringBatteryOptimizations(context)
-    }
-    val requestDialog = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        // 系统对话框返回即读系统真值（不依赖 resultCode：允许/拒绝都以后果为准）
-        ignored = isIgnoringBatteryOptimizations(context)
-        refreshSeq++
-    }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                ignored = isIgnoringBatteryOptimizations(context)
-                refreshSeq++
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = !ignored) {
-                runCatching {
-                    requestDialog.launch(
-                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                            .setData(Uri.parse("package:${context.packageName}"))
-                    )
-                }
-            }
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.settings_battery_optimization_title),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                stringResource(
-                    if (ignored) R.string.settings_battery_optimization_allowed
-                    else R.string.settings_battery_optimization_not_allowed
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-private fun isIgnoringBatteryOptimizations(context: Context): Boolean =
-    context.getSystemService(PowerManager::class.java)
-        .isIgnoringBatteryOptimizations(context.packageName)
 

@@ -1551,7 +1551,8 @@ SOFTWARE.
     <string name="keepalive_notification_title">桌宠在场</string>
     <string name="keepalive_notification_text">保活机器运行中</string>
 
-    <!-- pet-keepalive K2（第十九层裁定）：设置页「对话」常驻电池优化可后补入口；豁免非前提，
+    <!-- pet-keepalive K2（第十九层裁定）：常驻电池优化可后补入口，归「权限管理」页
+         （下游设置页重构后归位，人裁 2026-12-27；原挂「对话」页尾）；豁免非前提，
          状态行只报现值，不劝导。 -->
     <string name="settings_battery_optimization_title">电池优化</string>
     <string name="settings_battery_optimization_allowed">已允许后台运行</string>
