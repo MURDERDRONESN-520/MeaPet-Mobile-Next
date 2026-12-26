@@ -27,6 +27,7 @@ package com.meapet.mobile.ui.theme
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -89,10 +90,10 @@ object MD3Motion {
         stiffness = Spring.StiffnessMediumLow
     )
 
-    /** 干脆弹簧：按压微缩回弹这类要求「跟手」的小位移（比 bouncySpring 刚度高一档）。 */
+    /** 干脆弹簧：按压微缩回弹这类要求「跟手」的小位移（比 bouncySpring 刚度高、不拖泥带水）。 */
     fun <T> pressSpring() = spring<T>(
         dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessMediumHigh
+        stiffness = Spring.StiffnessMedium
     )
 }
 
