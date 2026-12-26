@@ -592,10 +592,17 @@ private fun ChatPage(
         if (state.exitRequest > 0) {
             com.meapet.mobile.live2d.overlay.FloatingLive2dService.stop(context.applicationContext)
             com.meapet.mobile.live2d.Live2dRenderState.setOverlayActive(false)
-            // M 迁移（12-26）：/quit 连窗在场需求一并撤回（release 幂等——窗没开时是 no-op）
-            (context.applicationContext as? com.meapet.mobile.app.MeaPetApplication)
-                ?.container?.petKeepAlive
-                ?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
+            // M 迁移（12-26，/quit 全撤裁定，voice 签字）：退出整个 APP = 撤回全部在场需求 →
+            // 注册表清空 → PetKeepAlive 回调自动撤链、停机器、1002 通知消失。
+            // 「声明不得在消费者已死时残留」（契约推导稿审阅点③）——只撤窗会留下 music 与
+            // DEBUG skeleton 两个假在场，进程被 FGS 吊着、常驻通知不散。
+            val container = (context.applicationContext as? com.meapet.mobile.app.MeaPetApplication)?.container
+            container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
+            container?.musicPlayback?.shutdown()   // 停播 + releasePlayer → release(MUSIC_CONSUMER)、清桥
+            if (com.meapet.mobile.BuildConfig.DEBUG) {
+                // 骨架是 DEBUG 验证用的假需求，随退出清场，否则 DEBUG 构建永远验不到「全撤下线」
+                container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.SKELETON_CONSUMER)
+            }
             (context as? android.app.Activity)?.finishAffinity()
         }
     }
