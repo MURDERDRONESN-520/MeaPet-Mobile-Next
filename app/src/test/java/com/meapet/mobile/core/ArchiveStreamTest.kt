@@ -63,24 +63,29 @@ class ArchiveStreamTest {
         ArchiveStream.tempDir = tmp.root
     }
 
-    /** 统一读口走一遍：返回 条目名 -> 内容（目录跳过）。 */
+    /** 统一读口走一遍：返回 条目名 -> 内容（目录跳过）。finally 关流——7z/rar 物化的
+     *  临时文件靠 close 删（生产侧调用方也一律 .use，口径一致）。 */
     private fun roundTrip(arch: ArchiveStream): Map<String, String> {
         val map = LinkedHashMap<String, String>()
-        while (true) {
-            val e = arch.nextEntry() ?: break
-            if (e.isDirectory) {
-                arch.closeEntry()
-                continue
-            }
-            val sb = StringBuilder()
-            val buf = ByteArray(4096)
+        try {
             while (true) {
-                val n = arch.read(buf)
-                if (n < 0) break
-                sb.append(String(buf, 0, n, Charsets.UTF_8))
+                val e = arch.nextEntry() ?: break
+                if (e.isDirectory) {
+                    arch.closeEntry()
+                    continue
+                }
+                val sb = StringBuilder()
+                val buf = ByteArray(4096)
+                while (true) {
+                    val n = arch.read(buf)
+                    if (n < 0) break
+                    sb.append(String(buf, 0, n, Charsets.UTF_8))
+                }
+                arch.closeEntry()
+                map[e.name] = sb.toString()
             }
-            arch.closeEntry()
-            map[e.name] = sb.toString()
+        } finally {
+            arch.close()
         }
         return map
     }
@@ -127,7 +132,6 @@ class ArchiveStreamTest {
         // 没扩展名：魔数也要认得（微信存成 .bin 的场景）
         val m2 = openBytes(f.readBytes(), null)
         roundTrip(m2).let { assertEquals(mapOf("a.txt" to "hello", "dir/b.txt" to "world"), it) }
-        m2.close()
     }
 
     @Test

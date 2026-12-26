@@ -118,16 +118,19 @@ class AsrModelManager(private val context: Context) {
             val buf = ByteArray(128 * 1024)
             val maxEntrySize = 512L * 1024 * 1024
             resolver.openInputStream(uri)?.use { input ->
-                val arch = ArchiveStream.openFor(resolver, uri, input)
-                while (true) {
-                    val e = arch.nextEntry() ?: break
-                    if (e.isDirectory) { arch.closeEntry(); continue }
-                    val rel = e.name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
-                    if (!rel.contains('/') && rel in REQUIRED_FILES) {
-                        writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
-                        seen.add(rel)
+                // .use 必须套上：7z/rar 的读口物化了临时文件，close 才会删——第二趟循环
+                // 每轮漏一个，cache 就被导入包撑爆。zip/tar/gz 无临时文件，close 幂等无害。
+                ArchiveStream.openFor(resolver, uri, input).use { arch ->
+                    while (true) {
+                        val e = arch.nextEntry() ?: break
+                        if (e.isDirectory) { arch.closeEntry(); continue }
+                        val rel = e.name.removePrefix(if (baseDir.isEmpty()) "" else "$baseDir/")
+                        if (!rel.contains('/') && rel in REQUIRED_FILES) {
+                            writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
+                            seen.add(rel)
+                        }
+                        arch.closeEntry()
                     }
-                    arch.closeEntry()
                 }
             }
             refreshState()

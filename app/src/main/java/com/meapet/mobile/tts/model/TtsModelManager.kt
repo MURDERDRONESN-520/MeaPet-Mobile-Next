@@ -302,13 +302,15 @@ class TtsModelManager(private val context: Context) {
 
             val maxEntrySize = 256L * 1024 * 1024   // 单条目上限（zip 炸弹粗防御）
             resolver.openInputStream(uri).use { input ->
-                val arch = ArchiveStream.openFor(resolver, uri, input)
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    val entry = arch.nextEntry() ?: break
-                    val rel = byEntry[entry.name]
-                    if (rel != null) writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
-                    arch.closeEntry()
+                // .use 套上：7z/rar 读口物化临时文件，close 才会删（见 AsrModelManager 注释）
+                ArchiveStream.openFor(resolver, uri, input).use { arch ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val entry = arch.nextEntry() ?: break
+                        val rel = byEntry[entry.name]
+                        if (rel != null) writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
+                        arch.closeEntry()
+                    }
                 }
             }
             refreshState()

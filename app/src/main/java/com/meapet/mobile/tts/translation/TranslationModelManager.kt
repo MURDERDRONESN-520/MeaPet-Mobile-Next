@@ -124,17 +124,19 @@ class TranslationModelManager(private val context: Context) {
             val seen = mutableSetOf<String>()
             val maxEntrySize = 1500L * 1024 * 1024  // 1.0GiB 权重 + 余量
             resolver.openInputStream(uri).use { input ->
-                val arch = ArchiveStream.openFor(resolver, uri, input)
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    val e = arch.nextEntry() ?: break
-                    if (e.isDirectory) { arch.closeEntry(); continue }
-                    val rel = relOf(e.name) ?: run { arch.closeEntry(); continue }
-                    if (rel in REQUIRED_MODEL_FILES) {
-                        writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
-                        seen.add(rel)
+                // .use 套上：7z/rar 读口物化临时文件，close 才会删（见 AsrModelManager 注释）
+                ArchiveStream.openFor(resolver, uri, input).use { arch ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val e = arch.nextEntry() ?: break
+                        if (e.isDirectory) { arch.closeEntry(); continue }
+                        val rel = relOf(e.name) ?: run { arch.closeEntry(); continue }
+                        if (rel in REQUIRED_MODEL_FILES) {
+                            writeEntry(arch, File(modelDir, rel), maxEntrySize, buf)
+                            seen.add(rel)
+                        }
+                        arch.closeEntry()
                     }
-                    arch.closeEntry()
                 }
             }
             refreshState()
