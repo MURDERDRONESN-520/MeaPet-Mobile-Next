@@ -174,7 +174,7 @@ class InitiativeGuardsTest {
         val guard = MinGapGuard(minGapMs = 10_000L, nowMs = { now })
         assertNull(guard.blockReason())        // 首拍放行
         now += 5_000L
-        assertEquals("quota", guard.blockReason()) // 间隔不足
+        assertEquals("min_gap", guard.blockReason()) // 间隔不足（分类与 quota 分开：真机 04:02/04:05 两拍记 skipped:min_gap，daily_cap 键缺席默认 3 而只成功 1 次）
         now += 6_000L
         assertNull(guard.blockReason())        // 距上次放行已 11s
     }
@@ -189,12 +189,12 @@ class InitiativeGuardsTest {
         assertNull(guard.blockReason())        // 首拍放行，own 记为 1_000_000
         now = 1_030_000L                       // 距 own 30s：本应放行
         external = 1_025_000L                  // 但开场白 5s 前刚出声
-        assertEquals("quota", guard.blockReason()) // 共享槽更近 → 拦
+        assertEquals("min_gap", guard.blockReason()) // 共享槽更近 → 拦
         now = 1_036_000L                       // 距共享槽 11s
         assertNull(guard.blockReason())        // 放行
         external = null                        // 外部清空后回落自有记账
         now = 1_040_000L                       // 距 own(1_036_000) 4s
-        assertEquals("quota", guard.blockReason())
+        assertEquals("min_gap", guard.blockReason())
     }
 
     @Test
@@ -212,7 +212,7 @@ class InitiativeGuardsTest {
         assertNull(gapPeek.blockReason())
         assertNull(gapPeek.blockReason()) // 没 commit 就没有「上次」
         gap.commit()
-        assertEquals("quota", gapPeek.blockReason())
+        assertEquals("min_gap", gapPeek.blockReason()) // 与日上限的 quota 分类分开
     }
 
     @Test

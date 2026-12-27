@@ -100,7 +100,7 @@ class InitiativeKernel(
 
     /**
      * 拍入口（观测口径 = 设计稿「观测」节，每拍一行）：
-     * `beat id=… result=dispatched|skipped:<disabled|screen_off|chat_busy|quota|inflight>`。
+     * `beat id=… result=dispatched|skipped:<disabled|screen_off|chat_busy|quota|min_gap|inflight>`。
      * 闸链依序 = 开关 → 实例作息闸（含 InteractiveGate）→ chat-busy → 守卫；任一拦截 = 整拍跳过。
      * 返回 null = 放行，[InitiativePacer] 据此调用 [InitiativeInstance.onBeat]。
      */

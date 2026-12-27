@@ -113,10 +113,13 @@ class MinGapGuard(
         }
     }
 
-    override fun blockReason(): String? = if (attempt()) null else "quota"
+    // 原因与日上限分开：两条守卫都报 "quota" 时观测分不开——真机 04:02:40 / 04:05:52 两拍
+    // 记 skipped:quota，而 prefs 里 daily_cap 键缺席（默认 3）、当天只成功 1 次，
+    // 真凶是 MinGap 10min。分类不清 = 读错守卫。
+    override fun blockReason(): String? = if (attempt()) null else "min_gap"
 }
 
 /** [MinGapGuard] 的「只判不记」闸（与 [PeekDailyCapGuard] 同形；记账归实例出声处）。 */
 class PeekMinGapGuard(private val target: MinGapGuard) : InitiativeGuard {
-    override fun blockReason(): String? = if (target.reached()) "quota" else null
+    override fun blockReason(): String? = if (target.reached()) "min_gap" else null
 }
