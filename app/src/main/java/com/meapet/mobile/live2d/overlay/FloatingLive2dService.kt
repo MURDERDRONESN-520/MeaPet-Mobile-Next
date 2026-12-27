@@ -836,7 +836,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 if (text.isNullOrBlank()) return@collect
                 val incoming = com.meapet.mobile.live2d.Live2dRenderState.takeOverlaySpeechRequest()
                     ?: return@collect
-                bubbleWindow?.addBubble(incoming)
+                // 观测补格（人 2026-12-28「无法保证用了气泡」）：成功路径原本静默，
+                // kernel 的 channel=overlay ok 只证路由判到 overlay 分支，不证气泡真落。
+                val shown = bubbleWindow?.addBubble(incoming)
+                Log.d(TAG, "talkNow 气泡落点：bubbleWindow=${bubbleWindow != null} shown=${shown != null}")
             }
         }
     }
