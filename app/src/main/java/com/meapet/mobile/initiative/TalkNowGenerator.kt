@@ -86,10 +86,14 @@ class TalkNowGenerator(
             }
             val text = parsed.content?.let { validate(it) }
             if (text != null) return TalkNowGeneration.Generated(text)
+            // 观测补格（人裁 2026-12-27「先补 finishReason 再定修法」）：ReasoningOnly 有两种成因
+            // ——思考吃光 max_tokens（finish=length）与端点未开思考（finish=stop 而正文空），
+            // 只打 outcome 分不开。finish 缺席 = 网关未给或给了杂值（ApiResponse.fromWire 不猜）。
             Log.w(
                 TAG,
                 "talkNow 输出不合契约（第 ${attempt + 1}/$MAX_ATTEMPTS 次，" +
                     "outcome=${parsed.outcome}" +
+                    "，finish=${parsed.finishReason ?: "缺席"}" +
                     (parsed.gatewayDetail?.let { "，网关：$it" } ?: "") + "）",
             )
         }
