@@ -239,6 +239,10 @@ class MainActivity : ComponentActivity() {
 
         container = MeaPetApplication.from(applicationContext as android.app.Application)
 
+        // 冷启动也是 AppLaunch 事件（self-initiative M2）：记近因边界 + 派发。
+        // 与热启同一入口；开场白开着时 talkNow 让位，周期拍由共享 BeatClock 吸收撞车。
+        container.noteAppLaunchForInitiative()
+
         // 系统文本气泡入口：取一次待注入文字（onCreate 冷启路径）。
         readTalkIntent(intent)
 
@@ -476,6 +480,13 @@ class MainActivity : ComponentActivity() {
                 }
                 var backfillWait by remember { mutableStateOf<DiaryBackfillWait?>(null) }
                 var diaryWriteRunning by remember { mutableStateOf(false) }
+                // talkNow 页内路由（I3「App 在前台 → 页内」）：消息已落历史，presenter 只递
+                // 计数信号（container 反不到 Activity 级 VM），这里 collect 后递重读——开场白先例同款。
+                LaunchedEffect(Unit) {
+                    container.talkNowPresenter.inAppPresent.collect { revision ->
+                        if (revision > 0L) chatViewModel.reloadHistory()
+                    }
+                }
                 // 开场白面板（daily-opening-story）：null = 不弹。生成完成后才写（人裁 2026-12-03）。
                 var openingStory by remember { mutableStateOf<String?>(null) }
                 // 主界面语音（tts_main_enabled）：开场白在主界面、算聊天，朗读按此开关（人裁 2026-12-03 纠正口径）
@@ -514,11 +525,17 @@ class MainActivity : ComponentActivity() {
                                 // 整体替换专用的信号），聊天页不会自己重读——递一次合并重读，
                                 // 面板关掉后这条就在对话里（人裁 2026-12-02：后续对话可见可引用）。
                                 chatViewModel.reloadHistory()
+                                // I5 共享 BeatClock 的开场白侧记账（M4 前由装配层直接 mark）：
+                                // talkNow 的 MinGapGuard 读它，10min 内不撞开场白出声。
+                                container.initiativeBeatClock.mark()
                             }
-                            is com.meapet.mobile.opening.OpeningOutcome.Fallback ->
+                            is com.meapet.mobile.opening.OpeningOutcome.Fallback -> {
                                 // 兜底文案由 ResponseSelector 按日期/节日选出（dynamic-opening-fallback）；
-                                // 不进对话历史（人裁「仅成功场景算通过」）
+                                // 不进对话历史（人裁「仅成功场景算通过」）。兜底同样是「出声」，
+                                // 照记 BeatClock：talkNow 的 10min 间隔不该在兜底问好刚落地时抢拍。
                                 openingStory = outcome.text
+                                container.initiativeBeatClock.mark()
+                            }
                             // NeedsAck（防御路径）：闸（enabled && notified）未开 → 交回统一知情页。
                             // 新口径下正常走不到：统一页本就阻塞启动（ackChecked 挡住）。
                             com.meapet.mobile.opening.OpeningOutcome.NeedsAck -> showAckPage = true
@@ -776,6 +793,8 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readTalkIntent(intent)
+        // 热启动（回到已存在的 Activity）也是 AppLaunch：更新近因边界并派发（self-initiative M2）。
+        container.noteAppLaunchForInitiative()
     }
 
     /** 系统文本气泡入口：取一次待注入文字（onCreate 冷启与 onNewIntent 两路都走这里）。 */

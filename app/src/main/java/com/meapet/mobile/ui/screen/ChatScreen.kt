@@ -605,6 +605,8 @@ private fun ChatPage(
             // self-initiative M1（A6 交接「/quit 全撤时须一并 release」）：内核的常驻在场需求随退出
             // 撤回——不撤它就只剩它一个需求，机器与常驻通知不散，「最后一个需求撤回才下线」不成立。
             container?.initiativePacer?.cancel(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
+            // M2：talkNow 的节拍随退出一起撤（cancel 幂等，未起过也无妨）。
+            container?.initiativePacer?.cancel(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
             container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
             (context as? android.app.Activity)?.finishAffinity()
         }

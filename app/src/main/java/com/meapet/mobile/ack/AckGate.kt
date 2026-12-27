@@ -62,5 +62,6 @@ class AckGate(
         const val BACKUP = "backup"
         const val UPDATE_CHECK = "update-check"
         const val DAILY_OPENING = "daily-opening"
+        const val TALK_NOW = "talk-now"
     }
 }

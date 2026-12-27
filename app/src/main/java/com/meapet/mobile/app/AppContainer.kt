@@ -551,6 +551,13 @@ class AppContainer(
                     fetcher = rssFetcher,
                     urls = { settingsManager.getDailyOpeningRssUrls() },
                 ),
+                // self-initiative M2（I2 已裁）：近因聊天素材源——注册进同一聚合，
+                // 天然两消费者（开场白 + talkNow）；聚合文件零改动（反证 4/5 钉）。
+                // 边界信号 = talkNow 的 AppLaunch 时间戳（进程内存态，跨场降级只影响近因格）。
+                com.meapet.mobile.opening.ChatRecencySource(
+                    conversationManager = conversationManager,
+                    lastBoundaryMs = { talkNowLaunchBoundaryMs },
+                ),
             )
         )
     }
@@ -728,6 +735,22 @@ class AppContainer(
                         settingsManager.setDailyOpeningAcked()
                     },
                 ),
+                // 主动说点什么（self-initiative M2，I4 已裁 2026-12-27：出厂默认开 + AckGate 知情）：
+                // 新装首开必出现；老用户升级后 notified 未写 → 出现一次，选完永不再问。
+                // 运行时闸在 TalkNowGenerator（enabled && acked 才发请求），注册制只管谁展示、何时确认。
+                com.meapet.mobile.ack.AckGate(
+                    id = com.meapet.mobile.ack.AckGate.TALK_NOW,
+                    titleRes = com.meapet.mobile.R.string.talk_now_ack_title,
+                    bodyRes = com.meapet.mobile.R.string.talk_now_ack_body,
+                    disableRes = com.meapet.mobile.R.string.common_disable,
+                    enableRes = com.meapet.mobile.R.string.common_enable,
+                    enabled = { settingsManager.isTalkNowEnabled() },
+                    notified = { settingsManager.isTalkNowAcked() },
+                    onDecision = { accepted ->
+                        settingsManager.setTalkNowEnabled(accepted)
+                        settingsManager.setTalkNowAcked()
+                    },
+                ),
             )
         )
     }
@@ -800,6 +823,82 @@ class AppContainer(
     /** M1 空实例（观测用，无用户可见产出；开关格 = I4 真裁格，M2 接线时裁，见 KDoc）。 */
     val noopInitiative: com.meapet.mobile.initiative.NoopInstance by lazy {
         com.meapet.mobile.initiative.NoopInstance(initiativeKernel).also { initiativeKernel.register(it) }
+    }
+
+    /**
+     * talkNow 实例（self-initiative M2；A3 分槽形状的接线组装体，I1–I5 取值 2026-12-27 已裁）。
+     * lazy 内 register 进内核；节拍在 warmUp 里 schedule（30min±5min 实时读设置）。
+     */
+    val talkNowInitiative: com.meapet.mobile.initiative.TalkNowInstance by lazy {
+        com.meapet.mobile.initiative.TalkNowInstance(
+            kernel = initiativeKernel,
+            scope = applicationScope,
+            registry = openingRegistry,
+            generator = talkNowGenerator,
+            conversationManager = conversationManager,
+            presenter = talkNowPresenter,
+            beatClock = initiativeBeatClock,
+            settings = com.meapet.mobile.initiative.TalkNowInstance.TalkNowSettings(
+                enabled = { settingsManager.isTalkNowEnabled() },
+                onLaunch = { settingsManager.isTalkNowOnLaunch() },
+                dailyCap = { settingsManager.getTalkNowDailyCap() },
+                openingEnabled = { settingsManager.isDailyOpeningEnabled() },
+            ),
+        ).also { initiativeKernel.register(it) }
+    }
+
+    /** talkNow 生成器（生成侧二段形制的成员；闸 = enabled && acked，同开场白口径）。 */
+    val talkNowGenerator: com.meapet.mobile.initiative.TalkNowGenerator by lazy {
+        com.meapet.mobile.initiative.TalkNowGenerator(
+            clientProvider = { apiClient },
+            modelProvider = { settingsManager.getModel() },
+            acked = { settingsManager.isTalkNowEnabled() && settingsManager.isTalkNowAcked() },
+            language = { aiLanguage },
+        )
+    }
+
+    val talkNowPresenter: com.meapet.mobile.initiative.TalkNowPresenter by lazy {
+        com.meapet.mobile.initiative.TalkNowPresenter(
+            context = context,
+            overlayActive = { com.meapet.mobile.live2d.Live2dRenderState.overlayActive.value },
+            appInForeground = { com.meapet.mobile.core.AppForegroundState.inForeground.value },
+            speakOverlay = { msg ->
+                ttsManager.speak(msg, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
+            },
+        )
+    }
+
+    /** 共享「上次主动出声」时间戳（I5 装配落点：talkNow 的 MinGap 读它，开场白出声时 mark）。 */
+    val initiativeBeatClock = com.meapet.mobile.initiative.InitiativeBeatClock()
+
+    /**
+     * 上次 AppLaunch 的时刻（ChatRecencySource 的事件边界信号；进程内存态）。
+     * MainActivity 在 onCreate（冷启）与 onNewIntent（热启）两路经 [noteAppLaunchForInitiative] 落它。
+     */
+    @Volatile
+    var talkNowLaunchBoundaryMs: Long? = null
+        private set
+
+    /** App 启动事件进自发起系统：记近因边界 + 派发 AppLaunch（A3 事件型触发的入口）。 */
+    fun noteAppLaunchForInitiative() {
+        talkNowLaunchBoundaryMs = System.currentTimeMillis()
+        // touch lazy 保证实例已注册——warmUp 还没跑到时 dispatch 才不会没人接（lazy 构建不读设置值）。
+        talkNowInitiative
+        initiativeKernel.dispatch(com.meapet.mobile.initiative.InitiativeEvent.AppLaunch)
+    }
+
+    /**
+     * 按当前设置重排 talkNow 节拍（A1 的 schedule 签名钉死 periodMs 常量——「改设置即生效」
+     * 由接线侧重排实现，与周期识屏「每拍现读」是同一需求的两种落法；pacer 契约不动）。
+     */
+    fun rescheduleTalkNowBeat() {
+        val inst = talkNowInitiative
+        initiativePacer.schedule(
+            inst.id,
+            periodMs = settingsManager.getTalkNowIntervalSec() * 1000L,
+            jitterMaxMs = settingsManager.getTalkNowJitterSec() * 1000L,
+            onBeat = inst::onBeat,
+        )
     }
 
     /** 本地 VLM 描述器（readers/LocalVlmReader）：引擎懒取仍走 [smolVlmEngine]
@@ -1425,6 +1524,8 @@ class AppContainer(
                     jitterMaxMs = 10_000L,
                     onBeat = inst::onBeat,
                 )
+                // M2：talkNow 节拍按当前设置起（30min±5min 出厂默认；改设置由 rescheduleTalkNowBeat 重排）。
+                rescheduleTalkNowBeat()
                 petKeepAlive.acquire(
                     com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER,
                     com.meapet.mobile.keepalive.KeepAliveKind.Background,

@@ -167,6 +167,17 @@ data class SettingsUiState(
     val dailyOpeningRssUrlsRaw: String = SettingsKeys.Defaults.DAILY_OPENING_RSS_URLS,
     /** 添加订阅源被拒的原因文案资源 id（0 = 没有）；一次性，离开开场白页清掉。 */
     val dailyOpeningRssErrorRes: Int = 0,
+    // ── 主动说点什么（self-initiative M2，talkNow）──
+    /** talkNow 开关（AckGate.TALK_NOW 的 enabled 真值，出厂默认开）。 */
+    val talkNowEnabled: Boolean = SettingsKeys.Defaults.TALK_NOW_ENABLED,
+    /** talkNow 节拍 x（秒），默认 1800、可调。 */
+    val talkNowIntervalSec: Int = SettingsKeys.Defaults.TALK_NOW_INTERVAL_SEC,
+    /** talkNow 节拍 P（秒），默认 300、可调。 */
+    val talkNowJitterSec: Int = SettingsKeys.Defaults.TALK_NOW_JITTER_SEC,
+    /** talkNow AppLaunch 叠用开关（默认开）。 */
+    val talkNowOnLaunch: Boolean = SettingsKeys.Defaults.TALK_NOW_ON_LAUNCH,
+    /** talkNow 日上限（默认 3、可调）。 */
+    val talkNowDailyCap: Int = SettingsKeys.Defaults.TALK_NOW_DAILY_CAP,
     val isCheckingUpdate: Boolean = false,
     val updateMessage: String? = null,
     val updateReleaseUrl: String? = null,
@@ -485,6 +496,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             diaryGenerationEnabled = settingsManager.isDiaryGenerationEnabled(),
             dailyOpeningEnabled = settingsManager.isDailyOpeningEnabled(),
             dailyOpeningRssUrlsRaw = settingsManager.getDailyOpeningRssUrlsRaw(),
+            talkNowEnabled = settingsManager.isTalkNowEnabled(),
+            talkNowIntervalSec = settingsManager.getTalkNowIntervalSec(),
+            talkNowJitterSec = settingsManager.getTalkNowJitterSec(),
+            talkNowOnLaunch = settingsManager.isTalkNowOnLaunch(),
+            talkNowDailyCap = settingsManager.getTalkNowDailyCap(),
             clickPoetrySearchKeywordsRaw = settingsManager.getClickPoetrySearchKeywordsRaw(),
             clickPoetrySearchProbability = settingsManager.getClickPoetrySearchProbability(),
             developerModeEnabled = settingsManager.isDeveloperModeEnabled(),
@@ -602,6 +618,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.enableDiaryGenerationFlow) { s, e -> s.copy(diaryGenerationEnabled = e) }
         subscribe(settingsManager.enableDailyOpeningFlow) { s, e -> s.copy(dailyOpeningEnabled = e) }
         subscribe(settingsManager.dailyOpeningRssUrlsFlow) { s, raw -> s.copy(dailyOpeningRssUrlsRaw = raw) }
+
+        // 主动说点什么（self-initiative M2）
+        subscribe(settingsManager.talkNowEnabledFlow) { s, e -> s.copy(talkNowEnabled = e) }
+        subscribe(settingsManager.talkNowIntervalSecFlow) { s, v -> s.copy(talkNowIntervalSec = v) }
+        subscribe(settingsManager.talkNowJitterSecFlow) { s, v -> s.copy(talkNowJitterSec = v) }
+        subscribe(settingsManager.talkNowOnLaunchFlow) { s, e -> s.copy(talkNowOnLaunch = e) }
+        subscribe(settingsManager.talkNowDailyCapFlow) { s, v -> s.copy(talkNowDailyCap = v) }
 
         // 点击取诗
         subscribe(settingsManager.enableClickPoetryFlow) { s, e -> s.copy(clickPoetryEnabled = e) }
@@ -1060,6 +1083,36 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 开关每日开场白（AckGate.DAILY_OPENING 的 enabled 真值；告知不在这弹，统一页）。 */
     fun updateDailyOpeningEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setDailyOpeningEnabled(enabled) }
+    }
+
+    // ── 主动说点什么（self-initiative M2，talkNow）─────────
+    /** 开关 talkNow（AckGate.TALK_NOW 的 enabled 真值；告知不在这弹，统一页）。 */
+    fun updateTalkNowEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setTalkNowEnabled(enabled) }
+    }
+
+    fun updateTalkNowIntervalSec(sec: Int) {
+        viewModelScope.launch {
+            settingsManager.setTalkNowIntervalSec(sec.coerceAtLeast(1))
+            // A1 的 schedule 签名钉死 periodMs 常量——「改设置即生效」由接线侧重排
+            // （AppContainer.rescheduleTalkNowBeat，pacer 契约不动）。
+            container.rescheduleTalkNowBeat()
+        }
+    }
+
+    fun updateTalkNowJitterSec(sec: Int) {
+        viewModelScope.launch {
+            settingsManager.setTalkNowJitterSec(sec.coerceAtLeast(0))
+            container.rescheduleTalkNowBeat() // jitter 同属 schedule 参数，改了也重排
+        }
+    }
+
+    fun updateTalkNowOnLaunch(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setTalkNowOnLaunch(enabled) }
+    }
+
+    fun updateTalkNowDailyCap(cap: Int) {
+        viewModelScope.launch { settingsManager.setTalkNowDailyCap(cap.coerceAtLeast(0)) }
     }
 
     /** 当前生效的订阅源列表（按换行切分 + 去空去重）。 */

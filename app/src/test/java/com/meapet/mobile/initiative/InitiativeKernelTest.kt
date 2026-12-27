@@ -108,17 +108,22 @@ class InitiativeKernelTest {
     @Test
     fun `事件派发只给声明了该事件的实例`() {
         val k = kernel()
+        val received = mutableListOf<String>()
         val withEvent = object : InitiativeInstance {
             override val id = InitiativeId("with-event")
             override fun isEnabled() = true
             override fun events() = listOf(InitiativeEvent.AppLaunch)
             override suspend fun onBeat() {}
+            override fun onEvent(event: InitiativeEvent) { received.add(event.name) }
         }
         k.register(withEvent)
         k.register(Probe())
-        // 派发不抛、不崩；无匹配实例时同样静默（不预造总线）。
+        // M2 交付段：dispatch 必须把事件交到声明它的实例（M1 骨架只记日志，onEvent 空实现）。
         k.dispatch(InitiativeEvent.AppLaunch)
+        assertEquals(listOf(InitiativeEvent.AppLaunch.name), received)
+        // 无匹配实例时同样静默（不预造总线）。
         k.dispatch(InitiativeEvent("nobody-listens"))
+        assertEquals(listOf(InitiativeEvent.AppLaunch.name), received)
     }
 
     private class FixedGuard(private val reason: String) : InitiativeGuard {
@@ -135,19 +140,30 @@ class InitiativeGuardsTest {
     @Test
     fun `DailyCapGuard - cap 内放行、满额拦、换日重置`() {
         var day = LocalDate.parse("2026-12-27")
-        val guard = DailyCapGuard(cap = 2, clock = Clock.systemDefaultZone())
-        // 用可变的 clock 供应者形（本测试直接换实例，保持机制简单）
+        val guard = DailyCapGuard(cap = { 2 }, clock = Clock.systemDefaultZone())
         assertTrue(guard.attempt())
         assertTrue(guard.attempt())
         assertFalse(guard.attempt())
         // 换日：新守卫配新日 clock → 额度重置
-        val nextDay = DailyCapGuard(cap = 2, clock = fixedClock(day.plusDays(1)))
+        val nextDay = DailyCapGuard(cap = { 2 }, clock = fixedClock(day.plusDays(1)))
         assertTrue(nextDay.attempt())
     }
 
     @Test
+    fun `DailyCapGuard - cap 是供应者，改设置即生效（I5 契约扩展钉）`() {
+        // I5 人裁「日上限要可由用户设置」：cap 走供应者，守卫现读现判。
+        var cap = 1
+        val guard = DailyCapGuard(cap = { cap }, clock = fixedClock(LocalDate.parse("2026-12-27")))
+        assertNull(guard.blockReason())      // 用掉 1/1
+        assertEquals("quota", guard.blockReason())
+        cap = 2 // 用户在设置页把上限改成 2：同一守卫立刻放行，不需要重建
+        assertNull(guard.blockReason())
+        assertEquals("quota", guard.blockReason())
+    }
+
+    @Test
     fun `DailyCapGuard - blockReason 与 attempt 同口径`() {
-        val guard = DailyCapGuard(cap = 1, clock = fixedClock(LocalDate.parse("2026-12-27")))
+        val guard = DailyCapGuard(cap = { 1 }, clock = fixedClock(LocalDate.parse("2026-12-27")))
         assertNull(guard.blockReason())
         assertEquals("quota", guard.blockReason())
     }
@@ -161,6 +177,42 @@ class InitiativeGuardsTest {
         assertEquals("quota", guard.blockReason()) // 间隔不足
         now += 6_000L
         assertNull(guard.blockReason())        // 距上次放行已 11s
+    }
+
+    @Test
+    fun `MinGapGuard - 共享槽优先：外部 last 覆盖自有记账（I5 BeatClock 落点钉）`() {
+        // talkNow 的 MinGapGuard 读共享 InitiativeBeatClock：开场白刚 mark 过，
+        // talkNow 自己的 ownLastBeat 是更早的——判间隔必须看外部那一格。
+        var now = 1_000_000L
+        var external: Long? = null
+        val guard = MinGapGuard(minGapMs = 10_000L, lastBeatMs = { external }, nowMs = { now })
+        assertNull(guard.blockReason())        // 首拍放行，own 记为 1_000_000
+        now = 1_030_000L                       // 距 own 30s：本应放行
+        external = 1_025_000L                  // 但开场白 5s 前刚出声
+        assertEquals("quota", guard.blockReason()) // 共享槽更近 → 拦
+        now = 1_036_000L                       // 距共享槽 11s
+        assertNull(guard.blockReason())        // 放行
+        external = null                        // 外部清空后回落自有记账
+        now = 1_040_000L                       // 距 own(1_036_000) 4s
+        assertEquals("quota", guard.blockReason())
+    }
+
+    @Test
+    fun `Peek 闸 - 只判不记，commit 才占格（出声口径守卫钉）`() {
+        // I5 用户口径：上限/间隔以「成功出声」为准。dispatch 通过但没出声的拍不占格。
+        val cap = DailyCapGuard(cap = { 2 }, clock = fixedClock(LocalDate.parse("2026-12-27")))
+        val peek = PeekDailyCapGuard(cap)
+        assertNull(peek.blockReason())
+        assertNull(peek.blockReason()) // 只判不记：连判多次不变满
+        cap.commit()
+        cap.commit()
+        assertEquals("quota", peek.blockReason()) // 出声两次才满
+        val gap = MinGapGuard(minGapMs = 10_000L, nowMs = { 1_000_000L })
+        val gapPeek = PeekMinGapGuard(gap)
+        assertNull(gapPeek.blockReason())
+        assertNull(gapPeek.blockReason()) // 没 commit 就没有「上次」
+        gap.commit()
+        assertEquals("quota", gapPeek.blockReason())
     }
 
     @Test

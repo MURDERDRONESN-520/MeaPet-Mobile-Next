@@ -93,6 +93,29 @@ object Live2dRenderState {
         return t
     }
 
+    private val _overlaySpeechRequest = MutableStateFlow<String?>(null)
+
+    /**
+     * 自发起系统（talkNow，I3 路由「悬浮窗开着 = 直接说」）的气泡注入请求：
+     * 内容已是落库的普通消息，这里只管让窗侧把它显示成人物旁的气泡。
+     * 与 [overlayTalkRequest] 同形制（同进程 object 共享、一次性消费），但语义不同：
+     * 那条往输入框带草稿等用户发送，这条直接呈现、不进输入框。
+     */
+    val overlaySpeechRequest: StateFlow<String?> = _overlaySpeechRequest.asStateFlow()
+
+    /** 写一条悬浮窗气泡呈现请求（TalkNowPresenter 在判窗激活后调用）。 */
+    fun requestOverlaySpeech(text: String) {
+        _overlaySpeechRequest.value = text
+    }
+
+    /** 取出并清空气泡呈现请求（一次性消费，同 takeOverlayTalkRequest 口径）。 */
+    @Synchronized
+    fun takeOverlaySpeechRequest(): String? {
+        val t = _overlaySpeechRequest.value
+        if (t != null) _overlaySpeechRequest.value = null
+        return t
+    }
+
     /** 设置悬浮窗激活状态。 */
     fun setOverlayActive(active: Boolean) {
         _overlayActive.value = active

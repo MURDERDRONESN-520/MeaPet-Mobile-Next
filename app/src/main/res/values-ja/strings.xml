@@ -1323,6 +1323,21 @@ SOFTWARE.
     <string name="settings_daily_opening_rss_duplicate">このフィードは登録済みです</string>
     <string name="daily_opening_ack_title">毎日のオープニング</string>
     <string name="daily_opening_ack_body">その日に最初の起動で、今日の ToDo・昨日の日記の概要・購読中のフィードの見出しと概要が素材として設定済み API に送られ、生成されたオープニングが対話履歴に書き込まれます。</string>
+    <string name="talk_now_ack_title">ペットが自発話しかける</string>
+    <string name="talk_now_ack_body">ペットは周期的に自発でひとこと話しかけます（既定では 30 分 ± 5 分、1 日最大 3 回）。最近のチャット記録を素材として設定済み API に送り、生成された発話に対話履歴へ書き込まれ、画面の状態に応じてフローティングウィンドウのバブル、チャットページ内、または通知で提示されます。</string>
+    <string name="talk_now_channel_name">ペットの自発話</string>
+    <string name="talk_now_channel_desc">ペットが自発で話しかけた時の通知</string>
+    <string name="talk_now_notification_title">ペットが自発で話しました</string>
+    <string name="settings_talk_now_title">自発話</string>
+    <string name="settings_talk_now_enable">話しかける</string>
+    <string name="settings_talk_now_on">周期的に話しかけます</string>
+    <string name="settings_talk_now_off">話しかけません</string>
+    <string name="settings_talk_now_onlaunch">アプリ起動時も話す</string>
+    <string name="settings_talk_now_onlaunch_on">アプリを開いた時もひとこと話しかけることがあります</string>
+    <string name="settings_talk_now_onlaunch_off">固定周期でのみ話しかけ、起動時には話しません</string>
+    <string name="settings_talk_now_interval_fmt">話しかける間隔：%d 秒</string>
+    <string name="settings_talk_now_jitter_fmt">ランダムな偏移：±%d 秒</string>
+    <string name="settings_talk_now_cap_fmt">1 日の上限：%d 回</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>

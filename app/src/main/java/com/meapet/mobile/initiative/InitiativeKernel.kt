@@ -57,6 +57,13 @@ interface InitiativeInstance {
 
     /** 事件型触发（A3：kernel.subscribe；现需两种、不预造总线——现落 AppLaunch）。 */
     fun events(): List<InitiativeEvent> = emptyList()
+
+    /**
+     * 事件到达（M2 补全的交付段：M1 骨架只记派发日志、没有把事件交到实例，
+     * 决策日志登记「补 M1 骨架而非为实例改契约」）。事件执行与否由实例自决——
+     * 派发 ≠ 调度（A3）；实例若要低打扰，自己在回调里过 [tryDispatch] 闸链。
+     */
+    fun onEvent(event: InitiativeEvent) {}
 }
 
 /**
@@ -86,6 +93,7 @@ class InitiativeKernel(
         instances.values.forEach { inst ->
             if (inst.events().any { it.name == event.name }) {
                 Log.d(TAG, "dispatch event=${event.name} id=${inst.id.value}")
+                inst.onEvent(event)
             }
         }
     }

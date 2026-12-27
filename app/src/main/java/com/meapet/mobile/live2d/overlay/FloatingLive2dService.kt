@@ -744,6 +744,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
         observeAutoScreenTrigger()
         observeOverlayTalkRequest()
+        observeOverlaySpeechRequest()
         observeOverlayWinSize()
         observeAsrAvailability()
         observeToolboxAvailability()
@@ -820,6 +821,22 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 }
+            }
+        }
+    }
+
+    /**
+     * talkNow（self-initiative M2，I3 路由「悬浮窗开着 = 直接说」）的气泡呈现请求：
+     * 内容已落对话历史，这里直接 addBubble 呈现，不进输入框、不等发送
+     * （与 observeOverlayTalkRequest「带草稿」语义区分，见 Live2dRenderState）。
+     */
+    private fun observeOverlaySpeechRequest() {
+        serviceScope.launch {
+            com.meapet.mobile.live2d.Live2dRenderState.overlaySpeechRequest.collect { text ->
+                if (text.isNullOrBlank()) return@collect
+                val incoming = com.meapet.mobile.live2d.Live2dRenderState.takeOverlaySpeechRequest()
+                    ?: return@collect
+                bubbleWindow?.addBubble(incoming)
             }
         }
     }

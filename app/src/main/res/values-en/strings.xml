@@ -1325,6 +1325,21 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_daily_opening_rss_duplicate">This feed is already subscribed</string>
     <string name="daily_opening_ack_title">Daily opening story</string>
     <string name="daily_opening_ack_body">On the first launch of each day, today\'s todos, the summary of yesterday\'s diary and the titles and summaries of your subscribed feeds are sent to your configured API as material, and the resulting opening line is written into chat history.</string>
+    <string name="talk_now_ack_title">Your pet starts conversations on its own</string>
+    <string name="talk_now_ack_body">Your pet proactively says something from time to time (every 30 minutes ± 5 minutes by default, up to 3 times a day): recent chat messages are sent to your configured API as material, the generated line is written into chat history, and it is presented as an overlay bubble, inside the chat page, or as a notification depending on what is on screen.</string>
+    <string name="talk_now_channel_name">Pet initiative</string>
+    <string name="talk_now_channel_desc">Notifications when your pet starts a conversation on its own</string>
+    <string name="talk_now_notification_title">Your pet has something to say</string>
+    <string name="settings_talk_now_title">Speaking on its own</string>
+    <string name="settings_talk_now_enable">Start conversations</string>
+    <string name="settings_talk_now_on">Your pet speaks to you periodically</string>
+    <string name="settings_talk_now_off">Your pet stays quiet unless you speak first</string>
+    <string name="settings_talk_now_onlaunch">Also when the app opens</string>
+    <string name="settings_talk_now_onlaunch_on">It may also say something each time the app opens</string>
+    <string name="settings_talk_now_onlaunch_off">It only speaks on its fixed cycle, not at app launch</string>
+    <string name="settings_talk_now_interval_fmt">Interval: %d seconds</string>
+    <string name="settings_talk_now_jitter_fmt">Random offset: ±%d seconds</string>
+    <string name="settings_talk_now_cap_fmt">Daily limit: %d times</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>

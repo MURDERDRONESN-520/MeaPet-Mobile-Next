@@ -371,6 +371,8 @@ internal fun SettingsScreen(
                         }
                         SettingsCard { DailyOpeningSection(state, settingsViewModel, darkTheme) }
                         SettingsCard { RssFeedsSection(state, settingsViewModel) }
+                        // 主动说点什么（self-initiative M2）：talkNow 实例的开关/叠用/节拍/上限
+                        SettingsCard { TalkNowSection(state, settingsViewModel, darkTheme) }
                     }
 
                     SettingsPage.PET_FORM -> {

@@ -158,6 +158,21 @@ internal const val SCREEN_REC_INTERVAL_STEPS = 37
 internal val SCREEN_REC_JITTER_RANGE = 0f..30f
 internal const val SCREEN_REC_JITTER_STEPS = 5
 
+/**
+ * talkNow「主动周期 x」滑杆（self-initiative M2，I1 出厂 30min±5min）：
+ * 300~7200 秒，steps=22 → 每格 300 秒（5 分钟～2 小时；默认 1800 落在格上）。
+ */
+internal val TALK_NOW_INTERVAL_RANGE = 300f..7200f
+internal const val TALK_NOW_INTERVAL_STEPS = 22
+
+/** talkNow「周期随机偏移 P」滑杆：0~900 秒，steps=8 → 每格 100 秒（默认 300 落在格上）。 */
+internal val TALK_NOW_JITTER_RANGE = 0f..900f
+internal const val TALK_NOW_JITTER_STEPS = 8
+
+/** talkNow「每天主动上限」滑杆（I5 人裁「上限要可由用户设置」）：0~10 次，steps=9 → 每格 1 次（默认 3；0 = 不出声）。 */
+internal val TALK_NOW_CAP_RANGE = 0f..10f
+internal const val TALK_NOW_CAP_STEPS = 9
+
 /** 失焦时保存的扩展（统一 onFocusChanged 样板）。 */
 internal fun Modifier.saveOnFocusChange(action: () -> Unit): Modifier =
     onFocusChanged { if (!it.isFocused) action() }
