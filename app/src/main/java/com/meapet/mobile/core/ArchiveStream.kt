@@ -311,9 +311,20 @@ class ArchiveStream private constructor(
             return if (filled == n) buf else buf.copyOf(filled)
         }
 
-        /** 7z/rar 需要可随机访问：把输入整体物化成临时文件（Android 上 java.io.tmpdir 指向应用 cache 目录）。 */
+        /** 7z/rar 物化用的临时目录；应用启动时注入（cacheDir——本仓临时文件一律放 cacheDir 的惯例）。
+         *  null 时退回系统默认（java.io.tmpdir，Android 上不可靠：可能指向不可写位置）。 */
+        @Volatile
+        var tempDir: File? = null
+
+        /** 7z/rar 需要可随机访问：把输入整体物化成临时文件。目录用 [tempDir]（应用注入 cacheDir），
+         *  没注入才退回 java.io.tmpdir。 */
         private fun materialize(input: InputStream): File {
-            val tmp = File.createTempFile("meapet-archive-", ".tmp")
+            val dir = tempDir
+            val tmp = if (dir != null) {
+                File.createTempFile("meapet-archive-", ".tmp", dir)
+            } else {
+                File.createTempFile("meapet-archive-", ".tmp")
+            }
             try {
                 tmp.outputStream().use { out -> input.copyTo(out) }
             } catch (t: Throwable) {
