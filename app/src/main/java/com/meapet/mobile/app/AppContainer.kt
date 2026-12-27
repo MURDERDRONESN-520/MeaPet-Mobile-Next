@@ -847,13 +847,29 @@ class AppContainer(
         ).also { initiativeKernel.register(it) }
     }
 
-    /** talkNow 生成器（生成侧二段形制的成员；闸 = enabled && acked，同开场白口径）。 */
+    /**
+     * talkNow 生成器（生成侧二段形制的成员；闸 = enabled && acked，同开场白口径）。
+     * 参数完全复用「当前选择」（人裁 2026-12-27）：temperature / max_tokens / protocol /
+     * 档位 / compat 全部现读聊天侧同源，与 ChatService 主聊天与 compact 摘要同一取法
+     * （档位走 resolveEffortWire 校验、compat 走 compatFor）。
+     */
     val talkNowGenerator: com.meapet.mobile.initiative.TalkNowGenerator by lazy {
         com.meapet.mobile.initiative.TalkNowGenerator(
             clientProvider = { apiClient },
             modelProvider = { settingsManager.getModel() },
             acked = { settingsManager.isTalkNowEnabled() && settingsManager.isTalkNowAcked() },
             language = { aiLanguage },
+            protocolProvider = { settingsManager.getProtocol() },
+            temperatureProvider = { settingsManager.getTemperature() },
+            maxTokensProvider = { settingsManager.getMaxTokens() },
+            effortProvider = {
+                val model = settingsManager.getModel()
+                val wire = settingsManager.getReasoningEffort()
+                val providerId = providerStore.providerForModel(model)?.id
+                if (providerId == null) wire
+                else com.meapet.mobile.chat.ChatService.resolveEffortWire(wire, providerStore.effortsFor(providerId, model).values)
+            },
+            compatProvider = { providerStore.compatFor(settingsManager.getModel()) },
         )
     }
 
