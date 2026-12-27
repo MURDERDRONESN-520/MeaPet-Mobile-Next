@@ -45,9 +45,11 @@ sherpaOnnx = "v1.13.0"
 mcpKotlinSdk = "0.10.0"
 markwon = "4.6.2"
 zip4j = "2.11.5"
-# 多格式压缩包导入（rar/tar/gz/7z）：commons-compress 管 tar/7z，junrar 管 rar（RAR≤v7，纯 Java）
+# 多格式压缩包导入（rar/tar/gz/7z）：commons-compress 管 tar/7z，junrar 管 rar
+# （8.1.2：7.5.5 之后有 readLongBigEndian 低 32 位、solid 档案读取损坏、RAR5 等一串修复；
+# 8.x 仍是 Java 8 字节码、仅依赖 slf4j-api，Archive/nextFileHeader/getInputStream 等 API 未变）
 commonsCompress = "1.28.0"
-junrar = "7.5.5"
+junrar = "8.1.2"
 # commons-compress 的 optional 依赖（Gradle 不传递解析）：7z 默认 LZMA2 压缩，读写都要 xz 库
 xz = "1.10"
 shizuku = "13.1.2"
