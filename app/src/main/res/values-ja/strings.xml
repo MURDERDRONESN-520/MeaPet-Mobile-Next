@@ -66,6 +66,12 @@ SOFTWARE.
     <string name="settings_perm_microphone">マイク</string>
     <string name="settings_perm_location">位置情報（おおよそ）</string>
     <string name="settings_perm_overlay_window">他アプリの上に表示</string>
+    <!-- 残留復活（self-initiative I7、2026-12-28 に三档決定） -->
+    <string name="settings_revive_title">起動後にペットを復活</string>
+    <string name="settings_revive_desc">自動起動のみに関係します：自分でアプリを開くことは復活ではありません。/quit またはフローティングウィンドウを自分で閉じるのは明確な終了で、その後の起動では戻りません。システムに kill された場合は終了ではありません。ウィンドウ自体は「前回ウィンドウが開いていた」場合のみ再開するため、開いたことのないウィンドウが出現することはありません。</string>
+    <string name="settings_revive_none">復活しない</string>
+    <string name="settings_revive_overlay">ウィンドウが開いていた時だけ復活</string>
+    <string name="settings_revive_always">常に復活</string>
     <string name="settings_perm_granted">許可済み</string>
     <string name="settings_perm_denied">未許可</string>
     <string name="settings_perm_go_settings">設定を開く</string>

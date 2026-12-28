@@ -187,6 +187,9 @@ class SettingsManager(
     private val KEY_OVERLAY_CONTENT_PROBE_DONE = booleanPreferencesKey(SettingsKeys.OVERLAY_CONTENT_PROBE_DONE)
     private val KEY_OVERLAY_TOUCH_FOLLOW = booleanPreferencesKey(SettingsKeys.OVERLAY_TOUCH_FOLLOW)
     private val KEY_OVERLAY_TOUCH_LOCKED = booleanPreferencesKey(SettingsKeys.OVERLAY_TOUCH_LOCKED)
+    // self-initiative I7（人裁 2026-12-28）：复活档 + 「上次窗在」旗标
+    private val KEY_OVERLAY_LAST_PRESENT = booleanPreferencesKey(SettingsKeys.OVERLAY_LAST_PRESENT)
+    private val KEY_OVERLAY_REVIVE_MODE = stringPreferencesKey(SettingsKeys.OVERLAY_REVIVE_MODE)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_SHOW_AVATAR = booleanPreferencesKey(SettingsKeys.SHOW_AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
@@ -519,6 +522,11 @@ class SettingsManager(
     /** 悬浮窗「触摸穿透锁定」流（默认关）：悬浮窗服务订阅它重建窗口（换 FLAG_NOT_TOUCHABLE）。 */
     val overlayTouchLockedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_OVERLAY_TOUCH_LOCKED] ?: SettingsKeys.Defaults.OVERLAY_TOUCH_LOCKED
+    }
+
+    /** 在场复活档流（I7 三档，设置页订阅）。未知值退化默认档，与 [getOverlayReviveMode] 同一套解析。 */
+    val overlayReviveModeFlow: Flow<com.meapet.mobile.keepalive.ReviveMode> = dataStore.data.map { prefs ->
+        com.meapet.mobile.keepalive.ReviveMode.parse(prefs[KEY_OVERLAY_REVIVE_MODE])
     }
 
     /** 形象摆位的全局偏移（屏幕比例，正=右/下）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -1119,6 +1127,24 @@ class SettingsManager(
     /** 写悬浮窗「触摸穿透锁定」开关（悬浮窗服务订阅 [overlayTouchLockedFlow] 重建窗口）。 */
     suspend fun setOverlayTouchLocked(locked: Boolean) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_TOUCH_LOCKED] = locked }
+    }
+
+    // ── 在场复活档 + 窗在旗标（self-initiative I7，人裁 2026-12-28）──
+    /** 当前复活档（同步读，BOOT 门控用；键缺席/未知值落默认 OVERLAY）。 */
+    fun getOverlayReviveMode(): com.meapet.mobile.keepalive.ReviveMode =
+        com.meapet.mobile.keepalive.ReviveMode.parse(currentPrefs()[KEY_OVERLAY_REVIVE_MODE])
+
+    suspend fun setOverlayReviveMode(mode: com.meapet.mobile.keepalive.ReviveMode) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_REVIVE_MODE] = mode.name.lowercase() }
+    }
+
+    /** 「上次 App 运行时悬浮窗是否在」旗标现值（复活判据输入格）。 */
+    fun isOverlayLastPresent(): Boolean =
+        currentPrefs()[KEY_OVERLAY_LAST_PRESENT] ?: SettingsKeys.Defaults.OVERLAY_LAST_PRESENT
+
+    /** 写窗在旗标：加窗成功落真、真退出落假；被系统杀不经这条路（不落＝保持真）。 */
+    suspend fun setOverlayLastPresent(present: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_LAST_PRESENT] = present }
     }
 
     /**

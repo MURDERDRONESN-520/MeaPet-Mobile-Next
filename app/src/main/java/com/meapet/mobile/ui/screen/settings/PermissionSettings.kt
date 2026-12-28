@@ -34,7 +34,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,6 +66,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.meapet.mobile.R
+import com.meapet.mobile.keepalive.ReviveMode
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.shizuku.ShizukuAuth
@@ -103,6 +107,8 @@ internal fun PermissionPage(
         ShizukuRow(context, tick)
         Spacer(Modifier.height(8.dp))
         OverlaySwitchRow(context, darkTheme, tick)
+        Spacer(Modifier.height(8.dp))
+        ReviveModeRow(state, viewModel)
     }
 
     // 识屏总闸：整卡搬自识屏页（总开关 + 无障碍补救按钮 + 前台检测格，原样不动）
@@ -181,9 +187,51 @@ private fun OverlaySwitchRow(context: Context, darkTheme: Boolean, tick: Int) {
             checked = overlayActive,
             darkTheme = darkTheme,
             onCheckedChange = { on ->
-                if (on) FloatingLive2dService.start(context) else FloatingLive2dService.stop(context)
+                if (on) FloatingLive2dService.start(context) else {
+                    FloatingLive2dService.stop(context)
+                    // 主动关窗 = 真退出（I7 人裁 2026-12-28）：旗标落假，下次 BOOT 按复活档不该复活。
+                    (context.applicationContext as? com.meapet.mobile.app.MeaPetApplication)
+                        ?.container?.markOverlayLastPresent(false)
+                }
             },
         )
+    }
+}
+
+/**
+ * 在场复活档三选一（self-initiative I7，人裁 2026-12-28：不复活 / 悬浮窗情况需要复活 / 任何情况都复活）。
+ * 形照五子棋棋风那一格（ChatSettings 的 FlowRow + FilterChipLike 先例）：窄屏/大字体自动换行。
+ * 这格只管 BOOT 复活路径——用户亲手点开 App 不算复活、照常在场（门不装那条路上）。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReviveModeRow(state: SettingsUiState, viewModel: SettingsViewModel) {
+    Text(
+        text = stringResource(R.string.settings_revive_title),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    Text(
+        text = stringResource(R.string.settings_revive_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(6.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ReviveMode.entries.forEach { mode ->
+            FilterChipLike(
+                label = stringResource(when (mode) {
+                    ReviveMode.NONE -> R.string.settings_revive_none
+                    ReviveMode.OVERLAY -> R.string.settings_revive_overlay
+                    ReviveMode.ALWAYS -> R.string.settings_revive_always
+                }),
+                selected = state.overlayReviveMode == mode,
+                enabled = true,
+                onClick = { viewModel.setOverlayReviveMode(mode) },
+            )
+        }
     }
 }
 

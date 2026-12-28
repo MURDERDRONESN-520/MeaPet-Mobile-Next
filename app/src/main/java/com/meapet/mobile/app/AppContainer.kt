@@ -898,6 +898,11 @@ class AppContainer(
     /** App 启动事件进自发起系统：记近因边界 + 派发 AppLaunch（A3 事件型触发的入口）。 */
     fun noteAppLaunchForInitiative() {
         talkNowLaunchBoundaryMs = System.currentTimeMillis()
+        // 用户亲手点开 App = 用户起算，不是复活（I7 人裁 2026-12-28：门只装 BOOT 复活路径）。
+        // 冷启/热启都问这一格：BOOT 判「不复活」而撤过在场的进程，用户一开 App 就把在场照常立回来，
+        // 否则「不复活」会变成「这个进程里主动说点什么残缺」。幂等：已起过不重排、不重置节拍相位。
+        userLaunchedSeen = true
+        ensureInitiativePresence()
         // touch lazy 保证实例已注册——warmUp 还没跑到时 dispatch 才不会没人接（lazy 构建不读设置值）。
         talkNowInitiative
         initiativeKernel.dispatch(com.meapet.mobile.initiative.InitiativeEvent.AppLaunch)
@@ -915,6 +920,173 @@ class AppContainer(
             jitterMaxMs = settingsManager.getTalkNowJitterSec() * 1000L,
             onBeat = inst::onBeat,
         )
+    }
+
+    // ── 自发起在场（I7 复活仲裁的装配面）──────────────────
+
+    /**
+     * 自发起在场是否已在本进程立起（内存态，同保活注册表——随进程生死、不残留）。
+     *
+     * BOOT 抢跑的那一发 acquire（判红④保生存）**不算立起**：它只抬进程优先级，节拍与窗都没起。
+     * 补起还是撤除由 [arbitrateBootRevival] 按复活档裁决——「先抢生存、后 reconcile」。
+     */
+    @Volatile
+    private var initiativePresenceArmed: Boolean = false
+
+    /**
+     * 自发起在场的启动入口（warmUp 的快照就绪处调）。
+     *
+     * 分叉只有一格：本进程是否经历过 BOOT 唤醒（[com.meapet.mobile.keepalive.BootWakeupSeen]）。
+     * BOOT 起算走复活仲裁，用户起算照常立起。
+     */
+    private suspend fun startInitiativePresence() {
+        if (com.meapet.mobile.keepalive.BootWakeupSeen.seen) {
+            arbitrateBootRevival()
+            return
+        }
+        ensureInitiativePresence()
+    }
+
+    /** BOOT 复活只裁一次（warmUp 与接收器补跑两条触发点共用这把闩）。 */
+    @Volatile
+    private var bootRevivalArbitrated: Boolean = false
+
+    /** 用户是否亲手起算过 App（[noteAppLaunchForInitiative] 落）。用户起算优先于 BOOT 仲裁。 */
+    @Volatile
+    private var userLaunchedSeen: Boolean = false
+
+    /**
+     * 立起自发起在场：内核 start + noop/talkNow 两条节拍 + acquire [PetKeepAlive.INITIATIVE_CONSUMER]。
+     *
+     * 这就是 2026-12-27「进程活着的时候 acquire」的常规路径（M1/A6 交接），也是 I7 之后
+     * **用户起算**的那条：用户亲手点开 App 照常在场，门只装 BOOT 复活路径。
+     * 幂等：已立起直接返回，绝不重排节拍——热启的一次 AppLaunch 不该把 talkNow 的等待重排一遍
+     * （重排会重置 jitter 相位，等于给这一拍续了一次随机延后）。
+     */
+    private fun ensureInitiativePresence() {
+        if (initiativePresenceArmed) return
+        initiativePresenceArmed = true
+        initiativeKernel.start()
+        val noop = noopInitiative
+        initiativePacer.schedule(
+            noop.id,
+            periodMs = 60_000L,
+            jitterMaxMs = 10_000L,
+            onBeat = noop::onBeat,
+        )
+        // M2：talkNow 节拍按当前设置起（30min±5min 出厂默认；改设置由 rescheduleTalkNowBeat 重排）。
+        rescheduleTalkNowBeat()
+        petKeepAlive.acquire(
+            com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER,
+            com.meapet.mobile.keepalive.KeepAliveKind.Background,
+            com.meapet.mobile.keepalive.RestartPolicy.Sticky,
+        )
+    }
+
+    /**
+     * 撤除自发起在场：撤两条节拍 + 撤回 [PetKeepAlive.INITIATIVE_CONSUMER]
+     * （含 BOOT 抢跑那一发——注册表 `release` 对不存在的声明本身静默，两处调用点幂等重叠）。
+     * 注册表空 → `PetKeepAlive` 回调自动撤闹钟链、停保活机器、1002 常驻通知消失：
+     * 这正是被否决的「BOOT 自拉起把保护做成了复活」那一格的撤除面。
+     */
+    private fun disarmInitiativePresence(reason: String) {
+        initiativePresenceArmed = false
+        // 按 id 常量撤节拍，不 touch lazy——不为「撤一条没起过的拍」而把整条实例链构建出来。
+        initiativePacer.cancel(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
+        initiativePacer.cancel(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
+        petKeepAlive.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
+        Log.i(TAG, "自发起在场撤除：$reason")
+    }
+
+    /**
+     * BOOT 复活仲裁（I7，人裁 2026-12-28 三档）。判据要读两格持久事实（复活档 + 上次窗在旗标），
+     * 快照没就绪读不到真值——所以它只能跑在 `awaitLoaded()` 之后，绝不跑在 `onReceive` 同步段
+     * （判红④：boot 冷启 cached 态 adj 905、LMK 在 onReceive 后 ~28ms 下刀）。
+     *
+     * 两个触发点，[bootRevivalArbitrated] 保证只裁一次：
+     * - warmUp（快照就绪时 BOOT 已到）；
+     * - [scheduleBootRevivalArbitration]（BOOT 比 warmUp 晚到时由接收器侧补跑）。
+     *
+     * 起算者由 [com.meapet.mobile.keepalive.BootWakeupSeen] 区分：BOOT 起算按复活档决定「抢跑的在场
+     * 该补全还是该撤除」，并按射程连窗重开（人裁「连同悬浮窗本体一起重开」）；用户起算照常
+     * [ensureInitiativePresence]，与 2026-12-25「触发链脱离前台存活」的既有裁定不冲突——
+     * 复活门只管 BOOT，不管用户亲手打开。
+     *
+     * 陷阱规避（裁决点名）：档 OVERLAY 的判据是旗标本身——被系统杀不自动等于复活，
+     * 没有悬浮窗时不复活，不滑进「无窗也复活」的纯复活档。出厂旗标假＝没开过窗的人第一次 BOOT 不复活。
+     */
+    private suspend fun arbitrateBootRevival() {
+        if (bootRevivalArbitrated) return
+        if (!com.meapet.mobile.keepalive.BootWakeupSeen.seen) return
+        bootRevivalArbitrated = true
+        if (userLaunchedSeen) {
+            // 用户亲手起算优先于 BOOT 仲裁（门只装 BOOT 复活路径）：人在场意愿已经明确表达过，
+            // 复活档不为此把它撤掉。
+            Log.i(TAG, "BOOT 复活仲裁跳过：本进程已有用户起算（用户意愿优先）")
+            ensureInitiativePresence()
+            return
+        }
+        val mode = settingsManager.getOverlayReviveMode()
+        val lastPresent = settingsManager.isOverlayLastPresent()
+        val revive = mode.shouldRevive(lastPresent)
+        val reopen = mode.shouldReopenOverlay(lastPresent)
+        Log.i(TAG, "BOOT 复活仲裁：mode=$mode lastPresent=$lastPresent → revive=$revive reopenWindow=$reopen")
+        if (!revive) {
+            disarmInitiativePresence("复活档=$mode 且上次窗在=$lastPresent（BOOT 起算，不复活）")
+            return
+        }
+        ensureInitiativePresence()
+        if (reopen) reopenOverlayForRevive()
+    }
+
+    /**
+     * BOOT 到达晚于 warmUp 时的补仲裁入口（接收器侧调，内部 launch，不占 `onReceive` 同步段）。
+     * 它堵的是「warmUp 已按用户起算把在场立起、BOOT 随后才到」那一格竞态——不补这一发，
+     * 复活档判「不复活」也会因为 warmUp 抢跑而失效。
+     */
+    fun scheduleBootRevivalArbitration() {
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching {
+                settingsManager.awaitLoaded()
+                arbitrateBootRevival()
+            }.onFailure { Log.w(TAG, "BOOT 复活仲裁失败（在场状态照抢跑结果）", it) }
+        }
+    }
+
+    /**
+     * 复活射程（人裁 2026-12-28「连同悬浮窗本体一起重开」）：BOOT 复活时把悬浮窗服务重新开起来。
+     *
+     * 先 acquire [PetKeepAlive.WINDOW_CONSUMER] 再起窗宿主——与 `MainActivity.startOverlayAndGoBack`
+     * 同一口径，注册表如实记着「窗在」。权限缺失时不抢这一次：服务 `onCreate` 自己会 stopSelf
+     * 并留一行 log，我们不该在它起不来的前提下先立一条窗在场声明。
+     */
+    private fun reopenOverlayForRevive() {
+        if (!android.provider.Settings.canDrawOverlays(context)) {
+            Log.w(TAG, "复活重开窗跳过：悬浮窗权限不在（canDrawOverlays=false）")
+            return
+        }
+        if (com.meapet.mobile.live2d.Live2dRenderState.overlayActive.value) return
+        petKeepAlive.acquire(
+            com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER,
+            com.meapet.mobile.keepalive.KeepAliveKind.WithWindow,
+            com.meapet.mobile.keepalive.RestartPolicy.NotSticky,
+        )
+        com.meapet.mobile.live2d.overlay.FloatingLive2dService.start(context)
+        Log.i(TAG, "复活重开窗：悬浮窗服务已起（BOOT 复活射程，人裁 2026-12-28）")
+    }
+
+    /**
+     * 落「上次窗在」旗标（I7 复活判据的**真退出**侧，人裁 2026-12-28）。
+     *
+     * 供窗外的主动退出入口调用：主界面开关关窗、悬浮窗设置行关窗、`/quit`。
+     * 窗宿主自己的三个出口（加窗成功 / 三击关窗 / 菜单关窗）走 `FloatingLive2dService` 内的同名逻辑。
+     * fire-and-forget：旗标写入不该挡在关窗或退出的路径上；写失败只留一行 log。
+     */
+    fun markOverlayLastPresent(present: Boolean) {
+        applicationScope.launch {
+            runCatching { settingsManager.setOverlayLastPresent(present) }
+                .onFailure { Log.w(TAG, "窗在旗标写入失败 present=$present: ${it.message}") }
+        }
     }
 
     /** 本地 VLM 描述器（readers/LocalVlmReader）：引擎懒取仍走 [smolVlmEngine]
@@ -1525,29 +1697,13 @@ class AppContainer(
             // 且容量探测的 401 会被负缓存。丢弃可能用空 Key 建好的客户端，保证首次请求正确。
             settingsManager.awaitLoaded()
             reloadClient()
-            // 自发起内核启动（self-initiative M1，A5）：awaitLoaded 之后 start + 装配空实例节拍。
-            // 在场需求接线（A6 交接）：进程活着的时候 acquire INITIATIVE_CONSUMER（Background）——
-            // boot 路径的同步 acquire 在 KeepAliveBootReceiver → PetKeepAlive.onBootWakeup（判红④
-            // 次序保持：acquire 赶在这条异步之前）；这里的 acquire 是常规启动路径的补位（warmUp
-            // 晚于/未经历 boot 时）。/quit 全撤见 ChatScreen（release INITIATIVE），否则
-            // 「最后一个需求撤回后机器才下线」不成立。DEBUG 骨架 SKELETON 随本格退役。
-            launch {
-                initiativeKernel.start()
-                val inst = noopInitiative
-                initiativePacer.schedule(
-                    inst.id,
-                    periodMs = 60_000L,
-                    jitterMaxMs = 10_000L,
-                    onBeat = inst::onBeat,
-                )
-                // M2：talkNow 节拍按当前设置起（30min±5min 出厂默认；改设置由 rescheduleTalkNowBeat 重排）。
-                rescheduleTalkNowBeat()
-                petKeepAlive.acquire(
-                    com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER,
-                    com.meapet.mobile.keepalive.KeepAliveKind.Background,
-                    com.meapet.mobile.keepalive.RestartPolicy.Sticky,
-                )
-            }
+            // 自发起在场启动（self-initiative M1/A5 + I7 复活仲裁）：awaitLoaded 之后走
+            // startInitiativePresence——BOOT 起算按复活档裁决「抢跑的在场该补全还是该撤除」，
+            // 用户起算照常立起。boot 路径的同步抢跑 acquire 在 KeepAliveBootReceiver →
+            // PetKeepAlive.onBootWakeup（判红④：acquire 赶在这条异步之前，先抢生存）；
+            // 补全/撤除/连窗重开都在这条快照就绪之后做（后 reconcile）。/quit 全撤见 ChatScreen。
+            // DEBUG 骨架 SKELETON 随 M1 退役。
+            launch { startInitiativePresence() }
             // MCP 服务器连接与工具发现：配置为空时只是订阅一次空列表，不产生网络请求。
             mcpManager.start()
             // 首次启动后台探测上下文容量（失败降级兜底；手填值优先，不覆盖）

@@ -32,6 +32,11 @@ import android.util.Log
  * 里 `container = AppContainer(this)` 是同步的，`petKeepAlive` lazy 构建无网络/无 IO）。
  *
  * BEAT 一拍只重排链、不起服务（判红⑤：alarm 唤醒无 FGS 豁免）。
+ *
+ * BOOT 分支的复活门控（I7，人裁 2026-12-28「先抢生存、后 reconcile」形制）：这里只落
+ * [BootWakeupSeen] 旗标 + 保持无条件快 acquire（判红④：cached 态 adj 905、LMK 在 onReceive
+ * 后 ~28ms 下刀，复活决策要读 DataStore 快照，等不起）。按复活档撤除抢跑需求、以及连窗重开，
+ * 都在 warmUp 的快照就绪处做——见 `AppContainer.warmUp` 的 reconcile 段。
  */
 class KeepAliveBootReceiver : BroadcastReceiver() {
 
@@ -47,7 +52,15 @@ class KeepAliveBootReceiver : BroadcastReceiver() {
         }
         when (intent.action) {
             KeepAliveChain.ACTION_BEAT -> keepAlive.onBeat()
-            else -> keepAlive.onBootWakeup()
+            else -> {
+                // 同步置位「本进程经历过 BOOT 起算」——warmUp 与补仲裁都靠它区分
+                // BOOT 被动起算与用户起算；绝不排到任何异步之后（判红④）。
+                BootWakeupSeen.mark()
+                keepAlive.onBootWakeup()
+                // BOOT 可能比 warmUp 的快照就绪更晚到（那时 warmUp 已按「无 BOOT」立起在场）。
+                // 补仲裁入口在容器侧内部 launch，不占这条同步段。
+                runCatching { app?.container?.scheduleBootRevivalArbitration() }
+            }
         }
     }
 

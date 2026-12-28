@@ -1011,6 +1011,8 @@ class MainActivity : ComponentActivity() {
             FloatingLive2dService.stop(this)
             // M 迁移（12-26）：窗停 → 撤回窗在场需求（最后一个需求撤回时链与机器一并下线）
             container.petKeepAlive.release(PetKeepAlive.WINDOW_CONSUMER)
+            // 主动关窗 = 真退出（I7 人裁 2026-12-28）：旗标落假，下次 BOOT 按复活档不该复活。
+            container.markOverlayLastPresent(false)
         } else {
             ensureThen(ManagedPermission.SYSTEM_ALERT_WINDOW, ::overlayEnsureJob) { proceedOverlayToggle() }
         }

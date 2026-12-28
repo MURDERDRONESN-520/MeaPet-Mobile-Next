@@ -205,6 +205,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 closeMenuIntent()
                 mainHandler.removeCallbacks(pendingShowPoetry)
                 Log.d(TAG, "Triple-tap: closing overlay")
+                // 主动关窗 = 真退出的一种（I7 人裁 2026-12-28），旗标落假：下次 BOOT 不复活。
+                markOverlayPresent(false)
                 stopSelf()
             }
             else -> Unit
@@ -1181,6 +1183,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
 
         windowManager?.addView(glSurfaceView, layoutParams)
+        // 窗真在的读数落盘（I7 复活判据的输入格，人裁 2026-12-28）：旗标记的是「退出前那一刻窗在不在」。
+        // 只有加窗成功才算在——onCreate 里权限缺失/无模型/加载失败那几发 stopSelf 不经过这里。
+        markOverlayPresent(true)
         // 建窗即投一次绘制目标（立绘绝对尺度）：与 applyModelAspect 里的补投双保险——
         // 模型已就绪的暖启动这发就能落地，冷启动由模型就绪回调补。
         pushDrawTarget()
@@ -1787,11 +1792,29 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     // ================ Overlay sub-windows ================
 
+    /**
+     * 写「上次窗在」旗标（I7 复活判据输入格，人裁 2026-12-28）。
+     * 只在**窗宿主自己知道**的三个出口调：加窗成功真、三击关窗假、菜单关窗假。
+     * `onDestroy` 不调它——服务被系统杀时 onDestroy 也照跑，在那儿落假会把「意外」写成「真退出」，
+     * 正是裁决点名要避免的那一格。
+     */
+    private fun markOverlayPresent(present: Boolean) {
+        (application as? MeaPetApplication)?.container?.let { container ->
+            container.applicationScope.launch {
+                runCatching { container.settingsManager.setOverlayLastPresent(present) }
+                    .onFailure { Log.w(TAG, "窗在旗标写入失败 present=$present: ${it.message}") }
+            }
+        }
+    }
+
     private fun initOverlayWindows() {
         bubbleWindow = OverlayBubbleWindow(this).also { it.setAnchor(anchorRect()) }
         menuWindow = OverlayMenuWindow(
             context = this,
-            onCloseOverlay = { stopSelf() },
+            onCloseOverlay = {
+                markOverlayPresent(false)   // 窗菜单关 = 主动关窗 = 真退出（I7）
+                stopSelf()
+            },
             onOpenInput = { toggleInputWindow() },
             isLocked = { touchHandler.locked },
             onToggleLock = { toggleLock() },

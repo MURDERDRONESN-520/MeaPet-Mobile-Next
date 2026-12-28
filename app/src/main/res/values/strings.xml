@@ -67,6 +67,12 @@ SOFTWARE.
     <string name="settings_perm_microphone">麦克风</string>
     <string name="settings_perm_location">位置（大致）</string>
     <string name="settings_perm_overlay_window">显示在其他应用上层</string>
+    <!-- 在场复活档（self-initiative I7，人裁 2026-12-28 三档） -->
+    <string name="settings_revive_title">开机后复活桌宠</string>
+    <string name="settings_revive_desc">只管开机自启那一格：你亲手点开 App 不算复活，照常在场。/quit 或自己关掉悬浮窗是真退出，之后开机不再自行回来；被系统杀掉不算退出。悬浮窗本体只在「上次窗开着」时才重开——没开过窗就不会凭空出现。</string>
+    <string name="settings_revive_none">不复活</string>
+    <string name="settings_revive_overlay">仅悬浮窗在时复活</string>
+    <string name="settings_revive_always">任何情况都复活</string>
     <string name="settings_perm_granted">已允许</string>
     <string name="settings_perm_denied">未允许</string>
     <string name="settings_perm_go_settings">去设置</string>

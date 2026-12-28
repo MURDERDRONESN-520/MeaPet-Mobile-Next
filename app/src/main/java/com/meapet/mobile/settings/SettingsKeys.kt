@@ -500,6 +500,22 @@ object SettingsKeys {
     /** 悬浮窗「触摸穿透锁定」：true 时窗口带 FLAG_NOT_TOUCHABLE，完全不响应触摸（overlay-touch-lock）。 */
     const val OVERLAY_TOUCH_LOCKED = "overlay_touch_locked"
 
+    /**
+     * 「上次 App 运行时悬浮窗是否在」旗标（self-initiative-system I7，人裁 2026-12-28）。
+     * 复活判据的输入格：加窗成功落真；真退出（`/quit` / 主动关悬浮窗）落假；被系统杀不落（保持真＝意外）。
+     * 旗标语义＝「退出前那一刻窗在不在」，不是「曾经开过窗」。它随进程内存不残留，故落盘。
+     * **入白名单**：换机后复活档不该被换机的出厂默认改写（与 talk_now_enabled 同类）。
+     */
+    const val OVERLAY_LAST_PRESENT = "overlay_last_present"
+
+    /**
+     * 在场复活档（self-initiative-system I7，人裁 2026-12-28 三档：不复活 / 悬浮窗情况需要复活 / 任何情况都复活）。
+     * 存 [com.meapet.mobile.keepalive.ReviveMode] 的枚举名小写；默认 OVERLAY（真场景）。
+     * 门只装 BOOT 复活路径——用户自己点开 App 不算复活、照常 acquire（与 2026-12-25「触发链脱离前台存活」不冲突）。
+     * **入白名单**：用户定过的偏好。
+     */
+    const val OVERLAY_REVIVE_MODE = "overlay_revive_mode"
+
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
     /**
@@ -741,6 +757,10 @@ object SettingsKeys {
         const val OVERLAY_CONTENT_PROBE_DONE = false
         const val OVERLAY_TOUCH_FOLLOW = true
         const val OVERLAY_TOUCH_LOCKED = false
+        /** 出厂无「上次窗在」记录＝假：没开过窗的人第一次 BOOT 不该被复活（I7 陷阱规避）。 */
+        const val OVERLAY_LAST_PRESENT = false
+        /** 复活档出厂默认 OVERLAY（人裁 2026-12-28 的真场景那一档）。 */
+        const val OVERLAY_REVIVE_MODE = "overlay"
         const val AVATAR = ""
         const val SHOW_AVATAR = true
         const val PET_TEXTURE_MAX_EDGE = 2048
@@ -845,6 +865,8 @@ object BackupExportKeys {
         // （人裁 2026-12-23T00:30:15「纯加、后兼容代价不存在」）；歌单与条目归属不在这里——
         // 它们是 filesDir/music 里那份 JSON，随 MUSIC 类别的 bundle 走。
         SettingsKeys.MUSIC_CURRENT_ENTRY, SettingsKeys.MUSIC_PLAY_MODE,
+        // 2026-12-28 self-initiative I7：复活档是用户定过的偏好，换机不该被出厂默认改写
+        SettingsKeys.OVERLAY_REVIVE_MODE,
     )
 
     val INT = listOf(
@@ -918,6 +940,9 @@ object BackupExportKeys {
         SettingsKeys.TALK_NOW_ENABLED, SettingsKeys.TALK_NOW_ACKED, SettingsKeys.TALK_NOW_ON_LAUNCH,
         // 2026-12-23 音乐：两个后台播放开关（自动关音乐是总闸，锁屏继续播是独立布尔）
         SettingsKeys.MUSIC_AUTO_STOP_ON_EXIT, SettingsKeys.MUSIC_KEEP_PLAYING_WHEN_LOCKED,
+        // 2026-12-28 self-initiative I7：「上次窗在」旗标是用户用出来的状态（不能从官方重新获取），
+        // 换机后它决定第一次 BOOT 该不该复活——不落出厂假值。复活档本体在 STRING 表。
+        SettingsKeys.OVERLAY_LAST_PRESENT,
     )
 
     val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + LONG + STRING_SET + BOOL

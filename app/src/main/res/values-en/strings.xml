@@ -66,6 +66,12 @@ SOFTWARE.
     <string name="settings_perm_microphone">Microphone</string>
     <string name="settings_perm_location">Location (coarse)</string>
     <string name="settings_perm_overlay_window">Display over other apps</string>
+    <!-- Presence revival (self-initiative I7, three modes decided 2026-12-28) -->
+    <string name="settings_revive_title">Revive the pet after boot</string>
+    <string name="settings_revive_desc">This only covers auto-start at boot — opening the app yourself is never a revival. /quit or closing the floating window is a real exit, and the pet stays away after that; being killed by the system is not an exit. The floating window itself is reopened only when it was open last time, so a window you never opened will not appear out of nowhere.</string>
+    <string name="settings_revive_none">Never revive</string>
+    <string name="settings_revive_overlay">Revive only if the window was open</string>
+    <string name="settings_revive_always">Always revive</string>
     <string name="settings_perm_granted">Allowed</string>
     <string name="settings_perm_denied">Not allowed</string>
     <string name="settings_perm_go_settings">Open settings</string>
