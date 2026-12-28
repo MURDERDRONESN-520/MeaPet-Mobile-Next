@@ -83,6 +83,17 @@ class KeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // I7 入场门（2026-12-29 档1 判红后补）：系统按 `start-requested` 重发 crashed service
+        // 时直接进 onCreate，绕过 App 侧复活裁决。注册表空 = 没有真实在场需求，
+        // 起机器只会在通知栏留下 1002 常驻通知（原实现 onCreate 无条件 refreshForeground，
+        // 空注册表检查却排在 onStartCommand，通知已经发出去了）。空注册表直接 stopSelf。
+        val registry = (applicationContext as? com.meapet.mobile.app.MeaPetApplication)
+            ?.container?.keepAliveRegistry
+        if (registry == null || !registry.hasAny()) {
+            Log.w(TAG, "onCreate dropped: empty registry（系统重发服务？无真实在场需求）")
+            stopSelf()
+            return
+        }
         createNotificationChannel()
         refreshForeground()
         observeMusicMedia()

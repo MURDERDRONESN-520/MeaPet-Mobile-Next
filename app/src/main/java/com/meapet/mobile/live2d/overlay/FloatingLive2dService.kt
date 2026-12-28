@@ -716,6 +716,20 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     override fun onCreate() {
         super.onCreate()
+        // I7 入场门（2026-12-29 档1 判红后补）：系统按 `start-requested` / `for connection`
+        // 重发 crashed service 时**直接进 onCreate**，绕过 App 侧复活裁决与显式 start 调用方。
+        // 契约「谁要用就注册下」——注册表里没有 WINDOW_CONSUMER 声明，就没有真实的开窗意愿：
+        // 直接 stopSelf，不建窗、不置 overlayActive（用户主动开窗的三条路均先 acquire 了该需求）。
+        val registry = (applicationContext as? MeaPetApplication)?.container?.keepAliveRegistry
+        if (registry == null || !registry.activeConsumers().contains(
+                com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER
+            )
+        ) {
+            Log.w(TAG, "onCreate dropped: no WINDOW_CONSUMER demand（系统重发服务？无真实开窗意愿）")
+            Live2dRenderState.setOverlayActive(false)
+            stopSelf()
+            return
+        }
         // shuttingDown 是共享 StateFlow（全局），上次关闭时置位过；新 Service 必须重置，
         // 否则渲染器每帧开头的 shuttingDown 检查恒为 true → 模型永不加载（透明僵尸窗）
         Live2dRenderState.setShuttingDown(false)

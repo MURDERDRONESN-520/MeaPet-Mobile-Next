@@ -187,11 +187,21 @@ private fun OverlaySwitchRow(context: Context, darkTheme: Boolean, tick: Int) {
             checked = overlayActive,
             darkTheme = darkTheme,
             onCheckedChange = { on ->
-                if (on) FloatingLive2dService.start(context) else {
+                val container = (context.applicationContext as? com.meapet.mobile.app.MeaPetApplication)?.container
+                if (on) {
+                    // 与 MainActivity.startOverlayAndGoBack 同一口径：先立窗在场需求，再起窗宿主
+                    // （FloatingLive2dService.onCreate 的入场门认这个声明，系统重发服务则没有）。
+                    container?.petKeepAlive?.acquire(
+                        com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER,
+                        com.meapet.mobile.keepalive.KeepAliveKind.WithWindow,
+                        com.meapet.mobile.keepalive.RestartPolicy.NotSticky,
+                    )
+                    FloatingLive2dService.start(context)
+                } else {
                     FloatingLive2dService.stop(context)
+                    container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
                     // 主动关窗 = 真退出（I7 人裁 2026-12-28）：旗标落假，下次 BOOT 按复活档不该复活。
-                    (context.applicationContext as? com.meapet.mobile.app.MeaPetApplication)
-                        ?.container?.markOverlayLastPresent(false)
+                    container?.markOverlayLastPresent(false)
                 }
             },
         )
