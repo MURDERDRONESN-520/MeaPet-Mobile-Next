@@ -898,11 +898,10 @@ class AppContainer(
     /** App 启动事件进自发起系统：记近因边界 + 派发 AppLaunch（A3 事件型触发的入口）。 */
     fun noteAppLaunchForInitiative() {
         talkNowLaunchBoundaryMs = System.currentTimeMillis()
-        // 用户亲手点开 App = 用户起算，不是复活（I7 人裁 2026-12-28：门只装 BOOT 复活路径）。
-        // 冷启/热启都问这一格：BOOT 判「不复活」而撤过在场的进程，用户一开 App 就把在场照常立回来，
-        // 否则「不复活」会变成「这个进程里主动说点什么残缺」。幂等：已起过不重排、不重置节拍相位。
-        userLaunchedSeen = true
-        ensureInitiativePresence()
+        // 不在这里立常驻在场需求（免检判据已剔除，2026-12-28 真机反证裁定）：
+        // 「用户亲手点开 App 照常在场」等于「恒复活」——开机后桌面会以 MAIN/LAUNCHER 拉起
+        // MainActivity，任何档位都会被这条免检架空。在场判据只有一格：复活档 + 上次窗在旗标，
+        // 由 [reconcileInitiativePresence] 统一裁决，AppLaunch 只管事件派发。
         // touch lazy 保证实例已注册——warmUp 还没跑到时 dispatch 才不会没人接（lazy 构建不读设置值）。
         talkNowInitiative
         initiativeKernel.dispatch(com.meapet.mobile.initiative.InitiativeEvent.AppLaunch)
@@ -928,40 +927,26 @@ class AppContainer(
      * 自发起在场是否已在本进程立起（内存态，同保活注册表——随进程生死、不残留）。
      *
      * BOOT 抢跑的那一发 acquire（判红④保生存）**不算立起**：它只抬进程优先级，节拍与窗都没起。
-     * 补起还是撤除由 [arbitrateBootRevival] 按复活档裁决——「先抢生存、后 reconcile」。
+     * 补起还是撤除由 [reconcileInitiativePresence] 按复活档裁决——「先抢生存、后 reconcile」。
      */
     @Volatile
     private var initiativePresenceArmed: Boolean = false
 
     /**
-     * 自发起在场的启动入口（warmUp 的快照就绪处调）。
-     *
-     * 分叉只有一格：本进程是否经历过 BOOT 唤醒（[com.meapet.mobile.keepalive.BootWakeupSeen]）。
-     * BOOT 起算走复活仲裁，用户起算照常立起。
+     * 复活裁决是否已落定（null = 未裁）。接收器侧 [shouldGrabBootSurvival] 同步读它：
+     * 判红④要的是「BOOT 到达即同步 acquire 赶在 LMK 之前」，这一发不能等 DataStore 快照；
+     * 若裁决已经落定且判「不复活」，BOOT 广播晚到时就不该再抢跑立起在场。
      */
-    private suspend fun startInitiativePresence() {
-        if (com.meapet.mobile.keepalive.BootWakeupSeen.seen) {
-            arbitrateBootRevival()
-            return
-        }
-        ensureInitiativePresence()
-    }
-
-    /** BOOT 复活只裁一次（warmUp 与接收器补跑两条触发点共用这把闩）。 */
     @Volatile
-    private var bootRevivalArbitrated: Boolean = false
+    private var revivalDecided: Boolean? = null
 
-    /** 用户是否亲手起算过 App（[noteAppLaunchForInitiative] 落）。用户起算优先于 BOOT 仲裁。 */
-    @Volatile
-    private var userLaunchedSeen: Boolean = false
+    /** 接收器侧同步问：BOOT 这一拍该不该抢跑 acquire（无磁盘 IO，不拖 `onReceive`）。 */
+    fun shouldGrabBootSurvival(): Boolean = revivalDecided != false
 
     /**
      * 立起自发起在场：内核 start + noop/talkNow 两条节拍 + acquire [PetKeepAlive.INITIATIVE_CONSUMER]。
      *
-     * 这就是 2026-12-27「进程活着的时候 acquire」的常规路径（M1/A6 交接），也是 I7 之后
-     * **用户起算**的那条：用户亲手点开 App 照常在场，门只装 BOOT 复活路径。
-     * 幂等：已立起直接返回，绝不重排节拍——热启的一次 AppLaunch 不该把 talkNow 的等待重排一遍
-     * （重排会重置 jitter 相位，等于给这一拍续了一次随机延后）。
+     * 只由 [reconcileInitiativePresence] 在复活档放行时调用。幂等：已立起直接返回，绝不重排节拍。
      */
     private fun ensureInitiativePresence() {
         if (initiativePresenceArmed) return
@@ -999,58 +984,35 @@ class AppContainer(
     }
 
     /**
-     * BOOT 复活仲裁（I7，人裁 2026-12-28 三档）。判据要读两格持久事实（复活档 + 上次窗在旗标），
-     * 快照没就绪读不到真值——所以它只能跑在 `awaitLoaded()` 之后，绝不跑在 `onReceive` 同步段
-     * （判红④：boot 冷启 cached 态 adj 905、LMK 在 onReceive 后 ~28ms 下刀）。
+     * 在场复活裁决（I7，人裁 2026-12-28 三档 + 2026-12-28 真机反证更正）。
      *
-     * 两个触发点，[bootRevivalArbitrated] 保证只裁一次：
-     * - warmUp（快照就绪时 BOOT 已到）；
-     * - [scheduleBootRevivalArbitration]（BOOT 比 warmUp 晚到时由接收器侧补跑）。
+     * **唯一判据 = 复活档 + 上次窗在旗标**（[ReviveMode.shouldRevive]），不设任何免检：
+     * 2026-12-28 真机实测旧实现把「用户点开 App」当免检，开机时桌面以 MAIN/LAUNCHER
+     * 拉起 MainActivity（比 BOOT_COMPLETED 早 1.03s）就把档2架空了——「用户亲手点开 App
+     * 照常在场」等于「恒复活」。故删去该免检，在场判据只此一格。
      *
-     * 起算者由 [com.meapet.mobile.keepalive.BootWakeupSeen] 区分：BOOT 起算按复活档决定「抢跑的在场
-     * 该补全还是该撤除」，并按射程连窗重开（人裁「连同悬浮窗本体一起重开」）；用户起算照常
-     * [ensureInitiativePresence]，与 2026-12-25「触发链脱离前台存活」的既有裁定不冲突——
-     * 复活门只管 BOOT，不管用户亲手打开。
+     * 跑在 warmUp 的 `awaitLoaded()` 之后——判据要读两格持久事实，快照没就绪读不到真值；
+     * 绝不跑在 `onReceive` 同步段（判红④：boot 冷启 cached 态 adj 905、LMK 在 onReceive 后 ~28ms 下刀）。
+     * 抢跑 acquire 由 `onBootWakeup` 同步承担，这里按裁决补全或撤除（「先抢生存、后 reconcile」）。
      *
-     * 陷阱规避（裁决点名）：档 OVERLAY 的判据是旗标本身——被系统杀不自动等于复活，
-     * 没有悬浮窗时不复活，不滑进「无窗也复活」的纯复活档。出厂旗标假＝没开过窗的人第一次 BOOT 不复活。
+     * 射程（人裁「连同悬浮窗本体一起重开」）：档 OVERLAY 且旗标真时，
+     * [ReviveMode.shouldReopenOverlay] 为真 → acquire `WINDOW_CONSUMER` + 起窗宿主。
+     * 陷阱规避：档 OVERLAY 的判据是旗标本身——被系统杀不自动等于复活，没有悬浮窗时不复活，
+     * 不滑进「无窗也复活」的纯复活档；出厂旗标假＝没开过窗的人第一次 BOOT 不复活。
      */
-    private suspend fun arbitrateBootRevival() {
-        if (bootRevivalArbitrated) return
-        if (!com.meapet.mobile.keepalive.BootWakeupSeen.seen) return
-        bootRevivalArbitrated = true
-        if (userLaunchedSeen) {
-            // 用户亲手起算优先于 BOOT 仲裁（门只装 BOOT 复活路径）：人在场意愿已经明确表达过，
-            // 复活档不为此把它撤掉。
-            Log.i(TAG, "BOOT 复活仲裁跳过：本进程已有用户起算（用户意愿优先）")
-            ensureInitiativePresence()
-            return
-        }
+    private suspend fun reconcileInitiativePresence() {
         val mode = settingsManager.getOverlayReviveMode()
         val lastPresent = settingsManager.isOverlayLastPresent()
         val revive = mode.shouldRevive(lastPresent)
         val reopen = mode.shouldReopenOverlay(lastPresent)
-        Log.i(TAG, "BOOT 复活仲裁：mode=$mode lastPresent=$lastPresent → revive=$revive reopenWindow=$reopen")
+        revivalDecided = revive
+        Log.i(TAG, "在场复活裁决：mode=$mode lastPresent=$lastPresent → revive=$revive reopenWindow=$reopen")
         if (!revive) {
-            disarmInitiativePresence("复活档=$mode 且上次窗在=$lastPresent（BOOT 起算，不复活）")
+            disarmInitiativePresence("复活档=$mode 且上次窗在=$lastPresent（不复活）")
             return
         }
         ensureInitiativePresence()
         if (reopen) reopenOverlayForRevive()
-    }
-
-    /**
-     * BOOT 到达晚于 warmUp 时的补仲裁入口（接收器侧调，内部 launch，不占 `onReceive` 同步段）。
-     * 它堵的是「warmUp 已按用户起算把在场立起、BOOT 随后才到」那一格竞态——不补这一发，
-     * 复活档判「不复活」也会因为 warmUp 抢跑而失效。
-     */
-    fun scheduleBootRevivalArbitration() {
-        applicationScope.launch(Dispatchers.IO) {
-            runCatching {
-                settingsManager.awaitLoaded()
-                arbitrateBootRevival()
-            }.onFailure { Log.w(TAG, "BOOT 复活仲裁失败（在场状态照抢跑结果）", it) }
-        }
     }
 
     /**
@@ -1697,13 +1659,12 @@ class AppContainer(
             // 且容量探测的 401 会被负缓存。丢弃可能用空 Key 建好的客户端，保证首次请求正确。
             settingsManager.awaitLoaded()
             reloadClient()
-            // 自发起在场启动（self-initiative M1/A5 + I7 复活仲裁）：awaitLoaded 之后走
-            // startInitiativePresence——BOOT 起算按复活档裁决「抢跑的在场该补全还是该撤除」，
-            // 用户起算照常立起。boot 路径的同步抢跑 acquire 在 KeepAliveBootReceiver →
-            // PetKeepAlive.onBootWakeup（判红④：acquire 赶在这条异步之前，先抢生存）；
-            // 补全/撤除/连窗重开都在这条快照就绪之后做（后 reconcile）。/quit 全撤见 ChatScreen。
-            // DEBUG 骨架 SKELETON 随 M1 退役。
-            launch { startInitiativePresence() }
+            // 自发起在场裁决（self-initiative M1/A5 + I7）：awaitLoaded 之后按复活档 + 上次窗在
+            // 旗标统一裁决——判据只此一格，不设「用户点开 App」免检。
+            // boot 路径的同步抢跑 acquire 在 KeepAliveBootReceiver → PetKeepAlive.onBootWakeup
+            // （判红④：acquire 赶在这条异步之前，先抢生存）；补全/撤除/连窗重开都在这条快照就绪
+            // 之后做（后 reconcile）。/quit 全撤见 ChatScreen。DEBUG 骨架 SKELETON 随 M1 退役。
+            launch { reconcileInitiativePresence() }
             // MCP 服务器连接与工具发现：配置为空时只是订阅一次空列表，不产生网络请求。
             mcpManager.start()
             // 首次启动后台探测上下文容量（失败降级兜底；手填值优先，不覆盖）
