@@ -1795,16 +1795,11 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     /**
      * 写「上次窗在」旗标（I7 复活判据输入格，人裁 2026-12-28）。
      * 只在**窗宿主自己知道**的三个出口调：加窗成功真、三击关窗假、菜单关窗假。
-     * `onDestroy` 不调它——服务被系统杀时 onDestroy 也照跑，在那儿落假会把「意外」写成「真退出」，
-     * 正是裁决点名要避免的那一格。
+     * `onDestroy` 不调它——服务被系统杀时 onDestroy 也照跑，在那儿落假会把「意外」写成「真退出」。
+     * 统一委托容器的写入口（Mutex 串行 + 落假一并撤在场），不再自开一条并发 launch。
      */
     private fun markOverlayPresent(present: Boolean) {
-        (application as? MeaPetApplication)?.container?.let { container ->
-            container.applicationScope.launch {
-                runCatching { container.settingsManager.setOverlayLastPresent(present) }
-                    .onFailure { Log.w(TAG, "窗在旗标写入失败 present=$present: ${it.message}") }
-            }
-        }
+        (application as? MeaPetApplication)?.container?.markOverlayLastPresent(present)
     }
 
     private fun initOverlayWindows() {

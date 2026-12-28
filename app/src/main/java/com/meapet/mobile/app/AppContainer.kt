@@ -77,6 +77,8 @@ import com.meapet.mobile.update.UpdateChecker
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -1037,17 +1039,31 @@ class AppContainer(
         Log.i(TAG, "复活重开窗：悬浮窗服务已起（BOOT 复活射程，人裁 2026-12-28）")
     }
 
+    /** 旗标写入串行闸：加窗落真与关窗落假不得并发交错，否则后到的写入可能被先发的协程覆写。 */
+    private val overlayFlagMutex = Mutex()
+
     /**
-     * 落「上次窗在」旗标（I7 复活判据的**真退出**侧，人裁 2026-12-28）。
+     * 落「上次窗在」旗标（I7 复活判据的输入格，人裁 2026-12-28）。
      *
-     * 供窗外的主动退出入口调用：主界面开关关窗、悬浮窗设置行关窗、`/quit`。
-     * 窗宿主自己的三个出口（加窗成功 / 三击关窗 / 菜单关窗）走 `FloatingLive2dService` 内的同名逻辑。
-     * fire-and-forget：旗标写入不该挡在关窗或退出的路径上；写失败只留一行 log。
+     * 所有出口统一走这一个写入口：窗宿主（加窗成功真 / 三击关窗假 / 菜单关窗假）、
+     * 主界面开关关窗、权限页开关关窗、`/quit`。`onDestroy` 不调它——服务被系统杀时
+     * onDestroy 也照跑，在那儿落假会把「意外」写成「真退出」。
+     *
+     * **落假 = 明确退出**：除了旗标落假，还须撤掉自发起在场（[disarmInitiativePresence]）。
+     * 2026-12-29 真机判红：档2 复活后主动关窗，旗标确实落假、窗也撤了，却仍持
+     * `INITIATIVE_CONSUMER` + 两条节拍 + 闹钟链 + 1002 常驻通知——「明确退出」成了只关窗、
+     * 不退出在场（与 `/quit` 的全撤不对称）。落假时一并撤，才对得上「明确退出后不复活」。
+     * fire-and-forget + Mutex 串行：不挡关窗路径，且并发写入按到序落盘；写失败只留一行 log。
      */
     fun markOverlayLastPresent(present: Boolean) {
         applicationScope.launch {
-            runCatching { settingsManager.setOverlayLastPresent(present) }
-                .onFailure { Log.w(TAG, "窗在旗标写入失败 present=$present: ${it.message}") }
+            overlayFlagMutex.withLock {
+                runCatching { settingsManager.setOverlayLastPresent(present) }
+                    .onFailure { Log.w(TAG, "窗在旗标写入失败 present=$present: ${it.message}") }
+                if (!present) {
+                    disarmInitiativePresence("明确退出：主动关窗 /quit（旗标落假，一并撤在场）")
+                }
+            }
         }
     }
 
