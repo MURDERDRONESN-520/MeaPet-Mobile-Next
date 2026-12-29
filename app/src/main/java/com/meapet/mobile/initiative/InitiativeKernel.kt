@@ -19,6 +19,7 @@
 package com.meapet.mobile.initiative
 
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -33,12 +34,21 @@ import java.util.concurrent.ConcurrentHashMap
 @JvmInline
 value class InitiativeId(val value: String)
 
+/** 实例自带的周期节拍规格（微服务式自治：实例自带参数，内核不认任何设置键）。 */
+data class BeatSpec(val periodMs: Long, val jitterMaxMs: Long)
+
 /**
  * 分槽接口的实例形状（A3 已裁：分槽、统一实例——依据 DSH「能力边界清晰」）。
- * 实例不发明机制，只组合模块（A0）；M2 的 talkNow 按 A3 形状扩槽。
+ * 实例不发明机制，只组合模块（A0）；实例自带开关、作息闸、守卫与节拍规格，注册即上线。
  */
 interface InitiativeInstance {
     val id: InitiativeId
+
+    /**
+     * 周期节拍规格；返回 null = 纯事件型实例（不排周期拍，如 M4 开场白）。
+     * 由内核 [InitiativeKernel.register] 自动排程、[InitiativeKernel.reschedule] 现读重排。
+     */
+    fun beatSpec(): BeatSpec? = null
 
     /** 实例自带开关（第七层：每实例自带，无系统总闸）。 */
     fun isEnabled(): Boolean
@@ -67,25 +77,48 @@ interface InitiativeInstance {
 }
 
 /**
- * 内核。注册表内存态、随进程生死（声明不残留——同保活注册表的形）。
- * start 只起内核侧登记与事件派发骨架；节拍由实例经 [pacer] 自己 schedule（A1）。
+ * 内核 = 调度器 + 注册表 + 仲裁闸链 + 观测（A0）。注册表内存态、随进程生死（声明不残留）。
+ *
+ * 微服务式自治：内核不认识任何具体实例或设置键，只按 [InitiativeInstance.beatSpec] 排程与重排；
+ * 实例注册即上线、撤注册即下线，装配侧无需总控函数。「在场需求（保活消费者）」归平级保活系统
+ * 独立裁决，与本内核的节拍完全无关——进程活着则节拍照实例自身开关与闸链运行。
  */
 class InitiativeKernel(
     private val chatBusy: () -> Boolean,
     private val isScreenInteractive: () -> Boolean,
+    scope: CoroutineScope,
 ) {
+    /** 周期模块（A1）：归属内核，以函数槽消费闸链，不反向依赖内核。 */
+    val pacer = InitiativePacer(scope, ::tryDispatch)
+
     private val instances = ConcurrentHashMap<InitiativeId, InitiativeInstance>()
-    private var started = false
 
     fun start() {
-        if (started) return
-        started = true
         Log.d(TAG, "kernel started: ${instances.size} instance(s) registered")
     }
 
+    /** 注册即上线：按实例自带的 [InitiativeInstance.beatSpec] 排程（重复注册视为替换）。 */
     fun register(instance: InitiativeInstance) {
         instances[instance.id] = instance
-        Log.d(TAG, "registered id=${instance.id.value}")
+        val spec = instance.beatSpec()
+        if (spec != null) {
+            pacer.schedule(instance.id, spec.periodMs, spec.jitterMaxMs, instance::onBeat)
+        }
+        Log.d(TAG, "registered id=${instance.id.value} beat=${spec != null}")
+    }
+
+    /** 撤注册即下线：撤注册表与节拍（/quit 等整进程退出场景）。 */
+    fun unregister(id: InitiativeId) {
+        instances.remove(id)
+        pacer.cancel(id)
+        Log.d(TAG, "unregistered id=${id.value}")
+    }
+
+    /** 实例参数变化时现读 [InitiativeInstance.beatSpec] 重排；内核不认任何设置键。 */
+    fun reschedule(id: InitiativeId) {
+        val inst = instances[id] ?: return
+        val spec = inst.beatSpec() ?: return
+        pacer.schedule(id, spec.periodMs, spec.jitterMaxMs, inst::onBeat)
     }
 
     /** 事件派发（A3）：派给声明了该事件的实例。派发 ≠ 调度——事件型实例自己决定收到后做什么。 */

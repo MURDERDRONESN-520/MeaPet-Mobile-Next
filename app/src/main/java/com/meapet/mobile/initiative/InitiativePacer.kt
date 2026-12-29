@@ -39,7 +39,7 @@ import kotlin.random.Random
  */
 class InitiativePacer(
     private val scope: CoroutineScope,
-    private val kernel: InitiativeKernel,
+    private val tryDispatch: suspend (InitiativeId) -> String?,
     private val minPeriodMs: Long = 15_000L,
 ) {
     private val loops = ConcurrentHashMap<InitiativeId, Job>()
@@ -47,8 +47,8 @@ class InitiativePacer(
 
     /**
      * 起一条节拍；重复 schedule(id) 视为替换。起停即时生效。
-     * 实例须已 [InitiativeKernel.register]——闸链在内核按 id 查；本模块只管节拍与在途。
-     * （签名 = A1 钉死的契约形 `schedule(id, periodMs, jitterMaxMs, onBeat)`，不私改。）
+     * 闸链由内核 [InitiativeKernel.tryDispatch] 以函数槽注入——本模块不认识内核与具体实例，
+     * 只管节拍与在途（签名 = A1 钉死的契约形 `schedule(id, periodMs, jitterMaxMs, onBeat)`，不私改）。
      */
     fun schedule(id: InitiativeId, periodMs: Long, jitterMaxMs: Long, onBeat: suspend () -> Unit) {
         cancel(id)
@@ -56,7 +56,7 @@ class InitiativePacer(
             while (isActive) {
                 val jitter = if (jitterMaxMs > 0) Random.nextLong(-jitterMaxMs, jitterMaxMs + 1) else 0L
                 delay((periodMs + jitter).coerceAtLeast(minPeriodMs))
-                val reason = kernel.tryDispatch(id)
+                val reason = tryDispatch(id)
                 if (reason != null) continue // 整拍跳过：不排队、不补发（I6）
                 if (inFlight.putIfAbsent(id, true) != null) {
                     // 与内核闸链同口径的模块级兜底：正常情况下 onBeat 串行于本循环，

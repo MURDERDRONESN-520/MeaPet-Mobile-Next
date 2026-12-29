@@ -37,6 +37,11 @@ class CycleScreenInstance(
 ) : InitiativeInstance {
     override val id = CYCLE_SCREEN_ID
 
+    override fun beatSpec(): BeatSpec = BeatSpec(
+        periodMs = settings.intervalSec().coerceAtLeast(30) * 1000L,
+        jitterMaxMs = settings.jitterSec().coerceAtLeast(0) * 1000L,
+    )
+
     override fun isEnabled(): Boolean = settings.enabled()
 
     override fun gates(): List<InitiativeGate> = listOf(InteractiveGate(kernel::screenInteractive))

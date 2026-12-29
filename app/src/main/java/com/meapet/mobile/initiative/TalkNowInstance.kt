@@ -70,12 +70,20 @@ class TalkNowInstance(
         val dailyCap: () -> Int,
         /** 开场白是否启用——AppLaunch 让位判据（开场白开着时事件归开场白）。 */
         val openingEnabled: () -> Boolean,
+        /** 周期节拍参数（I1：出厂 30min±5min，设置页可调；实例自带、现读即生效）。 */
+        val intervalSec: () -> Int,
+        val jitterSec: () -> Int,
     )
 
     private val dailyCapGuard = DailyCapGuard(cap = settings.dailyCap, clock = clock)
     private val minGapGuard = MinGapGuard(minGapMs = MIN_GAP_MS, lastBeatMs = beatClock::lastBeatMs)
 
     override val id = TALK_NOW_ID
+
+    override fun beatSpec(): BeatSpec = BeatSpec(
+        periodMs = settings.intervalSec() * 1000L,
+        jitterMaxMs = settings.jitterSec() * 1000L,
+    )
 
     override fun isEnabled(): Boolean = settings.enabled()
 

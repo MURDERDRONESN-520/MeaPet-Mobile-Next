@@ -19,6 +19,7 @@
 package com.meapet.mobile.initiative
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -43,7 +44,7 @@ class CycleScreenInstanceTest {
         onBeat: suspend () -> Unit = {},
     ): Triple<InitiativeKernel, CycleScreenInstance, () -> Int> {
         var beats = 0
-        val kernel = InitiativeKernel(chatBusy, interactive)
+        val kernel = InitiativeKernel(chatBusy, interactive, CoroutineScope(UnconfinedTestDispatcher()))
         val inst = CycleScreenInstance(
             kernel = kernel,
             settings = CycleScreenInstance.CycleScreenSettings(enabled, intervalSec, jitterSec),
@@ -85,6 +86,7 @@ class CycleScreenInstanceTest {
         )
         assertEquals(150, inst.settings.intervalSec())
         assertEquals(5, inst.settings.jitterSec())
+        assertEquals(BeatSpec(150_000L, 5_000L), inst.beatSpec())
         assertNull(kernel.tryDispatch(inst.id))
         inst.onBeat() // 闸放行后由 pacer 驱动呈现通道（此处直接调用钉通道接线）
         assertEquals(1, beats())
@@ -92,24 +94,22 @@ class CycleScreenInstanceTest {
         jitter = 10
         assertEquals(120, inst.settings.intervalSec())
         assertEquals(10, inst.settings.jitterSec())
+        assertEquals(BeatSpec(120_000L, 10_000L), inst.beatSpec())
+        interval = 10
+        jitter = -3
+        assertEquals(BeatSpec(30_000L, 0L), inst.beatSpec()) // 下限沿用旧循环
         enabled = false
         assertEquals("disabled", kernel.tryDispatch(inst.id))
         assertEquals(1, beats())
     }
 
     @Test
-    fun `周期模块与内核按稳定 id 协作 cancel 幂等`() = runTest {
+    fun `周期模块随内核注册即排程 unregister 幂等`() = runTest {
         val (kernel, inst, _) = fixture()
-        val pacer = InitiativePacer(CoroutineScope(coroutineContext), kernel)
-        pacer.schedule(
-            inst.id,
-            periodMs = inst.settings.intervalSec() * 1000L,
-            jitterMaxMs = inst.settings.jitterSec() * 1000L,
-            onBeat = inst::onBeat,
-        )
-        assertTrue(pacer.isInFlight(inst.id) == false)
-        pacer.cancel(inst.id)
-        pacer.cancel(inst.id) // 撤场时幂等重叠
+        val pacer = kernel.pacer
+        assertTrue(!pacer.isInFlight(inst.id))
+        kernel.unregister(inst.id)
+        kernel.unregister(inst.id) // /quit 与撤注册幂等重叠
         assertEquals("cycle_screen", inst.id.value)
     }
 }

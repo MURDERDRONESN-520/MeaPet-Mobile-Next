@@ -819,13 +819,12 @@ class AppContainer(
         com.meapet.mobile.initiative.InitiativeKernel(
             chatBusy = { chatService.isTurnActive },
             isScreenInteractive = { com.meapet.mobile.screen.ScreenCaptureGuard.isInteractive(context) },
+            scope = applicationScope,
         )
     }
 
-    /** 周期模块（A1 触发侧模范）：挂 applicationScope——不挂 Activity / Service（第四层）。 */
-    val initiativePacer: com.meapet.mobile.initiative.InitiativePacer by lazy {
-        com.meapet.mobile.initiative.InitiativePacer(applicationScope, initiativeKernel)
-    }
+    /** 周期模块（A1 触发侧模范）：归属内核，挂 applicationScope——不挂 Activity / Service（第四层）。 */
+    val initiativePacer: com.meapet.mobile.initiative.InitiativePacer get() = initiativeKernel.pacer
 
     /** M1 空实例（观测用，无用户可见产出；开关格 = I4 真裁格，M2 接线时裁，见 KDoc）。 */
     val noopInitiative: com.meapet.mobile.initiative.NoopInstance by lazy {
@@ -850,6 +849,8 @@ class AppContainer(
                 onLaunch = { settingsManager.isTalkNowOnLaunch() },
                 dailyCap = { settingsManager.getTalkNowDailyCap() },
                 openingEnabled = { settingsManager.isDailyOpeningEnabled() },
+                intervalSec = { settingsManager.getTalkNowIntervalSec() },
+                jitterSec = { settingsManager.getTalkNowJitterSec() },
             ),
         ).also { initiativeKernel.register(it) }
     }
@@ -935,52 +936,31 @@ class AppContainer(
     }
 
     /**
-     * 按当前设置重排 talkNow 节拍（A1 的 schedule 签名钉死 periodMs 常量——「改设置即生效」
-     * 由接线侧重排实现，与周期识屏「每拍现读」是同一需求的两种落法；pacer 契约不动）。
+     * 按当前设置重排 talkNow 节拍（实例自带 [com.meapet.mobile.initiative.BeatSpec] 现读，
+     * 内核只按 id 重排、不认设置键；改设置即生效）。
      */
     fun rescheduleTalkNowBeat() {
-        val inst = talkNowInitiative
-        initiativePacer.schedule(
-            inst.id,
-            periodMs = settingsManager.getTalkNowIntervalSec() * 1000L,
-            jitterMaxMs = settingsManager.getTalkNowJitterSec() * 1000L,
-            onBeat = inst::onBeat,
-        )
+        initiativeKernel.reschedule(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
     }
 
-    /** M3：上次排给周期识屏的 (intervalSec, jitterSec)；参数没变不重排，避免重置节拍相位。 */
-    @Volatile
-    private var cycleScreenScheduledParams: Pair<Int, Int>? = null
-
-    /**
-     * M3 按实例现读设置排周期识屏节拍（与 `rescheduleTalkNowBeat` 同形制：改设置即生效）。
-     * 下限沿用旧循环：interval ≥30s、jitter ≥0s；拍间隔下限 15s 由 `InitiativePacer.minPeriodMs` 兜住。
-     * 只管节拍，不决定在场——在场与否由 I7 复活仲裁统一裁决。
-     */
-    private fun rescheduleCycleScreenBeat() {
-        val inst = cycleScreenInstance
-        val x = inst.settings.intervalSec().coerceAtLeast(30)
-        val p = inst.settings.jitterSec().coerceAtLeast(0)
-        if (cycleScreenScheduledParams == x to p) return
-        cycleScreenScheduledParams = x to p
-        initiativePacer.schedule(
-            inst.id,
-            periodMs = x * 1000L,
-            jitterMaxMs = p * 1000L,
-            onBeat = inst::onBeat,
-        )
+    /** talkNow 自己的参数订阅：改周期/抖动只重排它自己的拍，与在场需求无关。 */
+    private suspend fun observeTalkNowParams() {
+        combine(
+            settingsManager.talkNowIntervalSecFlow,
+            settingsManager.talkNowJitterSecFlow,
+        ) { x, p -> x to p }
+            .distinctUntilChanged()
+            .collect { rescheduleTalkNowBeat() }
     }
 
-    /** M3：设置页改周期/抖动时即时重排（在场立起时生效；未立起时只记参数，等 ensure 再排）。 */
+    /** 周期识屏自己的参数订阅：改周期/抖动只重排它自己的拍，与在场需求无关。 */
     private suspend fun observeCycleScreenParams() {
         combine(
             settingsManager.screenRecognitionIntervalSecFlow,
             settingsManager.screenRecognitionJitterSecFlow,
         ) { x, p -> x to p }
             .distinctUntilChanged()
-            .collect {
-                if (initiativePresenceArmed) rescheduleCycleScreenBeat()
-            }
+            .collect { initiativeKernel.reschedule(com.meapet.mobile.initiative.CycleScreenInstance.CYCLE_SCREEN_ID) }
     }
 
     // ── 自发起在场（I7 复活仲裁的装配面）──────────────────
@@ -988,7 +968,8 @@ class AppContainer(
     /**
      * 自发起在场是否已在本进程立起（内存态，同保活注册表——随进程生死、不残留）。
      *
-     * BOOT 抢跑的那一发 acquire（判红④保生存）**不算立起**：它只抬进程优先级，节拍与窗都没起。
+     * 只记 [PetKeepAlive.INITIATIVE_CONSUMER] 这一个消费者声明是否立起，与实例节拍无关。
+     * BOOT 抢跑的那一发 acquire（判红④保生存）**不算立起**：它只抬进程优先级；
      * 补起还是撤除由 [reconcileInitiativePresence] 按复活档裁决——「先抢生存、后 reconcile」。
      */
     @Volatile
@@ -1006,25 +987,14 @@ class AppContainer(
     fun shouldGrabBootSurvival(): Boolean = revivalDecided != false
 
     /**
-     * 立起自发起在场：内核 start + noop/talkNow 两条节拍 + acquire [PetKeepAlive.INITIATIVE_CONSUMER]。
+     * 立起自发起在场 = **只** acquire [PetKeepAlive.INITIATIVE_CONSUMER]。
      *
-     * 只由 [reconcileInitiativePresence] 在复活档放行时调用。幂等：已立起直接返回，绝不重排节拍。
+     * 节拍与在场需求完全无关：实例注册即上线、按自身开关与闸链运行，不由此函数排程；
+     * 这里只是保活注册表的一个消费者声明，由 [reconcileInitiativePresence] 按复活档裁决。
      */
     private fun ensureInitiativePresence() {
         if (initiativePresenceArmed) return
         initiativePresenceArmed = true
-        initiativeKernel.start()
-        val noop = noopInitiative
-        initiativePacer.schedule(
-            noop.id,
-            periodMs = 60_000L,
-            jitterMaxMs = 10_000L,
-            onBeat = noop::onBeat,
-        )
-        // M2：talkNow 节拍按当前设置起（30min±5min 出厂默认；改设置由 rescheduleTalkNowBeat 重排）。
-        rescheduleTalkNowBeat()
-        // M3：周期识屏节拍按实例现读设置起（145±5s 出厂默认；改设置由 observeCycleScreenParams 重排）。
-        rescheduleCycleScreenBeat()
         petKeepAlive.acquire(
             com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER,
             com.meapet.mobile.keepalive.KeepAliveKind.Background,
@@ -1033,18 +1003,14 @@ class AppContainer(
     }
 
     /**
-     * 撤除自发起在场：撤两条节拍 + 撤回 [PetKeepAlive.INITIATIVE_CONSUMER]
-     * （含 BOOT 抢跑那一发——注册表 `release` 对不存在的声明本身静默，两处调用点幂等重叠）。
-     * 注册表空 → `PetKeepAlive` 回调自动撤闹钟链、停保活机器、1002 常驻通知消失：
-     * 这正是被否决的「BOOT 自拉起把保护做成了复活」那一格的撤除面。
+     * 撤除自发起在场 = **只** release [PetKeepAlive.INITIATIVE_CONSUMER]（不碰任何实例节拍）。
+     *
+     * 含 BOOT 抢跑那一发——`release` 对不存在的声明本身静默，两处调用点幂等重叠。
+     * 注册表空 → `PetKeepAlive` 回调自动撤闹钟链、停保活机器、1002 常驻通知消失；
+     * 实例节拍照进程生命周期与自身开关运行，不因「不复活」连坐停摆。
      */
     private fun disarmInitiativePresence(reason: String) {
         initiativePresenceArmed = false
-        // 按 id 常量撤节拍，不 touch lazy——不为「撤一条没起过的拍」而把整条实例链构建出来。
-        initiativePacer.cancel(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
-        initiativePacer.cancel(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
-        initiativePacer.cancel(com.meapet.mobile.initiative.CycleScreenInstance.CYCLE_SCREEN_ID)
-        cycleScreenScheduledParams = null
         petKeepAlive.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
         Log.i(TAG, "自发起在场撤除：$reason")
     }
@@ -1753,9 +1719,18 @@ class AppContainer(
             // boot 路径的同步抢跑 acquire 在 KeepAliveBootReceiver → PetKeepAlive.onBootWakeup
             // （判红④：acquire 赶在这条异步之前，先抢生存）；补全/撤除/连窗重开都在这条快照就绪
             // 之后做（后 reconcile）。/quit 全撤见 ChatScreen。DEBUG 骨架 SKELETON 随 M1 退役。
+            // 实例自治、注册即上线（微服务思想）：与在场复活裁决完全无关——进程活着则各实例
+            // 按自身开关/闸链/节拍规格运行；复活档只裁决保活注册表里的 INITIATIVE_CONSUMER。
+            // 增减实例 = 加一处 lazy 注册 + 此处 touch 一行 + 自身参数订阅，不动内核与其它实例。
+            launch {
+                noopInitiative
+                talkNowInitiative
+                cycleScreenInstance
+                initiativeKernel.start()
+                launch { observeTalkNowParams() }
+                launch { observeCycleScreenParams() }
+            }
             launch { reconcileInitiativePresence() }
-            // M3：周期识屏节拍参数订阅（只重排节拍，不决定在场；在场由上面的复活仲裁统一裁决）。
-            launch { observeCycleScreenParams() }
             // MCP 服务器连接与工具发现：配置为空时只是订阅一次空列表，不产生网络请求。
             mcpManager.start()
             // 首次启动后台探测上下文容量（失败降级兜底；手填值优先，不覆盖）

@@ -604,9 +604,10 @@ private fun ChatPage(
             container?.musicPlayback?.shutdown()   // 停播 + releasePlayer → release(MUSIC_CONSUMER)、清桥
             // self-initiative M1（A6 交接「/quit 全撤时须一并 release」）：内核的常驻在场需求随退出
             // 撤回——不撤它就只剩它一个需求，机器与常驻通知不散，「最后一个需求撤回才下线」不成立。
-            container?.initiativePacer?.cancel(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
-            // M2：talkNow 的节拍随退出一起撤（cancel 幂等，未起过也无妨）。
-            container?.initiativePacer?.cancel(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
+            // 实例自治、注册即上线 ⇒ /quit 撤的是「注册」而非某个总控函数里的节拍清单。
+            container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
+            container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
+            container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.CycleScreenInstance.CYCLE_SCREEN_ID)
             container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
             // /quit = 真退出（I7 人裁 2026-12-28）：窗在旗标落假，下次 BOOT 按复活档不该复活。
             container?.markOverlayLastPresent(false)

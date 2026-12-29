@@ -31,6 +31,8 @@ package com.meapet.mobile.initiative
 class NoopInstance(private val kernel: InitiativeKernel) : InitiativeInstance {
     override val id = NOOP_ID
 
+    override fun beatSpec(): BeatSpec = BeatSpec(periodMs = 60_000L, jitterMaxMs = 10_000L)
+
     override fun isEnabled(): Boolean = true
 
     override fun gates(): List<InitiativeGate> = listOf(InteractiveGate(kernel::screenInteractive))

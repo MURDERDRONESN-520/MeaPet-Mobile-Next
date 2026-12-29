@@ -18,6 +18,9 @@
 
 package com.meapet.mobile.initiative
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,7 +58,8 @@ class InitiativeKernelTest {
     private fun kernel(
         chatBusy: () -> Boolean = { false },
         interactive: () -> Boolean = { true },
-    ) = InitiativeKernel(chatBusy, interactive)
+        scope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
+    ) = InitiativeKernel(chatBusy, interactive, scope)
 
     @Test
     fun `未注册的 id 不发`() = runTest {
@@ -219,5 +223,34 @@ class InitiativeGuardsTest {
     fun `InteractiveGate - 亮屏放行、熄屏拦`() {
         assertNull(InteractiveGate { true }.blockReason())
         assertEquals("screen_off", InteractiveGate { false }.blockReason())
+    }
+
+    @Test
+    fun `实例自治 - 注册即上线 撤注册即下线 重排现读 beatSpec`() = runTest {
+        val k = InitiativeKernel({ false }, { true }, CoroutineScope(coroutineContext))
+        var periodMs = 15_000L
+        val auto = object : InitiativeInstance {
+            override val id = InitiativeId("auto")
+            override fun beatSpec(): BeatSpec = BeatSpec(periodMs, 0L)
+            override fun isEnabled(): Boolean = true
+            var beats = 0
+            override suspend fun onBeat() { beats++ }
+        }
+        k.register(auto)
+        advanceTimeBy(15_001L)
+        assertEquals(1, auto.beats)
+
+        // 实例参数变化 → 内核按现读 beatSpec 重排（不认设置键）
+        periodMs = 20_000L
+        k.reschedule(auto.id)
+        advanceTimeBy(15_000L)
+        assertEquals(1, auto.beats)
+        advanceTimeBy(5_001L)
+        assertEquals(2, auto.beats)
+
+        k.unregister(auto.id)
+        advanceTimeBy(60_000L)
+        assertEquals(2, auto.beats)
+        assertEquals("disabled", k.tryDispatch(auto.id))
     }
 }
