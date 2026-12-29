@@ -80,6 +80,7 @@ SOFTWARE.
     <string name="settings_perm_shizuku_granted">Authorized — touch-follow &amp; friends available</string>
     <string name="settings_perm_shizuku_denied">Not authorized — tap below to grant touch-read access</string>
     <string name="settings_perm_shizuku_request">Authorize</string>
+    <string name="settings_perm_shizuku_authorized_button">Authorized</string>
     <string name="settings_page_chat">Chat</string>
     <string name="settings_page_appearance">Appearance</string>
     <string name="settings_page_avatar">Avatar</string>

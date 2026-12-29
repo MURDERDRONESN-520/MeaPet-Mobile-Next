@@ -80,6 +80,7 @@ SOFTWARE.
     <string name="settings_perm_shizuku_granted">承認済み — フォロー機能等は利用できます</string>
     <string name="settings_perm_shizuku_denied">未承認 — 下のボタンでタッチ読み取りを承認</string>
     <string name="settings_perm_shizuku_request">承認する</string>
+    <string name="settings_perm_shizuku_authorized_button">承認済み</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>
     <string name="settings_page_avatar">アバター</string>

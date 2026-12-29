@@ -189,11 +189,20 @@ private fun ShizukuRow(context: Context, tick: Int) {
         // 已授权时点击幂等回读；被拒反馈只在未授权态出现，不误报未安装/未运行。
         Spacer(Modifier.width(8.dp))
         OutlinedButton(onClick = {
-            val ok = ShizukuAuth.requestPermission()
-            if (shizukuState == ShizukuAuth.State.NO_PERMISSION) requestBlocked = !ok
+            if (shizukuState != ShizukuAuth.State.GRANTED) {
+                val ok = ShizukuAuth.requestPermission()
+                if (shizukuState == ShizukuAuth.State.NO_PERMISSION) requestBlocked = !ok
+            }
             shizukuState = ShizukuAuth.state(context)
         }) {
-            Text(stringResource(R.string.settings_perm_shizuku_request))
+            Text(
+                stringResource(
+                    if (shizukuState == ShizukuAuth.State.GRANTED)
+                        R.string.settings_perm_shizuku_authorized_button
+                    else
+                        R.string.settings_perm_shizuku_request
+                )
+            )
         }
     }
 }

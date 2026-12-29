@@ -81,6 +81,7 @@ SOFTWARE.
     <string name="settings_perm_shizuku_granted">已授权，跟手等功能可用</string>
     <string name="settings_perm_shizuku_denied">未授权，点击下方按钮授予触摸读取权限</string>
     <string name="settings_perm_shizuku_request">授权</string>
+    <string name="settings_perm_shizuku_authorized_button">已授权</string>
     <string name="settings_page_chat">对话</string>
     <string name="settings_page_appearance">外观</string>
     <string name="settings_page_avatar">头像</string>
