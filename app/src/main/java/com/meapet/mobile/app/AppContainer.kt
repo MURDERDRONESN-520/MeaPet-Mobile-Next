@@ -1061,7 +1061,16 @@ class AppContainer(
                 runCatching { settingsManager.setOverlayLastPresent(present) }
                     .onFailure { Log.w(TAG, "窗在旗标写入失败 present=$present: ${it.message}") }
                 if (!present) {
-                    disarmInitiativePresence("明确退出：主动关窗 /quit（旗标落假，一并撤在场）")
+                    // 档3（ALWAYS = 任何情况都复活 = 恒保活）：关窗只落旗标，不撤自发起在场。
+                    // 恒保活是档3 的定义本身——关窗撤保活会让「恒」出现例外；窗本体由关窗方
+                    // release(WINDOW_CONSUMER) 正常撤掉，注册表里只剩 INITIATIVE_CONSUMER，
+                    // 保活机器、1002、闹钟链与两条节拍照常在。
+                    // 档1/档2 则仍一并撤在场（明确退出后不复活）。/quit 由 ChatScreen 独立全撤。
+                    if (settingsManager.getOverlayReviveMode() == com.meapet.mobile.keepalive.ReviveMode.ALWAYS) {
+                        Log.i(TAG, "明确退出落假：档3 恒保活，只落旗标、不撤在场")
+                    } else {
+                        disarmInitiativePresence("明确退出：主动关窗 /quit（旗标落假，一并撤在场）")
+                    }
                 }
             }
         }
