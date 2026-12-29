@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ import com.meapet.mobile.shizuku.ShizukuAuth
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 权限管理页（设置页重构 2026-12-26）：功能开关（Shizuku / 悬浮窗）+ 识屏总闸
@@ -104,14 +106,15 @@ internal fun PermissionPage(
     }
 
     SettingsCard(title = stringResource(R.string.settings_perm_section_features)) {
-        ShizukuRow(context, tick)
+        ShizukuRow(context, tick, viewModel)
         Spacer(Modifier.height(8.dp))
         OverlaySwitchRow(context, darkTheme, tick)
         Spacer(Modifier.height(8.dp))
         ReviveModeRow(state, viewModel)
     }
 
-    // 识屏总闸：整卡搬自识屏页（总开关 + 无障碍补救按钮 + 前台检测格，原样不动）
+    // 识屏总闸：整卡搬自识屏页（总开关 + 前台检测格；无障碍补救按钮与 Shizuku 状态卡
+    // 于 2026-12-29 归位上方功能开关块的 ShizukuRow 右侧）
     SettingsCard { ScreenRecognitionMasterCard(state, viewModel, darkTheme) }
 
     SystemPermissionsCard(context, tick)
@@ -121,10 +124,15 @@ internal fun PermissionPage(
     SettingsCard { BatteryOptimizationSection() }
 }
 
-/** Shizuku 一行：状态四态读数；未授权时给「授权」按钮（结果走既有回调链，回页刷新）。 */
+/**
+ * Shizuku 一行：状态四态读数；右侧按钮 = 原识屏总闸卡「启动无障碍」迁来
+ * （请求 Shizuku 权限并按补救授权串+回读，Toast 反馈权限到位 / 需 Shizuku）。
+ * 未授权时另保留本行原有的「授权」按钮（人裁 2026-12-29）。
+ */
 @Composable
-private fun ShizukuRow(context: Context, tick: Int) {
+private fun ShizukuRow(context: Context, tick: Int, viewModel: SettingsViewModel) {
     val shizuku = remember(tick) { ShizukuAuth.state(context) }
+    val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(text = "Shizuku", style = MaterialTheme.typography.bodyLarge)
@@ -141,10 +149,29 @@ private fun ShizukuRow(context: Context, tick: Int) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (shizuku == ShizukuAuth.State.NO_PERMISSION) {
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { ShizukuAuth.requestPermission() }) {
-                Text(stringResource(R.string.settings_perm_shizuku_request))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (shizuku == ShizukuAuth.State.NO_PERMISSION) {
+                OutlinedButton(onClick = { ShizukuAuth.requestPermission() }) {
+                    Text(stringResource(R.string.settings_perm_shizuku_request))
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        val ok = viewModel.rescueScreenA11y()
+                        android.widget.Toast.makeText(
+                            context,
+                            if (ok) R.string.overlay_bubble_a11y_enabled
+                            else R.string.overlay_bubble_a11y_need_shizuku,
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.overlay_menu_enable_accessibility))
             }
         }
     }

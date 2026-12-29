@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Shizuku 入口归位权限页功能开关块（2026-12-29 人裁）**：识屏总闸卡里的「启动无障碍」按钮（请求 Shizuku 权限 + 补救授权串回读 + Toast 显示权限到位）与重复的 `ShizukuStatusCard` 迁出，复用功能开关块已有的 `ShizukuRow`，在其右侧加按钮承载原动作；识屏总闸卡只留总开关与前台检测格。未授权时 `ShizukuRow` 原有「授权」按钮保留在左。
+
 - **识屏页总开关位置独立块（2026-12-29 人裁）**：识屏总闸卡在设置页重构时整卡搬去「权限管理」（`PermissionSettings.kt:115`），识屏页找不到总开关；识屏页 `SettingsPage.SCREEN_RECOGNITION` 在 `!state.screenRecEnabled`（**仅没打开时**，打开后消失）多显示一个与既有独立块同形式、无功能的 `SettingsCard`，文案「识屏总开关在权限页下面」（三语 `settings_screen_master_in_permissions`）。
 
 - **实例自治、注册即上线（self-initiative-system 微服务式解耦，人裁 2026-12-29）**：「节拍」与「在场需求」完全无关，不该绑在同一函数——旧 `AppContainer.ensure/disarmInitiativePresence` 把内核 start、noop/talkNow/cycleScreen 三条节拍与 `acquire/release(INITIATIVE_CONSUMER)` 写死在一起，使在场需求成为所有实例的隐式宿主（档1/档2 不复活连坐停节拍）、且增减实例必须改总控函数，违反提案「新增发起 = 注册一个实例、不改内核」「注册即上线」。改：`InitiativeInstance` 加 `beatSpec(): BeatSpec?`（实例自带周期参数现读、null = 纯事件型）；`InitiativePacer` 改收 `tryDispatch` 函数槽、归内核持有；`InitiativeKernel.register` 自动排程、`unregister` 撤注册与节拍、`reschedule(id)` 现读实例 `beatSpec`（内核不认设置键）；三实例各自实现 `beatSpec()`；`ensure/disarmInitiativePresence` 退化为只 `acquire/release` 保活消费者，warmUp 无条件注册实例并各自订阅参数 Flow；`/quit` 改 `unregister`。I7 三档只裁决保活注册表那一个消费者，与实例节拍彻底分离。新增 `InitiativeKernelTest` 虚拟时间钉「注册即上线 / 撤注册 / 重排现读 beatSpec」，`CycleScreenInstanceTest` 补 `beatSpec()` 下限；全量 251 XML tests=1759 / 1 skipped / 0 failures。
