@@ -55,7 +55,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +73,7 @@ import com.meapet.mobile.shizuku.ShizukuAuth
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import rikka.shizuku.Shizuku
 
 /**
  * 权限管理页（设置页重构 2026-12-26）：功能开关（Shizuku / 悬浮窗）+ 识屏总闸
@@ -106,15 +105,15 @@ internal fun PermissionPage(
     }
 
     SettingsCard(title = stringResource(R.string.settings_perm_section_features)) {
-        ShizukuRow(context, tick, viewModel)
+        ShizukuRow(context, tick)
         Spacer(Modifier.height(8.dp))
         OverlaySwitchRow(context, darkTheme, tick)
         Spacer(Modifier.height(8.dp))
         ReviveModeRow(state, viewModel)
     }
 
-    // 识屏总闸：整卡搬自识屏页（总开关 + 前台检测格；无障碍补救按钮与 Shizuku 状态卡
-    // 于 2026-12-29 归位上方功能开关块的 ShizukuRow 右侧）
+    // 识屏总闸：整卡搬自识屏页（总开关 + 「启动无障碍」按钮 + 前台检测格；
+    // 仅「请求 Shizuku 权限」按钮于 2026-12-29 归位上方功能开关块的 ShizukuRow 右侧）
     SettingsCard { ScreenRecognitionMasterCard(state, viewModel, darkTheme) }
 
     SystemPermissionsCard(context, tick)
@@ -125,53 +124,73 @@ internal fun PermissionPage(
 }
 
 /**
- * Shizuku 一行：状态四态读数；右侧按钮 = 原识屏总闸卡「启动无障碍」迁来
- * （请求 Shizuku 权限并按补救授权串+回读，Toast 反馈权限到位 / 需 Shizuku）。
- * 未授权时另保留本行原有的「授权」按钮（人裁 2026-12-29）。
+ * Shizuku 一行：左侧显示四态（权限到位显示「已授权，跟手等功能可用」），
+ * 右侧「授权」按钮 = 原识屏总闸卡 ShizukuStatusCard 的请求 Shizuku 权限按钮迁来
+ * （含授权结果/Binder 监听实时刷新与被拒反馈）；「启动无障碍」按钮仍在识屏总闸卡（人裁 2026-12-29）。
  */
 @Composable
-private fun ShizukuRow(context: Context, tick: Int, viewModel: SettingsViewModel) {
-    val shizuku = remember(tick) { ShizukuAuth.state(context) }
-    val scope = rememberCoroutineScope()
+private fun ShizukuRow(context: Context, tick: Int) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var shizukuState by remember(tick) { mutableStateOf(ShizukuAuth.state(context)) }
+    // requestPermission 返回 false（被永久拒绝过）时的提示；成功路径走监听刷新
+    var requestBlocked by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val permListener = Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+            requestBlocked = false
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                shizukuState = ShizukuAuth.State.GRANTED
+            } else {
+                shizukuState = ShizukuAuth.state(context)
+            }
+        }
+        val receivedListener = Shizuku.OnBinderReceivedListener {
+            shizukuState = ShizukuAuth.state(context)
+        }
+        val deadListener = Shizuku.OnBinderDeadListener {
+            shizukuState = ShizukuAuth.state(context)
+        }
+        Shizuku.addRequestPermissionResultListener(permListener)
+        Shizuku.addBinderReceivedListenerSticky(receivedListener)
+        Shizuku.addBinderDeadListener(deadListener)
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) shizukuState = ShizukuAuth.state(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            Shizuku.removeRequestPermissionResultListener(permListener)
+            Shizuku.removeBinderReceivedListener(receivedListener)
+            Shizuku.removeBinderDeadListener(deadListener)
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(text = "Shizuku", style = MaterialTheme.typography.bodyLarge)
             Text(
-                text = stringResource(
-                    when (shizuku) {
-                        ShizukuAuth.State.NOT_INSTALLED -> R.string.settings_perm_shizuku_not_installed
-                        ShizukuAuth.State.NOT_RUNNING -> R.string.settings_perm_shizuku_not_running
-                        ShizukuAuth.State.GRANTED -> R.string.settings_perm_shizuku_granted
-                        ShizukuAuth.State.NO_PERMISSION -> R.string.settings_perm_shizuku_denied
-                    }
-                ),
+                text = if (requestBlocked) {
+                    stringResource(R.string.settings_shizuku_blocked_desc)
+                } else {
+                    stringResource(
+                        when (shizukuState) {
+                            ShizukuAuth.State.NOT_INSTALLED -> R.string.settings_perm_shizuku_not_installed
+                            ShizukuAuth.State.NOT_RUNNING -> R.string.settings_perm_shizuku_not_running
+                            ShizukuAuth.State.GRANTED -> R.string.settings_perm_shizuku_granted
+                            ShizukuAuth.State.NO_PERMISSION -> R.string.settings_perm_shizuku_denied
+                        }
+                    )
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (shizuku == ShizukuAuth.State.NO_PERMISSION) {
-                OutlinedButton(onClick = { ShizukuAuth.requestPermission() }) {
-                    Text(stringResource(R.string.settings_perm_shizuku_request))
-                }
-            }
+        if (shizukuState == ShizukuAuth.State.NO_PERMISSION) {
+            Spacer(Modifier.width(8.dp))
             OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        val ok = viewModel.rescueScreenA11y()
-                        android.widget.Toast.makeText(
-                            context,
-                            if (ok) R.string.overlay_bubble_a11y_enabled
-                            else R.string.overlay_bubble_a11y_need_shizuku,
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                }
+                onClick = { requestBlocked = !ShizukuAuth.requestPermission() }
             ) {
-                Text(stringResource(R.string.overlay_menu_enable_accessibility))
+                Text(stringResource(R.string.settings_perm_shizuku_request))
             }
         }
     }

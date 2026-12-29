@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Shizuku 入口归位权限页功能开关块（2026-12-29 人裁）**：识屏总闸卡里的「启动无障碍」按钮（请求 Shizuku 权限 + 补救授权串回读 + Toast 显示权限到位）与重复的 `ShizukuStatusCard` 迁出，复用功能开关块已有的 `ShizukuRow`，在其右侧加按钮承载原动作；识屏总闸卡只留总开关与前台检测格。未授权时 `ShizukuRow` 原有「授权」按钮保留在左。
+- **请求 Shizuku 权限按钮归位权限页功能开关块（2026-12-29 人裁更正）**：仅把识屏总闸卡 `ShizukuStatusCard` 的「请求 Shizuku 权限」按钮与四态/授权结果监听并入功能开关块已有的 `ShizukuRow`（左侧四态显示权限到位、右侧「授权」按钮请求权限、被拒反馈保留），删除重复的 `ShizukuStatusCard`；「启动无障碍」按钮（Shizuku 补救授权串+回读）留在识屏总闸卡原位不动。
 
 - **识屏页总开关位置独立块（2026-12-29 人裁）**：识屏总闸卡在设置页重构时整卡搬去「权限管理」（`PermissionSettings.kt:115`），识屏页找不到总开关；识屏页 `SettingsPage.SCREEN_RECOGNITION` 在 `!state.screenRecEnabled`（**仅没打开时**，打开后消失）多显示一个与既有独立块同形式、无功能的 `SettingsCard`，文案「识屏总开关在权限页下面」（三语 `settings_screen_master_in_permissions`）。
 

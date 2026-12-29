@@ -103,6 +103,7 @@ internal fun ScreenRecognitionMasterCard(
     darkTheme: Boolean,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // 从系统无障碍设置返回时刷新服务启用态（前台检测能不能真跑起来取决于它）。
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -126,8 +127,27 @@ internal fun ScreenRecognitionMasterCard(
         )
     }
 
-    // 「启动无障碍」（Shizuku 补救授权串+回读）与 Shizuku 状态卡于 2026-12-29 人裁
-    // 迁至权限管理页「功能开关」块的 ShizukuRow 右侧，本卡只留总开关与前台检测。
+    // 「启动无障碍」：原双击菜单项移到这里（总开关下、前台检测上）。经 Shizuku 补救授权串+回读。
+    // 不受识屏总开关管——无障碍是系统侧事实，与本案开关无关（同 Shizuku 格口径）。
+    // 2026-12-29 人裁更正：本按钮留在识屏总闸卡，只把「请求 Shizuku 权限」按钮迁到
+    // 权限管理页功能开关块的 ShizukuRow 右侧；ShizukuStatusCard 随状态显示并入该行删除。
+    OutlinedButton(
+        onClick = {
+            scope.launch {
+                val ok = viewModel.rescueScreenA11y()
+                android.widget.Toast.makeText(
+                    context,
+                    if (ok) R.string.overlay_bubble_a11y_enabled
+                    else R.string.overlay_bubble_a11y_need_shizuku,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.overlay_menu_enable_accessibility))
+    }
+
     Spacer(Modifier.height(8.dp))
     BlockedRegion(blocked = !state.screenRecEnabled) {
         Box(Modifier.fillMaxWidth()) {
