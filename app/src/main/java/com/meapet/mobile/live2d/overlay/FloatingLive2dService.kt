@@ -134,6 +134,33 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         fun stop(context: Context) {
             context.stopService(Intent(context, FloatingLive2dService::class.java))
         }
+
+        /** 当前在位的窗宿主；M3 后周期识屏实例通过它把结果送进气泡/TTS，不持有 Service 引用。 */
+        @Volatile
+        private var activeInstance: FloatingLive2dService? = null
+
+        /**
+         * 周期识屏的呈现通道入口（M3 收编：节拍与闸链归 `CycleScreenInstance` / `InitiativePacer`，
+         * 本服务退化为呈现宿主）。无窗时仍跑 `screenAskFlow.askAndSend`（历史照落、API 照发），
+         * 只是没有气泡/TTS 可呈——「旧两实例获独立生命周期」的直接后果。
+         */
+        suspend fun runAutoScreenOnce(container: com.meapet.mobile.app.AppContainer) {
+            val host = activeInstance
+            val userMessage = ChatMessage(
+                role = ChatRole.user,
+                content = (host ?: container.appContext).getString(R.string.overlay_screen_ask_auto_msg)
+            )
+            when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
+                is ScreenAskOutcome.Replied -> {
+                    host?.bubbleWindow?.addBubble(outcome.assistant.content)
+                    container.ttsManager.speak(
+                        outcome.assistant,
+                        com.meapet.mobile.tts.TtsManager.Source.OVERLAY
+                    )
+                }
+                else -> Unit
+            }
+        }
     }
 
     private var windowManager: WindowManager? = null
@@ -755,10 +782,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             return
         }
         createFloatingWindowWithPalette()
+        activeInstance = this
         // 注册截屏自窗排除钩子：OCR 图像通道现无条件取整屏帧，须由本服务（浮层的所有者）
         // 在 takeScreenshot 前摘掉/透明化自家浮层，见 [SelfCaptureShield]。
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
-        observeAutoScreenTrigger()
         observeOverlayTalkRequest()
         observeOverlaySpeechRequest()
         observeOverlayWinSize()
@@ -802,13 +829,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             startGlobalTouchIfPermitted()
         }
     }
-
-    // ── 周期自动档（片 7）──────────────────────────────
-
-    private var autoScreenLoop: Job? = null
-
-    /** 上一次"主动看一眼"的读+发送是否还在途——在途就跳过这一拍，避免请求叠罗汉。 */
-    private var autoInFlight = false
 
     /**
      * 系统文本气泡「和 MeaPet 说说」在悬浮窗存在时的注入请求：显示输入框并带出文字，不自动发送。
@@ -858,57 +878,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 Log.d(TAG, "talkNow 气泡落点：bubbleWindow=${bubbleWindow != null} shown=${shown != null}")
             }
         }
-    }
-
-    /** 订阅开关：拨开就起循环、关掉就停（循环本身按 x±U(0,P) 节奏跑）。 */
-    private fun observeAutoScreenTrigger() {
-        val container = (applicationContext as? MeaPetApplication)?.container ?: return
-        serviceScope.launch {
-            container.settingsManager.screenAutoTriggerEnabledFlow.collect { enabled ->
-                if (enabled) startAutoScreenLoop(container) else stopAutoScreenLoop()
-            }
-        }
-    }
-
-    private fun startAutoScreenLoop(container: AppContainer) {
-        if (autoScreenLoop?.isActive == true) return
-        autoScreenLoop = serviceScope.launch {
-            while (isActive) {
-                val x = container.settingsManager.getScreenRecognitionIntervalSec().coerceAtLeast(30)
-                val p = container.settingsManager.getScreenRecognitionJitterSec().coerceAtLeast(0)
-                // x ± U(0,P)：实际间隔落在 [x-P, x+P]（提案口径 ⇒ 默认 145–155 s）
-                val jitterMs = if (p > 0) Random.nextLong(-p.toLong(), p.toLong() + 1) * 1000L else 0L
-                delay((x * 1000L + jitterMs).coerceAtLeast(15_000L))
-
-                // 熄屏：直接跳过且**不发声**（用户裁：用户看到的是一个不应该应答的真黑屏）
-                if (!ScreenCaptureGuard.isInteractive(this@FloatingLive2dService)) {
-                    Log.d(TAG, "周期识屏：熄屏，跳过")
-                    continue
-                }
-                // 发送不占节拍：模型可能要想一两分钟，等它就把节奏拖没了；在途则跳过这一拍。
-                if (autoInFlight) {
-                    Log.d(TAG, "周期识屏：上一次还没回来，跳过这一拍")
-                    continue
-                }
-                autoInFlight = true
-                Log.d(TAG, "周期识屏：触发")
-                // 失败（黑名单/自窗/未连接/空屏/网络）一律静默——自动档不吵人
-                serviceScope.launch {
-                    try {
-                        runCatching { autoScreenOnce(container) }
-                            .onFailure { Log.w(TAG, "周期识屏失败（静默）", it) }
-                    } finally {
-                        autoInFlight = false
-                    }
-                }
-            }
-        }
-    }
-
-    private fun stopAutoScreenLoop() {
-        autoScreenLoop?.cancel()
-        autoScreenLoop = null
-        autoInFlight = false
     }
 
     // ── fps-overlay-dlc：FPS 读数窗（小工具「FPS读数」toggle）──────────
@@ -986,21 +955,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** 主动看一眼：与菜单触发同一条编排，回复进气泡（语音按悬浮窗开关）。 */
-    private suspend fun autoScreenOnce(container: AppContainer) {
-        val userMessage = ChatMessage(
-            role = ChatRole.user,
-            content = getString(R.string.overlay_screen_ask_auto_msg)
-        )
-        when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
-            is ScreenAskOutcome.Replied -> {
-                bubbleWindow?.addBubble(outcome.assistant.content)
-                container.ttsManager.speak(outcome.assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
-            }
-            else -> Unit
-        }
-    }
-
     /**
      * 截屏前：人物 GL 窗走全透明（不摘窗，免 EGL 上下文丢失整模型重载）；
      * 承载文字的窗（气泡/菜单/译文贴图/输入框）一律同步真摘——[hide] 的 200ms 淡出动画期间
@@ -1037,6 +991,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         Live2dRenderState.setRunning(false)
         Live2dRenderState.setOverlayActive(false)
         // M 迁移（12-26）补格：窗服务自己死（被停 / 无权限自停 / ABI 自停）就把窗在场需求一并

@@ -82,6 +82,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
@@ -116,6 +118,9 @@ class AppContainer(
         appVersion = BuildConfig.VERSION_NAME
     )
 ) {
+    /** 供应用内呈现通道取资源串（如 M3 周期识屏在无窗宿主时取提问文案）。 */
+    val appContext: Context get() = context
+
     companion object {
         private const val TAG = "AppContainer"
 
@@ -850,6 +855,26 @@ class AppContainer(
     }
 
     /**
+     * 周期识屏实例（self-initiative M3 收编；`FloatingLive2dService.startAutoScreenLoop` 退役）。
+     * 节拍由 [initiativePacer] 供、熄屏由内核 InteractiveGate 拦、在途由 pacer 单拍在途吸收；
+     * 呈现仍走 `FloatingLive2dService.runAutoScreenOnce` 通道（宿主退化为呈现宿主）。
+     * 开关与参数现读既有设置键，注册进内核即成为周期模块第二个真实消费者。
+     */
+    val cycleScreenInstance: com.meapet.mobile.initiative.CycleScreenInstance by lazy {
+        com.meapet.mobile.initiative.CycleScreenInstance(
+            kernel = initiativeKernel,
+            settings = com.meapet.mobile.initiative.CycleScreenInstance.CycleScreenSettings(
+                enabled = { settingsManager.isScreenAutoTriggerEnabled() },
+                intervalSec = { settingsManager.getScreenRecognitionIntervalSec() },
+                jitterSec = { settingsManager.getScreenRecognitionJitterSec() },
+            ),
+            onBeatAction = {
+                com.meapet.mobile.live2d.overlay.FloatingLive2dService.runAutoScreenOnce(this)
+            },
+        ).also { initiativeKernel.register(it) }
+    }
+
+    /**
      * talkNow 生成器（生成侧二段形制的成员；闸 = enabled && acked，同开场白口径）。
      * 参数完全复用「当前选择」（人裁 2026-12-27）：temperature / max_tokens / protocol /
      * 档位 / compat 全部现读聊天侧同源，与 ChatService 主聊天与 compact 摘要同一取法
@@ -923,6 +948,41 @@ class AppContainer(
         )
     }
 
+    /** M3：上次排给周期识屏的 (intervalSec, jitterSec)；参数没变不重排，避免重置节拍相位。 */
+    @Volatile
+    private var cycleScreenScheduledParams: Pair<Int, Int>? = null
+
+    /**
+     * M3 按实例现读设置排周期识屏节拍（与 `rescheduleTalkNowBeat` 同形制：改设置即生效）。
+     * 下限沿用旧循环：interval ≥30s、jitter ≥0s；拍间隔下限 15s 由 `InitiativePacer.minPeriodMs` 兜住。
+     * 只管节拍，不决定在场——在场与否由 I7 复活仲裁统一裁决。
+     */
+    private fun rescheduleCycleScreenBeat() {
+        val inst = cycleScreenInstance
+        val x = inst.settings.intervalSec().coerceAtLeast(30)
+        val p = inst.settings.jitterSec().coerceAtLeast(0)
+        if (cycleScreenScheduledParams == x to p) return
+        cycleScreenScheduledParams = x to p
+        initiativePacer.schedule(
+            inst.id,
+            periodMs = x * 1000L,
+            jitterMaxMs = p * 1000L,
+            onBeat = inst::onBeat,
+        )
+    }
+
+    /** M3：设置页改周期/抖动时即时重排（在场立起时生效；未立起时只记参数，等 ensure 再排）。 */
+    private suspend fun observeCycleScreenParams() {
+        combine(
+            settingsManager.screenRecognitionIntervalSecFlow,
+            settingsManager.screenRecognitionJitterSecFlow,
+        ) { x, p -> x to p }
+            .distinctUntilChanged()
+            .collect {
+                if (initiativePresenceArmed) rescheduleCycleScreenBeat()
+            }
+    }
+
     // ── 自发起在场（I7 复活仲裁的装配面）──────────────────
 
     /**
@@ -963,6 +1023,8 @@ class AppContainer(
         )
         // M2：talkNow 节拍按当前设置起（30min±5min 出厂默认；改设置由 rescheduleTalkNowBeat 重排）。
         rescheduleTalkNowBeat()
+        // M3：周期识屏节拍按实例现读设置起（145±5s 出厂默认；改设置由 observeCycleScreenParams 重排）。
+        rescheduleCycleScreenBeat()
         petKeepAlive.acquire(
             com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER,
             com.meapet.mobile.keepalive.KeepAliveKind.Background,
@@ -981,6 +1043,8 @@ class AppContainer(
         // 按 id 常量撤节拍，不 touch lazy——不为「撤一条没起过的拍」而把整条实例链构建出来。
         initiativePacer.cancel(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
         initiativePacer.cancel(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
+        initiativePacer.cancel(com.meapet.mobile.initiative.CycleScreenInstance.CYCLE_SCREEN_ID)
+        cycleScreenScheduledParams = null
         petKeepAlive.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
         Log.i(TAG, "自发起在场撤除：$reason")
     }
@@ -1690,6 +1754,8 @@ class AppContainer(
             // （判红④：acquire 赶在这条异步之前，先抢生存）；补全/撤除/连窗重开都在这条快照就绪
             // 之后做（后 reconcile）。/quit 全撤见 ChatScreen。DEBUG 骨架 SKELETON 随 M1 退役。
             launch { reconcileInitiativePresence() }
+            // M3：周期识屏节拍参数订阅（只重排节拍，不决定在场；在场由上面的复活仲裁统一裁决）。
+            launch { observeCycleScreenParams() }
             // MCP 服务器连接与工具发现：配置为空时只是订阅一次空列表，不产生网络请求。
             mcpManager.start()
             // 首次启动后台探测上下文容量（失败降级兜底；手填值优先，不覆盖）
