@@ -185,13 +185,15 @@ private fun ShizukuRow(context: Context, tick: Int) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (shizukuState == ShizukuAuth.State.NO_PERMISSION) {
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(
-                onClick = { requestBlocked = !ShizukuAuth.requestPermission() }
-            ) {
-                Text(stringResource(R.string.settings_perm_shizuku_request))
-            }
+        // 常驻右侧（人裁「做一个按钮在那一行的右侧」）：未授权时请求权限，
+        // 已授权时点击幂等回读；被拒反馈只在未授权态出现，不误报未安装/未运行。
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onClick = {
+            val ok = ShizukuAuth.requestPermission()
+            if (shizukuState == ShizukuAuth.State.NO_PERMISSION) requestBlocked = !ok
+            shizukuState = ShizukuAuth.state(context)
+        }) {
+            Text(stringResource(R.string.settings_perm_shizuku_request))
         }
     }
 }
