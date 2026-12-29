@@ -605,6 +605,7 @@ SOFTWARE.
     <string name="settings_screen_master_not_bound">已开启，但前台检测服务没绑上，现在读不到</string>
     <string name="settings_screen_master_absent">已开启，但前台检测服务未启用，现在读不到</string>
     <string name="settings_screen_master_off_hint">总开关关着：下面三块（图像通道 / 周期看 / 黑名单）都已变灰，要点它们得先把这一格打开。</string>
+    <string name="settings_screen_master_in_permissions">识屏总开关在权限页下面</string>
     <string name="settings_screen_section_channel">图像通道</string>
     <string name="settings_screen_ocr_on">OCR 已开</string>
     <string name="settings_screen_ocr_off">OCR 未开</string>

@@ -604,6 +604,7 @@ SOFTWARE.
     <string name="settings_screen_master_not_bound">On, but the foreground detection service isn\'t bound; nothing can be read right now</string>
     <string name="settings_screen_master_absent">On, but the foreground detection service isn\'t enabled; nothing can be read right now</string>
     <string name="settings_screen_master_off_hint">The master switch is off: the three blocks below (Image channel / Periodic look / Blacklist) are greyed out; open this toggle first to interact with them.</string>
+    <string name="settings_screen_master_in_permissions">The screen recognition master switch is under Permissions</string>
     <string name="settings_screen_section_channel">Image channel</string>
     <string name="settings_screen_ocr_on">OCR on</string>
     <string name="settings_screen_ocr_off">OCR off</string>

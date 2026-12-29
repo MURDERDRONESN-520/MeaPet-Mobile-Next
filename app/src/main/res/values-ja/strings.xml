@@ -602,6 +602,7 @@ SOFTWARE.
     <string name="settings_screen_master_not_bound">オンですが、フォアグラウンド検知サービスがバインドされておらず、今は読めません</string>
     <string name="settings_screen_master_absent">オンですが、フォアグラウンド検知サービスが無効で、今は読めません</string>
     <string name="settings_screen_master_off_hint">マスタースイッチがオフです：下の 3 ブロック（画像チャネル／周期的に見る／ブラックリスト）はグレーアウトしています。触るには先にこのスイッチをオンにしてください。</string>
+    <string name="settings_screen_master_in_permissions">画面認識のマスタースイッチは「権限」ページにあります</string>
     <string name="settings_screen_section_channel">画像チャネル</string>
     <string name="settings_screen_ocr_on">OCR オン</string>
     <string name="settings_screen_ocr_off">OCR オフ</string>

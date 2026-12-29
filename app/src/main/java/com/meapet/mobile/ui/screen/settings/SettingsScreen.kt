@@ -470,6 +470,16 @@ internal fun SettingsScreen(
                     SettingsPage.SCREEN_RECOGNITION -> {
                         // 两张卡：总闸卡整卡搬去权限管理（设置页重构 2026-12-26——「启不启用」
                         // 属权限面），本页保留自动触发与黑名单。
+                        // 总开关没打开时多显示一块无功能的独立块指明总闸所在；打开后消失（人裁 2026-12-29）。
+                        if (!state.screenRecEnabled) {
+                            SettingsCard {
+                                Text(
+                                    text = stringResource(R.string.settings_screen_master_in_permissions),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                         SettingsCard {
                             ScreenAutoTriggerCard(state, settingsViewModel, darkTheme)
                         }
