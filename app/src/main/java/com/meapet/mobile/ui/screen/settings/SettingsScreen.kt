@@ -127,14 +127,14 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     PET_FORM(R.string.settings_page_pet_form),
     // 拓展（设置页重构，原「小工具」）：总开关 + 整屏翻译 + MCP（后者自独立页搬入）
     EXTENSIONS(R.string.settings_page_extensions),
-    // 应用主题（设置页重构）：应用相关的主题设置聚在此处（后续扩充）
-    APP_THEME(R.string.settings_page_app_theme),
     // 权限管理（设置页重构）：Shizuku / 悬浮窗 / 识屏总闸 + 系统权限清单
     PERMISSIONS(R.string.settings_page_permissions),
     SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
     SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
     CHAT(R.string.settings_page_chat),
-    APPEARANCE(R.string.settings_page_appearance),
+    // 应用主题（2026-12-27 人裁：原「外观」更名，原 APP_THEME 页的内容并入本页——
+    // 壁纸 + 主题 + 悬浮窗 + 形象一页；枚举名沿用 APPEARANCE，标题与图标都是应用主题的）
+    APPEARANCE(R.string.settings_page_app_theme),
     AVATAR(R.string.settings_page_avatar),
     DATA(R.string.settings_page_data),
     LOCATION(R.string.settings_page_location),
@@ -392,12 +392,6 @@ internal fun SettingsScreen(
                         SettingsCard { McpSection(mcpState, mcpViewModel) }
                     }
 
-                    SettingsPage.APP_THEME -> {
-                        // 应用主题（设置页重构）：主题模式 + 语言 + 动态颜色/配色预设聚在此处，
-                        // 后续应用相关的主题设置继续往这页加
-                        SettingsCard { ThemeSection(state, settingsViewModel, darkTheme) }
-                    }
-
                     SettingsPage.PERMISSIONS -> {
                         PermissionPage(state, settingsViewModel, darkTheme)
                     }
@@ -422,14 +416,19 @@ internal fun SettingsScreen(
                         SettingsCard { ScreenImageChannelCard(state, settingsViewModel, local, darkTheme) }
                     }
 
-                    // 外观页卡序（设置页重构后）：壁纸与背景 → 悬浮窗窗口 → 桌宠外观。
-                    // 角色导入已单开页（PET_FORM）、主题已搬应用主题（APP_THEME）。
+                    // 应用主题页卡序（2026-12-27 人裁：原「外观」更名、原 APP_THEME 页并入）：
+                    // 壁纸与背景 → 主题 → 悬浮窗窗口 → 桌宠外观。角色导入已单开页（PET_FORM）。
                     // 标题一律卡内左上角黑灰字（SettingsCard 出）。
                     SettingsPage.APPEARANCE -> {
                         Box(Modifier.fillMaxWidth()) {
                             SettingsCard(title = stringResource(R.string.settings_section_wallpaper)) {
                                 BackgroundWallpaperSection(state, settingsViewModel, darkTheme)
                             }
+                        }
+                        // 主题卡（原 APP_THEME 页并入：主题模式 + 语言 + 动态颜色/配色预设；
+                        // 原独立页无卡题，并入后跟其他卡一致给「主题」题）
+                        SettingsCard(title = stringResource(R.string.settings_section_theme)) {
+                            ThemeSection(state, settingsViewModel, darkTheme)
                         }
                         SettingsCard(title = stringResource(R.string.settings_section_overlay)) {
                             OverlayWindowSection(state, settingsViewModel, darkTheme)
@@ -582,13 +581,6 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_extensions,
                 summary = if (state.toolboxEnabled) stringResource(R.string.settings_summary_tools_on)
                           else stringResource(R.string.settings_summary_tools_off)
-            )
-        )
-        add(
-            SettingsEntry(
-                page = SettingsPage.APP_THEME,
-                iconRes = R.drawable.ic_settings_app_theme,
-                summary = stringResource(R.string.settings_summary_app_theme)
             )
         )
         add(

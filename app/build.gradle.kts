@@ -306,6 +306,10 @@ dependencies {
     // 多格式压缩包导入（rar/tar/gz/7z）：统一读口在 core/ArchiveStream.kt
     implementation(libs.commons.compress)
     implementation(libs.junrar)
+    // xz：commons-compress 的 optional 依赖（Gradle 不传递解析），7z 默认 LZMA2 压缩、
+    // 读写都要它——不显式声明则 7z 一碰就 NoClassDefFoundError（2026-12-26 真机+CI 双证）。
+    // 纯 Java 无 native，arm 全系可用。
+    implementation(libs.xz)
 
     // Room + SQLCipher：存储迁移底座（sqlite-storage-migration 第一刀，会话库）。
     implementation(libs.androidx.room.runtime)
@@ -367,4 +371,14 @@ dependencies {
 abstract class LegalDocsTask : Copy() {
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
+}
+
+// Gradle 默认只在控制台打异常首行（连 message 都不带），cause 链全被吞——
+// ArchiveStreamTest 排查时塞进 AssertionError 消息的 DIAG 就是这么丢的（2026-12-26）。
+// FULL 格式把完整栈+消息打出来，测试失败一眼见根因。
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+    }
 }
