@@ -406,6 +406,8 @@ SOFTWARE.
     <string name="settings_dev_probability_label" formatted="false">Probability (%)</string>
     <string name="settings_dev_search_probability_desc">Search-line probability (joins the draw when keyword search is active): the two lines draw separately, with search taking priority; 0 = never, 100 = every time. The default is 100 and doesn\'t affect the random line\'s probability.</string>
     <string name="settings_dev_search_probability_label" formatted="false">Search-line probability (%)</string>
+    <string name="settings_dev_reset_opening_guard">Reset daily opening guard</string>
+    <string name="settings_dev_reset_opening_guard_desc">Clears the already-ran-today record so the next hot start can rerun the daily opening (used to retest the falsification 3 API route); toggles, ack state and API config are untouched.</string>
     <string name="settings_dev_show_tap_zones">Show touch T-zones</string>
     <string name="settings_dev_show_tap_zones_desc">Draws the main screen\'s hit boxes and zone lines: red boxes = regions where a tap only counts if it lands, green lines = the upper-body boundary and the left/right lower-body boundaries, and the intersection is always the rectangle\'s center (it moves with the form and can\'t be placed separately). What is drawn is exactly the geometry used for hit-testing, so if the box and the character don\'t line up, they truly don\'t.</string>
 

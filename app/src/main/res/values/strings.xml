@@ -407,6 +407,8 @@ SOFTWARE.
     <string name="settings_dev_probability_label" formatted="false">概率（%）</string>
     <string name="settings_dev_search_probability_desc">检索线概率（关键词检索生效时参与掷签）：两线各自掷签、检索优先；0 = 从不，100 = 每次。默认 100，与随机线概率互不影响。</string>
     <string name="settings_dev_search_probability_label" formatted="false">检索线概率（%）</string>
+    <string name="settings_dev_reset_opening_guard">重置开场白当日守卫</string>
+    <string name="settings_dev_reset_opening_guard_desc">清掉「今天已跑过开场白」的记录，下一次热启动可重跑（反证 3 路由格复跑用）；不动开关、告知态与 API 配置。</string>
     <string name="settings_dev_show_tap_zones">显示触摸 T 字</string>
     <string name="settings_dev_show_tap_zones_desc">把主界面的命中框与分区线画出来：红框 = 点得到才算点到的区域，绿线 = 上半身的分界与左右下半的分界，交点恒为矩形中心（随形象一起走，不可单独摆）。画的就是判定用的那一份几何，所以框和角色对不上就是真对不上。</string>
 

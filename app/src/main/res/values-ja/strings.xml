@@ -406,6 +406,8 @@ SOFTWARE.
     <string name="settings_dev_probability_label" formatted="false">確率（%）</string>
     <string name="settings_dev_search_probability_desc">検索ライン確率（キーワード検索有効時に抽選に参加）：両ラインは別々に抽選し、検索を優先。0 = しない、100 = 毎回。デフォルトは 100 で、ランダムラインの確率と互いに影響しません。</string>
     <string name="settings_dev_search_probability_label" formatted="false">検索ライン確率（%）</string>
+    <string name="settings_dev_reset_opening_guard">今日のオープニング実行記録をリセット</string>
+    <string name="settings_dev_reset_opening_guard_desc">「今日は実行済み」の記録を消し、次回のホットスタートでオープニングを再実行できるようにします（反証 3 の API ルート再検証用）。スイッチ・告知状態・API 設定は変更しません。</string>
     <string name="settings_dev_show_tap_zones">タッチ T ゾーンを表示</string>
     <string name="settings_dev_show_tap_zones_desc">メイン画面のヒットボックスとゾーン線を描画します：赤枠 = タップが有効と判定される領域、緑線 = 上半身の境界と左右下半身の境界、交点は常に矩形の中心（フォームと一緒に動き、単独では配置できません）。描かれるのは判定に使うその幾何そのものなので、枠とキャラクターがずれているなら本当にずれています。</string>
 

@@ -1200,6 +1200,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /**
+     * 开发者选项：清当日开场白守卫（把 `opening_last_date` 置空），供反证 3 路由格复跑。
+     * 仅清这一键；不动 enable_daily_opening / daily_opening_acked / API 配置。
+     */
+    fun resetOpeningLastDate() {
+        viewModelScope.launch { settingsManager.setOpeningLastDate("") }
+    }
+
+    /**
      * 关于页手动检测更新：始终反馈结果（有更新 / 已是最新 / 失败）。
      *
      * 与 ChatViewModel 的「启动静默检测」不同：后者只在有新版本时弹 Snackbar、
