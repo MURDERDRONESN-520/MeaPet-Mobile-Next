@@ -489,6 +489,29 @@ class MainActivity : ComponentActivity() {
                 }
                 // 开场白面板（daily-opening-story）：null = 不弹。生成完成后才写（人裁 2026-12-03）。
                 var openingStory by remember { mutableStateOf<String?>(null) }
+                // M4 结局单向消费：实例经内核事件跑完 OpeningController 后投递，Activity 只更新 UI。
+                // Channel.UNLIMITED 缓冲，收集器晚于 signal 注册也不丢结局；Key 只取 container 不随重组重订阅。
+                LaunchedEffect(container) {
+                    for (outcome in container.openingOutcomes) {
+                        when (outcome) {
+                            is com.meapet.mobile.opening.OpeningOutcome.Generated -> {
+                                openingStory = outcome.text
+                                // 这条已经进历史，但 addMessage 不递增 snapshotRevision（那是导入/
+                                // 整体替换专用的信号），聊天页不会自己重读——递一次合并重读，
+                                // 面板关掉后这条就在对话里（人裁 2026-12-02：后续对话可见可引用）。
+                                chatViewModel.reloadHistory()
+                            }
+                            is com.meapet.mobile.opening.OpeningOutcome.Fallback -> {
+                                // 兜底文案由 ResponseSelector 按日期/节日选出（dynamic-opening-fallback）；
+                                // 不进对话历史（人裁「仅成功场景算通过」）。
+                                openingStory = outcome.text
+                            }
+                            // NeedsAck（防御路径）：闸（enabled && notified）未开 → 交回统一知情页。
+                            // 新口径下正常走不到：统一页本就阻塞启动（ackChecked 挡住）。
+                            com.meapet.mobile.opening.OpeningOutcome.NeedsAck -> showAckPage = true
+                        }
+                    }
+                }
                 // 主界面语音（tts_main_enabled）：开场白在主界面、算聊天，朗读按此开关（人裁 2026-12-03 纠正口径）
                 val ttsMainEnabled by container.settingsManager.ttsMainEnabledFlow.collectAsState(initial = false)
                 suspend fun runDiaryBackfillOnce(forceWait: Boolean = false): DiaryBackfillOutcome {
@@ -518,29 +541,10 @@ class MainActivity : ComponentActivity() {
                         // 刚落库的日记作为『昨天的回归』」。日记关着不跑补记（运行时闸本就不发请求，
                         // 白算一遍缺日区间没有意义）；跑了也不看结局——失败隔离，开场白不依赖日记成功。
                         if (settingsManager.isDiaryGenerationEnabled()) runDiaryBackfillOnce()
-                        when (val outcome = container.openingController.runIfNeeded()) {
-                            is com.meapet.mobile.opening.OpeningOutcome.Generated -> {
-                                openingStory = outcome.text
-                                // 这条已经进历史，但 addMessage 不递增 snapshotRevision（那是导入/
-                                // 整体替换专用的信号），聊天页不会自己重读——递一次合并重读，
-                                // 面板关掉后这条就在对话里（人裁 2026-12-02：后续对话可见可引用）。
-                                chatViewModel.reloadHistory()
-                                // I5 共享 BeatClock 的开场白侧记账（M4 前由装配层直接 mark）：
-                                // talkNow 的 MinGapGuard 读它，10min 内不撞开场白出声。
-                                container.initiativeBeatClock.mark()
-                            }
-                            is com.meapet.mobile.opening.OpeningOutcome.Fallback -> {
-                                // 兜底文案由 ResponseSelector 按日期/节日选出（dynamic-opening-fallback）；
-                                // 不进对话历史（人裁「仅成功场景算通过」）。兜底同样是「出声」，
-                                // 照记 BeatClock：talkNow 的 10min 间隔不该在兜底问好刚落地时抢拍。
-                                openingStory = outcome.text
-                                container.initiativeBeatClock.mark()
-                            }
-                            // NeedsAck（防御路径）：闸（enabled && notified）未开 → 交回统一知情页。
-                            // 新口径下正常走不到：统一页本就阻塞启动（ackChecked 挡住）。
-                            com.meapet.mobile.opening.OpeningOutcome.NeedsAck -> showAckPage = true
-                            null -> Unit // 今天已跑过 / 功能关着
-                        }
+                        // M4：开场白触发已收编为 DailyOpeningInstance（内核 AppLaunch 事件派发），
+                        // Activity 不再直调 openingController.runIfNeeded()。这里只 signal 启动期
+                        // 前置门（日记已 settle + 统一页/升级页门控全过），结局由下方收集器单向消费。
+                        container.signalOpeningReady()
                     }
                 }
 

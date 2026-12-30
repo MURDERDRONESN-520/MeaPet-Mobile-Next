@@ -75,7 +75,10 @@ import com.meapet.mobile.tts.text.JaReadingMapLoader
 import com.meapet.mobile.tts.text.TtsTextNormalizer
 import com.meapet.mobile.update.UpdateChecker
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -638,6 +641,23 @@ class AppContainer(
     }
 
     /**
+     * M4 启动期前置门（非发起判据）：人裁 2026-12-02「日记先生成落库，开场白后生成并把刚落库的
+     * 日记作为『昨天的回归』」。门由 MainActivity 拥有，在日记补记 settle + 统一页/升级页门控
+     * 全过之后 [signalOpeningReady]；[DailyOpeningInstance] 只 await，内核与实例都不认识 UI 状态。
+     */
+    private val openingReady = CompletableDeferred<Unit>()
+    fun awaitOpeningReady(): Deferred<Unit> = openingReady
+    fun signalOpeningReady() {
+        openingReady.complete(Unit)
+    }
+
+    /** M4 开场白结局单向投递通道（UI 只消费结局更新 openingStory / showAckPage，不指挥发起）。 */
+    private val openingOutcomeChannel =
+        Channel<com.meapet.mobile.opening.OpeningOutcome>(Channel.UNLIMITED)
+    val openingOutcomes: kotlinx.coroutines.channels.ReceiveChannel<com.meapet.mobile.opening.OpeningOutcome>
+        get() = openingOutcomeChannel
+
+    /**
      * 知情闸注册表（unified-ack-gates，人裁 2026-12-02「这都需要注册」「统一页统一的目的是
      * 首开一次性展示，避免反复打扰用户」）：每条出端功能一个闸 = enabled 布尔 + notified 布尔。
      * 统一页只展示「启动可见 && enabled && 没告知过」的闸；做出选择即 notified，**一生一次、永不再问**
@@ -876,6 +896,24 @@ class AppContainer(
     }
 
     /**
+     * 每日开场白实例（self-initiative M4 收编；`MainActivity` 直调退役）。
+     * 纯事件型（AppLaunch），素材/生成模块 [openingRegistry] / [openingGenerator] /
+     * [openingFallbackSelector] 的第二消费者（第一为 [talkNowInitiative]）；
+     * 守卫、NeedsAck、BeatClock 记账全留实例私有，结局单向投递给 UI。
+     */
+    val dailyOpeningInstance: com.meapet.mobile.initiative.DailyOpeningInstance by lazy {
+        com.meapet.mobile.initiative.DailyOpeningInstance(
+            kernel = initiativeKernel,
+            controller = openingController,
+            enabled = { settingsManager.isDailyOpeningEnabled() },
+            awaitReady = ::awaitOpeningReady,
+            beatClock = initiativeBeatClock,
+            scope = applicationScope,
+            onOutcome = { openingOutcomeChannel.trySend(it) },
+        ).also { initiativeKernel.register(it) }
+    }
+
+    /**
      * talkNow 生成器（生成侧二段形制的成员；闸 = enabled && acked，同开场白口径）。
      * 参数完全复用「当前选择」（人裁 2026-12-27）：temperature / max_tokens / protocol /
      * 档位 / compat 全部现读聊天侧同源，与 ChatService 主聊天与 compact 摘要同一取法
@@ -932,6 +970,7 @@ class AppContainer(
         // 由 [reconcileInitiativePresence] 统一裁决，AppLaunch 只管事件派发。
         // touch lazy 保证实例已注册——warmUp 还没跑到时 dispatch 才不会没人接（lazy 构建不读设置值）。
         talkNowInitiative
+        dailyOpeningInstance
         initiativeKernel.dispatch(com.meapet.mobile.initiative.InitiativeEvent.AppLaunch)
     }
 
@@ -1726,6 +1765,7 @@ class AppContainer(
                 noopInitiative
                 talkNowInitiative
                 cycleScreenInstance
+                dailyOpeningInstance
                 initiativeKernel.start()
                 launch { observeTalkNowParams() }
                 launch { observeCycleScreenParams() }

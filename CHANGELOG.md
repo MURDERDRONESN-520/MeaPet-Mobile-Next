@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **开场白收编迁移（self-initiative-system M4）**：`MainActivity` 直调 `openingController.runIfNeeded()` 退役，新建 `initiative/DailyOpeningInstance`（纯事件型，`beatSpec()=null`、`events()=[AppLaunch]`）经内核 `InitiativeEvent.AppLaunch` 派发并走 `tryDispatch` 闸链；`AppContainer.openingReady` 前置门由 Activity 在日记补记 settle + 启动页门控全过后 `signal`，保住「日记先落库、开场白后生成并读昨日回归」，内核与实例不认识 UI 状态。`DailyOpeningRunGuard` 一天一条、NeedsAck、Generated/Fallback 两分支共享 `InitiativeBeatClock.mark()` 全留实例私有；结局经 `AppContainer.openingOutcomes` 单向通道回传 UI 更新 `openingStory`/`reloadHistory()`/`showAckPage`。素材/生成模块（`OpeningSourceRegistry`/`OpeningGenerator`/`ResponseSelector`）由此获得第二消费者（`talk_now` + `daily_opening`），契约零改动；四阶段 M1–M4 全落码。`/quit` 加 `unregister(DAILY_OPENING_ID)`。新增 `DailyOpeningInstanceTest` 5 组；全量 252 XML tests=1764 / 1 skipped / 0 failures。真机反证 3（热启动 + 同日二次启动）与反证 5 共存整格待人工验收。
+
 - **请求 Shizuku 权限按钮归位权限页功能开关块（2026-12-29 人裁更正）**：仅把识屏总闸卡 `ShizukuStatusCard` 的「请求 Shizuku 权限」按钮与四态/授权结果监听并入功能开关块已有的 `ShizukuRow`（左侧四态显示权限到位、右侧按钮常驻：未授权显示「授权」并请求权限，已授权显示「已授权」且点击幂等回读（被拒反馈仅未授权态出现），删除重复的 `ShizukuStatusCard`；「启动无障碍」按钮（Shizuku 补救授权串+回读）留在识屏总闸卡原位不动。
 
 - **识屏页总开关位置独立块（2026-12-29 人裁）**：识屏总闸卡在设置页重构时整卡搬去「权限管理」（`PermissionSettings.kt:115`），识屏页找不到总开关；识屏页 `SettingsPage.SCREEN_RECOGNITION` 在 `!state.screenRecEnabled`（**仅没打开时**，打开后消失）多显示一个与既有独立块同形式、无功能的 `SettingsCard`，文案「识屏总开关在权限页下面」（三语 `settings_screen_master_in_permissions`）。

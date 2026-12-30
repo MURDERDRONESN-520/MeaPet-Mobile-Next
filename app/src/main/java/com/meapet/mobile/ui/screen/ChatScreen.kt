@@ -608,6 +608,7 @@ private fun ChatPage(
             container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
             container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
             container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.CycleScreenInstance.CYCLE_SCREEN_ID)
+            container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.DailyOpeningInstance.DAILY_OPENING_ID)
             container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
             // /quit = 真退出（I7 人裁 2026-12-28）：窗在旗标落假，下次 BOOT 按复活档不该复活。
             container?.markOverlayLastPresent(false)
