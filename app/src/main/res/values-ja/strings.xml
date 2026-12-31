@@ -80,6 +80,11 @@ SOFTWARE.
     <string name="settings_perm_shizuku_granted">承認済み — フォロー機能等は利用できます</string>
     <string name="settings_perm_shizuku_denied">未承認 — 下のボタンでタッチ読み取りを承認</string>
     <string name="settings_perm_shizuku_request">承認する</string>
+    <string name="shizuku_grant_offer_title">権限がまだ完全に付与されていません</string>
+    <string name="shizuku_grant_offer_body">付与されていない権限を検出しました。Shizuku でワンタップ付与しますか？「後で」を選ぶと自動では取得せず、使用する際に個別に求められます。</string>
+    <string name="shizuku_grant_offer_confirm">ワンタップ付与</string>
+    <string name="shizuku_grant_offer_cancel">後で</string>
+    <string name="shizuku_grant_offer_result_fmt">付与完了：%1$d 件成功、%2$d 件失敗</string>
     <string name="settings_perm_shizuku_authorized_button">承認済み</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>

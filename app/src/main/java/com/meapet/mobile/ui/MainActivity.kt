@@ -43,6 +43,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -87,6 +88,8 @@ import com.meapet.mobile.live2d.PetPlacement
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.shizuku.ManagedPermission
 import com.meapet.mobile.shizuku.ShizukuAutoGrant
+import com.meapet.mobile.shizuku.ShizukuAuth
+import rikka.shizuku.Shizuku
 import com.meapet.mobile.ui.component.UpgradeBackupDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
 import com.meapet.mobile.ui.theme.MeaPetTheme
@@ -123,6 +126,21 @@ class MainActivity : ComponentActivity() {
     private val pendingShortcutSettings = MutableStateFlow(false)
     /** 主界面 ASR「关掉仅填写」时的待发送文字（与 pendingTalk 区分：这个直接发送不进输入框）。 */
     private val pendingAsrSend = MutableStateFlow<String?>(null)
+
+    /**
+     * 授权后「权限没授完」激活卡（Shizuku 权限补全，人裁 2026-12-31）：旧版启动时用 Shizuku
+     * 静默补全所有权限，已废除——改为 Shizuku 授权完成后检测到缺失权限时弹小卡片问是否
+     * 一键激活，不激活就什么都不动。授权结果监听器置值，composable 树渲染卡片；null = 不显示。
+     */
+    private val shizukuGrantOffer = mutableStateOf<List<ManagedPermission>?>(null)
+
+    /** Shizuku 授权结果监听：激活完成（GRANTED）后跑一次缺失权限检测。 */
+    private val shizukuPermResultListener =
+        Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread { checkShizukuGrantOffer() }
+            }
+        }
 
     // ── fa-asr 主界面语音输入（与悬浮窗各自独立实例，只共用 AsrModelManager 模型目录）──
     /**
@@ -219,6 +237,10 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
+
+        // Shizuku 授权结果监听（权限补全卡）：激活完成后检测缺失权限 → 弹卡片问是否一键激活。
+        // 旧版启动静默补全已废除（人裁 2026-12-31），见 shizukuGrantOffer 字段注释。
+        Shizuku.addRequestPermissionResultListener(shizukuPermResultListener)
 
         // 交给 Compose 自己处理系统栏/软键盘 inset：
         // 非 edge-to-edge 时框架会在 DecorView 层把系统窗口 inset（含 IME）消费掉，
@@ -604,6 +626,25 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+                    // Shizuku 授权后激活卡（权限补全，人裁 2026-12-31）：授权监听检测到
+                    // 缺失权限时置 shizukuGrantOffer，卡片在此渲染。「暂不」= 什么都不动。
+                    shizukuGrantOffer.value?.let { missing ->
+                        AlertDialog(
+                            onDismissRequest = { shizukuGrantOffer.value = null },
+                            title = { Text(stringResource(R.string.shizuku_grant_offer_title)) },
+                            text = { Text(stringResource(R.string.shizuku_grant_offer_body)) },
+                            confirmButton = {
+                                TextButton(onClick = { activateMissingPermissions(missing) }) {
+                                    Text(stringResource(R.string.shizuku_grant_offer_confirm))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { shizukuGrantOffer.value = null }) {
+                                    Text(stringResource(R.string.shizuku_grant_offer_cancel))
+                                }
+                            },
+                        )
+                    }
                     if (showUpgradeBackupGate) {
                         UpgradeBackupDialog(
                             viewModel = backupViewModel,
@@ -883,6 +924,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        runCatching { Shizuku.removeRequestPermissionResultListener(shizukuPermResultListener) }
         try {
             if (Live2dRenderState.isRunning.value) {
                 // 悬浮窗 Service 的 GL 线程还在使用共享的 PetRenderBackend
@@ -1007,6 +1049,37 @@ class MainActivity : ComponentActivity() {
                 if (isActive) original()
             }
         })
+    }
+
+    /**
+     * Shizuku 授权完成（GRANTED）→ 检测缺失权限 → 弹激活卡（人裁 2026-12-31：
+     * 不静默补权限，先问再激活）。什么都不缺、或卡片已在显示时，什么都不做。
+     */
+    private fun checkShizukuGrantOffer() {
+        if (shizukuGrantOffer.value != null) return
+        if (ShizukuAuth.state(this) != ShizukuAuth.State.GRANTED) return
+        val missing = ManagedPermission.entries.filter { !ShizukuAutoGrant.isGranted(this, it) }
+        if (missing.isEmpty()) return
+        shizukuGrantOffer.value = missing
+    }
+
+    /** 一键激活：缺失权限逐个经 Shizuku 补（IO），Toast 报结果。 */
+    private fun activateMissingPermissions(missing: List<ManagedPermission>) {
+        shizukuGrantOffer.value = null
+        lifecycleScope.launch {
+            val results = withContext(Dispatchers.IO) {
+                missing.map { it to ShizukuAutoGrant.ensure(this@MainActivity, it) }
+            }
+            val ok = results.count {
+                it.second == ShizukuAutoGrant.Result.GRANTED ||
+                    it.second == ShizukuAutoGrant.Result.ALREADY_GRANTED
+            }
+            Toast.makeText(
+                this@MainActivity,
+                getString(R.string.shizuku_grant_offer_result_fmt, ok, results.size - ok),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
     }
 
     private fun toggleOverlay() {

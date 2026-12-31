@@ -80,6 +80,11 @@ SOFTWARE.
     <string name="settings_perm_shizuku_granted">Authorized — touch-follow &amp; friends available</string>
     <string name="settings_perm_shizuku_denied">Not authorized — tap below to grant touch-read access</string>
     <string name="settings_perm_shizuku_request">Authorize</string>
+    <string name="shizuku_grant_offer_title">Permissions not fully granted</string>
+    <string name="shizuku_grant_offer_body">Some permissions have not been granted yet. Activate them with Shizuku in one tap? Choosing \"Not now\" won\'t grant anything automatically; they will be requested one by one when needed.</string>
+    <string name="shizuku_grant_offer_confirm">Activate</string>
+    <string name="shizuku_grant_offer_cancel">Not now</string>
+    <string name="shizuku_grant_offer_result_fmt">Activation done: %1$d granted, %2$d failed</string>
     <string name="settings_perm_shizuku_authorized_button">Authorized</string>
     <string name="settings_page_chat">Chat</string>
     <string name="settings_page_appearance">Appearance</string>

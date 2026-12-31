@@ -81,6 +81,11 @@ SOFTWARE.
     <string name="settings_perm_shizuku_granted">已授权，跟手等功能可用</string>
     <string name="settings_perm_shizuku_denied">未授权，点击下方按钮授予触摸读取权限</string>
     <string name="settings_perm_shizuku_request">授权</string>
+    <string name="shizuku_grant_offer_title">权限尚未授予完成</string>
+    <string name="shizuku_grant_offer_body">检测到有权限尚未授予完成。要用 Shizuku 一键激活吗？选择「暂不」则不会自动获取，相关权限会在用到时再逐个申请。</string>
+    <string name="shizuku_grant_offer_confirm">一键激活</string>
+    <string name="shizuku_grant_offer_cancel">暂不</string>
+    <string name="shizuku_grant_offer_result_fmt">一键激活完成：成功 %1$d 项、失败 %2$d 项</string>
     <string name="settings_perm_shizuku_authorized_button">已授权</string>
     <string name="settings_page_chat">对话</string>
     <string name="settings_page_appearance">外观</string>

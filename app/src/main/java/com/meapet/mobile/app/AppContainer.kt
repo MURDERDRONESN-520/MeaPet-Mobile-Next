@@ -1837,14 +1837,10 @@ class AppContainer(
                     val outcome = com.meapet.mobile.shizuku.ShizukuA11y.run(context, attached)
                     Log.i(TAG, "无障碍急救（Shizuku, tri=$tri）：outcome=$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
                 }
-                // 启动推广：缺 + 要用 + 有 Shizuku → 补三项运行时权限（悬浮窗/录音/通知）。
-                // 启动也是「要用」的时机，遵循人裁「有 Shizuku 授权就主动补齐所有需要的权限」。
-                // ensure 内部已判 Shizuku GRANTED 与权限缺失，不可用/已授权都是零 shell 快路径；
-                // 结果只进日志、不弹 UI——补失败时各检查点仍会回退到原 requestPermissions / 设置页。
-                for (perm in com.meapet.mobile.shizuku.ManagedPermission.entries) {
-                    val result = com.meapet.mobile.shizuku.ShizukuAutoGrant.ensure(context, perm)
-                    Log.i(TAG, "启动权限补全（Shizuku, $perm）：result=$result reason=${com.meapet.mobile.shizuku.ShizukuAutoGrant.lastFailureReason}")
-                }
+                // 启动静默补全权限的循环已废除（人裁 2026-12-31：「Shizuku 授权后应用自动把所有
+                // 权限打开，极其不正确」）——改为 Shizuku 授权完成后检测到缺失权限时弹卡片问
+                // 是否一键激活（MainActivity.checkShizukuGrantOffer），不激活就什么都不动；
+                // 各按需检查点（ensureThen 等）的「缺 + 要用 + 有 → 补」照旧保留。
             }.onFailure { Log.w(TAG, "无障碍急救失败", it) }
         }
     }
