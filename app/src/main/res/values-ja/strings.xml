@@ -28,8 +28,8 @@ SOFTWARE.
 
     <!-- 識屏無障礙サービス→スクリーン認識（AI 訳、要人間レビュー——evidence に待測項目として記録） -->
     <string name="screen_rec_accessibility_label">メル スクリーン認識 · フォアグラウンド検知</string>
-    <string name="screen_rec_accessibility_summary">現在フォアグラウンドにあるアプリの画面上のテキストを読み取ります。画面ピクセルを取り込んで端末内で文字認識を行うには、アプリ内で「画像チャネル（OCR）」スイッチを別途オンにしてください</string>
-    <string name="screen_rec_accessibility_description">オンにすると、メル（デスクトップペット）は現在フォアグラウンドにあるアプリを把握し、あなたが「スクリーン認識」を起動したときに、そのアプリの画面上のテキスト（アクセシビリティノード内のテキスト）を読み取り、画面を見て回答できるようになります。画面ピクセルを取り込むかどうかは、アプリ内の「画像チャネル（OCR）」スイッチが別途制御します：オフ（既定）の間は、このサービスがウィンドウのテキストを読み取るだけで、スクリーンショットは決して撮りません。あなた自身がスイッチをオンにした場合で、かつウィンドウのテキストが空のときにのみ、現在の画面ピクセルを取り込み、端末内で文字を認識します。スクリーンショットと認識結果はアップロードされず、端末内でのみ処理され、ペットが画面を見て回答するためだけに使われます。読み取りは 2 つのゲートで制限されます：アプリ内の「スクリーン認識」マスタースイッチがオフの間は、読み取りも取り込みも一切行いません。あなたが除外（ブラックリスト）に入れたアプリも、読み取りも取り込みも一切行いません。画面オフ／ロック中はスクリーン認識に対応していません。読み取りもフレーム取得も応答も行いません。</string>
+    <string name="screen_rec_accessibility_summary">フォアグラウンドアプリの画面テキストを読み取ります。画面キャプチャでの文字認識は、アプリ内で「画像チャネル（OCR）」を別途オンにしてください</string>
+    <string name="screen_rec_accessibility_description">「スクリーン認識」を起動すると、フォアグラウンドアプリの画面テキストを読み取り、画面を見て回答します。本サービスはアクセシビリティノードのテキストのみを読み取り、スクリーンショットは撮影しません。画面キャプチャによる文字認識は「画像チャネル（OCR）」で別途制御します。マスタースイッチのオフ、アプリのブラックリスト登録、画面オフ／ロック中は読み取りません。認識は端末内でのみ行い、アップロードしません。</string>
 
     <!-- i18n L2 試験導入文字列（AI 訳、要人間レビュー） -->
     <string name="settings_language">言語</string>
@@ -58,9 +58,9 @@ SOFTWARE.
     <string name="settings_perm_section_features">機能スイッチ</string>
     <string name="settings_perm_section_system">システム権限</string>
     <string name="settings_perm_overlay">フローティングウィンドウ</string>
-    <string name="settings_perm_overlay_on">ウィンドウ表示中 — ペットがデスクトップに表示されます</string>
-    <string name="settings_perm_overlay_off">オフ — ペットウィンドウは非表示です</string>
-    <string name="settings_perm_overlay_need_permission">オーバーレイ権限未付与 — 付与すると有効になります</string>
+    <string name="settings_perm_overlay_on">オン — ペットがデスクトップに表示されます</string>
+    <string name="settings_perm_overlay_off">オフ</string>
+    <string name="settings_perm_overlay_need_permission">オーバーレイ権限が未付与です</string>
     <string name="settings_perm_grant">付与する</string>
     <string name="settings_perm_notifications">通知</string>
     <string name="settings_perm_microphone">マイク</string>
@@ -68,20 +68,20 @@ SOFTWARE.
     <string name="settings_perm_overlay_window">他アプリの上に表示</string>
     <!-- 残留復活（self-initiative I7、2026-12-28 に三档決定） -->
     <string name="settings_revive_title">起動後にペットを復活</string>
-    <string name="settings_revive_desc">自動起動のみに関係します：自分でアプリを開くことは復活ではありません。/quit またはフローティングウィンドウを自分で閉じるのは明確な終了で、その後の起動では戻りません。システムに kill された場合は終了ではありません。ウィンドウ自体は「前回ウィンドウが開いていた」場合のみ再開するため、開いたことのないウィンドウが出現することはありません。</string>
+    <string name="settings_revive_desc">起動時の自動起動のみを制御します。アプリを手動で開くことは終了ではありません。/quit またはフローティングウィンドウを閉じることは終了とし、その後は自動起動しません。システムによる kill は終了ではありません。フローティングウィンドウは前回開いていた場合のみ再表示されます。</string>
     <string name="settings_revive_none">復活しない</string>
     <string name="settings_revive_overlay">ウィンドウが開いていた時だけ復活</string>
     <string name="settings_revive_always">常に復活</string>
     <string name="settings_perm_granted">許可済み</string>
     <string name="settings_perm_denied">未許可</string>
     <string name="settings_perm_go_settings">設定を開く</string>
-    <string name="settings_perm_shizuku_not_installed">未インストール — フォロー機能等は利用できません</string>
+    <string name="settings_perm_shizuku_not_installed">未インストール</string>
     <string name="settings_perm_shizuku_not_running">未起動 — 先に Shizuku を起動してください</string>
-    <string name="settings_perm_shizuku_granted">承認済み — フォロー機能等は利用できます</string>
-    <string name="settings_perm_shizuku_denied">未承認 — 下のボタンでタッチ読み取りを承認</string>
+    <string name="settings_perm_shizuku_granted">承認済み</string>
+    <string name="settings_perm_shizuku_denied">未承認 — 下のボタンで承認</string>
     <string name="settings_perm_shizuku_request">承認する</string>
     <string name="shizuku_grant_offer_title">権限がまだ完全に付与されていません</string>
-    <string name="shizuku_grant_offer_body">付与されていない権限を検出しました。Shizuku でワンタップ付与しますか？「後で」を選ぶと自動では取得せず、使用する際に個別に求められます。</string>
+    <string name="shizuku_grant_offer_body">付与されていない権限があります。Shizuku でワンタップ付与しますか？</string>
     <string name="shizuku_grant_offer_confirm">ワンタップ付与</string>
     <string name="shizuku_grant_offer_cancel">後で</string>
     <string name="shizuku_grant_offer_result_fmt">付与完了：%1$d 件成功、%2$d 件失敗</string>

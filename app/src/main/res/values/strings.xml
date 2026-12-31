@@ -34,8 +34,8 @@ SOFTWARE.
 
     <!-- 识屏无障碍服务（片 2a 文本通道直读 + 片 2b 图像通道取帧） -->
     <string name="screen_rec_accessibility_label">梅尔识屏 · 前台检测</string>
-    <string name="screen_rec_accessibility_summary">读取当前前台应用的屏幕文字；如需截取屏幕像素做端侧识字，请在应用内另行开启「图像通道（OCR）」</string>
-    <string name="screen_rec_accessibility_description">启用后，梅尔桌宠会知道当前位于前台的是哪个应用，并可在你主动触发「识屏」时读取该应用屏幕上的文字（无障碍节点里的文本），用来让桌宠看屏回答。是否截取屏幕像素由应用内「图像通道（OCR）」开关单独控制：默认关闭时本服务只读窗口文字、绝不截屏；只有你亲手打开它、且窗口文字为空时，才会截取当前屏幕像素并在本地识别文字。截图与识别结果不上传、仅在本地处理，只用于让桌宠看屏回答。是否读取受两道闸约束：应用内「识屏」总开关关着时一律不读、不截；你排除（黑名单）的应用一律不读、不截。熄屏/锁屏下不支持识屏，不会读取、不会截帧也不会回应。</string>
+    <string name="screen_rec_accessibility_summary">读取前台应用的屏幕文字；截屏识字需在应用内另开「图像通道（OCR）」</string>
+    <string name="screen_rec_accessibility_description">在你触发「识屏」时读取前台应用的屏幕文字，用于看屏回答。本服务仅读取无障碍节点文本，不截屏；截屏识字由「图像通道（OCR）」单独控制。识屏总开关关闭、应用列入黑名单、或熄屏锁屏时均不读取。识别仅在本地进行，不上传。</string>
 
     <!-- ═══ i18n L3 批 A：设置页文案（默认档=中文原文；en/ja 为 AI 译待人审） ═══ -->
 
@@ -59,9 +59,9 @@ SOFTWARE.
     <string name="settings_perm_section_features">功能开关</string>
     <string name="settings_perm_section_system">系统权限</string>
     <string name="settings_perm_overlay">悬浮窗</string>
-    <string name="settings_perm_overlay_on">窗口已开启，桌宠窗口显示在桌面上</string>
-    <string name="settings_perm_overlay_off">已关闭，桌宠窗口不会显示</string>
-    <string name="settings_perm_overlay_need_permission">未授予悬浮窗权限，授权后才能开启</string>
+    <string name="settings_perm_overlay_on">已开启，桌宠显示在桌面</string>
+    <string name="settings_perm_overlay_off">已关闭</string>
+    <string name="settings_perm_overlay_need_permission">未授予悬浮窗权限</string>
     <string name="settings_perm_grant">去授权</string>
     <string name="settings_perm_notifications">通知</string>
     <string name="settings_perm_microphone">麦克风</string>
@@ -69,23 +69,23 @@ SOFTWARE.
     <string name="settings_perm_overlay_window">显示在其他应用上层</string>
     <!-- 在场复活档（self-initiative I7，人裁 2026-12-28 三档） -->
     <string name="settings_revive_title">开机后复活桌宠</string>
-    <string name="settings_revive_desc">只管开机自启那一格：你亲手点开 App 不算复活，照常在场。/quit 或自己关掉悬浮窗是真退出，之后开机不再自行回来；被系统杀掉不算退出。悬浮窗本体只在「上次窗开着」时才重开——没开过窗就不会凭空出现。</string>
+    <string name="settings_revive_desc">仅控制开机自启：手动打开 App 不算退出；/quit 或关闭悬浮窗才算退出，之后开机不再自启；被系统杀掉不算退出。悬浮窗仅在上次开着时重开。</string>
     <string name="settings_revive_none">不复活</string>
     <string name="settings_revive_overlay">仅悬浮窗在时复活</string>
     <string name="settings_revive_always">任何情况都复活</string>
     <string name="settings_perm_granted">已允许</string>
     <string name="settings_perm_denied">未允许</string>
     <string name="settings_perm_go_settings">去设置</string>
-    <string name="settings_perm_shizuku_not_installed">未安装，跟手等功能不可用</string>
+    <string name="settings_perm_shizuku_not_installed">未安装</string>
     <string name="settings_perm_shizuku_not_running">未运行，请先启动 Shizuku</string>
-    <string name="settings_perm_shizuku_granted">已授权，跟手等功能可用</string>
-    <string name="settings_perm_shizuku_denied">未授权，点击下方按钮授予触摸读取权限</string>
+    <string name="settings_perm_shizuku_granted">已授权</string>
+    <string name="settings_perm_shizuku_denied">未授权，点击下方按钮授予</string>
     <string name="settings_perm_shizuku_request">授权</string>
     <string name="shizuku_grant_offer_title">权限尚未授予完成</string>
-    <string name="shizuku_grant_offer_body">检测到有权限尚未授予完成。要用 Shizuku 一键激活吗？选择「暂不」则不会自动获取，相关权限会在用到时再逐个申请。</string>
+    <string name="shizuku_grant_offer_body">部分权限尚未授予，是否用 Shizuku 一键激活？</string>
     <string name="shizuku_grant_offer_confirm">一键激活</string>
     <string name="shizuku_grant_offer_cancel">暂不</string>
-    <string name="shizuku_grant_offer_result_fmt">一键激活完成：成功 %1$d 项、失败 %2$d 项</string>
+    <string name="shizuku_grant_offer_result_fmt">激活完成：%1$d 项成功，%2$d 项失败</string>
     <string name="settings_perm_shizuku_authorized_button">已授权</string>
     <string name="settings_page_chat">对话</string>
     <string name="settings_page_appearance">外观</string>

@@ -28,8 +28,8 @@ SOFTWARE.
 
     <!-- 识屏无障碍服务（AI 译，待人审——evidence 登记为待测项） -->
     <string name="screen_rec_accessibility_label">Mel Screen Recognition · Foreground Detection</string>
-    <string name="screen_rec_accessibility_summary">Reads the on-screen text of the current foreground app; to capture screen pixels for on-device text recognition, turn on the \"Image channel (OCR)\" switch separately inside the app</string>
-    <string name="screen_rec_accessibility_description">Once enabled, the Mel desktop pet knows which app is in the foreground, and when you actively trigger \"Screen recognition\" it can read the text shown on that app (the text in accessibility nodes) so the pet can look at the screen and answer. Whether screen pixels get captured is controlled separately by the in-app \"Image channel (OCR)\" switch: while it is off, this service only reads window text and never takes a screenshot; only when you turn it on yourself and the window text is empty will the current screen pixels be captured and the text recognized locally. Screenshots and recognition results are never uploaded and are processed on this device only, solely so the pet can look at the screen and answer. Reading is bound by two gates: while the in-app \"Screen recognition\" master switch is off, nothing is ever read or captured; apps you exclude (blacklist) are never read or captured either. Screen recognition is not supported while the screen is off or locked: nothing is read, no frame is captured and there is no reply.</string>
+    <string name="screen_rec_accessibility_summary">Reads the foreground app\'s on-screen text. Screen-capture text recognition requires turning on \"Image channel (OCR)\" in the app</string>
+    <string name="screen_rec_accessibility_description">When you trigger \"Screen recognition\", reads the foreground app\'s on-screen text so the pet can answer. This service only reads accessibility-node text and never takes screenshots; screen-capture recognition is controlled separately by \"Image channel (OCR)\". Nothing is read when the master switch is off, the app is blacklisted, or the screen is off or locked. Recognition runs locally only; nothing is uploaded.</string>
 
     <!-- i18n L2 试点串（AI 译，待人审） -->
     <string name="settings_language">Language</string>
@@ -58,9 +58,9 @@ SOFTWARE.
     <string name="settings_perm_section_features">Feature switches</string>
     <string name="settings_perm_section_system">System permissions</string>
     <string name="settings_perm_overlay">Floating window</string>
-    <string name="settings_perm_overlay_on">Window is on — the pet shows on your desktop</string>
-    <string name="settings_perm_overlay_off">Off — the pet window stays hidden</string>
-    <string name="settings_perm_overlay_need_permission">Overlay permission not granted — grant it to enable</string>
+    <string name="settings_perm_overlay_on">On — the pet shows on your desktop</string>
+    <string name="settings_perm_overlay_off">Off</string>
+    <string name="settings_perm_overlay_need_permission">Overlay permission not granted</string>
     <string name="settings_perm_grant">Grant</string>
     <string name="settings_perm_notifications">Notifications</string>
     <string name="settings_perm_microphone">Microphone</string>
@@ -68,20 +68,20 @@ SOFTWARE.
     <string name="settings_perm_overlay_window">Display over other apps</string>
     <!-- Presence revival (self-initiative I7, three modes decided 2026-12-28) -->
     <string name="settings_revive_title">Revive the pet after boot</string>
-    <string name="settings_revive_desc">This only covers auto-start at boot — opening the app yourself is never a revival. /quit or closing the floating window is a real exit, and the pet stays away after that; being killed by the system is not an exit. The floating window itself is reopened only when it was open last time, so a window you never opened will not appear out of nowhere.</string>
+    <string name="settings_revive_desc">Controls boot auto-start only. Opening the app manually is not an exit; /quit or closing the floating window is, after which the pet won\'t auto-start. Being killed by the system is not an exit. The floating window reopens only if it was open last time.</string>
     <string name="settings_revive_none">Never revive</string>
     <string name="settings_revive_overlay">Revive only if the window was open</string>
     <string name="settings_revive_always">Always revive</string>
     <string name="settings_perm_granted">Allowed</string>
     <string name="settings_perm_denied">Not allowed</string>
     <string name="settings_perm_go_settings">Open settings</string>
-    <string name="settings_perm_shizuku_not_installed">Not installed — touch-follow &amp; friends unavailable</string>
+    <string name="settings_perm_shizuku_not_installed">Not installed</string>
     <string name="settings_perm_shizuku_not_running">Not running — start Shizuku first</string>
-    <string name="settings_perm_shizuku_granted">Authorized — touch-follow &amp; friends available</string>
-    <string name="settings_perm_shizuku_denied">Not authorized — tap below to grant touch-read access</string>
+    <string name="settings_perm_shizuku_granted">Authorized</string>
+    <string name="settings_perm_shizuku_denied">Not authorized — tap below to grant</string>
     <string name="settings_perm_shizuku_request">Authorize</string>
     <string name="shizuku_grant_offer_title">Permissions not fully granted</string>
-    <string name="shizuku_grant_offer_body">Some permissions have not been granted yet. Activate them with Shizuku in one tap? Choosing \"Not now\" won\'t grant anything automatically; they will be requested one by one when needed.</string>
+    <string name="shizuku_grant_offer_body">Some permissions are not granted yet. Activate them with Shizuku in one tap?</string>
     <string name="shizuku_grant_offer_confirm">Activate</string>
     <string name="shizuku_grant_offer_cancel">Not now</string>
     <string name="shizuku_grant_offer_result_fmt">Activation done: %1$d granted, %2$d failed</string>
