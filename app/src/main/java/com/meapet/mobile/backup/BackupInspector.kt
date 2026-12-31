@@ -114,7 +114,7 @@ object BackupInspector {
                     throw ManifestRejectException(
                         text(
                             R.string.backup_inspect_schema_unsupported_fmt,
-                            arrayOf(entry.name, entry.schema, BackupFormat.SUPPORTED_SCHEMA[entry.name]),
+                            arrayOf<Any?>(entry.name, entry.schema, BackupFormat.SUPPORTED_SCHEMA[entry.name]),
                         )
                     )
                 }
@@ -126,7 +126,7 @@ object BackupInspector {
                     throw ManifestRejectException(
                         text(
                             R.string.backup_inspect_size_mismatch_fmt,
-                            arrayOf(entry.name, entry.bytes, header.uncompressedSize),
+                            arrayOf<Any?>(entry.name, entry.bytes, header.uncompressedSize),
                         )
                     )
                 }
