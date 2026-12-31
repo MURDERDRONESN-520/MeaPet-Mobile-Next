@@ -40,6 +40,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import com.meapet.mobile.app.MeaPetApplication
+import com.meapet.mobile.core.AppForegroundState
 import com.meapet.mobile.screen.dlc.ToolboxCapabilities
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
@@ -332,6 +333,16 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     /** 「要锁定悬浮窗吗」询问窗（五连击触发；null = 没在显示）。 */
     private var lockAskWindow: OverlayLockAskWindow? = null
+
+    // ── 应用前后台 ↔ 悬浮窗显隐（人裁 2026-12-31：进应用取消显示，退出应用重新显示）──
+    // 只摘/挂窗口视图，服务不销毁、模型不重载（后端单例一直装着）。摘窗用与锁定重建
+    // 完全相同的收尾顺序（releaseModel → onPause → removeView），挂窗 = 重建新视图——
+    // 不碰「同一 GLSurfaceView 分离后重挂」这种没验证过的行为。
+    /** createFloatingWindow 跑过没有（= 窗口视图存在过）。首建被前台推迟时为 false。 */
+    private var windowCreated = false
+    /** 初始建窗通道（createFloatingWindowWithPalette）跑完没有——前后台观察者等它置位才接管，
+     *  避免抢在 awaitLoaded 之前建窗（形象定源/设置快照都没就绪）。 */
+    private var initialWindowPassDone = false
 
     /** Screen-density conversion cache */
     private var _density = 0f
@@ -796,6 +807,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         // 订阅属窗宿主自身状态。observeMusicMedia() 在 M 迁移（12-26）已从窗侧删除，
         // 媒体通知宿主归 keepalive.KeepAliveService，不得回流。
         observeOverlayTouchLock()
+        // 应用前后台 ↔ 悬浮窗显隐（人裁 2026-12-31）：进应用摘窗、退应用重建窗
+        observeAppForeground()
         ensureLookPump()
     }
 
@@ -820,14 +833,74 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             if (settings?.isOverlayTouchLocked() == true) {
                 runCatching { settings.setOverlayTouchLocked(false) }
             }
-            createFloatingWindow()
-            initOverlayWindows()
+            initialWindowPassDone = true
+            if (AppForegroundState.inForeground.value) {
+                // 应用在前台 → 暂不建窗（人裁 2026-12-31：进应用取消显示悬浮窗，退出应用重新显示）。
+                // observeAppForeground 在应用退出时接管补建。
+                Log.d(TAG, "App in foreground: defer floating window creation (will create on app exit)")
+            } else {
+                createFloatingWindowAndFriends()
+            }
             // 0.5 秒窗口位置轮询（用户 2026-12-19 要求）：让 getevent 的 IO 回调能读到
             // 最新的窗口位置快照，而不是跨线程读 layoutParams。
             startWindowPosPolling()
-            // 全局触摸流要等窗口和 bubbleWindow 都建好（没有 bubbleWindow 时提示无处可挂）
-            startGlobalTouchIfPermitted()
         }
+    }
+
+    /** 窗 + 子窗 + 全局触摸流：窗要显示时需一起建好的一套（windowCreated 幂等闸）。 */
+    private fun createFloatingWindowAndFriends() {
+        if (windowCreated) return
+        createFloatingWindow()
+        initOverlayWindows()
+        // 全局触摸流要等窗口和 bubbleWindow 都建好（没有 bubbleWindow 时提示无处可挂）
+        startGlobalTouchIfPermitted()
+    }
+
+    /**
+     * 订阅应用前后台（人裁 2026-12-31）：进前台 → 摘窗；退前台 → 重建窗。
+     * 等初始建窗通道（initialWindowPassDone）跑完才接管——首建归
+     * createFloatingWindowWithPalette（它等设置/形象定源就绪），观察者只管后续切换。
+     */
+    private fun observeAppForeground() {
+        serviceScope.launch {
+            AppForegroundState.inForeground.collect { fg ->
+                if (!initialWindowPassDone) return@collect
+                if (!Live2dRenderState.overlayActive.value) return@collect
+                if (fg) hideFloatingWindow() else showFloatingWindow()
+            }
+        }
+    }
+
+    /** 摘窗（应用进前台）：与锁定重建同一收尾顺序——GL 线程先释放模型资源、再暂停、延迟移除视图。 */
+    private fun hideFloatingWindow() {
+        if (!windowCreated || !::glSurfaceView.isInitialized) return
+        if (!glSurfaceView.isAttachedToWindow) return
+        glSurfaceView.queueEvent { renderer?.releaseModel() }
+        glSurfaceView.onPause()
+        mainHandler.post {
+            try { windowManager?.removeView(glSurfaceView) } catch (_: Exception) {}
+        }
+    }
+
+    /** 重建窗（应用退前台）。位置保留；首次建窗走正常创建流程。 */
+    private fun showFloatingWindow() {
+        if (!windowCreated) {
+            // 服务启动时应用在前台、建窗被推迟：这次是首建（设置早已就绪）
+            createFloatingWindowAndFriends()
+            return
+        }
+        if (!::glSurfaceView.isInitialized || glSurfaceView.isAttachedToWindow) return
+        // 曾被前台摘掉：重建（旧视图摘除时已 releaseModel+onPause，直接丢弃；机制同锁定重建）
+        val oldX = layoutParams?.x ?: 80
+        val oldY = layoutParams?.y ?: 160
+        createFloatingWindow()
+        layoutParams?.let {
+            it.x = oldX
+            it.y = oldY
+            runCatching { windowManager?.updateViewLayout(glSurfaceView, it) }
+        }
+        repositionOverlayAnchors()
+        Log.d(TAG, "Overlay window re-shown (app left foreground)")
     }
 
     /**
@@ -1152,6 +1225,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
 
         windowManager?.addView(glSurfaceView, layoutParams)
+        windowCreated = true
         // 窗真在的读数落盘（I7 复活判据的输入格，人裁 2026-12-28）：旗标记的是「退出前那一刻窗在不在」。
         // 只有加窗成功才算在——onCreate 里权限缺失/无模型/加载失败那几发 stopSelf 不经过这里。
         markOverlayPresent(true)
@@ -1650,6 +1724,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      */
     private fun recreateFloatingWindow() {
         if (!::glSurfaceView.isInitialized) return
+        // 被前台摘掉（窗未挂载）：此刻不重建——下次 showFloatingWindow 会按当前设置建
+        //（overlayTouchLocked 等已落字段，createFloatingWindow 建窗时读最新值）
+        if (!glSurfaceView.isAttachedToWindow) return
         val oldX = layoutParams?.x ?: 80
         val oldY = layoutParams?.y ?: 160
         // 重建前先把当前位置落盘（轮询可能还没来得及写最后一笔）
