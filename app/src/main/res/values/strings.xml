@@ -415,7 +415,7 @@ SOFTWARE.
     <string name="settings_dev_reset_opening_guard">重置开场白当日守卫</string>
     <string name="settings_dev_reset_opening_guard_desc">清掉「今天已跑过开场白」的记录，下一次热启动可重跑（反证 3 路由格复跑用）；不动开关、告知态与 API 配置。</string>
     <string name="settings_dev_show_tap_zones">显示触摸 T 字</string>
-    <string name="settings_dev_show_tap_zones_desc">把主界面的命中框与分区线画出来：红框 = 点得到才算点到的区域，绿线 = 上半身的分界与左右下半的分界，交点恒为矩形中心（随形象一起走，不可单独摆）。画的就是判定用的那一份几何，所以框和角色对不上就是真对不上。</string>
+    <string name="settings_dev_show_tap_zones_desc">画出主界面的命中框与分区线：红框 = 可点区域，绿线 = 上半身分界与左右下半分界，交点为矩形中心（随形象移动，不可单独摆放）。所画即判定所用几何，框与角色对不上即真对不上。</string>
 
     <!-- DataSettings.kt（备份导出/导入） -->
     <string name="settings_data_export">导出</string>
@@ -602,7 +602,7 @@ SOFTWARE.
     <string name="settings_protection_key_missing">磁盘上有密文，但本机的密钥已不在场（换签名/刷机/清除数据都会这样）。应用侧救不回来——唯一通路是作废这些旧数据、从干净状态重新开始。</string>
     <string name="settings_protection_reset">重置加密（旧数据作废）</string>
     <string name="settings_protection_discard_title">确认作废解不开的旧数据？</string>
-    <string name="settings_protection_discard_body">这会删掉本机上的聊天与记忆密文文件、清掉解不开的 API Key，并关闭常驻加密。删掉的内容无法找回。要继续请先在系统面板做一次导出——但注意：解密导出同样依赖这把钥，密钥已丢失的机器导不出这份内容。</string>
+    <string name="settings_protection_discard_body">将删除本机的聊天与记忆密文文件、清除无法解开的 API Key，并关闭常驻加密。删除内容无法找回。继续前请先在系统面板导出——注意：解密导出同样依赖此钥，密钥已丢失的机器无法导出。</string>
     <string name="settings_protection_discard_ok">确认作废</string>
     <string name="settings_protection_discard_cancel">先不动</string>
 
@@ -773,7 +773,7 @@ SOFTWARE.
 
     <!-- PrivacyPolicyContent.kt：隐私策略正文（版本/日期常量仍钉在本文件，正文入资源） -->
     <string name="privacy_section_overview">一、概述</string>
-    <string name="privacy_overview_body">本隐私策略由 %1$s（下称「开发者」）制定并生效，适用于 MeaPet（梅尔桌宠）应用。本应用未包含任何统计 SDK，不采集任何使用数据；读取屏幕内容的情形见第三节。本隐私策略说明应用的数据处理情况与你的权利。</string>
+    <string name="privacy_overview_body">本隐私策略由 %1$s（下称「开发者」）制定并生效，适用于 MeaPet。本应用不含统计 SDK、不采集使用数据；读取屏幕见第三节。本策略说明数据处理情况与你的权利。</string>
     <string name="privacy_section_data_handling">二、数据处理</string>
     <string name="privacy_data_bullet_1">本应用未包含统计 SDK，不采集、不上报任何使用数据</string>
     <string name="privacy_data_bullet_2">你的聊天、记忆与设置等数据仅存储于本机，不会上传</string>
@@ -782,9 +782,9 @@ SOFTWARE.
     <string name="privacy_screen_bullet_1">识屏总开关默认关闭。关闭时本应用不读取屏幕文字、不截取画面，与屏幕内容有关的处理一律不发生</string>
     <string name="privacy_screen_bullet_2">开启后，除你在「黑名单」里勾掉的应用外，前台应用的内容默认可被读取——黑名单是反向勾选，出厂不排除任何应用</string>
     <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读前台窗口的节点文字，不截屏）：读到的文字会拼进发给你所选模型的消息，并作为该消息存入本机的对话历史与记忆、随应用落盘，不是阅后即焚</string>
-    <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏画面后在本机识字。画面只留在内存里最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别出的文字与文本通道同样进对话历史</string>
+    <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏后在本机识字。画面仅留存于内存中最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别文字与文本通道一样进入对话历史</string>
     <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏的画面与聊天里你选的图交给本机内的大模型看，产出文字（读字＋一句画面描述）。画面本身不出设备；生成的是文本，会随消息发出</string>
-    <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：把整屏画面压缩编码后发送到你自行配置的接口地址。这是本应用唯一会让屏幕画面离开设备的通道，开启它意味着画面内容交给你自己选的那个服务</string>
+    <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：将整屏画面压缩编码后发送给你配置的接口地址。这是唯一让屏幕画面离开设备的通道，开启即把画面内容交给你所选的服务</string>
     <string name="privacy_screen_bullet_7">本应用不绕过系统的受保护窗口标记，也没有持续录屏：读屏只在被触发、或在你设定的周期上「看一眼」，不产生视频</string>
     <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>
     <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话即一并删除；「清除对话」之外你也可以清除应用数据</string>
@@ -799,7 +799,7 @@ SOFTWARE.
     <string name="privacy_section_rights">五、你的权利</string>
     <string name="privacy_rights_bullet_1">你可以随时清除应用数据，以删除本地保存的配置与记录</string>
     <string name="privacy_section_contact">六、联系我们</string>
-    <string name="privacy_contact_body">本隐私策略主体为 %1$s。如有任何关于隐私与数据处理的疑问，可通过代码仓库（%2$s）Issues、邮箱（%3$s）或作者 B 站主页（%4$s）联系开发者。</string>
+    <string name="privacy_contact_body">本隐私策略主体为 %1$s。隐私与数据处理的疑问，可经代码仓库（%2$s）Issues、邮箱（%3$s）或作者 B 站主页（%4$s）联系开发者。</string>
     <!-- 第一责任人（人裁 2026-12-27，同日措辞更正：原「责任人」）：隐私政策全文最底下的署名块 -->
     <string name="privacy_section_owner">第一责任人</string>
     <string name="privacy_version_fmt">版本：%1$s</string>
@@ -965,7 +965,7 @@ SOFTWARE.
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内置模型</string>
-    <string name="petform_fail_fmt">形象「%1$s」加载失败，已退回内置渲染（设置里选的仍是它，没改）。选过「原画质」的话，可能是这台机器扛不住这个纹理尺寸——换低一档重新导入；换档重导还不行，就是这套文件本身有问题。技术原因：%2$s</string>
+    <string name="petform_fail_fmt">形象「%1$s」加载失败，已退回内置渲染（设置中所选形象未变）。若选了「原画质」，可能是本机扛不住该纹理尺寸——降一档重新导入；换档仍失败即文件本身有问题。技术原因：%2$s</string>
 
     <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
     <string name="poetry_search_line_failed">检索线失败：%1$s</string>
@@ -1086,7 +1086,7 @@ SOFTWARE.
     <string name="backup_convert_failed_body">这份数据没能转换到当前版本，已原样保留、没有改动任何一个字。请用之前导出的备份包把它导回来。</string>
     <string name="backup_convert_failed_ok">我知道了</string>
     <string name="migration_convert_blocked_title">旧数据暂未迁移</string>
-    <string name="migration_convert_blocked_body">盘上的旧%1$s是旧版本写的数据，没能转换到当前版本。它已原样留在盘上、一个字没动，应用里暂时看不到这部分内容；等更新到能认它的应用版本后会自动迁移。其余功能不受影响。</string>
+    <string name="migration_convert_blocked_body">盘上旧 %1$s 是旧版本写入的数据，未能转换到当前版本。它原样保留，应用内暂不显示这部分内容；更新到能识别的版本后会自动迁移。其余功能不受影响。</string>
     <string name="backup_export_done_fmt">已导出 %1$d 项内容（%2$d 字节）</string>
     <string name="backup_verify_failed">包校验未通过</string>
     <string name="backup_export_key_unavailable_fmt">本机常驻加密解不开（密钥档），导出中止：%1$s</string>
@@ -1347,7 +1347,7 @@ SOFTWARE.
     <string name="daily_opening_ack_title">每天的开场白</string>
     <string name="daily_opening_ack_body">每天第一次打开时，会把今天的待办、昨天的日记摘要、以及你订阅的资讯标题与摘要作为素材，发给你配置的 API 生成一段开场白，并写进对话历史。</string>
     <string name="talk_now_ack_title">宠物主动找你说话</string>
-    <string name="talk_now_ack_body">宠物会周期性主动找你说一句（默认每 30 分钟 ± 5 分钟，每天最多 3 次）：把最近的聊天记录作为素材发给你配置的 API，生成内容写进对话历史，并按你当时看到的界面选择悬浮窗气泡、聊天页内或通知呈现。</string>
+    <string name="talk_now_ack_body">宠物会周期性主动对你说话（默认每 30 分钟 ± 5 分钟，每天最多 3 次）：以最近聊天记录为素材发给配置的 API，生成内容写入对话历史，并按当时界面以悬浮窗气泡、页内或通知呈现。</string>
     <string name="talk_now_channel_name">宠物主动说话</string>
     <string name="talk_now_channel_desc">宠物主动找你说话时的通知</string>
     <string name="talk_now_notification_title">宠物主动说了话</string>

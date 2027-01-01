@@ -414,7 +414,7 @@ SOFTWARE.
     <string name="settings_dev_reset_opening_guard">今日のオープニング実行記録をリセット</string>
     <string name="settings_dev_reset_opening_guard_desc">「今日は実行済み」の記録を消し、次回のホットスタートでオープニングを再実行できるようにします（反証 3 の API ルート再検証用）。スイッチ・告知状態・API 設定は変更しません。</string>
     <string name="settings_dev_show_tap_zones">タッチ T ゾーンを表示</string>
-    <string name="settings_dev_show_tap_zones_desc">メイン画面のヒットボックスとゾーン線を描画します：赤枠 = タップが有効と判定される領域、緑線 = 上半身の境界と左右下半身の境界、交点は常に矩形の中心（フォームと一緒に動き、単独では配置できません）。描かれるのは判定に使うその幾何そのものなので、枠とキャラクターがずれているなら本当にずれています。</string>
+    <string name="settings_dev_show_tap_zones_desc">メイン画面のヒットボックスと分区線を描画します：赤枠＝タップ可能領域、緑線＝上半身と左右下半身の境界、交点は矩形中心（フォームに追従し、個別配置は不可）。描画がそのまま判定几何です：枠とキャラがずれていれば、実際にずれています。</string>
 
     <!-- DataSettings.kt（バックアップ エクスポート／インポート） -->
     <string name="settings_data_export">エクスポート</string>
@@ -599,7 +599,7 @@ SOFTWARE.
     <string name="settings_protection_key_missing">ディスク上に暗号文がありますが、この端末の鍵はすでにありません（署名変更・ROM 焼き・データ消去で起こります）。アプリ側では救えません——唯一の道は古いデータを無効化し、クリーンな状態からやり直すことです。</string>
     <string name="settings_protection_reset">暗号化をリセット（旧データ無効化）</string>
     <string name="settings_protection_discard_title">復号できない旧データを無効化しますか？</string>
-    <string name="settings_protection_discard_body">端末上の会話とメモリの暗号文ファイルを削除し、復号できない API Key を消去し、保存時暗号化をオフにします。削除した内容は復元できません。続ける場合は先にシステムパネルでエクスポートを 1 回行ってください——ただし注意：復号エクスポートも同じ鍵に依存します。鍵を失った端末ではこの内容はエクスポートできません。</string>
+    <string name="settings_protection_discard_body">端末内の会話・メモリの暗号文ファイルを削除し、復号不能な API Key を消去し、保存時暗号化を無効にします。削除内容は復元できません。続行前にシステムパネルでエクスポートしてください。注意：復号エクスポートも同じ鍵が必要なため、鍵を失った端末の内容はエクスポートできません。</string>
     <string name="settings_protection_discard_ok">無効化を確認</string>
     <string name="settings_protection_discard_cancel">まだしない</string>
 
@@ -768,7 +768,7 @@ SOFTWARE.
 
     <!-- PrivacyPolicyContent.kt：プライバシーポリシー本文（バージョン/日付の定数はコード側に固定） -->
     <string name="privacy_section_overview">一、概要</string>
-    <string name="privacy_overview_body">本プライバシーポリシーは %1$s（以下「開発者」）が定め、適用されるものです。MeaPet（梅尔桌宠）アプリに適用されます。本アプリは統計 SDK を一切含まず、利用データを収集しません。画面の内容を読み取る場合については第三節を参照してください。本ポリシーは、アプリでのデータの取り扱いとあなたの権利を説明するものです。</string>
+    <string name="privacy_overview_body">本プライバシーポリシーは %1$s（以下「開発者」）が制定し、MeaPet に適用されます。本アプリは統計 SDK を含わず、利用データを収集しません。画面読み取りについては第 3 節を参照してください。本ポリシーはデータ取り扱いとあなたの権利を定めます。</string>
     <string name="privacy_section_data_handling">二、データの取り扱い</string>
     <string name="privacy_data_bullet_1">本アプリは統計 SDK を含まず、利用データを収集・送信しません</string>
     <string name="privacy_data_bullet_2">チャット・メモリ・設定などのデータは本機にのみ保存され、アップロードされません</string>
@@ -777,9 +777,9 @@ SOFTWARE.
     <string name="privacy_screen_bullet_1">スクリーン認識のマスタースイッチは既定でオフです。オフの間、本アプリは画面の文字を読み取らず、画面を取得もしません。画面の内容に関する処理は一切行われません</string>
     <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容は既定で読み取り可能になります。ブラックリストは除外リストであり、出荷時には何も除外していません</string>
     <string name="privacy_screen_bullet_3">テキスト経路（アクセシビリティサービスでフォアグラウンドウィンドウのノード文字を読み取る。画面取得なし）：読み取った文字は、あなたが選んだモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリとともに永続化されます。使い捨てではありません</string>
-    <string name="privacy_screen_bullet_4">画像経路（独立したサブスイッチ、既定オフ）：画面全体を取得し、本機上で文字認識します。フレームはメモリ内の直近 5 枚のリングバッファにのみ存在し、アプリが強制終了されると消えます。ファイルに書かれず、ログ出力にも入りません。認識された文字はテキスト経路と同様に会話履歴に入ります</string>
+    <string name="privacy_screen_bullet_4">画像チャネル（独立サブスイッチ、既定オフ）：画面全体を撮影し、本機上で文字認識します。映像はメモリ内の直近 5 フレームのリングバッファにのみ保持され、アプリ終了で消滅、ファイルやログへの書き出しは行いません。認識結果はテキストチャネルと同様に会話履歴へ加わります</string>
     <string name="privacy_screen_bullet_5">ローカル画像認識（独立したサブスイッチ、既定オフ）：スクリーンの画像とチャットで選んだ添付画像を端末内の大規模モデルで見させ、テキスト（文字読み取り＋一言の画面説明）を生成します。画像そのものは端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
-    <string name="privacy_screen_bullet_6">クラウドビジョン（独立したサブスイッチ、既定オフ）：画面全体を圧縮・エンコードして、あなた自身が設定した API エンドポイントへ送信します。これは本アプリで唯一、画面が端末の外に出る経路です。オンにすることは、画面の内容をあなたが選んだサービスに預けることを意味します</string>
+    <string name="privacy_screen_bullet_6">クラウドビジョン（独立サブスイッチ、既定オフ）：画面全体を圧縮・エンコードし、設定したエンドポイントへ送信します。画面が端末の外に出る唯一のチャネルであり、有効化は画面内容を自ら選んだサービスへ委ねることです</string>
     <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面の読み取りは、トリガーされたとき、またはあなたが設定した周期での「一目見る」だけで、動画は生成されません</string>
     <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>
     <string name="privacy_screen_bullet_9">本機に保存された画面の文字は会話とともに保存され、会話を消去すると一緒に削除されます。「会話を消去」のほか、アプリのデータを消去する方法もあります</string>
@@ -794,7 +794,7 @@ SOFTWARE.
     <string name="privacy_section_rights">五、あなたの権利</string>
     <string name="privacy_rights_bullet_1">アプリのデータはいつでも消去でき、ローカルに保存された設定と記録を削除できます</string>
     <string name="privacy_section_contact">六、お問い合わせ</string>
-    <string name="privacy_contact_body">本プライバシーポリシーの主体は %1$s です。プライバシーとデータの取り扱いに関するご質問は、コードリポジトリ（%2$s）の Issues、メール（%3$s）、または作者の Bilibili ページ（%4$s）から開発者へご連絡ください。</string>
+    <string name="privacy_contact_body">本プライバシーポリシーの主体は %1$s です。プライバシーとデータの取り扱いに関するご質問は、コードリポジトリ（%2$s）の Issues、メール（%3$s）、作者の Bilibili ページ（%4$s）までご連絡ください。</string>
     <!-- 第一責任者（2026-12-27、同日文言修正：旧「責任者」）：プライバシーポリシー全文の最下部の署名ブロック -->
     <string name="privacy_section_owner">第一責任者</string>
     <string name="privacy_version_fmt">バージョン：%1$s</string>
@@ -960,7 +960,7 @@ SOFTWARE.
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内蔵モデル</string>
-    <string name="petform_fail_fmt">フォーム「%1$s」の読み込みに失敗し、内蔵レンダリングへ戻りました（設定での選択は変更されていません）。「原画質」で取り込んだ場合、この端末ではそのテクスチャサイズに耐えられない可能性があります——一段低い画質で再取り込みしてください。画質を下げて再取り込みしても失敗する場合は、ファイル一式自体に問題があります。技術的な原因：%2$s</string>
+    <string name="petform_fail_fmt">フォーム「%1$s」の読み込みに失敗したため、内蔵レンダリングへ戻しました（設定の選択は変わっていません）。「原画質」で取り込んだ場合、端末がそのテクスチャサイズに対応できない可能性があります。一段低い画質で再取り込みしてください。それでも失敗する場合はファイル自体に問題があります。技術的な原因：%2$s</string>
 
     <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
     <string name="poetry_search_line_failed">検索ラインに失敗：%1$s</string>
@@ -1081,7 +1081,7 @@ SOFTWARE.
     <string name="backup_convert_failed_body">このデータは現在のバージョンに変換できませんでした。元のまま手つかずで保存されています。以前エクスポートしたバックアップパッケージから復元してください。</string>
     <string name="backup_convert_failed_ok">わかりました</string>
     <string name="migration_convert_blocked_title">旧データは未移行です</string>
-    <string name="migration_convert_blocked_body">ディスク上の旧%1$sは旧バージョンが書いたデータで、現在のバージョンに変換できませんでした。ディスクにそのまま残しており、アプリ内では一時的に表示されません。対応するアプリ バージョンに更新すれば自動的に移行されます。他の機能には影響しません。</string>
+    <string name="migration_convert_blocked_body">ディスク上の旧 %1$s は旧バージョンが書き込んだデータで、現行バージョンへ変換できませんでした。そのまま保持され、アプリ内では一時的に非表示です。対応バージョンへ更新すると自動的に移行されます。他の機能には影響しません。</string>
     <string name="backup_export_done_fmt">%1$d 項目を書き出しました（%2$d バイト）</string>
     <string name="backup_verify_failed">パッケージ検証に失敗しました</string>
     <string name="backup_export_key_unavailable_fmt">端末常駐暗号が解けません（鍵階層）。書き出しを中止：%1$s</string>
@@ -1337,7 +1337,7 @@ SOFTWARE.
     <string name="daily_opening_ack_title">毎日のオープニング</string>
     <string name="daily_opening_ack_body">その日に最初の起動で、今日の ToDo・昨日の日記の概要・購読中のフィードの見出しと概要が素材として設定済み API に送られ、生成されたオープニングが対話履歴に書き込まれます。</string>
     <string name="talk_now_ack_title">ペットが自発話しかける</string>
-    <string name="talk_now_ack_body">ペットは周期的に自発でひとこと話しかけます（既定では 30 分 ± 5 分、1 日最大 3 回）。最近のチャット記録を素材として設定済み API に送り、生成された発話に対話履歴へ書き込まれ、画面の状態に応じてフローティングウィンドウのバブル、チャットページ内、または通知で提示されます。</string>
+    <string name="talk_now_ack_body">ペットは周期的に話しかけます（既定：30 分 ± 5 分、1 日最大 3 回）。直近の会話履歴を設定済み API に送り、生成された発言を対話履歴へ書き込みます。表示は画面状態に応じてフローティングバブル、ページ内、通知から選ばれます。</string>
     <string name="talk_now_channel_name">ペットの自発話</string>
     <string name="talk_now_channel_desc">ペットが自発で話しかけた時の通知</string>
     <string name="talk_now_notification_title">ペットが自発で話しました</string>

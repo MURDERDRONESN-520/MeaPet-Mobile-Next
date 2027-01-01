@@ -414,7 +414,7 @@ SOFTWARE.
     <string name="settings_dev_reset_opening_guard">Reset daily opening guard</string>
     <string name="settings_dev_reset_opening_guard_desc">Clears the already-ran-today record so the next hot start can rerun the daily opening (used to retest the falsification 3 API route); toggles, ack state and API config are untouched.</string>
     <string name="settings_dev_show_tap_zones">Show touch T-zones</string>
-    <string name="settings_dev_show_tap_zones_desc">Draws the main screen\'s hit boxes and zone lines: red boxes = regions where a tap only counts if it lands, green lines = the upper-body boundary and the left/right lower-body boundaries, and the intersection is always the rectangle\'s center (it moves with the form and can\'t be placed separately). What is drawn is exactly the geometry used for hit-testing, so if the box and the character don\'t line up, they truly don\'t.</string>
+    <string name="settings_dev_show_tap_zones_desc">Draws hit boxes and zone lines on the main screen: red boxes = tappable regions, green lines = upper-body and left/right lower-body boundaries, intersections = rectangle centers (they move with the form and cannot be placed separately). What you see is exactly the hit-test geometry: if a box does not line up with the character, it genuinely does not.</string>
 
     <!-- DataSettings.kt（备份导出/导入） -->
     <string name="settings_data_export">Export</string>
@@ -601,7 +601,7 @@ SOFTWARE.
     <string name="settings_protection_key_missing">There is ciphertext on disk, but this device\'s key is gone (a signature change, flashing, or clearing data all do this). The app can\'t save it — the only way forward is to invalidate that old data and start clean.</string>
     <string name="settings_protection_reset">Reset encryption (old data invalidated)</string>
     <string name="settings_protection_discard_title">Invalidate undecryptable old data?</string>
-    <string name="settings_protection_discard_body">This deletes the local chat and memory ciphertext files, clears the undecryptable API Key, and turns off at-rest encryption. What is deleted cannot be recovered. If you want to continue, export once from the system panel first — but note: decrypting for export depends on this same key; on a device that has lost the key, this content can\'t be exported.</string>
+    <string name="settings_protection_discard_body">This deletes local chat and memory ciphertext files, clears the undecryptable API key, and disables at-rest encryption. Deletions are irreversible. Export from the system panel before continuing — note: decryption for export requires this same key, so content on a device that lost the key cannot be exported.</string>
     <string name="settings_protection_discard_ok">Confirm discard</string>
     <string name="settings_protection_discard_cancel">Leave it alone</string>
 
@@ -770,7 +770,7 @@ SOFTWARE.
 
     <!-- PrivacyPolicyContent.kt：privacy policy body（version/date constants stay pinned in code） -->
     <string name="privacy_section_overview">1. Overview</string>
-    <string name="privacy_overview_body">This privacy policy is written and takes effect by %1$s (hereinafter \"the Developer\") and applies to the MeaPet (梅尔桌宠) app. This app contains no analytics SDK and collects no usage data; see Section 3 for when screen content may be read. This policy explains how the app handles data and your rights.</string>
+    <string name="privacy_overview_body">This privacy policy is issued by %1$s (the \"Developer\") and applies to MeaPet. The app contains no analytics SDKs and collects no usage data; for screen reading, see Section 3. This policy describes data handling and your rights.</string>
     <string name="privacy_section_data_handling">2. Data handling</string>
     <string name="privacy_data_bullet_1">The app contains no analytics SDK and does not collect or report any usage data</string>
     <string name="privacy_data_bullet_2">Your chats, memories and settings are stored only on this device and are never uploaded</string>
@@ -779,9 +779,9 @@ SOFTWARE.
     <string name="privacy_screen_bullet_1">The screen recognition master switch is off by default. While it is off, the app reads no on-screen text and captures no frames; nothing related to screen content happens at all</string>
     <string name="privacy_screen_bullet_2">When it is on, the foreground app\'s content is readable by default except for apps you tick off in the \"Blacklist\" — the blacklist is an exclusion list and excludes nothing out of the box</string>
     <string name="privacy_screen_bullet_3">Text channel (reads the foreground window\'s node text via the accessibility service, no screenshots): text read this way is stitched into the message sent to the model you chose, and is stored with that message in this device\'s chat history and memory, persisted with the app — it is not ephemeral</string>
-    <string name="privacy_screen_bullet_4">Image channel (a separate sub-switch, off by default): captures the whole screen and recognizes text on this device. Frames live only in an in-memory ring buffer of the most recent 5; they vanish when the app is killed, are never written to files and never enter log exports; recognized text enters chat history just like the text channel</string>
+    <string name="privacy_screen_bullet_4">Image channel (separate toggle, off by default): captures the full screen and performs on-device text recognition. Frames are kept only in an in-memory ring buffer of the last 5, vanish when the app is killed, and are never written to files or log exports; recognized text enters chat history just like the text channel</string>
     <string name="privacy_screen_bullet_5">Local vision (a separate sub-switch, off by default): screenshot frames and images you attach in chat are looked at by an on-device large model, producing text (read text + a one-line description). The images themselves never leave the device; what is generated is text, and it is sent with the message</string>
-    <string name="privacy_screen_bullet_6">Cloud vision (a separate sub-switch, off by default): the whole screen is compressed, encoded and sent to the API endpoint you configured yourself. This is the only channel in this app that lets the screen leave the device; turning it on means handing the screen content to the service you chose</string>
+    <string name="privacy_screen_bullet_6">Cloud vision (separate toggle, off by default): compresses and encodes the full screen and sends it to your configured endpoint. This is the only channel through which screen content leaves the device; enabling it hands the screen to the service you chose</string>
     <string name="privacy_screen_bullet_7">The app does not bypass the system\'s protected-window flag and does not record the screen continuously: screen reading only happens when triggered or at the period you set — a single \"look\" that produces no video</string>
     <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
     <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted together when you clear the chat; besides \"Clear chat\", you can also clear the app\'s data</string>
@@ -796,7 +796,7 @@ SOFTWARE.
     <string name="privacy_section_rights">5. Your rights</string>
     <string name="privacy_rights_bullet_1">You can clear the app\'s data at any time to delete locally stored configuration and records</string>
     <string name="privacy_section_contact">6. Contact us</string>
-    <string name="privacy_contact_body">The subject of this privacy policy is %1$s. For any questions about privacy and data handling, contact the Developer through the Issues of the code repository (%2$s), email (%3$s), or the author\'s Bilibili page (%4$s).</string>
+    <string name="privacy_contact_body">The subject of this privacy policy is %1$s. For questions about privacy and data handling, contact the developer via the repository Issues (%2$s), email (%3$s), or the author Bilibili page (%4$s).</string>
     <!-- Owner block (owner decision 2026-12-27, wording revised same day): the signature at the very bottom of the privacy policy -->
     <string name="privacy_section_owner">Primary responsible person</string>
     <string name="privacy_version_fmt">Version: %1$s</string>
@@ -962,7 +962,7 @@ SOFTWARE.
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">built-in model</string>
-    <string name="petform_fail_fmt">Failed to load the form \"%1$s\"; fell back to the built-in rendering (your selection in Settings is unchanged). If it was imported at \"Original quality\", this device may not handle that texture size — re-import at a lower tier; if it still fails after re-importing, the files themselves are broken. Technical reason: %2$s</string>
+    <string name="petform_fail_fmt">Form \"%1$s\" failed to load; fell back to the built-in renderer (your selection in Settings is unchanged). If imported at \"Original quality\", this device may not handle that texture size — re-import one tier lower; if a lower tier also fails, the files themselves are corrupt. Technical reason: %2$s</string>
 
     <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
     <string name="poetry_search_line_failed">Search line failed: %1$s</string>
@@ -1083,7 +1083,7 @@ SOFTWARE.
     <string name="backup_convert_failed_body">This data could not be converted to the current version. It has been kept exactly as it was — nothing has been changed. Please restore it from a backup package you exported earlier.</string>
     <string name="backup_convert_failed_ok">Got it</string>
     <string name="migration_convert_blocked_title">Legacy data not migrated yet</string>
-    <string name="migration_convert_blocked_body">The legacy %1$s on disk was written by an older version and could not be converted to the current one. It has been kept untouched on disk and is simply not visible in the app for now; it will migrate automatically once you update to an app version that understands it. Everything else keeps working.</string>
+    <string name="migration_convert_blocked_body">The legacy %1$s on disk was written by an older version and could not be converted. It is kept untouched and temporarily hidden in the app; it will migrate automatically after updating to a version that supports it. Nothing else is affected.</string>
     <string name="backup_export_done_fmt">Exported %1$d items (%2$d bytes)</string>
     <string name="backup_verify_failed">Package verification failed</string>
     <string name="backup_export_key_unavailable_fmt">The device-resident encryption can\'t be unlocked (key tier); export aborted: %1$s</string>
@@ -1339,7 +1339,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="daily_opening_ack_title">Daily opening story</string>
     <string name="daily_opening_ack_body">On the first launch of each day, today\'s todos, the summary of yesterday\'s diary and the titles and summaries of your subscribed feeds are sent to your configured API as material, and the resulting opening line is written into chat history.</string>
     <string name="talk_now_ack_title">Your pet starts conversations on its own</string>
-    <string name="talk_now_ack_body">Your pet proactively says something from time to time (every 30 minutes ± 5 minutes by default, up to 3 times a day): recent chat messages are sent to your configured API as material, the generated line is written into chat history, and it is presented as an overlay bubble, inside the chat page, or as a notification depending on what is on screen.</string>
+    <string name="talk_now_ack_body">The pet speaks to you periodically (by default every 30 ± 5 minutes, up to 3 times a day): recent chat history is sent to your configured API as context, the generated line is written into chat history, and shown as an overlay bubble, in-page, or as a notification depending on the current screen.</string>
     <string name="talk_now_channel_name">Pet initiative</string>
     <string name="talk_now_channel_desc">Notifications when your pet starts a conversation on its own</string>
     <string name="talk_now_notification_title">Your pet has something to say</string>
