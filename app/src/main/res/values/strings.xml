@@ -210,7 +210,7 @@ SOFTWARE.
     <string name="settings_model_selected_cd">已选中</string>
     <string name="settings_param_temperature_fmt">Temperature: %1$.2f</string>
     <string name="settings_param_temperature_help_title">Temperature（随机度）</string>
-    <string name="settings_param_temperature_help">决定回复的随机程度。数值越低，模型越倾向挑高概率的词，回答更稳定、更贴合设定；越高则用词更多样、更有意外感，但也更容易偏题或前后矛盾。\n\n桌宠闲聊建议 0.8~1.2；需要它严格听指令时降到 0.3 以下。\n\n注意：设为 0 也不保证每次输出完全一致；部分供应商上限为 1.0，推理模型会忽略此参数。</string>
+    <string name="settings_param_temperature_help">控制回复的随机程度。数值越低，模型越倾向选高概率词，回答越稳定、贴合设定；越高用词越多变，但越易偏题或前后矛盾。\n\n闲聊建议 0.8~1.2；需严格听指令时降到 0.3 以下。\n\n设为 0 不保证完全一致；部分供应商上限 1.0，推理模型忽略此参数。</string>
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
     <string name="settings_context_window_label">模型上下文窗口（token）</string>
     <string name="settings_context_window_help_fmt">窗口 %1$d token；预算已从中扣掉输出预留 %2$d 与余量。调小这一格不会删除任何历史。</string>
@@ -303,21 +303,21 @@ SOFTWARE.
     <string name="settings_poetry_section">古诗词</string>
     <string name="settings_poetry_enable">单击悬浮桌宠取一句诗</string>
     <string name="settings_poetry_dialog_title">点击取诗已启用</string>
-    <string name="settings_poetry_dialog_body">轻触悬浮桌宠会向第三方服务发起一次随机取诗请求：\n· 会离开这台机器的内容：你的任何文字都不发送（该源不接受关键词，仅你的网络地址对请求可见）；\n· 请求地址：%1$s；\n· 失败回退：超时或取不到时不显示诗句，只在本地日志留一行记录。</string>
+    <string name="settings_poetry_dialog_body">轻触悬浮桌宠会向第三方服务发起一次随机取诗请求：\n· 不发送你的任何文字（该源不接受关键词，仅网络地址可见），请求地址：%1$s\n· 超时或取不到时不显示诗句，仅本地日志留一行记录</string>
     <string name="settings_poetry_search_section">任意关键词</string>
     <string name="settings_poetry_search_enable">检索线（按关键词检索网页）</string>
     <string name="settings_poetry_search_keywords_label">检索关键词（逗号分隔）</string>
     <string name="settings_poetry_search_keywords_empty">关键词为空时这一路不参与——点了不会有检索发生</string>
     <string name="settings_poetry_search_keywords_fmt">生效 %1$d 个，每次点击随机抽一个：%2$s</string>
     <string name="settings_poetry_search_dialog_title">检索线已启用</string>
-    <string name="settings_poetry_search_dialog_body">这一路会做两件事：\n· 每次点击从「检索关键词」表里随机抽一个词，作为检索请求发到第三方网页检索服务（不含你的其他文字与屏幕内容），请求地址：%1$s；\n· 检索回来的第三方网页正文片段（已繁→简归一、单条截断）会发给你配置的 API 地址，让对话模型总结成不超过 60 字的一句再进气泡与语音——这些文字是第三方内容，只影响气泡与语音里说什么；\n· 失败回退：连不上/超时/检索没有可用文本/模型总结失败时，这一发交还分区语音并给出报错提示，不会静默念检索原文或别的。</string>
+    <string name="settings_poetry_search_dialog_body">· 每次点击从「检索关键词」随机抽一词，发往第三方检索服务（不含你的其他文字与屏幕内容），请求地址：%1$s\n· 取回的网页片段（繁→简归一、单条截断）经对话模型总结为不超过 60 字的一句，再进气泡与语音；总结属第三方内容，仅影响气泡与语音\n· 失败（连不上/超时/无结果/总结失败）时交还分区语音并报错，不静默念原文</string>
     <string name="settings_dialog_tap_to_close">点击任意位置关闭</string>
 
     <!-- 日记生成首次告知（diary④）：素材出端必须过目；拒绝是合法稳态，下次打开再问 -->
     <string name="knowledge_ack_title">让桌宠写日记？</string>
-    <string name="knowledge_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。另外，当你问起过去的事时，它还可能把你的问题连同日记条目的摘录发给 API，用来查找相关记忆（设备上没装嵌入模型时的做法）。第一次会从最早没记的日子一口气补到现在，日子多时要等上一阵。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
+    <string name="knowledge_ack_body">桌宠会在每天首次打开时，把未记录的日子补写成日记。写作需将当天素材发给配置的 API：可能含聊天记录、当日记忆、识屏读到的屏幕文本。问起往事时，也可能将你的问题与日记摘录发给 API 检索相关记忆。首次补记从最早未记日开始，日子多时需等待一阵。同意后开始生成；「暂不」跳过本轮，下次再问。</string>
     <string name="upgrade_backup_title">先导出一份备份</string>
-    <string name="upgrade_backup_body">检测到应用刚完成版本升级。转换数据前请二选一：\n\n「导出备份并继续」——先导出一份完整备份包，万一转换出问题，它是把数据原样找回来的唯一凭据（口令忘了的备份包打不开，请记牢）。\n\n「不导出，接受风险」——不备份就继续转换；一旦转换出问题，数据可能无法找回，由此产生的后果由你自己承担。</string>
+    <string name="upgrade_backup_body">版本升级已完成，转换数据前请二选一：\n\n「导出备份并继续」——先导出完整备份包，是转换出问题时找回数据的唯一凭据（口令忘记则打不开，请记牢）。\n\n「不导出，接受风险」——不备份直接转换，转换失败数据可能无法找回，风险自负。</string>
     <string name="upgrade_backup_confirm">导出备份并继续</string>
     <string name="upgrade_backup_dismiss">不导出，接受风险</string>
     <string name="knowledge_backfill_wait_title">正在补写日记</string>
@@ -544,7 +544,7 @@ SOFTWARE.
     <string name="file_picker_save">保存到这里</string>
     <string name="file_picker_confirm">选择</string>
     <string name="settings_data_what_inside_title">导出包里有什么</string>
-    <string name="settings_data_what_inside_body">· 进包的：你勾选的类别。设置类只带 %1$d 项偏好（API 地址、模型名、温度、主题、语音开关等）；\n· 不进包的：API Key、各类隐私授权与同意标记、开发者选项——换机后 Key 要重新填一次，这是有意的；\n· 对话与记忆按当时磁盘上的原文入包，不做任何格式转换；壁纸按当前生效的那张原图入包，保留原文件名；\n· 保护方式是 AES-256，口令就是你唯一的密钥：这个应用不提供任何找回途径，口令写错或忘记，包就永久打不开；\n· 文件写到你选的位置，全程不经过网络。</string>
+    <string name="settings_data_what_inside_body">· 进包：勾选的类别。设置仅含 %1$d 项偏好（API 地址、模型、温度、主题等）\n· 不进包：API Key、隐私授权、开发者选项（换机需重填，有意为之）\n· 对话、记忆与壁纸按原文/原图入包，不做格式转换\n· AES-256 加密，口令为唯一密钥，忘记无法找回\n· 写入你指定的位置，全程不经过网络</string>
     <string name="settings_data_confirm_overwrite_title">确认导入并覆盖</string>
     <string name="settings_data_confirm_overwrite_body">接下来会用包里的内容覆盖这台机器上的：%1$s。\n过程任一步失败会尝试整体回滚，但回滚不保证一定成功；如果现在的对话与记忆很重要，建议先做一次导出再导入。</string>
     <string name="settings_data_confirm_overwrite_ok">确认覆盖导入</string>
@@ -657,7 +657,7 @@ SOFTWARE.
     <string name="settings_screen_service_not_bound">前台检测：已启用，但没连上</string>
     <string name="settings_screen_service_absent">前台检测：未启用</string>
     <string name="settings_screen_service_bound_desc">无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）</string>
-    <string name="settings_screen_service_bound_notice">系统里这一格已经打开，但服务没绑上：不是你的设置问题，是系统侧绑不动它——常见于开机久了服务连接数占满（这台机器上同时挂着不少无障碍与悬浮服务时尤其明显）。\n可行的两步：重启一次手机；或在系统无障碍列表里把「梅尔识屏」关掉再打开一次。仍不行就先关掉几个不用的无障碍服务，再回来开本服务。</string>
+    <string name="settings_screen_service_bound_notice">系统里这一格已打开，但服务未绑定——非设置问题，是系统侧绑不动，常见于开机久、服务连接数占满。\n可试两步：重启手机一次；或在无障碍列表中关掉「梅尔识屏」再打开。仍不行，先关几个不用的无障碍服务，再开本服务。</string>
     <string name="settings_screen_open_system_settings">去系统设置启用</string>
     <string name="settings_import_failed">导入失败</string>
     <!-- 本地模型卡与本地识图摘要（dlc-as-plain-import 步 2 还原 a8109868 删掉的形状） -->
@@ -1301,9 +1301,7 @@ SOFTWARE.
     <string name="game_rules_xiangqi">中国象棋，你执红先行，Mea 执黑。
 
 将/帅被将死或困毙（无合法着法且未被将军）即负。本作未实现多次重复局面判和。</string>
-    <string name="game_rules_go">围棋，你执黑先行，Mea 执白。棋盘路数在对局页顶栏切换（9 / 13 / 19 路），切换即重开本局。
-
-提子、气、劫的基本规则已实现；终局用虚着（Pass）连续两次结束，由数子判定胜负。路数越大单局越长；棋子被围死但未提净时数子会有近似误差，休闲对局接受。</string>
+    <string name="game_rules_go">围棋，你执黑先行，Mea 执白。棋盘路数在顶栏切换（9 / 13 / 19 路），切换重开本局。\n\n提子、气、劫已实现；连续两次虚着（Pass）终局，数子判胜负。路数越大单局越长；被围石子未提净时数子有近似，休闲对局可接受。</string>
     <string name="game_rules_chess">国际象棋，你执白先行，Mea 执黑。
 
 含王车易位、吃过路兵、兵升变；子力不足判和仅覆盖 K vs K 与单马/单象+王。未实现三次重复局面与 50 回合规则。</string>

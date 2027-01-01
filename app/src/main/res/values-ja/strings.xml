@@ -209,7 +209,7 @@ SOFTWARE.
     <string name="settings_model_selected_cd">選択済み</string>
     <string name="settings_param_temperature_fmt">Temperature: %1$.2f</string>
     <string name="settings_param_temperature_help_title">Temperature（ランダム性）</string>
-    <string name="settings_param_temperature_help">返答のランダムさを決めます。低いほど高確率の語を選びやすくなり、回答は安定して設定に忠実に。高いほど語彙が多彩で意外性が出ますが、脱線や矛盾もしやすくなります。\n\nペットとの雑談は 0.8〜1.2 を推奨。厳密に指示に従わせたいときは 0.3 未満へ。\n\n注意：0 にしても毎回同一の出力は保証されません。プロバイダによって上限が 1.0 のものがあり、推論モデルはこのパラメータを無視します。</string>
+    <string name="settings_param_temperature_help">返答のランダムさを制御します。低いほど高確率の語を選びやすくなり、安定して設定に忠実；高いほど語彙が多彩ですが、脱線や矛盾しやすくなります。\n\n雑談は 0.8〜1.2 推奨；厳密に指示に従わせる場合は 0.3 未満へ。\n\n0 にしても完全な一致は保証されません；プロバイダにより上限 1.0、推論モデルはこのパラメータを無視します。</string>
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
     <string name="settings_context_window_label">モデルのコンテキストウィンドウ（トークン）</string>
     <string name="settings_context_window_help_fmt">ウィンドウ %1$d トークン。予算からは出力予約 %2$d と余裕分を差し引いています。ここを下げても履歴は消えません。</string>
@@ -302,21 +302,21 @@ SOFTWARE.
     <string name="settings_poetry_section">古典詩詞</string>
     <string name="settings_poetry_enable">フローティングペットをタップして一句詠む</string>
     <string name="settings_poetry_dialog_title">タップ詩取得が有効です</string>
-    <string name="settings_poetry_dialog_body">フローティングペットをタップすると、サードパーティサービスへランダム詩取得リクエストを 1 回送ります：\n· この端末から出るもの：あなたのテキストは一切送信されません（このソースはキーワードを受け付けず、リクエストから見えるのはあなたのネットワークアドレスだけです）；\n· リクエスト先：%1$s；\n· 失敗時：タイムアウトや取得不能のときは詩を表示せず、ローカルログに 1 行だけ残します。</string>
+    <string name="settings_poetry_dialog_body">フローティングペットをタップすると、サードパーティのサービスへランダム詩取得リクエストを 1 回送ります：\n· あなたのテキストは一切送信されません（このソースはキーワードを受け付けず、リクエストに見えるのはネットワークアドレスのみです）。リクエスト先：%1$s\n· タイムアウトや取得不能のときは詩を表示せず、ローカルログに 1 行だけ残します</string>
     <string name="settings_poetry_search_section">任意キーワード</string>
     <string name="settings_poetry_search_enable">検索ライン（キーワードでウェブ検索）</string>
     <string name="settings_poetry_search_keywords_label">検索キーワード（カンマ区切り）</string>
     <string name="settings_poetry_search_keywords_empty">キーワードが空のときこのラインは参加しません——タップしても検索は起きません</string>
     <string name="settings_poetry_search_keywords_fmt">有効 %1$d 件。タップごとにランダムに 1 つ抽選：%2$s</string>
     <string name="settings_poetry_search_dialog_title">検索ラインが有効です</string>
-    <string name="settings_poetry_search_dialog_body">このラインは 2 つのことをします：\n· タップごとに「検索キーワード」表からランダムに 1 語を抽選し、検索リクエストとしてサードパーティのウェブ検索サービスへ送ります（他のテキストや画面内容は含みません）。リクエスト先：%1$s；\n· 検索で返ったサードパーティのウェブ本文スニペット（繁体字→簡体字の正規化・1 件ずつ切り詰め済み）を、設定済みの API アドレスへ送り、会話モデルが 60 字以内の一文に要約してバブルと音声へ——これはサードパーティのコンテンツで、バブルと音声の内容にだけ影響します；\n· 失敗時：接続不能／タイムアウト／利用可能なテキストなし／要約失敗のときは、その 1 タップをゾーン音声に戻してエラーを通知します。検索原文などを黙って読み上げることはありません。</string>
+    <string name="settings_poetry_search_dialog_body">· タップごとに「検索キーワード」から 1 語をランダム抽選し、サードパーティのウェブ検索サービスへ送ります（他のテキストや画面内容は含みません）；リクエスト先：%1$s\n· 取得したウェブスニペット（繁→簡の正規化・1 件ずつ切り詰め）を会話モデルが 60 字以内の 1 文に要約し、バブルと音声へ送ります；要約はサードパーティのコンテンツであり、バブルと音声の内容にのみ影響します\n· 失敗時（接続不能・タイムアウト・利用可能な結果なし・要約失敗）は、そのタップをゾーン音声に戻してエラーを表示し、原文を黙って読み上げることはありません</string>
     <string name="settings_dialog_tap_to_close">どこでもタップで閉じる</string>
 
     <!-- 日記生成の初回告知（diary④）：素材は端の外に出るため、確認必須。断っても次回また聞く -->
     <string name="knowledge_ack_title">ペットに日記を書かせますか？</string>
-    <string name="knowledge_ack_body">アプリを開いたその日のうちに、まだ書かれていない日をさかのぼって日記を書きます。日記を1篇書くには、その日の素材を設定済みの API に送る必要があります。内容にはチャット履歴・その日にできた記憶・画面認識で読み取った画面テキストが含まれる場合があります。また、過去のことを尋ねられたとき、ペットはあなたの質問と日記の項目の抜粋を API に送って関連する記憶を探すことがあります（端末に埋め込みモデルが入っていない場合のやり方です）。初回はまだ書かれていない日をまとめて一気に書き戻すため、日数が多いときは少し待つことがあります。「同意して生成」で開始。「今はしない」を選ぶと今回は生成せず、次回また聞きます。</string>
+    <string name="knowledge_ack_body">アプリを初めて開いた日、まだ記録されていない日をさかのぼって日記を書きます。記録にはその日の素材を設定済みの API へ送ります：チャット履歴・その日に形成された記憶・画面認識で読み取った画面テキストが含まれる場合があります。過去のことを尋ねると、質問と日記の抜粋を API へ送って関連する記憶を探すこともあります。初回のさかのぼりは最古の未記録日から行い、日数が多いときは少し時間がかかります。同意すると生成を開始；「今はしない」は今回をスキップし、次回また確認します。</string>
     <string name="upgrade_backup_title">先にバックアップを書き出す</string>
-    <string name="upgrade_backup_body">アプリがバージョンアップしたばかりです。データ変換の前に、どちらかを選んでください：\n\n「バックアップを書き出して続行」——完全なバックアップを先に書き出します。変換に万一問題が起きたとき、データを元のまま取り戻す唯一の手段です。パスワードを忘れたバックアップは開けないので、必ず記憶してください。\n\n「書き出さずリスクを受け入れる」——バックアップなしで変換を続けます。変換に問題が起きた場合データが復旧できない可能性があり、その結果を受け入れたものとみなします。</string>
+    <string name="upgrade_backup_body">バージョンアップが完了しました。データ変換の前に、次からどちらかを選んでください：\n\n「バックアップを書き出して続行」——完全なバックアップを先に書き出します。変換に失敗した際にデータを元のまま復旧させる唯一の手段です（パスフレーズを忘れたバックアップは開けられません。必ず記憶してください）。\n\n「書き出さずリスクを受け入れる」——バックアップなしで変換を続けます。変換に失敗した場合、データを復旧できない可能性があり、その結果は自己責任となります。</string>
     <string name="upgrade_backup_confirm">バックアップを書き出して続行</string>
     <string name="upgrade_backup_dismiss">書き出さずリスクを受け入れる</string>
     <string name="knowledge_backfill_wait_title">日記を書き戻しています</string>
@@ -541,7 +541,7 @@ SOFTWARE.
     <string name="file_picker_save">ここに保存</string>
     <string name="file_picker_confirm">選択</string>
     <string name="settings_data_what_inside_title">エクスポートパッケージの中身</string>
-    <string name="settings_data_what_inside_body">· 入るもの：チェックしたカテゴリ。設定カテゴリは %1$d 項目の設定のみ（API アドレス、モデル名、temperature、テーマ、音声スイッチなど）；\n· 入らないもの：API Key、各種プライバシー許可と同意マーク、開発者向けオプション——機種変更後は Key の再入力が必要で、これは意図的です；\n· 会話とメモリは当時のディスク上の原文のままパッケージ化し、形式変換はしません。壁紙は現在適用中の元画像のまま、元のファイル名を保持します；\n· 保護方式は AES-256 で、パスフレーズが唯一の鍵です：本アプリはいかなる復旧手段も提供しません。パスフレーズを書き間違えたり忘れたりすると、パッケージは永久に開けません；\n· ファイルは選んだ場所に書き込まれ、途中でネットワークを経由しません。</string>
+    <string name="settings_data_what_inside_body">· 内容：チェックしたカテゴリ。設定は %1$d 項目の設定のみ（API アドレス、モデル、temperature、テーマなど）\n· 含めないもの：API Key、プライバシー許可、開発者オプション（機種変更後は再入力が必要、意図的）\n· 会話・メモリ・壁紙は原文/原画像のまま含め、形式変換なし\n· AES-256 暗号化、パスフレーズが唯一の鍵、忘れた場合復旧不可\n· 指定した場所書き込み、全程ネットワークを経由しない</string>
     <string name="settings_data_confirm_overwrite_title">インポートと上書きを確認</string>
     <string name="settings_data_confirm_overwrite_body">これからパッケージの内容で、この端末上の次のものを上書きします：%1$s。\n過程のどの段階で失敗しても全体ロールバックを試みますが、ロールバックが必ず成功するとは限りません。現在の会話とメモリが大切なら、先にエクスポートしてからインポートすることをおすすめします。</string>
     <string name="settings_data_confirm_overwrite_ok">上書きインポートを確認</string>
@@ -654,7 +654,7 @@ SOFTWARE.
     <string name="settings_screen_service_not_bound">フォアグラウンド検知：有効だが未接続</string>
     <string name="settings_screen_service_absent">フォアグラウンド検知：無効</string>
     <string name="settings_screen_service_bound_desc">アクセシビリティサービスが稼働中で、現在のフォアグラウンドアプリを把握できます（アプリ名のみ。画面内容は読み取りません）</string>
-    <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません：あなたの設定の問題ではなく、システム側でバインドに失敗しています——起動して長い時間が経ちサービス接続数が満杯のときに多く（多数のアクセシビリティ・オーバーレイサービスが同時に動いている端末で特に顕著）。\n試せる 2 つの手：スマホを 1 回再起動する。またはシステムのアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
+    <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません。あなたの設定の問題ではなく、システム側でバインドに失敗しているもので、長時間の起動後でサービス接続数が満杯のときに多く発生します。\n試せる手段は 2 つです：スマホを 1 回再起動する。またはアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
     <string name="settings_screen_open_system_settings">システム設定で有効化</string>
     <string name="settings_import_failed">インポート失敗</string>
     <!-- ローカルモデルカードとローカル画像認識サマリ（dlc-as-plain-import ステップ 2 で a8109868 が削除した形状を復元） -->
@@ -1262,7 +1262,7 @@ SOFTWARE.
     <string name="settings_summary_chat_simple">System Prompt</string>
     <string name="diary_idle_range">%1$s 〜 %2$s · 記録なし %3$d 日</string>
     <string name="diary_idle_expand">展開して日ごとに表示・追記</string>
-    <string name="diary_idle_collapse">这些空日を畳む</string>
+    <string name="diary_idle_collapse">これらの空白日を折りたたむ</string>
     <string name="diary_idle_loading">展開中…</string>
     <string name="diary_idle_loading_detail">%1$d 日を展開しています。お待ちください</string>
     <string name="diary_search_entry">日記を検索</string>
@@ -1291,9 +1291,7 @@ SOFTWARE.
     <string name="game_rules_xiangqi">中国象棋。あなたが赤で先手、Mea が黒。
 
 詰みまたはステイルメイト（王手でないのに合法手なし）で負け。同一局面の繰り返しによる引き分けは未実装。</string>
-    <string name="game_rules_go">囲碁。あなたが黒で先手、Mea が白。碁盤の路数は対局画面のツールバーで切替（9 / 13 / 19 路）。切替すると現在の対局はやり直しになります。
-
-提取・気・基本の劫を実装。パス二回で終局し、面積で勝敗を判定。路数が大きいほど一局が長くなります。死に石を取り残した場合の数え方は近似になりますが、カジュアル対局では許容します。</string>
+    <string name="game_rules_go">囲碁。あなたが黒で先手、Mea が白。碁盤の路数はツールバーで切り替えます（9 / 13 / 19 路）。切り替えると現在の対局がやり直しになります。\n\n取り合い・気・劫のルールを実装済みです。2 回の連続パスで終局し、面積で勝敗を判定します。路数が多いほど 1 局が長くなります。死に石を取り残した場合、面積による判定は近似になりますが、カジュアルな対局では許容します。</string>
     <string name="game_rules_chess">チェス。あなたが白で先手、Mea が黒。
 
 キャスリング・アンパッサン・プロモーション対応。不足子力による引き分けは K 対 K と単一ナイト/ビショップ＋王のみ。三段目反復と 50 手ルールは未実装。</string>
