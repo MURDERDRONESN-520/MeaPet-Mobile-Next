@@ -666,14 +666,14 @@ SOFTWARE.
     <string name="settings_ocr_model_importing">Importing the OCR model…</string>
     <string name="settings_ocr_model_importing_desc">Unpacking resource bundle, please wait</string>
     <string name="settings_ocr_model_not_imported">OCR model not imported</string>
-    <string name="settings_ocr_model_not_imported_desc">On-device text recognition needs the PP-OCRv4 models (detection + recognition + dictionary, about 15MB). Import from a local zip; not downloaded and not bundled with the app.</string>
+    <string name="settings_ocr_model_not_imported_desc">On-device text recognition requires the PP-OCRv4 model (detection + recognition + dictionary, about 15MB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_ocr_import_wrong_pack_fmt">This zip is not the local text-recognition model pack</string>
     <string name="settings_vision_model_ready">Vision model imported</string>
     <string name="settings_vision_model_ready_desc">The on-device vision model is ready; images are inferred only on this device and never uploaded</string>
     <string name="settings_vision_model_importing">Importing the vision model…</string>
     <string name="settings_vision_model_importing_desc">The three files total about 262MB; unpacking takes a moment</string>
     <string name="settings_vision_model_not_imported">Vision model not imported</string>
-    <string name="settings_vision_model_not_imported_desc">On-device vision needs SmolVLM2-256M (vision encoder / decoder / embeddings / tokenizer, about 262MB). Import from a local zip; nothing is downloaded.</string>
+    <string name="settings_vision_model_not_imported_desc">On-device image understanding requires SmolVLM2-256M (vision encoder / decoder / embeddings / tokenizer, about 262MB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_vision_import_wrong_pack_fmt">This zip is not the local vision model pack</string>
     <string name="settings_screen_local_section">Import a local vision model</string>
     <string name="settings_screen_local_ready">Model imported</string>
@@ -684,14 +684,14 @@ SOFTWARE.
     <string name="settings_shizuku_not_running">Shizuku: installed, not running</string>
     <string name="settings_shizuku_no_permission">Shizuku: running, not authorized</string>
     <string name="settings_shizuku_granted_fmt">Shizuku: authorized (v%1$s)</string>
-    <string name="settings_shizuku_not_installed_desc">To use the Shizuku channel, install Shizuku first (moe.shizuku.privileged.api). Not having it is fine: screen recognition still goes through accessibility.</string>
+    <string name="settings_shizuku_not_installed_desc">To use the Shizuku channel, install Shizuku (moe.shizuku.privileged.api) first. Without it, screen recognition continues to use accessibility.</string>
     <string name="settings_shizuku_not_running_desc">In the Shizuku app, start the server with \"Wireless debugging\" or root. Until then, screen recognition still goes through accessibility.</string>
     <string name="settings_shizuku_blocked_desc">An authorization request was denied before — tapping here again won\'t show a dialog; open the Shizuku app and allow this app manually.</string>
     <string name="settings_shizuku_request">Request authorization</string>
-    <string name="settings_blacklist_intro">Below are the apps that can be read: turning a switch off = excluding it into the blacklist (the pet never reads it). Excluded apps are listed in the \"Excluded\" section above and can be removed anytime.</string>
+    <string name="settings_blacklist_intro">Apps below are readable: switching one off excludes it into the blacklist (the pet never reads it). Excluded apps are listed in the \"Excluded\" section above and can be restored anytime.</string>
     <string name="settings_blacklist_loading">Loading…</string>
     <string name="settings_blacklist_empty_title">Couldn\'t fetch the list of launchable apps</string>
-    <string name="settings_blacklist_empty_desc">Some systems (e.g. MIUI) require granting this app the \"View app list\" permission before installed apps can be read. Go to the app info page → Permissions to enable it, then come back and tap \"Reload\".</string>
+    <string name="settings_blacklist_empty_desc">Some systems (e.g. MIUI) require the \"View app list\" permission before installed apps can be read. Enable it under App info → Permissions, then return and tap \"Reload\".</string>
     <string name="settings_blacklist_open_permissions">Open app permission settings</string>
     <string name="settings_blacklist_reload">Reload</string>
     <string name="settings_blacklist_excluded_fmt">Excluded (%1$d)</string>
@@ -1235,7 +1235,7 @@ SOFTWARE.
     <string name="settings_embedding_model_ready_desc">The on-device vector model is ready; computed vectors are a side artifact — deleting the model does not delete them</string>
     <string name="settings_embedding_model_importing">Importing the semantic embedding model…</string>
     <string name="settings_embedding_model_not_imported">Semantic embedding model not imported</string>
-    <string name="settings_embedding_model_not_imported_desc">On-device semantic embedding needs Qwen3-Embedding-0.6B int8 (model + tokenizer, about 625MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_embedding_model_not_imported_desc">On-device semantic embedding requires Qwen3-Embedding-0.6B int8 (model + tokenizer, about 625MB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_embedding_import_wrong_pack_fmt">This zip is not the semantic embedding model pack</string>
     <string name="settings_web_search_title">Web search</string>
     <string name="settings_web_search_provider">Provider</string>
@@ -1337,7 +1337,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="settings_daily_opening_rss_invalid_url">The URL must start with http or https</string>
     <string name="settings_daily_opening_rss_duplicate">This feed is already subscribed</string>
     <string name="daily_opening_ack_title">Daily opening story</string>
-    <string name="daily_opening_ack_body">On the first launch of each day, today\'s todos, the summary of yesterday\'s diary and the titles and summaries of your subscribed feeds are sent to your configured API as material, and the resulting opening line is written into chat history.</string>
+    <string name="daily_opening_ack_body">On the first launch of each day, the todos for today, the previous day\'s diary summary, and titles and summaries of subscribed feeds are sent to your configured API; the generated opening line is written into chat history.</string>
     <string name="talk_now_ack_title">Your pet starts conversations on its own</string>
     <string name="talk_now_ack_body">The pet speaks to you periodically (by default every 30 ± 5 minutes, up to 3 times a day): recent chat history is sent to your configured API as context, the generated line is written into chat history, and shown as an overlay bubble, in-page, or as a notification depending on the current screen.</string>
     <string name="talk_now_channel_name">Pet initiative</string>
@@ -1428,7 +1428,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="settings_asr_model_ready_desc">The on-device recognition model is ready; audio is processed only on this device and never uploaded</string>
     <string name="settings_asr_model_importing">Importing the speech recognition model…</string>
     <string name="settings_asr_model_not_imported">Speech recognition model not imported</string>
-    <string name="settings_asr_model_not_imported_desc">On-device speech recognition needs Paraformer (model + tokens + VAD, about 75MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_asr_model_not_imported_desc">On-device speech recognition requires Paraformer (model + tokenizer + VAD, about 75MB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_asr_import_wrong_pack_fmt">This zip is not the speech recognition model pack</string>
     <string name="asr_need_import">Import the on-device speech pack first</string>
     <string name="asr_switch_off">Speech recognition is off: turn it on in settings to use it</string>
@@ -1445,7 +1445,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="settings_translation_model_ready_desc">The screen translation model is ready; text is processed only on this device and never uploaded</string>
     <string name="settings_translation_model_importing">Importing the on-device translation model…</string>
     <string name="settings_translation_model_not_imported">On-device translation model not imported</string>
-    <string name="settings_translation_model_not_imported_desc">Screen translation needs Hy-MT3 q4f16 (model + weights + tokenizer + config + template, about 1GiB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_translation_model_not_imported_desc">Screen translation requires Hy-MT3 q4f16 (model + weights + tokenizer + config + template, about 1GiB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_translation_import_wrong_pack_fmt">This zip is not the on-device translation model pack</string>
     <string name="translation_switch_off">Screen translation is off: turn it on in this page to use it</string>
     <string name="overlay_menu_screen_translate">Translate screen</string>
