@@ -163,7 +163,7 @@ SOFTWARE.
     <string name="common_disable">オンにしない</string>
     <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
     <string name="ack_page_title">使用前にこれらをお読みください</string>
-    <string name="ack_page_hint">各告知は一度だけ表示されます。「オンにする」「オンにしない」のどちらを選んでも読んだことになり、二度と聞きません。後から設定で変更できます。</string>
+    <string name="ack_page_hint">各告知は一度だけ表示されます。「オンにする」「オンにしない」のいずれを選んでも閲覧済みとなり、二度と表示されません。後から設定で変更できます。</string>
     <string name="settings_cd_param_help">%1$s の説明</string>
 
     <!-- AboutSettings.kt -->
@@ -294,7 +294,7 @@ SOFTWARE.
     <string name="settings_retry">再試行</string>
     <string name="settings_import_local">ローカルからインポート</string>
     <string name="settings_tts_not_downloaded">音声モデル未ダウンロード</string>
-    <string name="settings_tts_not_downloaded_desc">約 84MB（中国語・英語・日本語の 1 パッケージ）。ダウンロード後に音声機能が使えます。ネットワークが制限されている場合はローカル zip からインポートできます</string>
+    <string name="settings_tts_not_downloaded_desc">約 84MB（中国語・英語・日本語の 1 パッケージ）。ダウンロード後に音声機能が利用可能。ネットワークが制限される場合はローカル zip からインポートしてください</string>
     <string name="settings_tts_not_downloaded_no_url">モデルのダウンロード URL が未設定です。ローカル zip からインポートできます</string>
     <string name="settings_tts_download">モデルをダウンロード</string>
 
@@ -636,7 +636,7 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
     <string name="settings_screen_local_enable">ローカル画像認識を有効化</string>
     <string name="settings_screen_local_need_model">先にこのページで画像認識モデルをインポート</string>
-    <string name="settings_screen_local_on">オン：スクリーンの画像とチャットで選んだ添付画像を端末内で見る（文字読み取り＋画像認識、10〜30 秒余分にかかります）</string>
+    <string name="settings_screen_local_on">オン：スクリーン画像とチャット添付画像を端末内で処理します（端末内での文字読み取り＋画像認識、追加で 10〜30 秒かかります）</string>
     <string name="settings_screen_local_off">オフ：端末内では画像を見ません——スクリーンはテキストのみ読み取り、チャットの添付画像も端末内で見ません</string>
     <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
     <string name="settings_screen_section_auto">周期的に見る</string>
@@ -683,8 +683,8 @@ SOFTWARE.
     <string name="settings_shizuku_no_permission">Shizuku：起動済み、未許可</string>
     <string name="settings_shizuku_granted_fmt">Shizuku：許可済み（v%1$s）</string>
     <string name="settings_shizuku_not_installed_desc">Shizuku チャネルの利用には先に Shizuku（moe.shizuku.privileged.api）のインストールが必要です。未インストールでも画面認識は従来どおりアクセシビリティを利用します。</string>
-    <string name="settings_shizuku_not_running_desc">Shizuku アプリで「ワイヤレスデバッグ」か root でサーバを起動。起動までの間、スクリーン認識は従来どおりアクセシビリティを使います。</string>
-    <string name="settings_shizuku_blocked_desc">許可リクエストが以前に拒否されています——ここをもう一度タップしてもダイアログは出ません。Shizuku アプリで本アプリを手動で許可してください。</string>
+    <string name="settings_shizuku_not_running_desc">Shizuku アプリで「ワイヤレスデバッグ」または root でサーバを起動してください。起動までの間、画面認識は従来どおりアクセシビリティを利用します。</string>
+    <string name="settings_shizuku_blocked_desc">許可リクエストが過去に拒否されています。ここを再タップしてもダイアログは表示されません。Shizuku アプリで本アプリを手動で許可してください。</string>
     <string name="settings_shizuku_request">許可をリクエスト</string>
     <string name="settings_blacklist_intro">以下は読み取り可能なアプリです：スイッチをオフにするとブラックリストへ除外されます（ペットが読み取ることはありません）。除外済みアプリは上の「除外済み」セクションにあり、いつでも復活できます。</string>
     <string name="settings_blacklist_loading">読み込み中…</string>
@@ -774,7 +774,7 @@ SOFTWARE.
     <string name="privacy_data_bullet_2">チャット・メモリ・設定などのデータは本機にのみ保存され、アップロードされません</string>
     <string name="privacy_data_bullet_3">画面の内容（スクリーン認識）の取り扱いについては第三節を参照</string>
     <string name="privacy_section_screen">三、スクリーン認識（画面の内容の読み取り）</string>
-    <string name="privacy_screen_bullet_1">スクリーン認識のマスタースイッチは既定でオフです。オフの間、本アプリは画面の文字を読み取らず、画面を取得もしません。画面の内容に関する処理は一切行われません</string>
+    <string name="privacy_screen_bullet_1">スクリーン認識のマスタースイッチは既定でオフです。オフの間、画面の文字の読み取りも画面の取得も行わず、画面内容に関する処理は一切発生しません</string>
     <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容が既定で読み取り可能になります。ブラックリストは除外方式で、既定では何も除外されていません</string>
     <string name="privacy_screen_bullet_3">テキストチャネル（アクセシビリティサービスで前面ウィンドウのノード文字を読み取り、画面撮影なし）：読み取った文字は選択したモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリと共に永続化されます。使い捨てではありません</string>
     <string name="privacy_screen_bullet_4">画像チャネル（独立サブスイッチ、既定オフ）：画面全体を撮影し、本機上で文字認識します。映像はメモリ内の直近 5 フレームのリングバッファにのみ保持され、アプリ終了で消滅、ファイルやログへの書き出しは行いません。認識結果はテキストチャネルと同様に会話履歴へ加わります</string>
@@ -782,14 +782,14 @@ SOFTWARE.
     <string name="privacy_screen_bullet_6">クラウドビジョン（独立サブスイッチ、既定オフ）：画面全体を圧縮・エンコードし、設定したエンドポイントへ送信します。画面が端末の外に出る唯一のチャネルであり、有効化は画面内容を自ら選んだサービスへ委ねることです</string>
     <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面読み取りはトリガー時または設定した周期での「一目見る」のみで、動画は生成されません</string>
     <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>
-    <string name="privacy_screen_bullet_9">本機に保存された画面の文字は会話とともに保存され、会話を消去すると一緒に削除されます。「会話を消去」のほか、アプリのデータを消去する方法もあります</string>
+    <string name="privacy_screen_bullet_9">本機に保存された画面文字は会話とともに保存され、会話の消去時に一緒に削除されます。アプリのデータの消去でも削除できます</string>
     <string name="privacy_section_backup">四、データのエクスポートと自動バックアップ</string>
     <string name="privacy_backup_bullet_1">本アプリはシステムの自動バックアップや端末移行に参加しません。クラウドバックアップや機種変更の移行でも、本アプリのデータは持ち出されません</string>
     <string name="privacy_backup_bullet_2">データを別の端末に持ち出すときは、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
-    <string name="privacy_backup_bullet_3">エクスポートは zip ファイルとして書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、サーバーへは一切アップロードされません</string>
+    <string name="privacy_backup_bullet_3">エクスポートは単一の zip として書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、アップロードも行いません</string>
     <string name="privacy_backup_bullet_4">パッケージに含む内容はチェック次第です：設定（API アドレス・モデル名など）、会話履歴、メモリ、壁紙。API キー・プライバシー同意フラグ・開発者オプションは含みません</string>
     <string name="privacy_backup_bullet_5">パッケージは AES-256 で暗号化され、パスフレーズは完全にあなたの設定です。アプリは保持しません。パスフレーズを失ってもパッケージは開けず、開発者が復元手段を提供することはありません</string>
-    <string name="privacy_backup_bullet_6">エクスポートパッケージはあなた自身が保管します。クラウドドライブやチャットアプリなど第三者にコピーした後の範囲は、あなたが決めることです</string>
+    <string name="privacy_backup_bullet_6">エクスポートパッケージはあなたが保管します。クラウドドライブやチャットアプリなどの第三者にコピーした後の取り扱いは、あなたの決定です</string>
     <string name="privacy_backup_bullet_7">インポートすると、パッケージの内容で本機の同種データが上書きされます。実行前に一項目ずつ確認してください</string>
     <string name="privacy_section_rights">五、あなたの権利</string>
     <string name="privacy_rights_bullet_1">アプリのデータはいつでも消去でき、ローカルに保存された設定と記録を削除できます</string>
@@ -1078,7 +1078,7 @@ SOFTWARE.
     <string name="backup_import_done_fmt">%1$d 種類の内容をインポートしました（計 %2$d バイト）。パッケージの書き出し時刻は %3$s です。</string>
     <string name="backup_import_failed_prefix">インポート失敗：</string>
     <string name="backup_convert_failed_title">データ変換に失敗しました</string>
-    <string name="backup_convert_failed_body">このデータは現在のバージョンに変換できませんでした。元のまま手つかずで保存されています。以前エクスポートしたバックアップパッケージから復元してください。</string>
+    <string name="backup_convert_failed_body">このデータは現行バージョンへ変換できませんでした。一切変更せず元のまま保持しています。以前エクスポートしたバックアップから復元してください。</string>
     <string name="backup_convert_failed_ok">わかりました</string>
     <string name="migration_convert_blocked_title">旧データは未移行です</string>
     <string name="migration_convert_blocked_body">ディスク上の旧 %1$s は旧バージョンが書き込んだデータで、現行バージョンへ変換できませんでした。そのまま保持され、アプリ内では一時的に非表示です。対応バージョンへ更新すると自動的に移行されます。他の機能には影響しません。</string>
@@ -1094,7 +1094,7 @@ SOFTWARE.
     <string name="atrest_step_memory">記憶</string>
     <string name="atrest_step_chat">チャット</string>
     <string name="atrest_step_knowledge">ナレッジ</string>
-    <string name="settings_update_url_missing">更新確認のアドレスが未入力です（下に入力してください）。空欄＝確認しない。</string>
+    <string name="settings_update_url_missing">更新確認アドレスが未入力です（下に入力してください）。空欄の場合は確認しません。</string>
     <string name="settings_update_up_to_date_fmt">最新バージョンです（v%1$s）</string>
     <string name="settings_avatar_unreadable">この画像を読み取れません。別の画像をお試しください</string>
     <string name="settings_avatar_save_failed">アバターの保存に失敗しました。もう一度お試しください</string>
@@ -1149,7 +1149,7 @@ SOFTWARE.
     <!-- バッチE：暗号化マイグレーション編成 -->
     <string name="migrator_delete_failed_fmt">%1$s を削除できず、旧データはまだディスク上にあります</string>
     <string name="migrator_reverse_in_progress_fmt">逆向きの変換が未完了です（%1$s）。先に元の方向で再開してください</string>
-    <string name="migrator_key_missing_cipher_present">鍵が不在ですがディスク上に暗号文があります。新しい鍵を生成すると旧データが解読不能な孤立データになります。先に「暗号化をリセット（旧データを破棄）」を実行してください</string>
+    <string name="migrator_key_missing_cipher_present">鍵が不在でディスク上には暗号文があります。新しい鍵を生成すると旧データを復号できなくなります。先に「暗号化をリセット（旧データを破棄）」を実行してください</string>
     <string name="migrator_keystore_generate_failed_fmt">Keystore 鍵の生成に失敗しました：%1$s</string>
     <string name="migrator_encrypt_failed_fmt">%1$s の暗号化に失敗しました：%2$s</string>
     <string name="migrator_decrypt_aborted_fmt">%1$s を復号できません（鍵の問題）。復元を中止しました：%2$s</string>
@@ -1244,7 +1244,7 @@ SOFTWARE.
     <string name="settings_web_search_anysearch_key">AnySearch API キー（任意）</string>
     <string name="settings_web_search_anysearch_key_hint">空欄で匿名利用</string>
     <string name="settings_web_search_endpoint">サービスのベース URL</string>
-    <string name="settings_web_search_endpoint_hint">例：https://api.example.com/v1。プロトコル別のパスは自動で付加されます</string>
+    <string name="settings_web_search_endpoint_hint">例：https://api.example.com/v1。サービスパスはプロトコルに応じて自動付加されます</string>
     <string name="settings_web_search_protocol">認証プロトコル</string>
     <string name="settings_web_search_protocol_openai">OpenAI 互換</string>
     <string name="settings_web_search_protocol_anthropic">Anthropic 互換</string>
@@ -1257,7 +1257,7 @@ SOFTWARE.
     <string name="settings_memory_mode_auto">自動</string>
     <string name="settings_memory_mode_readonly">読み取り専用</string>
     <string name="settings_memory_mode_off">オフ</string>
-    <string name="settings_memory_mode_desc">自動：検索と書き込み可。読み取り専用：既存ノートのみ参照。オフ：注入も書き込みもしない（保存済みは保持）</string>
+    <string name="settings_memory_mode_desc">自動＝検索と書き込み可／読み取り専用＝既存項目のみ参照／オフ＝注入も書き込みもなし（保存済み項目は保持）</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt・ノート：%1$s</string>
     <string name="settings_summary_chat_simple">System Prompt</string>
     <string name="diary_idle_range">%1$s 〜 %2$s · 記録なし %3$d 日</string>
@@ -1314,7 +1314,7 @@ SOFTWARE.
     <string name="game_style_defensive">堅実</string>
     <string name="game_style_balanced">バランス</string>
     <string name="settings_gomoku_style_title">桌宠の棋風</string>
-    <string name="settings_gomoku_style_desc">プロンプトと同じく Mea の性格の一つ。堅実か攻撃的かを決めます。5 種類すべてに適用し、ルールは変わりません。</string>
+    <string name="settings_gomoku_style_desc">プロンプトと同様、Mea の性格の一要素であり、堅実か攻撃的かを決定します。5 種すべてに適用され、ルールは変わりません。</string>
 
     <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
     <string name="settings_diary_generation_title">日記</string>

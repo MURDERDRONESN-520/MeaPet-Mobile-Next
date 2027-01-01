@@ -164,7 +164,7 @@ SOFTWARE.
     <string name="common_disable">不开启</string>
     <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
     <string name="ack_page_title">使用前请先看过这些</string>
-    <string name="ack_page_hint">每一条只出现这一次：选「开启」或「不开启」都算看过，之后不再询问。开关以后仍可在设置里改。</string>
+    <string name="ack_page_hint">每条提示仅出现一次：选择「开启」或「不开启」均视为已阅读，之后不再询问。开关后续仍可在设置中修改。</string>
     <string name="settings_cd_param_help">%1$s 说明</string>
 
     <!-- AboutSettings.kt -->
@@ -295,7 +295,7 @@ SOFTWARE.
     <string name="settings_retry">重试</string>
     <string name="settings_import_local">从本地导入</string>
     <string name="settings_tts_not_downloaded">语音模型未下载</string>
-    <string name="settings_tts_not_downloaded_desc">约 84MB（中/英/日三语一包），下载后开放语音功能；网络受限可从本地 zip 导入</string>
+    <string name="settings_tts_not_downloaded_desc">约 84MB（中/英/日三语一包），下载后开放语音功能；网络受限时可从本地 zip 导入</string>
     <string name="settings_tts_not_downloaded_no_url">未配置模型下载地址，可从本地 zip 导入</string>
     <string name="settings_tts_download">下载模型</string>
 
@@ -639,7 +639,7 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
     <string name="settings_screen_local_enable">启用本地识图</string>
     <string name="settings_screen_local_need_model">需先在本页导入本地识图模型</string>
-    <string name="settings_screen_local_on">已开启：截屏的画面与聊天里选的图都在本机看（本机读字＋看图，多花 10–30 秒）</string>
+    <string name="settings_screen_local_on">已开启：截屏画面与聊天所选图片均在本机处理（本机读字＋看图，额外耗时 10–30 秒）</string>
     <string name="settings_screen_local_off">关闭中：本机不看画面——截屏只读文字，聊天里的图不再本机看</string>
     <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
     <string name="settings_screen_section_auto">周期看</string>
@@ -686,8 +686,8 @@ SOFTWARE.
     <string name="settings_shizuku_no_permission">Shizuku：已激活，未授权</string>
     <string name="settings_shizuku_granted_fmt">Shizuku：已授权（v%1$s）</string>
     <string name="settings_shizuku_not_installed_desc">使用 Shizuku 通道需先安装 Shizuku（moe.shizuku.privileged.api）。未安装不影响：识屏仍走无障碍。</string>
-    <string name="settings_shizuku_not_running_desc">在 Shizuku 应用里用「无线调试」或 root 激活服务端。激活前识屏照旧走无障碍。</string>
-    <string name="settings_shizuku_blocked_desc">授权请求被拒过——再到这里点一次不会弹窗，须去 Shizuku 应用里手动允许本应用。</string>
+    <string name="settings_shizuku_not_running_desc">请在 Shizuku 应用中以「无线调试」或 root 激活服务端。激活前识屏仍走无障碍。</string>
+    <string name="settings_shizuku_blocked_desc">授权请求曾被拒绝——再次点击此处不会弹窗，需前往 Shizuku 应用手动允许本应用。</string>
     <string name="settings_shizuku_request">请求授权</string>
     <string name="settings_blacklist_intro">以下为可读取的应用：关闭开关即加入黑名单（桌宠绝不读取该应用）。已排除的应用列于上方「已排除」一节，可随时恢复。</string>
     <string name="settings_blacklist_loading">加载中…</string>
@@ -779,7 +779,7 @@ SOFTWARE.
     <string name="privacy_data_bullet_2">你的聊天、记忆与设置等数据仅存储于本机，不会上传</string>
     <string name="privacy_data_bullet_3">屏幕内容（识屏）如何处理，见第三节</string>
     <string name="privacy_section_screen">三、识屏（读取屏幕内容）</string>
-    <string name="privacy_screen_bullet_1">识屏总开关默认关闭。关闭时本应用不读取屏幕文字、不截取画面，与屏幕内容有关的处理一律不发生</string>
+    <string name="privacy_screen_bullet_1">识屏总开关默认关闭。关闭时不读取屏幕文字、不截取画面，与屏幕内容相关的处理一律不发生</string>
     <string name="privacy_screen_bullet_2">开启后，除「黑名单」中排除的应用外，前台应用内容默认可读。黑名单为反向排除，默认不排除任何应用</string>
     <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读取前台窗口节点文字，不截屏）：读到的文字拼入发给你所选模型的消息，并随该消息存入本机对话历史与记忆、随应用落盘，非阅后即焚</string>
     <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏后在本机识字。画面仅留存于内存中最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别文字与文本通道一样进入对话历史</string>
@@ -787,14 +787,14 @@ SOFTWARE.
     <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：将整屏画面压缩编码后发送给你配置的接口地址。这是唯一让屏幕画面离开设备的通道，开启即把画面内容交给你所选的服务</string>
     <string name="privacy_screen_bullet_7">本应用不绕过系统受保护窗口标记，也不持续录屏：读屏仅在触发或你设定的周期时「看一眼」，不产生视频</string>
     <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>
-    <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话即一并删除；「清除对话」之外你也可以清除应用数据</string>
+    <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话时一并删除；也可通过清除应用数据删除</string>
     <string name="privacy_section_backup">四、数据导出与自动备份</string>
     <string name="privacy_backup_bullet_1">本应用不参与系统的自动备份与设备迁移：云备份、换机迁移都不会带走本应用的数据</string>
     <string name="privacy_backup_bullet_2">需要把数据带到另一台设备时，由你在「设置 → 数据与备份」里自行导出</string>
-    <string name="privacy_backup_bullet_3">导出写成一个 zip 文件，保存位置由你在系统面板里选；整个过程不经过网络、不上传任何服务器</string>
+    <string name="privacy_backup_bullet_3">导出写入单个 zip 文件，保存位置由你在系统面板选择；全程不经网络、不上传任何服务器</string>
     <string name="privacy_backup_bullet_4">包内内容取决于勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、壁纸。API Key、隐私授权标记与开发者选项不进包</string>
     <string name="privacy_backup_bullet_5">包以 AES-256 加密，口令完全由你设定，应用不予留存。口令遗失则包无法打开，开发者不提供找回途径</string>
-    <string name="privacy_backup_bullet_6">导出包由你自己保管。你把它复制到网盘、聊天工具等第三方之后，离开本机的范围由你决定</string>
+    <string name="privacy_backup_bullet_6">导出包由你自行保管。复制到网盘、聊天工具等第三方后，其流转范围由你决定</string>
     <string name="privacy_backup_bullet_7">导入会用包里的内容覆盖本机同类数据，执行前需逐项确认</string>
     <string name="privacy_section_rights">五、你的权利</string>
     <string name="privacy_rights_bullet_1">你可以随时清除应用数据，以删除本地保存的配置与记录</string>
@@ -1083,7 +1083,7 @@ SOFTWARE.
     <string name="backup_import_done_fmt">已导入 %1$d 类内容（共 %2$d 字节），包内导出时间为 %3$s。</string>
     <string name="backup_import_failed_prefix">导入失败：</string>
     <string name="backup_convert_failed_title">数据转换失败</string>
-    <string name="backup_convert_failed_body">这份数据没能转换到当前版本，已原样保留、没有改动任何一个字。请用之前导出的备份包把它导回来。</string>
+    <string name="backup_convert_failed_body">该数据未能转换到当前版本，已原样保留、未作任何改动。请用先前导出的备份包恢复。</string>
     <string name="backup_convert_failed_ok">我知道了</string>
     <string name="migration_convert_blocked_title">旧数据暂未迁移</string>
     <string name="migration_convert_blocked_body">盘上旧 %1$s 是旧版本写入的数据，未能转换到当前版本。它原样保留，应用内暂不显示这部分内容；更新到能识别的版本后会自动迁移。其余功能不受影响。</string>
@@ -1099,7 +1099,7 @@ SOFTWARE.
     <string name="atrest_step_memory">记忆</string>
     <string name="atrest_step_knowledge">知识</string>
     <string name="atrest_step_chat">聊天</string>
-    <string name="settings_update_url_missing">还没填更新检查地址（在下方填 releases API 地址）。空着 = 不检查。</string>
+    <string name="settings_update_url_missing">未填写更新检查地址（请在下方填入 releases API 地址）。留空即不检查。</string>
     <string name="settings_update_up_to_date_fmt">当前已是最新版本（v%1$s）</string>
     <string name="settings_avatar_unreadable">读不出这张图，换一张试试</string>
     <string name="settings_avatar_save_failed">头像保存失败，再试一次</string>
@@ -1158,7 +1158,7 @@ SOFTWARE.
     <!-- 批E：加密迁移编排 -->
     <string name="migrator_delete_failed_fmt">%1$s 删不动，旧数据仍在盘上</string>
     <string name="migrator_reverse_in_progress_fmt">存在未完成的反向转换（%1$s），先按原方向续传</string>
-    <string name="migrator_key_missing_cipher_present">密钥不在场但盘上已有密文；生成新钥会把旧数据变成解不开的孤儿，先走「重置加密（旧数据作废）」</string>
+    <string name="migrator_key_missing_cipher_present">密钥缺失而盘上已有密文；生成新钥将使旧数据无法解开，请先执行「重置加密（旧数据作废）」</string>
     <string name="migrator_keystore_generate_failed_fmt">Keystore 密钥生成失败：%1$s</string>
     <string name="migrator_encrypt_failed_fmt">%1$s 加密失败：%2$s</string>
     <string name="migrator_decrypt_aborted_fmt">%1$s 无法解密（密钥档），还原中止：%2$s</string>
@@ -1254,7 +1254,7 @@ SOFTWARE.
     <string name="settings_web_search_anysearch_key">AnySearch API Key（可选）</string>
     <string name="settings_web_search_anysearch_key_hint">留空使用匿名档</string>
     <string name="settings_web_search_endpoint">服务基础地址</string>
-    <string name="settings_web_search_endpoint_hint">如 https://api.example.com/v1；服务路径由协议自动拼接</string>
+    <string name="settings_web_search_endpoint_hint">例如 https://api.example.com/v1；服务路径按协议自动拼接</string>
     <string name="settings_web_search_protocol">鉴权协议</string>
     <string name="settings_web_search_protocol_openai">OpenAI 兼容</string>
     <string name="settings_web_search_protocol_anthropic">Anthropic 兼容</string>
@@ -1267,7 +1267,7 @@ SOFTWARE.
     <string name="settings_memory_mode_auto">自动</string>
     <string name="settings_memory_mode_readonly">只读</string>
     <string name="settings_memory_mode_off">关闭</string>
-    <string name="settings_memory_mode_desc">自动=模型可检索与写入；只读=只参考已有条目、不写入；关闭=不注入也不写入（已存条目保留）</string>
+    <string name="settings_memory_mode_desc">自动＝可检索与写入；只读＝仅参考已有条目、不写入；关闭＝不注入也不写入（已存条目保留）</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt、记事本：%1$s</string>
     <string name="settings_summary_chat_simple">System Prompt</string>
     <string name="diary_idle_range">%1$s 至 %2$s · 共 %3$d 天无记录</string>
@@ -1324,7 +1324,7 @@ SOFTWARE.
     <string name="game_style_defensive">稳健</string>
     <string name="game_style_balanced">均衡</string>
     <string name="settings_gomoku_style_title">桌宠棋风</string>
-    <string name="settings_gomoku_style_desc">和提示词一样，这是 Mea 的性格之一——决定它下棋偏稳健还是激进。五款棋都遵循，规则不变。</string>
+    <string name="settings_gomoku_style_desc">与提示词一样，这是 Mea 性格的一部分，决定其下棋偏稳健或激进。五种棋规则不变，全部遵循。</string>
 
     <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
     <string name="settings_diary_generation_title">日记</string>

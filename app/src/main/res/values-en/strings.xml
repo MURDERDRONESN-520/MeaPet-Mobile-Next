@@ -163,7 +163,7 @@ SOFTWARE.
     <string name="common_disable">Don\'t enable</string>
     <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
     <string name="ack_page_title">Read these before you start</string>
-    <string name="ack_page_hint">Each notice appears exactly once: either choice counts as read, and it won\'t ask again. You can still change it later in Settings.</string>
+    <string name="ack_page_hint">Each notice appears exactly once: either choice counts as read, and it will not ask again. The switch can still be changed later in Settings.</string>
     <string name="settings_cd_param_help">%1$s help</string>
 
     <!-- AboutSettings.kt -->
@@ -294,7 +294,7 @@ SOFTWARE.
     <string name="settings_retry">Retry</string>
     <string name="settings_import_local">Import from local storage</string>
     <string name="settings_tts_not_downloaded">Voice model not downloaded</string>
-    <string name="settings_tts_not_downloaded_desc">About 84MB (Chinese, English and Japanese in one pack); voices unlock after the download. If the network is restricted, import from a local zip</string>
+    <string name="settings_tts_not_downloaded_desc">About 84MB (Chinese, English and Japanese in one pack); voice unlocks after download. If the network is restricted, import from a local zip</string>
     <string name="settings_tts_not_downloaded_no_url">No model download URL configured; import from a local zip</string>
     <string name="settings_tts_download">Download model</string>
 
@@ -638,7 +638,7 @@ SOFTWARE.
     <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
     <string name="settings_screen_local_enable">Enable local vision</string>
     <string name="settings_screen_local_need_model">Import the vision model on this page first</string>
-    <string name="settings_screen_local_on">On: screenshots and images you attach in chat are looked at on this device (on-device text reading + looking, costs 10–30 extra seconds)</string>
+    <string name="settings_screen_local_on">On: screenshots and chat images are processed on this device (on-device reading and vision, 10–30 extra seconds)</string>
     <string name="settings_screen_local_off">Off: this device does not look at images — screenshots read text only, and chat images are no longer looked at on-device</string>
     <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
     <string name="settings_screen_section_auto">Periodic look</string>
@@ -685,8 +685,8 @@ SOFTWARE.
     <string name="settings_shizuku_no_permission">Shizuku: running, not authorized</string>
     <string name="settings_shizuku_granted_fmt">Shizuku: authorized (v%1$s)</string>
     <string name="settings_shizuku_not_installed_desc">To use the Shizuku channel, install Shizuku (moe.shizuku.privileged.api) first. Without it, screen recognition continues to use accessibility.</string>
-    <string name="settings_shizuku_not_running_desc">In the Shizuku app, start the server with \"Wireless debugging\" or root. Until then, screen recognition still goes through accessibility.</string>
-    <string name="settings_shizuku_blocked_desc">An authorization request was denied before — tapping here again won\'t show a dialog; open the Shizuku app and allow this app manually.</string>
+    <string name="settings_shizuku_not_running_desc">Start the server in the Shizuku app via \"Wireless debugging\" or root. Until then, screen recognition continues to use accessibility.</string>
+    <string name="settings_shizuku_blocked_desc">An authorization request was denied previously — tapping here again shows no dialog; allow this app manually in the Shizuku app.</string>
     <string name="settings_shizuku_request">Request authorization</string>
     <string name="settings_blacklist_intro">Apps below are readable: switching one off excludes it into the blacklist (the pet never reads it). Excluded apps are listed in the \"Excluded\" section above and can be restored anytime.</string>
     <string name="settings_blacklist_loading">Loading…</string>
@@ -776,7 +776,7 @@ SOFTWARE.
     <string name="privacy_data_bullet_2">Your chats, memories and settings are stored only on this device and are never uploaded</string>
     <string name="privacy_data_bullet_3">For how screen content (screen recognition) is handled, see Section 3</string>
     <string name="privacy_section_screen">3. Screen recognition (reading screen content)</string>
-    <string name="privacy_screen_bullet_1">The screen recognition master switch is off by default. While it is off, the app reads no on-screen text and captures no frames; nothing related to screen content happens at all</string>
+    <string name="privacy_screen_bullet_1">The master switch is off by default. While off, the app reads no on-screen text and captures no frames; nothing related to screen content occurs</string>
     <string name="privacy_screen_bullet_2">When enabled, foreground app content is readable by default, except for apps excluded in the \"Blacklist\". The blacklist excludes by opt-out; nothing is excluded out of the box</string>
     <string name="privacy_screen_bullet_3">Text channel (reads node text of the foreground window via the accessibility service; no screenshots): the text is stitched into the message sent to your chosen model and stored with that message in on-device chat history and memory, persisted with the app — not ephemeral</string>
     <string name="privacy_screen_bullet_4">Image channel (separate toggle, off by default): captures the full screen and performs on-device text recognition. Frames are kept only in an in-memory ring buffer of the last 5, vanish when the app is killed, and are never written to files or log exports; recognized text enters chat history just like the text channel</string>
@@ -784,14 +784,14 @@ SOFTWARE.
     <string name="privacy_screen_bullet_6">Cloud vision (separate toggle, off by default): compresses and encodes the full screen and sends it to your configured endpoint. This is the only channel through which screen content leaves the device; enabling it hands the screen to the service you chose</string>
     <string name="privacy_screen_bullet_7">The app never bypasses the system protected-window flag and never records continuously: the screen is read only when triggered or at your set period — a single look that produces no video</string>
     <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
-    <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted together when you clear the chat; besides \"Clear chat\", you can also clear the app\'s data</string>
+    <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted when the chat is cleared; clearing app data also removes it</string>
     <string name="privacy_section_backup">4. Data export &amp; automatic backup</string>
     <string name="privacy_backup_bullet_1">The app does not take part in the system\'s automatic backup or device migration: cloud backups and phone-to-phone migration will not carry this app\'s data away</string>
     <string name="privacy_backup_bullet_2">To take your data to another device, export it yourself under \"Settings → Data &amp; backup\"</string>
-    <string name="privacy_backup_bullet_3">The export is written as a zip file to a location you pick in the system panel; the whole process never touches the network and uploads to no server</string>
+    <string name="privacy_backup_bullet_3">The export is written to a single zip at a location you choose in the system panel; the process never touches the network and uploads nothing</string>
     <string name="privacy_backup_bullet_4">Package contents follow your selections: preferences (API URL, model name, etc.), chat history, memory, wallpaper. The API key, privacy consent flags and developer options are never included</string>
     <string name="privacy_backup_bullet_5">The package is encrypted with AES-256; the passphrase is entirely yours and is never stored by the app. If the passphrase is lost, the package cannot be opened, and the developer offers no recovery</string>
-    <string name="privacy_backup_bullet_6">The export package is kept by you. Once you copy it to a cloud drive, chat app or other third party, how far it travels beyond this machine is up to you</string>
+    <string name="privacy_backup_bullet_6">You keep the export package. Once copied to a cloud drive, chat app or other third party, its further distribution is up to you</string>
     <string name="privacy_backup_bullet_7">Importing overwrites this device\'s data of the same kinds with the package\'s contents; confirm each item before running it</string>
     <string name="privacy_section_rights">5. Your rights</string>
     <string name="privacy_rights_bullet_1">You can clear the app\'s data at any time to delete locally stored configuration and records</string>
@@ -1080,7 +1080,7 @@ SOFTWARE.
     <string name="backup_import_done_fmt">Imported %1$d categories (%2$d bytes in total); the package was exported at %3$s.</string>
     <string name="backup_import_failed_prefix">"Import failed: "</string>
     <string name="backup_convert_failed_title">Data conversion failed</string>
-    <string name="backup_convert_failed_body">This data could not be converted to the current version. It has been kept exactly as it was — nothing has been changed. Please restore it from a backup package you exported earlier.</string>
+    <string name="backup_convert_failed_body">This data could not be converted to the current version and has been kept exactly as is. Restore it from a backup exported earlier.</string>
     <string name="backup_convert_failed_ok">Got it</string>
     <string name="migration_convert_blocked_title">Legacy data not migrated yet</string>
     <string name="migration_convert_blocked_body">The legacy %1$s on disk was written by an older version and could not be converted. It is kept untouched and temporarily hidden in the app; it will migrate automatically after updating to a version that supports it. Nothing else is affected.</string>
@@ -1096,7 +1096,7 @@ SOFTWARE.
     <string name="atrest_step_memory">Memories</string>
     <string name="atrest_step_chat">Chats</string>
     <string name="atrest_step_knowledge">Knowledge</string>
-    <string name="settings_update_url_missing">No update-check URL yet (fill in the releases API URL below). Left empty = never check.</string>
+    <string name="settings_update_url_missing">No update-check URL yet (enter the releases API URL below). Empty = never check.</string>
     <string name="settings_update_up_to_date_fmt">Already on the latest version (v%1$s)</string>
     <string name="settings_avatar_unreadable">Couldn\'t read this image; try another one</string>
     <string name="settings_avatar_save_failed">Failed to save the avatar; try again</string>
@@ -1246,7 +1246,7 @@ SOFTWARE.
     <string name="settings_web_search_anysearch_key">AnySearch API Key (optional)</string>
     <string name="settings_web_search_anysearch_key_hint">Blank uses anonymous tier</string>
     <string name="settings_web_search_endpoint">Service base URL</string>
-    <string name="settings_web_search_endpoint_hint">e.g. https://api.example.com/v1; the protocol path is appended automatically</string>
+    <string name="settings_web_search_endpoint_hint">e.g. https://api.example.com/v1; the service path is appended per protocol</string>
     <string name="settings_web_search_protocol">Auth protocol</string>
     <string name="settings_web_search_protocol_openai">OpenAI compatible</string>
     <string name="settings_web_search_protocol_anthropic">Anthropic compatible</string>
@@ -1259,7 +1259,7 @@ SOFTWARE.
     <string name="settings_memory_mode_auto">Auto</string>
     <string name="settings_memory_mode_readonly">Read-only</string>
     <string name="settings_memory_mode_off">Off</string>
-    <string name="settings_memory_mode_desc">Auto: model may search and write; Read-only: reference existing notes only; Off: no injection or writes (saved notes kept)</string>
+    <string name="settings_memory_mode_desc">Auto: search and write allowed; Read-only: existing entries are referenced only; Off: no injection or writes (existing entries are kept)</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt, notebook: %1$s</string>
     <string name="settings_summary_chat_simple">System Prompt</string>
     <string name="diary_idle_range">%1$s – %2$s · %3$d days with no entry</string>
@@ -1316,7 +1316,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="game_style_defensive">Defensive</string>
     <string name="game_style_balanced">Balanced</string>
     <string name="settings_gomoku_style_title">Pet chess style</string>
-    <string name="settings_gomoku_style_desc">Like the prompt, this is part of Mea’s personality — defensive or aggressive. Applies to all five games; rules unchanged.</string>
+    <string name="settings_gomoku_style_desc">As with the prompt, this is one facet of the Mea personality: defensive or aggressive in play. Applies to all five games; rules unchanged.</string>
 
     <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
     <string name="settings_diary_generation_title">Diary</string>
