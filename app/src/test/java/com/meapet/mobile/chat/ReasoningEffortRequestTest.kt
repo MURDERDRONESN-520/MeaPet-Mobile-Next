@@ -81,14 +81,25 @@ class ReasoningEffortRequestTest {
                     )
                 )
             )
+            // providersCache 由 init 的 flow collect 异步刷新；等到「本次 seed 的 compat」真正就位，
+            // 而不是仅仅非空（非空可能还是旧值/超时未就绪 → compat=null → 测试偶发失败）。
             withContext(Dispatchers.IO) {
-                val deadline = System.currentTimeMillis() + 5_000
-                while (store.providersSnapshot().isEmpty() && System.currentTimeMillis() < deadline) {
+                fun ready() = store.compatFor(MODEL_ID)?.supportsReasoningEffort == supportsReasoningEffort &&
+                    store.compatFor(MODEL_ID) != null
+                val deadline = System.currentTimeMillis() + 10_000
+                while (!ready() && System.currentTimeMillis() < deadline) {
                     delay(20)
+                }
+                check(ready()) {
+                    "ProviderStore 快照未在期限内就绪：supportsReasoningEffort=$supportsReasoningEffort"
                 }
             }
         }
         return store
+    }
+
+    private companion object {
+        const val MODEL_ID = "z-ai/glm-5.3"
     }
 
     private fun settings(effort: String): SettingsManager = mock<SettingsManager>().also {
