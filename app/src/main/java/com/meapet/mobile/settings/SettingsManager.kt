@@ -1934,7 +1934,11 @@ class SettingsManager(
         var removed = 0
         cachedPrefs = dataStore.edit { prefs ->
             for (name in BackupExportKeys.CREDENTIALS) {
-                if (prefs.remove(stringPreferencesKey(name)) != null) removed++
+                val key = stringPreferencesKey(name)
+                if (key in prefs) {
+                    prefs.remove(key)
+                    removed++
+                }
             }
             for (key in prefs.asMap().keys.filter {
                 it.name.startsWith(ProviderStore.KEY_PREFIX) ||
