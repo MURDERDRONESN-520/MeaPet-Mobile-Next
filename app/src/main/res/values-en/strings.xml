@@ -114,7 +114,7 @@ SOFTWARE.
     <string name="settings_mcp_refreshing">Refreshing…</string>
     <string name="settings_mcp_edit">Edit</string>
     <string name="settings_mcp_confirm_delete_title">Delete MCP server?</string>
-    <string name="settings_mcp_confirm_delete_body">Deleting “%1$s” removes its tools from the model and deletes the saved token.</string>
+    <string name="settings_mcp_confirm_delete_body">Deleting \"%1$s\" removes its tools from the model and deletes the saved token.</string>
     <string name="settings_mcp_name">Name</string>
     <string name="settings_mcp_url">Endpoint URL (https://…/mcp)</string>
     <string name="settings_mcp_auth_header">Auth header</string>
@@ -587,8 +587,8 @@ SOFTWARE.
     <string name="settings_protection_on">On: new writes and existing data all land as ciphertext</string>
     <string name="settings_protection_off">Off (factory default): the disk stores plaintext</string>
     <string name="settings_protection_unlocked_boot">The device boot state is not the locked profile (%1$s). An unlocked device is managed by its owner; at-rest encryption is no longer necessary, is not offered here, and there is no \"enable anyway\" option.</string>
-    <string name="settings_protection_unreadable_boot">This device\'s boot state can\'t be read (%1$s); when it can\'t be reported, we treat it as untrusted — at-rest encryption isn\'t offered.</string>
-    <string name="settings_protection_trusted">The trusted verdict comes from the device\'s self-reported boot-lock state (%1$s). We can\'t vouch for a device\'s self-reported reading.</string>
+    <string name="settings_protection_unreadable_boot">The boot state of this device cannot be read (%1$s); when it cannot be reported, it is treated as untrusted and at-rest encryption is not offered.</string>
+    <string name="settings_protection_trusted">The trusted verdict is based on the boot-lock state self-reported by the device (%1$s); we cannot vouch for a self-reported reading.</string>
     <string name="settings_protection_progress_fmt">Converting %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · Just finished: %1$s"</string>
     <string name="settings_protection_leftover_fmt">The previous %1$s did not finish (%2$d/%3$d steps done). An interrupted run does not corrupt data — each file marks itself as ciphertext or plaintext; simply run it to completion.</string>
@@ -634,8 +634,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_model_label">Cloud vision model</string>
     <string name="settings_screen_cloud_model_hint">e.g. qwen-vl-max; leave empty to skip the two-model branch</string>
     <string name="settings_screen_cloud_probe">Detect vision capability</string>
-    <string name="settings_screen_cloud_fail_fmt">Cloud vision has failed %1$d times in a row and has fallen back to local screen reading. Change the configuration or re-run the detection to recover.</string>
-    <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
+    <string name="settings_screen_cloud_fail_fmt">Cloud vision failed %1$d times in a row and has fallen back to local screen reading; change the configuration or re-run detection to recover.</string>
+    <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud option is disabled: to switch to cloud, first turn off \"Enable local vision\" below.</string>
     <string name="settings_screen_local_enable">Enable local vision</string>
     <string name="settings_screen_local_need_model">Import the vision model on this page first</string>
     <string name="settings_screen_local_on">On: screenshots and chat images are processed on this device (on-device reading and vision, 10–30 extra seconds)</string>
@@ -783,10 +783,10 @@ SOFTWARE.
     <string name="privacy_screen_bullet_5">Local vision (separate toggle, off by default): screenshots and images you attach in chat are analyzed by an on-device model, producing text (recognized text + a one-line description). The images never leave the device; the output is text, sent along with your message</string>
     <string name="privacy_screen_bullet_6">Cloud vision (separate toggle, off by default): compresses and encodes the full screen and sends it to your configured endpoint. This is the only channel through which screen content leaves the device; enabling it hands the screen to the service you chose</string>
     <string name="privacy_screen_bullet_7">The app never bypasses the system protected-window flag and never records continuously: the screen is read only when triggered or at your set period — a single look that produces no video</string>
-    <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
+    <string name="privacy_screen_bullet_8">The accessibility service and screen-capture permission are both granted by the system and can be revoked at any time; once revoked, the app reads no screen content</string>
     <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted when the chat is cleared; clearing app data also removes it</string>
     <string name="privacy_section_backup">4. Data export &amp; automatic backup</string>
-    <string name="privacy_backup_bullet_1">The app does not take part in the system\'s automatic backup or device migration: cloud backups and phone-to-phone migration will not carry this app\'s data away</string>
+    <string name="privacy_backup_bullet_1">The app does not participate in system automatic backup or device migration: cloud backups and device migration never carry the data of this app</string>
     <string name="privacy_backup_bullet_2">To take your data to another device, export it yourself under \"Settings → Data &amp; backup\"</string>
     <string name="privacy_backup_bullet_3">The export is written to a single zip at a location you choose in the system panel; the process never touches the network and uploads nothing</string>
     <string name="privacy_backup_bullet_4">Package contents follow your selections: preferences (API URL, model name, etc.), chat history, memory, wallpaper. The API key, privacy consent flags and developer options are never included</string>
@@ -874,7 +874,7 @@ SOFTWARE.
     </string-array>
 
     <!-- ChatService.kt：失败原因（进聊天错误条） -->
-    <string name="chat_error_reasoning_only">The model only produced its thinking with no answer (the context or max-token budget ran out and it was cut off)</string>
+    <string name="chat_error_reasoning_only">The model produced only its thinking, with no answer (the context or max-token budget was exhausted and it was truncated)</string>
     <string name="chat_error_empty_response">The API response contained no valid reply content</string>
     <string name="chat_error_vision_model_unset">No cloud vision model is configured</string>
     <string name="chat_error_vision_empty">The vision model returned no content</string>
@@ -911,7 +911,7 @@ SOFTWARE.
     <string name="overlay_bubble_screen_blacklisted">This app is on the blocklist — I won\'t read it</string>
     <string name="overlay_bubble_screen_self_window">Switch to the app you want me to read first, then ask again</string>
     <string name="overlay_bubble_screen_not_interactive">Screen recognition isn\'t supported while the screen is off</string>
-    <string name="overlay_bubble_screen_enabled_not_bound">Enabled in the system, but the service isn\'t bound — reboot the phone, or toggle \"Mel screen recognition\" off and on in Accessibility</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">Enabled in the system, but the service is not bound — reboot the phone, or toggle \"Mel screen recognition\" off and on in Accessibility</string>
     <string name="overlay_bubble_screen_service_unavailable">Screen recognition service not connected — enable it in system Accessibility</string>
     <string name="overlay_bubble_screen_no_text">Couldn\'t read any text from the screen</string>
     <string name="overlay_bubble_a11y_enabled">\"Mel screen recognition\" accessibility enabled via Shizuku</string>
@@ -1129,7 +1129,7 @@ SOFTWARE.
     <string name="api_error_no_content">The model returned an empty body; there is nothing to show this time</string>
     <string name="api_error_reasoning_only">The model returned only its reasoning, not an answer (usually the context or output limit is too small)</string>
     <string name="api_error_no_choices">The endpoint returned no reply content (unexpected response shape)</string>
-    <string name="api_error_max_tokens">The model output hit the token cap and was cut off; no complete result this time (retry or raise the output limit)</string>
+    <string name="api_error_max_tokens">Model output was truncated at the token cap; no complete result this time (retry or raise the output limit)</string>
     <string name="knowledge_search_failed_network">Diary lookup failed this time: the outbound request failed</string>
     <string name="knowledge_search_failed_contract">Diary lookup failed this time: the model output could not be parsed into search results</string>
     <string name="knowledge_search_failed_embed">Diary lookup failed this time: the on-device embedding model produced no vector</string>
@@ -1331,7 +1331,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="settings_daily_opening_on">Generated from today\'s todos, yesterday\'s diary and subscribed feeds; written into chat history</string>
     <string name="settings_daily_opening_off">Off: no material is collected and no request is sent</string>
     <string name="settings_daily_opening_rss_title">News feeds</string>
-    <string name="settings_daily_opening_rss_hint">Add RSS URLs. Each launch uses only today\'s item titles and summaries as material. No feeds by default.</string>
+    <string name="settings_daily_opening_rss_hint">Add RSS URLs; each launch uses only the titles and summaries of the day as material. No feeds by default.</string>
     <string name="settings_daily_opening_rss_add">Add feed</string>
     <string name="settings_daily_opening_rss_empty">No feeds yet</string>
     <string name="settings_daily_opening_rss_invalid_url">The URL must start with http or https</string>

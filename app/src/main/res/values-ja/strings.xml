@@ -114,7 +114,7 @@ SOFTWARE.
     <string name="settings_mcp_refreshing">更新中…</string>
     <string name="settings_mcp_edit">編集</string>
     <string name="settings_mcp_confirm_delete_title">MCP サーバーを削除しますか？</string>
-    <string name="settings_mcp_confirm_delete_body">「%1$s」を削除すると、そのツールはモデルから消え、保存済みの token も削除されます。</string>
+    <string name="settings_mcp_confirm_delete_body">「%1$s」を削除すると、そのツールはモデルから削除され、保存済みの token も併せて削除されます。</string>
     <string name="settings_mcp_name">名前</string>
     <string name="settings_mcp_url">エンドポイント URL（https://…/mcp）</string>
     <string name="settings_mcp_auth_header">認証ヘッダー</string>
@@ -155,7 +155,7 @@ SOFTWARE.
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">アシスタントアバター</string>
     <string name="settings_license_intro">本アプリはファイル単位のデュアルライセンスです：メンテナー単独のファイルは Apache-2.0、他コントリビューターのファイルは MIT。以下はビルド時にリポジトリからそのまま複製した同梱全文（バイト単位で一致）です</string>
-    <string name="settings_notice_intro">サードパーティコンポーネントは上記の MIT ライセンスの適用外です。以下に 1 件ずつ表記します（同様にリポジトリルートからそのままコピー）</string>
+    <string name="settings_notice_intro">サードパーティコンポーネントは上記 MIT ライセンスの適用外です。1 件ずつ以下に声明します（同様にリポジトリルートからそのままコピー）</string>
 
     <!-- SettingsCommon.kt -->
     <string name="common_got_it">了解</string>
@@ -364,7 +364,7 @@ SOFTWARE.
     <string name="common_cancel">キャンセル</string>
 
     <!-- PetFormSettings.kt -->
-    <string name="settings_petform_desc">フォーム：内蔵 Live2D またはインポートしたモデル。インポートしたモデルは端末内のみで使用され、アップロードされません。</string>
+    <string name="settings_petform_desc">フォーム：内蔵 Live2D またはインポートしたモデル。インポートしたモデルは端末内でのみ使用され、アップロードされることはありません。</string>
     <string name="settings_pet_detecting">ファイルの種類を判定中…</string>
     <string name="settings_pet_detect_image">画像として判定</string>
     <string name="settings_pet_detect_live2d_fmt">Live2D パッケージとして判定（モデル %1$d 体）</string>
@@ -585,8 +585,8 @@ SOFTWARE.
     <string name="settings_protection_on">オン：新規書き込みも既存データも暗号文で保存されます</string>
     <string name="settings_protection_off">オフ（出荷時既定）：ディスクは平文で保存します</string>
     <string name="settings_protection_unlocked_boot">端末のブート状態がロック状態ではありません（%1$s）。アンロック済み端末は所有者が自ら管理するため、保存時暗号化は不要となり、ここでは提供しません。「それでも有効化」も用意されていません。</string>
-    <string name="settings_protection_unreadable_boot">この端末のブート状態が読み取れません（%1$s）。報告できない場合は信頼できないものとして扱います——保存時暗号化は提供しません。</string>
-    <string name="settings_protection_trusted">信頼判定は端末自身が報告するブートロック状態（%1$s）に基づきます。端末の自己報告の読み取り値を保証することはできません。</string>
+    <string name="settings_protection_unreadable_boot">この端末のブート状態は読み取れません（%1$s）。報告できない場合は信頼できないとして扱い、保存時暗号化は提供しません。</string>
+    <string name="settings_protection_trusted">信頼判定は端末自己報告のブートロック状態（%1$s）に基づきます。自己報告の読み取り値を保証することはできません。</string>
     <string name="settings_protection_progress_fmt">変換中 %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · 直前に完了：%1$s"</string>
     <string name="settings_protection_leftover_fmt">前回の%1$sは完了していません（%2$d/%3$d 段階完了）。途中終了はデータを壊しません——各ファイルが暗号文か平文かを自己記述します。そのまま実行を完了してください。</string>
@@ -632,8 +632,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_model_label">クラウド画像認識モデル</string>
     <string name="settings_screen_cloud_model_hint">例 qwen-vl-max。空欄なら二モデル枝は使いません</string>
     <string name="settings_screen_cloud_probe">画像認識能力を検出</string>
-    <string name="settings_screen_cloud_fail_fmt">クラウド画像認識が連続 %1$d 回失敗し、ローカルスクリーン認識へフォールバックしました。設定を変更するか再検出で復旧できます。</string>
-    <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
+    <string name="settings_screen_cloud_fail_fmt">クラウド画像認識が連続 %1$d 回失敗したため、ローカル画面認識に切り替えました。設定の変更または再検出で復旧できます。</string>
+    <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの項目は無効です。クラウドに切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
     <string name="settings_screen_local_enable">ローカル画像認識を有効化</string>
     <string name="settings_screen_local_need_model">先にこのページで画像認識モデルをインポート</string>
     <string name="settings_screen_local_on">オン：スクリーン画像とチャット添付画像を端末内で処理します（端末内での文字読み取り＋画像認識、追加で 10〜30 秒かかります）</string>
@@ -781,10 +781,10 @@ SOFTWARE.
     <string name="privacy_screen_bullet_5">ローカル画像認識（独立サブスイッチ、既定オフ）：スクリーン画像とチャットで選択した画像を端末内のモデルで解析し、テキスト（文字読み取り＋画面の一言説明）を生成します。画像は端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
     <string name="privacy_screen_bullet_6">クラウドビジョン（独立サブスイッチ、既定オフ）：画面全体を圧縮・エンコードし、設定したエンドポイントへ送信します。画面が端末の外に出る唯一のチャネルであり、有効化は画面内容を自ら選んだサービスへ委ねることです</string>
     <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面読み取りはトリガー時または設定した周期での「一目見る」のみで、動画は生成されません</string>
-    <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>
+    <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はいずれもシステムが付与し、いつでも取り消せます。取り消せば、本アプリは画面内容を一切読み取れません</string>
     <string name="privacy_screen_bullet_9">本機に保存された画面文字は会話とともに保存され、会話の消去時に一緒に削除されます。アプリのデータの消去でも削除できます</string>
     <string name="privacy_section_backup">四、データのエクスポートと自動バックアップ</string>
-    <string name="privacy_backup_bullet_1">本アプリはシステムの自動バックアップや端末移行に参加しません。クラウドバックアップや機種変更の移行でも、本アプリのデータは持ち出されません</string>
+    <string name="privacy_backup_bullet_1">本アプリはシステムの自動バックアップや端末移行に参加しません。クラウドバックアップや機種変更時、本アプリのデータが持ち出されることはありません</string>
     <string name="privacy_backup_bullet_2">データを別の端末に持ち出すときは、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
     <string name="privacy_backup_bullet_3">エクスポートは単一の zip として書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、アップロードも行いません</string>
     <string name="privacy_backup_bullet_4">パッケージに含む内容はチェック次第です：設定（API アドレス・モデル名など）、会話履歴、メモリ、壁紙。API キー・プライバシー同意フラグ・開発者オプションは含みません</string>
@@ -872,7 +872,7 @@ SOFTWARE.
     </string-array>
 
     <!-- ChatService.kt：失败原因（进聊天错误条） -->
-    <string name="chat_error_reasoning_only">モデルが思考プロセスしか出力せず、回答がありませんでした（コンテキストまたは最大トークン数が足りず、途切れた可能性があります）</string>
+    <string name="chat_error_reasoning_only">モデルが思考プロセスのみを出力し、回答がありません（コンテキストまたは最大トークン不足により途切れました）</string>
     <string name="chat_error_empty_response">API 応答に有効な返信内容が含まれていません</string>
     <string name="chat_error_vision_model_unset">クラウド画像認識モデルが設定されていません</string>
     <string name="chat_error_vision_empty">画像認識モデルが内容を返しませんでした</string>
@@ -909,7 +909,7 @@ SOFTWARE.
     <string name="overlay_bubble_screen_blacklisted">このアプリはブロックリストに入っているため、読み取りません</string>
     <string name="overlay_bubble_screen_self_window">読み取りたいアプリに切り替えてから、もう一度頼んでください</string>
     <string name="overlay_bubble_screen_not_interactive">画面がオフの間はスクリーン認識に対応していません</string>
-    <string name="overlay_bubble_screen_enabled_not_bound">システム設定では有効ですが、サービスがバインドされていません。端末を再起動するか、ユーザー補助で「メル スクリーン認識」を一度オフにしてからオンにしてください</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">システム上は有効ですが、サービスがバインドされていません。端末を再起動するか、ユーザー補助で「メル スクリーン認識」をオフにしてから再度オンにしてください</string>
     <string name="overlay_bubble_screen_service_unavailable">スクリーン認識サービスが未接続です。システムのユーザー補助で有効にしてください</string>
     <string name="overlay_bubble_screen_no_text">画面からテキストを読み取れませんでした</string>
     <string name="overlay_bubble_a11y_enabled">Shizuku で「メル スクリーン認識」のアクセシビリティを有効にしました</string>
@@ -1088,7 +1088,7 @@ SOFTWARE.
     <string name="atrest_untrusted">端末のブート状態が信頼できないか取得できないため、保存時暗号化は提供されません（上の読み取り値を参照）</string>
     <string name="atrest_discard_none">復号できない暗号文はなく、スイッチを切りました</string>
     <string name="atrest_discard_done_fmt">復号できない旧データ %1$d 項目を破棄し、スイッチを切りました</string>
-    <string name="atrest_enabled_done">有効化：チャット・記憶・ナレッジ・API キーを暗号文で保存します（壁紙と書き出しパッケージは対象外）</string>
+    <string name="atrest_enabled_done">有効：チャット・記憶・ナレッジ・API キーを暗号文で保存します（壁紙とエクスポートパッケージは対象外）</string>
     <string name="atrest_disabled_done">元に戻しました：端末のデータは平文に戻ります</string>
     <string name="atrest_migration_aborted_fmt">変換を中止：%1$s</string>
     <string name="atrest_step_memory">記憶</string>
@@ -1127,7 +1127,7 @@ SOFTWARE.
     <string name="api_error_no_content">モデルは本文を空で返したため、今回表示できる内容がありません</string>
     <string name="api_error_reasoning_only">モデルは思考のみを返し、回答を返しませんでした（通常はコンテキストまたは出力上限が不足しています）</string>
     <string name="api_error_no_choices">エンドポイントから返信内容が返されませんでした（応答構造が想定外）</string>
-    <string name="api_error_max_tokens">モデルの出力がトークン上限に達して途切れ、完全な結果ではありません（再試行または出力上限を大きくできます）</string>
+    <string name="api_error_max_tokens">モデル出力がトークン上限で打ち切られ、完全な結果が得られませんでした（再試行または出力上限の引き上げで解消できます）</string>
     <string name="knowledge_search_failed_network">日記検索は今回失敗しました：送信リクエストが失敗しました</string>
     <string name="knowledge_search_failed_contract">日記検索は今回失敗しました：モデルの出力を検索結果として解析できませんでした</string>
     <string name="knowledge_search_failed_embed">日記検索は今回失敗しました：オンデバイスの埋め込みモデルがベクトルを出力できませんでした</string>
@@ -1329,7 +1329,7 @@ SOFTWARE.
     <string name="settings_daily_opening_on">今日のToDo・昨日の日記・購読フィードから生成し、対話履歴に書き込みます</string>
     <string name="settings_daily_opening_off">オフ：素材を集めずリクエストも送りません</string>
     <string name="settings_daily_opening_rss_title">ニュースフィード</string>
-    <string name="settings_daily_opening_rss_hint">RSS アドレスを追加。起動ごとに当日の記事タイトルと概要だけを素材として取得します。既定ではフィードはありません。</string>
+    <string name="settings_daily_opening_rss_hint">RSS アドレスを追加してください。起動ごとに当日の項目のタイトルと概要のみを素材として取得します。既定ではフィードはありません。</string>
     <string name="settings_daily_opening_rss_add">フィードを追加</string>
     <string name="settings_daily_opening_rss_empty">まだフィードがありません</string>
     <string name="settings_daily_opening_rss_invalid_url">URL は http または https で始めてください</string>

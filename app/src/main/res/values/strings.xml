@@ -115,7 +115,7 @@ SOFTWARE.
     <string name="settings_mcp_refreshing">刷新中…</string>
     <string name="settings_mcp_edit">编辑</string>
     <string name="settings_mcp_confirm_delete_title">删除 MCP 服务器？</string>
-    <string name="settings_mcp_confirm_delete_body">删除「%1$s」后，它的工具会从模型中消失；已保存的 token 一并删除。</string>
+    <string name="settings_mcp_confirm_delete_body">删除「%1$s」后，其工具将从模型中移除，已保存的 token 一并删除。</string>
     <string name="settings_mcp_name">名称</string>
     <string name="settings_mcp_url">端点 URL（https://…/mcp）</string>
     <string name="settings_mcp_auth_header">鉴权 Header</string>
@@ -156,7 +156,7 @@ SOFTWARE.
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">助手头像</string>
     <string name="settings_license_intro">本应用按文件采用 Apache-2.0 与 MIT 双许可证：仅维护者版权的文件为 Apache-2.0，含其他贡献者的为 MIT。以下两份为随包全文（构建时自仓库原样复制，逐字节一致）</string>
-    <string name="settings_notice_intro">第三方组件不受上面的 MIT 许可覆盖，逐条声明如下（同样从仓库根原样复制）</string>
+    <string name="settings_notice_intro">第三方组件不受上述 MIT 许可覆盖，逐条声明如下（同样自仓库根目录原样复制）</string>
 
     <!-- SettingsCommon.kt -->
     <string name="common_got_it">知道了</string>
@@ -365,7 +365,7 @@ SOFTWARE.
     <string name="common_cancel">取消</string>
 
     <!-- PetFormSettings.kt -->
-    <string name="settings_petform_desc">形象：内置 Live2D 或你导入的模型。导入的模型只在本机使用，不会上传。</string>
+    <string name="settings_petform_desc">形象：内置 Live2D 或你导入的模型。导入的模型仅在本机使用，不会上传。</string>
     <string name="settings_pet_detecting">识别文件类型…</string>
     <string name="settings_pet_detect_image">识别为图片</string>
     <string name="settings_pet_detect_live2d_fmt">识别为 Live2D 包（%1$d 套模型）</string>
@@ -588,8 +588,8 @@ SOFTWARE.
     <string name="settings_protection_on">已开启：新写入与存量都落密文</string>
     <string name="settings_protection_off">关闭（出厂默认）：磁盘按明文存</string>
     <string name="settings_protection_unlocked_boot">检测到本机引导状态并非锁定状态（%1$s）。已解锁设备由所有者自行管理，常驻加密已无必要，此处不提供该选项，也不存在\"仍要开启\"。</string>
-    <string name="settings_protection_unreadable_boot">这台机器读不出引导状态（%1$s），报不出就按不可信处置——不提供常驻加密。</string>
-    <string name="settings_protection_trusted">可信判定取自本机自报的引导锁状态（%1$s）。设备自报的读数我们无法背书。</string>
+    <string name="settings_protection_unreadable_boot">本机引导状态不可读（%1$s）；无法报告时按不可信处置，不提供常驻加密。</string>
+    <string name="settings_protection_trusted">可信判定取自本机自报的引导锁状态（%1$s）；设备自报读数无法由我们背书。</string>
     <string name="settings_protection_progress_fmt">转换中 %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · 刚完成：%1$s"</string>
     <string name="settings_protection_leftover_fmt">上次%1$s未完成（已执行 %2$d/%3$d 步）。中断状态不会损坏数据——每个文件自行标明密文或明文，继续执行完毕即可。</string>
@@ -635,8 +635,8 @@ SOFTWARE.
     <string name="settings_screen_cloud_model_label">云端识图模型</string>
     <string name="settings_screen_cloud_model_hint">如 qwen-vl-max；留空则不走两模型支</string>
     <string name="settings_screen_cloud_probe">检测识图能力</string>
-    <string name="settings_screen_cloud_fail_fmt">云端识图已连续失败 %1$d 次，已回退本地识屏。修改配置或重新检测可恢复。</string>
-    <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
+    <string name="settings_screen_cloud_fail_fmt">云端识图连续失败 %1$d 次，已回退本地识屏；修改配置或重新检测可恢复。</string>
+    <string name="settings_screen_cloud_locked">已选本地识图，云端选项暂不可用：如需切换云端，请先关闭下方「启用本地识图」。</string>
     <string name="settings_screen_local_enable">启用本地识图</string>
     <string name="settings_screen_local_need_model">需先在本页导入本地识图模型</string>
     <string name="settings_screen_local_on">已开启：截屏画面与聊天所选图片均在本机处理（本机读字＋看图，额外耗时 10–30 秒）</string>
@@ -786,10 +786,10 @@ SOFTWARE.
     <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏画面与聊天中你选择的图片交给本机大模型，产出文字（读字＋一句画面描述）。画面不出设备；生成的是文本，随消息发出</string>
     <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：将整屏画面压缩编码后发送给你配置的接口地址。这是唯一让屏幕画面离开设备的通道，开启即把画面内容交给你所选的服务</string>
     <string name="privacy_screen_bullet_7">本应用不绕过系统受保护窗口标记，也不持续录屏：读屏仅在触发或你设定的周期时「看一眼」，不产生视频</string>
-    <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>
+    <string name="privacy_screen_bullet_8">无障碍服务与截屏授权均由系统授予，可随时收回；收回后本应用无法读取任何屏幕内容</string>
     <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话时一并删除；也可通过清除应用数据删除</string>
     <string name="privacy_section_backup">四、数据导出与自动备份</string>
-    <string name="privacy_backup_bullet_1">本应用不参与系统的自动备份与设备迁移：云备份、换机迁移都不会带走本应用的数据</string>
+    <string name="privacy_backup_bullet_1">本应用不参与系统自动备份与设备迁移：云备份、换机迁移均不会带走本应用数据</string>
     <string name="privacy_backup_bullet_2">需要把数据带到另一台设备时，由你在「设置 → 数据与备份」里自行导出</string>
     <string name="privacy_backup_bullet_3">导出写入单个 zip 文件，保存位置由你在系统面板选择；全程不经网络、不上传任何服务器</string>
     <string name="privacy_backup_bullet_4">包内内容取决于勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、壁纸。API Key、隐私授权标记与开发者选项不进包</string>
@@ -877,7 +877,7 @@ SOFTWARE.
     </string-array>
 
     <!-- ChatService.kt：失败原因（进聊天错误条） -->
-    <string name="chat_error_reasoning_only">模型只输出了思考过程、没给出回答（上下文或最大 token 不够，被截断了）</string>
+    <string name="chat_error_reasoning_only">模型仅输出思考过程、未给出回答（上下文或最大 token 不足，被截断）</string>
     <string name="chat_error_empty_response">API 响应中没有有效的回复内容</string>
     <string name="chat_error_vision_model_unset">未配置云端识图模型</string>
     <string name="chat_error_vision_empty">识图模型没有返回内容</string>
@@ -914,7 +914,7 @@ SOFTWARE.
     <string name="overlay_bubble_screen_blacklisted">这个应用在黑名单里，不看</string>
     <string name="overlay_bubble_screen_self_window">请先切到要看的应用，再让我识屏</string>
     <string name="overlay_bubble_screen_not_interactive">屏幕熄灭时不支持识屏</string>
-    <string name="overlay_bubble_screen_enabled_not_bound">系统里已启用，但服务没绑上——重启一次手机，或在无障碍里把「梅尔识屏」关掉再开</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">系统已启用，但服务未绑定——重启手机，或在无障碍中关闭「梅尔识屏」后重新开启</string>
     <string name="overlay_bubble_screen_service_unavailable">识屏服务未连接，去系统无障碍里启用</string>
     <string name="overlay_bubble_screen_no_text">没读到屏幕上的文字</string>
     <string name="overlay_bubble_a11y_enabled">已通过 Shizuku 启用「梅尔识屏」无障碍服务</string>
@@ -1093,7 +1093,7 @@ SOFTWARE.
     <string name="atrest_untrusted">本机引导状态不可信或报不出，常驻加密不提供（详见上方读数）</string>
     <string name="atrest_discard_none">没有可作废的密文，开关已关</string>
     <string name="atrest_discard_done_fmt">已作废 %1$d 项解不开的旧数据，开关关闭</string>
-    <string name="atrest_enabled_done">已开启：聊天、记忆、知识与 API Key 落密文（壁纸与导出包不在范围内）</string>
+    <string name="atrest_enabled_done">已开启：聊天、记忆、知识与 API Key 以密文存储（壁纸与导出包不在范围内）</string>
     <string name="atrest_disabled_done">已还原：本机数据回到明文</string>
     <string name="atrest_migration_aborted_fmt">转换中止：%1$s</string>
     <string name="atrest_step_memory">记忆</string>
@@ -1134,7 +1134,7 @@ SOFTWARE.
     <string name="api_error_no_content">模型返回了空正文，这次没有可展示的内容</string>
     <string name="api_error_reasoning_only">模型只返回了思考、没有给出正文（通常是上下文或输出上限不够）</string>
     <string name="api_error_no_choices">接口没有返回回复内容（响应结构异常）</string>
-    <string name="api_error_max_tokens">模型输出达到 token 上限被截断，这次没有完整结果（可重试或调大输出上限）</string>
+    <string name="api_error_max_tokens">模型输出因 token 上限被截断，本次未产生完整结果（可重试或调大输出上限）</string>
     <!-- 语义检索运行时故障判语（error-passthrough A8，人裁 2026-12-18）：
          判据是「本该有却没有的」——用户选的档位（没装嵌入）与「翻完真无条目」都不进这里。 -->
     <string name="knowledge_search_failed_network">日记检索这次没成功：出网请求失败</string>
@@ -1339,7 +1339,7 @@ SOFTWARE.
     <string name="settings_daily_opening_on">按今天的待办、昨天的日记与订阅资讯生成，说完进对话历史</string>
     <string name="settings_daily_opening_off">已关闭：不聚合素材、不发请求</string>
     <string name="settings_daily_opening_rss_title">订阅资讯源</string>
-    <string name="settings_daily_opening_rss_hint">填 RSS 地址，每次启动只取当天的条目标题与摘要作为素材。默认没有订阅源。</string>
+    <string name="settings_daily_opening_rss_hint">填写 RSS 地址；每次启动仅取当日条目标题与摘要作为素材。默认无订阅源。</string>
     <string name="settings_daily_opening_rss_add">添加订阅</string>
     <string name="settings_daily_opening_rss_empty">还没有订阅源</string>
     <string name="settings_daily_opening_rss_invalid_url">地址要以 http 或 https 开头</string>
