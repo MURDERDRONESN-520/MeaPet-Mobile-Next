@@ -134,7 +134,7 @@ class ClickPoetryFetcher(
             completed = true
             true
         }
-        if (!completed) misses.add(resolveText(R.string.poetry_attempt_timeout, arrayOf(word, budget)))
+        if (!completed) misses.add(resolveText(R.string.poetry_attempt_timeout, arrayOf<Any?>(word, budget)))
         val items = materials
         if (items != null && items.isNotEmpty()) {
             logger("检索线命中：「$word」素材 ${items.size} 条")
