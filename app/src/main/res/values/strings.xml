@@ -1589,4 +1589,9 @@ SOFTWARE.
     <string name="settings_battery_optimization_title">电池优化</string>
     <string name="settings_battery_optimization_allowed">已允许后台运行</string>
     <string name="settings_battery_optimization_not_allowed">未允许，后台唤醒低频降级（不影响在场）</string>
+    <!-- fast-launch-splash：启动流水线阶段（后台：设置 → 定源 → 模型；加载器 + 下方进度） -->
+    <string name="splash_stage_settings">读取设置</string>
+    <string name="splash_stage_form">准备形象</string>
+    <string name="splash_stage_model">加载模型</string>
+    <string name="splash_stage_done">即将进入</string>
 </resources>
