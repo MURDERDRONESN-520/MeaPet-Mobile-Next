@@ -1133,7 +1133,8 @@ class AppContainer(
             trimMemoryCallback = { level ->
                 // 只做日志，不在这里调 suspend 函数（系统回调可能在任何线程触发，
                 // 且此时各 lazy 组件可能尚未初始化，容易导致崩溃）
-                if (level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
+                // TRIM_MEMORY_MODERATE/COMPLETE 从 API 34 起不再下发，改用仍有效的 BACKGROUND 档
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
                     Log.i(TAG, "系统内存紧张（level=$level），由各组件自行在下次操作时清理")
                 }
             }
