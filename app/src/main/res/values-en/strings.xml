@@ -105,7 +105,7 @@ SOFTWARE.
     <string name="settings_summary_mcp_count">%1$d servers</string>
     <string name="settings_summary_tools_on">OCR copy/read aloud, screen translation, FPS reading</string>
     <string name="settings_summary_tools_off">Off: overlay menu hides the toolbox group</string>
-    <string name="settings_mcp_intro">Connect remote MCP (Model Context Protocol) servers; their tools become callable by the chat model. Only Streamable HTTP is supported. Tokens stay on this device and are not included in the settings backup by default.</string>
+    <string name="settings_mcp_intro">Connect to remote MCP (Model Context Protocol) servers; their tools become callable by the chat model. Streamable HTTP only. Tokens stay on this device and are excluded from settings backups by default.</string>
     <string name="settings_mcp_empty">No server configured yet.</string>
     <string name="settings_mcp_add">Add server</string>
     <string name="settings_mcp_add_title">Add MCP server</string>
@@ -154,7 +154,7 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">Dynamic color</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">Assistant avatar</string>
-    <string name="settings_license_intro">This app uses a per-file dual license: Apache-2.0 and MIT. Files owned solely by the maintainer are Apache-2.0; files with other contributors are MIT. Both full texts are bundled below (copied verbatim at build time, byte-identical to the repo)</string>
+    <string name="settings_license_intro">Files are dual-licensed per file: Apache-2.0 for files owned solely by the maintainer, MIT for files with other contributors. Both full texts are bundled below, copied verbatim from the repo at build time (byte-identical)</string>
     <string name="settings_notice_intro">Third-party components are not covered by the MIT license above; each is declared below (also copied verbatim from the repository root)</string>
 
     <!-- SettingsCommon.kt -->
@@ -193,7 +193,7 @@ SOFTWARE.
     <string name="settings_section_license">Open-source licenses</string>
     <string name="settings_license_apache_full">Full Apache-2.0 license text</string>
     <string name="settings_section_icons">Open-source icons</string>
-    <string name="settings_icons_attribution">Most interface icons are from Material Design Icons (Pictogrammers), used under the Apache License 2.0; a few are hand-drawn by FlexiAtom.</string>
+    <string name="settings_icons_attribution">Most icons are from Material Design Icons (Pictogrammers), used under the Apache License 2.0; a few were drawn by FlexiAtom.</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API configuration</string>
@@ -545,7 +545,7 @@ SOFTWARE.
     <string name="settings_data_what_inside_title">What\'s inside the export package</string>
     <string name="settings_data_what_inside_body">· Included: the categories you checked. Settings carry only %1$d preferences (API URL, model, temperature, theme, etc.)\n· Excluded: API Key, privacy grants, developer options — the Key must be re-entered after switching devices, by design\n· Chats, memory, and wallpaper are included verbatim, with no format conversion\n· AES-256 encrypted; the passphrase is the only key and cannot be recovered if forgotten\n· Written to the location you choose; never touches the network</string>
     <string name="settings_data_confirm_overwrite_title">Confirm import and overwrite</string>
-    <string name="settings_data_confirm_overwrite_body">The contents of the package will overwrite the following on this device: %1$s.\nIf any step fails, it will try to roll everything back, but a rollback isn\'t guaranteed to succeed; if your current chats and memory matter, export first and then import.</string>
+    <string name="settings_data_confirm_overwrite_body">The package will overwrite the following on this device: %1$s.\nIf any step fails, a full rollback will be attempted, but success is not guaranteed; if your current chats and memory matter, export before importing.</string>
     <string name="settings_data_confirm_overwrite_ok">Confirm overwrite import</string>
     <string name="settings_data_confirm_overwrite_cancel">Not now</string>
     <string name="settings_data_summary_none">No category checked</string>
@@ -778,9 +778,9 @@ SOFTWARE.
     <string name="privacy_section_screen">3. Screen recognition (reading screen content)</string>
     <string name="privacy_screen_bullet_1">The screen recognition master switch is off by default. While it is off, the app reads no on-screen text and captures no frames; nothing related to screen content happens at all</string>
     <string name="privacy_screen_bullet_2">When it is on, the foreground app\'s content is readable by default except for apps you tick off in the \"Blacklist\" — the blacklist is an exclusion list and excludes nothing out of the box</string>
-    <string name="privacy_screen_bullet_3">Text channel (reads the foreground window\'s node text via the accessibility service, no screenshots): text read this way is stitched into the message sent to the model you chose, and is stored with that message in this device\'s chat history and memory, persisted with the app — it is not ephemeral</string>
+    <string name="privacy_screen_bullet_3">Text channel (reads node text of the foreground window via the accessibility service; no screenshots): the text is stitched into the message sent to your chosen model and stored with that message in on-device chat history and memory, persisted with the app — not ephemeral</string>
     <string name="privacy_screen_bullet_4">Image channel (separate toggle, off by default): captures the full screen and performs on-device text recognition. Frames are kept only in an in-memory ring buffer of the last 5, vanish when the app is killed, and are never written to files or log exports; recognized text enters chat history just like the text channel</string>
-    <string name="privacy_screen_bullet_5">Local vision (a separate sub-switch, off by default): screenshot frames and images you attach in chat are looked at by an on-device large model, producing text (read text + a one-line description). The images themselves never leave the device; what is generated is text, and it is sent with the message</string>
+    <string name="privacy_screen_bullet_5">Local vision (separate toggle, off by default): screenshots and images you attach in chat are analyzed by an on-device model, producing text (recognized text + a one-line description). The images never leave the device; the output is text, sent along with your message</string>
     <string name="privacy_screen_bullet_6">Cloud vision (separate toggle, off by default): compresses and encodes the full screen and sends it to your configured endpoint. This is the only channel through which screen content leaves the device; enabling it hands the screen to the service you chose</string>
     <string name="privacy_screen_bullet_7">The app does not bypass the system\'s protected-window flag and does not record the screen continuously: screen reading only happens when triggered or at the period you set — a single \"look\" that produces no video</string>
     <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
@@ -1287,19 +1287,19 @@ SOFTWARE.
     <string name="page_intro_data">Data lives here: backup, export/import, and storage.</string>
     <string name="game_action_rules">Rules</string>
     <string name="game_rules_title">Rules · %1$s</string>
-    <string name="game_rules_gomoku">15×15 board, alternate placing stones, first to five in a row wins.
+    <string name="game_rules_gomoku">15×15 board, alternating moves, first to five in a row wins.
 
-Casual rules — **no forbidden moves** (double-three, double-four and overline all count). You play black, Mea plays white.</string>
+Casual rules, **no forbidden moves**: double-three, double-four and overlines all count as wins. You play black, Mea plays white.</string>
     <string name="game_rules_xiangqi">Chinese chess. You play red and move first, Mea plays black.
 
 Lose by checkmate or stalemate (no legal move while not in check). Repeated-position draws are not implemented.</string>
     <string name="game_rules_go">Go. You play black and move first; Mea plays white. Switch board size from the toolbar (9 / 13 / 19); switching restarts the game.\n\nCapture, liberties, and ko are implemented. Two consecutive passes end the game; area scoring decides the outcome. Bigger boards mean longer games; area scoring stays approximate when dead stones are left uncaptured — acceptable for casual play.</string>
-    <string name="game_rules_chess">Chess. You play white and move first, Mea plays black.
+    <string name="game_rules_chess">Chess: you play white and move first, Mea plays black.
 
-Castling, en passant and promotion included; insufficient-material draws cover K vs K and single knight/bishop + king. Threefold repetition and the 50-move rule are not implemented.</string>
+Castling, en passant and promotion are implemented; insufficient-material draws cover only K vs K and a single knight or bishop plus king. Threefold repetition and the 50-move rule are not implemented.</string>
     <string name="game_rules_ludo">Two-player Ludo: you are blue, Mea is yellow, four pieces each.
 
-Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it home. First to bring all four pieces home wins.</string>
+Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the track; landing on an opponent sends it home. First to bring all four pieces to the goal wins.</string>
     <string name="game_pace_label">Pace: %1$s</string>
     <string name="game_pace_fast">Fast</string>
     <string name="game_pace_normal">Normal</string>

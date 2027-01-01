@@ -105,7 +105,7 @@ SOFTWARE.
     <string name="settings_summary_mcp_count">%1$d 台のサーバー</string>
     <string name="settings_summary_tools_on">OCRコピー/読み上げ、画面翻訳、FPS表示</string>
     <string name="settings_summary_tools_off">オフ：フローティングメニューにツールボックスを表示しません</string>
-    <string name="settings_mcp_intro">リモート MCP（Model Context Protocol）サーバーに接続すると、そのツールをチャットモデルから呼び出せるようになります。現在は Streamable HTTP のみ対応。token はこの端末に保存され、既定では設定バックアップに含まれません。</string>
+    <string name="settings_mcp_intro">リモート MCP（Model Context Protocol）サーバーに接続すると、そのツールがチャットモデルの呼び出し可能ツールになります。Streamable HTTP のみ対応。token は本機に保存され、既定では設定バックアップに含まれません。</string>
     <string name="settings_mcp_empty">サーバーがまだ設定されていません。</string>
     <string name="settings_mcp_add">サーバーを追加</string>
     <string name="settings_mcp_add_title">MCP サーバーを追加</string>
@@ -154,7 +154,7 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">ダイナミックカラー</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">アシスタントアバター</string>
-    <string name="settings_license_intro">本アプリはファイルごとに Apache-2.0 と MIT のデュアルライセンスです。メンテナー単独のファイルは Apache-2.0、他のコントリビューターが含まれるファイルは MIT。以下は同梱の両全文です（ビルド時にそのままコピー、リポジトリ内と同一）</string>
+    <string name="settings_license_intro">本アプリはファイル単位のデュアルライセンスです：メンテナー単独のファイルは Apache-2.0、他コントリビューターのファイルは MIT。以下はビルド時にリポジトリからそのまま複製した同梱全文（バイト単位で一致）です</string>
     <string name="settings_notice_intro">サードパーティコンポーネントは上記の MIT ライセンスの適用外です。以下に 1 件ずつ表記します（同様にリポジトリルートからそのままコピー）</string>
 
     <!-- SettingsCommon.kt -->
@@ -193,7 +193,7 @@ SOFTWARE.
     <string name="settings_section_license">オープンソースライセンス</string>
     <string name="settings_license_apache_full">Apache-2.0 ライセンス全文</string>
     <string name="settings_section_icons">オープンソースアイコン</string>
-    <string name="settings_icons_attribution">画面アイコンの大半は Material Design Icons (Pictogrammers) 提供、Apache License 2.0 に基づき使用しています。一部は FlexiAtom による自作です。</string>
+    <string name="settings_icons_attribution">画面アイコンの大半は Material Design Icons (Pictogrammers) 提供、Apache License 2.0 に基づき使用。一部は FlexiAtom による自作です。</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API 設定</string>
@@ -543,7 +543,7 @@ SOFTWARE.
     <string name="settings_data_what_inside_title">エクスポートパッケージの中身</string>
     <string name="settings_data_what_inside_body">· 内容：チェックしたカテゴリ。設定は %1$d 項目の設定のみ（API アドレス、モデル、temperature、テーマなど）\n· 含めないもの：API Key、プライバシー許可、開発者オプション（機種変更後は再入力が必要、意図的）\n· 会話・メモリ・壁紙は原文/原画像のまま含め、形式変換なし\n· AES-256 暗号化、パスフレーズが唯一の鍵、忘れた場合復旧不可\n· 指定した場所書き込み、全程ネットワークを経由しない</string>
     <string name="settings_data_confirm_overwrite_title">インポートと上書きを確認</string>
-    <string name="settings_data_confirm_overwrite_body">これからパッケージの内容で、この端末上の次のものを上書きします：%1$s。\n過程のどの段階で失敗しても全体ロールバックを試みますが、ロールバックが必ず成功するとは限りません。現在の会話とメモリが大切なら、先にエクスポートしてからインポートすることをおすすめします。</string>
+    <string name="settings_data_confirm_overwrite_body">パッケージの内容で本機の次を上書きします：%1$s。\nいずれかの段階で失敗した場合、全体ロールバックを試みますが成功を保証できません。現在の会話とメモリが重要な場合は、先にエクスポートしてからインポートしてください。</string>
     <string name="settings_data_confirm_overwrite_ok">上書きインポートを確認</string>
     <string name="settings_data_confirm_overwrite_cancel">まだインポートしない</string>
     <string name="settings_data_summary_none">カテゴリ未チェック</string>
@@ -776,9 +776,9 @@ SOFTWARE.
     <string name="privacy_section_screen">三、スクリーン認識（画面の内容の読み取り）</string>
     <string name="privacy_screen_bullet_1">スクリーン認識のマスタースイッチは既定でオフです。オフの間、本アプリは画面の文字を読み取らず、画面を取得もしません。画面の内容に関する処理は一切行われません</string>
     <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容は既定で読み取り可能になります。ブラックリストは除外リストであり、出荷時には何も除外していません</string>
-    <string name="privacy_screen_bullet_3">テキスト経路（アクセシビリティサービスでフォアグラウンドウィンドウのノード文字を読み取る。画面取得なし）：読み取った文字は、あなたが選んだモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリとともに永続化されます。使い捨てではありません</string>
+    <string name="privacy_screen_bullet_3">テキストチャネル（アクセシビリティサービスで前面ウィンドウのノード文字を読み取り、画面撮影なし）：読み取った文字は選択したモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリと共に永続化されます。使い捨てではありません</string>
     <string name="privacy_screen_bullet_4">画像チャネル（独立サブスイッチ、既定オフ）：画面全体を撮影し、本機上で文字認識します。映像はメモリ内の直近 5 フレームのリングバッファにのみ保持され、アプリ終了で消滅、ファイルやログへの書き出しは行いません。認識結果はテキストチャネルと同様に会話履歴へ加わります</string>
-    <string name="privacy_screen_bullet_5">ローカル画像認識（独立したサブスイッチ、既定オフ）：スクリーンの画像とチャットで選んだ添付画像を端末内の大規模モデルで見させ、テキスト（文字読み取り＋一言の画面説明）を生成します。画像そのものは端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
+    <string name="privacy_screen_bullet_5">ローカル画像認識（独立サブスイッチ、既定オフ）：スクリーン画像とチャットで選択した画像を端末内のモデルで解析し、テキスト（文字読み取り＋画面の一言説明）を生成します。画像は端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
     <string name="privacy_screen_bullet_6">クラウドビジョン（独立サブスイッチ、既定オフ）：画面全体を圧縮・エンコードし、設定したエンドポイントへ送信します。画面が端末の外に出る唯一のチャネルであり、有効化は画面内容を自ら選んだサービスへ委ねることです</string>
     <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面の読み取りは、トリガーされたとき、またはあなたが設定した周期での「一目見る」だけで、動画は生成されません</string>
     <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>
@@ -1287,17 +1287,17 @@ SOFTWARE.
     <string name="game_rules_title">ルール · %1$s</string>
     <string name="game_rules_gomoku">15×15 の盤面で交互に石を置き、先に五つ並べた方の勝ち。
 
-カジュアルルールのため**禁手なし**（三三・四四・長連も勝ち）。あなたが黒、Mea が白。</string>
+カジュアルルールで**禁手なし**：三三・四四・長連も勝ちとなります。あなたが黒、Mea が白。</string>
     <string name="game_rules_xiangqi">中国象棋。あなたが赤で先手、Mea が黒。
 
 詰みまたはステイルメイト（王手でないのに合法手なし）で負け。同一局面の繰り返しによる引き分けは未実装。</string>
     <string name="game_rules_go">囲碁。あなたが黒で先手、Mea が白。碁盤の路数はツールバーで切り替えます（9 / 13 / 19 路）。切り替えると現在の対局がやり直しになります。\n\n取り合い・気・劫のルールを実装済みです。2 回の連続パスで終局し、面積で勝敗を判定します。路数が多いほど 1 局が長くなります。死に石を取り残した場合、面積による判定は近似になりますが、カジュアルな対局では許容します。</string>
-    <string name="game_rules_chess">チェス。あなたが白で先手、Mea が黒。
+    <string name="game_rules_chess">チェス：あなたが白の先手、Mea が黒。
 
-キャスリング・アンパッサン・プロモーション対応。不足子力による引き分けは K 対 K と単一ナイト/ビショップ＋王のみ。三段目反復と 50 手ルールは未実装。</string>
-    <string name="game_rules_ludo">二人用フライトチェス。あなたが青、Mea が黄、各 4 枚。
+キャスリング、アンパッサン、プロモーションに対応。引き分け（不足子力）は K 対 K と単一のナイトまたはビショップ＋王のみ。三段反復と 50 手ルールは未実装。</string>
+    <string name="game_rules_ludo">フライトチェス二人対戦：あなたが青、Mea が黄、各 4 枚。
 
-サイコロを振り、特定の目で駒が離陸。相手の駒に着くと相手はスタートに戻る。先に 4 枚すべてをゴールさせた方の勝ち。</string>
+サイコロは 1〜6。特定の目を出した時のみ駒が離陸します。駒はトラックを進み、相手の駒に着くと相手はスタートへ戻ります。先に自分の 4 枚をゴールへ送った方の勝ち。</string>
     <string name="game_pace_label">テンポ：%1$s</string>
     <string name="game_pace_fast">速</string>
     <string name="game_pace_normal">中</string>

@@ -106,7 +106,7 @@ SOFTWARE.
     <string name="settings_summary_mcp_count">%1$d 个服务器</string>
     <string name="settings_summary_tools_on">OCR 复制/朗读、整屏翻译、FPS 读数</string>
     <string name="settings_summary_tools_off">已关闭：悬浮菜单不显示小工具组</string>
-    <string name="settings_mcp_intro">连接远程 MCP（Model Context Protocol）服务器，服务器上的工具会出现在聊天模型的可调用工具里。目前只支持 Streamable HTTP；token 存在本机，默认不随设置包导出。</string>
+    <string name="settings_mcp_intro">连接远程 MCP（Model Context Protocol）服务器，其工具将进入聊天模型的可调用列表。仅支持 Streamable HTTP；token 保存在本机，默认不随设置包导出。</string>
     <string name="settings_mcp_empty">还没有配置服务器。</string>
     <string name="settings_mcp_add">添加服务器</string>
     <string name="settings_mcp_add_title">添加 MCP 服务器</string>
@@ -155,7 +155,7 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">动态取色</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">助手头像</string>
-    <string name="settings_license_intro">本应用按文件采用 Apache-2.0 与 MIT 双许可证：仅维护者版权的文件是 Apache-2.0，含其他贡献者的是 MIT。下面两份都是随包全文（构建时从仓库原样复制，逐字节相同）</string>
+    <string name="settings_license_intro">本应用按文件采用 Apache-2.0 与 MIT 双许可证：仅维护者版权的文件为 Apache-2.0，含其他贡献者的为 MIT。以下两份为随包全文（构建时自仓库原样复制，逐字节一致）</string>
     <string name="settings_notice_intro">第三方组件不受上面的 MIT 许可覆盖，逐条声明如下（同样从仓库根原样复制）</string>
 
     <!-- SettingsCommon.kt -->
@@ -194,7 +194,7 @@ SOFTWARE.
     <string name="settings_section_license">开源许可</string>
     <string name="settings_license_apache_full">Apache-2.0许可证全文</string>
     <string name="settings_section_icons">开源图标</string>
-    <string name="settings_icons_attribution">界面图标大多来自 Material Design Icons (Pictogrammers)，依据 Apache License 2.0 使用；另有若干枚为 FlexiAtom 自绘。</string>
+    <string name="settings_icons_attribution">界面图标大多来自 Material Design Icons (Pictogrammers)，依 Apache License 2.0 使用；另若干枚为 FlexiAtom 自绘。</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API 配置</string>
@@ -546,7 +546,7 @@ SOFTWARE.
     <string name="settings_data_what_inside_title">导出包里有什么</string>
     <string name="settings_data_what_inside_body">· 进包：勾选的类别。设置仅含 %1$d 项偏好（API 地址、模型、温度、主题等）\n· 不进包：API Key、隐私授权、开发者选项（换机需重填，有意为之）\n· 对话、记忆与壁纸按原文/原图入包，不做格式转换\n· AES-256 加密，口令为唯一密钥，忘记无法找回\n· 写入你指定的位置，全程不经过网络</string>
     <string name="settings_data_confirm_overwrite_title">确认导入并覆盖</string>
-    <string name="settings_data_confirm_overwrite_body">接下来会用包里的内容覆盖这台机器上的：%1$s。\n过程任一步失败会尝试整体回滚，但回滚不保证一定成功；如果现在的对话与记忆很重要，建议先做一次导出再导入。</string>
+    <string name="settings_data_confirm_overwrite_body">将用包内内容覆盖本机以下数据：%1$s。\n过程任一步失败会尝试整体回滚，但不保证成功；当前对话与记忆若重要，建议先导出再导入。</string>
     <string name="settings_data_confirm_overwrite_ok">确认覆盖导入</string>
     <string name="settings_data_confirm_overwrite_cancel">先不导入</string>
     <string name="settings_data_summary_none">没勾任何类别</string>
@@ -781,9 +781,9 @@ SOFTWARE.
     <string name="privacy_section_screen">三、识屏（读取屏幕内容）</string>
     <string name="privacy_screen_bullet_1">识屏总开关默认关闭。关闭时本应用不读取屏幕文字、不截取画面，与屏幕内容有关的处理一律不发生</string>
     <string name="privacy_screen_bullet_2">开启后，除你在「黑名单」里勾掉的应用外，前台应用的内容默认可被读取——黑名单是反向勾选，出厂不排除任何应用</string>
-    <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读前台窗口的节点文字，不截屏）：读到的文字会拼进发给你所选模型的消息，并作为该消息存入本机的对话历史与记忆、随应用落盘，不是阅后即焚</string>
+    <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读取前台窗口节点文字，不截屏）：读到的文字拼入发给你所选模型的消息，并随该消息存入本机对话历史与记忆、随应用落盘，非阅后即焚</string>
     <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏后在本机识字。画面仅留存于内存中最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别文字与文本通道一样进入对话历史</string>
-    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏的画面与聊天里你选的图交给本机内的大模型看，产出文字（读字＋一句画面描述）。画面本身不出设备；生成的是文本，会随消息发出</string>
+    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏画面与聊天中你选择的图片交给本机大模型，产出文字（读字＋一句画面描述）。画面不出设备；生成的是文本，随消息发出</string>
     <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：将整屏画面压缩编码后发送给你配置的接口地址。这是唯一让屏幕画面离开设备的通道，开启即把画面内容交给你所选的服务</string>
     <string name="privacy_screen_bullet_7">本应用不绕过系统的受保护窗口标记，也没有持续录屏：读屏只在被触发、或在你设定的周期上「看一眼」，不产生视频</string>
     <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>
@@ -1295,19 +1295,19 @@ SOFTWARE.
     <string name="page_intro_data">这里管数据：备份、导入导出与存储。</string>
     <string name="game_action_rules">规则</string>
     <string name="game_rules_title">规则 · %1$s</string>
-    <string name="game_rules_gomoku">15×15 棋盘，黑白轮流落子，先连成五子者胜。
+    <string name="game_rules_gomoku">15×15 棋盘，黑白轮流落子，先连五子者胜。
 
-本作为娱乐规则，**不设禁手**——三三、四四、长连都算赢。你和 Mea 对弈，Mea 执白。</string>
+娱乐规则，**不设禁手**：三三、四四、长连均计胜。你执黑，Mea 执白。</string>
     <string name="game_rules_xiangqi">中国象棋，你执红先行，Mea 执黑。
 
 将/帅被将死或困毙（无合法着法且未被将军）即负。本作未实现多次重复局面判和。</string>
     <string name="game_rules_go">围棋，你执黑先行，Mea 执白。棋盘路数在顶栏切换（9 / 13 / 19 路），切换重开本局。\n\n提子、气、劫已实现；连续两次虚着（Pass）终局，数子判胜负。路数越大单局越长；被围石子未提净时数子有近似，休闲对局可接受。</string>
-    <string name="game_rules_chess">国际象棋，你执白先行，Mea 执黑。
+    <string name="game_rules_chess">国际象棋：你执白先行，Mea 执黑。
 
-含王车易位、吃过路兵、兵升变；子力不足判和仅覆盖 K vs K 与单马/单象+王。未实现三次重复局面与 50 回合规则。</string>
-    <string name="game_rules_ludo">飞行棋双人对竞：你执蓝、Mea 执黄，各 4 子。
+含王车易位、吃过路兵、兵升变；子力不足判和仅覆盖 K vs K 与单马/单象＋王。未实现三次重复局面与 50 回合规则。</string>
+    <string name="game_rules_ludo">飞行棋双人：你执蓝、Mea 执黄，各 4 子。
 
-掷骰 1–6，掷到特定点数才能起飞；棋子沿轨道前进，撞到对方子可将其送回。先让自己的 4 子全部到达终点者胜。</string>
+掷骰 1–6，掷到特定点数方可起飞；棋子沿轨道前进，撞及对方棋子可将其送回起点。率先令 4 子全部抵达终点者胜。</string>
     <string name="game_pace_label">节奏：%1$s</string>
     <string name="game_pace_fast">快</string>
     <string name="game_pace_normal">中</string>
