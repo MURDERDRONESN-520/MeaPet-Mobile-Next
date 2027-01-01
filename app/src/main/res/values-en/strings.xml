@@ -322,7 +322,7 @@ SOFTWARE.
     <string name="knowledge_backfill_wait_title">Writing your diary</string>
     <string name="knowledge_backfill_wait_status">Backfilling day by day: day %1$d of %2$d</string>
     <string name="knowledge_backfill_wait_status_api">Backfilling %1$s: waiting for the model response… (%2$d of %3$d days done)</string>
-    <string name="knowledge_backfill_wait_note">This window stays open until it finishes; quitting the app midway is safe — it resumes next launch.</string>
+    <string name="knowledge_backfill_wait_note">This dialog stays open until the write finishes; quitting the app midway is safe — it resumes on the next launch.</string>
 
     <!-- Diary shell (DiaryPage / OverlayMenu / slash command): list/detail/edit + two entries -->
     <string name="common_diary">Diary</string>
@@ -655,7 +655,7 @@ SOFTWARE.
     <string name="settings_screen_service_bound">Foreground detection: enabled</string>
     <string name="settings_screen_service_not_bound">Foreground detection: enabled but not connected</string>
     <string name="settings_screen_service_absent">Foreground detection: not enabled</string>
-    <string name="settings_screen_service_bound_desc">The accessibility service is running and can sense the current foreground app (app name only; no screen content is read)</string>
+    <string name="settings_screen_service_bound_desc">The accessibility service is running and can detect the current foreground app (app name only; no screen content is read)</string>
     <string name="settings_screen_service_bound_notice">The system toggle is already on, but the service won\'t bind — not your settings; the system side fails to bind it, common after the device has been up a long time and the service connection pool is full.\nTwo things to try: reboot the phone once; or toggle \"Mel Screen Recognition\" off and back on in the accessibility list. If it still fails, turn off a few unused accessibility services, then enable this one.</string>
     <string name="settings_screen_open_system_settings">Enable in system settings</string>
     <string name="settings_import_failed">Import failed</string>
@@ -956,7 +956,7 @@ SOFTWARE.
     <string name="petform_wash_err_failed">Save failed: %1$s (source form untouched)</string>
     <string name="petform_wash_done_switched_fmt">Saved and switched to \"%1$s\": hid %2$d meshes, modified %3$d spots, %4$s in total. The source form is unchanged; delete this set to revert.</string>
     <string name="petform_wash_reused_switched_fmt">\"%1$s\" already exists — switched to it (textures reuse the source; nothing new was created)</string>
-    <string name="petform_delete_complete_failed_fmt">Delete incomplete: failed to complete the washed form. Source and derivative are unchanged — please retry.</string>
+    <string name="petform_delete_complete_failed_fmt">Delete incomplete: finishing the watermark-free form failed. Source and derivative are unchanged; please retry.</string>
     <string name="petform_wash_nothing">No suspicious meshes detected in this form; nothing to save</string>
     <string name="petform_wash_refused_fmt">%1$d targets flagged, exceeding the limit of %2$d — save refused. So many flags usually mean the criteria are hitting legitimate elements such as backgrounds or effects.</string>
 
@@ -1053,7 +1053,7 @@ SOFTWARE.
     <!-- Batch B3d: user-visible receipts and hints in the ViewModel layer -->
     <string name="update_new_version_fmt">New version v%1$s available</string>
     <string name="chat_rewind_not_enough_fmt">There aren\'t that many prompts in the conversation; can\'t rewind %1$d round(s)</string>
-    <string name="chat_context_usage_fmt">Current context (estimate): %1$d messages, about %2$d tokens</string>
+    <string name="chat_context_usage_fmt">Current context (estimated): %1$d messages, about %2$d tokens</string>
     <string name="chat_context_usage_note">(Chinese ≈ 1.6 chars/token; system prompt and memories not counted)</string>
     <string name="chat_export_nothing">No conversation to export yet</string>
     <string name="chat_export_key_unavailable_fmt">The conversation is encrypted and its key is unavailable, so it can\'t be exported: %1$s</string>
@@ -1064,7 +1064,7 @@ SOFTWARE.
     <string name="chat_error_config_incomplete">API URL or model is not configured. Set it up in the provider page first.</string>
     <string name="chat_retry_failed">Retry failed</string>
     <string name="chat_retry_target_unavailable">The original message and attachments of this round could not be verified. History is kept; re-enter the message or re-attach the files to send.</string>
-    <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d kept as-is</string>
+    <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d are kept as-is</string>
     <string name="chat_compact_failed_hint">Compact failed; history left unchanged</string>
     <!-- error-passthrough A1: the reason (verdict + gateway text) goes inside the parentheses -->
     <string name="chat_compact_failed_hint_fmt">Compact failed (%1$s); history left unchanged</string>
@@ -1116,7 +1116,7 @@ SOFTWARE.
     <string name="common_clause_separator">"; "</string>
 
     <!-- Batch E: API error verdicts (client layer emits res-ids; callers assemble the message) -->
-    <string name="api_error_401">API key is invalid or missing. Please set a correct API key in Settings</string>
+    <string name="api_error_401">The API key is invalid or missing. Set a correct API key in Settings</string>
     <string name="api_error_402">API balance is insufficient. Please top up and try again</string>
     <string name="api_error_403">The API key has no access permission. Please check the key\'s permissions</string>
     <string name="api_error_404">The endpoint does not exist. Please check the API URL</string>
@@ -1127,7 +1127,7 @@ SOFTWARE.
     <string name="api_error_detail_fmt">%1$s\n(Server response: %2$s)</string>
     <string name="api_error_exception_fmt">%1$s\n(Cause: %2$s)</string>
     <string name="api_error_no_content">The model returned an empty body; there is nothing to show this time</string>
-    <string name="api_error_reasoning_only">The model returned only its reasoning, not an answer (usually the context or output limit is too small)</string>
+    <string name="api_error_reasoning_only">The model returned only its reasoning, with no answer (usually the context or output limit is too small)</string>
     <string name="api_error_no_choices">The endpoint returned no reply content (unexpected response shape)</string>
     <string name="api_error_max_tokens">Model output was truncated at the token cap; no complete result this time (retry or raise the output limit)</string>
     <string name="knowledge_search_failed_network">Diary lookup failed this time: the outbound request failed</string>
@@ -1164,7 +1164,7 @@ SOFTWARE.
     <string name="cipher_file_too_short_fmt">Ciphertext file is too short: %1$d bytes</string>
     <string name="cipher_chunk_length_truncated">The chunk length field is truncated</string>
     <string name="cipher_chunk_length_out_of_range_fmt">Chunk length %1$d is out of range (%2$d bytes remaining)</string>
-    <string name="cipher_tag_mismatch_fmt">Ciphertext verification failed (the key is lost or was replaced; the data is still on disk, %1$d bytes)</string>
+    <string name="cipher_tag_mismatch_fmt">Ciphertext verification failed (the key is lost or was replaced). The data remains on disk (%1$d bytes)</string>
     <string name="cipher_key_absent_fmt">The Keystore key is absent; %1$d bytes of ciphertext cannot be decrypted</string>
     <string name="cipher_padding_failed_fmt">Ciphertext padding verification failed (key issue); the data is still on disk, %1$d bytes</string>
     <string name="cipher_decrypt_unexpected_fmt">Unexpected error while decrypting: %1$s</string>
@@ -1283,7 +1283,7 @@ SOFTWARE.
     <string name="page_intro_voice">Speech lives here: main chat, floating window, and automatic diary reading.</string>
     <string name="page_intro_screen">Screen recognition lives here: let your pet read on-screen text or view images locally.</string>
     <string name="page_intro_chat">Conversation lives here: persona, memory, and context budget.</string>
-    <string name="page_intro_appearance">Appearance lives here: theme, palette, wallpaper, and pet form (import portraits or models).</string>
+    <string name="page_intro_appearance">Appearance settings: theme, palette, wallpaper, and pet form (import portraits or models).</string>
     <string name="page_intro_data">Data lives here: backup, export/import, and storage.</string>
     <string name="game_action_rules">Rules</string>
     <string name="game_rules_title">Rules · %1$s</string>
@@ -1571,4 +1571,13 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="settings_battery_optimization_title">Battery optimization</string>
     <string name="settings_battery_optimization_allowed">Background allowed</string>
     <string name="settings_battery_optimization_not_allowed">Not allowed; background wakeups degrade (presence unaffected)</string>
+    <string name="app_name">MeaPet</string>
+    <string name="provider_page_gate_hint">Service name (lowercase letters, digits, hyphens; unique), API URL and first model are required</string>
+    <string name="provider_page_compat">Request compatibility toggle</string>
+    <string name="provider_page_compat_dev_role">Support developer role</string>
+    <string name="provider_page_compat_max_field">Max-output field name</string>
+    <string name="provider_page_compat_reasoning">Support reasoning effort</string>
+    <string name="provider_page_compat_thinking_format">Thinking format</string>
+    <string name="provider_page_first_model">First model ID</string>
+    <string name="provider_page_model_efforts_hint">Reasoning effort levels (comma-separated)</string>
 </resources>

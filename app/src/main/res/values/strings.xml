@@ -220,7 +220,7 @@ SOFTWARE.
     <!-- AppearanceSettings.kt（含 ui/theme 预设名） -->
     <string name="settings_section_form">形象</string>
     <string name="settings_section_wallpaper">壁纸与背景</string>
-    <string name="settings_wallpaper_desc">从相册选一张图片作为主界面聊天背景，实时生效；悬浮窗保持透明</string>
+    <string name="settings_wallpaper_desc">从相册选择图片作为主界面聊天背景，即时生效；悬浮窗保持透明</string>
     <string name="settings_wallpaper_cd_current">当前壁纸</string>
     <string name="settings_wallpaper_default_bg">当前为默认纯色背景</string>
     <string name="settings_wallpaper_pick">从相册选择</string>
@@ -323,7 +323,7 @@ SOFTWARE.
     <string name="knowledge_backfill_wait_title">正在补写日记</string>
     <string name="knowledge_backfill_wait_status">正在逐天补写：第 %1$d 天，共 %2$d 天</string>
     <string name="knowledge_backfill_wait_status_api">正在补写 %1$s：等待模型回复…（已完成 %2$d/%3$d 天）</string>
-    <string name="knowledge_backfill_wait_note">写完前这个弹窗不能关；中途退出应用也不要紧，下次打开会接着补。</string>
+    <string name="knowledge_backfill_wait_note">写入完成前此弹窗不可关闭；中途退出应用无妨，下次启动将续写。</string>
 
     <!-- 日记展示壳（DiaryPage / OverlayMenu / 斜杠）：列表/详情/编辑 + 双入口 -->
     <string name="common_diary">日记</string>
@@ -504,7 +504,7 @@ SOFTWARE.
     <string name="settings_data_cancelled_export">已取消，没有写出任何文件</string>
     <string name="settings_data_cancelled_import">已取消，没有选择导出包</string>
     <string name="settings_data_import_pwd_label">导出包口令</string>
-    <string name="settings_data_import_pwd_hint">先填口令再选包：口令不对的包在解析阶段就会被拒，不碰现有数据</string>
+    <string name="settings_data_import_pwd_hint">先填口令再选包：口令不符的包在解析阶段即被拒绝，不触碰现有数据</string>
     <string name="settings_data_import_pick">选择导出包并校验</string>
     <string name="settings_data_import_pick_again">换一个导出包</string>
     <string name="settings_data_exported_at_fmt">导出时间：%1$s</string>
@@ -644,7 +644,7 @@ SOFTWARE.
     <string name="settings_screen_local_locked">已选云端通道，本地项暂不可用：如需本机看图，请先关闭上方两档云端选项。</string>
     <string name="settings_screen_section_auto">周期看</string>
     <string name="settings_screen_auto_enable">启用周期看</string>
-    <string name="settings_screen_auto_on">已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）</string>
+    <string name="settings_screen_auto_on">已开启：每隔 x±P 秒看屏并回应（熄屏跳过、失败静默）</string>
     <string name="settings_screen_auto_off">关闭中：只有你让它看的时候才看</string>
     <string name="settings_screen_auto_rhythm">触发节奏：每隔 x 秒尝试一次，附加 ±P 秒随机偏移。熄屏时直接跳过且不发声；读不到时同样不打扰。</string>
     <string name="settings_screen_auto_interval_fmt">间隔 x：约 %1$d 秒</string>
@@ -656,7 +656,7 @@ SOFTWARE.
     <string name="settings_screen_service_bound">前台检测：已启用</string>
     <string name="settings_screen_service_not_bound">前台检测：已启用，但没连上</string>
     <string name="settings_screen_service_absent">前台检测：未启用</string>
-    <string name="settings_screen_service_bound_desc">无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）</string>
+    <string name="settings_screen_service_bound_desc">无障碍服务运行中，可感知当前前台应用（仅取应用名，不读屏幕内容）</string>
     <string name="settings_screen_service_bound_notice">系统里这一格已打开，但服务未绑定——非设置问题，是系统侧绑不动，常见于开机久、服务连接数占满。\n可试两步：重启手机一次；或在无障碍列表中关掉「梅尔识屏」再打开。仍不行，先关几个不用的无障碍服务，再开本服务。</string>
     <string name="settings_screen_open_system_settings">去系统设置启用</string>
     <string name="settings_import_failed">导入失败</string>
@@ -929,7 +929,7 @@ SOFTWARE.
     <!-- PetFormStore.kt：形象导入/校验失败原因（throw 出去给上层显示） -->
     <string name="petform_error_mkdir">建目录失败</string>
     <string name="petform_error_mkdir_tmp">建临时目录失败</string>
-    <string name="petform_error_no_model_json">包里没有 .model3.json，不是 Live2D 模型</string>
+    <string name="petform_error_no_model_json">包内无 .model3.json，非 Live2D 模型</string>
     <string name="petform_detect_unreadable_fmt">读不到这个文件：%1$s</string>
     <string name="petform_detect_broken_zip_fmt">这个包打不开或已损坏：%1$s</string>
     <string name="petform_error_rename_landing">落地失败（目标已存在？）</string>
@@ -953,13 +953,13 @@ SOFTWARE.
     <string name="petform_wash_err_not_live2d">只有 Live2D 形象能去水印，图片不行</string>
     <string name="petform_wash_busy">正在另存去水印形象…</string>
     <string name="petform_wash_err_model_json_missing">该形象目录缺少 mea.model3.json，无法定位 moc3</string>
-    <string name="petform_wash_err_moc_missing">model3.json 指向的 moc3 不在目录里：%1$s</string>
+    <string name="petform_wash_err_moc_missing">model3.json 指向的 moc3 不在目录中：%1$s</string>
     <string name="petform_wash_err_parse">moc3 解析失败：%1$s</string>
     <string name="petform_wash_err_verify">补丁回读校验未通过，未另存；源形象未改动</string>
     <string name="petform_wash_err_failed">另存失败：%1$s（源形象未改动）</string>
     <string name="petform_wash_done_switched_fmt">已保存并切换到「%1$s」：隐藏网格 %2$d 个、修改 %3$d 处，占比 %4$s。源形象保持不变，删除此套即可还原。</string>
     <string name="petform_wash_reused_switched_fmt">「%1$s」已存在，已切到它（贴图等复用源形象，没有新建）</string>
-    <string name="petform_delete_complete_failed_fmt">删除未完成：补完去水印形象时出错，源形象和派生都保持原样，请重试</string>
+    <string name="petform_delete_complete_failed_fmt">删除未完成：补完去水印形象时出错。源形象与派生均保持原样，请重试</string>
     <string name="petform_wash_nothing">这套没有判出可疑网格，无需另存</string>
     <string name="petform_wash_refused_fmt">判定目标 %1$d 个，超出上限 %2$d 个，已拒绝保存。目标数量如此之大，通常说明判定命中了背景、特效等正常元素。</string>
 
@@ -1067,7 +1067,7 @@ SOFTWARE.
     <string name="chat_error_config_incomplete">尚未配置 API 地址或模型，请先在供应商页填好</string>
     <string name="chat_retry_failed">重试失败</string>
     <string name="chat_retry_target_unavailable">无法确认本轮原始消息与附件。历史已保留，请重新输入或添加附件后发送。</string>
-    <string name="chat_compact_done_fmt">已把 %1$d 条旧对话压成前情摘要，最近 %2$d 条原样留着</string>
+    <string name="chat_compact_done_fmt">已将 %1$d 条旧对话压为前情摘要；最近 %2$d 条原样保留</string>
     <string name="chat_compact_failed_hint">压缩失败，历史原样保留</string>
     <!-- error-passthrough A1：兜底句不再顶替真因，真因（判语+网关原文）插在括号里 -->
     <string name="chat_compact_failed_hint_fmt">压缩失败（%1$s），历史原样保留</string>
@@ -1132,7 +1132,7 @@ SOFTWARE.
     <!-- 2xx 但正文坏掉的三档判语（CompletionOutcome，error-passthrough）：
          旧实现把这三种塌成 null 后统一写「模型没有返回…」，用户无从分辨。 -->
     <string name="api_error_no_content">模型返回了空正文，这次没有可展示的内容</string>
-    <string name="api_error_reasoning_only">模型只返回了思考、没有给出正文（通常是上下文或输出上限不够）</string>
+    <string name="api_error_reasoning_only">模型仅返回思考过程、无正文（通常为上下文或输出上限不足）</string>
     <string name="api_error_no_choices">接口没有返回回复内容（响应结构异常）</string>
     <string name="api_error_max_tokens">模型输出因 token 上限被截断，本次未产生完整结果（可重试或调大输出上限）</string>
     <!-- 语义检索运行时故障判语（error-passthrough A8，人裁 2026-12-18）：
@@ -1171,7 +1171,7 @@ SOFTWARE.
     <string name="cipher_file_too_short_fmt">密文文件过短：%1$d 字节</string>
     <string name="cipher_chunk_length_truncated">块长度字段被截断</string>
     <string name="cipher_chunk_length_out_of_range_fmt">块长度 %1$d 越界（剩余 %2$d）</string>
-    <string name="cipher_tag_mismatch_fmt">密文校验失败（密钥已丢失或被更换，数据仍在盘上，%1$d 字节）</string>
+    <string name="cipher_tag_mismatch_fmt">密文校验失败（密钥已丢失或被更换）。数据仍在盘上（%1$d 字节）</string>
     <string name="cipher_key_absent_fmt">Keystore 密钥不在场，%1$d 字节密文无法解开</string>
     <string name="cipher_padding_failed_fmt">密文填充校验失败（密钥档），数据仍在盘上，%1$d 字节</string>
     <string name="cipher_decrypt_unexpected_fmt">密文解密异常：%1$s</string>
@@ -1291,7 +1291,7 @@ SOFTWARE.
     <string name="page_intro_voice">这里管发声：主界面朗读、悬浮窗朗读，以及日记自动朗读。</string>
     <string name="page_intro_screen">这里管识屏：让桌宠读屏幕上的文字，或在本机看图。</string>
     <string name="page_intro_chat">这里管对话：人设、记忆与上下文预算。</string>
-    <string name="page_intro_appearance">这里管外观：主题、配色、壁纸，还有形象（可导入立绘或模型）。</string>
+    <string name="page_intro_appearance">外观设置：主题、配色、壁纸与形象（可导入立绘或模型）。</string>
     <string name="page_intro_data">这里管数据：备份、导入导出与存储。</string>
     <string name="game_action_rules">规则</string>
     <string name="game_rules_title">规则 · %1$s</string>
@@ -1478,13 +1478,13 @@ SOFTWARE.
     <string name="provider_migration_confirm">确定并迁移</string>
     <!-- 供应商页（multi-provider） -->
     <string name="provider_page_title">供应商</string>
+    <string name="provider_page_gate_hint">需填服务名（小写、数字、连字符且不重复）、API 地址与首个模型</string>
     <string name="provider_page_subtitle">管理 API 服务与模型，可并存多个</string>
     <string name="provider_page_empty">还没有服务，添加一个</string>
     <string name="provider_page_add">添加服务</string>
     <string name="provider_page_delete">删除服务</string>
     <string name="provider_page_url">API 地址</string>
     <string name="provider_page_first_model">首个模型 ID</string>
-    <string name="provider_page_gate_hint">需填服务名（小写、数字、连字符且不重复）、API 地址与首个模型</string>
     <string name="provider_page_create">创建</string>
     <string name="provider_page_cancel">取消</string>
     <string name="provider_page_edit_title">编辑 %1$s</string>

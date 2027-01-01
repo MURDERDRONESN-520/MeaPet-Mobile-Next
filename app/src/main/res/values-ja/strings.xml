@@ -219,7 +219,7 @@ SOFTWARE.
     <!-- AppearanceSettings.kt（テーマプリセット名を含む） -->
     <string name="settings_section_form">ペット</string>
     <string name="settings_section_wallpaper">壁紙と背景</string>
-    <string name="settings_wallpaper_desc">ギャラリーから画像を選んでメイン画面のチャット背景に。即時反映、フローティングウィンドウは透明のまま</string>
+    <string name="settings_wallpaper_desc">ギャラリーから画像を選んでメイン画面のチャット背景にします。即時反映、フローティングウィンドウは透明のままです</string>
     <string name="settings_wallpaper_cd_current">現在の壁紙</string>
     <string name="settings_wallpaper_default_bg">現在はデフォルトの単色背景です</string>
     <string name="settings_wallpaper_pick">ギャラリーから選ぶ</string>
@@ -322,7 +322,7 @@ SOFTWARE.
     <string name="knowledge_backfill_wait_title">日記を書き戻しています</string>
     <string name="knowledge_backfill_wait_status">日ごとに書き戻しています：%2$d 日中の %1$d 日目</string>
     <string name="knowledge_backfill_wait_status_api">%1$s を補完書き込み中：モデルの応答を待っています…（%2$d/%3$d 日完了）</string>
-    <string name="knowledge_backfill_wait_note">終わるまでこのダイアログは閉じられません。途中でアプリを終了しても、次回の起動時に続きから再開します。</string>
+    <string name="knowledge_backfill_wait_note">書き込み完了までこのダイアログは閉じられません。途中でアプリを終了しても、次回の起動時に続きから再開します。</string>
 
     <!-- 日記シェル（DiaryPage / OverlayMenu / スラッシュコマンド）：一覧・詳細・編集＋2つの入口 -->
     <string name="common_diary">日記</string>
@@ -502,7 +502,7 @@ SOFTWARE.
     <string name="settings_data_cancelled_export">キャンセルしました。ファイルは書き出されていません</string>
     <string name="settings_data_cancelled_import">キャンセルしました。エクスポートパッケージは選ばれていません</string>
     <string name="settings_data_import_pwd_label">エクスポートパッケージのパスフレーズ</string>
-    <string name="settings_data_import_pwd_hint">パッケージを選ぶ前にパスフレーズを入力：パスフレーズが違うパッケージは解析段階で拒否され、既存データには触れません</string>
+    <string name="settings_data_import_pwd_hint">パッケージを選ぶ前にパスフレーズを入力してください：パスフレーズが異なるパッケージは解析段階で拒否され、既存データには触れません</string>
     <string name="settings_data_import_pick">エクスポートパッケージを選んで検証</string>
     <string name="settings_data_import_pick_again">別のエクスポートパッケージに変える</string>
     <string name="settings_data_exported_at_fmt">エクスポート日時：%1$s</string>
@@ -641,7 +641,7 @@ SOFTWARE.
     <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの項目は無効です。端末内画像認識に切り替えるには、先に上のクラウド 2 モードをオフにしてください。</string>
     <string name="settings_screen_section_auto">周期的に見る</string>
     <string name="settings_screen_auto_enable">周期的に見るを有効化</string>
-    <string name="settings_screen_auto_on">オン：x±P 秒ごとに画面を見て返答します（画面オフはスキップ、失敗してもうるさくしません）</string>
+    <string name="settings_screen_auto_on">オン：x±P 秒ごとに画面を見て返答します（画面オフはスキップ、失敗しても通知しません）</string>
     <string name="settings_screen_auto_off">オフ：あなたが見せたときだけ見ます</string>
     <string name="settings_screen_auto_rhythm">トリガーリズム：x 秒ごとに 1 回試行し、±P 秒のランダムオフセットを加えます。画面オフ中は即スキップして発声せず、読み取れないときも通知しません。</string>
     <string name="settings_screen_auto_interval_fmt">間隔 x：約 %1$d 秒</string>
@@ -653,7 +653,7 @@ SOFTWARE.
     <string name="settings_screen_service_bound">フォアグラウンド検知：有効</string>
     <string name="settings_screen_service_not_bound">フォアグラウンド検知：有効だが未接続</string>
     <string name="settings_screen_service_absent">フォアグラウンド検知：無効</string>
-    <string name="settings_screen_service_bound_desc">アクセシビリティサービスが稼働中で、現在のフォアグラウンドアプリを把握できます（アプリ名のみ。画面内容は読み取りません）</string>
+    <string name="settings_screen_service_bound_desc">アクセシビリティサービスが稼働しており、現在のフォアグラウンドアプリを把握できます（アプリ名のみ。画面内容は読み取りません）</string>
     <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません。あなたの設定の問題ではなく、システム側でバインドに失敗しているもので、長時間の起動後でサービス接続数が満杯のときに多く発生します。\n試せる手段は 2 つです：スマホを 1 回再起動する。またはアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
     <string name="settings_screen_open_system_settings">システム設定で有効化</string>
     <string name="settings_import_failed">インポート失敗</string>
@@ -915,7 +915,7 @@ SOFTWARE.
     <string name="overlay_bubble_a11y_enabled">Shizuku で「メル スクリーン認識」のアクセシビリティを有効にしました</string>
     <string name="overlay_bubble_a11y_already_on">スクリーン認識のアクセシビリティは既に実行中です</string>
     <string name="overlay_bubble_a11y_need_shizuku">アクセシビリティの代行有効化には、先にスクリーン認識設定で Shizuku を許可してください</string>
-    <string name="overlay_bubble_a11y_write_failed">Shizuku 経由でアクセシビリティ設定を書き込めませんでした。システム設定で手動で有効にしてください</string>
+    <string name="overlay_bubble_a11y_write_failed">Shizuku 経由でアクセシビリティ設定の書き込みに失敗しました。システム設定で手動で有効にしてください</string>
 
     <!-- FloatingLive2dService.kt：识屏请求の合成ユーザーメッセージ（対話履歴に入る） -->
     <string name="overlay_screen_ask_auto_msg">自分の画面に今何があるか、見てみて。</string>
@@ -948,13 +948,13 @@ SOFTWARE.
     <string name="petform_wash_err_not_live2d">水印除去は Live2D フォームのみ、画像は対象外です</string>
     <string name="petform_wash_busy">水印除去フォームを保存中…</string>
     <string name="petform_wash_err_model_json_missing">このフォームのディレクトリに mea.model3.json がなく、moc3 を特定できません</string>
-    <string name="petform_wash_err_moc_missing">model3.json が指す moc3 がフォルダにありません：%1$s</string>
+    <string name="petform_wash_err_moc_missing">model3.json が指す moc3 がディレクトリにありません：%1$s</string>
     <string name="petform_wash_err_parse">moc3 の解析に失敗：%1$s</string>
     <string name="petform_wash_err_verify">パッチの読み戻し検証に失敗したため保存しませんでした。元フォームは無変更です。</string>
     <string name="petform_wash_err_failed">保存に失敗：%1$s（元フォームは無変更）</string>
     <string name="petform_wash_done_switched_fmt">「%1$s」を保存して切り替えました：メッシュ %2$d 個を非表示、%3$d 箇所を変更、占有率 %4$s。元のフォームはそのままです。これを削除すると元に戻ります。</string>
     <string name="petform_wash_reused_switched_fmt">「%1$s」は既に存在するため、そちらに切り替えました（テクスチャ等は元フォームを再利用、新規作成なし）</string>
-    <string name="petform_delete_complete_failed_fmt">削除が完了しませんでした：去水印フォームの補完に失敗。元フォームと派生はそのままです。再試行してください。</string>
+    <string name="petform_delete_complete_failed_fmt">削除が完了しませんでした：ウォーターマーク除去フォームの補完に失敗。元フォームと派生はそのままです。再試行してください。</string>
     <string name="petform_wash_nothing">このフォームでは怪しいメッシュが検出されませんでした。保存は不要です</string>
     <string name="petform_wash_refused_fmt">判定対象が %1$d 個であり上限 %2$d 個を超えたため、保存を拒否しました。このほど多数になる場合は、背景やエフェクトなど正常な要素に判定が当たっていることがほとんどです。</string>
 
@@ -1051,7 +1051,7 @@ SOFTWARE.
     <!-- バッチ B3d：ViewModel 層のユーザー向け通知・メッセージ -->
     <string name="update_new_version_fmt">新バージョン v%1$s があります</string>
     <string name="chat_rewind_not_enough_fmt">会話にその数の質問がなく、%1$d 話分は巻き戻せません</string>
-    <string name="chat_context_usage_fmt">現在のコンテキスト（推定）：メッセージ %1$d 件、約 %2$d tokens</string>
+    <string name="chat_context_usage_fmt">現在のコンテキスト（推定）：メッセージ %1$d 件、約 %2$d トークン</string>
     <string name="chat_context_usage_note">（中国語は約 1.6 字/token。システムプロンプトと記憶は含まない）</string>
     <string name="chat_export_nothing">書き出せる会話がまだありません</string>
     <string name="chat_export_key_unavailable_fmt">会話が暗号化済みで鍵が使えないため、書き出せません：%1$s</string>
@@ -1125,7 +1125,7 @@ SOFTWARE.
     <string name="api_error_detail_fmt">%1$s\n（サーバーの応答：%2$s）</string>
     <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>
     <string name="api_error_no_content">モデルは本文を空で返したため、今回表示できる内容がありません</string>
-    <string name="api_error_reasoning_only">モデルは思考のみを返し、回答を返しませんでした（通常はコンテキストまたは出力上限が不足しています）</string>
+    <string name="api_error_reasoning_only">モデルは思考のみを返し、回答がありません（通常はコンテキストまたは出力上限の不足です）</string>
     <string name="api_error_no_choices">エンドポイントから返信内容が返されませんでした（応答構造が想定外）</string>
     <string name="api_error_max_tokens">モデル出力がトークン上限で打ち切られ、完全な結果が得られませんでした（再試行または出力上限の引き上げで解消できます）</string>
     <string name="knowledge_search_failed_network">日記検索は今回失敗しました：送信リクエストが失敗しました</string>
@@ -1162,7 +1162,7 @@ SOFTWARE.
     <string name="cipher_file_too_short_fmt">暗号文ファイルが短すぎます：%1$d バイト</string>
     <string name="cipher_chunk_length_truncated">チャンク長フィールドが途中で切れています</string>
     <string name="cipher_chunk_length_out_of_range_fmt">チャンク長 %1$d が範囲外です（残り %2$d）</string>
-    <string name="cipher_tag_mismatch_fmt">暗号文の検証に失敗しました（鍵が紛失または変更されました。データはまだディスク上にあります：%1$d バイト）</string>
+    <string name="cipher_tag_mismatch_fmt">暗号文の検証に失敗しました（鍵が紛失または変更されました）。データはディスク上に残っています（%1$d バイト）</string>
     <string name="cipher_key_absent_fmt">Keystore 鍵が存在しないため、%1$d バイトの暗号文を復号できません</string>
     <string name="cipher_padding_failed_fmt">暗号文のパディング検証に失敗しました（鍵の問題）。データはまだディスク上にあります：%1$d バイト</string>
     <string name="cipher_decrypt_unexpected_fmt">復号中に予期しないエラー：%1$s</string>
@@ -1281,7 +1281,7 @@ SOFTWARE.
     <string name="page_intro_voice">音声の設定です：メイン画面の読み上げ、フローティングウィンドウ、日記の自動読み上げ。</string>
     <string name="page_intro_screen">画面認識の設定です：画面上の文字を読ませたり、画像を端末内で見せたりできます。</string>
     <string name="page_intro_chat">会話の設定です：人設、記憶、コンテキスト予算。</string>
-    <string name="page_intro_appearance">外観の設定です：テーマ、配色、壁紙、キャラクター（立ち絵やモデルの取り込み可）。</string>
+    <string name="page_intro_appearance">外観の設定：テーマ、配色、壁紙、キャラクター（立ち絵やモデルの取り込み可）。</string>
     <string name="page_intro_data">データの設定です：バックアップ、書き出し・読み込み、ストレージ。</string>
     <string name="game_action_rules">ルール</string>
     <string name="game_rules_title">ルール · %1$s</string>
@@ -1568,4 +1568,13 @@ SOFTWARE.
     <string name="settings_battery_optimization_title">バッテリー最適化</string>
     <string name="settings_battery_optimization_allowed">バックグラウンド許可済み</string>
     <string name="settings_battery_optimization_not_allowed">未許可：起動間隔は低頻度に低下（常駐は維持）</string>
+    <string name="app_name">MeaPet</string>
+    <string name="provider_page_gate_hint">サービス名（小文字英数字・ハイフン、重複不可）、API アドレス、最初のモデルを入力してください</string>
+    <string name="provider_page_compat">リクエスト互換スイッチ</string>
+    <string name="provider_page_compat_dev_role">開発者ロールをサポート</string>
+    <string name="provider_page_compat_max_field">最大出力フィールド名</string>
+    <string name="provider_page_compat_reasoning">推論強度をサポート</string>
+    <string name="provider_page_compat_thinking_format">思考フォーマット</string>
+    <string name="provider_page_first_model">最初のモデル ID</string>
+    <string name="provider_page_model_efforts_hint">推論段階（カンマ区切り）</string>
 </resources>
