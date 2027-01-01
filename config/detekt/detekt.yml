@@ -1,0 +1,64 @@
+# 只启用本轮约定的质量规则；存量问题由 baseline.xml 快照，新增问题会使 CI 失败。
+config:
+  validation: true
+
+complexity:
+  active: true
+  LongMethod:
+    active: true
+    threshold: 80
+    excludes: ['**/test/**', '**/androidTest/**']
+  LargeClass:
+    active: true
+    threshold: 600
+    excludes: ['**/test/**', '**/androidTest/**']
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 40
+    thresholdInClasses: 30
+    thresholdInInterfaces: 20
+    thresholdInObjects: 20
+    thresholdInEnums: 20
+    excludes: ['**/test/**', '**/androidTest/**']
+  ComplexCondition:
+    active: true
+    threshold: 4
+    excludes: ['**/test/**', '**/androidTest/**']
+
+style:
+  active: true
+  MagicNumber:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**', '**/*.kts']
+
+coroutines:
+  active: true
+  GlobalCoroutineUsage:
+    active: true
+
+empty-blocks:
+  active: true
+  EmptyCatchBlock:
+    active: true
+    # 不允许用 `_` 绕过；确需忽略时应在后续清理中写明原因，而不是新增空块。
+    allowedExceptionNameRegex: '$^'
+
+exceptions:
+  active: true
+  SwallowedException:
+    active: true
+    ignoredExceptionTypes:
+      - 'InterruptedException'
+      - 'MalformedURLException'
+      - 'NumberFormatException'
+      - 'ParseException'
+    allowedExceptionNameRegex: '_|(ignore|expected).*'
+  # 新增宽泛 catch 必须显式进入 baseline，避免意外吞掉 CancellationException。
+  TooGenericExceptionCaught:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+    exceptionNames:
+      - 'Error'
+      - 'Exception'
+      - 'RuntimeException'
+      - 'Throwable'

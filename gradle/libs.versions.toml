@@ -60,6 +60,7 @@ robolectric = "4.18"
 # Media3（music-player 正证 2026-12-22）：1.11.2 —— 取 dl.google.com 的 androidx.media3 group-index
 # 里 1.11.x 稳定序列的最新 patch（该 index 无 alpha/beta/rc 后缀的最后一档）。AI 补选型。
 media3 = "1.11.2"
+detekt = "1.23.8"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -148,4 +149,5 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 
