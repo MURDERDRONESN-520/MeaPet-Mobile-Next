@@ -212,7 +212,7 @@ SOFTWARE.
     <string name="settings_param_temperature_help">返答のランダムさを制御します。低いほど高確率の語を選びやすくなり、安定して設定に忠実；高いほど語彙が多彩ですが、脱線や矛盾しやすくなります。\n\n雑談は 0.8〜1.2 推奨；厳密に指示に従わせる場合は 0.3 未満へ。\n\n0 にしても完全な一致は保証されません；プロバイダにより上限 1.0、推論モデルはこのパラメータを無視します。</string>
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
     <string name="settings_context_window_label">モデルのコンテキストウィンドウ（トークン）</string>
-    <string name="settings_context_window_help_fmt">ウィンドウ %1$d トークン。予算からは出力予約 %2$d と余裕分を差し引いています。ここを下げても履歴は消えません。</string>
+    <string name="settings_context_window_help_fmt">ウィンドウ %1$d トークン。予算からは出力予約 %2$d と余裕分を差し引いています。ここを下げても履歴は削除されません。</string>
     <string name="settings_context_window_invalid">0 より大きい整数（トークン数）を入力してください</string>
     <string name="settings_context_window_too_small_fmt">このウィンドウでは出力予約 %1$d トークンと余裕分が収まりません——上の MaxToken を下げるか、より大きな値を入力してください</string>
 
@@ -229,11 +229,11 @@ SOFTWARE.
     <string name="settings_slash_alpha_fmt">コマンドプレビュー不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">自動で比率を決める</string>
     <string name="settings_overlay_touch_follow">指に追従</string>
-    <string name="settings_overlay_touch_follow_desc">画面のどこでも指を動かすとモデルがそちらを向きます（Shizuku によるタッチ読み取りの許可が必要。未許可ではオーバーレイ内のタッチのみ追従）</string>
+    <string name="settings_overlay_touch_follow_desc">画面のどこででも指を動かすと、モデルがそちらを向きます（Shizuku によるタッチ読み取りの許可が必要。未許可の場合はウィンドウ内のタッチのみ追従）</string>
     <string name="settings_overlay_touch_locked">オーバーレイをロック（タッチ透過）</string>
-    <string name="settings_overlay_touch_locked_desc">ロック中はオーバーレイがあらゆるタッチを無視し、タップは下のアプリへそのまま透過します。解除もここから。オーバーレイを5回連続タップしても確認が表示されます</string>
+    <string name="settings_overlay_touch_locked_desc">ロック中はフローティングウィンドウがタッチに応じず、タップは下のアプリへ透過します。解除もここから可能です。ウィンドウを 5 回連続タップしても確認が表示されます</string>
     <string name="overlay_edit_mode_hint">四隅をドラッグでサイズ変更。窓内タップで編集終了</string>
-    <string name="overlay_ask_lock_text">連続タップを検出：オーバーレイをロックしますか？ロック中はあらゆるタッチが無効になり（下のアプリへ透過）、アプリ設定で解除できます</string>
+    <string name="overlay_ask_lock_text">連続タップを検出：フローティングウィンドウをロックしますか？ロック中はあらゆるタッチに応じず（下のアプリへ透過）、アプリ設定で解除できます</string>
     <string name="overlay_ask_lock_confirm">ロック</string>
     <string name="overlay_ask_lock_cancel">キャンセル</string>
     <string name="overlay_touch_locked_on">オーバーレイをロック：タッチは透過</string>
@@ -369,7 +369,7 @@ SOFTWARE.
     <string name="settings_pet_detect_image">画像として判定</string>
     <string name="settings_pet_detect_live2d_fmt">Live2D パッケージとして判定（モデル %1$d 体）</string>
     <string name="settings_pet_detect_empty">このファイルは空です（0 バイト）</string>
-    <string name="settings_pet_detect_unknown">このファイルを判別できません：デコード可能な画像でも、.model3.json を含む Live2D パッケージでもありません</string>
+    <string name="settings_pet_detect_unknown">このファイルを識別できません：デコード可能な画像でも、.model3.json を含む Live2D パッケージでもありません</string>
     <string name="settings_petform_builtin">内蔵フォーム</string>
     <string name="settings_petform_builtin_sub">アプリ同梱</string>
     <string name="settings_petform_prefix_png">"画像 · "</string>
@@ -407,7 +407,7 @@ SOFTWARE.
 
     <!-- DeveloperSettings.kt -->
     <string name="settings_dev_click_probability">タップ確率</string>
-    <string name="settings_dev_probability_desc">スイッチがオンの間、タップのたびにこの確率（0–100）で実際に詩を取得するかを決めます。0 = しない、100 = 毎回。</string>
+    <string name="settings_dev_probability_desc">スイッチがオンの間、タップごとにこの確率（0–100）で実際に詩を取得するかどうかを決めます。0＝しない、100＝毎回。</string>
     <string name="settings_dev_probability_label" formatted="false">確率（%）</string>
     <string name="settings_dev_search_probability_desc">検索ライン確率（キーワード検索有効時に抽選へ参加）：両ラインは個別に抽選し、検索を優先。0＝なし、100＝毎回。既定 100、ランダムラインの確率とは独立。</string>
     <string name="settings_dev_search_probability_label" formatted="false">検索ライン確率（%）</string>
@@ -419,7 +419,7 @@ SOFTWARE.
     <!-- DataSettings.kt（バックアップ エクスポート／インポート） -->
     <string name="settings_data_export">エクスポート</string>
     <string name="settings_data_import">インポート</string>
-    <string name="settings_data_export_desc">チェックした内容を 1 つの AES-256 暗号化 zip に書き込み、システムパネルで選んだ場所へ渡します。途中でネットワークを経由しません。</string>
+    <string name="settings_data_export_desc">チェックした内容を AES-256 暗号化 zip に 1 つ書き込み、システムパネルで選んだ場所へ保存します。全程ネットワークを経由しません。</string>
     <string name="backup_cat_settings">設定</string>
     <string name="backup_cat_credentials">API キー</string>
     <string name="backup_cat_memory">メモリ</string>
@@ -609,7 +609,7 @@ SOFTWARE.
     <string name="settings_screen_master_bound">オン：ブラックリスト以外は既定で読み取り可能</string>
     <string name="settings_screen_master_not_bound">オンですが、フォアグラウンド検知サービスがバインドされておらず、今は読めません</string>
     <string name="settings_screen_master_absent">オンですが、フォアグラウンド検知サービスが無効で、今は読めません</string>
-    <string name="settings_screen_master_off_hint">マスタースイッチがオフです：下の 3 ブロック（画像チャネル／周期的に見る／ブラックリスト）はグレーアウトしています。触るには先にこのスイッチをオンにしてください。</string>
+    <string name="settings_screen_master_off_hint">マスタースイッチがオフです：下の 3 ブロック（画像チャネル／周期的に見る／ブラックリスト）はグレーアウトしています。先にこのスイッチをオンにしてください。</string>
     <string name="settings_screen_master_in_permissions">画面認識のマスタースイッチは「権限」ページにあります</string>
     <string name="settings_screen_section_channel">画像チャネル</string>
     <string name="settings_screen_ocr_on">OCR オン</string>
@@ -643,7 +643,7 @@ SOFTWARE.
     <string name="settings_screen_auto_enable">周期的に見るを有効化</string>
     <string name="settings_screen_auto_on">オン：x±P 秒ごとに画面を見て返答します（画面オフはスキップ、失敗してもうるさくしません）</string>
     <string name="settings_screen_auto_off">オフ：あなたが見せたときだけ見ます</string>
-    <string name="settings_screen_auto_rhythm">発火リズム：x 秒ごとに 1 回試行し、±P 秒のランダムオフセットを加えます。画面オフ中は即スキップして発声せず、読み取れないときもうるさくしません。</string>
+    <string name="settings_screen_auto_rhythm">トリガーリズム：x 秒ごとに 1 回試行し、±P 秒のランダムオフセットを加えます。画面オフ中は即スキップして発声せず、読み取れないときも通知しません。</string>
     <string name="settings_screen_auto_interval_fmt">間隔 x：約 %1$d 秒</string>
     <string name="settings_screen_auto_jitter_fmt">ランダムオフセット P：± %1$d 秒</string>
     <string name="settings_screen_auto_summary_off">オフ</string>
@@ -759,7 +759,7 @@ SOFTWARE.
 
     <!-- AutoUpdateOptInDialog.kt：初回起動の更新確認ダイアログ -->
     <string name="auto_update_opt_in_title">更新の確認</string>
-    <string name="auto_update_opt_in_body">アプリの起動時に新しいバージョンを自動チェックしますか？\n\nオンにすると、新バージョンを検出したときにお知らせします。オフにしても「このアプリについて」ページから手動で更新を確認できます。</string>
+    <string name="auto_update_opt_in_body">アプリ起動時に新しいバージョンを自動チェックしますか？\n\nオンにすると、新バージョンを検出した際にお知らせします。オフでも「このアプリについて」から手動で確認できます。</string>
     <string name="auto_update_opt_in_disable">オンにしない</string>
     <string name="auto_update_opt_in_enable">オンにする</string>
 
@@ -775,12 +775,12 @@ SOFTWARE.
     <string name="privacy_data_bullet_3">画面の内容（スクリーン認識）の取り扱いについては第三節を参照</string>
     <string name="privacy_section_screen">三、スクリーン認識（画面の内容の読み取り）</string>
     <string name="privacy_screen_bullet_1">スクリーン認識のマスタースイッチは既定でオフです。オフの間、本アプリは画面の文字を読み取らず、画面を取得もしません。画面の内容に関する処理は一切行われません</string>
-    <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容は既定で読み取り可能になります。ブラックリストは除外リストであり、出荷時には何も除外していません</string>
+    <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容が既定で読み取り可能になります。ブラックリストは除外方式で、既定では何も除外されていません</string>
     <string name="privacy_screen_bullet_3">テキストチャネル（アクセシビリティサービスで前面ウィンドウのノード文字を読み取り、画面撮影なし）：読み取った文字は選択したモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリと共に永続化されます。使い捨てではありません</string>
     <string name="privacy_screen_bullet_4">画像チャネル（独立サブスイッチ、既定オフ）：画面全体を撮影し、本機上で文字認識します。映像はメモリ内の直近 5 フレームのリングバッファにのみ保持され、アプリ終了で消滅、ファイルやログへの書き出しは行いません。認識結果はテキストチャネルと同様に会話履歴へ加わります</string>
     <string name="privacy_screen_bullet_5">ローカル画像認識（独立サブスイッチ、既定オフ）：スクリーン画像とチャットで選択した画像を端末内のモデルで解析し、テキスト（文字読み取り＋画面の一言説明）を生成します。画像は端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
     <string name="privacy_screen_bullet_6">クラウドビジョン（独立サブスイッチ、既定オフ）：画面全体を圧縮・エンコードし、設定したエンドポイントへ送信します。画面が端末の外に出る唯一のチャネルであり、有効化は画面内容を自ら選んだサービスへ委ねることです</string>
-    <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面の読み取りは、トリガーされたとき、またはあなたが設定した周期での「一目見る」だけで、動画は生成されません</string>
+    <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面読み取りはトリガー時または設定した周期での「一目見る」のみで、動画は生成されません</string>
     <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>
     <string name="privacy_screen_bullet_9">本機に保存された画面の文字は会話とともに保存され、会話を消去すると一緒に削除されます。「会話を消去」のほか、アプリのデータを消去する方法もあります</string>
     <string name="privacy_section_backup">四、データのエクスポートと自動バックアップ</string>
@@ -788,7 +788,7 @@ SOFTWARE.
     <string name="privacy_backup_bullet_2">データを別の端末に持ち出すときは、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
     <string name="privacy_backup_bullet_3">エクスポートは zip ファイルとして書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、サーバーへは一切アップロードされません</string>
     <string name="privacy_backup_bullet_4">パッケージに含む内容はチェック次第です：設定（API アドレス・モデル名など）、会話履歴、メモリ、壁紙。API キー・プライバシー同意フラグ・開発者オプションは含みません</string>
-    <string name="privacy_backup_bullet_5">パッケージは AES-256 で暗号化され、パスフレーズは完全にあなたが設定し、アプリ側は一切保持しません。パスフレーズを失くすとパッケージは開けず、開発者は復元の手段を提供しません</string>
+    <string name="privacy_backup_bullet_5">パッケージは AES-256 で暗号化され、パスフレーズは完全にあなたの設定です。アプリは保持しません。パスフレーズを失ってもパッケージは開けず、開発者が復元手段を提供することはありません</string>
     <string name="privacy_backup_bullet_6">エクスポートパッケージはあなた自身が保管します。クラウドドライブやチャットアプリなど第三者にコピーした後の範囲は、あなたが決めることです</string>
     <string name="privacy_backup_bullet_7">インポートすると、パッケージの内容で本機の同種データが上書きされます。実行前に一項目ずつ確認してください</string>
     <string name="privacy_section_rights">五、あなたの権利</string>
@@ -1460,7 +1460,7 @@ SOFTWARE.
     <string name="overlay_translate_progress_fmt">配置 %1$d/%2$d …</string>
     <string name="api_error_network">ネットワーク接続に失敗しました。ネットワーク設定を確認してください</string>
     <string name="api_error_timeout">リクエストがタイムアウトしました。ネットワークを確認するか、時間をおいて再試行してください</string>
-    <string name="backup_provider_name_body">このバックアップは旧バージョンのもので、プロバイダー情報がありません。含まれる API 設定にプロバイダー名を付けてください（作成後は変更できません）。</string>
+    <string name="backup_provider_name_body">このバックアップは旧バージョンのもので、プロバイダー情報がありません。含まれる API 設定のプロバイダー名を入力してください（作成後は変更できません）。</string>
     <string name="backup_provider_name_exists">この ID は既に使用されています</string>
     <string name="backup_provider_name_invalid">ID には小文字英数字とハイフンのみ使用できます</string>
     <string name="backup_provider_name_label">プロバイダー ID（小文字英数字・ハイフン）</string>

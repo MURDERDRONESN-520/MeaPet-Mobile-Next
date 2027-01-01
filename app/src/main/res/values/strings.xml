@@ -170,7 +170,7 @@ SOFTWARE.
     <!-- AboutSettings.kt -->
     <string name="settings_section_app_info">应用信息</string>
 
-    <string name="settings_about_tagline">一只基于 Live2D 的 AI %1$s 非常不完善 但是初版花了我 0.14B Tokens</string>
+    <string name="settings_about_tagline">基于 Live2D 的 AI %1$s。尚不完善，但初版耗去 0.14B token</string>
     <string name="settings_about_toast_dev_enabled">开发者选项已启用</string>
     <string name="settings_about_link_model_source">Live2D 模型来源</string>
     <string name="settings_about_link_author_bilibili">作者B站主页（FlexiAtom）</string>
@@ -213,7 +213,7 @@ SOFTWARE.
     <string name="settings_param_temperature_help">控制回复的随机程度。数值越低，模型越倾向选高概率词，回答越稳定、贴合设定；越高用词越多变，但越易偏题或前后矛盾。\n\n闲聊建议 0.8~1.2；需严格听指令时降到 0.3 以下。\n\n设为 0 不保证完全一致；部分供应商上限 1.0，推理模型忽略此参数。</string>
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
     <string name="settings_context_window_label">模型上下文窗口（token）</string>
-    <string name="settings_context_window_help_fmt">窗口 %1$d token；预算已从中扣掉输出预留 %2$d 与余量。调小这一格不会删除任何历史。</string>
+    <string name="settings_context_window_help_fmt">窗口 %1$d token；预算已扣除输出预留 %2$d 与余量。调小此值不会删除任何历史。</string>
     <string name="settings_context_window_invalid">请填一个大于 0 的整数（token 数）</string>
     <string name="settings_context_window_too_small_fmt">此窗口无法容纳 %1$d token 的输出预留与余量——请先调小上方 MaxToken，或填入更大的窗口值</string>
 
@@ -230,11 +230,11 @@ SOFTWARE.
     <string name="settings_slash_alpha_fmt">命令预览不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">启用自动</string>
     <string name="settings_overlay_touch_follow">跟随手指</string>
-    <string name="settings_overlay_touch_follow_desc">手指在屏幕任意位置移动时模型转头看过去（需 Shizuku 授权读触摸；未授权仅在悬浮窗内触摸时跟手）</string>
+    <string name="settings_overlay_touch_follow_desc">手指在屏幕任意位置移动时，模型转头注视（需 Shizuku 读取触摸授权；未授权时仅跟随悬浮窗内触摸）</string>
     <string name="settings_overlay_touch_locked">锁定悬浮窗（触摸穿透）</string>
-    <string name="settings_overlay_touch_locked_desc">锁定后悬浮窗不响应任何触摸，点击直接穿透到下方应用；解锁也在这里操作。在悬浮窗上连续点 5 次也会弹出询问</string>
+    <string name="settings_overlay_touch_locked_desc">锁定后悬浮窗不响应触摸，点击穿透至下方应用；解锁亦在此处。连续点击悬浮窗 5 次也会弹出询问</string>
     <string name="overlay_edit_mode_hint">拖动四角调整大小，点击窗内退出编辑</string>
-    <string name="overlay_ask_lock_text">检测到连续点击：要锁定悬浮窗吗？锁定后悬浮窗将不响应任何触摸（点击穿透到下方应用），可在应用设置中解除</string>
+    <string name="overlay_ask_lock_text">检测到连续点击：锁定悬浮窗？锁定后不响应任何触摸（点击穿透至下方应用），可在应用设置中解除</string>
     <string name="overlay_ask_lock_confirm">锁定</string>
     <string name="overlay_ask_lock_cancel">取消</string>
     <string name="overlay_touch_locked_on">悬浮窗已锁定：触摸穿透</string>
@@ -370,7 +370,7 @@ SOFTWARE.
     <string name="settings_pet_detect_image">识别为图片</string>
     <string name="settings_pet_detect_live2d_fmt">识别为 Live2D 包（%1$d 套模型）</string>
     <string name="settings_pet_detect_empty">这个文件是空的（0 字节）</string>
-    <string name="settings_pet_detect_unknown">认不出这个文件：既不是能解码的图片，也不是含 .model3.json 的 Live2D 包</string>
+    <string name="settings_pet_detect_unknown">无法识别该文件：既非可解码图像，亦非含 .model3.json 的 Live2D 包</string>
     <string name="settings_petform_builtin">内置形象</string>
     <string name="settings_petform_builtin_sub">随应用分发</string>
     <string name="settings_petform_prefix_png">"图片 · "</string>
@@ -408,7 +408,7 @@ SOFTWARE.
 
     <!-- DeveloperSettings.kt -->
     <string name="settings_dev_click_probability">点击概率</string>
-    <string name="settings_dev_probability_desc">开关开启后，每次单击仍按此概率（0–100）决定是否实际取诗；0 = 从不，100 = 每次。</string>
+    <string name="settings_dev_probability_desc">开关开启后，每次单击仍按此概率（0–100）决定是否实际取诗；0＝从不，100＝每次。</string>
     <string name="settings_dev_probability_label" formatted="false">概率（%）</string>
     <string name="settings_dev_search_probability_desc">检索线概率（关键词检索生效时参与抽签）：两条线各自抽签，检索优先；0＝从不，100＝每次。默认 100，与随机线概率互不影响。</string>
     <string name="settings_dev_search_probability_label" formatted="false">检索线概率（%）</string>
@@ -420,7 +420,7 @@ SOFTWARE.
     <!-- DataSettings.kt（备份导出/导入） -->
     <string name="settings_data_export">导出</string>
     <string name="settings_data_import">导入</string>
-    <string name="settings_data_export_desc">勾出来的内容写进一个 AES-256 加密的 zip，交给你在系统面板里选的位置；全程不经过网络。</string>
+    <string name="settings_data_export_desc">勾选内容写入 AES-256 加密 zip，保存至你在系统面板选择的位置；全程不经网络。</string>
     <string name="backup_cat_settings">设置</string>
     <string name="backup_cat_credentials">凭证 Key</string>
     <string name="backup_cat_memory">记忆</string>
@@ -612,7 +612,7 @@ SOFTWARE.
     <string name="settings_screen_master_bound">已开启：除黑名单外默认可读</string>
     <string name="settings_screen_master_not_bound">已开启，但前台检测服务没绑上，现在读不到</string>
     <string name="settings_screen_master_absent">已开启，但前台检测服务未启用，现在读不到</string>
-    <string name="settings_screen_master_off_hint">总开关关着：下面三块（图像通道 / 周期看 / 黑名单）都已变灰，要点它们得先把这一格打开。</string>
+    <string name="settings_screen_master_off_hint">总开关已关闭：下方三块（图像通道／周期看／黑名单）均已置灰，需先打开此开关方可操作。</string>
     <string name="settings_screen_master_in_permissions">识屏总开关在权限页下面</string>
     <string name="settings_screen_section_channel">图像通道</string>
     <string name="settings_screen_ocr_on">OCR 已开</string>
@@ -646,7 +646,7 @@ SOFTWARE.
     <string name="settings_screen_auto_enable">启用周期看</string>
     <string name="settings_screen_auto_on">已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）</string>
     <string name="settings_screen_auto_off">关闭中：只有你让它看的时候才看</string>
-    <string name="settings_screen_auto_rhythm">触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。</string>
+    <string name="settings_screen_auto_rhythm">触发节奏：每隔 x 秒尝试一次，附加 ±P 秒随机偏移。熄屏时直接跳过且不发声；读不到时同样不打扰。</string>
     <string name="settings_screen_auto_interval_fmt">间隔 x：约 %1$d 秒</string>
     <string name="settings_screen_auto_jitter_fmt">随机偏移 P：± %1$d 秒</string>
     <string name="settings_screen_auto_summary_off">关闭中</string>
@@ -764,7 +764,7 @@ SOFTWARE.
 
     <!-- AutoUpdateOptInDialog.kt：首次启动的更新确认弹窗 -->
     <string name="auto_update_opt_in_title">检查更新</string>
-    <string name="auto_update_opt_in_body">是否在应用启动时自动检查新版本？\n\n开启后，检测到新版本时会提示你；关闭后你仍可以在「关于」页面手动检测更新。</string>
+    <string name="auto_update_opt_in_body">是否在应用启动时自动检查新版本？\n\n开启后，检测到新版本将提示你；关闭后仍可在「关于」页手动检查更新。</string>
     <string name="auto_update_opt_in_disable">不开启</string>
     <string name="auto_update_opt_in_enable">开启</string>
 
@@ -780,12 +780,12 @@ SOFTWARE.
     <string name="privacy_data_bullet_3">屏幕内容（识屏）如何处理，见第三节</string>
     <string name="privacy_section_screen">三、识屏（读取屏幕内容）</string>
     <string name="privacy_screen_bullet_1">识屏总开关默认关闭。关闭时本应用不读取屏幕文字、不截取画面，与屏幕内容有关的处理一律不发生</string>
-    <string name="privacy_screen_bullet_2">开启后，除你在「黑名单」里勾掉的应用外，前台应用的内容默认可被读取——黑名单是反向勾选，出厂不排除任何应用</string>
+    <string name="privacy_screen_bullet_2">开启后，除「黑名单」中排除的应用外，前台应用内容默认可读。黑名单为反向排除，默认不排除任何应用</string>
     <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读取前台窗口节点文字，不截屏）：读到的文字拼入发给你所选模型的消息，并随该消息存入本机对话历史与记忆、随应用落盘，非阅后即焚</string>
     <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏后在本机识字。画面仅留存于内存中最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别文字与文本通道一样进入对话历史</string>
     <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏画面与聊天中你选择的图片交给本机大模型，产出文字（读字＋一句画面描述）。画面不出设备；生成的是文本，随消息发出</string>
     <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：将整屏画面压缩编码后发送给你配置的接口地址。这是唯一让屏幕画面离开设备的通道，开启即把画面内容交给你所选的服务</string>
-    <string name="privacy_screen_bullet_7">本应用不绕过系统的受保护窗口标记，也没有持续录屏：读屏只在被触发、或在你设定的周期上「看一眼」，不产生视频</string>
+    <string name="privacy_screen_bullet_7">本应用不绕过系统受保护窗口标记，也不持续录屏：读屏仅在触发或你设定的周期时「看一眼」，不产生视频</string>
     <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>
     <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话即一并删除；「清除对话」之外你也可以清除应用数据</string>
     <string name="privacy_section_backup">四、数据导出与自动备份</string>
@@ -793,7 +793,7 @@ SOFTWARE.
     <string name="privacy_backup_bullet_2">需要把数据带到另一台设备时，由你在「设置 → 数据与备份」里自行导出</string>
     <string name="privacy_backup_bullet_3">导出写成一个 zip 文件，保存位置由你在系统面板里选；整个过程不经过网络、不上传任何服务器</string>
     <string name="privacy_backup_bullet_4">包内内容取决于勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、壁纸。API Key、隐私授权标记与开发者选项不进包</string>
-    <string name="privacy_backup_bullet_5">包以 AES-256 加密，口令完全由你设定、应用不做任何留存——口令遗失后包无法打开，开发者不提供找回途径</string>
+    <string name="privacy_backup_bullet_5">包以 AES-256 加密，口令完全由你设定，应用不予留存。口令遗失则包无法打开，开发者不提供找回途径</string>
     <string name="privacy_backup_bullet_6">导出包由你自己保管。你把它复制到网盘、聊天工具等第三方之后，离开本机的范围由你决定</string>
     <string name="privacy_backup_bullet_7">导入会用包里的内容覆盖本机同类数据，执行前需逐项确认</string>
     <string name="privacy_section_rights">五、你的权利</string>
@@ -1537,7 +1537,7 @@ SOFTWARE.
     <string name="provider_page_compat_thinking_format">思考格式</string>
     <string name="slash_desc_provider">添加、编辑或删除模型提供方</string>
     <string name="backup_provider_name_title">命名供应商</string>
-    <string name="backup_provider_name_body">这个备份来自旧版本，没有供应商信息。请为其中的 API 配置起一个供应商名（创建后不可修改）。</string>
+    <string name="backup_provider_name_body">该备份来自旧版本，不含供应商信息。请为其中的 API 配置指定供应商名（创建后不可修改）。</string>
     <string name="backup_provider_name_label">供应商 ID（小写字母、数字、连字符）</string>
     <string name="backup_provider_name_ok">确定</string>
     <string name="backup_provider_name_invalid">ID 只能用小写字母、数字和连字符</string>

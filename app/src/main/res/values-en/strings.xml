@@ -212,7 +212,7 @@ SOFTWARE.
     <string name="settings_param_temperature_help">Controls how random replies are. Lower values make the model prefer high-probability words — steadier, more on-persona; higher values give more varied wording but drift off-topic or contradict more easily.\n\nCasual chat: 0.8–1.2. Strict instruction-following: below 0.3.\n\nZero does not guarantee identical output; some providers cap at 1.0, and reasoning models ignore this parameter.</string>
     <string name="settings_param_max_tokens_fmt">Max tokens: %1$d</string>
     <string name="settings_context_window_label">Model context window (tokens)</string>
-    <string name="settings_context_window_help_fmt">Window of %1$d tokens; the budget already subtracts the %2$d-token output reserve plus headroom. Lowering this never deletes history.</string>
+    <string name="settings_context_window_help_fmt">Window of %1$d tokens; the budget already subtracts the %2$d-token output reserve plus headroom. Lowering this value never deletes history.</string>
     <string name="settings_context_window_invalid">Enter an integer greater than 0 (token count)</string>
     <string name="settings_context_window_too_small_fmt">This window cannot fit the %1$d-token output reserve plus headroom — lower MaxToken above, or enter a larger window value</string>
 
@@ -229,11 +229,11 @@ SOFTWARE.
     <string name="settings_slash_alpha_fmt">Command preview opacity: %1$d%%</string>
         <string name="settings_overlay_auto">Use automatic ratio</string>
     <string name="settings_overlay_touch_follow">Follow finger</string>
-    <string name="settings_overlay_touch_follow_desc">The model turns toward your finger anywhere on screen (needs Shizuku to read touches; without it only touches inside the overlay follow)</string>
+    <string name="settings_overlay_touch_follow_desc">The model turns to look wherever your finger moves on screen (requires Shizuku to read touches; without it, only touches inside the overlay are tracked)</string>
     <string name="settings_overlay_touch_locked">Lock floating window (touch-through)</string>
-    <string name="settings_overlay_touch_locked_desc">When locked, the floating window ignores all touches and taps pass straight through to apps below; unlock here too. Tapping the overlay 5 times in a row also asks</string>
+    <string name="settings_overlay_touch_locked_desc">When locked, the floating window ignores all touches and taps pass through to the apps below; unlock it here as well. Tapping the overlay 5 times in a row also shows this prompt</string>
     <string name="overlay_edit_mode_hint">Drag the corners to resize. Tap inside to exit editing</string>
-    <string name="overlay_ask_lock_text">Repeated taps detected. Lock the floating window? Once locked it will not respond to any touches (they pass through to apps below). You can unlock it in app settings</string>
+    <string name="overlay_ask_lock_text">Repeated taps detected. Lock the floating window? Once locked it ignores all touches (they pass through to the apps below); you can unlock it in app settings</string>
     <string name="overlay_ask_lock_confirm">Lock</string>
     <string name="overlay_ask_lock_cancel">Cancel</string>
     <string name="overlay_touch_locked_on">Floating window locked: touch passes through</string>
@@ -369,7 +369,7 @@ SOFTWARE.
     <string name="settings_pet_detect_image">Detected an image</string>
     <string name="settings_pet_detect_live2d_fmt">Detected a Live2D package (%1$d models)</string>
     <string name="settings_pet_detect_empty">This file is empty (0 bytes)</string>
-    <string name="settings_pet_detect_unknown">Can\'t tell what this file is: neither a decodable image nor a Live2D package containing .model3.json</string>
+    <string name="settings_pet_detect_unknown">Unrecognized file: neither a decodable image nor a Live2D package containing .model3.json</string>
     <string name="settings_petform_builtin">Built-in form</string>
     <string name="settings_petform_builtin_sub">Shipped with the app</string>
     <string name="settings_petform_prefix_png">"Image · "</string>
@@ -407,7 +407,7 @@ SOFTWARE.
 
     <!-- DeveloperSettings.kt -->
     <string name="settings_dev_click_probability">Tap probability</string>
-    <string name="settings_dev_probability_desc">While the switch is on, each tap still uses this probability (0–100) to decide whether a poem is actually fetched; 0 = never, 100 = every time.</string>
+    <string name="settings_dev_probability_desc">With the switch on, each tap still uses this probability (0–100) to decide whether a poem is actually fetched; 0 = never, 100 = always.</string>
     <string name="settings_dev_probability_label" formatted="false">Probability (%)</string>
     <string name="settings_dev_search_probability_desc">Search-line probability (participates in the draw when keyword search is active): the two lines draw separately, search takes priority; 0 = never, 100 = always. Default 100; independent of the random-line probability.</string>
     <string name="settings_dev_search_probability_label" formatted="false">Search-line probability (%)</string>
@@ -419,7 +419,7 @@ SOFTWARE.
     <!-- DataSettings.kt（备份导出/导入） -->
     <string name="settings_data_export">Export</string>
     <string name="settings_data_import">Import</string>
-    <string name="settings_data_export_desc">The checked items are written into one AES-256-encrypted zip and handed to a location you choose in the system panel; it never touches the network.</string>
+    <string name="settings_data_export_desc">The selected content is written into a single AES-256-encrypted zip and saved to a location you choose in the system panel; it never goes over the network.</string>
     <string name="backup_cat_settings">Settings</string>
     <string name="backup_cat_credentials">API Keys</string>
     <string name="backup_cat_memory">Memory</string>
@@ -611,7 +611,7 @@ SOFTWARE.
     <string name="settings_screen_master_bound">On: readable by default except the blacklist</string>
     <string name="settings_screen_master_not_bound">On, but the foreground detection service isn\'t bound; nothing can be read right now</string>
     <string name="settings_screen_master_absent">On, but the foreground detection service isn\'t enabled; nothing can be read right now</string>
-    <string name="settings_screen_master_off_hint">The master switch is off: the three blocks below (Image channel / Periodic look / Blacklist) are greyed out; open this toggle first to interact with them.</string>
+    <string name="settings_screen_master_off_hint">The master switch is off: the three blocks below (image channel / periodic look / blacklist) are disabled; turn it on first to use them.</string>
     <string name="settings_screen_master_in_permissions">The screen recognition master switch is under Permissions</string>
     <string name="settings_screen_section_channel">Image channel</string>
     <string name="settings_screen_ocr_on">OCR on</string>
@@ -645,7 +645,7 @@ SOFTWARE.
     <string name="settings_screen_auto_enable">Enable periodic look</string>
     <string name="settings_screen_auto_on">On: looks at the screen and replies every x±P seconds (skips when the screen is off; failures stay quiet)</string>
     <string name="settings_screen_auto_off">Off: it only looks when you ask it to</string>
-    <string name="settings_screen_auto_rhythm">Trigger rhythm: one attempt every x seconds, plus a ±P second random offset. While the screen is off it is skipped outright and stays silent; unreadable screens stay quiet too.</string>
+    <string name="settings_screen_auto_rhythm">Trigger rhythm: one attempt every x seconds plus a ±P-second random offset. Skipped silently while the screen is off; unreadable screens also stay quiet.</string>
     <string name="settings_screen_auto_interval_fmt">Interval x: about %1$d seconds</string>
     <string name="settings_screen_auto_jitter_fmt">Random offset P: ± %1$d seconds</string>
     <string name="settings_screen_auto_summary_off">Off</string>
@@ -761,7 +761,7 @@ SOFTWARE.
 
     <!-- AutoUpdateOptInDialog.kt：first-launch update opt-in dialog -->
     <string name="auto_update_opt_in_title">Check for updates</string>
-    <string name="auto_update_opt_in_body">Automatically check for new versions when the app starts?\n\nWhen enabled, you\'ll be notified when a new version is detected; when disabled you can still check for updates manually on the \"About\" page.</string>
+    <string name="auto_update_opt_in_body">Automatically check for new versions when the app starts?\n\nWhen enabled, you will be notified if a new version is detected; when disabled, you can still check manually on the \"About\" page.</string>
     <string name="auto_update_opt_in_disable">Don\'t enable</string>
     <string name="auto_update_opt_in_enable">Enable</string>
 
@@ -777,12 +777,12 @@ SOFTWARE.
     <string name="privacy_data_bullet_3">For how screen content (screen recognition) is handled, see Section 3</string>
     <string name="privacy_section_screen">3. Screen recognition (reading screen content)</string>
     <string name="privacy_screen_bullet_1">The screen recognition master switch is off by default. While it is off, the app reads no on-screen text and captures no frames; nothing related to screen content happens at all</string>
-    <string name="privacy_screen_bullet_2">When it is on, the foreground app\'s content is readable by default except for apps you tick off in the \"Blacklist\" — the blacklist is an exclusion list and excludes nothing out of the box</string>
+    <string name="privacy_screen_bullet_2">When enabled, foreground app content is readable by default, except for apps excluded in the \"Blacklist\". The blacklist excludes by opt-out; nothing is excluded out of the box</string>
     <string name="privacy_screen_bullet_3">Text channel (reads node text of the foreground window via the accessibility service; no screenshots): the text is stitched into the message sent to your chosen model and stored with that message in on-device chat history and memory, persisted with the app — not ephemeral</string>
     <string name="privacy_screen_bullet_4">Image channel (separate toggle, off by default): captures the full screen and performs on-device text recognition. Frames are kept only in an in-memory ring buffer of the last 5, vanish when the app is killed, and are never written to files or log exports; recognized text enters chat history just like the text channel</string>
     <string name="privacy_screen_bullet_5">Local vision (separate toggle, off by default): screenshots and images you attach in chat are analyzed by an on-device model, producing text (recognized text + a one-line description). The images never leave the device; the output is text, sent along with your message</string>
     <string name="privacy_screen_bullet_6">Cloud vision (separate toggle, off by default): compresses and encodes the full screen and sends it to your configured endpoint. This is the only channel through which screen content leaves the device; enabling it hands the screen to the service you chose</string>
-    <string name="privacy_screen_bullet_7">The app does not bypass the system\'s protected-window flag and does not record the screen continuously: screen reading only happens when triggered or at the period you set — a single \"look\" that produces no video</string>
+    <string name="privacy_screen_bullet_7">The app never bypasses the system protected-window flag and never records continuously: the screen is read only when triggered or at your set period — a single look that produces no video</string>
     <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
     <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted together when you clear the chat; besides \"Clear chat\", you can also clear the app\'s data</string>
     <string name="privacy_section_backup">4. Data export &amp; automatic backup</string>
@@ -790,7 +790,7 @@ SOFTWARE.
     <string name="privacy_backup_bullet_2">To take your data to another device, export it yourself under \"Settings → Data &amp; backup\"</string>
     <string name="privacy_backup_bullet_3">The export is written as a zip file to a location you pick in the system panel; the whole process never touches the network and uploads to no server</string>
     <string name="privacy_backup_bullet_4">Package contents follow your selections: preferences (API URL, model name, etc.), chat history, memory, wallpaper. The API key, privacy consent flags and developer options are never included</string>
-    <string name="privacy_backup_bullet_5">The package is encrypted with AES-256; the passphrase is set entirely by you and the app keeps no record of it — if the passphrase is lost, the package cannot be opened and the Developer provides no recovery path</string>
+    <string name="privacy_backup_bullet_5">The package is encrypted with AES-256; the passphrase is entirely yours and is never stored by the app. If the passphrase is lost, the package cannot be opened, and the developer offers no recovery</string>
     <string name="privacy_backup_bullet_6">The export package is kept by you. Once you copy it to a cloud drive, chat app or other third party, how far it travels beyond this machine is up to you</string>
     <string name="privacy_backup_bullet_7">Importing overwrites this device\'s data of the same kinds with the package\'s contents; confirm each item before running it</string>
     <string name="privacy_section_rights">5. Your rights</string>
@@ -1462,7 +1462,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="overlay_translate_progress_fmt">Placing %1$d/%2$d …</string>
     <string name="api_error_network">Network connection failed. Check your network settings</string>
     <string name="api_error_timeout">Request timed out. Check your network or try again later</string>
-    <string name="backup_provider_name_body">This backup is from an older version and has no provider information. Give its API configuration a provider name (it cannot be changed after creation).</string>
+    <string name="backup_provider_name_body">This backup comes from an older version and carries no provider information. Name the provider for its API configuration (cannot be changed after creation).</string>
     <string name="backup_provider_name_exists">This ID is already taken</string>
     <string name="backup_provider_name_invalid">ID may contain only lowercase letters, digits and hyphens</string>
     <string name="backup_provider_name_label">Provider ID (lowercase letters, digits, hyphens)</string>
