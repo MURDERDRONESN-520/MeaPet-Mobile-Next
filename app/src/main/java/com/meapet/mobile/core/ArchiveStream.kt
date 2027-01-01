@@ -260,7 +260,7 @@ class ArchiveStream private constructor(
                 head[4] == 0x27.toByte() && head[5] == 0x1C.toByte()
             ) {
                 val tmp = materialize(buffered)
-                return ArchiveStream(null, null, null, null, SevenZIndexed(tmp, SevenZFile(tmp)))
+                return ArchiveStream(null, null, null, null, SevenZIndexed(tmp, SevenZFile.builder().setFile(tmp).get()))
             }
 
             // gzip：解压后再嗅一层是 tar.gz 还是单文件

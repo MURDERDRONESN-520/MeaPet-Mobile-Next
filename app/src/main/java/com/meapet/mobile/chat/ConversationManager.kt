@@ -525,7 +525,7 @@ class ConversationManager(
             val turnId = messages[idx].turnId ?: messages[idx].id
             for (i in messages.indices) {
                 val m = messages[i]
-                val sameTurnAttachment = turnId != null && m.turnId == turnId && m.attachment != null
+                val sameTurnAttachment = m.turnId == turnId && m.attachment != null
                 if ((m.id == id || sameTurnAttachment) && !m.failed) {
                     messages[i] = m.copy(failed = true)
                 }

@@ -425,7 +425,6 @@ internal fun CallToolResult.toMcpCallResult(): McpCallResult {
                 else -> "[资源]"
             }
             is ResourceLink -> "[资源 ${block.uri}]"
-            else -> "[${block.type.value}]"
         }
     }.ifBlank { structuredContent?.toString().orEmpty() }
     return McpCallResult(isError = isError == true, text = text)

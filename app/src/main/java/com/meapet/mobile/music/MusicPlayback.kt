@@ -402,7 +402,7 @@ class MusicPlayback(
             // 焦点全交给 media3 自带的 AudioFocusManager：抄来的形制，App 侧不自写 AudioFocusRequest。
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setContentType(C.CONTENT_TYPE_MUSIC)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .setUsage(C.USAGE_MEDIA)
                     .build(),
                 /* handleAudioFocus = */ true,

@@ -40,7 +40,7 @@ interface FallbackPickStore {
     class InMemory : FallbackPickStore {
         private var state: PickState = PickState()
         override fun load(): PickState = state
-        override fun save(newState: PickState) { state = newState }
+        override fun save(state: PickState) { this.state = state }
     }
 }
 

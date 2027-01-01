@@ -230,14 +230,15 @@ class TtsTextNormalizer(
         if (value > MAX_JAPANESE_NUMBER) return null
 
         val unitIndex = unitIndexAfter(text, end)
-        val unit = unitIndex?.let { text[it] }
-        val unitIsJapanese = unit != null && unit in JA_UNIT_CHARS
-        if (unitIsJapanese && unitIndex != null) {
-            // 单位一律由读法接管：特殊表命中用专用读法，否则「基数 + 单位基准读音」，
-            // 不能只替换数字而把单位字符留在原文里（`いち時`）。
-            val reading = specialReading(value, unit!!)
-                ?: (japaneseCardinal(value)?.let { it + genericUnitReading(value, unit) })
-            if (reading != null) return NumberReading(reading, consumedChars = unitIndex + 1 - start)
+        if (unitIndex != null) {
+            val unit = text[unitIndex]
+            if (unit in JA_UNIT_CHARS) {
+                // 单位一律由读法接管：特殊表命中用专用读法，否则「基数 + 单位基准读音」，
+                // 不能只替换数字而把单位字符留在原文里（`いち時`）。
+                val reading = specialReading(value, unit)
+                    ?: (japaneseCardinal(value)?.let { it + genericUnitReading(value, unit) })
+                if (reading != null) return NumberReading(reading, consumedChars = unitIndex + 1 - start)
+            }
         }
         val cardinal = japaneseCardinal(value, standalone = true) ?: return null
         return NumberReading(cardinal, consumedChars = endExclusive - start)
