@@ -180,7 +180,7 @@ SOFTWARE.
     <string name="settings_about_tech_stack">Tech stack: Ayagami (Rust + wgpu) · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">Updates</string>
     <string name="settings_update_auto_check">Check for updates on launch</string>
-    <string name="settings_update_auto_check_desc">Silently checks for a new version when the app opens and only prompts when one is found; when off, updates can only be checked manually here</string>
+    <string name="settings_update_auto_check_desc">Silently checks for a new version when the app opens and prompts only when an update is found; when off, check manually here</string>
     <string name="settings_update_url_label">Update check URL (releases API)</string>
     <string name="settings_update_url_placeholder">Leave empty = don\'t check for updates</string>
     <string name="settings_update_url_hint">Gitee: https://gitee.com/api/v5/repos/owner/repo/releases  GitHub: https://api.github.com/repos/owner/repo/releases/latest</string>
@@ -321,7 +321,7 @@ SOFTWARE.
     <string name="upgrade_backup_dismiss">Skip export, accept risk</string>
     <string name="knowledge_backfill_wait_title">Writing your diary</string>
     <string name="knowledge_backfill_wait_status">Backfilling day by day: day %1$d of %2$d</string>
-    <string name="knowledge_backfill_wait_status_api">Writing %1$s: waiting for the model… (%2$d of %3$d days done)</string>
+    <string name="knowledge_backfill_wait_status_api">Backfilling %1$s: waiting for the model response… (%2$d of %3$d days done)</string>
     <string name="knowledge_backfill_wait_note">This window stays open until it finishes; quitting the app midway is safe — it resumes next launch.</string>
 
     <!-- Diary shell (DiaryPage / OverlayMenu / slash command): list/detail/edit + two entries -->
@@ -595,7 +595,7 @@ SOFTWARE.
     <string name="settings_protection_direction_enable">Enable (plaintext → ciphertext)</string>
     <string name="settings_protection_direction_restore">Restore (ciphertext → plaintext)</string>
     <string name="settings_protection_resume">Resume and finish the conversion</string>
-    <string name="settings_protection_inconsistent">The switch and the data on disk disagree (the conversion was interrupted by some other write). Applying it once more converges.</string>
+    <string name="settings_protection_inconsistent">The switch and the data on disk disagree (conversion was interrupted by another write). Apply once more to converge.</string>
     <string name="settings_protection_reapply">Apply again</string>
     <string name="settings_protection_bl_warning">Unlocking the Bootloader or flashing rotates the keys; local data will become undecryptable afterwards. Before doing so, turn encryption off here and wait for the restore to finish.</string>
     <string name="settings_protection_key_missing">Ciphertext exists on disk, but this device key is gone (changing the signature, flashing, or clearing data all cause this). The app cannot recover it — the only way forward is to discard that data and start clean.</string>
@@ -640,7 +640,7 @@ SOFTWARE.
     <string name="settings_screen_local_need_model">Import the vision model on this page first</string>
     <string name="settings_screen_local_on">On: screenshots and chat images are processed on this device (on-device reading and vision, 10–30 extra seconds)</string>
     <string name="settings_screen_local_off">Off: this device does not look at images — screenshots read text only, and chat images are no longer looked at on-device</string>
-    <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
+    <string name="settings_screen_local_locked">The cloud channel is selected, so local options are disabled: to use on-device vision, first turn off both cloud options above.</string>
     <string name="settings_screen_section_auto">Periodic look</string>
     <string name="settings_screen_auto_enable">Enable periodic look</string>
     <string name="settings_screen_auto_on">On: looks at the screen and replies every x±P seconds (skips when the screen is off; failures stay quiet)</string>
@@ -787,7 +787,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted when the chat is cleared; clearing app data also removes it</string>
     <string name="privacy_section_backup">4. Data export &amp; automatic backup</string>
     <string name="privacy_backup_bullet_1">The app does not participate in system automatic backup or device migration: cloud backups and device migration never carry the data of this app</string>
-    <string name="privacy_backup_bullet_2">To take your data to another device, export it yourself under \"Settings → Data &amp; backup\"</string>
+    <string name="privacy_backup_bullet_2">To move your data to another device, export it yourself under Settings → Data &amp; backup</string>
     <string name="privacy_backup_bullet_3">The export is written to a single zip at a location you choose in the system panel; the process never touches the network and uploads nothing</string>
     <string name="privacy_backup_bullet_4">Package contents follow your selections: preferences (API URL, model name, etc.), chat history, memory, wallpaper. The API key, privacy consent flags and developer options are never included</string>
     <string name="privacy_backup_bullet_5">The package is encrypted with AES-256; the passphrase is entirely yours and is never stored by the app. If the passphrase is lost, the package cannot be opened, and the developer offers no recovery</string>
@@ -949,7 +949,7 @@ SOFTWARE.
     <string name="petform_wash_err_source_missing">Can\'t find this form (it may have been deleted)</string>
     <string name="petform_wash_err_not_live2d">Only Live2D forms can be washed, not images</string>
     <string name="petform_wash_busy">Saving the washed form…</string>
-    <string name="petform_wash_err_model_json_missing">mea.model3.json is missing from this form, so its moc3 can\'t be located</string>
+    <string name="petform_wash_err_model_json_missing">mea.model3.json is missing from this form directory; cannot locate the moc3</string>
     <string name="petform_wash_err_moc_missing">The moc3 referenced by model3.json is not in the directory: %1$s</string>
     <string name="petform_wash_err_parse">moc3 parse failed: %1$s</string>
     <string name="petform_wash_err_verify">Patch read-back check failed; nothing was saved. Source form untouched.</string>
@@ -1063,7 +1063,7 @@ SOFTWARE.
     <string name="chat_send_failed_hint">Send failed — check the network and API key</string>
     <string name="chat_error_config_incomplete">API URL or model is not configured. Set it up in the provider page first.</string>
     <string name="chat_retry_failed">Retry failed</string>
-    <string name="chat_retry_target_unavailable">The original message and attachments could not be verified. History was kept; enter the message or attach the files again to send.</string>
+    <string name="chat_retry_target_unavailable">The original message and attachments of this round could not be verified. History is kept; re-enter the message or re-attach the files to send.</string>
     <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d kept as-is</string>
     <string name="chat_compact_failed_hint">Compact failed; history left unchanged</string>
     <!-- error-passthrough A1: the reason (verdict + gateway text) goes inside the parentheses -->
@@ -1077,7 +1077,7 @@ SOFTWARE.
     <string name="backup_staged_cleared">Cleared the selected file</string>
     <string name="backup_select_package_first">Select an export package first</string>
     <string name="backup_nothing_selected">No categories selected</string>
-    <string name="backup_import_done_fmt">Imported %1$d categories (%2$d bytes in total); the package was exported at %3$s.</string>
+    <string name="backup_import_done_fmt">Imported %1$d categories (%2$d bytes total); package export time: %3$s.</string>
     <string name="backup_import_failed_prefix">"Import failed: "</string>
     <string name="backup_convert_failed_title">Data conversion failed</string>
     <string name="backup_convert_failed_body">This data could not be converted to the current version and has been kept exactly as is. Restore it from a backup exported earlier.</string>
@@ -1180,7 +1180,7 @@ SOFTWARE.
     <string name="backup_inspect_missing_manifest">manifest.json is missing</string>
     <string name="backup_inspect_unknown_path_fmt">Unknown path in the package: %1$s</string>
     <string name="backup_inspect_unregistered_fmt">The entry is not registered in the manifest: %1$s</string>
-    <string name="backup_inspect_schema_unsupported_fmt">Entry %1$s: schema %2$s is not supported (supported values: %3$s)</string>
+    <string name="backup_inspect_schema_unsupported_fmt">Entry %1$s: schema %2$s is not supported (supported: %3$s)</string>
     <string name="backup_inspect_duplicate_entry_fmt">Duplicate entry for the same category: %1$s</string>
     <string name="backup_inspect_size_mismatch_fmt">Entry %1$s byte count mismatch: manifest=%2$d, actual=%3$d</string>
     <string name="backup_inspect_oversize_fmt">A text entry exceeds %1$d MiB after decompression; refusing to read it fully into memory</string>
@@ -1201,7 +1201,7 @@ SOFTWARE.
     <string name="tts_model_file_too_large_fmt">File is too large: %1$s</string>
     <string name="tts_model_zip_missing_fmt">The resource pack is missing models: %1$s</string>
     <string name="tts_model_import_ok">Import successful</string>
-    <string name="tts_model_zip_invalid_en">Invalid English voice pack: tts.json is unreadable or sample rate is not 44100</string>
+    <string name="tts_model_zip_invalid_en">Invalid English voice pack: tts.json is unparseable, or the sample rate is not 44100</string>
     <string name="tts_model_zip_incomplete">Import failed: files are incomplete</string>
 
     <!-- Batch E: slash command help texts (command names themselves stay as-is) -->
@@ -1369,7 +1369,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="settings_web_search_desc_off">Web search off</string>
     <string name="settings_web_search_desc_deepseek">DeepSeek search\nRequires your main model to be DeepSeek\nIncurs charges</string>
     <string name="settings_web_search_desc_anysearch">AnySearch anonymous search</string>
-    <string name="settings_web_search_desc_custom">Your own OpenAI / Anthropic compatible search service\nServer must support web search tools</string>
+    <string name="settings_web_search_desc_custom">Your own search service\nRequests /search and /fetch, authenticated per the selected protocol</string>
 
     <string name="affection_title">Relationship</string>
     <string name="affection_back">Back</string>
@@ -1396,7 +1396,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="talk_to_mea_draft_kept">Unsent draft kept; selected text copied to clipboard</string>
 
     <!-- Floating double-tap menu "Toolbox" collapsible group -->
-    <string name="overlay_touch_follow_needs_shizuku">Shizuku is not authorized, so global finger-follow is off (touch inside the overlay still works)</string>
+    <string name="overlay_touch_follow_needs_shizuku">Shizuku is not authorized, so global finger-follow is unavailable (touch inside the overlay still works)</string>
     <string name="overlay_menu_toolbox">Toolbox</string>
     <string name="settings_section_toolbox">Extensions</string>
     <string name="settings_toolbox_enable">Enable toolbox group</string>

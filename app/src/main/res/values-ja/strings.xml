@@ -180,7 +180,7 @@ SOFTWARE.
     <string name="settings_about_tech_stack">技術スタック：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">更新</string>
     <string name="settings_update_auto_check">起動時に更新を自動チェック</string>
-    <string name="settings_update_auto_check_desc">アプリ起動時に新バージョンを静かに確認し、更新があるときだけ通知します。オフにすると、ここでの手動チェックのみになります</string>
+    <string name="settings_update_auto_check_desc">アプリ起動時に新バージョンを静かに確認し、更新検出時のみ通知します。オフの場合はここでの手動チェックのみです</string>
     <string name="settings_update_url_label">更新チェック URL（releases API）</string>
     <string name="settings_update_url_placeholder">空欄 = 更新をチェックしない</string>
     <string name="settings_update_url_hint">Gitee：https://gitee.com/api/v5/repos/所有者/リポジトリ/releases　GitHub：https://api.github.com/repos/所有者/リポジトリ/releases/latest</string>
@@ -321,7 +321,7 @@ SOFTWARE.
     <string name="upgrade_backup_dismiss">書き出さずリスクを受け入れる</string>
     <string name="knowledge_backfill_wait_title">日記を書き戻しています</string>
     <string name="knowledge_backfill_wait_status">日ごとに書き戻しています：%2$d 日中の %1$d 日目</string>
-    <string name="knowledge_backfill_wait_status_api">%1$s の日記を書き戻しています：モデルの応答を待っています…（%3$d 日中 %2$d 日完了）</string>
+    <string name="knowledge_backfill_wait_status_api">%1$s を補完書き込み中：モデルの応答を待っています…（%2$d/%3$d 日完了）</string>
     <string name="knowledge_backfill_wait_note">終わるまでこのダイアログは閉じられません。途中でアプリを終了しても、次回の起動時に続きから再開します。</string>
 
     <!-- 日記シェル（DiaryPage / OverlayMenu / スラッシュコマンド）：一覧・詳細・編集＋2つの入口 -->
@@ -638,7 +638,7 @@ SOFTWARE.
     <string name="settings_screen_local_need_model">先にこのページで画像認識モデルをインポート</string>
     <string name="settings_screen_local_on">オン：スクリーン画像とチャット添付画像を端末内で処理します（端末内での文字読み取り＋画像認識、追加で 10〜30 秒かかります）</string>
     <string name="settings_screen_local_off">オフ：端末内では画像を見ません——スクリーンはテキストのみ読み取り、チャットの添付画像も端末内で見ません</string>
-    <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
+    <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの項目は無効です。端末内画像認識に切り替えるには、先に上のクラウド 2 モードをオフにしてください。</string>
     <string name="settings_screen_section_auto">周期的に見る</string>
     <string name="settings_screen_auto_enable">周期的に見るを有効化</string>
     <string name="settings_screen_auto_on">オン：x±P 秒ごとに画面を見て返答します（画面オフはスキップ、失敗してもうるさくしません）</string>
@@ -785,7 +785,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_9">本機に保存された画面文字は会話とともに保存され、会話の消去時に一緒に削除されます。アプリのデータの消去でも削除できます</string>
     <string name="privacy_section_backup">四、データのエクスポートと自動バックアップ</string>
     <string name="privacy_backup_bullet_1">本アプリはシステムの自動バックアップや端末移行に参加しません。クラウドバックアップや機種変更時、本アプリのデータが持ち出されることはありません</string>
-    <string name="privacy_backup_bullet_2">データを別の端末に持ち出すときは、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
+    <string name="privacy_backup_bullet_2">データを別の端末へ移す際は、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
     <string name="privacy_backup_bullet_3">エクスポートは単一の zip として書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、アップロードも行いません</string>
     <string name="privacy_backup_bullet_4">パッケージに含む内容はチェック次第です：設定（API アドレス・モデル名など）、会話履歴、メモリ、壁紙。API キー・プライバシー同意フラグ・開発者オプションは含みません</string>
     <string name="privacy_backup_bullet_5">パッケージは AES-256 で暗号化され、パスフレーズは完全にあなたの設定です。アプリは保持しません。パスフレーズを失ってもパッケージは開けず、開発者が復元手段を提供することはありません</string>
@@ -947,7 +947,7 @@ SOFTWARE.
     <string name="petform_wash_err_source_missing">このフォームが見つかりません（削除された可能性）</string>
     <string name="petform_wash_err_not_live2d">水印除去は Live2D フォームのみ、画像は対象外です</string>
     <string name="petform_wash_busy">水印除去フォームを保存中…</string>
-    <string name="petform_wash_err_model_json_missing">このフォームのフォルダに mea.model3.json がないため moc3 を特定できません</string>
+    <string name="petform_wash_err_model_json_missing">このフォームのディレクトリに mea.model3.json がなく、moc3 を特定できません</string>
     <string name="petform_wash_err_moc_missing">model3.json が指す moc3 がフォルダにありません：%1$s</string>
     <string name="petform_wash_err_parse">moc3 の解析に失敗：%1$s</string>
     <string name="petform_wash_err_verify">パッチの読み戻し検証に失敗したため保存しませんでした。元フォームは無変更です。</string>
@@ -1061,7 +1061,7 @@ SOFTWARE.
     <string name="chat_send_failed_hint">送信失敗。ネットワークと API キーを確認してください</string>
     <string name="chat_error_config_incomplete">API アドレスまたはモデルが未設定です。プロバイダー画面で設定してください。</string>
     <string name="chat_retry_failed">再試行失敗</string>
-    <string name="chat_retry_target_unavailable">元のメッセージと添付ファイルを確認できません。履歴は保持されています。もう一度入力するか、添付してから送信してください。</string>
+    <string name="chat_retry_target_unavailable">このラウンドの元のメッセージと添付ファイルを確認できません。履歴は保持されています。再入力または添付し直して送信してください。</string>
     <string name="chat_compact_done_fmt">古い会話 %1$d 件を前情摘要に圧縮し、直近 %2$d 件はそのまま残しました</string>
     <string name="chat_compact_failed_hint">圧縮失敗。履歴は元のままです</string>
     <!-- error-passthrough A1：兜底句は真因の代わりに使わない。判定＋サーバー原文を括弧内に入れる -->
@@ -1075,7 +1075,7 @@ SOFTWARE.
     <string name="backup_staged_cleared">選択したファイルを消去しました</string>
     <string name="backup_select_package_first">先にエクスポートパッケージを選択してください</string>
     <string name="backup_nothing_selected">カテゴリが何も選択されていません</string>
-    <string name="backup_import_done_fmt">%1$d 種類の内容をインポートしました（計 %2$d バイト）。パッケージの書き出し時刻は %3$s です。</string>
+    <string name="backup_import_done_fmt">%1$d 種類の内容をインポートしました（計 %2$d バイト）。パッケージのエクスポート時刻：%3$s。</string>
     <string name="backup_import_failed_prefix">インポート失敗：</string>
     <string name="backup_convert_failed_title">データ変換に失敗しました</string>
     <string name="backup_convert_failed_body">このデータは現行バージョンへ変換できませんでした。一切変更せず元のまま保持しています。以前エクスポートしたバックアップから復元してください。</string>
@@ -1178,7 +1178,7 @@ SOFTWARE.
     <string name="backup_inspect_missing_manifest">manifest.json がありません</string>
     <string name="backup_inspect_unknown_path_fmt">パッケージ内の不明なパス：%1$s</string>
     <string name="backup_inspect_unregistered_fmt">manifest に登録されていないエントリ：%1$s</string>
-    <string name="backup_inspect_schema_unsupported_fmt">エントリ %1$s の schema=%2$s は未対応です（対応値 %3$s）</string>
+    <string name="backup_inspect_schema_unsupported_fmt">エントリ %1$s の schema=%2$s は未対応です（対応値：%3$s）</string>
     <string name="backup_inspect_duplicate_entry_fmt">同カテゴリのエントリが重複しています：%1$s</string>
     <string name="backup_inspect_size_mismatch_fmt">エントリ %1$s のバイト数が一致しません：manifest=%2$d、実際=%3$d</string>
     <string name="backup_inspect_oversize_fmt">テキストエントリの解凍後サイズが %1$d MiB を超えるため、メモリへの一括読み込みを拒否しました</string>
@@ -1199,7 +1199,7 @@ SOFTWARE.
     <string name="tts_model_file_too_large_fmt">ファイルが大きすぎます：%1$s</string>
     <string name="tts_model_zip_missing_fmt">リソースパックにモデルがありません：%1$s</string>
     <string name="tts_model_import_ok">インポートしました</string>
-    <string name="tts_model_zip_invalid_en">英語音声パックが不正です：tts.json を読み込めないか、サンプルレートが 44100 ではありません</string>
+    <string name="tts_model_zip_invalid_en">英語音声モデルパックが不正です：tts.json を解析できないか、サンプルレートが 44100 でありません</string>
     <string name="tts_model_zip_incomplete">インポートに失敗しました：ファイルが不完全です</string>
 
     <!-- バッチE：スラッシュコマンドのヘルプ文（コマンド名自体は移行しない） -->
@@ -1367,7 +1367,7 @@ SOFTWARE.
     <string name="settings_web_search_desc_off">ウェブ検索オフ</string>
     <string name="settings_web_search_desc_deepseek">DeepSeek 検索\nメインモデルが DeepSeek であること\n料金が発生します</string>
     <string name="settings_web_search_desc_anysearch">AnySearch 匿名検索</string>
-    <string name="settings_web_search_desc_custom">自前の純粋な検索サービス\n/search と /fetch を呼び、選択したプロトコルで認証</string>
+    <string name="settings_web_search_desc_custom">自前の検索サービス\n/search と /fetch にリクエストし、選択したプロトコルで認証</string>
 
     <string name="affection_title">関係</string>
     <string name="affection_back">戻る</string>
@@ -1394,7 +1394,7 @@ SOFTWARE.
     <string name="talk_to_mea_draft_kept">未送信の下書きを保持し、選択文字をクリップボードにコピーしました</string>
 
     <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
-    <string name="overlay_touch_follow_needs_shizuku">Shizuku が許可されていないため、画面全体の指追従は使えません（オーバーレイ内のタッチは有効）</string>
+    <string name="overlay_touch_follow_needs_shizuku">Shizuku が未許可のため、グローバルな指追従は利用できません（オーバーレイ内のタッチは有効）</string>
     <string name="overlay_menu_toolbox">ツールボックス</string>
     <string name="settings_section_toolbox">拡張</string>
     <string name="settings_toolbox_enable">ツールボックスを有効にする</string>

@@ -181,7 +181,7 @@ SOFTWARE.
     <string name="settings_about_tech_stack">技术栈：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">更新</string>
     <string name="settings_update_auto_check">启动时自动检查更新</string>
-    <string name="settings_update_auto_check_desc">打开 App 时静默检测新版本，发现更新才会提示；关闭后仅可在此手动检查</string>
+    <string name="settings_update_auto_check_desc">打开 App 时静默检测新版本，发现更新才提示；关闭后仅可在此手动检查</string>
     <string name="settings_update_url_label">更新检查地址（releases API）</string>
     <string name="settings_update_url_placeholder">留空 = 不检查更新</string>
     <string name="settings_update_url_hint">Gitee：https://gitee.com/api/v5/repos/所有者/仓库/releases　GitHub：https://api.github.com/repos/所有者/仓库/releases/latest</string>
@@ -322,7 +322,7 @@ SOFTWARE.
     <string name="upgrade_backup_dismiss">不导出，接受风险</string>
     <string name="knowledge_backfill_wait_title">正在补写日记</string>
     <string name="knowledge_backfill_wait_status">正在逐天补写：第 %1$d 天，共 %2$d 天</string>
-    <string name="knowledge_backfill_wait_status_api">正在补写 %1$s：等模型回复…（已完成 %2$d/%3$d 天）</string>
+    <string name="knowledge_backfill_wait_status_api">正在补写 %1$s：等待模型回复…（已完成 %2$d/%3$d 天）</string>
     <string name="knowledge_backfill_wait_note">写完前这个弹窗不能关；中途退出应用也不要紧，下次打开会接着补。</string>
 
     <!-- 日记展示壳（DiaryPage / OverlayMenu / 斜杠）：列表/详情/编辑 + 双入口 -->
@@ -596,7 +596,7 @@ SOFTWARE.
     <string name="settings_protection_direction_enable">开启（明文→密文）</string>
     <string name="settings_protection_direction_restore">还原（密文→明文）</string>
     <string name="settings_protection_resume">继续完成转换</string>
-    <string name="settings_protection_inconsistent">开关与磁盘上的存量不一致（转换期间被别的写入打断过）。再应用一次即收敛。</string>
+    <string name="settings_protection_inconsistent">开关与磁盘存量不一致（转换期间被其他写入打断）。再次应用即可收敛。</string>
     <string name="settings_protection_reapply">再应用一次</string>
     <string name="settings_protection_bl_warning">解锁 Bootloader 或刷机将轮换密钥，此后本机数据将无法解密。执行该操作前，请先在此关闭加密并等待还原完成。</string>
     <string name="settings_protection_key_missing">磁盘上有密文，但本机密钥已不在（更换签名、刷机、清除数据均会导致）。应用侧无法恢复——唯一出路是作废这批旧数据，从干净状态重新开始。</string>
@@ -641,7 +641,7 @@ SOFTWARE.
     <string name="settings_screen_local_need_model">需先在本页导入本地识图模型</string>
     <string name="settings_screen_local_on">已开启：截屏画面与聊天所选图片均在本机处理（本机读字＋看图，额外耗时 10–30 秒）</string>
     <string name="settings_screen_local_off">关闭中：本机不看画面——截屏只读文字，聊天里的图不再本机看</string>
-    <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
+    <string name="settings_screen_local_locked">已选云端通道，本地项暂不可用：如需本机看图，请先关闭上方两档云端选项。</string>
     <string name="settings_screen_section_auto">周期看</string>
     <string name="settings_screen_auto_enable">启用周期看</string>
     <string name="settings_screen_auto_on">已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）</string>
@@ -790,7 +790,7 @@ SOFTWARE.
     <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话时一并删除；也可通过清除应用数据删除</string>
     <string name="privacy_section_backup">四、数据导出与自动备份</string>
     <string name="privacy_backup_bullet_1">本应用不参与系统自动备份与设备迁移：云备份、换机迁移均不会带走本应用数据</string>
-    <string name="privacy_backup_bullet_2">需要把数据带到另一台设备时，由你在「设置 → 数据与备份」里自行导出</string>
+    <string name="privacy_backup_bullet_2">如需将数据带往其他设备，请在「设置 → 数据与备份」中自行导出</string>
     <string name="privacy_backup_bullet_3">导出写入单个 zip 文件，保存位置由你在系统面板选择；全程不经网络、不上传任何服务器</string>
     <string name="privacy_backup_bullet_4">包内内容取决于勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、壁纸。API Key、隐私授权标记与开发者选项不进包</string>
     <string name="privacy_backup_bullet_5">包以 AES-256 加密，口令完全由你设定，应用不予留存。口令遗失则包无法打开，开发者不提供找回途径</string>
@@ -952,7 +952,7 @@ SOFTWARE.
     <string name="petform_wash_err_source_missing">找不到这套形象（可能已被删除）</string>
     <string name="petform_wash_err_not_live2d">只有 Live2D 形象能去水印，图片不行</string>
     <string name="petform_wash_busy">正在另存去水印形象…</string>
-    <string name="petform_wash_err_model_json_missing">这套形象目录里没有 mea.model3.json，无法定位 moc3</string>
+    <string name="petform_wash_err_model_json_missing">该形象目录缺少 mea.model3.json，无法定位 moc3</string>
     <string name="petform_wash_err_moc_missing">model3.json 指向的 moc3 不在目录里：%1$s</string>
     <string name="petform_wash_err_parse">moc3 解析失败：%1$s</string>
     <string name="petform_wash_err_verify">补丁回读校验未通过，未另存；源形象未改动</string>
@@ -1066,7 +1066,7 @@ SOFTWARE.
     <string name="chat_send_failed_hint">发送失败，请检查网络和 API Key</string>
     <string name="chat_error_config_incomplete">尚未配置 API 地址或模型，请先在供应商页填好</string>
     <string name="chat_retry_failed">重试失败</string>
-    <string name="chat_retry_target_unavailable">无法确认这轮的原消息和附件。已保留历史，请重新输入或添加附件后发送。</string>
+    <string name="chat_retry_target_unavailable">无法确认本轮原始消息与附件。历史已保留，请重新输入或添加附件后发送。</string>
     <string name="chat_compact_done_fmt">已把 %1$d 条旧对话压成前情摘要，最近 %2$d 条原样留着</string>
     <string name="chat_compact_failed_hint">压缩失败，历史原样保留</string>
     <!-- error-passthrough A1：兜底句不再顶替真因，真因（判语+网关原文）插在括号里 -->
@@ -1080,7 +1080,7 @@ SOFTWARE.
     <string name="backup_staged_cleared">已清除所选文件</string>
     <string name="backup_select_package_first">请先选择导出包</string>
     <string name="backup_nothing_selected">没有勾选任何类别</string>
-    <string name="backup_import_done_fmt">已导入 %1$d 类内容（共 %2$d 字节），包内导出时间为 %3$s。</string>
+    <string name="backup_import_done_fmt">已导入 %1$d 类内容（共 %2$d 字节）；包内导出时间 %3$s。</string>
     <string name="backup_import_failed_prefix">导入失败：</string>
     <string name="backup_convert_failed_title">数据转换失败</string>
     <string name="backup_convert_failed_body">该数据未能转换到当前版本，已原样保留、未作任何改动。请用先前导出的备份包恢复。</string>
@@ -1187,9 +1187,9 @@ SOFTWARE.
     <string name="backup_inspect_missing_manifest">缺 manifest.json</string>
     <string name="backup_inspect_unknown_path_fmt">包内未知路径：%1$s</string>
     <string name="backup_inspect_unregistered_fmt">manifest 未登记该条目：%1$s</string>
-    <string name="backup_inspect_schema_unsupported_fmt">条目 %1$s schema=%2$s 不支持（支持值 %3$s）</string>
+    <string name="backup_inspect_schema_unsupported_fmt">条目 %1$s 的 schema=%2$s 不受支持（支持值：%3$s）</string>
     <string name="backup_inspect_duplicate_entry_fmt">同类别重复条目：%1$s</string>
-    <string name="backup_inspect_size_mismatch_fmt">条目 %1$s 字节数不符：manifest=%2$d 实际=%3$d</string>
+    <string name="backup_inspect_size_mismatch_fmt">条目 %1$s 字节数不符：manifest=%2$d，实际=%3$d</string>
     <string name="backup_inspect_oversize_fmt">文本条目解压后超过 %1$d MiB，拒绝整读进内存</string>
     <string name="backup_format_manifest_unparsable_fmt">manifest.json 无法解析：%1$s</string>
     <string name="backup_format_unsupported_fmt">format 不支持：%1$d（零迁移，不等即拒）</string>
@@ -1208,7 +1208,7 @@ SOFTWARE.
     <string name="tts_model_file_too_large_fmt">文件过大：%1$s</string>
     <string name="tts_model_zip_missing_fmt">资源包缺少模型：%1$s</string>
     <string name="tts_model_import_ok">导入成功</string>
-    <string name="tts_model_zip_invalid_en">英文语音模型包无效：tts.json 不可解析或采样率不是 44100</string>
+    <string name="tts_model_zip_invalid_en">英文语音模型包无效：tts.json 无法解析，或采样率非 44100</string>
     <string name="tts_model_zip_incomplete">导入失败：文件不完整</string>
 
     <!-- 批E：斜杠命令帮助文案（命令名本体不迁） -->
@@ -1377,7 +1377,7 @@ SOFTWARE.
     <string name="settings_web_search_desc_off">关闭联网</string>
     <string name="settings_web_search_desc_deepseek">DeepSeek检索\n需要主模型为DeepSeek的\n且会花钱</string>
     <string name="settings_web_search_desc_anysearch">AnySearch匿名搜索</string>
-    <string name="settings_web_search_desc_custom">你自己的纯搜索服务\n请求 /search 与 /fetch，按所选协议鉴权</string>
+    <string name="settings_web_search_desc_custom">自有搜索服务\n请求 /search 与 /fetch，按所选协议鉴权</string>
 
     <string name="affection_title">关系</string>
     <string name="affection_back">返回</string>
@@ -1405,7 +1405,7 @@ SOFTWARE.
     <string name="talk_to_mea_draft_kept">已有未发送内容，新选中的文字已复制到剪贴板</string>
 
     <!-- 悬浮窗双击菜单「小工具」折叠合集 -->
-    <string name="overlay_touch_follow_needs_shizuku">未获得 Shizuku 授权，全局跟手不可用（悬浮窗内触摸仍可跟手）</string>
+    <string name="overlay_touch_follow_needs_shizuku">未获 Shizuku 授权，全局跟手不可用（悬浮窗内触摸仍可跟手）</string>
     <string name="overlay_menu_toolbox">小工具</string>
     <string name="settings_section_toolbox">拓展</string>
     <string name="settings_toolbox_enable">启用小工具组</string>
