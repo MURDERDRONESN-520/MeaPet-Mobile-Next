@@ -1469,18 +1469,19 @@ private val DAY_DIVIDER_LINE_WIDTH = 50.dp
  * 纯函数（zone 可注入）便于 JVM 单测，不依赖 Android。
  *
  * @param previousTs 上一条可见消息时间戳；null（列表首条）时总是给出当天文案
+ * @param today 参考的“今天”（默认取设备本地日期，测试可注入钉死日期）
  */
 internal fun dayDividerLabel(
     previousTs: Long?,
     currentTs: Long,
     zone: ZoneId = ZoneId.systemDefault(),
+    today: LocalDate = LocalDate.now(zone),
 ): String? {
     val current = Instant.ofEpochMilli(currentTs).atZone(zone).toLocalDate()
     if (previousTs != null) {
         val previous = Instant.ofEpochMilli(previousTs).atZone(zone).toLocalDate()
         if (previous == current) return null
     }
-    val today = LocalDate.now(zone)
     return when {
         current == today -> "今天"
         current == today.minusDays(1) -> "昨天"
