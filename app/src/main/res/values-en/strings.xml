@@ -214,7 +214,7 @@ SOFTWARE.
     <string name="settings_context_window_label">Model context window (tokens)</string>
     <string name="settings_context_window_help_fmt">Window of %1$d tokens; the budget already subtracts the %2$d-token output reserve plus headroom. Lowering this never deletes history.</string>
     <string name="settings_context_window_invalid">Enter an integer greater than 0 (token count)</string>
-    <string name="settings_context_window_too_small_fmt">This window cannot fit the %1$d-token output reserve plus headroom — lower MaxToken above, or enter a larger window</string>
+    <string name="settings_context_window_too_small_fmt">This window cannot fit the %1$d-token output reserve plus headroom — lower MaxToken above, or enter a larger window value</string>
 
     <!-- AppearanceSettings.kt（含主题预设名） -->
     <string name="settings_section_form">Pet</string>
@@ -409,10 +409,10 @@ SOFTWARE.
     <string name="settings_dev_click_probability">Tap probability</string>
     <string name="settings_dev_probability_desc">While the switch is on, each tap still uses this probability (0–100) to decide whether a poem is actually fetched; 0 = never, 100 = every time.</string>
     <string name="settings_dev_probability_label" formatted="false">Probability (%)</string>
-    <string name="settings_dev_search_probability_desc">Search-line probability (joins the draw when keyword search is active): the two lines draw separately, with search taking priority; 0 = never, 100 = every time. The default is 100 and doesn\'t affect the random line\'s probability.</string>
+    <string name="settings_dev_search_probability_desc">Search-line probability (participates in the draw when keyword search is active): the two lines draw separately, search takes priority; 0 = never, 100 = always. Default 100; independent of the random-line probability.</string>
     <string name="settings_dev_search_probability_label" formatted="false">Search-line probability (%)</string>
     <string name="settings_dev_reset_opening_guard">Reset daily opening guard</string>
-    <string name="settings_dev_reset_opening_guard_desc">Clears the already-ran-today record so the next hot start can rerun the daily opening (used to retest the falsification 3 API route); toggles, ack state and API config are untouched.</string>
+    <string name="settings_dev_reset_opening_guard_desc">Clears the \"opening already run today\" record so the next hot start can rerun the daily opening (used to re-verify the three-route re-run); toggles, ack state and API config are untouched.</string>
     <string name="settings_dev_show_tap_zones">Show touch T-zones</string>
     <string name="settings_dev_show_tap_zones_desc">Draws hit boxes and zone lines on the main screen: red boxes = tappable regions, green lines = upper-body and left/right lower-body boundaries, intersections = rectangle centers (they move with the form and cannot be placed separately). What you see is exactly the hit-test geometry: if a box does not line up with the character, it genuinely does not.</string>
 
@@ -574,8 +574,8 @@ SOFTWARE.
     <string name="settings_data_mgmt_count_bytes_fmt">%1$d items · %2$s</string>
     <string name="settings_data_cleared_fmt">Cleared %1$s (%2$d items)</string>
     <string name="settings_data_confirm_clear_title">Confirm clear</string>
-    <string name="settings_data_confirm_clear_body">This will clear all of “%1$s” on this device. Clearing is irreversible: there is no recycle bin and no undo window, and cleared content can only be restored from a backup package exported beforehand.</string>
-    <string name="settings_data_confirm_clear_settings_extra">This row empties the whole settings table: placement, language, theme, provider configuration and everything else — equivalent to a factory reset. API keys and consent flags are included.</string>
+    <string name="settings_data_confirm_clear_body">This will erase all of \"%1$s\" on this device. Erasure is irreversible: no recycle bin, no undo — erased content can only be restored from a backup exported beforehand.</string>
+    <string name="settings_data_confirm_clear_settings_extra">This row empties the entire settings table: placement, language, theme, provider configuration — everything, equivalent to a factory reset. Keys and consent flags are included.</string>
     <string name="settings_data_confirm_clear_ok">Confirm clear</string>
     <string name="settings_data_confirm_clear_cancel">Not now</string>
 
@@ -586,19 +586,19 @@ SOFTWARE.
     <string name="settings_protection_untrusted">This device is untrusted or reports no boot state; the feature isn\'t offered</string>
     <string name="settings_protection_on">On: new writes and existing data all land as ciphertext</string>
     <string name="settings_protection_off">Off (factory default): the disk stores plaintext</string>
-    <string name="settings_protection_unlocked_boot">This device\'s boot state isn\'t the locked profile (%1$s). An unlocked device is managed by its owner; at-rest encryption is no longer necessary, isn\'t offered here, and there is no \"enable anyway\".</string>
+    <string name="settings_protection_unlocked_boot">The device boot state is not the locked profile (%1$s). An unlocked device is managed by its owner; at-rest encryption is no longer necessary, is not offered here, and there is no \"enable anyway\" option.</string>
     <string name="settings_protection_unreadable_boot">This device\'s boot state can\'t be read (%1$s); when it can\'t be reported, we treat it as untrusted — at-rest encryption isn\'t offered.</string>
     <string name="settings_protection_trusted">The trusted verdict comes from the device\'s self-reported boot-lock state (%1$s). We can\'t vouch for a device\'s self-reported reading.</string>
     <string name="settings_protection_progress_fmt">Converting %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · Just finished: %1$s"</string>
-    <string name="settings_protection_leftover_fmt">The previous %1$s didn\'t finish (%2$d/%3$d steps done). A half-finished state doesn\'t destroy data — every file states for itself whether it\'s ciphertext or plaintext; just run it to completion.</string>
+    <string name="settings_protection_leftover_fmt">The previous %1$s did not finish (%2$d/%3$d steps done). An interrupted run does not corrupt data — each file marks itself as ciphertext or plaintext; simply run it to completion.</string>
     <string name="settings_protection_direction_enable">Enable (plaintext → ciphertext)</string>
     <string name="settings_protection_direction_restore">Restore (ciphertext → plaintext)</string>
     <string name="settings_protection_resume">Resume and finish the conversion</string>
     <string name="settings_protection_inconsistent">The switch and the data on disk disagree (the conversion was interrupted by some other write). Applying it once more converges.</string>
     <string name="settings_protection_reapply">Apply again</string>
-    <string name="settings_protection_bl_warning">Planning to unlock the Bootloader or flash the device? That rotates the keys, and local data will never decrypt again. Before taking that step, turn encryption off here and let the restore finish.</string>
-    <string name="settings_protection_key_missing">There is ciphertext on disk, but this device\'s key is gone (a signature change, flashing, or clearing data all do this). The app can\'t save it — the only way forward is to invalidate that old data and start clean.</string>
+    <string name="settings_protection_bl_warning">Unlocking the Bootloader or flashing rotates the keys; local data will become undecryptable afterwards. Before doing so, turn encryption off here and wait for the restore to finish.</string>
+    <string name="settings_protection_key_missing">Ciphertext exists on disk, but this device key is gone (changing the signature, flashing, or clearing data all cause this). The app cannot recover it — the only way forward is to discard that data and start clean.</string>
     <string name="settings_protection_reset">Reset encryption (old data invalidated)</string>
     <string name="settings_protection_discard_title">Invalidate undecryptable old data?</string>
     <string name="settings_protection_discard_body">This deletes local chat and memory ciphertext files, clears the undecryptable API key, and disables at-rest encryption. Deletions are irreversible. Export from the system panel before continuing — note: decryption for export requires this same key, so content on a device that lost the key cannot be exported.</string>
@@ -752,7 +752,7 @@ SOFTWARE.
     <!-- Pet artwork hit-box calibration (pet-hitbox-debt: pencil dialog with two numeric fields) -->
     <string name="pet_adjust_calib_cd">Calibrate this artwork\'s hit box</string>
     <string name="pet_adjust_calib_title">Artwork hit-box calibration</string>
-    <string name="pet_adjust_calib_hint">An artwork may not be centered in the picture the way its tappable area assumes. Enter two numbers to align the hit box with the character (affects touch zones only, the picture does not move).</string>
+    <string name="pet_adjust_calib_hint">The visual center of the artwork may not match its tappable area. Enter two values to align the hit region with the character (affects touch zones and partitions only; the picture does not move).</string>
     <string name="pet_adjust_calib_x_label">Horizontal offset (% of screen width)</string>
     <string name="pet_adjust_calib_y_label">Vertical offset (% of screen height)</string>
     <string name="pet_adjust_calib_x_hint">Positive = right</string>
@@ -789,7 +789,7 @@ SOFTWARE.
     <string name="privacy_backup_bullet_1">The app does not take part in the system\'s automatic backup or device migration: cloud backups and phone-to-phone migration will not carry this app\'s data away</string>
     <string name="privacy_backup_bullet_2">To take your data to another device, export it yourself under \"Settings → Data &amp; backup\"</string>
     <string name="privacy_backup_bullet_3">The export is written as a zip file to a location you pick in the system panel; the whole process never touches the network and uploads to no server</string>
-    <string name="privacy_backup_bullet_4">What goes into the package follows your ticks: preferences (API URL, model name, etc.), chat history, memory, background wallpaper. The API Key, privacy consent flags and developer options never go into the package</string>
+    <string name="privacy_backup_bullet_4">Package contents follow your selections: preferences (API URL, model name, etc.), chat history, memory, wallpaper. The API key, privacy consent flags and developer options are never included</string>
     <string name="privacy_backup_bullet_5">The package is encrypted with AES-256; the passphrase is set entirely by you and the app keeps no record of it — if the passphrase is lost, the package cannot be opened and the Developer provides no recovery path</string>
     <string name="privacy_backup_bullet_6">The export package is kept by you. Once you copy it to a cloud drive, chat app or other third party, how far it travels beyond this machine is up to you</string>
     <string name="privacy_backup_bullet_7">Importing overwrites this device\'s data of the same kinds with the package\'s contents; confirm each item before running it</string>
@@ -954,11 +954,11 @@ SOFTWARE.
     <string name="petform_wash_err_parse">moc3 parse failed: %1$s</string>
     <string name="petform_wash_err_verify">Patch read-back check failed; nothing was saved. Source form untouched.</string>
     <string name="petform_wash_err_failed">Save failed: %1$s (source form untouched)</string>
-    <string name="petform_wash_done_switched_fmt">Saved and switched to \"%1$s\": hid %2$d meshes, changed %3$d slots, takes %4$s. Source form is unchanged — delete this one to revert.</string>
+    <string name="petform_wash_done_switched_fmt">Saved and switched to \"%1$s\": hid %2$d meshes, modified %3$d spots, %4$s in total. The source form is unchanged; delete this set to revert.</string>
     <string name="petform_wash_reused_switched_fmt">\"%1$s\" already exists — switched to it (textures reuse the source; nothing new was created)</string>
     <string name="petform_delete_complete_failed_fmt">Delete incomplete: failed to complete the washed form. Source and derivative are unchanged — please retry.</string>
     <string name="petform_wash_nothing">No suspicious meshes detected in this form; nothing to save</string>
-    <string name="petform_wash_refused_fmt">%1$d meshes flagged, which exceeds the limit of %2$d — save refused. When so many meshes are flagged, the heuristics are usually hitting legitimate parts (background, effects).</string>
+    <string name="petform_wash_refused_fmt">%1$d targets flagged, exceeding the limit of %2$d — save refused. So many flags usually mean the criteria are hitting legitimate elements such as backgrounds or effects.</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">built-in model</string>
@@ -1290,9 +1290,9 @@ SOFTWARE.
     <string name="game_rules_gomoku">15×15 board, alternating moves, first to five in a row wins.
 
 Casual rules, **no forbidden moves**: double-three, double-four and overlines all count as wins. You play black, Mea plays white.</string>
-    <string name="game_rules_xiangqi">Chinese chess. You play red and move first, Mea plays black.
+    <string name="game_rules_xiangqi">Chinese chess: you play red and move first, Mea plays black.
 
-Lose by checkmate or stalemate (no legal move while not in check). Repeated-position draws are not implemented.</string>
+You lose by checkmate or stalemate (no legal move while not in check). Repeated-position draws are not implemented.</string>
     <string name="game_rules_go">Go. You play black and move first; Mea plays white. Switch board size from the toolbar (9 / 13 / 19); switching restarts the game.\n\nCapture, liberties, and ko are implemented. Two consecutive passes end the game; area scoring decides the outcome. Bigger boards mean longer games; area scoring stays approximate when dead stones are left uncaptured — acceptable for casual play.</string>
     <string name="game_rules_chess">Chess: you play white and move first, Mea plays black.
 
@@ -1474,7 +1474,7 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="model_picker_effort_expand">Expand thinking levels</string>
     <string name="model_picker_empty">No models configured yet. Add one on the Providers page.</string>
     <string name="model_picker_title">Select the current model</string>
-    <string name="provider_migration_body">This version supports multiple API services. Your existing API URL and model will be kept. Give this service a name (lowercase letters, digits and hyphens; cannot be changed after creation):</string>
+    <string name="provider_migration_body">This version supports multiple API services. Your existing API URL and model will be kept. Name this service (lowercase letters, digits and hyphens only; cannot be changed after creation):</string>
     <string name="provider_migration_confirm">Confirm and migrate</string>
     <string name="provider_migration_id_hint">e.g. deepseek</string>
     <string name="provider_migration_id_invalid">Only lowercase letters, digits and hyphens; cannot be empty</string>

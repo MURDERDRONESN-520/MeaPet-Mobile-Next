@@ -214,7 +214,7 @@ SOFTWARE.
     <string name="settings_context_window_label">モデルのコンテキストウィンドウ（トークン）</string>
     <string name="settings_context_window_help_fmt">ウィンドウ %1$d トークン。予算からは出力予約 %2$d と余裕分を差し引いています。ここを下げても履歴は消えません。</string>
     <string name="settings_context_window_invalid">0 より大きい整数（トークン数）を入力してください</string>
-    <string name="settings_context_window_too_small_fmt">このウィンドウでは出力予約 %1$d トークンと余裕分に入り切りません——上の MaxToken を下げるか、より大きなウィンドウを入力してください</string>
+    <string name="settings_context_window_too_small_fmt">このウィンドウでは出力予約 %1$d トークンと余裕分が収まりません——上の MaxToken を下げるか、より大きな値を入力してください</string>
 
     <!-- AppearanceSettings.kt（テーマプリセット名を含む） -->
     <string name="settings_section_form">ペット</string>
@@ -409,10 +409,10 @@ SOFTWARE.
     <string name="settings_dev_click_probability">タップ確率</string>
     <string name="settings_dev_probability_desc">スイッチがオンの間、タップのたびにこの確率（0–100）で実際に詩を取得するかを決めます。0 = しない、100 = 毎回。</string>
     <string name="settings_dev_probability_label" formatted="false">確率（%）</string>
-    <string name="settings_dev_search_probability_desc">検索ライン確率（キーワード検索有効時に抽選に参加）：両ラインは別々に抽選し、検索を優先。0 = しない、100 = 毎回。デフォルトは 100 で、ランダムラインの確率と互いに影響しません。</string>
+    <string name="settings_dev_search_probability_desc">検索ライン確率（キーワード検索有効時に抽選へ参加）：両ラインは個別に抽選し、検索を優先。0＝なし、100＝毎回。既定 100、ランダムラインの確率とは独立。</string>
     <string name="settings_dev_search_probability_label" formatted="false">検索ライン確率（%）</string>
     <string name="settings_dev_reset_opening_guard">今日のオープニング実行記録をリセット</string>
-    <string name="settings_dev_reset_opening_guard_desc">「今日は実行済み」の記録を消し、次回のホットスタートでオープニングを再実行できるようにします（反証 3 の API ルート再検証用）。スイッチ・告知状態・API 設定は変更しません。</string>
+    <string name="settings_dev_reset_opening_guard_desc">「本日は実行済み」の記録を消去し、次回のホットスタートでオープニングを再実行できるようにします（三ルートの再検証用）。スイッチ・告知状態・API 設定は変更しません。</string>
     <string name="settings_dev_show_tap_zones">タッチ T ゾーンを表示</string>
     <string name="settings_dev_show_tap_zones_desc">メイン画面のヒットボックスと分区線を描画します：赤枠＝タップ可能領域、緑線＝上半身と左右下半身の境界、交点は矩形中心（フォームに追従し、個別配置は不可）。描画がそのまま判定几何です：枠とキャラがずれていれば、実際にずれています。</string>
 
@@ -572,8 +572,8 @@ SOFTWARE.
     <string name="settings_data_mgmt_count_bytes_fmt">%1$d 件 · %2$s</string>
     <string name="settings_data_cleared_fmt">%1$sを削除しました（%2$d 件）</string>
     <string name="settings_data_confirm_clear_title">削除の確認</string>
-    <string name="settings_data_confirm_clear_body">この端末上の「%1$s」をすべて削除します。削除は取り消せません：ごみ箱も取り消しウィンドウもなく、削除された内容は事前にエクスポートしたバックアップからのみ復元できます。</string>
-    <string name="settings_data_confirm_clear_settings_extra">この行は設定テーブル全体を空にします：配置、言語、テーマ、プロバイダ設定を含むすべての設定が対象で、初期化と同等です。キーと同意フラグも含まれます。</string>
+    <string name="settings_data_confirm_clear_body">この端末上の「%1$s」をすべて消去します。消去は取り消し不可：ごみ箱も取り消しもなく、消えた内容は事前にエクスポートしたバックアップからのみ復元できます。</string>
+    <string name="settings_data_confirm_clear_settings_extra">この行は設定テーブル全体を空にします：配置・言語・テーマ・プロバイダ設定を含むすべてが対象で、初期化と同等です。キーと同意フラグも含まれます。</string>
     <string name="settings_data_confirm_clear_ok">削除する</string>
     <string name="settings_data_confirm_clear_cancel">今は削除しない</string>
 
@@ -584,19 +584,19 @@ SOFTWARE.
     <string name="settings_protection_untrusted">この端末は信頼できないかブート状態を報告しないため、この機能は提供しません</string>
     <string name="settings_protection_on">オン：新規書き込みも既存データも暗号文で保存されます</string>
     <string name="settings_protection_off">オフ（出荷時既定）：ディスクは平文で保存します</string>
-    <string name="settings_protection_unlocked_boot">この端末のブート状態はロック档ではありません（%1$s）。アンロック済み端末は所有者が自身で管理するもので、保存時暗号化はもはや必要なく、ここでは提供しません。「それでも有効化」もありません。</string>
+    <string name="settings_protection_unlocked_boot">端末のブート状態がロック状態ではありません（%1$s）。アンロック済み端末は所有者が自ら管理するため、保存時暗号化は不要となり、ここでは提供しません。「それでも有効化」も用意されていません。</string>
     <string name="settings_protection_unreadable_boot">この端末のブート状態が読み取れません（%1$s）。報告できない場合は信頼できないものとして扱います——保存時暗号化は提供しません。</string>
     <string name="settings_protection_trusted">信頼判定は端末自身が報告するブートロック状態（%1$s）に基づきます。端末の自己報告の読み取り値を保証することはできません。</string>
     <string name="settings_protection_progress_fmt">変換中 %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · 直前に完了：%1$s"</string>
-    <string name="settings_protection_leftover_fmt">前回の%1$sが完了していません（%2$d/%3$d 歩完了）。途中の状態はデータを壊しません——各ファイルは自身が暗号文か平文かを明示します。そのまま走り切ってください。</string>
+    <string name="settings_protection_leftover_fmt">前回の%1$sは完了していません（%2$d/%3$d 段階完了）。途中終了はデータを壊しません——各ファイルが暗号文か平文かを自己記述します。そのまま実行を完了してください。</string>
     <string name="settings_protection_direction_enable">有効化（平文→暗号文）</string>
     <string name="settings_protection_direction_restore">復元（暗号文→平文）</string>
     <string name="settings_protection_resume">変換を続けて完了させる</string>
     <string name="settings_protection_inconsistent">スイッチとディスク上のデータが一致しません（変換中に別の書き込みで中断されました）。もう一度適用すれば収束します。</string>
     <string name="settings_protection_reapply">もう一度適用</string>
-    <string name="settings_protection_bl_warning">Bootloader のアンロックや ROM 焼き替えを計画していますか？それらは鍵のローテーションを伴い、端末データは二度と復号できなくなります。その一歩を踏む前に、ここで暗号化をオフにし、復元が完了するのを待ってください。</string>
-    <string name="settings_protection_key_missing">ディスク上に暗号文がありますが、この端末の鍵はすでにありません（署名変更・ROM 焼き・データ消去で起こります）。アプリ側では救えません——唯一の道は古いデータを無効化し、クリーンな状態からやり直すことです。</string>
+    <string name="settings_protection_bl_warning">Bootloader のアンロックや ROM の書き換えは鍵のローテーションを伴い、以後端末データを復号できなくなります。実行前に、ここで暗号化をオフにし、復元の完了を待ってください。</string>
+    <string name="settings_protection_key_missing">ディスク上には暗号文が残っていますが、端末の鍵は消失しています（署名変更・ROM 書き込み・データ消去で発生します）。アプリ側での復旧は不可能です——唯一の手段は当該データを破棄し、クリーンな状態からやり直すことです。</string>
     <string name="settings_protection_reset">暗号化をリセット（旧データ無効化）</string>
     <string name="settings_protection_discard_title">復号できない旧データを無効化しますか？</string>
     <string name="settings_protection_discard_body">端末内の会話・メモリの暗号文ファイルを削除し、復号不能な API Key を消去し、保存時暗号化を無効にします。削除内容は復元できません。続行前にシステムパネルでエクスポートしてください。注意：復号エクスポートも同じ鍵が必要なため、鍵を失った端末の内容はエクスポートできません。</string>
@@ -750,7 +750,7 @@ SOFTWARE.
     <!-- 立ち絵基準の校正（pet-hitbox-debt：立ち絵 ✎ のポップアップ、数値入力2つ）AI 訳・人間レビュー待ち -->
     <string name="pet_adjust_calib_cd">この立ち絵のヒット基準を校正</string>
     <string name="pet_adjust_calib_title">立ち絵基準の校正</string>
-    <string name="pet_adjust_calib_hint">立ち絵が画面内で中心に配置されていることと、タップ可能領域の想定は必ずしも一致しません。2つの数値を入力して「どこがタップとして扱われるか」をキャラクターに合わせます（タッチ領域とパーティションのみに影響し、画面は動きません）。</string>
+    <string name="pet_adjust_calib_hint">立ち絵の視覚的な中心とタップ可能領域は必ずしも一致しません。2 つの数値を入力し、判定領域をキャラクターに合わせます（タッチ領域と分区のみに影響し、画面は動きません）。</string>
     <string name="pet_adjust_calib_x_label">水平オフセット（画面幅の %）</string>
     <string name="pet_adjust_calib_y_label">垂直オフセット（画面高さの %）</string>
     <string name="pet_adjust_calib_x_hint">正 = 右</string>
@@ -787,7 +787,7 @@ SOFTWARE.
     <string name="privacy_backup_bullet_1">本アプリはシステムの自動バックアップや端末移行に参加しません。クラウドバックアップや機種変更の移行でも、本アプリのデータは持ち出されません</string>
     <string name="privacy_backup_bullet_2">データを別の端末に持ち出すときは、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
     <string name="privacy_backup_bullet_3">エクスポートは zip ファイルとして書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、サーバーへは一切アップロードされません</string>
-    <string name="privacy_backup_bullet_4">パッケージに入る内容はあなたのチェックどおりです：設定（API アドレス・モデル名など）、会話履歴、メモリ、背景壁紙。API キー、各種プライバシー同意フラグ、開発者オプションはパッケージに入りません</string>
+    <string name="privacy_backup_bullet_4">パッケージに含む内容はチェック次第です：設定（API アドレス・モデル名など）、会話履歴、メモリ、壁紙。API キー・プライバシー同意フラグ・開発者オプションは含みません</string>
     <string name="privacy_backup_bullet_5">パッケージは AES-256 で暗号化され、パスフレーズは完全にあなたが設定し、アプリ側は一切保持しません。パスフレーズを失くすとパッケージは開けず、開発者は復元の手段を提供しません</string>
     <string name="privacy_backup_bullet_6">エクスポートパッケージはあなた自身が保管します。クラウドドライブやチャットアプリなど第三者にコピーした後の範囲は、あなたが決めることです</string>
     <string name="privacy_backup_bullet_7">インポートすると、パッケージの内容で本機の同種データが上書きされます。実行前に一項目ずつ確認してください</string>
@@ -952,11 +952,11 @@ SOFTWARE.
     <string name="petform_wash_err_parse">moc3 の解析に失敗：%1$s</string>
     <string name="petform_wash_err_verify">パッチの読み戻し検証に失敗したため保存しませんでした。元フォームは無変更です。</string>
     <string name="petform_wash_err_failed">保存に失敗：%1$s（元フォームは無変更）</string>
-    <string name="petform_wash_done_switched_fmt">「%1$s」を保存して切り替えました：メッシュ %2$d 個を非表示、%3$d 箇所を変更、%4$s を占有。元フォームは無変更です。戻すにはこれを削除してください。</string>
+    <string name="petform_wash_done_switched_fmt">「%1$s」を保存して切り替えました：メッシュ %2$d 個を非表示、%3$d 箇所を変更、占有率 %4$s。元のフォームはそのままです。これを削除すると元に戻ります。</string>
     <string name="petform_wash_reused_switched_fmt">「%1$s」は既に存在するため、そちらに切り替えました（テクスチャ等は元フォームを再利用、新規作成なし）</string>
     <string name="petform_delete_complete_failed_fmt">削除が完了しませんでした：去水印フォームの補完に失敗。元フォームと派生はそのままです。再試行してください。</string>
     <string name="petform_wash_nothing">このフォームでは怪しいメッシュが検出されませんでした。保存は不要です</string>
-    <string name="petform_wash_refused_fmt">判定対象 %1$d 個は上限 %2$d 個を超えたため保存を拒否しました。これほど多い場合は、判定が背景やエフェクトなど正常な要素に当たっていることが多く、削除によるリスクが利益を上回ります。</string>
+    <string name="petform_wash_refused_fmt">判定対象が %1$d 個であり上限 %2$d 個を超えたため、保存を拒否しました。このほど多数になる場合は、背景やエフェクトなど正常な要素に判定が当たっていることがほとんどです。</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内蔵モデル</string>
@@ -1288,9 +1288,9 @@ SOFTWARE.
     <string name="game_rules_gomoku">15×15 の盤面で交互に石を置き、先に五つ並べた方の勝ち。
 
 カジュアルルールで**禁手なし**：三三・四四・長連も勝ちとなります。あなたが黒、Mea が白。</string>
-    <string name="game_rules_xiangqi">中国象棋。あなたが赤で先手、Mea が黒。
+    <string name="game_rules_xiangqi">中国象棋：あなたが赤の先手、Mea が黒。
 
-詰みまたはステイルメイト（王手でないのに合法手なし）で負け。同一局面の繰り返しによる引き分けは未実装。</string>
+詰み、またはステイルメイト（王手でないのに合法手なし）で敗北。同一局面反復による引き分けは未実装。</string>
     <string name="game_rules_go">囲碁。あなたが黒で先手、Mea が白。碁盤の路数はツールバーで切り替えます（9 / 13 / 19 路）。切り替えると現在の対局がやり直しになります。\n\n取り合い・気・劫のルールを実装済みです。2 回の連続パスで終局し、面積で勝敗を判定します。路数が多いほど 1 局が長くなります。死に石を取り残した場合、面積による判定は近似になりますが、カジュアルな対局では許容します。</string>
     <string name="game_rules_chess">チェス：あなたが白の先手、Mea が黒。
 
@@ -1472,7 +1472,7 @@ SOFTWARE.
     <string name="model_picker_effort_expand">思考レベルを展開</string>
     <string name="model_picker_empty">モデルが未設定です。プロバイダーページで追加してください。</string>
     <string name="model_picker_title">使用するモデルを選択</string>
-    <string name="provider_migration_body">このバージョンは複数の API サービスに対応しました。既存の API アドレスとモデルは保持されます。このサービスに名前を付けてください（小文字英数字とハイフン、作成後は変更できません）：</string>
+    <string name="provider_migration_body">このバージョンは複数の API サービスに対応しました。既存の API アドレスとモデルは保持されます。サービス名を入力してください（小文字英数字とハイフン、作成後は変更不可）：</string>
     <string name="provider_migration_confirm">確定して移行</string>
     <string name="provider_migration_id_hint">例：deepseek</string>
     <string name="provider_migration_id_invalid">小文字英数字とハイフンのみ、空欄は不可</string>

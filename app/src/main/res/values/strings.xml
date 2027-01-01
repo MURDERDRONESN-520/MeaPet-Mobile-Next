@@ -215,7 +215,7 @@ SOFTWARE.
     <string name="settings_context_window_label">模型上下文窗口（token）</string>
     <string name="settings_context_window_help_fmt">窗口 %1$d token；预算已从中扣掉输出预留 %2$d 与余量。调小这一格不会删除任何历史。</string>
     <string name="settings_context_window_invalid">请填一个大于 0 的整数（token 数）</string>
-    <string name="settings_context_window_too_small_fmt">这个窗口装不下 %1$d token 的输出预留加余量——先把上面的 MaxToken 调小，或填一个更大的窗口</string>
+    <string name="settings_context_window_too_small_fmt">此窗口无法容纳 %1$d token 的输出预留与余量——请先调小上方 MaxToken，或填入更大的窗口值</string>
 
     <!-- AppearanceSettings.kt（含 ui/theme 预设名） -->
     <string name="settings_section_form">形象</string>
@@ -410,10 +410,10 @@ SOFTWARE.
     <string name="settings_dev_click_probability">点击概率</string>
     <string name="settings_dev_probability_desc">开关开启后，每次单击仍按此概率（0–100）决定是否实际取诗；0 = 从不，100 = 每次。</string>
     <string name="settings_dev_probability_label" formatted="false">概率（%）</string>
-    <string name="settings_dev_search_probability_desc">检索线概率（关键词检索生效时参与掷签）：两线各自掷签、检索优先；0 = 从不，100 = 每次。默认 100，与随机线概率互不影响。</string>
+    <string name="settings_dev_search_probability_desc">检索线概率（关键词检索生效时参与抽签）：两条线各自抽签，检索优先；0＝从不，100＝每次。默认 100，与随机线概率互不影响。</string>
     <string name="settings_dev_search_probability_label" formatted="false">检索线概率（%）</string>
     <string name="settings_dev_reset_opening_guard">重置开场白当日守卫</string>
-    <string name="settings_dev_reset_opening_guard_desc">清掉「今天已跑过开场白」的记录，下一次热启动可重跑（反证 3 路由格复跑用）；不动开关、告知态与 API 配置。</string>
+    <string name="settings_dev_reset_opening_guard_desc">清除「今日已执行开场白」记录，下次热启动可重新执行（用于复核三路径重跑）；不影响开关、告知状态与 API 配置。</string>
     <string name="settings_dev_show_tap_zones">显示触摸 T 字</string>
     <string name="settings_dev_show_tap_zones_desc">画出主界面的命中框与分区线：红框 = 可点区域，绿线 = 上半身分界与左右下半分界，交点为矩形中心（随形象移动，不可单独摆放）。所画即判定所用几何，框与角色对不上即真对不上。</string>
 
@@ -575,8 +575,8 @@ SOFTWARE.
     <string name="settings_data_mgmt_count_bytes_fmt">%1$d 项 · %2$s</string>
     <string name="settings_data_cleared_fmt">已清除%1$s（%2$d 项）</string>
     <string name="settings_data_confirm_clear_title">确认清除</string>
-    <string name="settings_data_confirm_clear_body">接下来会清掉本机全部的「%1$s」。清除不可撤销：这台机器上没有回收站，也没有撤销窗口，清掉的内容只能靠事先导出的备份包找回来。</string>
-    <string name="settings_data_confirm_clear_settings_extra">设置数据这一行是整表清空：包含摆位、语言、主题、供应商配置在内的一切设置，等同于恢复出厂。密钥与授权标记也在其中。</string>
+    <string name="settings_data_confirm_clear_body">将清空本机全部「%1$s」。此操作不可撤销：没有回收站，也没有撤销窗口，被清内容只能依靠事先导出的备份恢复。</string>
+    <string name="settings_data_confirm_clear_settings_extra">此行清空整张设置表：摆位、语言、主题、服务商配置等全部设置，等同恢复出厂。密钥与授权标记亦在其中。</string>
     <string name="settings_data_confirm_clear_ok">确认清除</string>
     <string name="settings_data_confirm_clear_cancel">先不清</string>
 
@@ -587,19 +587,19 @@ SOFTWARE.
     <string name="settings_protection_untrusted">本机不可信或未报出引导状态，不提供此功能</string>
     <string name="settings_protection_on">已开启：新写入与存量都落密文</string>
     <string name="settings_protection_off">关闭（出厂默认）：磁盘按明文存</string>
-    <string name="settings_protection_unlocked_boot">检测到本机引导状态不是锁定档（%1$s）。已解锁的机器由机主自行管控，常驻加密不再必要，这里不提供，也没有\"仍要开\"。</string>
+    <string name="settings_protection_unlocked_boot">检测到本机引导状态并非锁定状态（%1$s）。已解锁设备由所有者自行管理，常驻加密已无必要，此处不提供该选项，也不存在\"仍要开启\"。</string>
     <string name="settings_protection_unreadable_boot">这台机器读不出引导状态（%1$s），报不出就按不可信处置——不提供常驻加密。</string>
     <string name="settings_protection_trusted">可信判定取自本机自报的引导锁状态（%1$s）。设备自报的读数我们无法背书。</string>
     <string name="settings_protection_progress_fmt">转换中 %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · 刚完成：%1$s"</string>
-    <string name="settings_protection_leftover_fmt">上次%1$s没走完（已完成 %2$d/%3$d 步）。半路的状态不毁数据——每份文件自己说它是密文还是明文；接着跑完即可。</string>
+    <string name="settings_protection_leftover_fmt">上次%1$s未完成（已执行 %2$d/%3$d 步）。中断状态不会损坏数据——每个文件自行标明密文或明文，继续执行完毕即可。</string>
     <string name="settings_protection_direction_enable">开启（明文→密文）</string>
     <string name="settings_protection_direction_restore">还原（密文→明文）</string>
     <string name="settings_protection_resume">继续完成转换</string>
     <string name="settings_protection_inconsistent">开关与磁盘上的存量不一致（转换期间被别的写入打断过）。再应用一次即收敛。</string>
     <string name="settings_protection_reapply">再应用一次</string>
-    <string name="settings_protection_bl_warning">计划解锁 Bootloader 或刷机会连带旋转密钥，届时本机数据将再也解不开。要走那一步，先在这里关掉加密并等还原跑完。</string>
-    <string name="settings_protection_key_missing">磁盘上有密文，但本机的密钥已不在场（换签名/刷机/清除数据都会这样）。应用侧救不回来——唯一通路是作废这些旧数据、从干净状态重新开始。</string>
+    <string name="settings_protection_bl_warning">解锁 Bootloader 或刷机将轮换密钥，此后本机数据将无法解密。执行该操作前，请先在此关闭加密并等待还原完成。</string>
+    <string name="settings_protection_key_missing">磁盘上有密文，但本机密钥已不在（更换签名、刷机、清除数据均会导致）。应用侧无法恢复——唯一出路是作废这批旧数据，从干净状态重新开始。</string>
     <string name="settings_protection_reset">重置加密（旧数据作废）</string>
     <string name="settings_protection_discard_title">确认作废解不开的旧数据？</string>
     <string name="settings_protection_discard_body">将删除本机的聊天与记忆密文文件、清除无法解开的 API Key，并关闭常驻加密。删除内容无法找回。继续前请先在系统面板导出——注意：解密导出同样依赖此钥，密钥已丢失的机器无法导出。</string>
@@ -755,7 +755,7 @@ SOFTWARE.
     <!-- 立绘基准校准（pet-hitbox-debt：立绘 ✎ 弹窗，两个数字输入框） -->
     <string name="pet_adjust_calib_cd">校准该立绘的命中基准</string>
     <string name="pet_adjust_calib_title">立绘基准校准</string>
-    <string name="pet_adjust_calib_hint">立绘在画面里的居中位置与可点区域未必一致。填两个数字，把「哪儿算点到」往角色身上对齐（只影响触摸区与分区，不挪画面）。</string>
+    <string name="pet_adjust_calib_hint">立绘的视觉居中与可点区域未必一致。输入两个数值，将判定区域对齐到角色身上（仅影响触摸区与分区，不移动画面）。</string>
     <string name="pet_adjust_calib_x_label">水平偏移（占屏宽 %）</string>
     <string name="pet_adjust_calib_y_label">垂直偏移（占屏高 %）</string>
     <string name="pet_adjust_calib_x_hint">正=向右</string>
@@ -792,7 +792,7 @@ SOFTWARE.
     <string name="privacy_backup_bullet_1">本应用不参与系统的自动备份与设备迁移：云备份、换机迁移都不会带走本应用的数据</string>
     <string name="privacy_backup_bullet_2">需要把数据带到另一台设备时，由你在「设置 → 数据与备份」里自行导出</string>
     <string name="privacy_backup_bullet_3">导出写成一个 zip 文件，保存位置由你在系统面板里选；整个过程不经过网络、不上传任何服务器</string>
-    <string name="privacy_backup_bullet_4">包内内容按你的勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、背景壁纸。API Key、各类隐私授权标记与开发者选项不进包</string>
+    <string name="privacy_backup_bullet_4">包内内容取决于勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、壁纸。API Key、隐私授权标记与开发者选项不进包</string>
     <string name="privacy_backup_bullet_5">包以 AES-256 加密，口令完全由你设定、应用不做任何留存——口令遗失后包无法打开，开发者不提供找回途径</string>
     <string name="privacy_backup_bullet_6">导出包由你自己保管。你把它复制到网盘、聊天工具等第三方之后，离开本机的范围由你决定</string>
     <string name="privacy_backup_bullet_7">导入会用包里的内容覆盖本机同类数据，执行前需逐项确认</string>
@@ -957,11 +957,11 @@ SOFTWARE.
     <string name="petform_wash_err_parse">moc3 解析失败：%1$s</string>
     <string name="petform_wash_err_verify">补丁回读校验未通过，未另存；源形象未改动</string>
     <string name="petform_wash_err_failed">另存失败：%1$s（源形象未改动）</string>
-    <string name="petform_wash_done_switched_fmt">已另存并切到「%1$s」：隐藏 %2$d 个网格、改动 %3$d 处，占 %4$s。源形象保持原样，要还原就删掉这套。</string>
+    <string name="petform_wash_done_switched_fmt">已保存并切换到「%1$s」：隐藏网格 %2$d 个、修改 %3$d 处，占比 %4$s。源形象保持不变，删除此套即可还原。</string>
     <string name="petform_wash_reused_switched_fmt">「%1$s」已存在，已切到它（贴图等复用源形象，没有新建）</string>
     <string name="petform_delete_complete_failed_fmt">删除未完成：补完去水印形象时出错，源形象和派生都保持原样，请重试</string>
     <string name="petform_wash_nothing">这套没有判出可疑网格，无需另存</string>
-    <string name="petform_wash_refused_fmt">判定目标 %1$d 个，超过上限 %2$d 个，已拒绝另存。目标多到这个数，通常说明判据撞上的是背景、特效等正常元素。</string>
+    <string name="petform_wash_refused_fmt">判定目标 %1$d 个，超出上限 %2$d 个，已拒绝保存。目标数量如此之大，通常说明判定命中了背景、特效等正常元素。</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内置模型</string>
@@ -1298,9 +1298,9 @@ SOFTWARE.
     <string name="game_rules_gomoku">15×15 棋盘，黑白轮流落子，先连五子者胜。
 
 娱乐规则，**不设禁手**：三三、四四、长连均计胜。你执黑，Mea 执白。</string>
-    <string name="game_rules_xiangqi">中国象棋，你执红先行，Mea 执黑。
+    <string name="game_rules_xiangqi">中国象棋：你执红先行，Mea 执黑。
 
-将/帅被将死或困毙（无合法着法且未被将军）即负。本作未实现多次重复局面判和。</string>
+被将死或困毙（无合法着法且未被将军）即负。未实现多次重复局面判和。</string>
     <string name="game_rules_go">围棋，你执黑先行，Mea 执白。棋盘路数在顶栏切换（9 / 13 / 19 路），切换重开本局。\n\n提子、气、劫已实现；连续两次虚着（Pass）终局，数子判胜负。路数越大单局越长；被围石子未提净时数子有近似，休闲对局可接受。</string>
     <string name="game_rules_chess">国际象棋：你执白先行，Mea 执黑。
 
@@ -1471,7 +1471,7 @@ SOFTWARE.
     <string name="overlay_translate_progress_fmt">贴图 %1$d/%2$d …</string>
     <!-- multi-provider 老配置迁移：检测出老单份配置时要求用户为它起一个永久 provider id -->
     <string name="provider_migration_title">给现有服务起个名字</string>
-    <string name="provider_migration_body">应用升级后支持多个 API 服务。你现有的 API 地址和模型会保留，请给这个服务起一个名字（小写字母、数字、连字符，创建后不可改）：</string>
+    <string name="provider_migration_body">本版本支持多个 API 服务。现有 API 地址与模型将保留。请为此服务命名（仅限小写字母、数字、连字符，创建后不可更改）：</string>
     <string name="provider_migration_id_label">服务名称</string>
     <string name="provider_migration_id_hint">例如 deepseek</string>
     <string name="provider_migration_id_invalid">只能用小写字母、数字和连字符，且不能为空</string>
