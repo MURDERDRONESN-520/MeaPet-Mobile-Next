@@ -44,6 +44,21 @@ object AyagamiBridge {
     external fun setParam(id: String, value: Float): Boolean
 
     /**
+     * 加载一条表情定义（exp3.json 文本）。返回 "OK: params=N" 或 "FAIL: ..."。
+     * 需在 [loadModel] 之后调用（JNI 实例随模型存在）；单条解析失败按名字跳过即可。
+     */
+    external fun loadExpression(name: String, json: String): String
+
+    /** 清空已加载的表情定义与正在执行的表情层（换模型后重新扫描前调用）。 */
+    external fun clearExpressions()
+
+    /**
+     * 触发表情：淡入 → 保持 3 秒 → 自动淡出；期间再触发会把当前表情转入淡出、淡入新表情。
+     * 未知名字（或模型未就绪）返回 false，不影响正在执行的表情。
+     */
+    external fun setExpression(name: String): Boolean
+
+    /**
      * 视线连带（对齐 SDK Live2dModel.applyDragLook）：眼珠 X/Y + 头部角度 X/Y 协同
      * —— 拖动时头随视线转，不只瞳孔动。factor 取自 SDK 原实现：AngleX=dx*30、AngleY=dy*15。
      *

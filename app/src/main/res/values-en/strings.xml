@@ -1651,4 +1651,6 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="provider_page_model_efforts_hint">Reasoning effort levels (comma-separated)</string>
     <!-- fast-launch-splash: startup pipeline stages (settings -> form -> model) -->
     <string name="splash_stage_model">Loading model</string>
+    <!-- pet-expression: main-screen bottom-left expression button (a11y/dialog title) -->
+    <string name="pet_expression_button">Choose expression</string>
 </resources>

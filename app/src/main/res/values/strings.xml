@@ -1660,4 +1660,6 @@ SOFTWARE.
     <string name="settings_battery_optimization_not_allowed">未允许，后台唤醒低频降级（不影响在场）</string>
     <!-- fast-launch-splash：启动流水线阶段（后台：设置 → 定源 → 模型；加载器 + 下方进度） -->
     <string name="splash_stage_model">加载模型</string>
+    <!-- pet-expression：主界面左下角表情按钮（a11y/弹窗标题） -->
+    <string name="pet_expression_button">选择表情</string>
 </resources>

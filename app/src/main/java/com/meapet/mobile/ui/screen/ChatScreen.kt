@@ -65,6 +65,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -1152,6 +1154,56 @@ private fun ChatPage(
                     iconRes = R.drawable.ic_red_fork,
                     contentDescription = stringResource(R.string.chat_cd_back_tier1),
                     onClick = { tier = DisplayTier.TIER1 }
+                )
+            }
+        }
+
+        // ── Layer 3.4: 左下角表情按钮（2027-01）──
+        // 当前形象有表情文件才出现（无表情不露入口）；点开弹选择列表，选中即触发
+        // （执行 3 秒后自动淡出；期间再选或模型回复里的（/名称）指令会把当前表情顶掉）。
+        val expressionNames by com.meapet.mobile.live2d.Live2dRenderState.expressions.collectAsState()
+        if (!petAdjusting && expressionNames.isNotEmpty()) {
+            var exprPickerOpen by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 16.dp, bottom = 96.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+                    .bounceClick(scaleDown = 0.9f)
+                    .clickable(onClickLabel = stringResource(R.string.pet_expression_button)) {
+                        exprPickerOpen = true
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_expression),
+                    contentDescription = stringResource(R.string.pet_expression_button),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            if (exprPickerOpen) {
+                AlertDialog(
+                    onDismissRequest = { exprPickerOpen = false },
+                    title = { Text(stringResource(R.string.pet_expression_button)) },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            expressionNames.forEach { name ->
+                                TextButton(onClick = {
+                                    // 选中即触发；未知名字（列表已同步过）由后端记日志拒掉
+                                    com.meapet.mobile.live2d.core.PetRenderBackend.triggerExpression(name)
+                                    exprPickerOpen = false
+                                }) { Text(name) }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { exprPickerOpen = false }) {
+                            Text(stringResource(R.string.common_close))
+                        }
+                    },
                 )
             }
         }

@@ -463,10 +463,11 @@ class PetFormStore(private val context: Context) {
     private fun srcMocBytes(src: File, mocRel: String): ByteArray = File(src, mocRel).readBytes()
 
     /**
-     * 补完校验只列**运行时实读**的相对引用（见 `PetRenderBackend.parseAndLoad`）：
+     * 补完校验只列**运行时实读且缺失即失败**的相对引用（见 `PetRenderBackend.parseAndLoad`）：
      * Moc / Textures / Physics / Motions.<组>[].File。
-     * 不列 DisplayInfo(cdi3)/Pose/Expressions(exp3)——运行时不读它们，源里即使有缺失引用也不影响加载，
-     * 收进校验只会让"含可选悬空引用的源"永远删不掉（审查 2026-12-13 修正）。
+     * 不列 DisplayInfo(cdi3)/Pose/Expressions(exp3)——表达式现在运行时会读，但单条缺失/损坏
+     * 只跳过该条不连坐模型（同坏 motion 不连坐模型口径），收进校验只会让"含可选悬空引用的源"
+     * 永远删不掉（审查 2026-12-13 修正）。
      * 注意：这些引用在补完后的 tmp 里是**本地相对名**（copyTree 复制的是源 model3.json 原文），不是 ../。
      */
     private fun referencedFiles(modelText: String): List<String> {
@@ -705,8 +706,15 @@ class PetFormStore(private val context: Context) {
         for (key in arrayOf("Physics", "DisplayInfo", "Pose")) {
             refs.optString(key).takeIf { it.isNotBlank() }?.let { refs.put(key, rewrite(it)) }
         }
-        // Motions / Expressions：Map<组名, Array<{File:...}>>
+        // Motions / Expressions：Map<组名, Array<{File:...}>>；
+        // Expressions 还有标准 Cubism 的数组写法 Array<{Name, File}>（表情功能后才实读，两种都改）。
         for (groupKey in arrayOf("Motions", "Expressions")) {
+            refs.optJSONArray(groupKey)?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    item.optString("File").takeIf { it.isNotBlank() }?.let { item.put("File", rewrite(it)) }
+                }
+            }
             val groups = refs.optJSONObject(groupKey) ?: continue
             for (name in groups.keys()) {
                 val arr = groups.optJSONArray(name) ?: continue

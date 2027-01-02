@@ -72,6 +72,19 @@ object Live2dRenderState {
     /** 悬浮窗服务是否正在关闭（GL 线程每帧检查，防止服务销毁期间继续绘制）。 */
     val shuttingDown: StateFlow<Boolean> = _shuttingDown.asStateFlow()
 
+    private val _expressions = MutableStateFlow<List<String>>(emptyList())
+
+    /**
+     * 当前形象可用表情名（模型加载时由 PetRenderBackend 扫描 model3 声明 + 目录 exp3 文件后写入；
+     * 换模型时整体替换）。主界面左下角按钮据此显隐/列菜单。
+     */
+    val expressions: StateFlow<List<String>> = _expressions.asStateFlow()
+
+    /** 更新可用表情名（仅 PetRenderBackend 加载路径调用）。 */
+    fun setExpressions(names: List<String>) {
+        _expressions.value = names
+    }
+
     private val _overlayTalkRequest = MutableStateFlow<String?>(null)
 
     /**

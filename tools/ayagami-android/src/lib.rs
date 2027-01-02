@@ -103,6 +103,196 @@ struct Curve {
     segs: Vec<f32>,
 }
 
+// ── 表情（exp3.json）──
+//
+// vendored 的 ayagami 0.2.0 尚未实现表达式文件（上游 README TODO「Expression file support」
+// 未勾），这里按 Cubism exp3.json 规格在本桥内实现：
+//   { "Type": "Live2D Expression",
+//     "FadeInTime": 0.5, "FadeOutTime": 0.5,            // 顶层淡入/淡出；缺省或 <0 用本桥默认
+//     "Parameters": [ { "Id": "ParamEyeLOpen", "Value": 0,
+//                       "Blend": "Add" | "Multiply" | "Overwrite",
+//                       "FadeInTime": -1, "FadeOutTime": -1 } ] }
+// 语义：触发后淡入 → 保持 EXPR_HOLD_SECS 秒 → 自动淡出；期间再收到新指令（新表情）会把
+// 旧表情从当前权重立刻转入淡出、新表情淡入（「优先执行下一个指令」）。
+// 参数级 FadeInTime/FadeOutTime 暂不单独实现（统一用表达式级权重）。
+
+/// 表情从触发到开始淡出的总时长（秒）——用户口径「只执行 3 秒，随后自动淡出」。
+const EXPR_HOLD_SECS: f64 = 3.0;
+/// exp3 未写 FadeInTime/FadeOutTime 时的默认淡入/淡出时长（秒）。
+const EXPR_DEFAULT_FADE_IN: f64 = 0.5;
+const EXPR_DEFAULT_FADE_OUT: f64 = 0.5;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BlendKind {
+    Add,
+    Multiply,
+    Overwrite,
+}
+
+impl BlendKind {
+    fn parse(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "multiply" => BlendKind::Multiply,
+            "overwrite" => BlendKind::Overwrite,
+            _ => BlendKind::Add, // 缺省/未知一律按 Add（实测模型大多写 Add）
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct ExprParam {
+    id: String,
+    value: f32,
+    blend: BlendKind,
+}
+
+#[derive(Clone, Debug)]
+struct Expression {
+    params: Vec<ExprParam>,
+    fade_in: f64,
+    fade_out: f64,
+}
+
+fn parse_expression(v: &Value) -> anyhow::Result<Expression> {
+    let fade = |key: &str, default: f64| -> f64 {
+        v.get(key)
+            .and_then(|x| x.as_f64())
+            .filter(|x| *x >= 0.0)
+            .unwrap_or(default)
+    };
+    let fade_in = fade("FadeInTime", EXPR_DEFAULT_FADE_IN);
+    let fade_out = fade("FadeOutTime", EXPR_DEFAULT_FADE_OUT);
+    let arr = v
+        .get("Parameters")
+        .and_then(|x| x.as_array())
+        .ok_or_else(|| anyhow::anyhow!("exp3: no Parameters"))?;
+    let mut params = Vec::with_capacity(arr.len());
+    for p in arr {
+        let Some(id) = p
+            .get("Id")
+            .and_then(|x| x.as_str())
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let value = p.get("Value").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+        let blend = BlendKind::parse(p.get("Blend").and_then(|x| x.as_str()).unwrap_or("Add"));
+        params.push(ExprParam {
+            id: id.to_string(),
+            value,
+            blend,
+        });
+    }
+    Ok(Expression {
+        params,
+        fade_in,
+        fade_out,
+    })
+}
+
+/// 参数混合：先按 Blend 求「表达式目标值」，再按权重从当前值线性过渡。
+fn blend_expression_value(current: f32, value: f32, blend: BlendKind, weight: f32) -> f32 {
+    let target = match blend {
+        BlendKind::Add => current + value,
+        BlendKind::Multiply => current * value,
+        BlendKind::Overwrite => value,
+    };
+    current + (target - current) * weight
+}
+
+/// 缓动正弦（与 motion fade 同口径）：x∈[0,1] → 0→1 平滑过渡。
+fn ease_sine(x: f64) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    ((1.0 - (std::f64::consts::PI * x).cos()) * 0.5) as f32
+}
+
+/// 淡入进度（dur<=0 时视为立即完成，避免除零）。
+fn ramp(elapsed: f64, dur: f64) -> f32 {
+    if dur <= 0.0 {
+        1.0
+    } else {
+        ease_sine(elapsed / dur)
+    }
+}
+
+/// 一次正在执行的表情。权重是「到当前时刻」的纯函数（不做逐帧累加），
+/// 掉帧/暂停后恢复不会跑偏；两条 GL 线程并发进 renderFrame 由 INSTANCE 互斥串行。
+struct ActiveExpr {
+    expr: Expression,
+    started: std::time::Instant,
+    /// 被新指令顶掉后转入淡出的时刻；None = 仍在淡入/保持期（满 3 秒自然淡出）
+    release_at: Option<std::time::Instant>,
+    /// 转入淡出那一刻的权重（淡出从它降到 0；被顶掉时可能 < 1）
+    release_from: f32,
+}
+
+impl ActiveExpr {
+    fn weight_at(&self, now: std::time::Instant) -> f32 {
+        if let Some(at) = self.release_at {
+            let out_t = now.duration_since(at).as_secs_f64();
+            if out_t >= self.expr.fade_out {
+                return 0.0;
+            }
+            return self.release_from * (1.0 - ease_sine(out_t / self.expr.fade_out));
+        }
+        let elapsed = now.duration_since(self.started).as_secs_f64();
+        if elapsed <= EXPR_HOLD_SECS {
+            ramp(elapsed, self.expr.fade_in)
+        } else {
+            let out_t = elapsed - EXPR_HOLD_SECS;
+            if out_t >= self.expr.fade_out {
+                0.0
+            } else {
+                1.0 - ease_sine(out_t / self.expr.fade_out)
+            }
+        }
+    }
+
+    fn finished(&self, now: std::time::Instant) -> bool {
+        match self.release_at {
+            Some(at) => now.duration_since(at).as_secs_f64() >= self.expr.fade_out,
+            None => {
+                let elapsed = now.duration_since(self.started).as_secs_f64();
+                elapsed >= EXPR_HOLD_SECS + self.expr.fade_out
+            }
+        }
+    }
+}
+
+/// 把正在执行的表情层按触发顺序叠进 pose（后触发的混合在后 = 优先）。
+/// 模型不存在的参数跳过；结果按参数描述符的 min/max 夹紧。
+fn apply_expressions(pose: &mut Pose, actives: &mut Vec<ActiveExpr>, now: std::time::Instant) {
+    actives.retain(|a| !a.finished(now));
+    for a in actives.iter() {
+        let w = a.weight_at(now);
+        if w <= 0.0 {
+            continue;
+        }
+        for p in &a.expr.params {
+            let key = pose::Key::param(p.id.as_str());
+            let Some((_, desc)) = pose.map().get(&key) else {
+                continue;
+            };
+            let (min, max, default) = (desc.min, desc.max, desc.default);
+            let cur = pose.get_flattened(&key).unwrap_or(default);
+            let v = blend_expression_value(cur, p.value, p.blend, w).clamp(min, max);
+            pose.set(&key, v);
+        }
+    }
+}
+
+/// 让所有仍在淡入/保持期的表情转入淡出（新指令顶掉旧指令用）。
+fn release_active_expressions(actives: &mut Vec<ActiveExpr>, now: std::time::Instant) {
+    for a in actives.iter_mut() {
+        if a.release_at.is_none() {
+            let w = a.weight_at(now);
+            a.release_at = Some(now);
+            a.release_from = w;
+        }
+    }
+    actives.retain(|a| !a.finished(now));
+}
+
 struct Instance {
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -134,6 +324,10 @@ struct Instance {
      * 尺寸变化或换模型时重建（None）；详见 [FramePipe]。
      */
     pipe: Option<FramePipe>,
+    /// 已加载的表情定义（name → 表达式）。换模型（loadModel）时清空。
+    expressions: std::collections::HashMap<String, Expression>,
+    /// 正在执行/淡出的表情层（按触发顺序；见 [apply_expressions]）。
+    active_exprs: Vec<ActiveExpr>,
 }
 
 /// 帧渲染持久状态（perf: frame-pipeline）。
@@ -246,6 +440,75 @@ mod tests {
         let mut px = vec![0u8; (w * h * 4) as usize];
         px[(1 * 4 + 2) * 4 + 3] = 255; // (x=2,y=1)
         assert_eq!(alpha_bbox(&px, w, h), Some((2, 2, 1, 1)));
+    }
+
+    /// exp3 解析 + 三种 Blend 的数学。
+    #[test]
+    fn exp3_parse_and_blend_modes() {
+        let v: Value = serde_json::from_str(
+            r#"{"Type":"Live2D Expression","Parameters":[
+                {"Id":"ParamEyeLOpen","Value":0,"Blend":"Multiply"},
+                {"Id":"ParamAngleX","Value":10,"Blend":"Add"},
+                {"Id":"ParamMouthForm","Value":1,"Blend":"Overwrite"},
+                {"Id":"","Value":1,"Blend":"Add"}
+            ]}"#,
+        )
+        .unwrap();
+        let e = parse_expression(&v).unwrap();
+        assert_eq!(e.params.len(), 3, "空 Id 应被跳过");
+        assert_eq!(e.params[0].blend, BlendKind::Multiply);
+        assert_eq!(e.params[1].blend, BlendKind::Add);
+        assert_eq!(e.params[2].blend, BlendKind::Overwrite);
+        // 缺省 Fade 走默认
+        assert_eq!(e.fade_in, EXPR_DEFAULT_FADE_IN);
+        assert_eq!(e.fade_out, EXPR_DEFAULT_FADE_OUT);
+        // Blend 数学：满权重
+        assert_eq!(blend_expression_value(1.0, 0.0, BlendKind::Multiply, 1.0), 0.0);
+        assert_eq!(blend_expression_value(0.5, 0.5, BlendKind::Add, 1.0), 1.0);
+        assert_eq!(blend_expression_value(0.2, 0.8, BlendKind::Overwrite, 1.0), 0.8);
+        // 半权重 = 当前值与目标值的中点
+        assert!((blend_expression_value(0.2, 0.8, BlendKind::Overwrite, 0.5) - 0.5).abs() < 1e-6);
+        // 零权重 = 不动
+        assert_eq!(blend_expression_value(0.3, 0.9, BlendKind::Add, 0.0), 0.3);
+    }
+
+    /// 权重包络：淡入 → 保持 3s → 淡出；被顶掉时从当前权重立刻淡出。
+    #[test]
+    fn expression_envelope_hold_then_fade_and_preempt() {
+        let expr = Expression { params: vec![], fade_in: 0.5, fade_out: 0.5 };
+        let start = std::time::Instant::now();
+        let mk = |release_at: Option<std::time::Instant>, release_from: f32| ActiveExpr {
+            expr: expr.clone(),
+            started: start,
+            release_at,
+            release_from,
+        };
+        let a = mk(None, 0.0);
+        let ms = |n: u64| start + std::time::Duration::from_millis(n);
+        assert_eq!(a.weight_at(ms(0)), 0.0);
+        assert!((a.weight_at(ms(250)) - 0.5).abs() < 1e-3, "淡入半程权重应为 0.5");
+        assert_eq!(a.weight_at(ms(1000)), 1.0, "淡入完成满权重");
+        assert_eq!(a.weight_at(ms(3000)), 1.0, "3 秒内保持满权重");
+        assert!((a.weight_at(ms(3250)) - 0.5).abs() < 1e-3, "淡出半程权重 0.5");
+        assert_eq!(a.weight_at(ms(3500)), 0.0, "淡出结束归零");
+        assert!(!a.finished(ms(3499)));
+        assert!(a.finished(ms(3500)));
+        // 预占：从当前权重 0.4 淡出，0.25s 后剩一半 0.2
+        let at = ms(1000);
+        let b = mk(Some(at), 0.4);
+        assert!((b.weight_at(at + std::time::Duration::from_millis(250)) - 0.2).abs() < 1e-3);
+        assert!(!b.finished(at + std::time::Duration::from_millis(499)));
+        assert!(b.finished(at + std::time::Duration::from_millis(500)));
+        // fade_in/fade_out 为 0 不得除零 NaN
+        let z = Expression { params: vec![], fade_in: 0.0, fade_out: 0.0 };
+        let c = ActiveExpr {
+            expr: z,
+            started: start,
+            release_at: None,
+            release_from: 0.0,
+        };
+        assert_eq!(c.weight_at(ms(1)), 1.0);
+        assert_eq!(c.weight_at(ms(3001)), 0.0);
     }
 }
 
@@ -502,6 +765,8 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadModel(
             param_keys,
             view,
             pipe: None,
+            expressions: std::collections::HashMap::new(),
+            active_exprs: Vec::new(),
         });
         Ok(info)
     })();
@@ -607,6 +872,75 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_setParam(
     }
 }
 
+/// 加载一条表情定义（exp3.json 文本）。name = 界面与提示词里用的表情名（一般来自文件名或 model3 声明）。
+/// 解析失败不连坐模型：返回 FAIL 串由 Kotlin 侧跳过该条并记日志。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_loadExpression(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    name: JString<'_>,
+    json: JString<'_>,
+) -> jstring {
+    let result = (|| -> anyhow::Result<String> {
+        let name_str: String = env.get_string(&name)?.into();
+        let json_str: String = env.get_string(&json)?.into();
+        let v: Value = serde_json::from_str(&json_str)?;
+        let expr = parse_expression(&v)?;
+        let n = expr.params.len();
+        let mut guard = INSTANCE.lock().unwrap();
+        let inst = guard.as_mut().ok_or_else(|| anyhow::anyhow!("no model loaded"))?;
+        inst.expressions.insert(name_str, expr);
+        Ok(format!("OK: params={}", n))
+    })();
+    match result {
+        Ok(s) => ok_string(&env, s),
+        Err(e) => with_err(&env, &e.to_string()),
+    }
+}
+
+/// 清空全部表情定义与正在执行的表情层（换形象后重新扫描前调用；loadModel 自身也会清）。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_clearExpressions(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) {
+    if let Some(inst) = INSTANCE.lock().unwrap().as_mut() {
+        inst.expressions.clear();
+        inst.active_exprs.clear();
+    }
+}
+
+/// 触发表情：淡入 → 保持 3 秒 → 自动淡出；期间再次触发会先把当前表情转入淡出、再淡入新表情
+/// （「优先执行下一个指令」）。未知表情名返回 false，当前正在执行的表情不受影响。
+#[no_mangle]
+pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_setExpression(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    name: JString<'_>,
+) -> jboolean {
+    let name_str: String = match env.get_string(&name) {
+        Ok(s) => s.into(),
+        Err(_) => return 0,
+    };
+    let mut guard = INSTANCE.lock().unwrap();
+    let Some(inst) = guard.as_mut() else {
+        return 0;
+    };
+    let Some(expr) = inst.expressions.get(&name_str).cloned() else {
+        return 0;
+    };
+    let now = std::time::Instant::now();
+    let active = &mut inst.active_exprs;
+    release_active_expressions(active, now);
+    active.push(ActiveExpr {
+        expr,
+        started: now,
+        release_at: None,
+        release_from: 0.0,
+    });
+    1
+}
+
 /// 渲染一帧：按 timeSec 求值 motion 曲线 → pose → 离屏渲染（持久资源、同步回读）。
 ///
 /// perf: frame-pipeline + buffer-reuse——像素直写调用方常驻的 `out` 数组；
@@ -651,6 +985,9 @@ pub extern "C" fn Java_com_meapet_mobile_live2d_AyagamiBridge_renderFrame(
         for (k, v) in &inst.overrides {
             pose.set(&pose::Key::param(k.as_str()), *v);
         }
+        // 表情层：在 overrides 之后、物理之前——3 秒内表情压过兜底眨眼与拖拽视线，
+        // 物理输出仍按 Cubism 惯例最后覆盖；呼吸参数（ParamBreath）表情一般不动，照常跑。
+        apply_expressions(&mut pose, &mut inst.active_exprs, std::time::Instant::now());
 
         // ── 物理 ──
         // 语义对齐 CubismPhysics：在 motion 与 override **之后**求值，输出覆盖同名参数。

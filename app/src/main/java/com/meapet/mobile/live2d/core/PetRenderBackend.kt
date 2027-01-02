@@ -24,6 +24,7 @@ import com.meapet.mobile.live2d.AyagamiBridge
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dPal
 import com.meapet.mobile.live2d.PetFiles
+import com.meapet.mobile.live2d.PetExpressions
 import com.meapet.mobile.live2d.PetFormApplier
 import com.meapet.mobile.live2d.PetFormLoadFailure
 import com.meapet.mobile.live2d.PetFormReload
@@ -153,6 +154,16 @@ object PetRenderBackend {
     /** 当前帧像素是否就绪可渲染。 */
     val isReady: Boolean get() = loaded
 
+    /**
+     * 当前形象可用表情名（模型加载时扫描得到，见 [com.meapet.mobile.live2d.PetExpressions]）。
+     *
+     * ChatService 每轮拼系统提示词时读（IO 线程）；主界面按钮订阅
+     * [Live2dRenderState.expressions]（StateFlow 同值写入）。换模型整体替换。
+     */
+    @Volatile
+    var expressionNames: List<String> = emptyList()
+        private set
+
     /** 是否正在加载（含排队重载）。前端据此决定"等一等"还是"判失败"。 */
     fun isLoadInFlight(): Boolean = synchronized(loadLock) { loadInFlight }
 
@@ -222,6 +233,9 @@ object PetRenderBackend {
         // T0=进入 → T1=读盘完(json/moc/tex/motion) → T2=JNI loadModel 完(含 Rust 解码/探针/mip)。
         // 探针段在 Rust 内，要单独测须改 vendor，另格处理；这里先把 Java 能判死的两段拆开。
         val tEnter = android.os.SystemClock.uptimeMillis()
+        // 表情列表先清空：本轮加载失败时不能留着上一个模型的旧名单（提示词/按钮都读它）
+        expressionNames = emptyList()
+        Live2dRenderState.setExpressions(emptyList())
         val normalized = if (dir.endsWith("/")) dir else "$dir/"
         fun read(rel: String): ByteArray = Live2dPal.loadFileAsBytes(normalized + rel)
 
@@ -336,6 +350,10 @@ object PetRenderBackend {
         } else {
             Log.w(TAG, "model3.json 无 FileReferences.Physics，模型无物理摆动")
         }
+
+        // ── 表情（exp3.json）──
+        // model3 声明 + 目录扫描两路（见 PetExpressions）；单条坏文件/缺文件跳过不连坐模型。
+        loadExpressions(dir, refs) { rel -> read(rel) }
         Log.i(TAG, "loadModel $loadResult motion=$motionName")
     }
 
@@ -453,6 +471,89 @@ object PetRenderBackend {
             phase < start + BLINK_DURATION -> (phase - start - half) / half
             else -> 1f
         }
+    }
+
+    // ── 表情 ──────────────────────────────────────────────
+
+    /**
+     * 识别并加载当前形象的表情定义（exp3.json）。
+     *
+     * 两路来源：[PetExpressions.fromRefs]（model3 声明，数组/map 两种写法）+
+     * [PetExpressions.scanDir]（目录扫 *.exp3.json）。去水印派生形象目录只有差异文件——
+     * 散装 exp3 留在源目录，照 meta.json 的 derivedFrom 回源目录合并扫描（前缀 ../<源id>/）。
+     *
+     * 每条文件读取/解析失败只跳过该条并记日志（同「坏 motion 不连坐模型」口径）；
+     * 上限 [PetExpressions.MAX_FILES] 条 / [PetExpressions.MAX_FILE_BYTES] 字节。
+     */
+    private fun loadExpressions(
+        dir: String,
+        refs: org.json.JSONObject,
+        read: (String) -> ByteArray,
+    ) {
+        val found = LinkedHashMap<String, String>() // 表情名 → 相对模型目录的路径
+        for ((n, f) in PetExpressions.fromRefs(refs)) found.putIfAbsent(n, f)
+
+        // 目录扫描只对用户导入形象（绝对路径）可做；内置模型在 assets 里，暂无可扫表情
+        if (dir.startsWith("/")) {
+            val modelDir = java.io.File(dir)
+            for ((n, f) in PetExpressions.scanDir(modelDir)) found.putIfAbsent(n, f)
+            val derivedFrom = runCatching {
+                val metaFile = java.io.File(modelDir, "meta.json").takeIf { it.isFile }
+                    ?: return@runCatching null
+                org.json.JSONObject(metaFile.readText()).optString("derivedFrom")
+                    .takeIf { it.isNotBlank() }
+            }.getOrNull()
+            if (derivedFrom != null && !derivedFrom.contains('/') && derivedFrom != "..") {
+                val srcDir = java.io.File(modelDir.parentFile, derivedFrom)
+                if (srcDir.isDirectory) {
+                    for ((n, f) in PetExpressions.scanDir(srcDir, prefix = "../$derivedFrom/")) {
+                        found.putIfAbsent(n, f)
+                    }
+                }
+            }
+        }
+
+        // 清掉上轮（含 loadModel 新实例里的空表）残留，再逐条装载
+        runCatching { AyagamiBridge.clearExpressions() }
+        val names = ArrayList<String>()
+        for ((name, rel) in found.entries.take(PetExpressions.MAX_FILES)) {
+            val bytes = runCatching { read(rel) }
+                .getOrElse { e ->
+                    Log.w(TAG, "表情文件读取失败，跳过：$name ($rel)：${e.message ?: e.javaClass.simpleName}")
+                    null
+                } ?: continue
+            if (bytes.isEmpty()) {
+                Log.w(TAG, "表情文件为空，跳过：$name ($rel)")
+                continue
+            }
+            if (bytes.size > PetExpressions.MAX_FILE_BYTES) {
+                Log.w(TAG, "表情文件过大（${bytes.size} 字节），跳过：$name ($rel)")
+                continue
+            }
+            val text = bytes.decodeToString().removePrefix("\uFEFF")
+            val r = runCatching { AyagamiBridge.loadExpression(name, text) }
+                .getOrElse { "FAIL: ${it.message ?: it.javaClass.simpleName}" }
+            if (r.startsWith("OK:")) names += name
+            else Log.w(TAG, "表情解析失败，跳过：$name ($rel)：$r")
+        }
+        expressionNames = names
+        Live2dRenderState.setExpressions(names)
+        if (names.isEmpty()) Log.i(TAG, "expressions=0（当前形象无表情文件）")
+        else Log.i(TAG, "expressions=${names.size} ${names.joinToString(",")}")
+    }
+
+    /**
+     * 触发表情（主界面按钮 / 模型回复里的 （/名称） 标记 / 后续任何入口共用）。
+     *
+     * 3 秒后自动淡出；期间再次触发（无论新旧表情）由 JNI 侧把旧表情转入淡出并淡入新表情
+     * （「优先执行下一个指令」）。任意线程可调（JNI 侧互斥串行）。
+     * @return 名字在当前形象表情列表里并已触发为 true
+     */
+    fun triggerExpression(name: String): Boolean {
+        if (!loaded) return false
+        val ok = runCatching { AyagamiBridge.setExpression(name) }.getOrDefault(false)
+        if (!ok) Log.w(TAG, "表情触发被拒（未加载或名字未知）：$name")
+        return ok
     }
 
     /** `setParam` 失败按 id 只记一次（模型缺该参数时 JNI 返回 false）。 */
