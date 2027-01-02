@@ -28,7 +28,7 @@ package com.meapet.mobile.ui.screen.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -139,11 +139,12 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(3.dp))
-    // 五条信息行横排、放不下自动折行（人 2026-12-25 裁：原先一链一行被误回退过，照裁定重落；
-    // 2026-12-27 增「复制作者电话」成第五项——它不是链接，是点击写剪贴板）
-    FlowRow(
+    // 信息行竖排（用户 2027-01 裁：这些信息竖着排下去，原横排 FlowRow 改为 Column，一条一行）。
+    // 2026-12-27 增「复制作者电话」——它不是链接，是点击写剪贴板；
+    // 2027-01 新增共同维护者 MURDERDRONESN 的 B 站主页（原有条目全部保持不变）。
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         LinkItem(
             stringResource(R.string.settings_about_link_model_source),
@@ -152,6 +153,10 @@ internal fun AppInfoSection(viewModel: SettingsViewModel) {
         LinkItem(
             stringResource(R.string.settings_about_link_author_bilibili),
             AppInfo.authorBilibiliUrl, uriHandler, linkStyle
+        )
+        LinkItem(
+            stringResource(R.string.settings_about_link_author_bilibili_mdr),
+            AppInfo.author2BilibiliUrl, uriHandler, linkStyle
         )
         LinkItem(
             stringResource(R.string.settings_about_link_repo),

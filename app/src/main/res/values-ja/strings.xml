@@ -242,6 +242,7 @@ SOFTWARE.
     <string name="settings_about_toast_dev_enabled">開発者向けオプションを有効化しました</string>
     <string name="settings_about_link_model_source">Live2D モデル提供元</string>
     <string name="settings_about_link_author_bilibili">作者のBilibili（FlexiAtom）</string>
+    <string name="settings_about_link_author_bilibili_mdr">作者のBilibili（MURDERDRONESN）</string>
     <string name="settings_about_link_repo">コードリポジトリ</string>
     <string name="settings_about_link_qq">交流 QQ グループ</string>
     <!-- 概要ページ「作者の電話をコピー」（2026-12-27）：タップでクリップボードへコピー、番号本体は AppInfo 注入 -->

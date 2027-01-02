@@ -70,6 +70,7 @@ val qqGroupUrl: String = localProperties.getProperty("app.qqGroupUrl", "") ?: ""
 val contactEmail: String = localProperties.getProperty("app.contactEmail", "") ?: ""
 val authorPhone: String = localProperties.getProperty("app.authorPhone", "") ?: ""
 val authorBilibiliUrl: String = localProperties.getProperty("app.authorBilibiliUrl", "") ?: ""
+val author2BilibiliUrl: String = localProperties.getProperty("app.author2BilibiliUrl", "") ?: ""
 // TTS 模型下载地址（开源分叉时按需替换；缺省为空表示未配置，设置里下载入口将提示）
 val ttsModelBaseUrl: String = localProperties.getProperty("app.ttsModelBaseUrl", "") ?: ""
 
@@ -173,6 +174,7 @@ android {
         buildConfigField("String", "CONTACT_EMAIL", "\"$contactEmail\"")
         buildConfigField("String", "AUTHOR_PHONE", "\"$authorPhone\"")
         buildConfigField("String", "AUTHOR_BILIBILI_URL", "\"$authorBilibiliUrl\"")
+        buildConfigField("String", "AUTHOR2_BILIBILI_URL", "\"$author2BilibiliUrl\"")
         buildConfigField("String", "TTS_MODEL_BASE_URL", "\"$ttsModelBaseUrl\"")
 
         // 构建可追溯（llz 316a604）：版本号对应唯一提交 + release 构建时间。

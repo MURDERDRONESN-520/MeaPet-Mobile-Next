@@ -242,6 +242,7 @@ SOFTWARE.
     <string name="settings_about_toast_dev_enabled">Developer options enabled</string>
     <string name="settings_about_link_model_source">Live2D model source</string>
     <string name="settings_about_link_author_bilibili">Author\'s Bilibili (FlexiAtom)</string>
+    <string name="settings_about_link_author_bilibili_mdr">Author\'s Bilibili (MURDERDRONESN)</string>
     <string name="settings_about_link_repo">Code repository</string>
     <string name="settings_about_link_qq">QQ chat group</string>
     <!-- About page "Copy author phone" (owner decision 2026-12-27): click writes to clipboard; the number itself lives in AppInfo -->
