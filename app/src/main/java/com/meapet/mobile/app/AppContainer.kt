@@ -1893,12 +1893,17 @@ class AppContainer(
         // 下游只读这三个键——新 provider 系统不在这里分叉。
         val apiKey = settingsManager.getApiKey()
         val baseUrl = settingsManager.getApiUrl()
+        val protocol = settingsManager.getProtocol()
+        // 401 排查口径（2027-01-02）：只记端点/协议/key 长度，绝不记 key 内容。
+        // keyLen=0 → key 没存上（保存链路问题）；keyLen>0 仍 401 → key 发出去了但被拒
+        //（key 本身错/过期）；protocol 与端点不匹配 → 镜像错配（如 anthropic 头打 OpenAI 端点）。
+        Log.i(TAG, "createClient: url=$baseUrl protocol=$protocol keyLen=${apiKey.length}")
         return OpenAiCompatibleClient(
             apiKey = apiKey,
             baseUrl = baseUrl,
             text = { res, args -> context.getString(res, *args) },
             engine = KtorHttpClientEngine(),
-            protocol = settingsManager.getProtocol(),
+            protocol = protocol,
         )
     }
 }

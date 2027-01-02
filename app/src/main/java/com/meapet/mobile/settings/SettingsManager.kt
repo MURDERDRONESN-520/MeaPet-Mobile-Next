@@ -745,9 +745,11 @@ class SettingsManager(
      */
     fun getApiKey(): String {
         val stored = currentPrefs()[KEY_API_KEY] ?: ""
-        val provider = dataKeyProvider ?: return stored
+        val provider = dataKeyProvider ?: return stored.trim()
         return try {
-            com.meapet.mobile.security.ValueCipher.decode(stored, provider)
+            // trim（2027-01-02）：移动端粘贴常带换行/空格，带空白出门必 401。
+            // key 本身不含空白，读侧 trim 无副作用。
+            com.meapet.mobile.security.ValueCipher.decode(stored, provider).trim()
         } catch (e: Exception) {
             Log.e(TAG, "API key present but undecryptable (treated as unset): ${e.javaClass.simpleName}")
             ""
