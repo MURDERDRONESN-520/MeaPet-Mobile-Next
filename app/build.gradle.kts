@@ -296,6 +296,10 @@ dependencies {
     implementation(libs.mcp.kotlin.sdk.client)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    // Stellar（权限页「Stellar」大卡片，用户指令 2027-01）：基于 Shizuku 的深度定制特权
+    // API 框架——ADB 无线调试或 Root 激活后，本应用直接拿 shell，不必再装 Shizuku。
+    // 与 Shizuku 共用统一 shell 通道（stellar/PrivilegedShell 路由：Stellar 优先、Shizuku 兜底）。
+    implementation(libs.stellar.api)
 
     // Kotlinx Serialization (for OpenAI client)
     implementation(libs.kotlinx.serialization.json)

@@ -55,6 +55,11 @@ junrar = "8.1.2"
 # commons-compress 的 optional 依赖（Gradle 不传递解析）：7z 默认 LZMA2 压缩，读写都要 xz 库
 xz = "1.10"
 shizuku = "13.1.2"
+# Stellar-API：基于 Shizuku 的深度定制特权 API 框架（roro2239/Stellar）——权限页「Stellar」
+# 平替通道：ADB 无线调试或 Root 激活服务后，本应用不装 Shizuku 也能拿 shell。
+# JitPack 聚合 POM（api/aidl/provider/shared 四子模块随带），Kotlin 2.2.0 / Java 21 字节码，
+# 与本仓 Kotlin 2.2.10 / AGP 9.3 兼容（元数据与 D8 均覆盖）。MPL-2.0，原样依赖不改其文件。
+stellarApi = "1.0.3"
 room = "2.8.5"
 ksp = "2.3.14"
 sqlcipherAndroid = "4.20.0"
@@ -130,6 +135,7 @@ markwon-linkify = { group = "io.noties.markwon", name = "linkify", version.ref =
 markwon-inline-parser = { group = "io.noties.markwon", name = "inline-parser", version.ref = "markwon" }
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+stellar-api = { module = "com.github.roro2239:Stellar-API", version.ref = "stellarApi" }
 
 # Room + SQLCipher（存储迁移底座，sqlite-storage-migration；探针期仅供 androidTest 使用）
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }

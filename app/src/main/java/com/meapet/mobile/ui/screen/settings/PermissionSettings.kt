@@ -92,6 +92,8 @@ internal fun PermissionPage(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     darkTheme: Boolean,
+    /** Stellar 子页入口（权限页大卡片，用户指令 2027-01）。 */
+    onOpenStellar: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
@@ -110,6 +112,12 @@ internal fun PermissionPage(
         OverlaySwitchRow(context, darkTheme, tick)
         Spacer(Modifier.height(8.dp))
         ReviveModeRow(state, viewModel)
+    }
+
+    // Stellar（用户指令 2027-01）：Shizuku 平替特权通道——大卡片入口，紧挨功能开关卡
+    // （Shizuku 激活）下面；点进 Stellar 子页（状态/激活引导/能力共享/shell 自检）。
+    SettingsCard(title = stringResource(R.string.settings_perm_stellar_title)) {
+        StellarEntryRow(context, tick, onOpenStellar)
     }
 
     // 识屏总闸：整卡搬自识屏页（总开关 + 「启动无障碍」按钮 + 前台检测格；

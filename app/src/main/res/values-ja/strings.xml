@@ -86,6 +86,39 @@ SOFTWARE.
     <string name="shizuku_grant_offer_cancel">後で</string>
     <string name="shizuku_grant_offer_result_fmt">付与完了：%1$d 件成功、%2$d 件失敗</string>
     <string name="settings_perm_shizuku_authorized_button">承認済み</string>
+    <!-- Stellar（Shizuku 代替の特権チャンネル、2027-01） -->
+    <string name="settings_page_stellar">Stellar</string>
+    <string name="settings_perm_stellar_title">Stellar</string>
+    <string name="settings_perm_stellar_summary">Shizuku 代替チャンネル：ワイヤレスデバッグ/Root で直接 shell を取得、Shizuku 不要</string>
+    <string name="settings_stellar_section_status">ステータス</string>
+    <string name="settings_stellar_not_installed">マネージャー未インストール。先にダウンロードしてインストールし、サービスを起動してください</string>
+    <string name="settings_stellar_not_running">マネージャーはインストール済みですがサービス未起動です。Stellar を開き、ワイヤレスデバッグまたは Root で起動してください</string>
+    <string name="settings_stellar_denied">サービスは起動済みですが、このアプリに stellar 権限が付与されていません</string>
+    <string name="settings_stellar_granted">承認済み。アプリは直接 shell を取得でき、Shizuku は不要です</string>
+    <string name="settings_stellar_open_manager">マネージャーを開く</string>
+    <string name="settings_stellar_request">権限をリクエスト</string>
+    <string name="settings_stellar_authorized_button">承認済み</string>
+    <string name="settings_stellar_mode_root">実行モード：Root</string>
+    <string name="settings_stellar_mode_adb">実行モード：ADB (shell)</string>
+    <string name="settings_stellar_mode_unknown">実行モード：不明 (uid=%1$d)</string>
+    <string name="settings_stellar_version_fmt">マネージャーバージョン：%1$s</string>
+    <string name="settings_stellar_section_guide">起動ガイド</string>
+    <string name="settings_stellar_guide_step1">1. Stellar マネージャーをインストール（GitHub の Releases ページ）</string>
+    <string name="settings_stellar_guide_step2">2. マネージャーを開いてサービスを起動：Android 11 以降は「ワイヤレスデバッグ」でアプリ内ペアリング起動；Root デバイスは Root で直接起動可能</string>
+    <string name="settings_stellar_guide_step3">3. このページに戻って「権限をリクエスト」をタップし、Stellar のダイアログで承認</string>
+    <string name="settings_stellar_guide_note">注意：binder はサービス側からプッシュされます。起動後に状態が更新されない場合は、このページを再入室するか Stellar サービスを再起動してください</string>
+    <string name="settings_stellar_download">Stellar マネージャーをダウンロード</string>
+    <string name="settings_stellar_section_capabilities">機能共有</string>
+    <string name="settings_stellar_capabilities_desc">shell 取得後、アプリの特権操作はこのチャンネルを経ます：フローティングウィンドウの指追従 (getevent)、実行時権限の自動付与 (pm grant/appops)、アクセシビリティ修復 (settings)、フレームレートサンプリング (dumpsys) など — Shizuku と同じ機能セット。両方インストール済みの場合は Stellar を優先します。</string>
+    <string name="settings_stellar_source_label">現在の shell チャンネル</string>
+    <string name="settings_stellar_source_stellar">Stellar</string>
+    <string name="settings_stellar_source_shizuku">Shizuku</string>
+    <string name="settings_stellar_source_none">なし（どちらも未承認）</string>
+    <string name="settings_stellar_section_selftest">Shell 自己テスト</string>
+    <string name="settings_stellar_selftest_hint">shell チャンネルの可用性を検証：id コマンドを実行して出力を表示 — uid=2000(shell) は ADB モード、uid=0(root) は Root モード</string>
+    <string name="settings_stellar_selftest_run">id を実行</string>
+    <string name="settings_stellar_selftest_running">実行中…</string>
+    <string name="settings_stellar_selftest_failed">実行失敗：%1$s</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>
     <string name="settings_page_avatar">アバター</string>

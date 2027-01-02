@@ -87,6 +87,39 @@ SOFTWARE.
     <string name="shizuku_grant_offer_cancel">暂不</string>
     <string name="shizuku_grant_offer_result_fmt">激活完成：%1$d 项成功，%2$d 项失败</string>
     <string name="settings_perm_shizuku_authorized_button">已授权</string>
+    <!-- Stellar（Shizuku 平替特权通道，用户指令 2027-01） -->
+    <string name="settings_page_stellar">Stellar</string>
+    <string name="settings_perm_stellar_title">Stellar</string>
+    <string name="settings_perm_stellar_summary">Shizuku 平替通道：无线调试/Root 激活后直接获得 shell，无需再装 Shizuku</string>
+    <string name="settings_stellar_section_status">状态</string>
+    <string name="settings_stellar_not_installed">未安装管理器，请先下载并安装，再激活服务</string>
+    <string name="settings_stellar_not_running">管理器已安装但服务未激活：打开 Stellar，用无线调试或 Root 激活</string>
+    <string name="settings_stellar_denied">服务已激活，但本应用还没有 stellar 权限</string>
+    <string name="settings_stellar_granted">已授权，应用可直接获得 shell，无需 Shizuku</string>
+    <string name="settings_stellar_open_manager">打开管理器</string>
+    <string name="settings_stellar_request">请求权限</string>
+    <string name="settings_stellar_authorized_button">已授权</string>
+    <string name="settings_stellar_mode_root">运行模式：Root</string>
+    <string name="settings_stellar_mode_adb">运行模式：ADB（shell）</string>
+    <string name="settings_stellar_mode_unknown">运行模式：未知（uid=%1$d）</string>
+    <string name="settings_stellar_version_fmt">管理器版本：%1$s</string>
+    <string name="settings_stellar_section_guide">激活引导</string>
+    <string name="settings_stellar_guide_step1">1. 安装 Stellar 管理器（GitHub Releases 页）</string>
+    <string name="settings_stellar_guide_step2">2. 打开管理器激活服务：Android 11+ 可用「无线调试」在应用内配对激活；Root 设备可直接用 Root 激活</string>
+    <string name="settings_stellar_guide_step3">3. 回到本页点「请求权限」，在 Stellar 弹窗中确认</string>
+    <string name="settings_stellar_guide_note">注：binder 由服务端推送，激活后状态没刷新就重进本页或重启 Stellar 服务</string>
+    <string name="settings_stellar_download">下载 Stellar 管理器</string>
+    <string name="settings_stellar_section_capabilities">能力共享</string>
+    <string name="settings_stellar_capabilities_desc">拿到 shell 后，应用的特权操作都走这条通道：悬浮窗跟随手指（getevent）、运行时权限自动补齐（pm grant/appops）、无障碍服务修复（settings）、帧率采样（dumpsys）等——与 Shizuku 同一套能力。两者都安装时优先 Stellar。</string>
+    <string name="settings_stellar_source_label">当前 shell 通道</string>
+    <string name="settings_stellar_source_stellar">Stellar</string>
+    <string name="settings_stellar_source_shizuku">Shizuku</string>
+    <string name="settings_stellar_source_none">无（两者都未授权）</string>
+    <string name="settings_stellar_section_selftest">Shell 自检</string>
+    <string name="settings_stellar_selftest_hint">验证 shell 通道可用性：运行 id 命令并显示输出——uid=2000(shell) 为 ADB 模式，uid=0(root) 为 Root 模式</string>
+    <string name="settings_stellar_selftest_run">运行 id</string>
+    <string name="settings_stellar_selftest_running">运行中…</string>
+    <string name="settings_stellar_selftest_failed">执行失败：%1$s</string>
     <string name="settings_page_chat">对话</string>
     <string name="settings_page_appearance">外观</string>
     <string name="settings_page_avatar">头像</string>
