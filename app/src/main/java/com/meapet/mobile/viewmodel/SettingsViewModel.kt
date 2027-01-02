@@ -388,6 +388,25 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun reloadApiClient() = container.reloadClient()
 
     /**
+     * 供应商页保存 key 后的镜像同步（2027-01-02 修复「填了 key 仍 401 / keyLen=0」）。
+     *
+     * 聊天请求只读老三键镜像（AppContainer.createClient → settingsManager.getApiKey），
+     * 而 ProviderStore.setKey 只写供应商自己的存储——两边不同步时镜像里还是旧值或空值，
+     * 请求带着空 key 出门必 401。这里把新 key 写回「当前选择」镜像并重建客户端，
+     * 与设置页 saveApiKey 同一口径（值有变化才写，空 key 不动镜像）。
+     */
+    fun syncProviderKeyToSelection(key: String) {
+        viewModelScope.launch {
+            if (key.isNotBlank() && key != settingsManager.getApiKey()) {
+                settingsManager.writeCurrentSelection(
+                    settingsManager.currentSelection().copy(apiKey = key)
+                )
+            }
+            container.reloadClient()
+        }
+    }
+
+    /**
      * 这个入口这次该弹内置文件选择器还是走 SAF（built-in-file-picker）。
      *
      * 点击处现读现判，不在页面打开时快照：那条权限用户在系统设置里随时可开关，
