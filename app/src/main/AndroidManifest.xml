@@ -140,6 +140,7 @@ SOFTWARE.
             android:name=".ui.SplashActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:windowAnimationStyle="@style/SplashCrossFade"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|locale|layoutDirection"
             android:screenOrientation="fullUser"
             tools:ignore="LockedOrientationActivity,DeprecatedAndroidApi">
@@ -158,6 +159,7 @@ SOFTWARE.
             android:name=".ui.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:windowAnimationStyle="@style/SplashCrossFade"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|locale|layoutDirection"
             android:screenOrientation="fullUser"
             tools:ignore="LockedOrientationActivity,DeprecatedAndroidApi" />

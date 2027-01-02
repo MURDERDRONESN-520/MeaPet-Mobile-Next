@@ -26,4 +26,14 @@ SOFTWARE.
 <resources>
 
     <style name="Theme.MeaPet" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- 快速启动页 → 主界面交叉渐变（用户要求 2027-01）：SplashActivity 与
+         MainActivity 共用——打开时新页淡入、旧页淡出；关闭时同款淡出。
+         两 Activity 窗口背景同为主题快照色，叠加即平滑 crossfade。 -->
+    <style name="SplashCrossFade">
+        <item name="android:activityOpenEnterAnimation">@anim/splash_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/splash_fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/splash_fade_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/splash_fade_out</item>
+    </style>
 </resources>
