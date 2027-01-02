@@ -1172,10 +1172,11 @@ private fun ChatPage(
         }
 
         // ── Layer 3.4: 左下角表情按钮（2027-01）──
+        // 只在档1（纯净档）显示：打开聊天（档2/档3）即隐藏，不盖住聊天界面（用户 2027-01）。
         // 当前形象有表情文件才出现（无表情不露入口）；点开弹选择列表，选中即触发
         // （执行 3 秒后自动淡出；期间再选或模型回复里的（/名称）指令会把当前表情顶掉）。
         val expressionNames by com.meapet.mobile.live2d.Live2dRenderState.expressions.collectAsState()
-        if (!petAdjusting && expressionNames.isNotEmpty()) {
+        if (!petAdjusting && effectiveTier == DisplayTier.TIER1 && expressionNames.isNotEmpty()) {
             var exprPickerOpen by remember { mutableStateOf(false) }
             // 与右侧发送键中心齐平（同大小：48dp，和发送键圆圈一致）。
             // 用「发送键相对底部控件 Column 的纵向位置」算：两者都在同一内容坐标系里，
