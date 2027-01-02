@@ -20,6 +20,7 @@ package com.meapet.mobile.live2d
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -104,6 +105,64 @@ class PetExpressionsTest {
         assertEquals(emptyList<Pair<String, String>>(), PetExpressions.scanDir(File("/nonexistent/pet-exp")))
         assertEquals("脸红", PetExpressions.nameFromPath("exp/脸红.EXP3.JSON"))
         assertEquals("微笑", PetExpressions.nameFromPath("微笑.exp3.json"))
+    }
+
+    @Test
+    fun remove_declaration_array_and_map_forms() {
+        val arrText = """{"Version":3,"FileReferences":{"Moc":"x.moc3","Expressions":[
+            {"Name":"脸红","File":"exp/脸红.exp3.json"},
+            {"Name":"惊讶","File":"exp/惊讶.exp3.json"}
+        ]}}"""
+        val out = PetExpressions.removeExpressionDeclaration(arrText, "脸红")!!
+        assertTrue(!out.contains("脸红"))
+        assertTrue(out.contains("惊讶"))
+        // 不存在的名字不改写（返回 null，免得多写盘）
+        assertTrue(PetExpressions.removeExpressionDeclaration(arrText, "不存在") == null)
+        // 删到空 → Expressions 段整段移除
+        val out2 = PetExpressions.removeExpressionDeclaration(out, "惊讶")!!
+        assertTrue(!out2.contains("Expressions"))
+
+        val mapText = """{"FileReferences":{"Expressions":{"Sad":[{"File":"sad.exp3.json"}],"Joy":[{"File":"joy.exp3.json"}]}}}"""
+        val out3 = PetExpressions.removeExpressionDeclaration(mapText, "Sad")!!
+        assertTrue(!out3.contains("sad.exp3.json"))
+        assertTrue(out3.contains("joy.exp3.json"))
+
+        assertTrue(PetExpressions.removeExpressionDeclaration("{bad", "x") == null)
+    }
+
+    @Test
+    fun delete_expression_removes_file_and_declaration_and_rejects_escape() {
+        val root = File(RuntimeEnvironment.getApplication().cacheDir, "pet-exp-del-${System.nanoTime()}")
+        val dir = File(root, "live2d-1")
+        File(dir, "exp").mkdirs()
+        try {
+            val expFile = File(dir, "exp/脸红.exp3.json")
+            expFile.writeText("{}")
+            val modelJson = File(dir, "mea.model3.json")
+            modelJson.writeText(
+                """{"FileReferences":{"Moc":"m.moc3","Expressions":[{"Name":"脸红","File":"exp/脸红.exp3.json"}]}}"""
+            )
+            assertTrue(
+                PetExpressions.deleteExpression(dir, modelJson, "脸红", "exp/脸红.exp3.json", root)
+            )
+            assertTrue(!expFile.exists())
+            assertTrue(!modelJson.readText().contains("脸红"))
+            // 越界路径（pet 根外）拒绝
+            val outside = File(root.parentFile, "outside-${System.nanoTime()}.exp3.json")
+            outside.writeText("{}")
+            try {
+                assertTrue(
+                    !PetExpressions.deleteExpression(
+                        dir, modelJson, "x", "../../../${outside.name}", root
+                    )
+                )
+                assertTrue(outside.exists())
+            } finally {
+                outside.delete()
+            }
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     @Test

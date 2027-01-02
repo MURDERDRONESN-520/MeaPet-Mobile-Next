@@ -1678,4 +1678,8 @@ SOFTWARE.
     <string name="settings_expressions_name_duplicate">该名称已被其它表情使用</string>
     <string name="settings_expressions_name_save_failed">保存失败</string>
     <string name="settings_expressions_reset_name">恢复原名</string>
+    <!-- pet-expression actions：长按菜单（重命名 / 删除） -->
+    <string name="settings_expressions_action_rename">重命名</string>
+    <string name="settings_expressions_action_delete">删除</string>
+    <string name="settings_expressions_delete_failed">删除失败</string>
 </resources>

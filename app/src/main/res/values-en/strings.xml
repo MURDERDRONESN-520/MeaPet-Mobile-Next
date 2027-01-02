@@ -1669,4 +1669,8 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="settings_expressions_name_duplicate">This name is already used by another expression</string>
     <string name="settings_expressions_name_save_failed">Failed to save</string>
     <string name="settings_expressions_reset_name">Use original name</string>
+    <!-- pet-expression actions: long-press menu (rename / delete) -->
+    <string name="settings_expressions_action_rename">Rename</string>
+    <string name="settings_expressions_action_delete">Delete</string>
+    <string name="settings_expressions_delete_failed">Failed to delete</string>
 </resources>

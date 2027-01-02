@@ -18,9 +18,10 @@
 
 package com.meapet.mobile.ui.screen.settings
 
+import android.graphics.PixelFormat
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
-import android.graphics.PixelFormat
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -160,6 +161,8 @@ internal fun ExpressionEditorScreen(modelKey: String) {
     var aliases by remember(modelKey) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var loading by remember(modelKey) { mutableStateOf(true) }
     var renaming by remember { mutableStateOf<String?>(null) }
+    /** 长按弹出的操作菜单目标（重命名 / 删除）。 */
+    var actionTarget by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     // 表情列表：model3 声明 + 目录扫描（含去水印派生回源），与加载端同一套发现逻辑
@@ -193,18 +196,17 @@ internal fun ExpressionEditorScreen(modelKey: String) {
         }
     }
 
-    // 预览区纯色背景：GLSurfaceView 是「在窗口上打洞」的 SurfaceView——若它自身透明，
-    // 洞会露出窗口后面的主界面 GLSurfaceView（主界面的宠物+壁纸），于是预览「背景是主界面」
-    // 且两层模型叠在一起。所以预览 surface 必须不透明、用同一个纯色清屏。
-    val previewBg = MaterialTheme.colorScheme.surfaceContainerLow
+    // 预览背景 = 页面背景板色（surface，与设置页其余区域同色，不再另加一层纯色覆盖）。
+    // GLSurfaceView 是「在窗口上打洞」的 SurfaceView——若自身透明，洞会露出窗口后面的
+    // 主界面 GLSurfaceView（主宠物+壁纸），所以预览 surface 用不透明清屏、颜色取同一背景板色。
+    val previewBg = MaterialTheme.colorScheme.surface
 
     Row(Modifier.fillMaxSize()) {
         // 左侧：模型实时预览（与主界面同一套渲染后端）
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight()
-                .background(previewBg),
+                .fillMaxHeight(),
             contentAlignment = Alignment.Center,
         ) {
             ExpressionPreviewView(previewBg, Modifier.fillMaxSize())
@@ -243,7 +245,7 @@ internal fun ExpressionEditorScreen(modelKey: String) {
                                     .fillMaxWidth()
                                     .combinedClickable(
                                         onClick = { PetRenderBackend.triggerExpression(shown) },
-                                        onLongClick = { renaming = original },
+                                        onLongClick = { actionTarget = original },
                                     )
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
@@ -270,7 +272,86 @@ internal fun ExpressionEditorScreen(modelKey: String) {
         }
     }
 
-    // 长按 → 重命名对话框（保存后立刻刷新后端显示名；退出预览时也会按新名字重算）
+    // 长按 → 操作菜单：重命名 / 删除（用户 2027-01：删除不可逆）
+    actionTarget?.let { original ->
+        val shownName = PetExpressionAliases.displayName(aliases[original], original)
+        AlertDialog(
+            onDismissRequest = { actionTarget = null },
+            title = { Text(shownName) },
+            text = {
+                Column {
+                    TextButton(
+                        onClick = {
+                            actionTarget = null
+                            renaming = original
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.settings_expressions_action_rename)) }
+                    TextButton(
+                        onClick = {
+                            actionTarget = null
+                            val modelDir = dir
+                            if (modelDir == null) {
+                                // 内置模型在 assets 里，无文件可删（正常也不会有表情）
+                                Toast.makeText(
+                                    context, R.string.settings_expressions_delete_failed, Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        val refs = readModelRefs(context, modelDir)
+                                        val found = if (refs != null) {
+                                            PetExpressions.discover(modelDir, refs)
+                                        } else LinkedHashMap()
+                                        val rel = found[original]
+                                        if (rel == null) false else {
+                                            val deleted = PetExpressions.deleteExpression(
+                                                modelDir = modelDir,
+                                                modelJsonFile = File(modelDir, PetFormStore.MODEL_JSON),
+                                                original = original,
+                                                rel = rel,
+                                                allowedRoot = PetFiles.root(context),
+                                            )
+                                            if (deleted) runCatching {
+                                                PetExpressionAliases.setAlias(context, aliasKey, original, null)
+                                            }
+                                            deleted
+                                        }
+                                    }
+                                    if (ok) {
+                                        originals = originals - original
+                                        aliases = aliases - original
+                                        // 预览中的后端还装着旧列表：重载让按钮/提示词名单同步去掉这条
+                                        PetRenderBackend.requestLoad()
+                                    } else {
+                                        Toast.makeText(
+                                            context,
+                                            R.string.settings_expressions_delete_failed,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_expressions_action_delete),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { actionTarget = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
+
+    // 重命名对话框（保存后立刻刷新后端显示名；退出预览时也会按新名字重算）
     renaming?.let { original ->
         val shownNow = PetExpressionAliases.displayName(aliases[original], original)
         var text by remember(original) { mutableStateOf(shownNow) }

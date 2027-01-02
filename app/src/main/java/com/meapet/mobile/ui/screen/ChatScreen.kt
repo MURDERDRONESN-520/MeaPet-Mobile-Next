@@ -733,8 +733,11 @@ private fun ChatPage(
     var rootHeightPx by remember { mutableStateOf(0f) }
     var composerTotalPx by remember { mutableStateOf(0f) }
     var previewHeightPx by remember { mutableStateOf(0f) }
-    // 发送键中心的屏幕 Y（px）：左下角表情按钮按它对齐，与发送键水平齐平（用户 2027-01）
-    var sendCenterScreenY by remember { mutableStateOf<Float?>(null) }
+    // 左下角表情按钮对齐用的两个锚点（都在同一 BoxWithConstraints 内容坐标系里）：
+    // [0]=底部控件 Column、[1]=发送键 Box。用两者相对位置算垂直对齐，
+    // 键盘弹出/收起（imePadding）时两者一起移动，不会像屏幕绝对坐标那样算飞把按钮推没。
+    val exprAnchors = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(2) }
+    var exprAnchorTick by remember { mutableStateOf(0) }
 
     // 整页躲开软键盘：输入栏、撤销条、消息列表都随键盘收窄（窗口不再替我们
     // resize/pan，见 MainActivity 的 edge-to-edge 说明）
@@ -983,7 +986,11 @@ private fun ChatPage(
             // 仍会报 0 高，避免留白计算吃到陈旧值。
             Column(modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .onGloballyPositioned { composerTotalPx = it.size.height.toFloat() }) {
+                .onGloballyPositioned {
+                    composerTotalPx = it.size.height.toFloat()
+                    exprAnchors[0] = it
+                    exprAnchorTick++
+                }) {
                 if (slashPreview) {
                     Box(modifier = Modifier.onGloballyPositioned { previewHeightPx = it.size.height.toFloat() }) {
                         SlashPreviewPopup(
@@ -1078,8 +1085,8 @@ private fun ChatPage(
                         Box(
                             Modifier.size(48.dp)
                                 .onGloballyPositioned { coords ->
-                                    val c = coords.localToScreen(androidx.compose.ui.geometry.Offset.Zero)
-                                    sendCenterScreenY = c.y + coords.size.height / 2f
+                                    exprAnchors[1] = coords
+                                    exprAnchorTick++
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -1170,15 +1177,21 @@ private fun ChatPage(
         val expressionNames by com.meapet.mobile.live2d.Live2dRenderState.expressions.collectAsState()
         if (!petAdjusting && expressionNames.isNotEmpty()) {
             var exprPickerOpen by remember { mutableStateOf(false) }
-            // 与右侧发送键中心齐平：按钮底边 = 发送键中心 + 半个按钮高（换算成距根盒底的 dp）。
-            // 发送键位置没量到（首帧）时退回旧的 96dp。按钮明显大于发送键（64dp vs 48dp）。
-            val exprBtnSize = 64.dp
+            // 与右侧发送键中心齐平（同大小：48dp，和发送键圆圈一致）。
+            // 用「发送键相对底部控件 Column 的纵向位置」算：两者都在同一内容坐标系里，
+            // 键盘弹起导致 imePadding 收缩时一起移动，避免按屏幕绝对坐标算出越界把按钮推没。
+            val exprBtnSize = 48.dp
             val exprBtnPx = with(density) { exprBtnSize.toPx() }
-            val exprBottomPad = sendCenterScreenY?.let { cy ->
-                // 根盒底边屏幕 Y = rootOrigin.y + rootHeightPx；发送键中心距底 = 该底边 - cy
-                val centerFromBottom = rootOrigin.y + rootHeightPx - cy
-                (((centerFromBottom - exprBtnPx / 2f) / density.density).coerceAtLeast(0f)).dp
-            } ?: 96.dp
+            val exprBottomPad = if (exprAnchorTick >= 0) {
+                val cc = exprAnchors[0]
+                val sc = exprAnchors[1]
+                if (cc != null && sc != null && cc.isAttached && sc.isAttached) {
+                    val p = cc.localPositionOf(sc, androidx.compose.ui.geometry.Offset.Zero)
+                    // 发送键中心距 Column 底边的距离（Column 底对齐 = 内容区底边）
+                    val centerFromBottom = cc.size.height - (p.y + sc.size.height / 2f)
+                    (((centerFromBottom - exprBtnPx / 2f) / density.density).coerceAtLeast(0f)).dp
+                } else 96.dp
+            } else 96.dp
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -1196,7 +1209,7 @@ private fun ChatPage(
                     painter = painterResource(R.drawable.ic_expression),
                     contentDescription = stringResource(R.string.pet_expression_button),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             if (exprPickerOpen) {

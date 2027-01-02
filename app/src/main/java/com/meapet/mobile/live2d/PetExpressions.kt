@@ -142,6 +142,102 @@ object PetExpressions {
         return found
     }
 
+    /**
+     * 删除一条表情（**不可逆**，用户 2027-01 要求：设置页长按 → 删除）。
+     *
+     * 1) 删掉 exp3 文件本体（[rel] 相对 [modelDir]；派生形象的 `../源id/...` 路径会落到源目录，
+     *    即源形象也一并失去该表情——与派生共享文件的事实一致）；
+     * 2) 若 model3.json 的 `Expressions` 声明了这条（数组或 map 写法），把声明条目一并移除，
+     *    不留悬空引用。
+     *
+     * 安全：目标文件 canonical 必须落在 [allowedRoot]（pet 根目录）内，越界一律拒绝。
+     * @return true = 已删除（文件不存在且声明也不存在时返回 false）
+     */
+    fun deleteExpression(
+        modelDir: File,
+        modelJsonFile: File,
+        original: String,
+        rel: String,
+        allowedRoot: File,
+    ): Boolean {
+        val target = runCatching { File(modelDir, rel).canonicalFile }.getOrNull() ?: return false
+        val rootCanon = runCatching { allowedRoot.canonicalFile }.getOrNull() ?: return false
+        val inside = target.path == rootCanon.path ||
+            target.path.startsWith(rootCanon.path + File.separator)
+        if (!inside) return false
+
+        var removed = false
+        if (target.exists()) {
+            if (!target.delete()) return false
+            removed = true
+        }
+        // model3.json 声明清理（只在真改到时才写盘）
+        val rewritten = removeExpressionDeclaration(
+            runCatching { modelJsonFile.takeIf { it.isFile }?.readText() }.getOrNull(),
+            original,
+        )
+        if (rewritten != null) {
+            val tmp = File(modelJsonFile.parentFile, modelJsonFile.name + ".tmp")
+            runCatching { tmp.writeText(rewritten) }.getOrElse { return removed }
+            if (!tmp.renameTo(modelJsonFile)) {
+                modelJsonFile.delete()
+                if (!tmp.renameTo(modelJsonFile)) {
+                    tmp.delete()
+                    return removed
+                }
+            }
+            removed = true
+        }
+        return removed
+    }
+
+    /**
+     * 从 model3.json 文本里移除名为 [original] 的 Expressions 声明。
+     * @return 改写后的全文；没有可移除的条目 / 文本不可解析时返回 null
+     */
+    internal fun removeExpressionDeclaration(modelText: String?, original: String): String? {
+        if (modelText.isNullOrBlank()) return null
+        val root = runCatching { JSONObject(modelText) }.getOrNull() ?: return null
+        val refs = root.optJSONObject("FileReferences") ?: return null
+        var changed = false
+        fun matches(item: JSONObject): Boolean {
+            val name = item.optString("Name")
+            if (name == original) return true
+            val file = item.optString("File")
+            return file.isNotBlank() && nameFromPath(file) == original
+        }
+        when (val expr = refs.opt("Expressions")) {
+            is org.json.JSONArray -> {
+                for (i in expr.length() - 1 downTo 0) {
+                    val item = expr.optJSONObject(i) ?: continue
+                    if (matches(item)) {
+                        expr.remove(i)
+                        changed = true
+                    }
+                }
+                if (changed && expr.length() == 0) refs.remove("Expressions")
+            }
+            is JSONObject -> {
+                for (key in expr.keys().asSequence().toList()) {
+                    val arr = expr.optJSONArray(key) ?: continue
+                    var groupChanged = false
+                    for (i in arr.length() - 1 downTo 0) {
+                        val item = arr.optJSONObject(i) ?: continue
+                        if (matches(item) || (item.optString("Name").isBlank() && key == original)) {
+                            arr.remove(i)
+                            groupChanged = true
+                            changed = true
+                        }
+                    }
+                    if (groupChanged && arr.length() == 0) expr.remove(key)
+                }
+                if (changed && expr.length() == 0) refs.remove("Expressions")
+            }
+            else -> return null
+        }
+        return if (changed) root.toString() else null
+    }
+
     /** 文件名/路径 → 表情名（去目录、去 `.exp3.json` 后缀）。 */
     fun nameFromPath(path: String): String {
         val base = path.substringAfterLast('/').substringAfterLast('\\')

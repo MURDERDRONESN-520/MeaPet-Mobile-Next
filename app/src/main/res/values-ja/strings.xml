@@ -1666,4 +1666,8 @@ SOFTWARE.
     <string name="settings_expressions_name_duplicate">その名前は別の表情で使用されています</string>
     <string name="settings_expressions_name_save_failed">保存に失敗しました</string>
     <string name="settings_expressions_reset_name">元の名前に戻す</string>
+    <!-- pet-expression actions：長押しメニュー（名前を変更 / 削除） -->
+    <string name="settings_expressions_action_rename">名前を変更</string>
+    <string name="settings_expressions_action_delete">削除</string>
+    <string name="settings_expressions_delete_failed">削除に失敗しました</string>
 </resources>
