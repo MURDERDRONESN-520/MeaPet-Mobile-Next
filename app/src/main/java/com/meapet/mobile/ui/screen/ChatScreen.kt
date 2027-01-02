@@ -1171,8 +1171,8 @@ private fun ChatPage(
         if (!petAdjusting && expressionNames.isNotEmpty()) {
             var exprPickerOpen by remember { mutableStateOf(false) }
             // 与右侧发送键中心齐平：按钮底边 = 发送键中心 + 半个按钮高（换算成距根盒底的 dp）。
-            // 发送键位置没量到（首帧）时退回旧的 96dp。按钮比发送键略大（56dp vs 48dp）。
-            val exprBtnSize = 56.dp
+            // 发送键位置没量到（首帧）时退回旧的 96dp。按钮明显大于发送键（64dp vs 48dp）。
+            val exprBtnSize = 64.dp
             val exprBtnPx = with(density) { exprBtnSize.toPx() }
             val exprBottomPad = sendCenterScreenY?.let { cy ->
                 // 根盒底边屏幕 Y = rootOrigin.y + rootHeightPx；发送键中心距底 = 该底边 - cy
@@ -1196,7 +1196,7 @@ private fun ChatPage(
                     painter = painterResource(R.drawable.ic_expression),
                     contentDescription = stringResource(R.string.pet_expression_button),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(30.dp),
                 )
             }
             if (exprPickerOpen) {

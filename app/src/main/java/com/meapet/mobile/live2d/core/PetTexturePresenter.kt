@@ -108,7 +108,11 @@ class PetTexturePresenter {
         if (winW <= 0 || winH <= 0) return false
         val pixels = PetRenderBackend.renderFrame() ?: return false
         upload(pixels, 0)
-        val side = minOf(winW, winH).toFloat()
+        // 纹理是正方形、内容按 contentAspect 等比 contain 在其中（长边贴满、短边透明）。
+        // 按内容比例反推 quad 边长，让内容在预览窗里尽量大（只按 min(w,h) 会受窄边限制偏小）。
+        val aspect = PetRenderBackend.contentAspect?.takeIf { it > 0f } ?: 1f
+        val side = if (aspect <= 1f) minOf(winH.toFloat(), winW / aspect)
+        else minOf(winW.toFloat(), winH * aspect)
         drawQuad(winW, winH, fullUv, winW * 0.5f, winH * 0.5f, side, side)
         return true
     }

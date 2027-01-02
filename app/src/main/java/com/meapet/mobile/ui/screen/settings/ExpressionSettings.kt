@@ -193,16 +193,21 @@ internal fun ExpressionEditorScreen(modelKey: String) {
         }
     }
 
+    // 预览区纯色背景：GLSurfaceView 是「在窗口上打洞」的 SurfaceView——若它自身透明，
+    // 洞会露出窗口后面的主界面 GLSurfaceView（主界面的宠物+壁纸），于是预览「背景是主界面」
+    // 且两层模型叠在一起。所以预览 surface 必须不透明、用同一个纯色清屏。
+    val previewBg = MaterialTheme.colorScheme.surfaceContainerLow
+
     Row(Modifier.fillMaxSize()) {
         // 左侧：模型实时预览（与主界面同一套渲染后端）
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                .background(previewBg),
             contentAlignment = Alignment.Center,
         ) {
-            ExpressionPreviewView(Modifier.fillMaxSize())
+            ExpressionPreviewView(previewBg, Modifier.fillMaxSize())
             if (loading) MorphingFlowerLoader(size = 28.dp)
         }
         // 右侧：表情列表
@@ -365,18 +370,27 @@ private fun readModelRefs(context: android.content.Context, dir: File?): JSONObj
     JSONObject(text).optJSONObject("FileReferences")
 }.getOrNull()
 
-/** 预览用 GLSurfaceView：取后端帧 → 正方形 contain 铺满（不套主界面摆位）。 */
+/**
+ * 预览用 GLSurfaceView：取后端帧 → 按内容比例尽量放大铺进预览区（不套主界面摆位）。
+ *
+ * 背景为不透明纯色（[bgColor]）：SurfaceView 的 surface 在窗口后面，透明清屏会打洞露出
+ * 主界面的 GLSurfaceView（主宠物+壁纸）——必须 OPAQUE + 不透明 clear。
+ */
 @Composable
-private fun ExpressionPreviewView(modifier: Modifier) {
+private fun ExpressionPreviewView(bgColor: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    val argb = android.graphics.Color.rgb(
+        (bgColor.red * 255f + 0.5f).toInt().coerceIn(0, 255),
+        (bgColor.green * 255f + 0.5f).toInt().coerceIn(0, 255),
+        (bgColor.blue * 255f + 0.5f).toInt().coerceIn(0, 255),
+    )
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
             GLSurfaceView(ctx).apply {
-                // 与悬浮窗同款：8 位 alpha 透明缓冲，透明处露出页面底色
-                holder.setFormat(PixelFormat.TRANSLUCENT)
+                holder.setFormat(PixelFormat.OPAQUE)
                 setEGLConfigChooser(8, 8, 8, 8, 16, 0)
                 setEGLContextClientVersion(2)
-                setRenderer(ExpressionPreviewRenderer())
+                setRenderer(ExpressionPreviewRenderer(argb))
                 renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 setPreserveEGLContextOnPause(false)
             }
@@ -384,8 +398,11 @@ private fun ExpressionPreviewView(modifier: Modifier) {
     )
 }
 
-private class ExpressionPreviewRenderer : GLSurfaceView.Renderer {
+private class ExpressionPreviewRenderer(bgColor: Int) : GLSurfaceView.Renderer {
     private val presenter = PetTexturePresenter()
+    /** 不透明清屏色（ARGB，alpha 恒 255）。 */
+    @Volatile
+    private var bg = bgColor
     private var w = 0
     private var h = 0
 
@@ -400,7 +417,13 @@ private class ExpressionPreviewRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClearColor(0f, 0f, 0f, 0f)
+        val c = bg
+        GLES20.glClearColor(
+            ((c shr 16) and 0xFF) / 255f,
+            ((c shr 8) and 0xFF) / 255f,
+            (c and 0xFF) / 255f,
+            1f,
+        )
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         presenter.drawPreview(w, h)
     }
