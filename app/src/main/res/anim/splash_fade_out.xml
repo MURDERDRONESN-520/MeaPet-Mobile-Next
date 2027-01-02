@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 快速启动页 → 主界面交叉渐变：旧界面（splash）淡出，与 splash_fade_in 同时长，
+     叠成 crossfade 而不是生硬切换。 -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="380"
+    android:fromAlpha="1.0"
+    android:toAlpha="0.0"
+    android:interpolator="@android:anim/accelerate_interpolator" />

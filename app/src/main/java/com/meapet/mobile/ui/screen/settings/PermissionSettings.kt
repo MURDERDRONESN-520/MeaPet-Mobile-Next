@@ -92,6 +92,8 @@ internal fun PermissionPage(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     darkTheme: Boolean,
+    /** Stellar 子页入口（权限页大卡片，用户指令 2027-01）。 */
+    onOpenStellar: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
@@ -102,6 +104,12 @@ internal fun PermissionPage(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Stellar（用户指令 2027-01）：Shizuku 平替特权通道——大卡片入口，点进 Stellar
+    // 子页（状态/配对/Root 激活/能力）。用户裁定放权限管理最上面（2027-01 第二轮）。
+    SettingsCard(title = stringResource(R.string.settings_perm_stellar_title)) {
+        StellarEntryRow(context, tick, onOpenStellar)
     }
 
     SettingsCard(title = stringResource(R.string.settings_perm_section_features)) {

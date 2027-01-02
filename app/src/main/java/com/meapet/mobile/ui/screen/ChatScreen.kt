@@ -121,6 +121,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -723,6 +724,13 @@ private fun ChatPage(
 
     // 主窗口在屏幕上的原点：Popup 里的目标只拿得到屏幕坐标，减去它才能和遮罩同一坐标系
     var rootOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    // 三个实时量测（px）：根盒高度、底部控件 Column 总高、斜杠预览层高。
+    // 前两者之差 = 控件堆（输入药丸/附件 chip 行/用量条/忙碌条）的真实高度，
+    // 作为消息列表、反馈字幕、Snackbar 的动态下缘留白——文字与弹窗永远保持在
+    // 输入框上方、不被控件堆遮盖（用户要求 2027-01）。
+    var rootHeightPx by remember { mutableStateOf(0f) }
+    var composerTotalPx by remember { mutableStateOf(0f) }
+    var previewHeightPx by remember { mutableStateOf(0f) }
 
     // 整页躲开软键盘：输入栏、撤销条、消息列表都随键盘收窄（窗口不再替我们
     // resize/pan，见 MainActivity 的 edge-to-edge 说明）
@@ -730,7 +738,10 @@ private fun ChatPage(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .onGloballyPositioned { rootOrigin = it.localToScreen(androidx.compose.ui.geometry.Offset.Zero) }
+            .onGloballyPositioned {
+                rootOrigin = it.localToScreen(androidx.compose.ui.geometry.Offset.Zero)
+                rootHeightPx = it.size.height.toFloat()
+            }
     ) {
         // 白区/过渡带/贴线的基准高：键盘未弹时的整屏。imePadding 已把盒子削矮，
         // 把 ime 高度加回去——键盘弹出时白区保持原大、整块上移，而不是跟着缩
@@ -769,6 +780,24 @@ private fun ChatPage(
 
         // 淡出收尾（alpha→0）后整块撤出组合，避免隐形列表拦截触摸；淡出过程中仍保留。
         val chatVisible = chatAlpha > 0f || effectiveTier != DisplayTier.TIER1
+
+        // ── 底部控件堆高度（用户要求 2027-01：文字与弹窗永远在输入框上方、界面不遮盖）──
+        // slashPreview/modelArgPreview 与底部 Column 的分支条件同口径。预览层是悬在
+        // 输入框上方的临时命令候选板，不计入留白——计入会把档2 白区的消息区挤没。
+        val slashPreview = chatVisible && com.meapet.mobile.chat.SlashCommand.isPreviewShown(state.inputText)
+        val modelArgPreview = !slashPreview && chatVisible &&
+            com.meapet.mobile.chat.SlashCommand.isModelArgInput(state.inputText)
+        val composerStackPx = (composerTotalPx - if (slashPreview || modelArgPreview) previewHeightPx else 0f)
+            .coerceAtLeast(0f)
+        // 留白平滑：附件 chip 行/忙碌条显隐时列表下缘短过渡，不硬跳。
+        val composerGuardPx by animateFloatAsState(
+            targetValue = composerStackPx,
+            animationSpec = tween(durationMillis = 150),
+            label = "composerGuard"
+        )
+        val bottomGuard = with(density) { composerGuardPx.toDp() }
+        // 「内容下界」在根坐标里的 y（=控件堆上沿）：长按菜单靠它把自己夹在输入框上方。
+        val contentBottomLimitPx = rootHeightPx - composerStackPx
 
         // ── Layer 0.8: 内嵌小组件（人 2026-11-08 裁「与 Live2D 同处理」）──
         // 放在过渡带与白区**之前**（z 序在下）：档2 的白区/渐变自然盖住组件，
@@ -891,6 +920,8 @@ private fun ChatPage(
                         pickedIds.clear()
                     },
                     onLoadOlder = { chatViewModel.loadOlderHistory() },
+                    bottomGuard = bottomGuard,
+                    contentBottomLimitPx = contentBottomLimitPx,
                 )
             }
         }
@@ -908,7 +939,9 @@ private fun ChatPage(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(bottom = 88.dp)
+                        // 下缘随底部控件堆真实高度走（原固定 88dp 挡不住 chip 行/忙碌条），
+                        // 字幕永远在输入框上方（用户要求 2027-01）。
+                        .padding(bottom = bottomGuard + 8.dp)
                         .padding(horizontal = 4.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom
@@ -940,22 +973,32 @@ private fun ChatPage(
         if (!petAdjusting && !recalling) {
             // 发送键与文本同一 Row（ChatInputBar 的 sendSlot）——位置由布局绑定，不再靠跨层 padding。
             // 档1 barVisible=false：药丸/文本透明、只留发送键；档2/3 淡入输入区与用量条。
-            Column(modifier = Modifier.align(Alignment.BottomCenter)) {
-                if (chatVisible && com.meapet.mobile.chat.SlashCommand.isPreviewShown(state.inputText)) {
-                    SlashPreviewPopup(
-                        input = state.inputText,
-                        onPick = { name -> chatViewModel.onEvent(ChatEvent.UpdateInput("$name ")) },
-                        backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
-                    )
-                } else if (chatVisible && com.meapet.mobile.chat.SlashCommand.isModelArgInput(state.inputText)) {
+            // 整个底部控件 Column 量自身高度（onGloballyPositioned）：消息列表、反馈字幕、
+            // Snackbar 都拿它当下缘留白——文字与弹窗永远在输入框上方、不被控件堆遮盖。
+            // 斜杠预览层多包一层 Box 专门量高：预览本体候选为空时会早退不组合，Box
+            // 仍会报 0 高，避免留白计算吃到陈旧值。
+            Column(modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onGloballyPositioned { composerTotalPx = it.size.height.toFloat() }) {
+                if (slashPreview) {
+                    Box(modifier = Modifier.onGloballyPositioned { previewHeightPx = it.size.height.toFloat() }) {
+                        SlashPreviewPopup(
+                            input = state.inputText,
+                            onPick = { name -> chatViewModel.onEvent(ChatEvent.UpdateInput("$name ")) },
+                            backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
+                        )
+                    }
+                } else if (modelArgPreview) {
                     // /model <供应商>/<模型ID> 参数候选：单独预览页，点选回填完整命令
-                    com.meapet.mobile.ui.component.ModelArgPreviewPopup(
-                        input = state.inputText,
-                        providers = (context.applicationContext as com.meapet.mobile.app.MeaPetApplication)
-                            .container.providerStore.providersSnapshot(),
-                        onPick = { cmd -> chatViewModel.onEvent(ChatEvent.UpdateInput(cmd)) },
-                        backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
-                    )
+                    Box(modifier = Modifier.onGloballyPositioned { previewHeightPx = it.size.height.toFloat() }) {
+                        com.meapet.mobile.ui.component.ModelArgPreviewPopup(
+                            input = state.inputText,
+                            providers = (context.applicationContext as com.meapet.mobile.app.MeaPetApplication)
+                                .container.providerStore.providersSnapshot(),
+                            onPick = { cmd -> chatViewModel.onEvent(ChatEvent.UpdateInput(cmd)) },
+                            backgroundAlpha = petSettings.slashPreviewAlpha.toFloat(),
+                        )
+                    }
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = chatVisible && state.isCompacting,
@@ -1175,7 +1218,8 @@ private fun ChatPage(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 100.dp)
+                // 悬在底部控件堆上方，不压住输入框/chip 行（原固定 100dp 会压）。
+                .padding(bottom = bottomGuard + 16.dp)
         )
 
     }
@@ -1229,6 +1273,10 @@ private fun MessageList(
     onEnterSelecting: () -> Unit,
     onExitSelecting: () -> Unit,
     onLoadOlder: () -> Unit,
+    /** 消息列表下缘留白 = 底部控件堆真实高度（+本函数内再加呼吸边距），最后一条永不被遮。 */
+    bottomGuard: Dp,
+    /** 「内容下界」在根坐标里的 y（控件堆上沿，px）：传给每一行，长按菜单靠它夹在输入框上方。 */
+    contentBottomLimitPx: Float,
 ) {
     // 兜底去重：消息列表出现重复 id 一定是上游 bug，但 LazyColumn 撞到重复 key 是
     // 直接抛 IllegalArgumentException 崩掉整个应用（不是渲染错乱），代价过高，
@@ -1294,7 +1342,9 @@ private fun MessageList(
                 .padding(horizontal = 4.dp, vertical = 8.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 top = 8.dp,
-                bottom = 88.dp, // 内容仍避开输入框，最后一条不被遮
+                // 动态留白 = 底部控件堆真实高度 + 呼吸边距（原固定 88dp 挡不住附件
+                // chip 行/忙碌条叠高，最后一条会被压住——用户要求 2027-01）。
+                bottom = bottomGuard + 8.dp,
             ),
             verticalArrangement = Arrangement.Bottom
         ) {
@@ -1344,6 +1394,7 @@ private fun MessageList(
                     onRecall = { onRecall(listOf(message.id)) },
                     onEdit = { editing = it },
                     archived = message.id in archivedIds,
+                    contentBottomLimitPx = contentBottomLimitPx,
                     // 列表项动效（md3_animations_kotlin_guide 5.4）：新消息淡入、
                     // 撤回/翻旧页时其余条目平滑位移，不硬跳。key 已在 itemsIndexed 给足。
                     modifier = Modifier.animateItem(

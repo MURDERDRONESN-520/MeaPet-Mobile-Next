@@ -23,6 +23,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.meapet.mobile.stellar.PrivilegedShell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -120,11 +121,12 @@ object GrantCommands {
 }
 
 /**
- * 统一主动获取入口：**缺 + 要用 + 有 Shizuku → 补**。
+ * 统一主动获取入口：**缺 + 要用 + 有特权通道（Stellar/Shizuku 任一已授权）→ 补**。
  *
- * [ensure] 在任何结果下都不弹 UI、不请求 Shizuku 授权；调用方一律重放原检查点作回退：
+ * [ensure] 在任何结果下都不弹 UI、不请求授权；调用方一律重放原检查点作回退：
  * - 已授权 → [Result.ALREADY_GRANTED] 快路径（零 shell），原检查点自然放行；
- * - Shizuku 不可用 → [Result.SHIZUKU_UNAVAILABLE]，回退到原 requestPermissions / 设置页；
+ * - 通道不可用 → [Result.SHIZUKU_UNAVAILABLE]（枚举名沿用，语义=特权通道不可用），
+ *   回退到原 requestPermissions / 设置页；
  * - 授予后以 shell 回读 + App 进程侧二次核对（shellOk && appOk），两者都真才 [Result.GRANTED]；
  *   ROM 额外拦截导致 appOk 为假时回退原流程，绝不假装成功。
  */
@@ -149,7 +151,9 @@ object ShizukuAutoGrant {
 
     suspend fun ensure(context: Context, permission: ManagedPermission): Result {
         lastFailureReason = null
-        val availability = if (ShizukuAuth.state(context) == ShizukuAuth.State.GRANTED)
+        // 统一通道路由（用户指令 2027-01「权限共享」）：Stellar 与 Shizuku 都算可用——
+        // pm grant/appops 在两种 shell 身份下是同一套命令。
+        val availability = if (PrivilegedShell.source(context) != PrivilegedShell.Source.NONE)
             AutoGrantDecider.ShizukuAvailability.GRANTED
         else
             AutoGrantDecider.ShizukuAvailability.UNAVAILABLE
@@ -162,15 +166,13 @@ object ShizukuAutoGrant {
             AutoGrantDecider.Plan.TRY_GRANT -> Unit
         }
 
-        val svc = ShizukuShell.service()
-            ?: return Result.SHIZUKU_UNAVAILABLE.also { lastFailureReason = "service()=null" }
-
         return withContext(Dispatchers.IO) {
             try {
                 val pkg = context.packageName
                 // pm grant 成功时 stdout 为空——只信退出码（exec 非零抛异常），不套"无输出即失败"。
-                ShizukuShell.exec(svc, GrantCommands.grant(pkg, permission))
-                val readback = ShizukuShell.exec(svc, GrantCommands.verify(pkg, permission))
+                // 通道由 PrivilegedShell 路由（Stellar 优先、Shizuku 兜底）。
+                PrivilegedShell.exec(context, GrantCommands.grant(pkg, permission))
+                val readback = PrivilegedShell.exec(context, GrantCommands.verify(pkg, permission))
                 val shellOk = when {
                     permission.appOp != null -> GrantCommands.isAllow(
                         GrantCommands.parseAppOpMode(readback, GrantCommands.appOpName(permission))

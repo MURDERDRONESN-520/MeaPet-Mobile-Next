@@ -296,6 +296,11 @@ dependencies {
     implementation(libs.mcp.kotlin.sdk.client)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    // Stellar 内嵌（权限页「Stellar」）：AdbKey 自签 X.509 证书构建（vendor 代码唯一重依赖）。
+    implementation(libs.bcpkix)
+    // 平台隐藏类编译桩：AdbPairingClient 直用 com.android.org.conscrypt.Conscrypt
+    // （TLS exportKeyingMaterial，无线调试配对协议所需）。只编译期存在。
+    compileOnly(libs.hidden.stub)
 
     // Kotlinx Serialization (for OpenAI client)
     implementation(libs.kotlinx.serialization.json)

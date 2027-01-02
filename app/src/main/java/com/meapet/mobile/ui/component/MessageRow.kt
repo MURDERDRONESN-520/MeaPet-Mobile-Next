@@ -95,6 +95,12 @@ fun MessageRow(
     archived: Boolean = false,
     /** 列表项动效挂点（ChatScreen 传 `Modifier.animateItem(...)`：增删/重排的进出与位移）。 */
     modifier: Modifier = Modifier,
+    /**
+     * 「内容下界」在根坐标里的 y（底部控件堆上沿，px）。长按菜单下缘不得越过它——
+     * 菜单永远保持在输入框上方、不伸进输入区（用户要求 2027-01）。
+     * <=0（首帧未量到）时退回整屏高夹取（旧口径）。
+     */
+    contentBottomLimitPx: Float = 0f,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var copyOpen by remember { mutableStateOf(false) }
@@ -114,10 +120,15 @@ fun MessageRow(
         (MENU_ITEM_HEIGHT_DP.dp * if (message.injected) 3 else 4).toPx()
     }
 
-    // 左上角贴手指；再按屏幕宽高各夹一次，靠近右缘与下沿时菜单留在屏内
+    // 左上角贴手指；再按屏幕宽高各夹一次，靠近右缘与下沿时菜单留在屏内。
+    // 另按「内容下界」（控件堆上沿，根坐标）夹一次：菜单本体不得伸进输入框区域
+    // （用户要求 2027-01：弹窗永远保持在输入框上方）。pressLocal 是行内局部坐标，
+    // 换算到根坐标 = rowOrigin + pressLocal；夹完再减回去，保持「相对锚点行」口径。
+    val menuLimitRoot = if (contentBottomLimitPx > 0f) contentBottomLimitPx else screenHeightPx
     val menuOffsetPx = Offset(
         x = pressLocal.x.coerceAtMost(screenWidthPx - menuWidthPx).coerceAtLeast(0f),
-        y = pressLocal.y.coerceAtMost(screenHeightPx - menuHeightPx).coerceAtLeast(0f)
+        y = ((pressLocal.y + rowOrigin.y).coerceAtMost(menuLimitRoot - menuHeightPx))
+            .coerceAtLeast(rowOrigin.y) - rowOrigin.y
     )
     val menuOffset = with(density) {
         DpOffset(menuOffsetPx.x.toDp(), menuOffsetPx.y.toDp())

@@ -22,24 +22,25 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import com.meapet.mobile.screen.ScreenRecognitionService
+import com.meapet.mobile.stellar.PrivilegedShell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import moe.shizuku.server.IShizukuService
 
 /**
- * Shizuku 通道的无障碍急救（shizuku-support 第二步）：经 [IShizukuService.newProcess]
- * 以 shell 身份执行 `settings get/put secure`，恢复或补写本应用识屏服务的无障碍启用串。
+ * 特权通道的无障碍急救（shizuku-support 第二步）：经 [com.meapet.mobile.stellar.PrivilegedShell]
+ * 统一 shell 通道（**Stellar 优先、Shizuku 兜底**，用户指令 2027-01「权限共享」）以 shell 身份
+ * 执行 `settings get/put secure`，恢复或补写本应用识屏服务的无障碍启用串。
  *
  * 动机（voice 2026-11-14）：部分 ROM 每次启动应用后要重去设置授权无障碍、或进程结束后权限丢失；
- * Shizuku 服务端常驻，可在启动时救一次。
+ * 特权服务端常驻，可在启动时救一次。
  *
  * ## 为什么是 settings
- * `enabled_accessibility_services` 的属主是 shell（uid 2000）——Shizuku 服务端正以 shell 运行。
+ * `enabled_accessibility_services` 的属主是 shell（uid 2000）——两条通道的服务端都以 shell 运行。
  * `newProcess` 收 argv 数组、不过 shell 重解析，冒号分隔的整串作为一个参数传入，无引号/转义问题。
- * 裁决口径（2026-11-26 修订）：**只要 Shizuku 已授权（用户已显式授予特权信任），首次 ABSENT 也主动补齐**——
- * 推翻 2026-11-14 "ABSENT 且旗标缺席绝不代写" 的旧边界（人裁：有 Shizuku 授权就主动获取所有需要的权限）。
+ * 裁决口径（2026-11-26 修订）：**只要特权通道已授权（用户已显式授予特权信任），首次 ABSENT 也主动补齐**——
+ * 推翻 2026-11-14 "ABSENT 且旗标缺席绝不代写" 的旧边界（人裁：有授权就主动获取所有需要的权限）。
  * 启动路径结果只进日志、不弹 UI；显式补救入口在识屏设置页「启动无障碍」按钮
  * （原双击菜单项已移走），另 [com.meapet.mobile.screen.ScreenRecognitionController.readScreen]
  * 在用到无障碍却发现服务未连时也会按需补一次。
@@ -52,12 +53,13 @@ import moe.shizuku.server.IShizukuService
  * - **补绑**：串在、总闸在、服务却没绑（ROM 掉绑定的病根）时，先摘本组件再回填触发重绑。
  *   摘除与回填之间的窗里若本进程死掉，串中会暂缺本组件，最坏退回"须手动再开"。
  *
- * ## 依赖面
- * `dev.rikka.shizuku:api:13.1.2` 传递携带 `dev.rikka.shizuku:aidl:13.1.2`（compile 作用域），
- * `moe.shizuku.server.*` 的 Stub/Proxy 编译期可见、随 APK 打包，不本地持 AIDL 源。
- * [IShizukuService.newProcess] 自 13.1.1 起官方弃用的是便捷入口，直接经 binder transact 是
- * 官方指引的等价路径，13.x 服务端全系支持（设备 13.5.4 patch=5 装机实测可用，见 Z2 证据）；
- * 服务端主版本 ≥13 才走本路。
+ * ## 依赖面（2027-01 改造后）
+ * shell 执行全部委托 [com.meapet.mobile.stellar.PrivilegedShell]：Stellar 走**内嵌**的
+ * 无线调试框架（[com.meapet.mobile.stellar.StellarLocal]，vendor 自 roro2239/Stellar，
+ * 应用自己持有 ADB 会话），Shizuku 走原
+ * [com.meapet.mobile.shizuku.ShizukuShell]（rikka api 13.1.2，服务端 ≥13）。本对象不再
+ * 直接持任何 I*Service 类型。[Outcome.SHIZUKU_UNAVAILABLE] 枚举名保留（调用方与测试引用），
+ * 语义 = 「特权通道不可用」。
  */
 object ShizukuA11y {
 
@@ -67,7 +69,7 @@ object ShizukuA11y {
     private const val KEY_SERVICES = "enabled_accessibility_services"
     private const val KEY_ENABLED = "accessibility_enabled"
 
-    // newProcess/超时常量已移到公共通道 ShizukuShell（MIN_SERVER_VERSION/CMD_TIMEOUT_MS）。
+    // newProcess/超时常量已移到公共通道（ShizukuShell / StellarLocal，CMD_TIMEOUT_MS）。
 
     /** 摘除→回填之间给 AccessibilityManagerService 消化设置的间隔。 */
     private const val REBIND_GAP_MS = 600L
@@ -104,8 +106,8 @@ object ShizukuA11y {
             Log.i(TAG, "急救：服务已连接，健康短路，不碰设置")
             return Outcome.ALREADY_ON
         }
-        if (ShizukuAuth.state(context) != ShizukuAuth.State.GRANTED) {
-            Log.i(TAG, "急救：Shizuku 不可用（未装/未运行/未授权），放弃")
+        if (PrivilegedShell.source(context) == PrivilegedShell.Source.NONE) {
+            Log.i(TAG, "急救：特权通道不可用（Stellar/Shizuku 未装/未运行/未授权），放弃")
             return Outcome.SHIZUKU_UNAVAILABLE
         }
         return runBlockingShell(context)
@@ -114,30 +116,33 @@ object ShizukuA11y {
     private suspend fun runBlockingShell(context: Context): Outcome =
         withContext(Dispatchers.IO) {
             val self = ComponentName(context, ScreenRecognitionService::class.java).flattenToString()
+            // 通道复查：run() 判定与这里之间可能恰好失效（服务被杀/授权被撤）。
+            if (PrivilegedShell.source(context) == PrivilegedShell.Source.NONE) {
+                return@withContext shizukuGone("特权通道已失效")
+            }
             try {
-                val svc = service() ?: return@withContext shizukuGone("拿不到 IShizukuService")
-                val current = settingsGet(svc, KEY_SERVICES)
+                val current = settingsGet(context, KEY_SERVICES)
                 val joined = appendSelf(current, self)
-                val enabledOn = settingsGet(svc, KEY_ENABLED)?.trim() == "1"
+                val enabledOn = settingsGet(context, KEY_ENABLED)?.trim() == "1"
                 Log.i(TAG, "读数：services=${current.orNull()} enabled=$enabledOn")
                 when {
                     joined != normalize(current) -> {
                         // 串里没有本组件：首次启用或被 ROM 整串清掉——追加 + 打开总闸
-                        settingsPut(svc, KEY_SERVICES, joined)
-                        if (!enabledOn) settingsPut(svc, KEY_ENABLED, "1")
-                        verify(svc, self, "追加后")
+                        settingsPut(context, KEY_SERVICES, joined)
+                        if (!enabledOn) settingsPut(context, KEY_ENABLED, "1")
+                        verify(context, self, "追加后")
                     }
                     !enabledOn -> {
                         // 串在、总闸没开：只补总闸（最小动作，不碰串）
-                        settingsPut(svc, KEY_ENABLED, "1")
-                        verify(svc, self, "补总闸后")
+                        settingsPut(context, KEY_ENABLED, "1")
+                        verify(context, self, "补总闸后")
                     }
                     else -> {
                         // 串在、总闸开着、服务却没绑：ROM 掉绑定的病根——摘除再回填触发重绑
-                        settingsPut(svc, KEY_SERVICES, removeSelf(normalize(current), self))
+                        settingsPut(context, KEY_SERVICES, removeSelf(normalize(current), self))
                         delay(REBIND_GAP_MS)
-                        settingsPut(svc, KEY_SERVICES, joined)
-                        verify(svc, self, "补绑后")
+                        settingsPut(context, KEY_SERVICES, joined)
+                        verify(context, self, "补绑后")
                     }
                 }
             } catch (e: CancellationException) {
@@ -177,22 +182,20 @@ object ShizukuA11y {
     fun removeSelf(norm: String, self: String): String =
         norm.split(':').filterNot { it.equals(self, ignoreCase = true) }.joinToString(":")
 
-    // ── binder / shell 调用（委托公共通道 [ShizukuShell]） ──────────────
+    // ── shell 调用（统一通道路由 [PrivilegedShell]：Stellar 优先、Shizuku 兜底） ──
 
-    private fun service(): IShizukuService? = ShizukuShell.service()
+    private suspend fun settingsGet(context: Context, key: String): String? =
+        PrivilegedShell.execOrNull(context, arrayOf("settings", "get", SETTINGS_NS, key))
 
-    private suspend fun settingsGet(svc: IShizukuService, key: String): String? =
-        ShizukuShell.execOrNull(svc, arrayOf("settings", "get", SETTINGS_NS, key))
-
-    private suspend fun settingsPut(svc: IShizukuService, key: String, value: String) {
-        // settings put 成功时无 stdout；ShizukuShell.exec 已在非零退出/超时时抛异常，忽略输出即可。
-        ShizukuShell.exec(svc, arrayOf("settings", "put", SETTINGS_NS, key, value))
+    private suspend fun settingsPut(context: Context, key: String, value: String) {
+        // settings put 成功时无 stdout；exec 已在非零退出/超时时抛异常，忽略输出即可。
+        PrivilegedShell.exec(context, arrayOf("settings", "put", SETTINGS_NS, key, value))
     }
 
     /** put 后的回读校验：串里真有本组件且总闸为 1 才算成。 */
-    private suspend fun verify(svc: IShizukuService, self: String, stage: String): Outcome {
-        val back = settingsGet(svc, KEY_SERVICES)
-        val enabled = settingsGet(svc, KEY_ENABLED)?.trim() == "1"
+    private suspend fun verify(context: Context, self: String, stage: String): Outcome {
+        val back = settingsGet(context, KEY_SERVICES)
+        val enabled = settingsGet(context, KEY_ENABLED)?.trim() == "1"
         return if (back != null && componentIn(normalize(back), self) && enabled) {
             Log.i(TAG, "$stage 回读通过：services=$back")
             Outcome.ENABLED
