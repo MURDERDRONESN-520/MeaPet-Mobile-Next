@@ -82,6 +82,9 @@ object PetFormApplier {
         Log.i(TAG, "切换形象：${describe(src)}")
     }
 
+    /** 形象键（""/\"live2d:id\"/\"png:id\"）→ 来源（表情预览等只读场景用）。 */
+    fun resolveSource(context: Context, form: String): PetFiles.Source = resolve(context, form)
+
     private fun resolve(context: Context, form: String): PetFiles.Source {
         val store = PetFormStore(context)
         val id = when {

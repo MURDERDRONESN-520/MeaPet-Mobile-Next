@@ -243,6 +243,7 @@ SOFTWARE.
     <string name="settings_about_toast_dev_enabled">开发者选项已启用</string>
     <string name="settings_about_link_model_source">Live2D 模型来源</string>
     <string name="settings_about_link_author_bilibili">作者B站主页（FlexiAtom）</string>
+    <string name="settings_about_link_author_bilibili_mdr">作者B站主页（MURDERDRONESN）</string>
     <string name="settings_about_link_repo">代码仓库</string>
     <string name="settings_about_link_qq">交流 QQ 群</string>
     <!-- 关于页「复制作者电话」（人裁 2026-12-27）：点击写入剪贴板，号码本体在 AppInfo 注入 -->
@@ -1660,4 +1661,26 @@ SOFTWARE.
     <string name="settings_battery_optimization_not_allowed">未允许，后台唤醒低频降级（不影响在场）</string>
     <!-- fast-launch-splash：启动流水线阶段（后台：设置 → 定源 → 模型；加载器 + 下方进度） -->
     <string name="splash_stage_model">加载模型</string>
+    <!-- pet-expression：主界面左下角表情按钮（a11y/弹窗标题） -->
+    <string name="pet_expression_button">选择表情</string>
+    <!-- pet-expression settings（2027-01）：设置根页「表情」入口 + 选形象列表 + 表情编辑页 -->
+    <string name="settings_page_expressions">表情</string>
+    <string name="settings_page_expression_editor">表情编辑</string>
+    <string name="settings_section_expressions">形象表情</string>
+    <string name="settings_summary_expressions">给表情改名，让 AI 看懂并使用</string>
+    <string name="settings_expressions_desc">先选择形象，再进入编辑页：左侧预览模型，右侧列出全部表情。单击显示表情，长按可重命名（AI 提示词与（/名称）标记会用改名后的名字）。</string>
+    <string name="settings_expressions_no_imported">还没有导入 Live2D 形象</string>
+    <string name="settings_expressions_hint">单击显示 · 长按重命名</string>
+    <string name="settings_expressions_empty">该形象没有表情文件</string>
+    <string name="settings_expressions_original_fmt">原名：%1$s</string>
+    <string name="settings_expressions_rename_title">重命名表情</string>
+    <string name="settings_expressions_rename_label">表情名称（供 AI 识别）</string>
+    <string name="settings_expressions_name_invalid">名称不能为空、不超过 32 字，且不能含 / 括号或换行</string>
+    <string name="settings_expressions_name_duplicate">该名称已被其它表情使用</string>
+    <string name="settings_expressions_name_save_failed">保存失败</string>
+    <string name="settings_expressions_reset_name">恢复原名</string>
+    <!-- pet-expression actions：长按菜单（重命名 / 删除） -->
+    <string name="settings_expressions_action_rename">重命名</string>
+    <string name="settings_expressions_action_delete">删除</string>
+    <string name="settings_expressions_delete_failed">删除失败</string>
 </resources>

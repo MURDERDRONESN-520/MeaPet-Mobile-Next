@@ -37,6 +37,7 @@ import com.meapet.mobile.client.model.ApiResponse
 import com.meapet.mobile.config.AppConfig
 import com.meapet.mobile.i18n.AiLanguage
 import com.meapet.mobile.knowledge.KnowledgeRetriever
+import com.meapet.mobile.live2d.core.PetRenderBackend
 import com.meapet.mobile.memory.MemoryOpsProtocol
 import com.meapet.mobile.settings.SettingsManager
 import kotlinx.coroutines.CancellationException
@@ -269,6 +270,8 @@ class ChatService(
     /** durable 落库的唯一实现：剥离记忆块、带归属与思考入史；工具轮与 ResultProjector 共用。 */
     private suspend fun durableAssistant(content: String, reasoning: String?, turnId: String): ChatMessage {
         val parsed = MemoryOpsProtocol.extract(content)
+        // 表情标记：从可见正文解析（普通轮/工具轮/重试共用本落库点；流式已触发过的不会重放）
+        fireExpressionMarkers(turnId, parsed.visibleReply)
         val msg = ChatMessage(
             role = ChatRole.assistant,
             content = parsed.visibleReply,
@@ -397,8 +400,36 @@ class ChatService(
     internal val streamingPreview = _streamingPreview.asStateFlow()
     private fun showStreamingPreview(turnId: String, text: String?) {
         _streamingPreview.value = text?.let { StreamingDraft(turnId, it) }
+        // 流式正文里一旦出现完整的（/表情名）就立刻触发，不等整段回复收尾
+        if (text != null) fireExpressionMarkers(turnId, text)
     }
     internal data class StreamingDraft(val turnId: String, val text: String)
+
+    /** 表情标记去重状态：本轮（turnId）已触发到第几个命中；绑定 turnId 防跨轮误算。 */
+    private var exprMarkerTurnId: String? = null
+    private var exprMarkerFired: Int = 0
+
+    /**
+     * 解析回复正文里的 （/表情名） 标记并触发表情（见 [PetExpressionProtocol]）。
+     *
+     * 标记不剥离、原样显示在回复里（用户口径「会被括号框住」）。流式预览与最终落库各调一次：
+     * 同一 turn 内按命中数去重，收尾那次只补触发还没触发过的，避免把同一个表情重放一遍。
+     */
+    @Synchronized
+    private fun fireExpressionMarkers(turnId: String, text: String) {
+        val names = PetRenderBackend.expressionNames
+        if (names.isEmpty()) return
+        val hits = PetExpressionProtocol.extractNames(text, names)
+        if (exprMarkerTurnId != turnId) {
+            exprMarkerTurnId = turnId
+            exprMarkerFired = 0
+        }
+        if (hits.size <= exprMarkerFired) return
+        for (i in exprMarkerFired until hits.size) {
+            PetRenderBackend.triggerExpression(hits[i])
+        }
+        exprMarkerFired = hits.size
+    }
 
     /** 被用户主动打断的 turn id（cancel-interrupted-transcript）：取消分支据此走"干净中断"。 */
     private val interruptedTurns = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -908,11 +939,15 @@ class ChatService(
                 // notes-todo：请求时判定到点未做的待办，注入 system prompt（去重由 NoteReminder 回写时间戳承担）；
                 // 不注入全量待办（那是 daily-opening-story 的生成素材）。无 reminder 时字节与改造前一致。
                 val noteInjection = noteReminder?.inject() ?: ""
+                // 表情提示词（2027-01）：追加进首条 system —— 对用户不可见、排在用户消息之前；
+                // 含当前形象的可用表情名（随形象变，同一形象内字节稳定，不影响 prefix cache 命中）。
+                // 无表情的形象 describe() 返回 null：不追加，请求字节与改造前逐字节一致。
+                val exprHint = PetExpressionProtocol.describe(lang, PetRenderBackend.expressionNames)
                 val systemPrompt = promptAssembler.assemble(
                     base = settingsManager.getSystemPrompt(language()),
                     toolHint = registry?.hint,
                     memory = noteInjection.ifBlank { null },
-                )
+                ).let { sp -> if (exprHint == null) sp else "$sp\n\n$exprHint" }
                 val model = settingsManager.getModel()
                 // 让 ResultProjector 的 persist 回调拿到归属（唯一 turn 槽位内写，无并发）
                 currentTurnModel = model

@@ -101,6 +101,23 @@ class PetTexturePresenter {
     }
 
     /**
+     * 设置页表情预览：取后端一帧 → 上传 → 正方形 contain 铺进窗口（不套主界面摆位）。
+     * @return 本帧是否画了模型（后端未就绪时 false）
+     */
+    fun drawPreview(winW: Int, winH: Int): Boolean {
+        if (winW <= 0 || winH <= 0) return false
+        val pixels = PetRenderBackend.renderFrame() ?: return false
+        upload(pixels, 0)
+        // 纹理是正方形、内容按 contentAspect 等比 contain 在其中（长边贴满、短边透明）。
+        // 按内容比例反推 quad 边长，让内容在预览窗里尽量大（只按 min(w,h) 会受窄边限制偏小）。
+        val aspect = PetRenderBackend.contentAspect?.takeIf { it > 0f } ?: 1f
+        val side = if (aspect <= 1f) minOf(winH.toFloat(), winW / aspect)
+        else minOf(winW.toFloat(), winH * aspect)
+        drawQuad(winW, winH, fullUv, winW * 0.5f, winH * 0.5f, side, side)
+        return true
+    }
+
+    /**
      * 画一个 quad：中心 (cx,cy) 与尺寸以窗口像素给出（GL 原点左下、y 向上），
      * uv 为四顶点（顺序与 [Live2dSprite.renderImmediate] 一致：右上、左上、左下、右下）。
      * 悬浮窗用它做「内容框裁剪 + 投影布局」，数学由调用方（Overlay 前端）算。

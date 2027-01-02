@@ -81,6 +81,11 @@ object AppInfo {
         "https://space.bilibili.com/3546846588832503"
     }
 
+    /** 共同维护者 MURDERDRONESN 的 B 站主页（关于页链接行，2027-01 新增；分叉按需替换）。 */
+    val author2BilibiliUrl: String = BuildConfig.AUTHOR2_BILIBILI_URL.ifBlank {
+        "https://space.bilibili.com/3546740005276301"
+    }
+
     /** 从 PackageManager 读取当前 versionName（失败回退默认）。 */
     fun readVersion(context: Context): String = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: DEFAULT_VERSION

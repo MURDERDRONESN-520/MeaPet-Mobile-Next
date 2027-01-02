@@ -125,6 +125,9 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     PET_CONFIG(R.string.settings_page_pet_config),
     // 角色导入（设置页重构）：自外观页单开入口
     PET_FORM(R.string.settings_page_pet_form),
+    // 表情设置（2027-01）：先选形象 → 进编辑器（预览 + 右侧表情列表：单击显示/长按重命名）
+    EXPRESSIONS(R.string.settings_page_expressions),
+    EXPRESSION_EDITOR(R.string.settings_page_expression_editor),
     // 拓展（设置页重构，原「小工具」）：总开关 + 整屏翻译 + MCP（后者自独立页搬入）
     EXTENSIONS(R.string.settings_page_extensions),
     // 权限管理（设置页重构）：Shizuku / 悬浮窗 / 识屏总闸 + 系统权限清单
@@ -160,6 +163,7 @@ private val SettingsPage.parent: SettingsPage
         SettingsPage.STELLAR -> SettingsPage.PERMISSIONS
         SettingsPage.STELLAR_PAIR -> SettingsPage.STELLAR
         SettingsPage.AVATAR -> SettingsPage.APPEARANCE
+        SettingsPage.EXPRESSION_EDITOR -> SettingsPage.EXPRESSIONS
         SettingsPage.POLICY, SettingsPage.LICENSE_DOC, SettingsPage.NOTICE_DOC -> SettingsPage.ABOUT
         else -> SettingsPage.ROOT
     }
@@ -198,6 +202,9 @@ internal fun SettingsScreen(
     // 指定落地页时**直接从那页起手**：否则要先闪一下根页再滑进目标页，看着像卡了一下
     // rememberSaveable：语言切换（<33 的 recreate）等配置重建后留在原子页
     var page by rememberSaveable { mutableStateOf(requestedPage ?: SettingsPage.ROOT) }
+
+    // 表情编辑器选中的形象键（""内置 / "live2d:<id>"）；随表情页导航持有
+    var expressionModelKey by rememberSaveable { mutableStateOf("") }
 
     // 中途改要落地页（如已经在设置里）
     LaunchedEffect(requestedPage) {
@@ -341,12 +348,17 @@ internal fun SettingsScreen(
             },
             label = "settingsPageTransition"
         ) { current ->
+            // 表情编辑页是整屏布局（左预览 + 右列表）：不能套整页滚动（无限高约束会让预览塌掉），
+            // 也不加左右 16dp 边距（预览要贴边）。
+            val fullBleed = current == SettingsPage.EXPRESSION_EDITOR
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
+                    .then(
+                        if (fullBleed) Modifier
+                        else Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+                    )
             ) {
                 when (current) {
                     SettingsPage.ROOT -> RootPage(state = state, onNavigate = { page = it })
@@ -389,6 +401,23 @@ internal fun SettingsScreen(
                                 PetFormSection(state, settingsViewModel)
                             }
                         }
+                    }
+
+                    SettingsPage.EXPRESSIONS -> {
+                        // 表情设置（2027-01）：先选形象 → 进编辑器
+                        Box(Modifier.fillMaxWidth()) {
+                            SettingsCard(title = stringResource(R.string.settings_section_expressions)) {
+                                ExpressionModelSection(state, onPick = { key ->
+                                    expressionModelKey = key
+                                    page = SettingsPage.EXPRESSION_EDITOR
+                                })
+                            }
+                        }
+                    }
+
+                    SettingsPage.EXPRESSION_EDITOR -> {
+                        // 表情编辑页：整屏（左模型预览 + 右表情列表）
+                        ExpressionEditorScreen(modelKey = expressionModelKey)
                     }
 
                     SettingsPage.EXTENSIONS -> {
@@ -591,6 +620,13 @@ private fun RootPage(
                 iconRes = R.drawable.ic_settings_petform,
                 summary = if (state.petForms.isEmpty()) stringResource(R.string.settings_summary_petform_none)
                           else stringResource(R.string.settings_summary_petform_count, state.petForms.size)
+            )
+        )
+        add(
+            SettingsEntry(
+                page = SettingsPage.EXPRESSIONS,
+                iconRes = R.drawable.ic_expression,
+                summary = stringResource(R.string.settings_summary_expressions)
             )
         )
         add(
