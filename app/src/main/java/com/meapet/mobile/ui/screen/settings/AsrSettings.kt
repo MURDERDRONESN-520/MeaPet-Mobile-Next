@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -46,6 +45,7 @@ import com.meapet.mobile.asr.AsrModelState
 import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 /**
  * 端侧语音识别（按住说话）：功能开关 + 「仅填写」+ 模型导入面，整区落在对话页
@@ -149,7 +149,7 @@ private fun AsrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    MorphingFlowerLoader(size = 24.dp)
                 }
                 is AsrModelState.Error -> {
                     Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)

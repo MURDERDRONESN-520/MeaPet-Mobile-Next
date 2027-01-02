@@ -1581,8 +1581,5 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="provider_page_first_model">First model ID</string>
     <string name="provider_page_model_efforts_hint">Reasoning effort levels (comma-separated)</string>
     <!-- fast-launch-splash: startup pipeline stages (settings -> form -> model) -->
-    <string name="splash_stage_settings">Loading settings</string>
-    <string name="splash_stage_form">Preparing pet form</string>
     <string name="splash_stage_model">Loading model</string>
-    <string name="splash_stage_done">Opening MeaPet</string>
 </resources>

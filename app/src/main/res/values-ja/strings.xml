@@ -1578,8 +1578,5 @@ SOFTWARE.
     <string name="provider_page_first_model">最初のモデル ID</string>
     <string name="provider_page_model_efforts_hint">推論段階（カンマ区切り）</string>
     <!-- fast-launch-splash：起動パイプラインの段階（設定 → フォーム特定 → モデル；ローダー＋下部進捗） -->
-    <string name="splash_stage_settings">設定を読み込み中</string>
-    <string name="splash_stage_form">フォームを準備中</string>
     <string name="splash_stage_model">モデルを読み込み中</string>
-    <string name="splash_stage_done">アプリを開始します</string>
 </resources>

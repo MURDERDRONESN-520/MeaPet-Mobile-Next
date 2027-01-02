@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +65,7 @@ import com.meapet.mobile.ui.component.LinkItem
 import com.meapet.mobile.ui.component.rememberLogExport
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 // ═══════════════════════════════════════════════════
 //  关于：应用信息、版本更新、隐私政策与日志导出
@@ -241,7 +241,7 @@ internal fun UpdateSection(
             enabled = !state.isCheckingUpdate
         ) {
             if (state.isCheckingUpdate) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                MorphingFlowerLoader(size = 16.dp)
                 Spacer(Modifier.width(8.dp))
             }
             Text(
@@ -336,7 +336,7 @@ internal fun NavRow(
                 modifier = Modifier.weight(1f)
             )
             if (busy) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                MorphingFlowerLoader(size = 18.dp)
             } else {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,

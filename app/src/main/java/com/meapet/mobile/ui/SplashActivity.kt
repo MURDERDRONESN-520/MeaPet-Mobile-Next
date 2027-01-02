@@ -26,7 +26,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -87,8 +87,7 @@ class SplashActivity : ComponentActivity() {
 
     private lateinit var container: AppContainer
 
-    /** 阶段文案与进度目标：流水线协程在主线程更新，Compose 订阅。 */
-    private val splashStage = mutableStateOf("")
+    /** 进度目标：流水线协程在主线程更新，Compose 订阅。文案固定「加载模型」（人裁 2027-01-01）。 */
     private val splashProgress = mutableStateOf(0f)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,15 +130,14 @@ class SplashActivity : ComponentActivity() {
                 dynamicColor = enableDynamicColor,
                 colorPreset = colorPreset,
             ) {
-                SplashContent(stageText = splashStage.value, progress = animatedProgress)
+                SplashContent(progress = animatedProgress)
             }
         }
 
         startStartupPipeline()
     }
 
-    private fun setStage(@StringRes stageRes: Int, target: Float) {
-        splashStage.value = getString(stageRes)
+    private fun setProgress(target: Float) {
         splashProgress.value = target
     }
 
@@ -149,17 +147,17 @@ class SplashActivity : ComponentActivity() {
             try {
                 // 整体超时兜底：任何一环（DataStore 快照等）意外挂住都不卡 splash。
                 withTimeoutOrNull(PIPELINE_TIMEOUT_MS) {
-                    setStage(R.string.splash_stage_settings, 0.25f)
+                    setProgress(0.25f)
                     container.settingsManager.awaitLoaded()
 
-                    setStage(R.string.splash_stage_form, 0.45f)
+                    setProgress(0.45f)
                     PetFormApplier.awaitInitialFormApplied()
 
-                    setStage(R.string.splash_stage_model, 0.6f)
+                    setProgress(0.6f)
                     PetRenderBackend.requestLoad()
                     awaitModelLoad()
                 }
-                setStage(R.string.splash_stage_done, 1f)
+                setProgress(1f)
                 delay(200)
             } catch (t: Throwable) {
                 // 任何意外环节都不拦门：照常进主界面（主界面有自己的兜底与说明）。
@@ -196,10 +194,11 @@ class SplashActivity : ComponentActivity() {
 }
 
 /**
- * splash 画面：花朵变形加载器居中，下方阶段文案 + 进度条（人裁「下方显示进度」）。
+ * splash 画面：花朵变形加载器居中，下方固定「加载模型」文案 + 进度条
+ * （文案全程不变，人裁 2027-01-01「开屏一直显示加载模型就行」）。
  */
 @Composable
-private fun SplashContent(stageText: String, progress: Float) {
+private fun SplashContent(progress: Float) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -214,7 +213,7 @@ private fun SplashContent(stageText: String, progress: Float) {
             MorphingFlowerLoader(size = 72.dp)
             Spacer(Modifier.height(28.dp))
             Text(
-                text = stageText,
+                text = stringResource(R.string.splash_stage_model),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

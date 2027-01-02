@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -45,6 +44,7 @@ import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.live2d.PetFormStore
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 /**
  * 形象卡（立绘线）：用户自行导入 Live2D 模型包 / 静态 PNG。
@@ -130,7 +130,7 @@ internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel
     ) { Text(stringResource(R.string.settings_petform_reset_placement)) }
     if (state.petImportBusy || state.petWashBusy) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            MorphingFlowerLoader(size = 16.dp)
             Text(
                 if (state.petWashBusy) stringResource(R.string.petform_wash_busy)
                 else stringResource(R.string.settings_petform_unzipping),

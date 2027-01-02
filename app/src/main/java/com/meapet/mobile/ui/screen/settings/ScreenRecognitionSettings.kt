@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -79,6 +78,7 @@ import com.meapet.mobile.vision.ocr.PpOcrModelState
 import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 // ═══════════════════════════════════════════════════
 //  识屏：总开关 + 无障碍状态 + 周期参数入口 + 黑名单页入口
@@ -611,7 +611,7 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    MorphingFlowerLoader(size = 24.dp)
                 }
                 is SmolVlmModelState.Error -> {
                     Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
@@ -678,7 +678,7 @@ private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    MorphingFlowerLoader(size = 24.dp)
                 }
                 is PpOcrModelState.Error -> {
                     Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)

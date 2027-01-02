@@ -73,7 +73,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -160,6 +159,7 @@ import com.meapet.mobile.ui.component.MessageRow
 import com.meapet.mobile.ui.component.BatchRecallBar
 import com.meapet.mobile.ui.component.EditMessageDialog
 import com.meapet.mobile.ui.component.filePickerHost
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 /** 内部页面导航。 */
 private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, NOTES, AFFECTION, MUSIC }
@@ -1036,13 +1036,11 @@ private fun ChatPage(
                                 // 转圈即打断按钮（cancel-interrupted-transcript，人裁 2026-12-05：
                                 // 点击生成中的转圈 = 打断），与 Esc 同一路事件
                                 val interruptDesc = stringResource(R.string.chat_cd_interrupt)
-                                CircularProgressIndicator(
-                                    Modifier
-                                        .size(40.dp)
+                                MorphingFlowerLoader(
+                                    modifier = Modifier
                                         .semantics { contentDescription = interruptDesc }
                                         .clickable { chatViewModel.onEvent(ChatEvent.InterruptTurn) },
-                                    strokeWidth = 3.dp,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    size = 40.dp,
                                 )
                             } else {
                                 IconButton(

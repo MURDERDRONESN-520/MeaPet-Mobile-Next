@@ -35,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -55,6 +54,7 @@ import com.meapet.mobile.tts.translation.TranslationModelState
 import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 /**
  * 整屏翻译（端侧 Hy-MT3）：模型导入面 + 功能开关 + 目标语言，整区落在小工具页
@@ -190,7 +190,7 @@ private fun TranslationModelCard(state: SettingsUiState, viewModel: SettingsView
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    MorphingFlowerLoader(size = 24.dp)
                 }
                 is TranslationModelState.Error -> {
                     Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
