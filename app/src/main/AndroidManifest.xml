@@ -282,6 +282,19 @@ SOFTWARE.
                 <action android:name="com.meapet.mobile.stellar.action.PAIR_REPLY" />
             </intent-filter>
         </receiver>
+
+        <!-- Stellar 配对搜索前台服务（specialUse，与原版 AdbPairingService 同款声明）：
+             进配对页后后台搜无线调试配对端口并发「输配对码」通知——用户切去系统配对
+             界面期间应用不可见，MIUI 等 ROM 会断不可见应用的网络，必须 FGS 稳住。 -->
+        <service
+            android:name=".stellar.StellarPairingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="ADB wireless pairing service that requires user interaction" />
+        </service>
     </application>
 
 </manifest>

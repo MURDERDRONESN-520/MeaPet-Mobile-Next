@@ -132,6 +132,8 @@ internal enum class SettingsPage(@StringRes val titleRes: Int) {
     // Stellar（用户指令 2027-01）：Shizuku 平替特权通道——权限页大卡片入口进本子页
     // （状态 / 激活引导 / 能力共享 / shell 自检）
     STELLAR(R.string.settings_page_stellar),
+    // Stellar 配对子页（照搬原版「配对」页：通知向导 + 步骤指引，用户指令 2027-01）
+    STELLAR_PAIR(R.string.settings_page_stellar_pair),
     SCREEN_RECOGNITION(R.string.settings_page_screen_recognition),
     SCREEN_RECOGNITION_BLACKLIST(R.string.settings_page_blacklist),
     CHAT(R.string.settings_page_chat),
@@ -156,6 +158,7 @@ private val SettingsPage.parent: SettingsPage
     get() = when (this) {
         SettingsPage.SCREEN_RECOGNITION_BLACKLIST -> SettingsPage.SCREEN_RECOGNITION
         SettingsPage.STELLAR -> SettingsPage.PERMISSIONS
+        SettingsPage.STELLAR_PAIR -> SettingsPage.STELLAR
         SettingsPage.AVATAR -> SettingsPage.APPEARANCE
         SettingsPage.POLICY, SettingsPage.LICENSE_DOC, SettingsPage.NOTICE_DOC -> SettingsPage.ABOUT
         else -> SettingsPage.ROOT
@@ -404,7 +407,11 @@ internal fun SettingsScreen(
                     }
 
                     SettingsPage.STELLAR -> {
-                        StellarPage()
+                        StellarPage(onOpenPair = { page = SettingsPage.STELLAR_PAIR })
+                    }
+
+                    SettingsPage.STELLAR_PAIR -> {
+                        StellarPairPage()
                     }
 
                     SettingsPage.CHAT -> {

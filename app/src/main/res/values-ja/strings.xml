@@ -95,7 +95,6 @@ SOFTWARE.
     <string name="settings_stellar_not_connected">ペアリング済み・未接続：「接続」をタップ（ワイヤレスデバッグがオンのこと）</string>
     <string name="settings_stellar_connected">接続済み — アプリが直接特権コマンドを実行できます</string>
     <string name="settings_stellar_pair">ペアリング</string>
-    <string name="settings_stellar_repair">再ペアリング</string>
     <string name="settings_stellar_connect">接続</string>
     <string name="settings_stellar_connecting">接続中…</string>
     <string name="settings_stellar_disconnect">切断</string>
@@ -108,18 +107,44 @@ SOFTWARE.
     <string name="settings_stellar_pair_searching">検索中…</string>
     <string name="settings_stellar_pair_mdns_miss">システム側のペアリング画面が見つかりません — 「ペアリングコードでペアリング」が開いていることを確認して再試行してください</string>
     <string name="settings_stellar_pair_failed">ペアリング失敗：%1$s</string>
+    <!-- アップストリームの Shizuku 構造に準拠（2027-01）：ホームカード + ペアリングページ + 検索通知 -->
+    <string name="settings_page_stellar_pair">ペアリング</string>
+    <string name="settings_stellar_running_title">Stellar は実行中</string>
+    <string name="settings_stellar_mode_root">モード：Root (uid=0)</string>
+    <string name="settings_stellar_mode_adb">モード：ADB shell (uid=2000)</string>
+    <string name="settings_stellar_authorized_fmt">承認済みアプリ %1$d 個</string>
+    <string name="settings_stellar_authorized_summary">タップして承認済みアプリを管理</string>
+    <string name="settings_stellar_authorized_ok">承認済み</string>
+    <string name="settings_stellar_wireless_title">ワイヤレスデバッグで起動</string>
+    <string name="settings_stellar_wireless_desc">Android 11 以降では、端末で直接ワイヤレスデバッグを有効にし、MeaPet が shell を取得できます——PC は不要です。</string>
+    <string name="settings_stellar_pair_page_notice">MeaPet からの通知がペアリングの完了を助けます。</string>
+    <string name="settings_stellar_pair_page_network">MeaPet はローカルネットワークへのアクセスが必要です。ネットワーク権限で制御されます。\n\n一部のシステム（例：MIUI）は、標準的にフォアグラウンドサービスを使っていても、見えていない状態でのネットワークアクセスを認めません。この種のシステムでは MeaPet のバッテリー最適化を無効にしてください。</string>
+    <string name="settings_stellar_pair_step1">「開発者向けオプション」→「ワイヤレスデバッグ」を開き、「ペアリングコードでペアリング」をタップすると 6 桁のコードが表示されます。</string>
+    <string name="settings_stellar_pair_step1_warn">注意：「ワイヤレスデバッグ」項目の左側はタップ可能です——タップすると新しいページが開きます。右側のスイッチだけ入れるのは誤りです。</string>
+    <string name="settings_stellar_pair_open_dev">開発者オプション</string>
+    <string name="settings_stellar_pair_cannot_open_dev">開発者オプションを開けません</string>
+    <string name="settings_stellar_pair_step2">通知にコードを入力してペアリングを完了します。</string>
+    <string name="settings_stellar_pair_step3">MeaPet に戻って「接続」をタップすれば完了です。</string>
+    <string name="settings_stellar_pair_page_searching">ペアリングサービスを検索中…</string>
+    <string name="settings_stellar_pair_page_waiting">通知バーでペアリングコードを入力してください（通知：Stellar ペアリング）</string>
+    <string name="settings_stellar_pair_page_stop">検索を停止</string>
+    <string name="settings_stellar_pair_page_retry">再試行</string>
+    <string name="settings_stellar_pair_page_paired">ペアリング成功——戻って「接続」をタップしてください。</string>
+    <string name="settings_stellar_notif_searching">ペアリングサービスを検索中</string>
+    <string name="settings_stellar_notif_stop">検索を停止</string>
+    <string name="settings_stellar_notif_stopped">検索を停止しました</string>
+    <string name="settings_stellar_notif_notfound">ペアリングサービスが見つかりません：「ペアリングコードでペアリング」を開いたまま再試行してください</string>
+    <string name="settings_stellar_section_about">Stellar について</string>
+    <string name="settings_stellar_about_desc">この内蔵特権フレームワークの来历について（GitHub）</string>
     <!-- Root 起動 + 通知ウィザード（2027-01、上流と同様） -->
     <string name="settings_stellar_root_ready">Root 承認済み — 特権コマンドを直接実行できます (su)</string>
-    <string name="settings_stellar_section_root">Root 起動</string>
+    <string name="settings_stellar_section_root">起動（Root 済み端末）</string>
     <string name="settings_stellar_root_desc">Root 済み端末は直接起動できます：アプリが su 経由で同じ特権コマンドを実行、ワイヤレスデバッグは不要。起動中にシステムの su 承認ダイアログが出ます。</string>
     <string name="settings_stellar_root_activate">Root を起動</string>
     <string name="settings_stellar_root_activating">起動中…</string>
     <string name="settings_stellar_root_deactivate">無効化</string>
     <string name="settings_stellar_root_activated">Root 承認済み (uid=0)</string>
     <string name="settings_stellar_root_failed_fmt">Root 起動失敗：%1$s</string>
-    <string name="settings_stellar_pair_wizard_searching">ペアリングサービスを検索中…システムの「ペアリングコードでペアリング」画面を開いたままにしてください</string>
-    <string name="settings_stellar_pair_wizard_waiting">通知を送信しました：通知バーを引いて「ペアリングコードを入力」からコードを入力</string>
-    <string name="settings_stellar_pair_wizard_no_service">ペアリングサービスが見つかりません：「ペアリングコードでペアリング」を開いたまま再試行、または手動ペアリングをご利用ください</string>
     <string name="settings_stellar_pair_wizard_perm_denied">通知権限が承認されていません：通知へのコード入力ができません。システム設定で承認するか、手動ペアリングをご利用ください</string>
     <string name="settings_stellar_pair_manual">手動ペアリング</string>
     <string name="settings_stellar_pair_notif_title">Stellar ペアリング</string>
@@ -127,11 +152,6 @@ SOFTWARE.
     <string name="settings_stellar_pair_notif_action">ペアリングコードを入力</string>
     <string name="settings_stellar_pair_result_ok">ペアリング成功</string>
     <string name="settings_stellar_pair_result_fail_fmt">ペアリング失敗：%1$s</string>
-    <string name="settings_stellar_section_guide">起動ガイド</string>
-    <string name="settings_stellar_guide_step1">1. Android 11 以降が必要：「開発者向けオプション」→「ワイヤレスデバッグ」を有効化</string>
-    <string name="settings_stellar_guide_step2">2. 「ペアリングコードでペアリング」をTapし、本アプリの「ペアリング」から出た通知でコードを入力（「手動ペアリング」も可；一回だけ）</string>
-    <string name="settings_stellar_guide_step3">3. ペアリング後「接続」をTap — アプリが直接 shell（uid=2000）を取得、Shizuku と同じ機能セット</string>
-    <string name="settings_stellar_guide_note">注意：ワイヤレスデバッグのポートはスイッチ切替や再起動で変わります。接続できないときはもう一度「接続」をTap（自動で再検索）。ペアリングは一度で済みます。</string>
     <string name="settings_stellar_section_capabilities">機能共有</string>
     <string name="settings_stellar_capabilities_desc">shell 取得後、アプリの特権操作はこのチャンネルを経ます：フローティングウィンドウの指追従 (getevent)、実行時権限の自動付与 (pm grant/appops)、アクセシビリティ修復 (settings)、フレームレートサンプリング (dumpsys) など — Shizuku と同じ機能セット。両方とも利用可能な場合、Stellar（内蔵）を優先します。</string>
     <string name="settings_stellar_source_label">現在の shell チャンネル</string>

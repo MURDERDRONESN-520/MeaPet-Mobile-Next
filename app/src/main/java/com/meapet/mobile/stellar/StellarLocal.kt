@@ -54,7 +54,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.TimeoutCancellationException
 import android.app.Notification
-import android.app.PendingIntent
 import android.content.Intent
 import roro.stellar.manager.adb.AdbClient
 import roro.stellar.manager.adb.AdbKey
@@ -341,20 +340,18 @@ object StellarLocal {
     const val KEY_PAIR_CODE = "pair_code"
     const val KEY_PAIR_PORT = "pair_port"
 
-    private const val CHANNEL_PAIRING = "stellar_pairing"
+    internal const val CHANNEL_PAIRING = "stellar_pairing"
+
+    /** 与 StellarPairingService.NOTIF_SEARCH 同 id：配对成功后取消搜索通知。 */
     private const val WIZARD_NOTIF_ID = 0x57E1140
     private const val RESULT_NOTIF_ID = 0x57E1141
 
-    /** 向导的 mDNS 发现窗口：用户要去系统配对界面操作，比常规 8 秒宽裕。 */
-    private const val WIZARD_DISCOVER_TIMEOUT_MS = 30_000L
+    /** 配对搜索进度（[StellarPairingService] 写、配对页 UI 轮询）。 */
+    enum class PairSearchState { IDLE, SEARCHING, NOT_FOUND, STOPPED }
 
-    sealed interface WizardOutcome {
-        /** 通知已发出，等用户在通知中心输入配对码。 */
-        data class WaitingForCode(val port: Int) : WizardOutcome
-
-        /** 没搜到配对服务（系统配对界面没开 / mDNS 不可用）——UI 提示走手动配对。 */
-        object NoPairingService : WizardOutcome
-    }
+    @Volatile
+    var pairSearchState: PairSearchState = PairSearchState.IDLE
+        internal set
 
     private fun notificationManager(context: Context): android.app.NotificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
@@ -376,46 +373,11 @@ object StellarLocal {
     }
 
     /**
-     * 启动向导：mDNS 找配对端口（系统「使用配对码配对设备」界面须开着）→ 发
-     * 「输入配对码」通知（RemoteInput，提交走 [StellarPairReceiver]）。
-     * 调用方负责先检查通知权限（API 33+，没权限通知发不出/用户看不见）。
+     * [StellarPairingService] 的配对搜索入口：自定义超时的 mDNS 发现
+     * （_adb-tls-pairing 只在系统「使用配对码配对设备」界面打开期间广播）。
      */
-    suspend fun startPairWizard(context: Context): WizardOutcome {
-        ensurePairingChannel(context)
-        // 向导的发现窗口比常规宽裕（用户要去系统配对界面操作），直接走带超时的 discoverPort。
-        val port = discoverPort(context, AdbMdns.TLS_PAIRING, WIZARD_DISCOVER_TIMEOUT_MS)
-            ?: return WizardOutcome.NoPairingService
-        postCodeInputNotification(context, port)
-        return WizardOutcome.WaitingForCode(port)
-    }
-
-    private fun postCodeInputNotification(context: Context, port: Int) {
-        val remoteInput = android.app.RemoteInput.Builder(KEY_PAIR_CODE)
-            .setLabel(context.getString(R.string.settings_stellar_pair_notif_action))
-            .build()
-        // RemoteInput 要求 MUTABLE 的 PendingIntent（S+ 强制）；端口直接进 intent extra，
-        // 不靠 prefs 中转（避免竞态）。requestCode 用端口号，天然区分多次向导。
-        val pendingIntent = PendingIntent.getBroadcast(
-            context, port,
-            Intent(context, StellarPairReceiver::class.java)
-                .setAction(ACTION_PAIR_REPLY)
-                .putExtra(KEY_PAIR_PORT, port),
-            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val action = Notification.Action.Builder(
-            null,
-            context.getString(R.string.settings_stellar_pair_notif_action),
-            pendingIntent,
-        ).addRemoteInput(remoteInput).build()
-        val notification = Notification.Builder(context, CHANNEL_PAIRING)
-            .setSmallIcon(R.drawable.ic_settings_stellar)
-            .setContentTitle(context.getString(R.string.settings_stellar_pair_notif_title))
-            .setContentText(context.getString(R.string.settings_stellar_pair_notif_text))
-            .addAction(action)
-            .setAutoCancel(true)
-            .build()
-        notificationManager(context).notify(WIZARD_NOTIF_ID, notification)
-    }
+    suspend fun discoverPairingPortWithTimeout(context: Context, timeoutMs: Long): Int? =
+        discoverPort(context, AdbMdns.TLS_PAIRING, timeoutMs)
 
     /**
      * [StellarPairReceiver] 的入口：用向导已发现的端口配对，然后发结果通知。
