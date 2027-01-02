@@ -36,6 +36,7 @@ import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,7 +46,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -273,7 +273,8 @@ object StellarLocal {
             if (!isPaired(context)) throw IOException("Stellar 未配对")
             val key = adbKey(context)
             val command = buildCommand(cmd)
-            var lastError: Exception? = null
+            // exceptionOrNull() 给的是 Throwable?——lastError 同型，末尾直接 throw。
+            var lastError: Throwable? = null
 
             val savedPort = savedPort(context)
             if (savedPort > 0) {
@@ -456,47 +457,45 @@ object StellarLocal {
     /**
      * mDNS 发现 adb 服务端口（超时返回 null）。serviceType：
      * [AdbMdns.TLS_CONNECT]=无线调试开着就广播；[AdbMdns.TLS_PAIRING]=配对弹窗打开期间广播。
-     * AdbMdns 的 observer 只在主线程回调（内部 mainHandler.post），start 也送主线程。
+     * AdbMdns 的 observer/onMaxRefresh 都只在主线程回调（内部 mainHandler.post），start 也送主线程。
+     *
+     * 桥接用 CompletableDeferred（不用 suspendCancellableCoroutine：本地 fun 捕获
+     * continuation 的写法在 2.2.10 上出过诡异的 onCancellation 编译错，换最朴素的形态）。
+     * 结果送达/超时后都必须停掉发现（destroy = 停 NSD 注册 + 关 executor），否则泄漏。
      */
     private suspend fun discoverPort(context: Context, serviceType: String, timeoutMs: Long): Int? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         if (!LocalNetwork.hasAccess(context)) return null
-        return withTimeoutOrNull(timeoutMs) {
-            suspendCancellableCoroutine { cont ->
-                // observer/onMaxRefresh 都由 AdbMdns 内部 mainHandler.post 到主线程回调
-                // （同一线程），普通 var 防双 resume 即可；取消只停发现、不 resume。
-                // 结果送达后必须 destroy：stop 停发现注册、shutdown 关 executor——
-                // 每次发现都 new 一个 AdbMdns，不关就是 NSD 注册 + 线程泄漏。
-                // mdns 实例在 observer 里被引用，得走 holder（构造参数里不能自引用）。
-                var resumed = false
-                val holder = arrayOfNulls<AdbMdns>(1)
-                fun finish(port: Int?) {
-                    if (resumed || cont.isCancelled) return
-                    resumed = true
-                    holder[0]?.let { runCatching { it.destroy() } }
-                    cont.resume(port)
-                }
-                val mdns = AdbMdns(
-                    context = context,
-                    serviceType = serviceType,
-                    observer = Observer<Int> { port ->
-                        if (port > 0) finish(port)
-                    },
-                    onMaxRefresh = { finish(null) },
-                )
-                holder[0] = mdns
-                cont.invokeOnCancellation { runCatching { mdns.stop() } }
-                mainHandler.post {
-                    if (cont.isCancelled) {
-                        runCatching { mdns.stop() }
-                        return@post
-                    }
-                    runCatching { mdns.start() }.onFailure {
-                        Log.w(TAG, "mDNS 启动失败: ${it.message}")
-                        finish(null)
-                    }
-                }
+        val deferred = CompletableDeferred<Int?>()
+        val holder = arrayOfNulls<AdbMdns>(1)
+        val finish: (Int?) -> Unit = { port ->
+            if (!deferred.isCompleted) {
+                holder[0]?.let { mdns -> runCatching { mdns.destroy() } }
+                deferred.complete(port)
             }
         }
+        val mdns = AdbMdns(
+            context = context,
+            serviceType = serviceType,
+            observer = Observer<Int> { port -> if (port > 0) finish(port) },
+            onMaxRefresh = { finish(null) },
+        )
+        holder[0] = mdns
+        mainHandler.post {
+            if (deferred.isCompleted) {
+                runCatching { mdns.stop() }
+                return@post
+            }
+            runCatching { mdns.start() }.onFailure {
+                Log.w(TAG, "mDNS 启动失败: ${it.message}")
+                finish(null)
+            }
+        }
+        val found = withTimeoutOrNull(timeoutMs) { deferred.await() }
+        if (found == null && !deferred.isCompleted) {
+            // 超时：发现还在跑——停掉（finish 之后的迟到回调只会再 destroy 一次，幂等）
+            runCatching { mdns.stop() }
+        }
+        return found
     }
 }
