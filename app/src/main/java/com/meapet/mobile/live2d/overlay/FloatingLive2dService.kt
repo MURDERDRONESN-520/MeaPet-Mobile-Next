@@ -602,7 +602,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         globalTouchJob = serviceScope.launch(Dispatchers.IO) {
             // 设备原始坐标的最大值（getevent -i 的 ABS_MT_POSITION_X/Y max，每台设备单独一份）。
             // 设备 max 拿不到时由 TouchMapping.rawToPixelForDevice 用「这台设备实测最大 raw」兜底。
-            val info = runCatching { PrivilegedShell.readDeviceMaxes(this) }.getOrNull()
+            // 注意：本块在 serviceScope.launch 里，`this` 是 CoroutineScope——Context 必须显式
+            // this@FloatingLive2dService（CI 编译错实测踩过）。
+            val info = runCatching { PrivilegedShell.readDeviceMaxes(this@FloatingLive2dService) }.getOrNull()
             if (info != null) {
                 touchDeviceMaxX.clear(); touchDeviceMaxX.putAll(info.x)
                 touchDeviceMaxY.clear(); touchDeviceMaxY.putAll(info.y)
@@ -617,7 +619,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             touchObservedMaxX.clear(); touchObservedMaxY.clear()
             val acc = GeteventParser.Accumulator()
             var lastLogMs = 0L
-            val started = PrivilegedShell.streamTouch(this) lineLoop@{ line ->
+            val started = PrivilegedShell.streamTouch(this@FloatingLive2dService) lineLoop@{ line ->
                 val ev = acc.feed(line) ?: return@lineLoop
                 if (ev is GeteventParser.Event.TouchDown) {
                     // 只有主触屏的抬手才算（别台设备的抬手不能把主屏上的手指归零）
