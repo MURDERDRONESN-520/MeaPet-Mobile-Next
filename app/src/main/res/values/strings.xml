@@ -1662,4 +1662,20 @@ SOFTWARE.
     <string name="splash_stage_model">加载模型</string>
     <!-- pet-expression：主界面左下角表情按钮（a11y/弹窗标题） -->
     <string name="pet_expression_button">选择表情</string>
+    <!-- pet-expression settings（2027-01）：设置根页「表情」入口 + 选形象列表 + 表情编辑页 -->
+    <string name="settings_page_expressions">表情</string>
+    <string name="settings_page_expression_editor">表情编辑</string>
+    <string name="settings_section_expressions">形象表情</string>
+    <string name="settings_summary_expressions">给表情改名，让 AI 看懂并使用</string>
+    <string name="settings_expressions_desc">先选择形象，再进入编辑页：左侧预览模型，右侧列出全部表情。单击显示表情，长按可重命名（AI 提示词与（/名称）标记会用改名后的名字）。</string>
+    <string name="settings_expressions_no_imported">还没有导入 Live2D 形象</string>
+    <string name="settings_expressions_hint">单击显示 · 长按重命名</string>
+    <string name="settings_expressions_empty">该形象没有表情文件</string>
+    <string name="settings_expressions_original_fmt">原名：%1$s</string>
+    <string name="settings_expressions_rename_title">重命名表情</string>
+    <string name="settings_expressions_rename_label">表情名称（供 AI 识别）</string>
+    <string name="settings_expressions_name_invalid">名称不能为空、不超过 32 字，且不能含 / 括号或换行</string>
+    <string name="settings_expressions_name_duplicate">该名称已被其它表情使用</string>
+    <string name="settings_expressions_name_save_failed">保存失败</string>
+    <string name="settings_expressions_reset_name">恢复原名</string>
 </resources>

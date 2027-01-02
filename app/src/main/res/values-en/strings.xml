@@ -1653,4 +1653,20 @@ Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the
     <string name="splash_stage_model">Loading model</string>
     <!-- pet-expression: main-screen bottom-left expression button (a11y/dialog title) -->
     <string name="pet_expression_button">Choose expression</string>
+    <!-- pet-expression settings (2027-01): settings root "Expressions" entry + model list + expression editor -->
+    <string name="settings_page_expressions">Expressions</string>
+    <string name="settings_page_expression_editor">Edit expressions</string>
+    <string name="settings_section_expressions">Avatar expressions</string>
+    <string name="settings_summary_expressions">Rename expressions so AI can understand and use them</string>
+    <string name="settings_expressions_desc">Pick an avatar, then you enter the editor: model preview on the left, all expressions on the right. Tap to play one, long-press to rename (the AI prompt and （/name） markers use the new names).</string>
+    <string name="settings_expressions_no_imported">No Live2D avatar imported yet</string>
+    <string name="settings_expressions_hint">Tap to play · Long-press to rename</string>
+    <string name="settings_expressions_empty">This avatar has no expression files</string>
+    <string name="settings_expressions_original_fmt">Original: %1$s</string>
+    <string name="settings_expressions_rename_title">Rename expression</string>
+    <string name="settings_expressions_rename_label">Expression name (for the AI)</string>
+    <string name="settings_expressions_name_invalid">Name must be non-empty, at most 32 characters, with no slash, parentheses or line breaks</string>
+    <string name="settings_expressions_name_duplicate">This name is already used by another expression</string>
+    <string name="settings_expressions_name_save_failed">Failed to save</string>
+    <string name="settings_expressions_reset_name">Use original name</string>
 </resources>

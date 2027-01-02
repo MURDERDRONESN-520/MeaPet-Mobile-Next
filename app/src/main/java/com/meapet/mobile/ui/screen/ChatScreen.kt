@@ -733,6 +733,8 @@ private fun ChatPage(
     var rootHeightPx by remember { mutableStateOf(0f) }
     var composerTotalPx by remember { mutableStateOf(0f) }
     var previewHeightPx by remember { mutableStateOf(0f) }
+    // 发送键中心的屏幕 Y（px）：左下角表情按钮按它对齐，与发送键水平齐平（用户 2027-01）
+    var sendCenterScreenY by remember { mutableStateOf<Float?>(null) }
 
     // 整页躲开软键盘：输入栏、撤销条、消息列表都随键盘收窄（窗口不再替我们
     // resize/pan，见 MainActivity 的 edge-to-edge 说明）
@@ -1074,7 +1076,11 @@ private fun ChatPage(
                     sendSlot = {
                         // 发送键本体：档1 点进档2；档2/3 点发送。与文本同 Row、CenterVertically。
                         Box(
-                            Modifier.size(48.dp),
+                            Modifier.size(48.dp)
+                                .onGloballyPositioned { coords ->
+                                    val c = coords.localToScreen(androidx.compose.ui.geometry.Offset.Zero)
+                                    sendCenterScreenY = c.y + coords.size.height / 2f
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             if (state.isLoading) {
@@ -1164,11 +1170,20 @@ private fun ChatPage(
         val expressionNames by com.meapet.mobile.live2d.Live2dRenderState.expressions.collectAsState()
         if (!petAdjusting && expressionNames.isNotEmpty()) {
             var exprPickerOpen by remember { mutableStateOf(false) }
+            // 与右侧发送键中心齐平：按钮底边 = 发送键中心 + 半个按钮高（换算成距根盒底的 dp）。
+            // 发送键位置没量到（首帧）时退回旧的 96dp。按钮比发送键略大（56dp vs 48dp）。
+            val exprBtnSize = 56.dp
+            val exprBtnPx = with(density) { exprBtnSize.toPx() }
+            val exprBottomPad = sendCenterScreenY?.let { cy ->
+                // 根盒底边屏幕 Y = rootOrigin.y + rootHeightPx；发送键中心距底 = 该底边 - cy
+                val centerFromBottom = rootOrigin.y + rootHeightPx - cy
+                (((centerFromBottom - exprBtnPx / 2f) / density.density).coerceAtLeast(0f)).dp
+            } ?: 96.dp
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 16.dp, bottom = 96.dp)
-                    .size(44.dp)
+                    .padding(start = 16.dp, bottom = exprBottomPad)
+                    .size(exprBtnSize)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
                     .bounceClick(scaleDown = 0.9f)
@@ -1181,7 +1196,7 @@ private fun ChatPage(
                     painter = painterResource(R.drawable.ic_expression),
                     contentDescription = stringResource(R.string.pet_expression_button),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(26.dp),
                 )
             }
             if (exprPickerOpen) {

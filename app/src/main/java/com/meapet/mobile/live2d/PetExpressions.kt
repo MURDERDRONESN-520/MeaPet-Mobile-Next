@@ -109,6 +109,39 @@ object PetExpressions {
         return out.entries.map { it.key to it.value }
     }
 
+    /**
+     * 汇总某模型全部表情：model3 声明优先 + 目录扫描，按原名去重。
+     *
+     * 去水印派生形象目录只有差异文件——散装 exp3 留在源目录，照 meta.json 的 derivedFrom
+     * 回源目录合并扫（前缀 `../<源id>/`）。model3 声明那路已由 PetFormStore 改写成 `../源id/` 路径。
+     *
+     * 加载端（PetRenderBackend）与设置页表情列表共用这一份发现逻辑。
+     *
+     * @param modelDir 用户导入模型的绝对路径目录；内置模型（assets）传 null（只认声明）
+     * @return 原名 → 相对模型目录的路径（保持发现顺序）
+     */
+    fun discover(modelDir: File?, refs: JSONObject): LinkedHashMap<String, String> {
+        val found = LinkedHashMap<String, String>()
+        for ((n, f) in fromRefs(refs)) found.putIfAbsent(n, f)
+        if (modelDir != null && modelDir.isDirectory) {
+            for ((n, f) in scanDir(modelDir)) found.putIfAbsent(n, f)
+            val derivedFrom = runCatching {
+                val meta = File(modelDir, "meta.json").takeIf { it.isFile }?.readText()
+                    ?: return@runCatching null
+                JSONObject(meta).optString("derivedFrom").takeIf { it.isNotBlank() }
+            }.getOrNull()
+            if (derivedFrom != null && !derivedFrom.contains('/') && derivedFrom != "..") {
+                val srcDir = File(modelDir.parentFile, derivedFrom)
+                if (srcDir.isDirectory) {
+                    for ((n, f) in scanDir(srcDir, prefix = "../$derivedFrom/")) {
+                        found.putIfAbsent(n, f)
+                    }
+                }
+            }
+        }
+        return found
+    }
+
     /** 文件名/路径 → 表情名（去目录、去 `.exp3.json` 后缀）。 */
     fun nameFromPath(path: String): String {
         val base = path.substringAfterLast('/').substringAfterLast('\\')

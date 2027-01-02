@@ -1650,4 +1650,20 @@ SOFTWARE.
     <string name="splash_stage_model">モデルを読み込み中</string>
     <!-- pet-expression：メイン画面左下の表情ボタン（a11y/ダイアログタイトル） -->
     <string name="pet_expression_button">表情を選ぶ</string>
+    <!-- pet-expression settings（2027-01）：設定ルートの「表情」入口 + モデル選択 + 表情エディタ -->
+    <string name="settings_page_expressions">表情</string>
+    <string name="settings_page_expression_editor">表情の編集</string>
+    <string name="settings_section_expressions">キャラクターの表情</string>
+    <string name="settings_summary_expressions">表情の名前を変えて AI に伝わりやすくする</string>
+    <string name="settings_expressions_desc">キャラクターを選んでから編集ページへ：左にモデルのプレビュー、右にすべての表情が並びます。タップで表示、長押しで改名（AI のプロンプトと（/名前）記号には新しい名前が使われます）。</string>
+    <string name="settings_expressions_no_imported">Live2D キャラクターはまだ読み込まれていません</string>
+    <string name="settings_expressions_hint">タップで表示 · 長押しで改名</string>
+    <string name="settings_expressions_empty">このキャラクターには表情ファイルがありません</string>
+    <string name="settings_expressions_original_fmt">元の名前：%1$s</string>
+    <string name="settings_expressions_rename_title">表情の改名</string>
+    <string name="settings_expressions_rename_label">表情の名前（AI 用）</string>
+    <string name="settings_expressions_name_invalid">名前は空でなく 32 文字以内、スラッシュ・括弧・改行は使えません</string>
+    <string name="settings_expressions_name_duplicate">その名前は別の表情で使用されています</string>
+    <string name="settings_expressions_name_save_failed">保存に失敗しました</string>
+    <string name="settings_expressions_reset_name">元の名前に戻す</string>
 </resources>

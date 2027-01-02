@@ -105,4 +105,42 @@ class PetExpressionsTest {
         assertEquals("脸红", PetExpressions.nameFromPath("exp/脸红.EXP3.JSON"))
         assertEquals("微笑", PetExpressions.nameFromPath("微笑.exp3.json"))
     }
+
+    @Test
+    fun discover_merges_declared_scan_and_derived_source() {
+        val root = File(RuntimeEnvironment.getApplication().cacheDir, "pet-exp-disc-${System.nanoTime()}")
+        val src = File(root, "src")
+        val child = File(root, "child")
+        File(src, "exp").mkdirs()
+        child.mkdirs()
+        try {
+            File(src, "exp/来源.exp3.json").writeText("{}")
+            File(src, "exp/同名的.exp3.json").writeText("{}")
+            File(child, "local.exp3.json").writeText("{}")
+            File(child, "meta.json").writeText("""{"derivedFrom":"src"}""")
+            val refs = org.json.JSONObject(
+                """{"Expressions":[
+                    {"Name":"声明","File":"../src/decl.exp3.json"},
+                    {"Name":"同名的","File":"../src/exp/同名的.exp3.json"}
+                ]}"""
+            )
+            val found = PetExpressions.discover(child, refs)
+            // 声明优先（同名以声明路径为准），本目录扫描 + 派生回源都并进来
+            assertEquals("声明", found.keys.first())
+            assertEquals("../src/exp/同名的.exp3.json", found["同名的"])
+            assertEquals("local.exp3.json", found["local"])
+            assertEquals("../src/exp/来源.exp3.json", found["来源"])
+
+            // 普通（非派生）目录不回源
+            val plain = File(root, "plain")
+            plain.mkdirs()
+            File(plain, "x.exp3.json").writeText("{}")
+            assertEquals(listOf("x"), PetExpressions.discover(plain, org.json.JSONObject()).keys.toList())
+
+            // 内置（目录传 null）只认 model3 声明
+            assertEquals(listOf("声明", "同名的"), PetExpressions.discover(null, refs).keys.toList())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

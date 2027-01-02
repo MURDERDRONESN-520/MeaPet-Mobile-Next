@@ -74,6 +74,12 @@ object PetFiles {
     @Volatile
     private var source: Source = Source.Builtin
 
+    /** 当前形象来源快照（表情预览等需要临时换模型再还原的场景用）。 */
+    val currentSource: Source get() = source
+
+    /** 当前用户导入 Live2D 形象的目录（内置/图片返回 null）。 */
+    fun currentLive2dDir(): String? = (source as? Source.Live2d)?.dir
+
     /** Cubism 侧一律 `dir + fileName` 拼路径，所以统一补尾斜杠。 */
     fun modelDir(assetsDir: String): String = when (val s = source) {
         is Source.Live2d -> if (s.dir.endsWith("/")) s.dir else s.dir + "/"

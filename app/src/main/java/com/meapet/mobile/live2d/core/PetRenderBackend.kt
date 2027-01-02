@@ -23,6 +23,7 @@ import android.util.Log
 import com.meapet.mobile.live2d.AyagamiBridge
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dPal
+import com.meapet.mobile.live2d.PetExpressionAliases
 import com.meapet.mobile.live2d.PetFiles
 import com.meapet.mobile.live2d.PetExpressions
 import com.meapet.mobile.live2d.PetFormApplier
@@ -155,7 +156,7 @@ object PetRenderBackend {
     val isReady: Boolean get() = loaded
 
     /**
-     * 当前形象可用表情名（模型加载时扫描得到，见 [com.meapet.mobile.live2d.PetExpressions]）。
+     * 当前形象可用表情名（**显示名**：有改名用改名，否则原名；见 [PetExpressionAliases]）。
      *
      * ChatService 每轮拼系统提示词时读（IO 线程）；主界面按钮订阅
      * [Live2dRenderState.expressions]（StateFlow 同值写入）。换模型整体替换。
@@ -163,6 +164,14 @@ object PetRenderBackend {
     @Volatile
     var expressionNames: List<String> = emptyList()
         private set
+
+    /** 显示名 → 原名（JNI 按原名装载/触发；触发时按它映射回去）。 */
+    @Volatile
+    private var expressionDisplayToOriginal: Map<String, String> = emptyMap()
+
+    /** 最近一次成功装载到 JNI 的表情原名列表（改名后重算显示名用）。 */
+    @Volatile
+    private var loadedExpressionOriginals: List<String> = emptyList()
 
     /** 是否正在加载（含排队重载）。前端据此决定"等一等"还是"判失败"。 */
     fun isLoadInFlight(): Boolean = synchronized(loadLock) { loadInFlight }
@@ -235,6 +244,8 @@ object PetRenderBackend {
         val tEnter = android.os.SystemClock.uptimeMillis()
         // 表情列表先清空：本轮加载失败时不能留着上一个模型的旧名单（提示词/按钮都读它）
         expressionNames = emptyList()
+        expressionDisplayToOriginal = emptyMap()
+        loadedExpressionOriginals = emptyList()
         Live2dRenderState.setExpressions(emptyList())
         val normalized = if (dir.endsWith("/")) dir else "$dir/"
         fun read(rel: String): ByteArray = Live2dPal.loadFileAsBytes(normalized + rel)
@@ -490,28 +501,11 @@ object PetRenderBackend {
         refs: org.json.JSONObject,
         read: (String) -> ByteArray,
     ) {
-        val found = LinkedHashMap<String, String>() // 表情名 → 相对模型目录的路径
-        for ((n, f) in PetExpressions.fromRefs(refs)) found.putIfAbsent(n, f)
-
-        // 目录扫描只对用户导入形象（绝对路径）可做；内置模型在 assets 里，暂无可扫表情
-        if (dir.startsWith("/")) {
-            val modelDir = java.io.File(dir)
-            for ((n, f) in PetExpressions.scanDir(modelDir)) found.putIfAbsent(n, f)
-            val derivedFrom = runCatching {
-                val metaFile = java.io.File(modelDir, "meta.json").takeIf { it.isFile }
-                    ?: return@runCatching null
-                org.json.JSONObject(metaFile.readText()).optString("derivedFrom")
-                    .takeIf { it.isNotBlank() }
-            }.getOrNull()
-            if (derivedFrom != null && !derivedFrom.contains('/') && derivedFrom != "..") {
-                val srcDir = java.io.File(modelDir.parentFile, derivedFrom)
-                if (srcDir.isDirectory) {
-                    for ((n, f) in PetExpressions.scanDir(srcDir, prefix = "../$derivedFrom/")) {
-                        found.putIfAbsent(n, f)
-                    }
-                }
-            }
-        }
+        // 发现逻辑与设置页共用一份（model3 声明 + 目录扫描 + 去水印派生回源）
+        val found = PetExpressions.discover(
+            if (dir.startsWith("/")) java.io.File(dir) else null,
+            refs,
+        )
 
         // 清掉上轮（含 loadModel 新实例里的空表）残留，再逐条装载
         runCatching { AyagamiBridge.clearExpressions() }
@@ -536,22 +530,65 @@ object PetRenderBackend {
             if (r.startsWith("OK:")) names += name
             else Log.w(TAG, "表情解析失败，跳过：$name ($rel)：$r")
         }
-        expressionNames = names
-        Live2dRenderState.setExpressions(names)
-        if (names.isEmpty()) Log.i(TAG, "expressions=0（当前形象无表情文件）")
-        else Log.i(TAG, "expressions=${names.size} ${names.joinToString(",")}")
+        loadedExpressionOriginals = names
+        refreshExpressionNames()
+        val shown = expressionNames
+        if (shown.isEmpty()) Log.i(TAG, "expressions=0（当前形象无表情文件）")
+        else Log.i(TAG, "expressions=${shown.size} ${shown.joinToString(",")}")
     }
 
     /**
-     * 触发表情（主界面按钮 / 模型回复里的 （/名称） 标记 / 后续任何入口共用）。
+     * 按 [PetExpressionAliases] 把已装载的原名列表算成显示名（提示词/按钮/回复解析都用显示名），
+     * 并记 显示名→原名 映射。设置页改名后直接调用即可生效，不必重载模型。
      *
+     * 改名撞车（两条表情同名）时后者退回原名，保证显示名唯一、标记解析无歧义。
+     */
+    @Synchronized
+    fun refreshExpressionNames() {
+        val originals = loadedExpressionOriginals
+        if (originals.isEmpty()) {
+            expressionDisplayToOriginal = emptyMap()
+            expressionNames = emptyList()
+            Live2dRenderState.setExpressions(emptyList())
+            return
+        }
+        val ctx = com.meapet.mobile.live2d.Live2dDelegate.getInstance().appContext
+        val aliases = if (ctx != null) {
+            val key = PetFiles.currentLive2dDir()
+                ?.let { PetExpressionAliases.modelKey(it) }
+                ?: PetExpressionAliases.BUILTIN_KEY
+            PetExpressionAliases.aliasesFor(ctx, key)
+        } else emptyMap()
+        val display = ArrayList<String>(originals.size)
+        val map = LinkedHashMap<String, String>()
+        val used = HashSet<String>()
+        for (orig in originals) {
+            val want = PetExpressionAliases.displayName(aliases[orig], orig)
+            val shown = when {
+                used.add(want) -> want
+                used.add(orig) -> orig
+                else -> orig
+            }
+            display += shown
+            map[shown] = orig
+        }
+        expressionDisplayToOriginal = map
+        expressionNames = display
+        Live2dRenderState.setExpressions(display)
+    }
+
+    /**
+     * 触发表情（主界面按钮 / 模型回复里的 （/名称） 标记 / 设置页预览共用）。
+     *
+     * 入参是**显示名**（改过名就是改名），内部映射回原名喂给 JNI。
      * 3 秒后自动淡出；期间再次触发（无论新旧表情）由 JNI 侧把旧表情转入淡出并淡入新表情
      * （「优先执行下一个指令」）。任意线程可调（JNI 侧互斥串行）。
      * @return 名字在当前形象表情列表里并已触发为 true
      */
     fun triggerExpression(name: String): Boolean {
         if (!loaded) return false
-        val ok = runCatching { AyagamiBridge.setExpression(name) }.getOrDefault(false)
+        val original = expressionDisplayToOriginal[name] ?: name
+        val ok = runCatching { AyagamiBridge.setExpression(original) }.getOrDefault(false)
         if (!ok) Log.w(TAG, "表情触发被拒（未加载或名字未知）：$name")
         return ok
     }
