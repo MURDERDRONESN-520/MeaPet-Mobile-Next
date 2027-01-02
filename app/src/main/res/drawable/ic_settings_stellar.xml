@@ -1,14 +1,16 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- Stellar（Shizuku 平替特权通道）：五角星线性描边，MD3 图标规范
-         （stroke-width 2、round cap/join，与 ic_settings_* 全集同风格） -->
-    <path
-        android:strokeColor="#FF000000"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8L12 3z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <!-- Stellar（用户供 SVG 稿 2027-01）：盾 + 人徽（admin_panel_settings 样式），
+         Material Symbols 填充式。原 SVG viewBox="0 -960 960 960"——Android vector
+         无 viewBox，用 group translateY=960 把路径平移回正坐标；pathData 与用户稿
+         逐字一致，零转写风险。tint 由使用侧 Icon 施加（ic_settings_* 全集同惯例，
+         通知小图标直接吃填充形）。 -->
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M680-280q25 0 42.5-17.5T740-340q0-25-17.5-42.5T680-400q-25 0-42.5 17.5T620-340q0 25 17.5 42.5T680-280Zm0 120q31 0 57-14.5t42-38.5q-22-13-47-20t-52-7q-27 0-52 7t-47 20q16 24 42 38.5t57 14.5ZM480-80q-139-35-229.5-159.5T160-516v-244l320-120 320 120v227q-19-8-39-14.5t-41-9.5v-147l-240-90-240 90v188q0 47 12.5 94t35 89.5Q310-290 342-254t71 60q11 32 29 61t41 52q-1 0-1.5.5t-1.5.5Zm200 0q-83 0-141.5-58.5T480-280q0-83 58.5-141.5T680-480q83 0 141.5 58.5T880-280q0 83-58.5 141.5T680-80ZM480-494Z" />
+    </group>
 </vector>
