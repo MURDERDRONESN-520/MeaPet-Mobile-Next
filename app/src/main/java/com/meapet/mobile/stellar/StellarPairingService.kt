@@ -33,7 +33,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import com.meapet.mobile.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -164,14 +163,16 @@ class StellarPairingService : Service() {
         }
     }
 
-    /** 搜索中通知：文案 + 「停止搜索」动作（照原版 screenshot 行为）。 */
+    /** 搜索中通知：文案 + 「停止搜索」动作（照原版 screenshot 行为）。
+     *  通知与 RemoteInput 全走 framework 系（原版 AdbPairingService 同款）——
+     *  NotificationCompat 的 addRemoteInput 要 androidx 版 RemoteInput，混用会类型不匹配。 */
     private fun searchingNotification(): Notification {
-        val stopAction = NotificationCompat.Action.Builder(
+        val stopAction = Notification.Action.Builder(
             null,
             getString(R.string.settings_stellar_notif_stop),
             stopPendingIntent(this),
         ).build()
-        return NotificationCompat.Builder(this, StellarLocal.CHANNEL_PAIRING)
+        return Notification.Builder(this, StellarLocal.CHANNEL_PAIRING)
             .setSmallIcon(R.drawable.ic_settings_stellar)
             .setContentText(getString(R.string.settings_stellar_notif_searching))
             .addAction(stopAction)
@@ -192,12 +193,12 @@ class StellarPairingService : Service() {
                 .putExtra(StellarLocal.KEY_PAIR_PORT, port),
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val action = NotificationCompat.Action.Builder(
+        val action = Notification.Action.Builder(
             null,
             getString(R.string.settings_stellar_pair_notif_action),
             pendingIntent,
         ).addRemoteInput(remoteInput).build()
-        return NotificationCompat.Builder(this, StellarLocal.CHANNEL_PAIRING)
+        return Notification.Builder(this, StellarLocal.CHANNEL_PAIRING)
             .setSmallIcon(R.drawable.ic_settings_stellar)
             .setContentTitle(getString(R.string.settings_stellar_pair_notif_title))
             .setContentText(getString(R.string.settings_stellar_pair_notif_text))
@@ -207,7 +208,7 @@ class StellarPairingService : Service() {
     }
 
     private fun simpleNotification(text: String): Notification =
-        NotificationCompat.Builder(this, StellarLocal.CHANNEL_PAIRING)
+        Notification.Builder(this, StellarLocal.CHANNEL_PAIRING)
             .setSmallIcon(R.drawable.ic_settings_stellar)
             .setContentText(text)
             .setAutoCancel(true)
