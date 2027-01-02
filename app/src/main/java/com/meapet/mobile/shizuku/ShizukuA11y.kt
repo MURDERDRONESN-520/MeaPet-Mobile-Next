@@ -54,8 +54,9 @@ import kotlinx.coroutines.withContext
  *   摘除与回填之间的窗里若本进程死掉，串中会暂缺本组件，最坏退回"须手动再开"。
  *
  * ## 依赖面（2027-01 改造后）
- * shell 执行全部委托 [com.meapet.mobile.stellar.PrivilegedShell]：Stellar 走
- * `roro.stellar.Stellar.newProcess`（Stellar-API，JitPack），Shizuku 走原
+ * shell 执行全部委托 [com.meapet.mobile.stellar.PrivilegedShell]：Stellar 走**内嵌**的
+ * 无线调试框架（[com.meapet.mobile.stellar.StellarLocal]，vendor 自 roro2239/Stellar，
+ * 应用自己持有 ADB 会话），Shizuku 走原
  * [com.meapet.mobile.shizuku.ShizukuShell]（rikka api 13.1.2，服务端 ≥13）。本对象不再
  * 直接持任何 I*Service 类型。[Outcome.SHIZUKU_UNAVAILABLE] 枚举名保留（调用方与测试引用），
  * 语义 = 「特权通道不可用」。
@@ -68,7 +69,7 @@ object ShizukuA11y {
     private const val KEY_SERVICES = "enabled_accessibility_services"
     private const val KEY_ENABLED = "accessibility_enabled"
 
-    // newProcess/超时常量已移到公共通道（ShizukuShell / StellarShell，MIN_SERVER_VERSION/CMD_TIMEOUT_MS）。
+    // newProcess/超时常量已移到公共通道（ShizukuShell / StellarLocal，CMD_TIMEOUT_MS）。
 
     /** 摘除→回填之间给 AccessibilityManagerService 消化设置的间隔。 */
     private const val REBIND_GAP_MS = 600L

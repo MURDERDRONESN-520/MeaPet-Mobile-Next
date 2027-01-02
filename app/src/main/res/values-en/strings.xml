@@ -86,36 +86,41 @@ SOFTWARE.
     <string name="shizuku_grant_offer_cancel">Not now</string>
     <string name="shizuku_grant_offer_result_fmt">Activation done: %1$d granted, %2$d failed</string>
     <string name="settings_perm_shizuku_authorized_button">Authorized</string>
-    <!-- Stellar (Shizuku-alternative privileged channel, 2027-01) -->
+    <!-- Stellar embedded (vendored wireless-debugging framework, 2027-01) -->
     <string name="settings_page_stellar">Stellar</string>
     <string name="settings_perm_stellar_title">Stellar</string>
-    <string name="settings_perm_stellar_summary">Shizuku alternative: get a shell directly via wireless debugging / Root — no Shizuku needed</string>
+    <string name="settings_perm_stellar_summary">Stellar built-in wireless-debugging channel: the app gets a shell directly — no Shizuku or manager app needed</string>
     <string name="settings_stellar_section_status">Status</string>
-    <string name="settings_stellar_not_installed">Manager not installed — download and install it first, then activate</string>
-    <string name="settings_stellar_not_running">Manager installed but service not started — open Stellar and activate via wireless debugging or Root</string>
-    <string name="settings_stellar_denied">Service started, but this app has not been granted the stellar permission yet</string>
-    <string name="settings_stellar_granted">Authorized — the app gets a shell directly; Shizuku not required</string>
-    <string name="settings_stellar_open_manager">Open manager</string>
-    <string name="settings_stellar_request">Request permission</string>
-    <string name="settings_stellar_authorized_button">Authorized</string>
-    <string name="settings_stellar_mode_root">Running mode: Root</string>
-    <string name="settings_stellar_mode_adb">Running mode: ADB (shell)</string>
-    <string name="settings_stellar_mode_unknown">Running mode: unknown (uid=%1$d)</string>
-    <string name="settings_stellar_version_fmt">Manager version: %1$s</string>
+    <string name="settings_stellar_not_paired">Not paired — open \"Pair device with pairing code\" under wireless debugging, then enter port and code via \"Pair\"</string>
+    <string name="settings_stellar_not_connected">Paired but not connected — tap \"Connect\" (wireless debugging must be on)</string>
+    <string name="settings_stellar_connected">Connected — the app can run privileged commands directly</string>
+    <string name="settings_stellar_pair">Pair</string>
+    <string name="settings_stellar_repair">Re-pair</string>
+    <string name="settings_stellar_connect">Connect</string>
+    <string name="settings_stellar_connecting">Connecting…</string>
+    <string name="settings_stellar_disconnect">Disconnect</string>
+    <string name="settings_stellar_pair_title">Pair with wireless debugging</string>
+    <string name="settings_stellar_pair_hint">On this device: Settings → System → Developer options → Wireless debugging → \"Pair device with pairing code\", then enter that dialog\'s code here (the port can be found automatically)</string>
+    <string name="settings_stellar_pair_host">Address (default 127.0.0.1)</string>
+    <string name="settings_stellar_pair_port">Pairing port</string>
+    <string name="settings_stellar_pair_code">Pairing code</string>
+    <string name="settings_stellar_pair_search">Auto-find port</string>
+    <string name="settings_stellar_pair_searching">Searching…</string>
+    <string name="settings_stellar_pair_mdns_miss">System pairing dialog not found — make sure \"Pair device with pairing code\" is open and try again</string>
+    <string name="settings_stellar_pair_failed">Pairing failed: %1$s</string>
     <string name="settings_stellar_section_guide">Activation guide</string>
-    <string name="settings_stellar_guide_step1">1. Install the Stellar manager (GitHub Releases page)</string>
-    <string name="settings_stellar_guide_step2">2. Open the manager and start the service: on Android 11+ you can pair-activate via \"Wireless debugging\"; rooted devices can activate with Root directly</string>
-    <string name="settings_stellar_guide_step3">3. Come back to this page, tap \"Request permission\", and confirm in the Stellar dialog</string>
-    <string name="settings_stellar_guide_note">Note: the binder is pushed by the service. If the status doesn\'t refresh after activation, re-enter this page or restart the Stellar service</string>
-    <string name="settings_stellar_download">Download Stellar manager</string>
+    <string name="settings_stellar_guide_step1">1. Requires Android 11+: enable \"Developer options\" → \"Wireless debugging\"</string>
+    <string name="settings_stellar_guide_step2">2. Tap \"Pair device with pairing code\", then enter the port and code from that dialog via \"Pair\" (one-time)</string>
+    <string name="settings_stellar_guide_step3">3. After pairing, tap \"Connect\" — the app gets a shell (uid=2000) directly, same capabilities as Shizuku</string>
+    <string name="settings_stellar_guide_note">Note: the wireless-debugging port changes when toggled or after reboot; if connection fails just tap \"Connect\" again (auto re-discovery). Pairing is one-time.</string>
     <string name="settings_stellar_section_capabilities">Capability sharing</string>
-    <string name="settings_stellar_capabilities_desc">With a shell, the app\'s privileged operations go through this channel: overlay touch-follow (getevent), runtime permission auto-grant (pm grant/appops), accessibility repair (settings), FPS sampling (dumpsys), etc. — the same capabilities as Shizuku. When both are installed, Stellar takes priority.</string>
+    <string name="settings_stellar_capabilities_desc">With the shell, the app\'s privileged operations go through this channel: overlay touch-follow (getevent), runtime permission auto-grant (pm grant/appops), accessibility repair (settings), FPS sampling (dumpsys), etc. — the same capabilities as Shizuku. When both are available, Stellar (built-in) is preferred.</string>
     <string name="settings_stellar_source_label">Current shell channel</string>
-    <string name="settings_stellar_source_stellar">Stellar</string>
+    <string name="settings_stellar_source_stellar">Stellar (built-in)</string>
     <string name="settings_stellar_source_shizuku">Shizuku</string>
-    <string name="settings_stellar_source_none">None (neither authorized)</string>
+    <string name="settings_stellar_source_none">None (Stellar not paired, Shizuku not authorized)</string>
     <string name="settings_stellar_section_selftest">Shell self-test</string>
-    <string name="settings_stellar_selftest_hint">Verify the shell channel: runs id and shows the output — uid=2000(shell) means ADB mode, uid=0(root) means Root mode</string>
+    <string name="settings_stellar_selftest_hint">Verify the built-in channel: runs id and shows the output — uid=2000(shell) means the ADB shell is ready</string>
     <string name="settings_stellar_selftest_run">Run id</string>
     <string name="settings_stellar_selftest_running">Running…</string>
     <string name="settings_stellar_selftest_failed">Failed: %1$s</string>

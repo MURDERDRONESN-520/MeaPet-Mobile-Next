@@ -296,10 +296,11 @@ dependencies {
     implementation(libs.mcp.kotlin.sdk.client)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
-    // Stellar（权限页「Stellar」大卡片，用户指令 2027-01）：基于 Shizuku 的深度定制特权
-    // API 框架——ADB 无线调试或 Root 激活后，本应用直接拿 shell，不必再装 Shizuku。
-    // 与 Shizuku 共用统一 shell 通道（stellar/PrivilegedShell 路由：Stellar 优先、Shizuku 兜底）。
-    implementation(libs.stellar.api)
+    // Stellar 内嵌（权限页「Stellar」）：AdbKey 自签 X.509 证书构建（vendor 代码唯一重依赖）。
+    implementation(libs.bcpkix)
+    // 平台隐藏类编译桩：AdbPairingClient 直用 com.android.org.conscrypt.Conscrypt
+    // （TLS exportKeyingMaterial，无线调试配对协议所需）。只编译期存在。
+    compileOnly(libs.hidden.stub)
 
     // Kotlinx Serialization (for OpenAI client)
     implementation(libs.kotlinx.serialization.json)

@@ -94,9 +94,6 @@ SOFTWARE.
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <!-- Stellar 管理器（权限页「Stellar」平替通道）：包可见性——isManagerInstalled /
-             getLaunchIntentForPackage 在 Android 11+ 要靠这条才看得见它。 -->
-        <package android:name="roro.stellar.manager" />
         <intent>
             <action android:name="android.intent.action.OPEN_DOCUMENT" />
             <category android:name="android.intent.category.OPENABLE" />
@@ -275,23 +272,6 @@ SOFTWARE.
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-        <!-- Stellar 客户端握手 Provider（roro.stellar API 要求，authority 必须按 applicationId
-             拼）。Stellar 服务端（roro.stellar.manager 激活后）经它把 binder 推给本应用——
-             纯声明，不请求任何系统权限。与 ShizukuProvider 并存：两通道互不干扰。 -->
-        <provider
-            android:name="roro.stellar.StellarProvider"
-            android:authorities="${applicationId}.stellar"
-            android:multiprocess="false"
-            android:enabled="true"
-            android:exported="true"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-        <!-- 向 Stellar 服务声明本应用请求的权限：stellar = 基础 API 访问（必需）。
-             不加 follow_stellar_startup（那是「服务启动时唤醒本应用」，本案不需要）。 -->
-        <meta-data
-            android:name="roro.stellar.permissions"
-            android:value="stellar" />
     </application>
 
 </manifest>

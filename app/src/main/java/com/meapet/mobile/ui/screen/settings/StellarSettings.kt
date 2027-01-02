@@ -25,6 +25,7 @@
 package com.meapet.mobile.ui.screen.settings
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,15 +35,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,10 +58,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -63,85 +69,124 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.meapet.mobile.R
 import com.meapet.mobile.stellar.PrivilegedShell
-import com.meapet.mobile.stellar.StellarAuth
+import com.meapet.mobile.stellar.StellarLocal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import roro.stellar.Stellar
-
-/** Stellar 管理器下载页（激活引导第一步与「下载」按钮送这里）。 */
-private const val STELLAR_RELEASES_URL = "https://github.com/roro2239/Stellar/releases/latest"
 
 /**
- * Stellar 子页（权限页大卡片入口，用户指令 2027-01）：状态卡 + 激活引导 + 能力共享 +
- * shell 自检。Stellar 是 Shizuku 的深度定制分支——ADB 无线调试或 Root 激活服务后，
- * 本应用经 StellarProvider 收到 binder 推送，Stellar.newProcess 即特权 shell 通道，
- * 不必再装 Shizuku（权限共享：[PrivilegedShell] 统一路由，Stellar 优先、Shizuku 兜底）。
+ * Stellar 子页（权限页大卡片入口，用户指令 2027-01）：状态卡 + 配对对话框 +
+ * 激活引导 + 能力共享 + shell 自检。
  *
- * 状态刷新口径与 ShizukuRow 一致：binder 三监听（received sticky / dead / 授权结果）
- * + ON_RESUME 重读 + 按钮幂等回读。binder 只有服务端推送、没有主动拉取路径，
- * 激活服务后状态没跟上时引导卡有「重进本页」注记。
+ * Stellar 的「无线调试框架」已**整体内嵌**进本应用（vendor 目录
+ * app/src/main/java/roro/stellar/manager/，会话编排在 [StellarLocal]）：
+ * 配对一次（TLS+SPAKE2，密钥存本应用），之后应用自己连本机无线调试端口直接拿
+ * shell（uid=2000）——**不需要安装 Shizuku，也不需要任何管理器 App**。
+ *
+ * 状态刷新：ON_RESUME 重读 + 进页自动探测（已配对未连接时）+ 各按钮动作后重读。
+ * 与旧版（外部管理器 + binder 推送）不同，这里没有服务端监听——连接是按需的。
  */
 @Composable
 internal fun StellarPage() {
     val context = LocalContext.current
-    val (stellarState, refreshState) = rememberStellarState(context)
-    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf(StellarLocal.state(context)) }
+    var detail by remember { mutableStateOf(StellarLocal.detail()) }
+    var busy by remember { mutableStateOf(false) }
+    var showPair by remember { mutableStateOf(false) }
 
-    // ── 状态卡：四态 + 运行模式 + 版本 ──
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                state = StellarLocal.state(context)
+                detail = StellarLocal.detail()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // 进页时已配对但未连接 → 自动探测一次（状态卡直接给出可用/不可用与原因）
+    LaunchedEffect(Unit) {
+        if (StellarLocal.state(context) == StellarLocal.State.NOT_CONNECTED) {
+            busy = true
+            val r = StellarLocal.probe(context)
+            detail = r.detail
+            state = StellarLocal.state(context)
+            busy = false
+        }
+    }
+
+    // ── 状态卡 ──
     SettingsCard(title = stringResource(R.string.settings_stellar_section_status)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(text = "Stellar", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    text = stellarStateText(stellarState),
+                    text = stellarStateText(state),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = {
-                when (stellarState) {
-                    StellarAuth.State.NOT_INSTALLED -> uriHandler.openUri(STELLAR_RELEASES_URL)
-                    StellarAuth.State.NOT_RUNNING -> StellarAuth.openManager(context)
-                    StellarAuth.State.NO_PERMISSION -> StellarAuth.requestPermission()
-                    // 已授权：幂等回读（与 ShizukuRow 的「已授权」按钮同语义）
-                    StellarAuth.State.GRANTED -> refreshState()
+            when (state) {
+                StellarLocal.State.NOT_PAIRED -> OutlinedButton(onClick = { showPair = true }) {
+                    Text(stringResource(R.string.settings_stellar_pair))
                 }
-            }) {
-                Text(
-                    stringResource(
-                        when (stellarState) {
-                            StellarAuth.State.NOT_INSTALLED -> R.string.settings_stellar_download
-                            StellarAuth.State.NOT_RUNNING -> R.string.settings_stellar_open_manager
-                            StellarAuth.State.NO_PERMISSION -> R.string.settings_stellar_request
-                            StellarAuth.State.GRANTED -> R.string.settings_stellar_authorized_button
+                StellarLocal.State.NOT_CONNECTED -> OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            val r = StellarLocal.probe(context)
+                            detail = r.detail
+                            state = StellarLocal.state(context)
+                            busy = false
                         }
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (busy) R.string.settings_stellar_connecting
+                            else R.string.settings_stellar_connect
+                        )
                     )
-                )
+                }
+                StellarLocal.State.CONNECTED -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showPair = true }) {
+                        Text(stringResource(R.string.settings_stellar_repair))
+                    }
+                    OutlinedButton(onClick = {
+                        StellarLocal.disconnect(context)
+                        state = StellarLocal.state(context)
+                        detail = null
+                    }) {
+                        Text(stringResource(R.string.settings_stellar_disconnect))
+                    }
+                }
             }
         }
-        if (stellarState == StellarAuth.State.GRANTED) {
-            val uid = StellarAuth.serviceUid()
+        // 探测/自检的输出（`id` 行）或失败原因
+        detail?.let { text ->
             Spacer(Modifier.height(6.dp))
             Text(
-                text = when (uid) {
-                    0 -> stringResource(R.string.settings_stellar_mode_root)
-                    2000 -> stringResource(R.string.settings_stellar_mode_adb)
-                    else -> stringResource(R.string.settings_stellar_mode_unknown, uid)
-                },
+                text = text,
                 style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            StellarAuth.versionName()?.let { ver ->
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.settings_stellar_version_fmt, ver),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
+    }
+
+    // ── 配对对话框 ──
+    if (showPair) {
+        StellarPairDialog(
+            onDismiss = { showPair = false },
+            onDone = {
+                state = StellarLocal.state(context)
+                detail = StellarLocal.detail()
+            },
+        )
     }
 
     // ── 激活引导卡 ──
@@ -155,14 +200,10 @@ internal fun StellarPage() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { uriHandler.openUri(STELLAR_RELEASES_URL) }) {
-            Text(stringResource(R.string.settings_stellar_download))
-        }
     }
 
     // ── 能力共享卡：当前 shell 通道 + 共享范围 ──
-    val shellSource = remember(stellarState) { PrivilegedShell.source(context) }
+    val shellSource = remember(state) { PrivilegedShell.source(context) }
     SettingsCard(title = stringResource(R.string.settings_stellar_section_capabilities)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -187,18 +228,17 @@ internal fun StellarPage() {
         )
     }
 
-    // ── shell 自检卡：跑一条 id 验证通道 ──
-    StellarSelfTestCard(context, stellarState, scope)
+    // ── shell 自检卡 ──
+    StellarSelfTestCard(context, state, scope)
 }
 
 /** 四态 → 摘要文案（状态卡与权限页入口行共用）。 */
 @Composable
-private fun stellarStateText(state: StellarAuth.State): String = stringResource(
+private fun stellarStateText(state: StellarLocal.State): String = stringResource(
     when (state) {
-        StellarAuth.State.NOT_INSTALLED -> R.string.settings_stellar_not_installed
-        StellarAuth.State.NOT_RUNNING -> R.string.settings_stellar_not_running
-        StellarAuth.State.GRANTED -> R.string.settings_stellar_granted
-        StellarAuth.State.NO_PERMISSION -> R.string.settings_stellar_denied
+        StellarLocal.State.NOT_PAIRED -> R.string.settings_stellar_not_paired
+        StellarLocal.State.NOT_CONNECTED -> R.string.settings_stellar_not_connected
+        StellarLocal.State.CONNECTED -> R.string.settings_stellar_connected
     }
 )
 
@@ -212,18 +252,145 @@ private fun shellSourceText(source: PrivilegedShell.Source): String = stringReso
     }
 )
 
-/** 自检卡：运行 `id` 显示输出（uid=2000 shell / uid=0 root），通道可用性一目了然。 */
+/**
+ * 配对对话框：host + 配对端口 + 配对码。
+ * 「自动找端口」= mDNS 发现 _adb-tls-pairing._tcp（系统配对弹窗打开期间才广播）。
+ * 无线调试是 Android 11+ 功能，低于 R 时确认键禁用（引导卡第一步也写明）。
+ */
+@Composable
+private fun StellarPairDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var host by remember { mutableStateOf(StellarLocal.savedHost(context) ?: "127.0.0.1") }
+    var port by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val pairFailedFmt = stringResource(R.string.settings_stellar_pair_failed)
+    val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+    AlertDialog(
+        onDismissRequest = { if (!busy && !searching) onDismiss() },
+        title = { Text(stringResource(R.string.settings_stellar_pair_title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.settings_stellar_pair_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = host,
+                    onValueChange = { host = it },
+                    label = { Text(stringResource(R.string.settings_stellar_pair_host)) },
+                    singleLine = true,
+                    enabled = !busy && !searching,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = port,
+                        onValueChange = { port = it.filter { c -> c.isDigit() } },
+                        label = { Text(stringResource(R.string.settings_stellar_pair_port)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        enabled = !busy && !searching,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(
+                        enabled = !busy && !searching && supported,
+                        onClick = {
+                            searching = true
+                            error = null
+                            scope.launch {
+                                val found = StellarLocal.discoverPairingPort(context)
+                                searching = false
+                                if (found != null) {
+                                    port = found.toString()
+                                } else {
+                                    error = pairFailedFmt.format(
+                                        context.getString(R.string.settings_stellar_pair_mdns_miss)
+                                    )
+                                }
+                            }
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                if (searching) R.string.settings_stellar_pair_searching
+                                else R.string.settings_stellar_pair_search
+                            )
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.trim() },
+                    label = { Text(stringResource(R.string.settings_stellar_pair_code)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    enabled = !busy && !searching,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let { text ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && !searching && supported &&
+                    port.toIntOrNull() != null && code.isNotEmpty(),
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val r = StellarLocal.pair(context, host, port.toIntOrNull() ?: 0, code)
+                        busy = false
+                        if (r.isFailure) {
+                            error = pairFailedFmt.format(
+                                r.exceptionOrNull()?.message ?: r.exceptionOrNull()?.javaClass?.simpleName
+                            )
+                        } else {
+                            onDone()
+                            onDismiss()
+                        }
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.settings_stellar_pair))
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy && !searching, onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
+}
+
+/** 自检卡：跑一条 `id` 显示输出（uid=2000 shell），内嵌通道可用性一目了然。 */
 @Composable
 private fun StellarSelfTestCard(
     context: Context,
-    stellarState: StellarAuth.State,
+    state: StellarLocal.State,
     scope: CoroutineScope,
 ) {
     var running by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
-    // 协程里不能调 stringResource——失败文案与通道标签都在组合期备好
+    // 协程里不能调 stringResource——文案都在组合期备好
     val failedFmt = stringResource(R.string.settings_stellar_selftest_failed)
-    val sourceLabel = shellSourceText(remember(stellarState) { PrivilegedShell.source(context) })
+    val srcLabel = shellSourceText(PrivilegedShell.Source.STELLAR)
 
     SettingsCard(title = stringResource(R.string.settings_stellar_section_selftest)) {
         Text(
@@ -233,20 +400,19 @@ private fun StellarSelfTestCard(
         )
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
-            enabled = stellarState == StellarAuth.State.GRANTED && !running,
+            enabled = state != StellarLocal.State.NOT_PAIRED && !running,
             onClick = {
                 running = true
                 result = null
                 scope.launch {
                     result = runCatching {
-                        val out = PrivilegedShell.exec(context, arrayOf("id"))
-                        "[$sourceLabel] $out"
+                        "[$srcLabel] " + StellarLocal.exec(context, arrayOf("id"))
                     }.getOrElse {
                         failedFmt.format(it.message ?: it.javaClass.simpleName)
                     }
                     running = false
                 }
-            }
+            },
         ) {
             Text(
                 stringResource(
@@ -279,46 +445,12 @@ private fun GuideLine(res: Int) {
 }
 
 /**
- * Stellar 状态实时桥：返回 (状态, 回读函数)。
- *
- * binder 三监听（received sticky / dead / 授权结果）+ ON_RESUME 重读。Stellar 的
- * binder 由服务端**推送**（StellarProvider.call），没有应用侧主动拉取路径——监听是
- * 页面里唯一能感知「服务刚激活/刚断开/刚授权」的途径。读数都经 [StellarAuth] 包装
- * （requireService 未连接时抛 IllegalStateException，不裸调）。
- */
-@Composable
-private fun rememberStellarState(context: Context): Pair<StellarAuth.State, () -> Unit> {
-    var state by remember { mutableStateOf(StellarAuth.state(context)) }
-    val refresh: () -> Unit = { state = StellarAuth.state(context) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, context) {
-        val received = Stellar.OnBinderReceivedListener { refresh() }
-        val dead = Stellar.OnBinderDeadListener { refresh() }
-        val permResult = Stellar.OnRequestPermissionResultListener { _, _, _ -> refresh() }
-        Stellar.addBinderReceivedListenerSticky(received)
-        Stellar.addBinderDeadListener(dead)
-        Stellar.addRequestPermissionResultListener(permResult)
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refresh()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            Stellar.removeBinderReceivedListener(received)
-            Stellar.removeBinderDeadListener(dead)
-            Stellar.removeRequestPermissionResultListener(permResult)
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-    return state to refresh
-}
-
-/**
  * 权限页的 Stellar 大卡片入口行（用户指令 2027-01：放到 Shizuku 激活下面）：
- * 图标 + 标题 + 四态摘要 + 前向箭头，整行可点进 Stellar 子页。
+ * 图标 + 标题 + 状态摘要 + 前向箭头，整行可点进 Stellar 子页。
  */
 @Composable
 internal fun StellarEntryRow(context: Context, tick: Int, onOpen: () -> Unit) {
-    val state = remember(tick) { StellarAuth.state(context) }
+    val state = remember(tick) { StellarLocal.state(context) }
     Row(
         modifier = Modifier
             .fillMaxWidth()

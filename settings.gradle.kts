@@ -53,15 +53,12 @@ dependencyResolutionManagement {
         // sherpa-onnx Android AAR（含 JNI + libonnxruntime.so），仅这些 group 走 JitPack，避免拖慢其它依赖解析。
         // v1.13.0 group 是 com.github.k2-fsa（ORT 1.24.3，与 onnxruntime-android 对齐）；
         // v2.x group 是 com.github.k2-fsa.sherpa-onnx（ORT 1.28.2）。
-        // Stellar-API（Shizuku 平替特权框架）也走 JitPack：聚合 POM 的 group 是
-        // com.github.roro2239，其四个子模块（api/aidl/provider/shared）的 group 是
-        // com.github.roro2239.Stellar-API——两个都要列，缺一个就解析不到。
+        // （Stellar-API 的 JitPack 依赖已撤——Stellar 无线调试框架改为源码内嵌，见
+        // app/src/main/java/roro/stellar/manager/README.md。）
         maven("https://jitpack.io") {
             content {
                 includeGroup("com.github.k2-fsa.sherpa-onnx")
                 includeGroup("com.github.k2-fsa")
-                includeGroup("com.github.roro2239")
-                includeGroup("com.github.roro2239.Stellar-API")
             }
         }
     }
