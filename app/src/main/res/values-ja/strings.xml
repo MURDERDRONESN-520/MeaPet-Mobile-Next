@@ -112,9 +112,6 @@ SOFTWARE.
     <string name="settings_stellar_running_title">Stellar は実行中</string>
     <string name="settings_stellar_mode_root">モード：Root (uid=0)</string>
     <string name="settings_stellar_mode_adb">モード：ADB shell (uid=2000)</string>
-    <string name="settings_stellar_authorized_fmt">承認済みアプリ %1$d 個</string>
-    <string name="settings_stellar_authorized_summary">タップして承認済みアプリを管理</string>
-    <string name="settings_stellar_authorized_ok">承認済み</string>
     <string name="settings_stellar_wireless_title">ワイヤレスデバッグで起動</string>
     <string name="settings_stellar_wireless_desc">Android 11 以降では、端末で直接ワイヤレスデバッグを有効にし、MeaPet が shell を取得できます——PC は不要です。</string>
     <string name="settings_stellar_pair_page_notice">MeaPet からの通知がペアリングの完了を助けます。</string>
@@ -158,11 +155,6 @@ SOFTWARE.
     <string name="settings_stellar_source_stellar">Stellar（内蔵）</string>
     <string name="settings_stellar_source_shizuku">Shizuku</string>
     <string name="settings_stellar_source_none">なし（Stellar 未ペアリング、Shizuku 未承認）</string>
-    <string name="settings_stellar_section_selftest">Shell 自己テスト</string>
-    <string name="settings_stellar_selftest_hint">内蔵チャンネルを検証：id コマンドを実行して出力を表示 — uid=2000(shell) なら ADB shell 準備完了</string>
-    <string name="settings_stellar_selftest_run">id を実行</string>
-    <string name="settings_stellar_selftest_running">実行中…</string>
-    <string name="settings_stellar_selftest_failed">実行失敗：%1$s</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>
     <string name="settings_page_avatar">アバター</string>

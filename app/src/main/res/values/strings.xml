@@ -113,9 +113,6 @@ SOFTWARE.
     <string name="settings_stellar_running_title">Stellar 正在运行</string>
     <string name="settings_stellar_mode_root">模式：Root（uid=0）</string>
     <string name="settings_stellar_mode_adb">模式：ADB shell（uid=2000）</string>
-    <string name="settings_stellar_authorized_fmt">已授权 %1$d 个应用</string>
-    <string name="settings_stellar_authorized_summary">点按以管理授权的应用</string>
-    <string name="settings_stellar_authorized_ok">已授权</string>
     <string name="settings_stellar_wireless_title">通过无线调试启动</string>
     <string name="settings_stellar_wireless_desc">在 Android 11 或更高版本上，您可以直接从您的设备启用无线调试并让 MeaPet 获得 shell，无需连接到计算机。</string>
     <string name="settings_stellar_pair_page_notice">一条来自 MeaPet 的通知将帮助您完成配对。</string>
@@ -159,11 +156,6 @@ SOFTWARE.
     <string name="settings_stellar_source_stellar">Stellar（内嵌）</string>
     <string name="settings_stellar_source_shizuku">Shizuku</string>
     <string name="settings_stellar_source_none">无（Stellar 未配对且 Shizuku 未授权）</string>
-    <string name="settings_stellar_section_selftest">Shell 自检</string>
-    <string name="settings_stellar_selftest_hint">验证内嵌通道：运行 id 命令并显示输出——uid=2000(shell) 即 ADB shell 就绪</string>
-    <string name="settings_stellar_selftest_run">运行 id</string>
-    <string name="settings_stellar_selftest_running">运行中…</string>
-    <string name="settings_stellar_selftest_failed">执行失败：%1$s</string>
     <string name="settings_page_chat">对话</string>
     <string name="settings_page_appearance">外观</string>
     <string name="settings_page_avatar">头像</string>

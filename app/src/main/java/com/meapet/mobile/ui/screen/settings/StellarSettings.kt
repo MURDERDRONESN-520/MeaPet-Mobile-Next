@@ -81,7 +81,6 @@ import com.meapet.mobile.R
 import com.meapet.mobile.stellar.PrivilegedShell
 import com.meapet.mobile.stellar.StellarLocal
 import com.meapet.mobile.stellar.StellarPairingService
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -111,7 +110,6 @@ internal fun StellarPage(onOpenPair: () -> Unit) {
     var rootOn by remember { mutableStateOf(StellarLocal.isRootActivated(context)) }
     var rootBusy by remember { mutableStateOf(false) }
     var rootError by remember { mutableStateOf<String?>(null) }
-    var showAuthorized by remember { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -167,55 +165,6 @@ internal fun StellarPage(onOpenPair: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-
-    // ── 已授权应用卡（照搬「已授权 N 个应用 / 点按以管理授权的应用」） ──
-    // 本案的「授权应用」就是本应用自己（内嵌框架没有多客户端），列表恒为 1 项。
-    SettingsCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showAuthorized = true }
-                .padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.settings_stellar_authorized_fmt, 1),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = stringResource(R.string.settings_stellar_authorized_summary),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier
-                    .size(20.dp)
-                    .graphicsLayer { rotationZ = 180f },
-            )
-        }
-    }
-    if (showAuthorized) {
-        AlertDialog(
-            onDismissRequest = { showAuthorized = false },
-            title = { Text(stringResource(R.string.settings_stellar_authorized_fmt, 1)) },
-            text = {
-                Text(
-                    stringResource(R.string.app_name) + " · " +
-                        stringResource(R.string.settings_stellar_authorized_ok)
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showAuthorized = false }) {
-                    Text(stringResource(R.string.common_close))
-                }
-            },
-        )
     }
 
     // ── 通过无线调试启动卡（照搬；「分步骤指南」按钮按用户裁定不放） ──
@@ -324,7 +273,7 @@ internal fun StellarPage(onOpenPair: () -> Unit) {
         }
     }
 
-    // ── 能力共享卡（照搬之外的实用卡：当前 shell 通道 + 共享范围） ──
+    // ── shell 能力卡（实用卡：当前 shell 通道 + 共享范围） ──
     val shellSource = remember(state) { PrivilegedShell.source(context) }
     SettingsCard(title = stringResource(R.string.settings_stellar_section_capabilities)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -349,9 +298,6 @@ internal fun StellarPage(onOpenPair: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-
-    // ── shell 自检卡（实用卡：跑 id 验证通道） ──
-    StellarSelfTestCard(context, state, scope)
 
     // ── 了解 Stellar 卡（照搬「了解 Shizuku」位） ──
     SettingsCard {
@@ -765,7 +711,7 @@ private fun stellarStateText(state: StellarLocal.State): String = stringResource
     }
 )
 
-/** shell 通道 → 文案（能力共享口径，自检卡用）。 */
+/** shell 通道 → 文案（能力共享卡用）。 */
 @Composable
 private fun shellSourceText(source: PrivilegedShell.Source): String = stringResource(
     when (source) {
@@ -775,56 +721,3 @@ private fun shellSourceText(source: PrivilegedShell.Source): String = stringReso
     }
 )
 
-/** 自检卡：跑一条 `id` 显示输出（uid=2000 shell / uid=0 root），通道可用性一目了然。 */
-@Composable
-private fun StellarSelfTestCard(
-    context: Context,
-    state: StellarLocal.State,
-    scope: CoroutineScope,
-) {
-    var running by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
-    // 协程里不能调 stringResource——文案都在组合期备好
-    val failedFmt = stringResource(R.string.settings_stellar_selftest_failed)
-    val srcLabel = shellSourceText(PrivilegedShell.Source.STELLAR)
-
-    SettingsCard(title = stringResource(R.string.settings_stellar_section_selftest)) {
-        Text(
-            text = stringResource(R.string.settings_stellar_selftest_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            enabled = state != StellarLocal.State.NOT_PAIRED && !running,
-            onClick = {
-                running = true
-                result = null
-                scope.launch {
-                    result = runCatching {
-                        "[$srcLabel] " + StellarLocal.exec(context, arrayOf("id"))
-                    }.getOrElse {
-                        failedFmt.format(it.message ?: it.javaClass.simpleName)
-                    }
-                    running = false
-                }
-            },
-        ) {
-            Text(
-                stringResource(
-                    if (running) R.string.settings_stellar_selftest_running
-                    else R.string.settings_stellar_selftest_run
-                )
-            )
-        }
-        result?.let { text ->
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-}

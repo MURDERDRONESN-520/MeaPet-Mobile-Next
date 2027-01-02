@@ -112,9 +112,6 @@ SOFTWARE.
     <string name="settings_stellar_running_title">Stellar is running</string>
     <string name="settings_stellar_mode_root">Mode: Root (uid=0)</string>
     <string name="settings_stellar_mode_adb">Mode: ADB shell (uid=2000)</string>
-    <string name="settings_stellar_authorized_fmt">%1$d apps authorized</string>
-    <string name="settings_stellar_authorized_summary">Tap to manage authorized apps</string>
-    <string name="settings_stellar_authorized_ok">Authorized</string>
     <string name="settings_stellar_wireless_title">Start via wireless debugging</string>
     <string name="settings_stellar_wireless_desc">On Android 11 or later, you can enable wireless debugging directly on your device and let MeaPet get a shell — no computer needed.</string>
     <string name="settings_stellar_pair_page_notice">A notification from MeaPet will help you complete pairing.</string>
@@ -158,11 +155,6 @@ SOFTWARE.
     <string name="settings_stellar_source_stellar">Stellar (built-in)</string>
     <string name="settings_stellar_source_shizuku">Shizuku</string>
     <string name="settings_stellar_source_none">None (Stellar not paired, Shizuku not authorized)</string>
-    <string name="settings_stellar_section_selftest">Shell self-test</string>
-    <string name="settings_stellar_selftest_hint">Verify the built-in channel: runs id and shows the output — uid=2000(shell) means the ADB shell is ready</string>
-    <string name="settings_stellar_selftest_run">Run id</string>
-    <string name="settings_stellar_selftest_running">Running…</string>
-    <string name="settings_stellar_selftest_failed">Failed: %1$s</string>
     <string name="settings_page_chat">Chat</string>
     <string name="settings_page_appearance">Appearance</string>
     <string name="settings_page_avatar">Avatar</string>
