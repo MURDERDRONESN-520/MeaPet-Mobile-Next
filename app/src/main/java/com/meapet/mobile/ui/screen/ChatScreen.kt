@@ -73,7 +73,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -160,6 +159,7 @@ import com.meapet.mobile.ui.component.MessageRow
 import com.meapet.mobile.ui.component.BatchRecallBar
 import com.meapet.mobile.ui.component.EditMessageDialog
 import com.meapet.mobile.ui.component.filePickerHost
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 /** 内部页面导航。 */
 private enum class Page { CHAT, SETTINGS, DIARY, DIARY_SEARCH, NOTES, AFFECTION, MUSIC }
@@ -595,6 +595,23 @@ private fun ChatPage(
         if (state.exitRequest > 0) {
             com.meapet.mobile.live2d.overlay.FloatingLive2dService.stop(context.applicationContext)
             com.meapet.mobile.live2d.Live2dRenderState.setOverlayActive(false)
+            // M 迁移（12-26，/quit 全撤裁定，voice 签字）：退出整个 APP = 撤回全部在场需求 →
+            // 注册表清空 → PetKeepAlive 回调自动撤链、停机器、1002 通知消失。
+            // 「声明不得在消费者已死时残留」（契约推导稿审阅点③）——只撤窗会留下 music 与
+            // DEBUG skeleton 两个假在场，进程被 FGS 吊着、常驻通知不散。
+            val container = (context.applicationContext as? com.meapet.mobile.app.MeaPetApplication)?.container
+            container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
+            container?.musicPlayback?.shutdown()   // 停播 + releasePlayer → release(MUSIC_CONSUMER)、清桥
+            // self-initiative M1（A6 交接「/quit 全撤时须一并 release」）：内核的常驻在场需求随退出
+            // 撤回——不撤它就只剩它一个需求，机器与常驻通知不散，「最后一个需求撤回才下线」不成立。
+            // 实例自治、注册即上线 ⇒ /quit 撤的是「注册」而非某个总控函数里的节拍清单。
+            container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.NoopInstance.NOOP_ID)
+            container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
+            container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.CycleScreenInstance.CYCLE_SCREEN_ID)
+            container?.initiativeKernel?.unregister(com.meapet.mobile.initiative.DailyOpeningInstance.DAILY_OPENING_ID)
+            container?.petKeepAlive?.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
+            // /quit = 真退出（I7 人裁 2026-12-28）：窗在旗标落假，下次 BOOT 按复活档不该复活。
+            container?.markOverlayLastPresent(false)
             (context as? android.app.Activity)?.finishAffinity()
         }
     }
@@ -1019,13 +1036,11 @@ private fun ChatPage(
                                 // 转圈即打断按钮（cancel-interrupted-transcript，人裁 2026-12-05：
                                 // 点击生成中的转圈 = 打断），与 Esc 同一路事件
                                 val interruptDesc = stringResource(R.string.chat_cd_interrupt)
-                                CircularProgressIndicator(
-                                    Modifier
-                                        .size(40.dp)
+                                MorphingFlowerLoader(
+                                    modifier = Modifier
                                         .semantics { contentDescription = interruptDesc }
                                         .clickable { chatViewModel.onEvent(ChatEvent.InterruptTurn) },
-                                    strokeWidth = 3.dp,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    size = 40.dp,
                                 )
                             } else {
                                 IconButton(

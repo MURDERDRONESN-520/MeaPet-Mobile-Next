@@ -302,6 +302,14 @@ class SettingsViewModelTest {
         )
         whenever(settingsManager.getWebSearchCustomEndpoint()).thenReturn("")
         whenever(settingsManager.getMcpServers()).thenReturn(emptyList())
+        // 在场复活档（self-initiative I7）：initialState 同步读 getter、init 订阅 flow。
+        // 返回类型是枚举（对象），mock 缺省给 null 会让 initialState 直接 NPE。
+        whenever(settingsManager.getOverlayReviveMode()).thenReturn(
+            com.meapet.mobile.keepalive.ReviveMode.DEFAULT
+        )
+        whenever(settingsManager.overlayReviveModeFlow).thenReturn(
+            MutableStateFlow(com.meapet.mobile.keepalive.ReviveMode.DEFAULT)
+        )
 
         // TTS 模型管理器（state 流）
         whenever(ttsModelManager.state).thenReturn(MutableStateFlow(TtsModelState.NotDownloaded))

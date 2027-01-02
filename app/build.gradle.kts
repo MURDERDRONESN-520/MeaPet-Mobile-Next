@@ -67,6 +67,9 @@ val localProperties = Properties().apply {
 val devName: String = localProperties.getProperty("app.devName", "") ?: ""
 val gitRepoUrl: String = localProperties.getProperty("app.gitRepoUrl", "") ?: ""
 val qqGroupUrl: String = localProperties.getProperty("app.qqGroupUrl", "") ?: ""
+val contactEmail: String = localProperties.getProperty("app.contactEmail", "") ?: ""
+val authorPhone: String = localProperties.getProperty("app.authorPhone", "") ?: ""
+val authorBilibiliUrl: String = localProperties.getProperty("app.authorBilibiliUrl", "") ?: ""
 // TTS 模型下载地址（开源分叉时按需替换；缺省为空表示未配置，设置里下载入口将提示）
 val ttsModelBaseUrl: String = localProperties.getProperty("app.ttsModelBaseUrl", "") ?: ""
 
@@ -149,7 +152,7 @@ android {
         applicationId = "com.meapet.mobile"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
+        versionCode = 27
         versionName = "1.10.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -167,6 +170,9 @@ android {
         buildConfigField("String", "DEV_NAME", "\"$devName\"")
         buildConfigField("String", "GIT_REPO_URL", "\"$gitRepoUrl\"")
         buildConfigField("String", "QQ_GROUP_URL", "\"$qqGroupUrl\"")
+        buildConfigField("String", "CONTACT_EMAIL", "\"$contactEmail\"")
+        buildConfigField("String", "AUTHOR_PHONE", "\"$authorPhone\"")
+        buildConfigField("String", "AUTHOR_BILIBILI_URL", "\"$authorBilibiliUrl\"")
         buildConfigField("String", "TTS_MODEL_BASE_URL", "\"$ttsModelBaseUrl\"")
 
         // 构建可追溯（llz 316a604）：版本号对应唯一提交 + release 构建时间。
@@ -261,6 +267,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
+    // MD3 expressive 花朵变形加载动画（fast-launch-splash）
+    implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

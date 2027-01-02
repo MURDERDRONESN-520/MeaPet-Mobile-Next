@@ -28,8 +28,8 @@ SOFTWARE.
 
     <!-- 識屏無障礙サービス→スクリーン認識（AI 訳、要人間レビュー——evidence に待測項目として記録） -->
     <string name="screen_rec_accessibility_label">メル スクリーン認識 · フォアグラウンド検知</string>
-    <string name="screen_rec_accessibility_summary">現在フォアグラウンドにあるアプリの画面上のテキストを読み取ります。画面ピクセルを取り込んで端末内で文字認識を行うには、アプリ内で「画像チャネル（OCR）」スイッチを別途オンにしてください</string>
-    <string name="screen_rec_accessibility_description">オンにすると、メル（デスクトップペット）は現在フォアグラウンドにあるアプリを把握し、あなたが「スクリーン認識」を起動したときに、そのアプリの画面上のテキスト（アクセシビリティノード内のテキスト）を読み取り、画面を見て回答できるようになります。画面ピクセルを取り込むかどうかは、アプリ内の「画像チャネル（OCR）」スイッチが別途制御します：オフ（既定）の間は、このサービスがウィンドウのテキストを読み取るだけで、スクリーンショットは決して撮りません。あなた自身がスイッチをオンにした場合で、かつウィンドウのテキストが空のときにのみ、現在の画面ピクセルを取り込み、端末内で文字を認識します。スクリーンショットと認識結果はアップロードされず、端末内でのみ処理され、ペットが画面を見て回答するためだけに使われます。読み取りは 2 つのゲートで制限されます：アプリ内の「スクリーン認識」マスタースイッチがオフの間は、読み取りも取り込みも一切行いません。あなたが除外（ブラックリスト）に入れたアプリも、読み取りも取り込みも一切行いません。画面オフ／ロック中はスクリーン認識に対応していません。読み取りもフレーム取得も応答も行いません。</string>
+    <string name="screen_rec_accessibility_summary">フォアグラウンドアプリの画面テキストを読み取ります。画面キャプチャでの文字認識は、アプリ内で「画像チャネル（OCR）」を別途オンにしてください</string>
+    <string name="screen_rec_accessibility_description">「スクリーン認識」を起動すると、フォアグラウンドアプリの画面テキストを読み取り、画面を見て回答します。本サービスはアクセシビリティノードのテキストのみを読み取り、スクリーンショットは撮影しません。画面キャプチャによる文字認識は「画像チャネル（OCR）」で別途制御します。マスタースイッチのオフ、アプリのブラックリスト登録、画面オフ／ロック中は読み取りません。認識は端末内でのみ行い、アップロードしません。</string>
 
     <!-- i18n L2 試験導入文字列（AI 訳、要人間レビュー） -->
     <string name="settings_language">言語</string>
@@ -42,9 +42,10 @@ SOFTWARE.
     <string name="settings_page_provider">プロバイダー</string>
     <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_tools">ツールボックス</string>
-    <!-- 設定リファクタ（2026-12-26）：AI設定 / ペット設定 / キャラクター読み込み / アプリテーマ / 権限管理 / 拡張 -->
+    <!-- 設定リファクタ（2026-12-26）：AI設定 / デスクトップペット設定 / キャラクター読み込み / アプリテーマ / 権限管理 / 拡張
+         （ページ名の文言は 2026-12-27 の人の裁定で「ペット設定」→「デスクトップペット設定」。呼称は同ファイル settings_music_auto_stop の デスクトップペット に従う） -->
     <string name="settings_page_ai_config">AI設定</string>
-    <string name="settings_page_pet_config">ペット設定</string>
+    <string name="settings_page_pet_config">デスクトップペット設定</string>
     <string name="settings_page_pet_form">キャラクター読み込み</string>
     <string name="settings_page_app_theme">アプリテーマ</string>
     <string name="settings_page_permissions">権限管理</string>
@@ -57,22 +58,34 @@ SOFTWARE.
     <string name="settings_perm_section_features">機能スイッチ</string>
     <string name="settings_perm_section_system">システム権限</string>
     <string name="settings_perm_overlay">フローティングウィンドウ</string>
-    <string name="settings_perm_overlay_on">ウィンドウ表示中 — ペットがデスクトップに表示されます</string>
-    <string name="settings_perm_overlay_off">オフ — ペットウィンドウは非表示です</string>
-    <string name="settings_perm_overlay_need_permission">オーバーレイ権限未付与 — 付与すると有効になります</string>
+    <string name="settings_perm_overlay_on">オン — ペットがデスクトップに表示されます</string>
+    <string name="settings_perm_overlay_off">オフ</string>
+    <string name="settings_perm_overlay_need_permission">オーバーレイ権限が未付与です</string>
     <string name="settings_perm_grant">付与する</string>
     <string name="settings_perm_notifications">通知</string>
     <string name="settings_perm_microphone">マイク</string>
     <string name="settings_perm_location">位置情報（おおよそ）</string>
     <string name="settings_perm_overlay_window">他アプリの上に表示</string>
+    <!-- 残留復活（self-initiative I7、2026-12-28 に三档決定） -->
+    <string name="settings_revive_title">起動後にペットを復活</string>
+    <string name="settings_revive_desc">起動時の自動起動のみを制御します。アプリを手動で開くことは終了ではありません。/quit またはフローティングウィンドウを閉じることは終了とし、その後は自動起動しません。システムによる kill は終了ではありません。フローティングウィンドウは前回開いていた場合のみ再表示されます。</string>
+    <string name="settings_revive_none">復活しない</string>
+    <string name="settings_revive_overlay">ウィンドウが開いていた時だけ復活</string>
+    <string name="settings_revive_always">常に復活</string>
     <string name="settings_perm_granted">許可済み</string>
     <string name="settings_perm_denied">未許可</string>
     <string name="settings_perm_go_settings">設定を開く</string>
-    <string name="settings_perm_shizuku_not_installed">未インストール — フォロー機能等は利用できません</string>
+    <string name="settings_perm_shizuku_not_installed">未インストール</string>
     <string name="settings_perm_shizuku_not_running">未起動 — 先に Shizuku を起動してください</string>
-    <string name="settings_perm_shizuku_granted">承認済み — フォロー機能等は利用できます</string>
-    <string name="settings_perm_shizuku_denied">未承認 — 下のボタンでタッチ読み取りを承認</string>
+    <string name="settings_perm_shizuku_granted">承認済み</string>
+    <string name="settings_perm_shizuku_denied">未承認 — 下のボタンで承認</string>
     <string name="settings_perm_shizuku_request">承認する</string>
+    <string name="shizuku_grant_offer_title">権限がまだ完全に付与されていません</string>
+    <string name="shizuku_grant_offer_body">付与されていない権限があります。Shizuku でワンタップ付与しますか？</string>
+    <string name="shizuku_grant_offer_confirm">ワンタップ付与</string>
+    <string name="shizuku_grant_offer_cancel">後で</string>
+    <string name="shizuku_grant_offer_result_fmt">付与完了：%1$d 件成功、%2$d 件失敗</string>
+    <string name="settings_perm_shizuku_authorized_button">承認済み</string>
     <string name="settings_page_chat">会話</string>
     <string name="settings_page_appearance">外観</string>
     <string name="settings_page_avatar">アバター</string>
@@ -92,7 +105,7 @@ SOFTWARE.
     <string name="settings_summary_mcp_count">%1$d 台のサーバー</string>
     <string name="settings_summary_tools_on">OCRコピー/読み上げ、画面翻訳、FPS表示</string>
     <string name="settings_summary_tools_off">オフ：フローティングメニューにツールボックスを表示しません</string>
-    <string name="settings_mcp_intro">リモート MCP（Model Context Protocol）サーバーに接続すると、そのツールをチャットモデルから呼び出せるようになります。現在は Streamable HTTP のみ対応。token はこの端末に保存され、既定では設定バックアップに含まれません。</string>
+    <string name="settings_mcp_intro">リモート MCP（Model Context Protocol）サーバーに接続すると、そのツールがチャットモデルの呼び出し可能ツールになります。Streamable HTTP のみ対応。token は本機に保存され、既定では設定バックアップに含まれません。</string>
     <string name="settings_mcp_empty">サーバーがまだ設定されていません。</string>
     <string name="settings_mcp_add">サーバーを追加</string>
     <string name="settings_mcp_add_title">MCP サーバーを追加</string>
@@ -101,7 +114,7 @@ SOFTWARE.
     <string name="settings_mcp_refreshing">更新中…</string>
     <string name="settings_mcp_edit">編集</string>
     <string name="settings_mcp_confirm_delete_title">MCP サーバーを削除しますか？</string>
-    <string name="settings_mcp_confirm_delete_body">「%1$s」を削除すると、そのツールはモデルから消え、保存済みの token も削除されます。</string>
+    <string name="settings_mcp_confirm_delete_body">「%1$s」を削除すると、そのツールはモデルから削除され、保存済みの token も併せて削除されます。</string>
     <string name="settings_mcp_name">名前</string>
     <string name="settings_mcp_url">エンドポイント URL（https://…/mcp）</string>
     <string name="settings_mcp_auth_header">認証ヘッダー</string>
@@ -141,8 +154,8 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">ダイナミックカラー</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">アシスタントアバター</string>
-    <string name="settings_license_intro">本アプリはファイルごとに MIT と Apache-2.0 のデュアルライセンスです。メンテナー単独のファイルは Apache-2.0、他のコントリビューターが含まれるファイルは MIT。以下は同梱の両全文です（ビルド時にそのままコピー、リポジトリ内と同一）</string>
-    <string name="settings_notice_intro">サードパーティコンポーネントは上記の MIT ライセンスの適用外です。以下に 1 件ずつ表記します（同様にリポジトリルートからそのままコピー）</string>
+    <string name="settings_license_intro">本アプリはファイル単位のデュアルライセンスです：メンテナー単独のファイルは Apache-2.0、他コントリビューターのファイルは MIT。以下はビルド時にリポジトリからそのまま複製した同梱全文（バイト単位で一致）です</string>
+    <string name="settings_notice_intro">サードパーティコンポーネントは上記 MIT ライセンスの適用外です。1 件ずつ以下に声明します（同様にリポジトリルートからそのままコピー）</string>
 
     <!-- SettingsCommon.kt -->
     <string name="common_got_it">了解</string>
@@ -150,7 +163,7 @@ SOFTWARE.
     <string name="common_disable">オンにしない</string>
     <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
     <string name="ack_page_title">使用前にこれらをお読みください</string>
-    <string name="ack_page_hint">各告知は一度だけ表示されます。「オンにする」「オンにしない」のどちらを選んでも読んだことになり、二度と聞きません。後から設定で変更できます。</string>
+    <string name="ack_page_hint">各告知は一度だけ表示されます。「オンにする」「オンにしない」のいずれを選んでも閲覧済みとなり、二度と表示されません。後から設定で変更できます。</string>
     <string name="settings_cd_param_help">%1$s の説明</string>
 
     <!-- AboutSettings.kt -->
@@ -159,12 +172,15 @@ SOFTWARE.
     <string name="settings_about_tagline">Live2D ベースの AI %1$s。まだとても未完成ですが、初版には 0.14B トークンを費やしました</string>
     <string name="settings_about_toast_dev_enabled">開発者向けオプションを有効化しました</string>
     <string name="settings_about_link_model_source">Live2D モデル提供元</string>
+    <string name="settings_about_link_author_bilibili">作者のBilibili（FlexiAtom）</string>
     <string name="settings_about_link_repo">コードリポジトリ</string>
     <string name="settings_about_link_qq">交流 QQ グループ</string>
+    <!-- 概要ページ「作者の電話をコピー」（2026-12-27）：タップでクリップボードへコピー、番号本体は AppInfo 注入 -->
+    <string name="settings_about_link_author_phone">作者の電話をコピー（FlexiAtom）</string>
     <string name="settings_about_tech_stack">技術スタック：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">更新</string>
     <string name="settings_update_auto_check">起動時に更新を自動チェック</string>
-    <string name="settings_update_auto_check_desc">アプリ起動時に新バージョンを静かに確認し、更新があるときだけ通知します。オフにすると、ここでの手動チェックのみになります</string>
+    <string name="settings_update_auto_check_desc">アプリ起動時に新バージョンを静かに確認し、更新検出時のみ通知します。オフの場合はここでの手動チェックのみです</string>
     <string name="settings_update_url_label">更新チェック URL（releases API）</string>
     <string name="settings_update_url_placeholder">空欄 = 更新をチェックしない</string>
     <string name="settings_update_url_hint">Gitee：https://gitee.com/api/v5/repos/所有者/リポジトリ/releases　GitHub：https://api.github.com/repos/所有者/リポジトリ/releases/latest</string>
@@ -175,9 +191,9 @@ SOFTWARE.
     <string name="settings_privacy_export_log">ログをエクスポート</string>
     <string name="settings_privacy_exporting_log">ログをエクスポート中…</string>
     <string name="settings_section_license">オープンソースライセンス</string>
-    <string name="settings_license_mit_full">MIT ライセンス全文</string>
+    <string name="settings_license_apache_full">Apache-2.0 ライセンス全文</string>
     <string name="settings_section_icons">オープンソースアイコン</string>
-    <string name="settings_icons_attribution">画面アイコンは Material Design Icons (Pictogrammers) 提供、Apache License 2.0 に基づき使用しています。</string>
+    <string name="settings_icons_attribution">画面アイコンの大半は Material Design Icons (Pictogrammers) 提供、Apache License 2.0 に基づき使用。一部は FlexiAtom による自作です。</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API 設定</string>
@@ -193,17 +209,17 @@ SOFTWARE.
     <string name="settings_model_selected_cd">選択済み</string>
     <string name="settings_param_temperature_fmt">Temperature: %1$.2f</string>
     <string name="settings_param_temperature_help_title">Temperature（ランダム性）</string>
-    <string name="settings_param_temperature_help">返答のランダムさを決めます。低いほど高確率の語を選びやすくなり、回答は安定して設定に忠実に。高いほど語彙が多彩で意外性が出ますが、脱線や矛盾もしやすくなります。\n\nペットとの雑談は 0.8〜1.2 を推奨。厳密に指示に従わせたいときは 0.3 未満へ。\n\n注意：0 にしても毎回同一の出力は保証されません。プロバイダによって上限が 1.0 のものがあり、推論モデルはこのパラメータを無視します。</string>
+    <string name="settings_param_temperature_help">返答のランダムさを制御します。低いほど高確率の語を選びやすくなり、安定して設定に忠実；高いほど語彙が多彩ですが、脱線や矛盾しやすくなります。\n\n雑談は 0.8〜1.2 推奨；厳密に指示に従わせる場合は 0.3 未満へ。\n\n0 にしても完全な一致は保証されません；プロバイダにより上限 1.0、推論モデルはこのパラメータを無視します。</string>
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
     <string name="settings_context_window_label">モデルのコンテキストウィンドウ（トークン）</string>
-    <string name="settings_context_window_help_fmt">ウィンドウ %1$d トークン。予算からは出力予約 %2$d と余裕分を差し引いています。ここを下げても履歴は消えません。</string>
+    <string name="settings_context_window_help_fmt">ウィンドウ %1$d トークン。予算からは出力予約 %2$d と余裕分を差し引いています。ここを下げても履歴は削除されません。</string>
     <string name="settings_context_window_invalid">0 より大きい整数（トークン数）を入力してください</string>
-    <string name="settings_context_window_too_small_fmt">このウィンドウでは出力予約 %1$d トークンと余裕分に入り切りません——上の MaxToken を下げるか、より大きなウィンドウを入力してください</string>
+    <string name="settings_context_window_too_small_fmt">このウィンドウでは出力予約 %1$d トークンと余裕分が収まりません——上の MaxToken を下げるか、より大きな値を入力してください</string>
 
     <!-- AppearanceSettings.kt（テーマプリセット名を含む） -->
     <string name="settings_section_form">ペット</string>
     <string name="settings_section_wallpaper">壁紙と背景</string>
-    <string name="settings_wallpaper_desc">ギャラリーから画像を選んでメイン画面のチャット背景に。即時反映、フローティングウィンドウは透明のまま</string>
+    <string name="settings_wallpaper_desc">ギャラリーから画像を選んでメイン画面のチャット背景にします。即時反映、フローティングウィンドウは透明のままです</string>
     <string name="settings_wallpaper_cd_current">現在の壁紙</string>
     <string name="settings_wallpaper_default_bg">現在はデフォルトの単色背景です</string>
     <string name="settings_wallpaper_pick">ギャラリーから選ぶ</string>
@@ -213,11 +229,11 @@ SOFTWARE.
     <string name="settings_slash_alpha_fmt">コマンドプレビュー不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">自動で比率を決める</string>
     <string name="settings_overlay_touch_follow">指に追従</string>
-    <string name="settings_overlay_touch_follow_desc">画面のどこでも指を動かすとモデルがそちらを向きます（Shizuku によるタッチ読み取りの許可が必要。未許可ではオーバーレイ内のタッチのみ追従）</string>
+    <string name="settings_overlay_touch_follow_desc">画面のどこででも指を動かすと、モデルがそちらを向きます（Shizuku によるタッチ読み取りの許可が必要。未許可の場合はウィンドウ内のタッチのみ追従）</string>
     <string name="settings_overlay_touch_locked">オーバーレイをロック（タッチ透過）</string>
-    <string name="settings_overlay_touch_locked_desc">ロック中はオーバーレイがあらゆるタッチを無視し、タップは下のアプリへそのまま透過します。解除もここから。オーバーレイを5回連続タップしても確認が表示されます</string>
+    <string name="settings_overlay_touch_locked_desc">ロック中はフローティングウィンドウがタッチに応じず、タップは下のアプリへ透過します。解除もここから可能です。ウィンドウを 5 回連続タップしても確認が表示されます</string>
     <string name="overlay_edit_mode_hint">四隅をドラッグでサイズ変更。窓内タップで編集終了</string>
-    <string name="overlay_ask_lock_text">連続タップを検出：オーバーレイをロックしますか？ロック中はあらゆるタッチが無効になり（下のアプリへ透過）、アプリ設定で解除できます</string>
+    <string name="overlay_ask_lock_text">連続タップを検出：フローティングウィンドウをロックしますか？ロック中はあらゆるタッチに応じず（下のアプリへ透過）、アプリ設定で解除できます</string>
     <string name="overlay_ask_lock_confirm">ロック</string>
     <string name="overlay_ask_lock_cancel">キャンセル</string>
     <string name="overlay_touch_locked_on">オーバーレイをロック：タッチは透過</string>
@@ -278,7 +294,7 @@ SOFTWARE.
     <string name="settings_retry">再試行</string>
     <string name="settings_import_local">ローカルからインポート</string>
     <string name="settings_tts_not_downloaded">音声モデル未ダウンロード</string>
-    <string name="settings_tts_not_downloaded_desc">約 84MB（中国語・英語・日本語の 1 パッケージ）。ダウンロード後に音声機能が使えます。ネットワークが制限されている場合はローカル zip からインポートできます</string>
+    <string name="settings_tts_not_downloaded_desc">約 84MB（中国語・英語・日本語の 1 パッケージ）。ダウンロード後に音声機能が利用可能。ネットワークが制限される場合はローカル zip からインポートしてください</string>
     <string name="settings_tts_not_downloaded_no_url">モデルのダウンロード URL が未設定です。ローカル zip からインポートできます</string>
     <string name="settings_tts_download">モデルをダウンロード</string>
 
@@ -286,27 +302,27 @@ SOFTWARE.
     <string name="settings_poetry_section">古典詩詞</string>
     <string name="settings_poetry_enable">フローティングペットをタップして一句詠む</string>
     <string name="settings_poetry_dialog_title">タップ詩取得が有効です</string>
-    <string name="settings_poetry_dialog_body">フローティングペットをタップすると、サードパーティサービスへランダム詩取得リクエストを 1 回送ります：\n· この端末から出るもの：あなたのテキストは一切送信されません（このソースはキーワードを受け付けず、リクエストから見えるのはあなたのネットワークアドレスだけです）；\n· リクエスト先：%1$s；\n· 失敗時：タイムアウトや取得不能のときは詩を表示せず、ローカルログに 1 行だけ残します。</string>
+    <string name="settings_poetry_dialog_body">フローティングペットをタップすると、サードパーティのサービスへランダム詩取得リクエストを 1 回送ります：\n· あなたのテキストは一切送信されません（このソースはキーワードを受け付けず、リクエストに見えるのはネットワークアドレスのみです）。リクエスト先：%1$s\n· タイムアウトや取得不能のときは詩を表示せず、ローカルログに 1 行だけ残します</string>
     <string name="settings_poetry_search_section">任意キーワード</string>
     <string name="settings_poetry_search_enable">検索ライン（キーワードでウェブ検索）</string>
     <string name="settings_poetry_search_keywords_label">検索キーワード（カンマ区切り）</string>
     <string name="settings_poetry_search_keywords_empty">キーワードが空のときこのラインは参加しません——タップしても検索は起きません</string>
     <string name="settings_poetry_search_keywords_fmt">有効 %1$d 件。タップごとにランダムに 1 つ抽選：%2$s</string>
     <string name="settings_poetry_search_dialog_title">検索ラインが有効です</string>
-    <string name="settings_poetry_search_dialog_body">このラインは 2 つのことをします：\n· タップごとに「検索キーワード」表からランダムに 1 語を抽選し、検索リクエストとしてサードパーティのウェブ検索サービスへ送ります（他のテキストや画面内容は含みません）。リクエスト先：%1$s；\n· 検索で返ったサードパーティのウェブ本文スニペット（繁体字→簡体字の正規化・1 件ずつ切り詰め済み）を、設定済みの API アドレスへ送り、会話モデルが 60 字以内の一文に要約してバブルと音声へ——これはサードパーティのコンテンツで、バブルと音声の内容にだけ影響します；\n· 失敗時：接続不能／タイムアウト／利用可能なテキストなし／要約失敗のときは、その 1 タップをゾーン音声に戻してエラーを通知します。検索原文などを黙って読み上げることはありません。</string>
+    <string name="settings_poetry_search_dialog_body">· タップごとに「検索キーワード」から 1 語をランダム抽選し、サードパーティのウェブ検索サービスへ送ります（他のテキストや画面内容は含みません）；リクエスト先：%1$s\n· 取得したウェブスニペット（繁→簡の正規化・1 件ずつ切り詰め）を会話モデルが 60 字以内の 1 文に要約し、バブルと音声へ送ります；要約はサードパーティのコンテンツであり、バブルと音声の内容にのみ影響します\n· 失敗時（接続不能・タイムアウト・利用可能な結果なし・要約失敗）は、そのタップをゾーン音声に戻してエラーを表示し、原文を黙って読み上げることはありません</string>
     <string name="settings_dialog_tap_to_close">どこでもタップで閉じる</string>
 
     <!-- 日記生成の初回告知（diary④）：素材は端の外に出るため、確認必須。断っても次回また聞く -->
     <string name="knowledge_ack_title">ペットに日記を書かせますか？</string>
-    <string name="knowledge_ack_body">アプリを開いたその日のうちに、まだ書かれていない日をさかのぼって日記を書きます。日記を1篇書くには、その日の素材を設定済みの API に送る必要があります。内容にはチャット履歴・その日にできた記憶・画面認識で読み取った画面テキストが含まれる場合があります。また、過去のことを尋ねられたとき、ペットはあなたの質問と日記の項目の抜粋を API に送って関連する記憶を探すことがあります（端末に埋め込みモデルが入っていない場合のやり方です）。初回はまだ書かれていない日をまとめて一気に書き戻すため、日数が多いときは少し待つことがあります。「同意して生成」で開始。「今はしない」を選ぶと今回は生成せず、次回また聞きます。</string>
+    <string name="knowledge_ack_body">アプリを初めて開いた日、まだ記録されていない日をさかのぼって日記を書きます。記録にはその日の素材を設定済みの API へ送ります：チャット履歴・その日に形成された記憶・画面認識で読み取った画面テキストが含まれる場合があります。過去のことを尋ねると、質問と日記の抜粋を API へ送って関連する記憶を探すこともあります。初回のさかのぼりは最古の未記録日から行い、日数が多いときは少し時間がかかります。同意すると生成を開始；「今はしない」は今回をスキップし、次回また確認します。</string>
     <string name="upgrade_backup_title">先にバックアップを書き出す</string>
-    <string name="upgrade_backup_body">アプリがバージョンアップしたばかりです。データ変換の前に、どちらかを選んでください：\n\n「バックアップを書き出して続行」——完全なバックアップを先に書き出します。変換に万一問題が起きたとき、データを元のまま取り戻す唯一の手段です。パスワードを忘れたバックアップは開けないので、必ず記憶してください。\n\n「書き出さずリスクを受け入れる」——バックアップなしで変換を続けます。変換に問題が起きた場合データが復旧できない可能性があり、その結果を受け入れたものとみなします。</string>
+    <string name="upgrade_backup_body">バージョンアップが完了しました。データ変換の前に、次からどちらかを選んでください：\n\n「バックアップを書き出して続行」——完全なバックアップを先に書き出します。変換に失敗した際にデータを元のまま復旧させる唯一の手段です（パスフレーズを忘れたバックアップは開けられません。必ず記憶してください）。\n\n「書き出さずリスクを受け入れる」——バックアップなしで変換を続けます。変換に失敗した場合、データを復旧できない可能性があり、その結果は自己責任となります。</string>
     <string name="upgrade_backup_confirm">バックアップを書き出して続行</string>
     <string name="upgrade_backup_dismiss">書き出さずリスクを受け入れる</string>
     <string name="knowledge_backfill_wait_title">日記を書き戻しています</string>
     <string name="knowledge_backfill_wait_status">日ごとに書き戻しています：%2$d 日中の %1$d 日目</string>
-    <string name="knowledge_backfill_wait_status_api">%1$s の日記を書き戻しています：モデルの応答を待っています…（%3$d 日中 %2$d 日完了）</string>
-    <string name="knowledge_backfill_wait_note">終わるまでこのダイアログは閉じられません。途中でアプリを終了しても、次回の起動時に続きから再開します。</string>
+    <string name="knowledge_backfill_wait_status_api">%1$s を補完書き込み中：モデルの応答を待っています…（%2$d/%3$d 日完了）</string>
+    <string name="knowledge_backfill_wait_note">書き込み完了までこのダイアログは閉じられません。途中でアプリを終了しても、次回の起動時に続きから再開します。</string>
 
     <!-- 日記シェル（DiaryPage / OverlayMenu / スラッシュコマンド）：一覧・詳細・編集＋2つの入口 -->
     <string name="common_diary">日記</string>
@@ -348,12 +364,12 @@ SOFTWARE.
     <string name="common_cancel">キャンセル</string>
 
     <!-- PetFormSettings.kt -->
-    <string name="settings_petform_desc">フォーム：内蔵 Live2D またはインポートしたモデル。インポートしたモデルは端末内のみで使用され、アップロードされません。</string>
+    <string name="settings_petform_desc">フォーム：内蔵 Live2D またはインポートしたモデル。インポートしたモデルは端末内でのみ使用され、アップロードされることはありません。</string>
     <string name="settings_pet_detecting">ファイルの種類を判定中…</string>
     <string name="settings_pet_detect_image">画像として判定</string>
     <string name="settings_pet_detect_live2d_fmt">Live2D パッケージとして判定（モデル %1$d 体）</string>
     <string name="settings_pet_detect_empty">このファイルは空です（0 バイト）</string>
-    <string name="settings_pet_detect_unknown">このファイルを判別できません：デコード可能な画像でも、.model3.json を含む Live2D パッケージでもありません</string>
+    <string name="settings_pet_detect_unknown">このファイルを識別できません：デコード可能な画像でも、.model3.json を含む Live2D パッケージでもありません</string>
     <string name="settings_petform_builtin">内蔵フォーム</string>
     <string name="settings_petform_builtin_sub">アプリ同梱</string>
     <string name="settings_petform_prefix_png">"画像 · "</string>
@@ -391,17 +407,19 @@ SOFTWARE.
 
     <!-- DeveloperSettings.kt -->
     <string name="settings_dev_click_probability">タップ確率</string>
-    <string name="settings_dev_probability_desc">スイッチがオンの間、タップのたびにこの確率（0–100）で実際に詩を取得するかを決めます。0 = しない、100 = 毎回。</string>
+    <string name="settings_dev_probability_desc">スイッチがオンの間、タップごとにこの確率（0–100）で実際に詩を取得するかどうかを決めます。0＝しない、100＝毎回。</string>
     <string name="settings_dev_probability_label" formatted="false">確率（%）</string>
-    <string name="settings_dev_search_probability_desc">検索ライン確率（キーワード検索有効時に抽選に参加）：両ラインは別々に抽選し、検索を優先。0 = しない、100 = 毎回。デフォルトは 100 で、ランダムラインの確率と互いに影響しません。</string>
+    <string name="settings_dev_search_probability_desc">検索ライン確率（キーワード検索有効時に抽選へ参加）：両ラインは個別に抽選し、検索を優先。0＝なし、100＝毎回。既定 100、ランダムラインの確率とは独立。</string>
     <string name="settings_dev_search_probability_label" formatted="false">検索ライン確率（%）</string>
+    <string name="settings_dev_reset_opening_guard">今日のオープニング実行記録をリセット</string>
+    <string name="settings_dev_reset_opening_guard_desc">「本日は実行済み」の記録を消去し、次回のホットスタートでオープニングを再実行できるようにします（三ルートの再検証用）。スイッチ・告知状態・API 設定は変更しません。</string>
     <string name="settings_dev_show_tap_zones">タッチ T ゾーンを表示</string>
-    <string name="settings_dev_show_tap_zones_desc">メイン画面のヒットボックスとゾーン線を描画します：赤枠 = タップが有効と判定される領域、緑線 = 上半身の境界と左右下半身の境界、交点は常に矩形の中心（フォームと一緒に動き、単独では配置できません）。描かれるのは判定に使うその幾何そのものなので、枠とキャラクターがずれているなら本当にずれています。</string>
+    <string name="settings_dev_show_tap_zones_desc">メイン画面のヒットボックスと分区線を描画します：赤枠＝タップ可能領域、緑線＝上半身と左右下半身の境界、交点は矩形中心（フォームに追従し、個別配置は不可）。描画がそのまま判定几何です：枠とキャラがずれていれば、実際にずれています。</string>
 
     <!-- DataSettings.kt（バックアップ エクスポート／インポート） -->
     <string name="settings_data_export">エクスポート</string>
     <string name="settings_data_import">インポート</string>
-    <string name="settings_data_export_desc">チェックした内容を 1 つの AES-256 暗号化 zip に書き込み、システムパネルで選んだ場所へ渡します。途中でネットワークを経由しません。</string>
+    <string name="settings_data_export_desc">チェックした内容を AES-256 暗号化 zip に 1 つ書き込み、システムパネルで選んだ場所へ保存します。全程ネットワークを経由しません。</string>
     <string name="backup_cat_settings">設定</string>
     <string name="backup_cat_credentials">API キー</string>
     <string name="backup_cat_memory">メモリ</string>
@@ -415,7 +433,7 @@ SOFTWARE.
     <string name="backup_cat_music">音楽ライブラリ</string>
     <string name="backup_cat_local_state">ローカル状態（検索履歴／消去記録）</string>
 
-    <!-- 音楽再生中のフローティング通知（music-player） -->
+    <!-- 音楽再生中の保活機械の常駐通知（1002/pet_keepalive、music-player；M 移行 12-26 でホストが窓から機械へ） -->
     <string name="music_overlay_playing">デスクトップペット BGM</string>
     <string name="music_action_previous">前へ</string>
     <string name="music_action_play_pause">再生／一時停止</string>
@@ -484,7 +502,7 @@ SOFTWARE.
     <string name="settings_data_cancelled_export">キャンセルしました。ファイルは書き出されていません</string>
     <string name="settings_data_cancelled_import">キャンセルしました。エクスポートパッケージは選ばれていません</string>
     <string name="settings_data_import_pwd_label">エクスポートパッケージのパスフレーズ</string>
-    <string name="settings_data_import_pwd_hint">パッケージを選ぶ前にパスフレーズを入力：パスフレーズが違うパッケージは解析段階で拒否され、既存データには触れません</string>
+    <string name="settings_data_import_pwd_hint">パッケージを選ぶ前にパスフレーズを入力してください：パスフレーズが異なるパッケージは解析段階で拒否され、既存データには触れません</string>
     <string name="settings_data_import_pick">エクスポートパッケージを選んで検証</string>
     <string name="settings_data_import_pick_again">別のエクスポートパッケージに変える</string>
     <string name="settings_data_exported_at_fmt">エクスポート日時：%1$s</string>
@@ -523,9 +541,9 @@ SOFTWARE.
     <string name="file_picker_save">ここに保存</string>
     <string name="file_picker_confirm">選択</string>
     <string name="settings_data_what_inside_title">エクスポートパッケージの中身</string>
-    <string name="settings_data_what_inside_body">· 入るもの：チェックしたカテゴリ。設定カテゴリは %1$d 項目の設定のみ（API アドレス、モデル名、temperature、テーマ、音声スイッチなど）；\n· 入らないもの：API Key、各種プライバシー許可と同意マーク、開発者向けオプション——機種変更後は Key の再入力が必要で、これは意図的です；\n· 会話とメモリは当時のディスク上の原文のままパッケージ化し、形式変換はしません。壁紙は現在適用中の元画像のまま、元のファイル名を保持します；\n· 保護方式は AES-256 で、パスフレーズが唯一の鍵です：本アプリはいかなる復旧手段も提供しません。パスフレーズを書き間違えたり忘れたりすると、パッケージは永久に開けません；\n· ファイルは選んだ場所に書き込まれ、途中でネットワークを経由しません。</string>
+    <string name="settings_data_what_inside_body">· 内容：チェックしたカテゴリ。設定は %1$d 項目の設定のみ（API アドレス、モデル、temperature、テーマなど）\n· 含めないもの：API Key、プライバシー許可、開発者オプション（機種変更後は再入力が必要、意図的）\n· 会話・メモリ・壁紙は原文/原画像のまま含め、形式変換なし\n· AES-256 暗号化、パスフレーズが唯一の鍵、忘れた場合復旧不可\n· 指定した場所書き込み、全程ネットワークを経由しない</string>
     <string name="settings_data_confirm_overwrite_title">インポートと上書きを確認</string>
-    <string name="settings_data_confirm_overwrite_body">これからパッケージの内容で、この端末上の次のものを上書きします：%1$s。\n過程のどの段階で失敗しても全体ロールバックを試みますが、ロールバックが必ず成功するとは限りません。現在の会話とメモリが大切なら、先にエクスポートしてからインポートすることをおすすめします。</string>
+    <string name="settings_data_confirm_overwrite_body">パッケージの内容で本機の次を上書きします：%1$s。\nいずれかの段階で失敗した場合、全体ロールバックを試みますが成功を保証できません。現在の会話とメモリが重要な場合は、先にエクスポートしてからインポートしてください。</string>
     <string name="settings_data_confirm_overwrite_ok">上書きインポートを確認</string>
     <string name="settings_data_confirm_overwrite_cancel">まだインポートしない</string>
     <string name="settings_data_summary_none">カテゴリ未チェック</string>
@@ -554,8 +572,8 @@ SOFTWARE.
     <string name="settings_data_mgmt_count_bytes_fmt">%1$d 件 · %2$s</string>
     <string name="settings_data_cleared_fmt">%1$sを削除しました（%2$d 件）</string>
     <string name="settings_data_confirm_clear_title">削除の確認</string>
-    <string name="settings_data_confirm_clear_body">この端末上の「%1$s」をすべて削除します。削除は取り消せません：ごみ箱も取り消しウィンドウもなく、削除された内容は事前にエクスポートしたバックアップからのみ復元できます。</string>
-    <string name="settings_data_confirm_clear_settings_extra">この行は設定テーブル全体を空にします：配置、言語、テーマ、プロバイダ設定を含むすべての設定が対象で、初期化と同等です。キーと同意フラグも含まれます。</string>
+    <string name="settings_data_confirm_clear_body">この端末上の「%1$s」をすべて消去します。消去は取り消し不可：ごみ箱も取り消しもなく、消えた内容は事前にエクスポートしたバックアップからのみ復元できます。</string>
+    <string name="settings_data_confirm_clear_settings_extra">この行は設定テーブル全体を空にします：配置・言語・テーマ・プロバイダ設定を含むすべてが対象で、初期化と同等です。キーと同意フラグも含まれます。</string>
     <string name="settings_data_confirm_clear_ok">削除する</string>
     <string name="settings_data_confirm_clear_cancel">今は削除しない</string>
 
@@ -566,22 +584,22 @@ SOFTWARE.
     <string name="settings_protection_untrusted">この端末は信頼できないかブート状態を報告しないため、この機能は提供しません</string>
     <string name="settings_protection_on">オン：新規書き込みも既存データも暗号文で保存されます</string>
     <string name="settings_protection_off">オフ（出荷時既定）：ディスクは平文で保存します</string>
-    <string name="settings_protection_unlocked_boot">この端末のブート状態はロック档ではありません（%1$s）。アンロック済み端末は所有者が自身で管理するもので、保存時暗号化はもはや必要なく、ここでは提供しません。「それでも有効化」もありません。</string>
-    <string name="settings_protection_unreadable_boot">この端末のブート状態が読み取れません（%1$s）。報告できない場合は信頼できないものとして扱います——保存時暗号化は提供しません。</string>
-    <string name="settings_protection_trusted">信頼判定は端末自身が報告するブートロック状態（%1$s）に基づきます。端末の自己報告の読み取り値を保証することはできません。</string>
+    <string name="settings_protection_unlocked_boot">端末のブート状態がロック状態ではありません（%1$s）。アンロック済み端末は所有者が自ら管理するため、保存時暗号化は不要となり、ここでは提供しません。「それでも有効化」も用意されていません。</string>
+    <string name="settings_protection_unreadable_boot">この端末のブート状態は読み取れません（%1$s）。報告できない場合は信頼できないとして扱い、保存時暗号化は提供しません。</string>
+    <string name="settings_protection_trusted">信頼判定は端末自己報告のブートロック状態（%1$s）に基づきます。自己報告の読み取り値を保証することはできません。</string>
     <string name="settings_protection_progress_fmt">変換中 %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · 直前に完了：%1$s"</string>
-    <string name="settings_protection_leftover_fmt">前回の%1$sが完了していません（%2$d/%3$d 歩完了）。途中の状態はデータを壊しません——各ファイルは自身が暗号文か平文かを明示します。そのまま走り切ってください。</string>
+    <string name="settings_protection_leftover_fmt">前回の%1$sは完了していません（%2$d/%3$d 段階完了）。途中終了はデータを壊しません——各ファイルが暗号文か平文かを自己記述します。そのまま実行を完了してください。</string>
     <string name="settings_protection_direction_enable">有効化（平文→暗号文）</string>
     <string name="settings_protection_direction_restore">復元（暗号文→平文）</string>
     <string name="settings_protection_resume">変換を続けて完了させる</string>
     <string name="settings_protection_inconsistent">スイッチとディスク上のデータが一致しません（変換中に別の書き込みで中断されました）。もう一度適用すれば収束します。</string>
     <string name="settings_protection_reapply">もう一度適用</string>
-    <string name="settings_protection_bl_warning">Bootloader のアンロックや ROM 焼き替えを計画していますか？それらは鍵のローテーションを伴い、端末データは二度と復号できなくなります。その一歩を踏む前に、ここで暗号化をオフにし、復元が完了するのを待ってください。</string>
-    <string name="settings_protection_key_missing">ディスク上に暗号文がありますが、この端末の鍵はすでにありません（署名変更・ROM 焼き・データ消去で起こります）。アプリ側では救えません——唯一の道は古いデータを無効化し、クリーンな状態からやり直すことです。</string>
+    <string name="settings_protection_bl_warning">Bootloader のアンロックや ROM の書き換えは鍵のローテーションを伴い、以後端末データを復号できなくなります。実行前に、ここで暗号化をオフにし、復元の完了を待ってください。</string>
+    <string name="settings_protection_key_missing">ディスク上には暗号文が残っていますが、端末の鍵は消失しています（署名変更・ROM 書き込み・データ消去で発生します）。アプリ側での復旧は不可能です——唯一の手段は当該データを破棄し、クリーンな状態からやり直すことです。</string>
     <string name="settings_protection_reset">暗号化をリセット（旧データ無効化）</string>
     <string name="settings_protection_discard_title">復号できない旧データを無効化しますか？</string>
-    <string name="settings_protection_discard_body">端末上の会話とメモリの暗号文ファイルを削除し、復号できない API Key を消去し、保存時暗号化をオフにします。削除した内容は復元できません。続ける場合は先にシステムパネルでエクスポートを 1 回行ってください——ただし注意：復号エクスポートも同じ鍵に依存します。鍵を失った端末ではこの内容はエクスポートできません。</string>
+    <string name="settings_protection_discard_body">端末内の会話・メモリの暗号文ファイルを削除し、復号不能な API Key を消去し、保存時暗号化を無効にします。削除内容は復元できません。続行前にシステムパネルでエクスポートしてください。注意：復号エクスポートも同じ鍵が必要なため、鍵を失った端末の内容はエクスポートできません。</string>
     <string name="settings_protection_discard_ok">無効化を確認</string>
     <string name="settings_protection_discard_cancel">まだしない</string>
 
@@ -591,7 +609,8 @@ SOFTWARE.
     <string name="settings_screen_master_bound">オン：ブラックリスト以外は既定で読み取り可能</string>
     <string name="settings_screen_master_not_bound">オンですが、フォアグラウンド検知サービスがバインドされておらず、今は読めません</string>
     <string name="settings_screen_master_absent">オンですが、フォアグラウンド検知サービスが無効で、今は読めません</string>
-    <string name="settings_screen_master_off_hint">マスタースイッチがオフです：下の 3 ブロック（画像チャネル／周期的に見る／ブラックリスト）はグレーアウトしています。触るには先にこのスイッチをオンにしてください。</string>
+    <string name="settings_screen_master_off_hint">マスタースイッチがオフです：下の 3 ブロック（画像チャネル／周期的に見る／ブラックリスト）はグレーアウトしています。先にこのスイッチをオンにしてください。</string>
+    <string name="settings_screen_master_in_permissions">画面認識のマスタースイッチは「権限」ページにあります</string>
     <string name="settings_screen_section_channel">画像チャネル</string>
     <string name="settings_screen_ocr_on">OCR オン</string>
     <string name="settings_screen_ocr_off">OCR オフ</string>
@@ -613,18 +632,18 @@ SOFTWARE.
     <string name="settings_screen_cloud_model_label">クラウド画像認識モデル</string>
     <string name="settings_screen_cloud_model_hint">例 qwen-vl-max。空欄なら二モデル枝は使いません</string>
     <string name="settings_screen_cloud_probe">画像認識能力を検出</string>
-    <string name="settings_screen_cloud_fail_fmt">クラウド画像認識が連続 %1$d 回失敗し、ローカルスクリーン認識へフォールバックしました。設定を変更するか再検出で復旧できます。</string>
-    <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの枝はグレーアウト：クラウドへ切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
+    <string name="settings_screen_cloud_fail_fmt">クラウド画像認識が連続 %1$d 回失敗したため、ローカル画面認識に切り替えました。設定の変更または再検出で復旧できます。</string>
+    <string name="settings_screen_cloud_locked">ローカル画像認識を選択中のため、クラウドの項目は無効です。クラウドに切り替えるには、先に下の「ローカル画像認識を有効化」をオフにしてください。</string>
     <string name="settings_screen_local_enable">ローカル画像認識を有効化</string>
     <string name="settings_screen_local_need_model">先にこのページで画像認識モデルをインポート</string>
-    <string name="settings_screen_local_on">オン：スクリーンの画像とチャットで選んだ添付画像を端末内で見る（文字読み取り＋画像認識、10〜30 秒余分にかかります）</string>
+    <string name="settings_screen_local_on">オン：スクリーン画像とチャット添付画像を端末内で処理します（端末内での文字読み取り＋画像認識、追加で 10〜30 秒かかります）</string>
     <string name="settings_screen_local_off">オフ：端末内では画像を見ません——スクリーンはテキストのみ読み取り、チャットの添付画像も端末内で見ません</string>
-    <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの枝はグレーアウト：端末内で見るに切り替えるには、先に上のクラウド 2 モードを両方オフにしてください。</string>
+    <string name="settings_screen_local_locked">クラウドチャネルを選択中のため、ローカルの項目は無効です。端末内画像認識に切り替えるには、先に上のクラウド 2 モードをオフにしてください。</string>
     <string name="settings_screen_section_auto">周期的に見る</string>
     <string name="settings_screen_auto_enable">周期的に見るを有効化</string>
-    <string name="settings_screen_auto_on">オン：x±P 秒ごとに画面を見て返答します（画面オフはスキップ、失敗してもうるさくしません）</string>
+    <string name="settings_screen_auto_on">オン：x±P 秒ごとに画面を見て返答します（画面オフはスキップ、失敗しても通知しません）</string>
     <string name="settings_screen_auto_off">オフ：あなたが見せたときだけ見ます</string>
-    <string name="settings_screen_auto_rhythm">発火リズム：x 秒ごとに 1 回試行し、±P 秒のランダムオフセットを加えます。画面オフ中は即スキップして発声せず、読み取れないときもうるさくしません。</string>
+    <string name="settings_screen_auto_rhythm">トリガーリズム：x 秒ごとに 1 回試行し、±P 秒のランダムオフセットを加えます。画面オフ中は即スキップして発声せず、読み取れないときも通知しません。</string>
     <string name="settings_screen_auto_interval_fmt">間隔 x：約 %1$d 秒</string>
     <string name="settings_screen_auto_jitter_fmt">ランダムオフセット P：± %1$d 秒</string>
     <string name="settings_screen_auto_summary_off">オフ</string>
@@ -634,8 +653,8 @@ SOFTWARE.
     <string name="settings_screen_service_bound">フォアグラウンド検知：有効</string>
     <string name="settings_screen_service_not_bound">フォアグラウンド検知：有効だが未接続</string>
     <string name="settings_screen_service_absent">フォアグラウンド検知：無効</string>
-    <string name="settings_screen_service_bound_desc">アクセシビリティサービスが稼働中で、現在のフォアグラウンドアプリを把握できます（アプリ名のみ。画面内容は読み取りません）</string>
-    <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません：あなたの設定の問題ではなく、システム側でバインドに失敗しています——起動して長い時間が経ちサービス接続数が満杯のときに多く（多数のアクセシビリティ・オーバーレイサービスが同時に動いている端末で特に顕著）。\n試せる 2 つの手：スマホを 1 回再起動する。またはシステムのアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
+    <string name="settings_screen_service_bound_desc">アクセシビリティサービスが稼働しており、現在のフォアグラウンドアプリを把握できます（アプリ名のみ。画面内容は読み取りません）</string>
+    <string name="settings_screen_service_bound_notice">システム側のスイッチはすでにオンですが、サービスがバインドできません。あなたの設定の問題ではなく、システム側でバインドに失敗しているもので、長時間の起動後でサービス接続数が満杯のときに多く発生します。\n試せる手段は 2 つです：スマホを 1 回再起動する。またはアクセシビリティ一覧で「メル スクリーン認識」を一度オフにしてからオンにする。それでもだめなら、使っていないアクセシビリティサービスをいくつかオフにしてから、本サービスをオンにしてください。</string>
     <string name="settings_screen_open_system_settings">システム設定で有効化</string>
     <string name="settings_import_failed">インポート失敗</string>
     <!-- ローカルモデルカードとローカル画像認識サマリ（dlc-as-plain-import ステップ 2 で a8109868 が削除した形状を復元） -->
@@ -645,14 +664,14 @@ SOFTWARE.
     <string name="settings_ocr_model_importing">OCR モデルをインポート中…</string>
     <string name="settings_ocr_model_importing_desc">リソースパッケージを展開しています。しばらくお待ちください</string>
     <string name="settings_ocr_model_not_imported">OCR モデル未インポート</string>
-    <string name="settings_ocr_model_not_imported_desc">端末内文字認識には PP-OCRv4 モデル（検出＋認識＋辞書、約 15MB）が必要。ローカル zip からインポート。ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_ocr_model_not_imported_desc">オンデバイス文字認識には PP-OCRv4 モデル（検出＋認識＋辞書、約 15MB）が必要。ローカル zip からインポート；ダウンロードもアプリ同梱も行うません。</string>
     <string name="settings_ocr_import_wrong_pack_fmt">この zip は端末内文字認識のモデルパックではありません</string>
     <string name="settings_vision_model_ready">画像認識モデルはインポート済み</string>
     <string name="settings_vision_model_ready_desc">端末内画像認識モデルの準備完了。画像は端末内でのみ推論し、アップロードしません</string>
     <string name="settings_vision_model_importing">画像認識モデルをインポート中…</string>
     <string name="settings_vision_model_importing_desc">3 点セットで約 262MB。解凍に少し時間がかかります</string>
     <string name="settings_vision_model_not_imported">画像認識モデル未インポート</string>
-    <string name="settings_vision_model_not_imported_desc">端末内で画像を見るには SmolVLM2-256M（視覚エンコーダ／デコーダ／埋め込み／語彙表、約 262MB）が必要。ローカル zip からインポートし、ダウンロードはしません。</string>
+    <string name="settings_vision_model_not_imported_desc">オンデバイス画像理解には SmolVLM2-256M（視覚エンコーダ／デコーダ／埋め込み／語彙表、約 262MB）が必要。ローカル zip からインポート；ダウンロードもアプリ同梱も行うません。</string>
     <string name="settings_vision_import_wrong_pack_fmt">この zip は端末内画像認識のモデルパックではありません</string>
     <string name="settings_screen_local_section">ローカル画像認識モデルをインポート</string>
     <string name="settings_screen_local_ready">モデルはインポート済み</string>
@@ -663,14 +682,14 @@ SOFTWARE.
     <string name="settings_shizuku_not_running">Shizuku：インストール済み、未起動</string>
     <string name="settings_shizuku_no_permission">Shizuku：起動済み、未許可</string>
     <string name="settings_shizuku_granted_fmt">Shizuku：許可済み（v%1$s）</string>
-    <string name="settings_shizuku_not_installed_desc">Shizuku チャネルを使うには先に Shizuku（moe.shizuku.privileged.api）をインストール。なくても問題ありません：スクリーン認識は従来どおりアクセシビリティを使います。</string>
-    <string name="settings_shizuku_not_running_desc">Shizuku アプリで「ワイヤレスデバッグ」か root でサーバを起動。起動までの間、スクリーン認識は従来どおりアクセシビリティを使います。</string>
-    <string name="settings_shizuku_blocked_desc">許可リクエストが以前に拒否されています——ここをもう一度タップしてもダイアログは出ません。Shizuku アプリで本アプリを手動で許可してください。</string>
+    <string name="settings_shizuku_not_installed_desc">Shizuku チャネルの利用には先に Shizuku（moe.shizuku.privileged.api）のインストールが必要です。未インストールでも画面認識は従来どおりアクセシビリティを利用します。</string>
+    <string name="settings_shizuku_not_running_desc">Shizuku アプリで「ワイヤレスデバッグ」または root でサーバを起動してください。起動までの間、画面認識は従来どおりアクセシビリティを利用します。</string>
+    <string name="settings_shizuku_blocked_desc">許可リクエストが過去に拒否されています。ここを再タップしてもダイアログは表示されません。Shizuku アプリで本アプリを手動で許可してください。</string>
     <string name="settings_shizuku_request">許可をリクエスト</string>
-    <string name="settings_blacklist_intro">以下は読み取り可能なアプリです：スイッチをオフにする＝ブラックリストへ除外（ペットは絶対に読み取りません）。除外済みアプリは上の「除外済み」セクションに列んでおり、いつでも解除できます。</string>
+    <string name="settings_blacklist_intro">以下は読み取り可能なアプリです：スイッチをオフにするとブラックリストへ除外されます（ペットが読み取ることはありません）。除外済みアプリは上の「除外済み」セクションにあり、いつでも復活できます。</string>
     <string name="settings_blacklist_loading">読み込み中…</string>
     <string name="settings_blacklist_empty_title">起動可能アプリ一覧を取得できませんでした</string>
-    <string name="settings_blacklist_empty_desc">一部のシステム（MIUI など）では、インストール済みアプリを読み取るために本アプリへ「アプリ一覧の表示」権限を先に付与する必要があります。アプリ情報ページ → 権限管理でオンにしてから、戻って「再読み込み」をタップしてください。</string>
+    <string name="settings_blacklist_empty_desc">一部のシステム（MIUI など）では、インストール済みアプリを読み取るために「アプリ一覧の表示」権限の付与が必要です。アプリ情報 → 権限管理でオンにしてから、戻って「再読み込み」をタップしてください。</string>
     <string name="settings_blacklist_open_permissions">アプリ権限設定を開く</string>
     <string name="settings_blacklist_reload">再読み込み</string>
     <string name="settings_blacklist_excluded_fmt">除外済み（%1$d）</string>
@@ -731,7 +750,7 @@ SOFTWARE.
     <!-- 立ち絵基準の校正（pet-hitbox-debt：立ち絵 ✎ のポップアップ、数値入力2つ）AI 訳・人間レビュー待ち -->
     <string name="pet_adjust_calib_cd">この立ち絵のヒット基準を校正</string>
     <string name="pet_adjust_calib_title">立ち絵基準の校正</string>
-    <string name="pet_adjust_calib_hint">立ち絵が画面内で中心に配置されていることと、タップ可能領域の想定は必ずしも一致しません。2つの数値を入力して「どこがタップとして扱われるか」をキャラクターに合わせます（タッチ領域とパーティションのみに影響し、画面は動きません）。</string>
+    <string name="pet_adjust_calib_hint">立ち絵の視覚的な中心とタップ可能領域は必ずしも一致しません。2 つの数値を入力し、判定領域をキャラクターに合わせます（タッチ領域と分区のみに影響し、画面は動きません）。</string>
     <string name="pet_adjust_calib_x_label">水平オフセット（画面幅の %）</string>
     <string name="pet_adjust_calib_y_label">垂直オフセット（画面高さの %）</string>
     <string name="pet_adjust_calib_x_hint">正 = 右</string>
@@ -740,7 +759,7 @@ SOFTWARE.
 
     <!-- AutoUpdateOptInDialog.kt：初回起動の更新確認ダイアログ -->
     <string name="auto_update_opt_in_title">更新の確認</string>
-    <string name="auto_update_opt_in_body">アプリの起動時に新しいバージョンを自動チェックしますか？\n\nオンにすると、新バージョンを検出したときにお知らせします。オフにしても「このアプリについて」ページから手動で更新を確認できます。</string>
+    <string name="auto_update_opt_in_body">アプリ起動時に新しいバージョンを自動チェックしますか？\n\nオンにすると、新バージョンを検出した際にお知らせします。オフでも「このアプリについて」から手動で確認できます。</string>
     <string name="auto_update_opt_in_disable">オンにしない</string>
     <string name="auto_update_opt_in_enable">オンにする</string>
 
@@ -749,33 +768,35 @@ SOFTWARE.
 
     <!-- PrivacyPolicyContent.kt：プライバシーポリシー本文（バージョン/日付の定数はコード側に固定） -->
     <string name="privacy_section_overview">一、概要</string>
-    <string name="privacy_overview_body">本プライバシーポリシーは %1$s（以下「開発者」）が定め、適用されるものです。MeaPet（梅尔桌宠）アプリに適用されます。本アプリは統計 SDK を一切含まず、利用データを収集しません。画面の内容を読み取る場合については第三節を参照してください。本ポリシーは、アプリでのデータの取り扱いとあなたの権利を説明するものです。</string>
+    <string name="privacy_overview_body">本プライバシーポリシーは %1$s（以下「開発者」）が制定し、MeaPet に適用されます。本アプリは統計 SDK を含わず、利用データを収集しません。画面読み取りについては第 3 節を参照してください。本ポリシーはデータ取り扱いとあなたの権利を定めます。</string>
     <string name="privacy_section_data_handling">二、データの取り扱い</string>
     <string name="privacy_data_bullet_1">本アプリは統計 SDK を含まず、利用データを収集・送信しません</string>
     <string name="privacy_data_bullet_2">チャット・メモリ・設定などのデータは本機にのみ保存され、アップロードされません</string>
     <string name="privacy_data_bullet_3">画面の内容（スクリーン認識）の取り扱いについては第三節を参照</string>
     <string name="privacy_section_screen">三、スクリーン認識（画面の内容の読み取り）</string>
-    <string name="privacy_screen_bullet_1">スクリーン認識のマスタースイッチは既定でオフです。オフの間、本アプリは画面の文字を読み取らず、画面を取得もしません。画面の内容に関する処理は一切行われません</string>
-    <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容は既定で読み取り可能になります。ブラックリストは除外リストであり、出荷時には何も除外していません</string>
-    <string name="privacy_screen_bullet_3">テキスト経路（アクセシビリティサービスでフォアグラウンドウィンドウのノード文字を読み取る。画面取得なし）：読み取った文字は、あなたが選んだモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリとともに永続化されます。使い捨てではありません</string>
-    <string name="privacy_screen_bullet_4">画像経路（独立したサブスイッチ、既定オフ）：画面全体を取得し、本機上で文字認識します。フレームはメモリ内の直近 5 枚のリングバッファにのみ存在し、アプリが強制終了されると消えます。ファイルに書かれず、ログ出力にも入りません。認識された文字はテキスト経路と同様に会話履歴に入ります</string>
-    <string name="privacy_screen_bullet_5">ローカル画像認識（独立したサブスイッチ、既定オフ）：スクリーンの画像とチャットで選んだ添付画像を端末内の大規模モデルで見させ、テキスト（文字読み取り＋一言の画面説明）を生成します。画像そのものは端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
-    <string name="privacy_screen_bullet_6">クラウドビジョン（独立したサブスイッチ、既定オフ）：画面全体を圧縮・エンコードして、あなた自身が設定した API エンドポイントへ送信します。これは本アプリで唯一、画面が端末の外に出る経路です。オンにすることは、画面の内容をあなたが選んだサービスに預けることを意味します</string>
-    <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面の読み取りは、トリガーされたとき、またはあなたが設定した周期での「一目見る」だけで、動画は生成されません</string>
-    <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はどちらもシステムから付与され、いつでも取り消せます。取り消せば、本アプリは画面の内容を一切読み取れません</string>
-    <string name="privacy_screen_bullet_9">本機に保存された画面の文字は会話とともに保存され、会話を消去すると一緒に削除されます。「会話を消去」のほか、アプリのデータを消去する方法もあります</string>
+    <string name="privacy_screen_bullet_1">スクリーン認識のマスタースイッチは既定でオフです。オフの間、画面の文字の読み取りも画面の取得も行わず、画面内容に関する処理は一切発生しません</string>
+    <string name="privacy_screen_bullet_2">オンにすると、「ブラックリスト」で除外したアプリを除き、フォアグラウンドアプリの内容が既定で読み取り可能になります。ブラックリストは除外方式で、既定では何も除外されていません</string>
+    <string name="privacy_screen_bullet_3">テキストチャネル（アクセシビリティサービスで前面ウィンドウのノード文字を読み取り、画面撮影なし）：読み取った文字は選択したモデルへ送るメッセージに組み込まれ、そのメッセージとともに本機の会話履歴とメモリに保存され、アプリと共に永続化されます。使い捨てではありません</string>
+    <string name="privacy_screen_bullet_4">画像チャネル（独立サブスイッチ、既定オフ）：画面全体を撮影し、本機上で文字認識します。映像はメモリ内の直近 5 フレームのリングバッファにのみ保持され、アプリ終了で消滅、ファイルやログへの書き出しは行いません。認識結果はテキストチャネルと同様に会話履歴へ加わります</string>
+    <string name="privacy_screen_bullet_5">ローカル画像認識（独立サブスイッチ、既定オフ）：スクリーン画像とチャットで選択した画像を端末内のモデルで解析し、テキスト（文字読み取り＋画面の一言説明）を生成します。画像は端末の外に出ません。生成されるのはテキストで、メッセージとともに送信されます</string>
+    <string name="privacy_screen_bullet_6">クラウドビジョン（独立サブスイッチ、既定オフ）：画面全体を圧縮・エンコードし、設定したエンドポイントへ送信します。画面が端末の外に出る唯一のチャネルであり、有効化は画面内容を自ら選んだサービスへ委ねることです</string>
+    <string name="privacy_screen_bullet_7">本アプリはシステムの保護ウィンドウフラグを回避せず、継続的な録画も行いません。画面読み取りはトリガー時または設定した周期での「一目見る」のみで、動画は生成されません</string>
+    <string name="privacy_screen_bullet_8">アクセシビリティサービスと画面取得の許可はいずれもシステムが付与し、いつでも取り消せます。取り消せば、本アプリは画面内容を一切読み取れません</string>
+    <string name="privacy_screen_bullet_9">本機に保存された画面文字は会話とともに保存され、会話の消去時に一緒に削除されます。アプリのデータの消去でも削除できます</string>
     <string name="privacy_section_backup">四、データのエクスポートと自動バックアップ</string>
-    <string name="privacy_backup_bullet_1">本アプリはシステムの自動バックアップや端末移行に参加しません。クラウドバックアップや機種変更の移行でも、本アプリのデータは持ち出されません</string>
-    <string name="privacy_backup_bullet_2">データを別の端末に持ち出すときは、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
-    <string name="privacy_backup_bullet_3">エクスポートは zip ファイルとして書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、サーバーへは一切アップロードされません</string>
-    <string name="privacy_backup_bullet_4">パッケージに入る内容はあなたのチェックどおりです：設定（API アドレス・モデル名など）、会話履歴、メモリ、背景壁紙。API キー、各種プライバシー同意フラグ、開発者オプションはパッケージに入りません</string>
-    <string name="privacy_backup_bullet_5">パッケージは AES-256 で暗号化され、パスフレーズは完全にあなたが設定し、アプリ側は一切保持しません。パスフレーズを失くすとパッケージは開けず、開発者は復元の手段を提供しません</string>
-    <string name="privacy_backup_bullet_6">エクスポートパッケージはあなた自身が保管します。クラウドドライブやチャットアプリなど第三者にコピーした後の範囲は、あなたが決めることです</string>
+    <string name="privacy_backup_bullet_1">本アプリはシステムの自動バックアップや端末移行に参加しません。クラウドバックアップや機種変更時、本アプリのデータが持ち出されることはありません</string>
+    <string name="privacy_backup_bullet_2">データを別の端末へ移す際は、「設定 → データとバックアップ」からご自身でエクスポートしてください</string>
+    <string name="privacy_backup_bullet_3">エクスポートは単一の zip として書き出され、保存先はシステムパネルで選択します。処理全体はネットワークを経由せず、アップロードも行いません</string>
+    <string name="privacy_backup_bullet_4">パッケージに含む内容はチェック次第です：設定（API アドレス・モデル名など）、会話履歴、メモリ、壁紙。API キー・プライバシー同意フラグ・開発者オプションは含みません</string>
+    <string name="privacy_backup_bullet_5">パッケージは AES-256 で暗号化され、パスフレーズは完全にあなたの設定です。アプリは保持しません。パスフレーズを失ってもパッケージは開けず、開発者が復元手段を提供することはありません</string>
+    <string name="privacy_backup_bullet_6">エクスポートパッケージはあなたが保管します。クラウドドライブやチャットアプリなどの第三者にコピーした後の取り扱いは、あなたの決定です</string>
     <string name="privacy_backup_bullet_7">インポートすると、パッケージの内容で本機の同種データが上書きされます。実行前に一項目ずつ確認してください</string>
     <string name="privacy_section_rights">五、あなたの権利</string>
     <string name="privacy_rights_bullet_1">アプリのデータはいつでも消去でき、ローカルに保存された設定と記録を削除できます</string>
     <string name="privacy_section_contact">六、お問い合わせ</string>
-    <string name="privacy_contact_body">本プライバシーポリシーの主体は %1$s です。プライバシーとデータの取り扱いに関するご質問は、コードリポジトリ（%2$s）の Issues から開発者へご連絡ください。</string>
+    <string name="privacy_contact_body">本プライバシーポリシーの主体は %1$s です。プライバシーとデータの取り扱いに関するご質問は、コードリポジトリ（%2$s）の Issues、メール（%3$s）、作者の Bilibili ページ（%4$s）までご連絡ください。</string>
+    <!-- 第一責任者（2026-12-27、同日文言修正：旧「責任者」）：プライバシーポリシー全文の最下部の署名ブロック -->
+    <string name="privacy_section_owner">第一責任者</string>
     <string name="privacy_version_fmt">バージョン：%1$s</string>
     <string name="privacy_effective_fmt">発効日：%1$s</string>
     <string name="privacy_updated_fmt">改訂日：%1$s</string>
@@ -851,7 +872,7 @@ SOFTWARE.
     </string-array>
 
     <!-- ChatService.kt：失败原因（进聊天错误条） -->
-    <string name="chat_error_reasoning_only">モデルが思考プロセスしか出力せず、回答がありませんでした（コンテキストまたは最大トークン数が足りず、途切れた可能性があります）</string>
+    <string name="chat_error_reasoning_only">モデルが思考プロセスのみを出力し、回答がありません（コンテキストまたは最大トークン不足により途切れました）</string>
     <string name="chat_error_empty_response">API 応答に有効な返信内容が含まれていません</string>
     <string name="chat_error_vision_model_unset">クラウド画像認識モデルが設定されていません</string>
     <string name="chat_error_vision_empty">画像認識モデルが内容を返しませんでした</string>
@@ -888,13 +909,13 @@ SOFTWARE.
     <string name="overlay_bubble_screen_blacklisted">このアプリはブロックリストに入っているため、読み取りません</string>
     <string name="overlay_bubble_screen_self_window">読み取りたいアプリに切り替えてから、もう一度頼んでください</string>
     <string name="overlay_bubble_screen_not_interactive">画面がオフの間はスクリーン認識に対応していません</string>
-    <string name="overlay_bubble_screen_enabled_not_bound">システム設定では有効ですが、サービスがバインドされていません。端末を再起動するか、ユーザー補助で「メル スクリーン認識」を一度オフにしてからオンにしてください</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">システム上は有効ですが、サービスがバインドされていません。端末を再起動するか、ユーザー補助で「メル スクリーン認識」をオフにしてから再度オンにしてください</string>
     <string name="overlay_bubble_screen_service_unavailable">スクリーン認識サービスが未接続です。システムのユーザー補助で有効にしてください</string>
     <string name="overlay_bubble_screen_no_text">画面からテキストを読み取れませんでした</string>
     <string name="overlay_bubble_a11y_enabled">Shizuku で「メル スクリーン認識」のアクセシビリティを有効にしました</string>
     <string name="overlay_bubble_a11y_already_on">スクリーン認識のアクセシビリティは既に実行中です</string>
     <string name="overlay_bubble_a11y_need_shizuku">アクセシビリティの代行有効化には、先にスクリーン認識設定で Shizuku を許可してください</string>
-    <string name="overlay_bubble_a11y_write_failed">Shizuku 経由でアクセシビリティ設定を書き込めませんでした。システム設定で手動で有効にしてください</string>
+    <string name="overlay_bubble_a11y_write_failed">Shizuku 経由でアクセシビリティ設定の書き込みに失敗しました。システム設定で手動で有効にしてください</string>
 
     <!-- FloatingLive2dService.kt：识屏请求の合成ユーザーメッセージ（対話履歴に入る） -->
     <string name="overlay_screen_ask_auto_msg">自分の画面に今何があるか、見てみて。</string>
@@ -926,20 +947,20 @@ SOFTWARE.
     <string name="petform_wash_err_source_missing">このフォームが見つかりません（削除された可能性）</string>
     <string name="petform_wash_err_not_live2d">水印除去は Live2D フォームのみ、画像は対象外です</string>
     <string name="petform_wash_busy">水印除去フォームを保存中…</string>
-    <string name="petform_wash_err_model_json_missing">このフォームのフォルダに mea.model3.json がないため moc3 を特定できません</string>
-    <string name="petform_wash_err_moc_missing">model3.json が指す moc3 がフォルダにありません：%1$s</string>
+    <string name="petform_wash_err_model_json_missing">このフォームのディレクトリに mea.model3.json がなく、moc3 を特定できません</string>
+    <string name="petform_wash_err_moc_missing">model3.json が指す moc3 がディレクトリにありません：%1$s</string>
     <string name="petform_wash_err_parse">moc3 の解析に失敗：%1$s</string>
     <string name="petform_wash_err_verify">パッチの読み戻し検証に失敗したため保存しませんでした。元フォームは無変更です。</string>
     <string name="petform_wash_err_failed">保存に失敗：%1$s（元フォームは無変更）</string>
-    <string name="petform_wash_done_switched_fmt">「%1$s」を保存して切り替えました：メッシュ %2$d 個を非表示、%3$d 箇所を変更、%4$s を占有。元フォームは無変更です。戻すにはこれを削除してください。</string>
+    <string name="petform_wash_done_switched_fmt">「%1$s」を保存して切り替えました：メッシュ %2$d 個を非表示、%3$d 箇所を変更、占有率 %4$s。元のフォームはそのままです。これを削除すると元に戻ります。</string>
     <string name="petform_wash_reused_switched_fmt">「%1$s」は既に存在するため、そちらに切り替えました（テクスチャ等は元フォームを再利用、新規作成なし）</string>
-    <string name="petform_delete_complete_failed_fmt">削除が完了しませんでした：去水印フォームの補完に失敗。元フォームと派生はそのままです。再試行してください。</string>
+    <string name="petform_delete_complete_failed_fmt">削除が完了しませんでした：ウォーターマーク除去フォームの補完に失敗。元フォームと派生はそのままです。再試行してください。</string>
     <string name="petform_wash_nothing">このフォームでは怪しいメッシュが検出されませんでした。保存は不要です</string>
-    <string name="petform_wash_refused_fmt">判定対象 %1$d 個は上限 %2$d 個を超えたため保存を拒否しました。これほど多い場合は、判定が背景やエフェクトなど正常な要素に当たっていることが多く、削除によるリスクが利益を上回ります。</string>
+    <string name="petform_wash_refused_fmt">判定対象が %1$d 個であり上限 %2$d 個を超えたため、保存を拒否しました。このほど多数になる場合は、背景やエフェクトなど正常な要素に判定が当たっていることがほとんどです。</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内蔵モデル</string>
-    <string name="petform_fail_fmt">フォーム「%1$s」の読み込みに失敗し、内蔵レンダリングへ戻りました（設定での選択は変更されていません）。「原画質」で取り込んだ場合、この端末ではそのテクスチャサイズに耐えられない可能性があります——一段低い画質で再取り込みしてください。画質を下げて再取り込みしても失敗する場合は、ファイル一式自体に問題があります。技術的な原因：%2$s</string>
+    <string name="petform_fail_fmt">フォーム「%1$s」の読み込みに失敗したため、内蔵レンダリングへ戻しました（設定の選択は変わっていません）。「原画質」で取り込んだ場合、端末がそのテクスチャサイズに対応できない可能性があります。一段低い画質で再取り込みしてください。それでも失敗する場合はファイル自体に問題があります。技術的な原因：%2$s</string>
 
     <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
     <string name="poetry_search_line_failed">検索ラインに失敗：%1$s</string>
@@ -1030,7 +1051,7 @@ SOFTWARE.
     <!-- バッチ B3d：ViewModel 層のユーザー向け通知・メッセージ -->
     <string name="update_new_version_fmt">新バージョン v%1$s があります</string>
     <string name="chat_rewind_not_enough_fmt">会話にその数の質問がなく、%1$d 話分は巻き戻せません</string>
-    <string name="chat_context_usage_fmt">現在のコンテキスト（推定）：メッセージ %1$d 件、約 %2$d tokens</string>
+    <string name="chat_context_usage_fmt">現在のコンテキスト（推定）：メッセージ %1$d 件、約 %2$d トークン</string>
     <string name="chat_context_usage_note">（中国語は約 1.6 字/token。システムプロンプトと記憶は含まない）</string>
     <string name="chat_export_nothing">書き出せる会話がまだありません</string>
     <string name="chat_export_key_unavailable_fmt">会話が暗号化済みで鍵が使えないため、書き出せません：%1$s</string>
@@ -1040,7 +1061,7 @@ SOFTWARE.
     <string name="chat_send_failed_hint">送信失敗。ネットワークと API キーを確認してください</string>
     <string name="chat_error_config_incomplete">API アドレスまたはモデルが未設定です。プロバイダー画面で設定してください。</string>
     <string name="chat_retry_failed">再試行失敗</string>
-    <string name="chat_retry_target_unavailable">元のメッセージと添付ファイルを確認できません。履歴は保持されています。もう一度入力するか、添付してから送信してください。</string>
+    <string name="chat_retry_target_unavailable">このラウンドの元のメッセージと添付ファイルを確認できません。履歴は保持されています。再入力または添付し直して送信してください。</string>
     <string name="chat_compact_done_fmt">古い会話 %1$d 件を前情摘要に圧縮し、直近 %2$d 件はそのまま残しました</string>
     <string name="chat_compact_failed_hint">圧縮失敗。履歴は元のままです</string>
     <!-- error-passthrough A1：兜底句は真因の代わりに使わない。判定＋サーバー原文を括弧内に入れる -->
@@ -1054,26 +1075,26 @@ SOFTWARE.
     <string name="backup_staged_cleared">選択したファイルを消去しました</string>
     <string name="backup_select_package_first">先にエクスポートパッケージを選択してください</string>
     <string name="backup_nothing_selected">カテゴリが何も選択されていません</string>
-    <string name="backup_import_done_fmt">%1$d 種類の内容をインポートしました（計 %2$d バイト）。パッケージの書き出し時刻は %3$s です。</string>
+    <string name="backup_import_done_fmt">%1$d 種類の内容をインポートしました（計 %2$d バイト）。パッケージのエクスポート時刻：%3$s。</string>
     <string name="backup_import_failed_prefix">インポート失敗：</string>
     <string name="backup_convert_failed_title">データ変換に失敗しました</string>
-    <string name="backup_convert_failed_body">このデータは現在のバージョンに変換できませんでした。元のまま手つかずで保存されています。以前エクスポートしたバックアップパッケージから復元してください。</string>
+    <string name="backup_convert_failed_body">このデータは現行バージョンへ変換できませんでした。一切変更せず元のまま保持しています。以前エクスポートしたバックアップから復元してください。</string>
     <string name="backup_convert_failed_ok">わかりました</string>
     <string name="migration_convert_blocked_title">旧データは未移行です</string>
-    <string name="migration_convert_blocked_body">ディスク上の旧%1$sは旧バージョンが書いたデータで、現在のバージョンに変換できませんでした。ディスクにそのまま残しており、アプリ内では一時的に表示されません。対応するアプリ バージョンに更新すれば自動的に移行されます。他の機能には影響しません。</string>
+    <string name="migration_convert_blocked_body">ディスク上の旧 %1$s は旧バージョンが書き込んだデータで、現行バージョンへ変換できませんでした。そのまま保持され、アプリ内では一時的に非表示です。対応バージョンへ更新すると自動的に移行されます。他の機能には影響しません。</string>
     <string name="backup_export_done_fmt">%1$d 項目を書き出しました（%2$d バイト）</string>
     <string name="backup_verify_failed">パッケージ検証に失敗しました</string>
     <string name="backup_export_key_unavailable_fmt">端末常駐暗号が解けません（鍵階層）。書き出しを中止：%1$s</string>
     <string name="atrest_untrusted">端末のブート状態が信頼できないか取得できないため、保存時暗号化は提供されません（上の読み取り値を参照）</string>
     <string name="atrest_discard_none">復号できない暗号文はなく、スイッチを切りました</string>
     <string name="atrest_discard_done_fmt">復号できない旧データ %1$d 項目を破棄し、スイッチを切りました</string>
-    <string name="atrest_enabled_done">有効化：チャット・記憶・ナレッジ・API キーを暗号文で保存します（壁紙と書き出しパッケージは対象外）</string>
+    <string name="atrest_enabled_done">有効：チャット・記憶・ナレッジ・API キーを暗号文で保存します（壁紙とエクスポートパッケージは対象外）</string>
     <string name="atrest_disabled_done">元に戻しました：端末のデータは平文に戻ります</string>
     <string name="atrest_migration_aborted_fmt">変換を中止：%1$s</string>
     <string name="atrest_step_memory">記憶</string>
     <string name="atrest_step_chat">チャット</string>
     <string name="atrest_step_knowledge">ナレッジ</string>
-    <string name="settings_update_url_missing">更新確認のアドレスが未入力です（下に入力してください）。空欄＝確認しない。</string>
+    <string name="settings_update_url_missing">更新確認アドレスが未入力です（下に入力してください）。空欄の場合は確認しません。</string>
     <string name="settings_update_up_to_date_fmt">最新バージョンです（v%1$s）</string>
     <string name="settings_avatar_unreadable">この画像を読み取れません。別の画像をお試しください</string>
     <string name="settings_avatar_save_failed">アバターの保存に失敗しました。もう一度お試しください</string>
@@ -1104,9 +1125,9 @@ SOFTWARE.
     <string name="api_error_detail_fmt">%1$s\n（サーバーの応答：%2$s）</string>
     <string name="api_error_exception_fmt">%1$s\n（原因：%2$s）</string>
     <string name="api_error_no_content">モデルは本文を空で返したため、今回表示できる内容がありません</string>
-    <string name="api_error_reasoning_only">モデルは思考のみを返し、回答を返しませんでした（通常はコンテキストまたは出力上限が不足しています）</string>
+    <string name="api_error_reasoning_only">モデルは思考のみを返し、回答がありません（通常はコンテキストまたは出力上限の不足です）</string>
     <string name="api_error_no_choices">エンドポイントから返信内容が返されませんでした（応答構造が想定外）</string>
-    <string name="api_error_max_tokens">モデルの出力がトークン上限に達して途切れ、完全な結果ではありません（再試行または出力上限を大きくできます）</string>
+    <string name="api_error_max_tokens">モデル出力がトークン上限で打ち切られ、完全な結果が得られませんでした（再試行または出力上限の引き上げで解消できます）</string>
     <string name="knowledge_search_failed_network">日記検索は今回失敗しました：送信リクエストが失敗しました</string>
     <string name="knowledge_search_failed_contract">日記検索は今回失敗しました：モデルの出力を検索結果として解析できませんでした</string>
     <string name="knowledge_search_failed_embed">日記検索は今回失敗しました：オンデバイスの埋め込みモデルがベクトルを出力できませんでした</string>
@@ -1128,7 +1149,7 @@ SOFTWARE.
     <!-- バッチE：暗号化マイグレーション編成 -->
     <string name="migrator_delete_failed_fmt">%1$s を削除できず、旧データはまだディスク上にあります</string>
     <string name="migrator_reverse_in_progress_fmt">逆向きの変換が未完了です（%1$s）。先に元の方向で再開してください</string>
-    <string name="migrator_key_missing_cipher_present">鍵が不在ですがディスク上に暗号文があります。新しい鍵を生成すると旧データが解読不能な孤立データになります。先に「暗号化をリセット（旧データを破棄）」を実行してください</string>
+    <string name="migrator_key_missing_cipher_present">鍵が不在でディスク上には暗号文があります。新しい鍵を生成すると旧データを復号できなくなります。先に「暗号化をリセット（旧データを破棄）」を実行してください</string>
     <string name="migrator_keystore_generate_failed_fmt">Keystore 鍵の生成に失敗しました：%1$s</string>
     <string name="migrator_encrypt_failed_fmt">%1$s の暗号化に失敗しました：%2$s</string>
     <string name="migrator_decrypt_aborted_fmt">%1$s を復号できません（鍵の問題）。復元を中止しました：%2$s</string>
@@ -1141,7 +1162,7 @@ SOFTWARE.
     <string name="cipher_file_too_short_fmt">暗号文ファイルが短すぎます：%1$d バイト</string>
     <string name="cipher_chunk_length_truncated">チャンク長フィールドが途中で切れています</string>
     <string name="cipher_chunk_length_out_of_range_fmt">チャンク長 %1$d が範囲外です（残り %2$d）</string>
-    <string name="cipher_tag_mismatch_fmt">暗号文の検証に失敗しました（鍵が紛失または変更されました。データはまだディスク上にあります：%1$d バイト）</string>
+    <string name="cipher_tag_mismatch_fmt">暗号文の検証に失敗しました（鍵が紛失または変更されました）。データはディスク上に残っています（%1$d バイト）</string>
     <string name="cipher_key_absent_fmt">Keystore 鍵が存在しないため、%1$d バイトの暗号文を復号できません</string>
     <string name="cipher_padding_failed_fmt">暗号文のパディング検証に失敗しました（鍵の問題）。データはまだディスク上にあります：%1$d バイト</string>
     <string name="cipher_decrypt_unexpected_fmt">復号中に予期しないエラー：%1$s</string>
@@ -1157,7 +1178,7 @@ SOFTWARE.
     <string name="backup_inspect_missing_manifest">manifest.json がありません</string>
     <string name="backup_inspect_unknown_path_fmt">パッケージ内の不明なパス：%1$s</string>
     <string name="backup_inspect_unregistered_fmt">manifest に登録されていないエントリ：%1$s</string>
-    <string name="backup_inspect_schema_unsupported_fmt">エントリ %1$s の schema=%2$s は未対応です（対応値 %3$s）</string>
+    <string name="backup_inspect_schema_unsupported_fmt">エントリ %1$s の schema=%2$s は未対応です（対応値：%3$s）</string>
     <string name="backup_inspect_duplicate_entry_fmt">同カテゴリのエントリが重複しています：%1$s</string>
     <string name="backup_inspect_size_mismatch_fmt">エントリ %1$s のバイト数が一致しません：manifest=%2$d、実際=%3$d</string>
     <string name="backup_inspect_oversize_fmt">テキストエントリの解凍後サイズが %1$d MiB を超えるため、メモリへの一括読み込みを拒否しました</string>
@@ -1178,7 +1199,7 @@ SOFTWARE.
     <string name="tts_model_file_too_large_fmt">ファイルが大きすぎます：%1$s</string>
     <string name="tts_model_zip_missing_fmt">リソースパックにモデルがありません：%1$s</string>
     <string name="tts_model_import_ok">インポートしました</string>
-    <string name="tts_model_zip_invalid_en">英語音声パックが不正です：tts.json を読み込めないか、サンプルレートが 44100 ではありません</string>
+    <string name="tts_model_zip_invalid_en">英語音声モデルパックが不正です：tts.json を解析できないか、サンプルレートが 44100 でありません</string>
     <string name="tts_model_zip_incomplete">インポートに失敗しました：ファイルが不完全です</string>
 
     <!-- バッチE：スラッシュコマンドのヘルプ文（コマンド名自体は移行しない） -->
@@ -1212,7 +1233,7 @@ SOFTWARE.
     <string name="settings_embedding_model_ready_desc">オンデバイスベクトルモデルの準備完了。計算済みのベクトルは副次生成物で、モデルを削除しても消えません</string>
     <string name="settings_embedding_model_importing">意味埋め込みモデルをインポート中…</string>
     <string name="settings_embedding_model_not_imported">意味埋め込みモデル未インポート</string>
-    <string name="settings_embedding_model_not_imported_desc">オンデバイス意味埋め込みには Qwen3-Embedding-0.6B int8（モデル＋トークナイザ、約 625MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_embedding_model_not_imported_desc">オンデバイス意味埋め込みには Qwen3-Embedding-0.6B int8（モデル＋トークナイザ、約 625MB）が必要。ローカル zip からインポート；ダウンロードもアプリ同梱も行うません。</string>
     <string name="settings_embedding_import_wrong_pack_fmt">この zip は意味埋め込みのモデルパックではありません</string>
     <string name="settings_web_search_title">ウェブ検索</string>
     <string name="settings_web_search_provider">サービス</string>
@@ -1223,7 +1244,7 @@ SOFTWARE.
     <string name="settings_web_search_anysearch_key">AnySearch API キー（任意）</string>
     <string name="settings_web_search_anysearch_key_hint">空欄で匿名利用</string>
     <string name="settings_web_search_endpoint">サービスのベース URL</string>
-    <string name="settings_web_search_endpoint_hint">例：https://api.example.com/v1。プロトコル別のパスは自動で付加されます</string>
+    <string name="settings_web_search_endpoint_hint">例：https://api.example.com/v1。サービスパスはプロトコルに応じて自動付加されます</string>
     <string name="settings_web_search_protocol">認証プロトコル</string>
     <string name="settings_web_search_protocol_openai">OpenAI 互換</string>
     <string name="settings_web_search_protocol_anthropic">Anthropic 互換</string>
@@ -1236,12 +1257,12 @@ SOFTWARE.
     <string name="settings_memory_mode_auto">自動</string>
     <string name="settings_memory_mode_readonly">読み取り専用</string>
     <string name="settings_memory_mode_off">オフ</string>
-    <string name="settings_memory_mode_desc">自動：検索と書き込み可。読み取り専用：既存ノートのみ参照。オフ：注入も書き込みもしない（保存済みは保持）</string>
+    <string name="settings_memory_mode_desc">自動＝検索と書き込み可／読み取り専用＝既存項目のみ参照／オフ＝注入も書き込みもなし（保存済み項目は保持）</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt・ノート：%1$s</string>
     <string name="settings_summary_chat_simple">System Prompt</string>
     <string name="diary_idle_range">%1$s 〜 %2$s · 記録なし %3$d 日</string>
     <string name="diary_idle_expand">展開して日ごとに表示・追記</string>
-    <string name="diary_idle_collapse">这些空日を畳む</string>
+    <string name="diary_idle_collapse">これらの空白日を折りたたむ</string>
     <string name="diary_idle_loading">展開中…</string>
     <string name="diary_idle_loading_detail">%1$d 日を展開しています。お待ちください</string>
     <string name="diary_search_entry">日記を検索</string>
@@ -1260,25 +1281,23 @@ SOFTWARE.
     <string name="page_intro_voice">音声の設定です：メイン画面の読み上げ、フローティングウィンドウ、日記の自動読み上げ。</string>
     <string name="page_intro_screen">画面認識の設定です：画面上の文字を読ませたり、画像を端末内で見せたりできます。</string>
     <string name="page_intro_chat">会話の設定です：人設、記憶、コンテキスト予算。</string>
-    <string name="page_intro_appearance">外観の設定です：テーマ、配色、壁紙、キャラクター（立ち絵やモデルの取り込み可）。</string>
+    <string name="page_intro_appearance">外観の設定：テーマ、配色、壁紙、キャラクター（立ち絵やモデルの取り込み可）。</string>
     <string name="page_intro_data">データの設定です：バックアップ、書き出し・読み込み、ストレージ。</string>
     <string name="game_action_rules">ルール</string>
     <string name="game_rules_title">ルール · %1$s</string>
     <string name="game_rules_gomoku">15×15 の盤面で交互に石を置き、先に五つ並べた方の勝ち。
 
-カジュアルルールのため**禁手なし**（三三・四四・長連も勝ち）。あなたが黒、Mea が白。</string>
-    <string name="game_rules_xiangqi">中国象棋。あなたが赤で先手、Mea が黒。
+カジュアルルールで**禁手なし**：三三・四四・長連も勝ちとなります。あなたが黒、Mea が白。</string>
+    <string name="game_rules_xiangqi">中国象棋：あなたが赤の先手、Mea が黒。
 
-詰みまたはステイルメイト（王手でないのに合法手なし）で負け。同一局面の繰り返しによる引き分けは未実装。</string>
-    <string name="game_rules_go">囲碁。あなたが黒で先手、Mea が白。碁盤の路数は対局画面のツールバーで切替（9 / 13 / 19 路）。切替すると現在の対局はやり直しになります。
+詰み、またはステイルメイト（王手でないのに合法手なし）で敗北。同一局面反復による引き分けは未実装。</string>
+    <string name="game_rules_go">囲碁。あなたが黒で先手、Mea が白。碁盤の路数はツールバーで切り替えます（9 / 13 / 19 路）。切り替えると現在の対局がやり直しになります。\n\n取り合い・気・劫のルールを実装済みです。2 回の連続パスで終局し、面積で勝敗を判定します。路数が多いほど 1 局が長くなります。死に石を取り残した場合、面積による判定は近似になりますが、カジュアルな対局では許容します。</string>
+    <string name="game_rules_chess">チェス：あなたが白の先手、Mea が黒。
 
-提取・気・基本の劫を実装。パス二回で終局し、面積で勝敗を判定。路数が大きいほど一局が長くなります。死に石を取り残した場合の数え方は近似になりますが、カジュアル対局では許容します。</string>
-    <string name="game_rules_chess">チェス。あなたが白で先手、Mea が黒。
+キャスリング、アンパッサン、プロモーションに対応。引き分け（不足子力）は K 対 K と単一のナイトまたはビショップ＋王のみ。三段反復と 50 手ルールは未実装。</string>
+    <string name="game_rules_ludo">フライトチェス二人対戦：あなたが青、Mea が黄、各 4 枚。
 
-キャスリング・アンパッサン・プロモーション対応。不足子力による引き分けは K 対 K と単一ナイト/ビショップ＋王のみ。三段目反復と 50 手ルールは未実装。</string>
-    <string name="game_rules_ludo">二人用フライトチェス。あなたが青、Mea が黄、各 4 枚。
-
-サイコロを振り、特定の目で駒が離陸。相手の駒に着くと相手はスタートに戻る。先に 4 枚すべてをゴールさせた方の勝ち。</string>
+サイコロは 1〜6。特定の目を出した時のみ駒が離陸します。駒はトラックを進み、相手の駒に着くと相手はスタートへ戻ります。先に自分の 4 枚をゴールへ送った方の勝ち。</string>
     <string name="game_pace_label">テンポ：%1$s</string>
     <string name="game_pace_fast">速</string>
     <string name="game_pace_normal">中</string>
@@ -1295,7 +1314,7 @@ SOFTWARE.
     <string name="game_style_defensive">堅実</string>
     <string name="game_style_balanced">バランス</string>
     <string name="settings_gomoku_style_title">桌宠の棋風</string>
-    <string name="settings_gomoku_style_desc">プロンプトと同じく Mea の性格の一つ。堅実か攻撃的かを決めます。5 種類すべてに適用し、ルールは変わりません。</string>
+    <string name="settings_gomoku_style_desc">プロンプトと同様、Mea の性格の一要素であり、堅実か攻撃的かを決定します。5 種すべてに適用され、ルールは変わりません。</string>
 
     <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
     <string name="settings_diary_generation_title">日記</string>
@@ -1310,13 +1329,28 @@ SOFTWARE.
     <string name="settings_daily_opening_on">今日のToDo・昨日の日記・購読フィードから生成し、対話履歴に書き込みます</string>
     <string name="settings_daily_opening_off">オフ：素材を集めずリクエストも送りません</string>
     <string name="settings_daily_opening_rss_title">ニュースフィード</string>
-    <string name="settings_daily_opening_rss_hint">RSS アドレスを追加。起動ごとに当日の記事タイトルと概要だけを素材として取得します。既定ではフィードはありません。</string>
+    <string name="settings_daily_opening_rss_hint">RSS アドレスを追加してください。起動ごとに当日の項目のタイトルと概要のみを素材として取得します。既定ではフィードはありません。</string>
     <string name="settings_daily_opening_rss_add">フィードを追加</string>
     <string name="settings_daily_opening_rss_empty">まだフィードがありません</string>
     <string name="settings_daily_opening_rss_invalid_url">URL は http または https で始めてください</string>
     <string name="settings_daily_opening_rss_duplicate">このフィードは登録済みです</string>
     <string name="daily_opening_ack_title">毎日のオープニング</string>
-    <string name="daily_opening_ack_body">その日に最初の起動で、今日の ToDo・昨日の日記の概要・購読中のフィードの見出しと概要が素材として設定済み API に送られ、生成されたオープニングが対話履歴に書き込まれます。</string>
+    <string name="daily_opening_ack_body">その日に最初の起動時、当日の ToDo・前日の日記概要・購読フィードの見出しと概要を設定済み API に送り、生成されたオープニング対話履歴に書き込まれます。</string>
+    <string name="talk_now_ack_title">ペットが自発話しかける</string>
+    <string name="talk_now_ack_body">ペットは周期的に話しかけます（既定：30 分 ± 5 分、1 日最大 3 回）。直近の会話履歴を設定済み API に送り、生成された発言を対話履歴へ書き込みます。表示は画面状態に応じてフローティングバブル、ページ内、通知から選ばれます。</string>
+    <string name="talk_now_channel_name">ペットの自発話</string>
+    <string name="talk_now_channel_desc">ペットが自発で話しかけた時の通知</string>
+    <string name="talk_now_notification_title">ペットが自発で話しました</string>
+    <string name="settings_talk_now_title">自発話</string>
+    <string name="settings_talk_now_enable">話しかける</string>
+    <string name="settings_talk_now_on">周期的に話しかけます</string>
+    <string name="settings_talk_now_off">話しかけません</string>
+    <string name="settings_talk_now_onlaunch">アプリ起動時も話す</string>
+    <string name="settings_talk_now_onlaunch_on">アプリを開いた時もひとこと話しかけることがあります</string>
+    <string name="settings_talk_now_onlaunch_off">固定周期でのみ話しかけ、起動時には話しません</string>
+    <string name="settings_talk_now_interval_fmt">話しかける間隔：%d 秒</string>
+    <string name="settings_talk_now_jitter_fmt">ランダムな偏移：±%d 秒</string>
+    <string name="settings_talk_now_cap_fmt">1 日の上限：%d 回</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>
@@ -1333,7 +1367,7 @@ SOFTWARE.
     <string name="settings_web_search_desc_off">ウェブ検索オフ</string>
     <string name="settings_web_search_desc_deepseek">DeepSeek 検索\nメインモデルが DeepSeek であること\n料金が発生します</string>
     <string name="settings_web_search_desc_anysearch">AnySearch 匿名検索</string>
-    <string name="settings_web_search_desc_custom">自前の純粋な検索サービス\n/search と /fetch を呼び、選択したプロトコルで認証</string>
+    <string name="settings_web_search_desc_custom">自前の検索サービス\n/search と /fetch にリクエストし、選択したプロトコルで認証</string>
 
     <string name="affection_title">関係</string>
     <string name="affection_back">戻る</string>
@@ -1360,7 +1394,7 @@ SOFTWARE.
     <string name="talk_to_mea_draft_kept">未送信の下書きを保持し、選択文字をクリップボードにコピーしました</string>
 
     <!-- フローティングダブルタップメニュー「ツールボックス」折りたたみ -->
-    <string name="overlay_touch_follow_needs_shizuku">Shizuku が許可されていないため、画面全体の指追従は使えません（オーバーレイ内のタッチは有効）</string>
+    <string name="overlay_touch_follow_needs_shizuku">Shizuku が未許可のため、グローバルな指追従は利用できません（オーバーレイ内のタッチは有効）</string>
     <string name="overlay_menu_toolbox">ツールボックス</string>
     <string name="settings_section_toolbox">拡張</string>
     <string name="settings_toolbox_enable">ツールボックスを有効にする</string>
@@ -1392,7 +1426,7 @@ SOFTWARE.
     <string name="settings_asr_model_ready_desc">オンデバイス認識モデルの準備完了。音声は端末内でのみ処理し、アップロードしません</string>
     <string name="settings_asr_model_importing">音声認識モデルをインポート中…</string>
     <string name="settings_asr_model_not_imported">音声認識モデル未インポート</string>
-    <string name="settings_asr_model_not_imported_desc">オンデバイス音声認識には Paraformer（モデル＋トークン＋VAD、約 75MB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_asr_model_not_imported_desc">オンデバイス音声認識には Paraformer（モデル＋トークナイザ＋VAD、約 75MB）が必要。ローカル zip からインポート；ダウンロードもアプリ同梱も行うません。</string>
     <string name="settings_asr_import_wrong_pack_fmt">この zip は音声認識のモデルパックではありません</string>
     <string name="asr_need_import">先にオンデバイス音声認識パックを导入してください</string>
     <string name="asr_switch_off">音声認識はオフです：このページでオンにしてから使ってください</string>
@@ -1409,7 +1443,7 @@ SOFTWARE.
     <string name="settings_translation_model_ready_desc">画面翻訳モデルの準備完了。文字は端末内でのみ処理し、アップロードしません</string>
     <string name="settings_translation_model_importing">オンデバイス翻訳モデルをインポート中…</string>
     <string name="settings_translation_model_not_imported">オンデバイス翻訳モデル未インポート</string>
-    <string name="settings_translation_model_not_imported_desc">画面翻訳には Hy-MT3 q4f16（モデル＋重み＋トークナイザ＋設定＋テンプレート、約 1GiB）が必要。ローカル zip からインポートし、ダウンロードもアプリ同梱もしません。</string>
+    <string name="settings_translation_model_not_imported_desc">画面翻訳には Hy-MT3 q4f16（モデル＋重み＋トークナイザ＋設定＋テンプレート、約 1GiB）が必要。ローカル zip からインポート；ダウンロードもアプリ同梱も行うません。</string>
     <string name="settings_translation_import_wrong_pack_fmt">この zip はオンデバイス翻訳のモデルパックではありません</string>
     <string name="translation_switch_off">画面翻訳はオフです：このページでオンにしてから使ってください</string>
     <string name="overlay_menu_screen_translate">画面翻訳</string>
@@ -1426,7 +1460,7 @@ SOFTWARE.
     <string name="overlay_translate_progress_fmt">配置 %1$d/%2$d …</string>
     <string name="api_error_network">ネットワーク接続に失敗しました。ネットワーク設定を確認してください</string>
     <string name="api_error_timeout">リクエストがタイムアウトしました。ネットワークを確認するか、時間をおいて再試行してください</string>
-    <string name="backup_provider_name_body">このバックアップは旧バージョンのもので、プロバイダー情報がありません。含まれる API 設定にプロバイダー名を付けてください（作成後は変更できません）。</string>
+    <string name="backup_provider_name_body">このバックアップは旧バージョンのもので、プロバイダー情報がありません。含まれる API 設定のプロバイダー名を入力してください（作成後は変更できません）。</string>
     <string name="backup_provider_name_exists">この ID は既に使用されています</string>
     <string name="backup_provider_name_invalid">ID には小文字英数字とハイフンのみ使用できます</string>
     <string name="backup_provider_name_label">プロバイダー ID（小文字英数字・ハイフン）</string>
@@ -1438,7 +1472,7 @@ SOFTWARE.
     <string name="model_picker_effort_expand">思考レベルを展開</string>
     <string name="model_picker_empty">モデルが未設定です。プロバイダーページで追加してください。</string>
     <string name="model_picker_title">使用するモデルを選択</string>
-    <string name="provider_migration_body">このバージョンは複数の API サービスに対応しました。既存の API アドレスとモデルは保持されます。このサービスに名前を付けてください（小文字英数字とハイフン、作成後は変更できません）：</string>
+    <string name="provider_migration_body">このバージョンは複数の API サービスに対応しました。既存の API アドレスとモデルは保持されます。サービス名を入力してください（小文字英数字とハイフン、作成後は変更不可）：</string>
     <string name="provider_migration_confirm">確定して移行</string>
     <string name="provider_migration_id_hint">例：deepseek</string>
     <string name="provider_migration_id_invalid">小文字英数字とハイフンのみ、空欄は不可</string>
@@ -1522,4 +1556,27 @@ SOFTWARE.
     <string name="shortcut_settings_short">設定</string>
     <string name="shortcut_settings_long">MeaPet 設定を開く</string>
     <string name="shortcut_disabled">ショートカットは利用できません</string>
+
+    <!-- pet-keepalive-system（スケルトン）：常駐通知＝保活機械の一部（16 層） -->
+    <string name="keepalive_channel_name">ペット常駐</string>
+    <string name="keepalive_channel_desc">ペット保活機械の常駐通知</string>
+    <string name="keepalive_notification_title">ペット常駐中</string>
+    <string name="keepalive_notification_text">保活機械稼働中</string>
+
+    <!-- pet-keepalive K2（第19層）：常駐バッテリー最適化エントリ、「権限管理」ページに帰属
+         （設定ページ再編後の再配置、2026-12-27；旧「会話」ページ尾部）。例外は前提ではなく、状態行は現値のみ表示。 -->
+    <string name="settings_battery_optimization_title">バッテリー最適化</string>
+    <string name="settings_battery_optimization_allowed">バックグラウンド許可済み</string>
+    <string name="settings_battery_optimization_not_allowed">未許可：起動間隔は低頻度に低下（常駐は維持）</string>
+    <string name="app_name">MeaPet</string>
+    <string name="provider_page_gate_hint">サービス名（小文字英数字・ハイフン、重複不可）、API アドレス、最初のモデルを入力してください</string>
+    <string name="provider_page_compat">リクエスト互換スイッチ</string>
+    <string name="provider_page_compat_dev_role">開発者ロールをサポート</string>
+    <string name="provider_page_compat_max_field">最大出力フィールド名</string>
+    <string name="provider_page_compat_reasoning">推論強度をサポート</string>
+    <string name="provider_page_compat_thinking_format">思考フォーマット</string>
+    <string name="provider_page_first_model">最初のモデル ID</string>
+    <string name="provider_page_model_efforts_hint">推論段階（カンマ区切り）</string>
+    <!-- fast-launch-splash：起動パイプラインの段階（設定 → フォーム特定 → モデル；ローダー＋下部進捗） -->
+    <string name="splash_stage_model">モデルを読み込み中</string>
 </resources>

@@ -145,6 +145,24 @@ internal fun DeveloperSection(
         )
     }
 
+    // 开发者选项：清当日开场白守卫（adb 在 HyperOS 上写不进 app 私有 DataStore——
+    // runas_app 域只读、无 su、Shizuku server 未运行，故补 App 内入口以复跑反证 3 路由格）。
+    Spacer(Modifier.height(16.dp))
+    Text(
+        stringResource(R.string.settings_dev_reset_opening_guard),
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Text(
+        stringResource(R.string.settings_dev_reset_opening_guard_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = { viewModel.resetOpeningLastDate() },
+        modifier = Modifier.fillMaxWidth()
+    ) { Text(stringResource(R.string.settings_dev_reset_opening_guard)) }
+
     // Debug 专用：故意抛异常验证崩溃捕获链路（crash-stack-trace-activity §2 反证实验）。
     // 主线程抛，验证 CrashHandler 拦得住 + 拉起只读页 + 不循环崩。release 不显示。
     if (com.meapet.mobile.BuildConfig.DEBUG) {

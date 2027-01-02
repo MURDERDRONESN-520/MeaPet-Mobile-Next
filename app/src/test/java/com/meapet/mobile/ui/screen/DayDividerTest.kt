@@ -60,10 +60,11 @@ class DayDividerTest {
 
     @Test
     fun `跨年带年份`() {
-        // 构造一个明确跨年的日期：去年 12 月 31 日
-        val lastYearEnd = today.withDayOfYear(1).minusDays(1)
-        val tsLastYear = lastYearEnd.atStartOfDay(zone).toInstant().toEpochMilli()
-        val label = dayDividerLabel(null, tsLastYear, zone)
-        assertEquals("${lastYearEnd.year}年${lastYearEnd.monthValue}月${lastYearEnd.dayOfMonth}日", label)
+        // 构造一个必然跨年、且绝非今天/昨天的日期：400 天前（恒早于上一年，避开 1 月 1 日
+        // 「去年 12 月 31 日恰好是昨天」时实现优先返回「昨天」的日期炸弹）
+        val old = today.minusDays(400)
+        val tsOld = old.atStartOfDay(zone).toInstant().toEpochMilli()
+        val label = dayDividerLabel(null, tsOld, zone)
+        assertEquals("${old.year}年${old.monthValue}月${old.dayOfMonth}日", label)
     }
 }

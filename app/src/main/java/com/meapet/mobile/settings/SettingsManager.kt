@@ -142,6 +142,13 @@ class SettingsManager(
     private val KEY_DAILY_OPENING_RSS_URLS = stringPreferencesKey(SettingsKeys.DAILY_OPENING_RSS_URLS)
     private val KEY_OPENING_LAST_DATE = stringPreferencesKey(SettingsKeys.OPENING_LAST_DATE)
     private val KEY_OPENING_FALLBACK_PICK = stringPreferencesKey(SettingsKeys.OPENING_FALLBACK_PICK)
+    // self-initiative M2（talkNow 实例，I4/I5 人裁 2026-12-27）
+    private val KEY_TALK_NOW_ENABLED = booleanPreferencesKey(SettingsKeys.TALK_NOW_ENABLED)
+    private val KEY_TALK_NOW_ACKED = booleanPreferencesKey(SettingsKeys.TALK_NOW_ACKED)
+    private val KEY_TALK_NOW_INTERVAL_SEC = intPreferencesKey(SettingsKeys.TALK_NOW_INTERVAL_SEC)
+    private val KEY_TALK_NOW_JITTER_SEC = intPreferencesKey(SettingsKeys.TALK_NOW_JITTER_SEC)
+    private val KEY_TALK_NOW_ON_LAUNCH = booleanPreferencesKey(SettingsKeys.TALK_NOW_ON_LAUNCH)
+    private val KEY_TALK_NOW_DAILY_CAP = intPreferencesKey(SettingsKeys.TALK_NOW_DAILY_CAP)
     private val KEY_ENABLE_AUTO_SUMMARY = booleanPreferencesKey(SettingsKeys.ENABLE_AUTO_SUMMARY)
     private val KEY_SUMMARY_INTERVAL = intPreferencesKey(SettingsKeys.SUMMARY_INTERVAL)
     private val KEY_EXCHANGE_COUNT = intPreferencesKey(SettingsKeys.EXCHANGE_COUNT)
@@ -180,6 +187,9 @@ class SettingsManager(
     private val KEY_OVERLAY_CONTENT_PROBE_DONE = booleanPreferencesKey(SettingsKeys.OVERLAY_CONTENT_PROBE_DONE)
     private val KEY_OVERLAY_TOUCH_FOLLOW = booleanPreferencesKey(SettingsKeys.OVERLAY_TOUCH_FOLLOW)
     private val KEY_OVERLAY_TOUCH_LOCKED = booleanPreferencesKey(SettingsKeys.OVERLAY_TOUCH_LOCKED)
+    // self-initiative I7（人裁 2026-12-28）：复活档 + 「上次窗在」旗标
+    private val KEY_OVERLAY_LAST_PRESENT = booleanPreferencesKey(SettingsKeys.OVERLAY_LAST_PRESENT)
+    private val KEY_OVERLAY_REVIVE_MODE = stringPreferencesKey(SettingsKeys.OVERLAY_REVIVE_MODE)
     private val KEY_AVATAR = stringPreferencesKey(SettingsKeys.AVATAR)
     private val KEY_SHOW_AVATAR = booleanPreferencesKey(SettingsKeys.SHOW_AVATAR)
     private val KEY_PET_TEXTURE_MAX_EDGE = intPreferencesKey(SettingsKeys.PET_TEXTURE_MAX_EDGE)
@@ -315,6 +325,23 @@ class SettingsManager(
     /** 开场白订阅源原文流（换行分隔字符串，UI 编辑用；解析见 [getDailyOpeningRssUrls]）。 */
     val dailyOpeningRssUrlsFlow: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_DAILY_OPENING_RSS_URLS] ?: SettingsKeys.Defaults.DAILY_OPENING_RSS_URLS
+    }
+
+    // talkNow（self-initiative M2）：设置页订阅的五条流
+    val talkNowEnabledFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_TALK_NOW_ENABLED] ?: SettingsKeys.Defaults.TALK_NOW_ENABLED
+    }
+    val talkNowIntervalSecFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_TALK_NOW_INTERVAL_SEC] ?: SettingsKeys.Defaults.TALK_NOW_INTERVAL_SEC
+    }
+    val talkNowJitterSecFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_TALK_NOW_JITTER_SEC] ?: SettingsKeys.Defaults.TALK_NOW_JITTER_SEC
+    }
+    val talkNowOnLaunchFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_TALK_NOW_ON_LAUNCH] ?: SettingsKeys.Defaults.TALK_NOW_ON_LAUNCH
+    }
+    val talkNowDailyCapFlow: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_TALK_NOW_DAILY_CAP] ?: SettingsKeys.Defaults.TALK_NOW_DAILY_CAP
     }
 
     /** 自动摘要开关流。 */
@@ -497,6 +524,11 @@ class SettingsManager(
         prefs[KEY_OVERLAY_TOUCH_LOCKED] ?: SettingsKeys.Defaults.OVERLAY_TOUCH_LOCKED
     }
 
+    /** 在场复活档流（I7 三档，设置页订阅）。未知值退化默认档，与 [getOverlayReviveMode] 同一套解析。 */
+    val overlayReviveModeFlow: Flow<com.meapet.mobile.keepalive.ReviveMode> = dataStore.data.map { prefs ->
+        com.meapet.mobile.keepalive.ReviveMode.parse(prefs[KEY_OVERLAY_REVIVE_MODE])
+    }
+
     /** 形象摆位的全局偏移（屏幕比例，正=右/下）。读出来一律夹进合法区间，不信存储里的值。 */
     val petOffsetXFlow: Flow<Float> = dataStore.data.map { prefs ->
         com.meapet.mobile.live2d.PetPlacement.clampOffset(
@@ -510,9 +542,23 @@ class SettingsManager(
         )
     }
 
+    /**
+     * 更新检查地址读侧的一次性解析（2026-12-27 仓库搬家，人裁「加一次性迁移」）：
+     * 存储值恰等于旧默认 [SettingsKeys.LEGACY_UPDATE_CHECK_URL]（当年出厂默认写进去的）
+     * → 一律给新仓地址；缺席给新默认；空串（=不检查）与用户自填的别的地址原样不动。
+     *
+     * 挂总线不行：总线按存储的旧 versionCode 派发、表外拒（升级路径不可达），
+     * 且已装机用户的那格恰恰是「默认值被显式写过」——只有读侧解析对谁都成立。
+     * 解析不写盘：存储脏值留着也无妨，每个读点都经这里；用户下次显式编辑自然覆盖。
+     */
+    private fun resolveUpdateCheckUrl(stored: String?): String = when (stored) {
+        null, SettingsKeys.LEGACY_UPDATE_CHECK_URL -> SettingsKeys.Defaults.UPDATE_CHECK_URL
+        else -> stored
+    }
+
     /** 更新检查地址（完整 releases API URL）。空串 = 不检查。 */
     val updateCheckUrlFlow: Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_UPDATE_CHECK_URL] ?: SettingsKeys.Defaults.UPDATE_CHECK_URL
+        resolveUpdateCheckUrl(prefs[KEY_UPDATE_CHECK_URL])
     }
 
     /** 形象摆位的全局缩放（倍数）。读出来一律夹进合法区间，不信存储里的值。 */
@@ -699,9 +745,11 @@ class SettingsManager(
      */
     fun getApiKey(): String {
         val stored = currentPrefs()[KEY_API_KEY] ?: ""
-        val provider = dataKeyProvider ?: return stored
+        val provider = dataKeyProvider ?: return stored.trim()
         return try {
-            com.meapet.mobile.security.ValueCipher.decode(stored, provider)
+            // trim（2027-01-02）：移动端粘贴常带换行/空格，带空白出门必 401。
+            // key 本身不含空白，读侧 trim 无副作用。
+            com.meapet.mobile.security.ValueCipher.decode(stored, provider).trim()
         } catch (e: Exception) {
             Log.e(TAG, "API key present but undecryptable (treated as unset): ${e.javaClass.simpleName}")
             ""
@@ -880,6 +928,31 @@ class SettingsManager(
 
     /** 开场白订阅源列表（按换行切分 + 去空去重，见 [parseRssFeedUrls]）。 */
     fun getDailyOpeningRssUrls(): List<String> = parseRssFeedUrls(getDailyOpeningRssUrlsRaw())
+
+    // ── talkNow（self-initiative M2，I4/I5 人裁 2026-12-27）──
+    /** talkNow 是否启用（AckGate.TALK_NOW 的 enabled 真值；出厂默认开）。 */
+    fun isTalkNowEnabled(): Boolean =
+        currentPrefs()[KEY_TALK_NOW_ENABLED] ?: SettingsKeys.Defaults.TALK_NOW_ENABLED
+
+    /** talkNow 出端告知是否已处理过（AckGate.TALK_NOW 的 notified；未处理则生成器拒发请求）。 */
+    fun isTalkNowAcked(): Boolean =
+        currentPrefs()[KEY_TALK_NOW_ACKED] ?: SettingsKeys.Defaults.TALK_NOW_ACKED
+
+    /** talkNow 节拍基准 x（秒）。 */
+    fun getTalkNowIntervalSec(): Int =
+        currentPrefs()[KEY_TALK_NOW_INTERVAL_SEC] ?: SettingsKeys.Defaults.TALK_NOW_INTERVAL_SEC
+
+    /** talkNow 节拍偏移上限 P（秒）。 */
+    fun getTalkNowJitterSec(): Int =
+        currentPrefs()[KEY_TALK_NOW_JITTER_SEC] ?: SettingsKeys.Defaults.TALK_NOW_JITTER_SEC
+
+    /** talkNow AppLaunch 叠用开关（I1「必须存在且可选」，默认开）。 */
+    fun isTalkNowOnLaunch(): Boolean =
+        currentPrefs()[KEY_TALK_NOW_ON_LAUNCH] ?: SettingsKeys.Defaults.TALK_NOW_ON_LAUNCH
+
+    /** talkNow 日上限（I5 默认 3，用户可调）。 */
+    fun getTalkNowDailyCap(): Int =
+        currentPrefs()[KEY_TALK_NOW_DAILY_CAP] ?: SettingsKeys.Defaults.TALK_NOW_DAILY_CAP
     fun isAutoSummaryEnabled(): Boolean = currentPrefs()[KEY_ENABLE_AUTO_SUMMARY] ?: SettingsKeys.Defaults.ENABLE_AUTO_SUMMARY
     fun getSummaryInterval(): Int = currentPrefs()[KEY_SUMMARY_INTERVAL] ?: SettingsKeys.Defaults.SUMMARY_INTERVAL
 
@@ -1058,6 +1131,24 @@ class SettingsManager(
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_TOUCH_LOCKED] = locked }
     }
 
+    // ── 在场复活档 + 窗在旗标（self-initiative I7，人裁 2026-12-28）──
+    /** 当前复活档（同步读，BOOT 门控用；键缺席/未知值落默认 OVERLAY）。 */
+    fun getOverlayReviveMode(): com.meapet.mobile.keepalive.ReviveMode =
+        com.meapet.mobile.keepalive.ReviveMode.parse(currentPrefs()[KEY_OVERLAY_REVIVE_MODE])
+
+    suspend fun setOverlayReviveMode(mode: com.meapet.mobile.keepalive.ReviveMode) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_REVIVE_MODE] = mode.name.lowercase() }
+    }
+
+    /** 「上次 App 运行时悬浮窗是否在」旗标现值（复活判据输入格）。 */
+    fun isOverlayLastPresent(): Boolean =
+        currentPrefs()[KEY_OVERLAY_LAST_PRESENT] ?: SettingsKeys.Defaults.OVERLAY_LAST_PRESENT
+
+    /** 写窗在旗标：加窗成功落真、真退出落假；被系统杀不经这条路（不落＝保持真）。 */
+    suspend fun setOverlayLastPresent(present: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OVERLAY_LAST_PRESENT] = present }
+    }
+
     /**
      * 局部写入：只动传进来的字段，其余原样留着。
      *
@@ -1096,9 +1187,9 @@ class SettingsManager(
         currentPrefs()[KEY_PET_OFFSET_Y] ?: SettingsKeys.Defaults.PET_OFFSET_Y
     )
 
-    /** 更新检查的 releases API 地址；空串 = 不检查。 */
+    /** 更新检查的 releases API 地址；空串 = 不检查。旧默认存储值经 [resolveUpdateCheckUrl] 换到新仓。 */
     fun getUpdateCheckUrl(): String =
-        currentPrefs()[KEY_UPDATE_CHECK_URL] ?: SettingsKeys.Defaults.UPDATE_CHECK_URL
+        resolveUpdateCheckUrl(currentPrefs()[KEY_UPDATE_CHECK_URL])
 
     /**
      * 更新检查 opt-in 是否已答复（unified-ack-gates CHOICE 闸）。
@@ -1395,6 +1486,33 @@ class SettingsManager(
     /** 写开场白兜底选句持久化原文（见 FallbackPickStore.PickStateCodec）。 */
     suspend fun setOpeningFallbackPick(raw: String) {
         cachedPrefs = dataStore.edit { prefs -> prefs[KEY_OPENING_FALLBACK_PICK] = raw }
+    }
+
+    // ── talkNow setters（self-initiative M2）──
+    /** 开关 talkNow（设置页拨动落盘；AckGate.TALK_NOW 的 enabled）。 */
+    suspend fun setTalkNowEnabled(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TALK_NOW_ENABLED] = enabled }
+    }
+
+    /** 记录 talkNow 出端告知已处理（只写 true，幂等；AckGate.TALK_NOW 的 notified）。 */
+    suspend fun setTalkNowAcked() {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TALK_NOW_ACKED] = true }
+    }
+
+    suspend fun setTalkNowIntervalSec(sec: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TALK_NOW_INTERVAL_SEC] = sec.coerceAtLeast(1) }
+    }
+
+    suspend fun setTalkNowJitterSec(sec: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TALK_NOW_JITTER_SEC] = sec.coerceAtLeast(0) }
+    }
+
+    suspend fun setTalkNowOnLaunch(enabled: Boolean) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TALK_NOW_ON_LAUNCH] = enabled }
+    }
+
+    suspend fun setTalkNowDailyCap(cap: Int) {
+        cachedPrefs = dataStore.edit { prefs -> prefs[KEY_TALK_NOW_DAILY_CAP] = cap.coerceAtLeast(0) }
     }
 
     suspend fun setEnableAutoSummary(enabled: Boolean) {

@@ -59,7 +59,7 @@ class UpdateCheckerTest {
     // 顶层是数组，字段只有 id / tag_name / target_commitish / prerelease / name / body /
     // author / created_at / assets —— **没有 html_url**。
 
-    private val giteeApi = "https://gitee.com/api/v5/repos/flexiatom/mea-pet-mobile-fork-fo-pr/releases"
+    private val giteeApi = "https://gitee.com/api/v5/repos/flexiatom/MeaPet-Mobile-Next/releases"
 
     private fun giteeArray(vararg tags: Pair<String, Boolean>) =
         "[" + tags.joinToString(",") { (tag, pre) ->
@@ -72,7 +72,7 @@ class UpdateCheckerTest {
         assertEquals("1.8.0", r.versionName)
         // /releases/tag/{tag} 与 /releases/{id} 实测都被 302 到 repository/archive（不存在的 tag 也照样 302），
         // 那不是我能在应用里打开的页面；只有列表页实测 200。
-        assertEquals("https://gitee.com/flexiatom/mea-pet-mobile-fork-fo-pr/releases", r.htmlUrl)
+        assertEquals("https://gitee.com/flexiatom/MeaPet-Mobile-Next/releases", r.htmlUrl)
     }
 
     @Test

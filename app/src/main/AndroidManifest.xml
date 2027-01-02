@@ -37,6 +37,10 @@ SOFTWARE.
     <!-- Required for floating overlay window -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- pet-keepalive：boot 唤醒入口（反证 1）。漏此行时 HyperOS 在 enqueue 阶段直接拒
+         BOOT_COMPLETED（实测 12-25：dumpsys broadcasts history「skipped by policy at enqueue:
+         Permission Denial … requires RECEIVE_BOOT_COMPLETED」），receiver 收了声明也不响。 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:targetApi="34" />
     <!-- fa-asr 步骤2：麦克风前台服务类型 + 录音权限。Android 12/13+ 非 microphone 类型前台服务时
          AudioRecord 静默喂全零帧（不报错），悬浮窗 specialUse 正落在坑里，必须补此类型。 -->
@@ -48,6 +52,10 @@ SOFTWARE.
 
     <!-- API 33+ 前台服务通知需要运行时通知权限 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- pet-keepalive K2（第十九层裁定）：设置页「对话」常驻「电池优化」可后补入口点击走系统
+         对话框所需权限。豁免不是在场的前提（非前提、至多提醒一次、拒绝即止不再劝）——
+         无豁免时在场走低频降级，观测显式。 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- 地点「自动定位」：单次定位反解成行政区（LocationSettings）。COARSE 足够——
          反解到区县级即可，不需要街道级精度。**必须在此声明**：原本漏声明导致向系统申请
@@ -122,9 +130,14 @@ SOFTWARE.
             android:excludeFromRecents="true"
             android:label="@string/crash_report_title" />
 
-        <!-- 主入口（UI 外壳） -->
+        <!-- 快速启动入口（fast-launch-splash，人裁 2027-01-01）：LAUNCHER 由这里接走——
+             窗口立即呈现（纯色背景 + MD3 花朵变形加载器 + 下方进度），加载流水线
+             （设置 → 形象定源 → 模型）在后台推进，就绪后进 MainActivity，主界面 GL
+             首帧拿到已加载好的模型，不再「卡启动」。静态应用快捷方式（长按桌面图标：
+             悬浮窗 / 设置）随 LAUNCHER 迁到这里——系统只认 LAUNCHER Activity 上的
+             android.app.shortcuts；快捷方式目标仍直指 MainActivity 的 action。 -->
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".ui.SplashActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|locale|layoutDirection"
@@ -134,11 +147,20 @@ SOFTWARE.
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- 静态应用快捷方式（长按桌面图标：悬浮窗 / 设置） -->
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- 主入口（UI 外壳）：不再是 LAUNCHER（入口由 SplashActivity 接走）；
+             静态快捷方式、TalkToMea 与通知等显式 Intent 仍直指这里。 -->
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|locale|layoutDirection"
+            android:screenOrientation="fullUser"
+            tools:ignore="LockedOrientationActivity,DeprecatedAndroidApi" />
 
         <!-- 系统文本气泡「朗读」入口：在其他 App 选中文字后，系统菜单多出「朗读」项。
              透明无界面，取出 EXTRA_PROCESS_TEXT 交给 TtsManager 分段链播后立即 finish；
@@ -174,15 +196,38 @@ SOFTWARE.
             </intent-filter>
         </activity>
 
-        <!-- Floating overlay service -->
+        <!-- pet-keepalive-system：桌宠保活机器（FGS + boot/闹钟链）。
+             第十五层「搬出即独立行为本身」的机器本体；M 迁移（12-26）后它是进程里唯一的常驻
+             前台服务（窗侧 startForeground 已退役）。类型集中声明在此、运行时按租户现值 re-call
+             （媒体在→mediaPlayback、录音在→microphone，见 KeepAliveService.currentTypesMask）；
+             反证 5 实测成败，零帧回归走 BC4 后备（窗侧按需自持）。specialUse subtype 沿用「桌宠」口径。 -->
         <service
-            android:name=".live2d.overlay.FloatingLive2dService"
+            android:name=".keepalive.KeepAliveService"
             android:exported="false"
-            android:foregroundServiceType="microphone|specialUse|mediaPlayback">
+            android:foregroundServiceType="specialUse|microphone|mediaPlayback">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Live2D pet overlay window" />
+                android:value="Live2D pet presence keep-alive" />
         </service>
+
+        <!-- 在场唤醒入口：BOOT（反证 1）+ 闹钟链 BEAT（反证 2）共用一个接收器。
+             exported=true 是收系统隐式广播（BOOT_COMPLETED 由 system_server uid 1000 发出）的前提
+             ——exported=false 时广播根本不投递（实测 12-25：接收器注册在案、Denial 已消、但零到达）。
+             对外面可接受：BOOT 非 protected broadcast，但外部伪造广播只触发本进程冷启 + 一行 log，
+             起机器仍须本进程注册表里有真实 demand（内存态，外部写不进）。 -->
+        <receiver
+            android:name=".keepalive.KeepAliveBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Floating overlay service（M 迁移 12-26：纯渲染宿主——foregroundServiceType 与
+             subtype 已随窗侧 FGS 退役；常驻前台与类型豁免归 KeepAliveService）。 -->
+        <service
+            android:name=".live2d.overlay.FloatingLive2dService"
+            android:exported="false" />
 
         <!-- 通知栏/锁屏播控的落点（music-player）：MediaStyle 通知上的三个按钮走这里，
              它只把动作转给播放内核，不持状态。exported=false——intent 由本应用自己发出。 -->

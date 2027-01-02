@@ -128,6 +128,9 @@ class AudioCapture(
         }
         recorder = rec
         rec.startRecording()
+        // M 迁移（12-26）：采音真正起来 → 向保活机器发布录音态（机器据此给 startForeground 挂
+        // microphone 类型；Android 12/13+ 无 microphone 前台服务时 AudioRecord 静默喂全零帧）。
+        RecordingActiveBridge.publish(true)
         // AEC 状态挂在本次会话上读（不再另开 AudioRecord 探测）：available=系统支持，enabled=默认生效
         val available = android.media.audiofx.AcousticEchoCanceler.isAvailable()
         _aecStatus = if (!available) {
@@ -145,6 +148,11 @@ class AudioCapture(
         val startAt = System.currentTimeMillis()
         captureJob = scope.launch(Dispatchers.IO) {
             val buf = ShortArray(READ_BLOCK)
+            // 反证 5 观测面（pet-keepalive M 迁移 12-26，DEBUG）：首 8 块（≈1s）振幅探针——
+            // 零帧坑（后台录音无 microphone 前台类型时 AudioRecord 静默喂全零、不报错）的判定
+            // 读数：types 读数只证豁免声明到位，振幅才证采到的声音是真的。
+            val probeMaxAbs = MutableList<Int>(8) { 0 }
+            var probeBlocks = 0
             try {
                 while (_recording.get() && System.currentTimeMillis() - startAt < MAX_DURATION_MS) {
                     val n = rec.read(buf, 0, buf.size)
@@ -156,6 +164,12 @@ class AudioCapture(
                         continue
                     }
                     val block = if (n == buf.size) buf.copyOf() else buf.copyOf(n)
+                    if (com.meapet.mobile.BuildConfig.DEBUG && probeBlocks < probeMaxAbs.size) {
+                        probeMaxAbs[probeBlocks++] = block.maxOf { kotlin.math.abs(it.toInt()) }
+                        if (probeBlocks == probeMaxAbs.size) {
+                            Log.i(TAG, "振幅探针(首${probeMaxAbs.size}块≈1s) maxAbs=${probeMaxAbs.max()} 各块=$probeMaxAbs")
+                        }
+                    }
                     // 队列容量覆盖 MAX_DURATION_MS（见 QUEUE_CAPACITY）；万一仍满，计数并如实出声，
                     // 不再静默丢块——丢块就是"按住的音频没进来"那种事故的可见读数。
                     if (channel.trySend(block).isFailure) {
@@ -170,6 +184,8 @@ class AudioCapture(
                 if (recorder === rec) recorder = null
                 _recording.set(false)
                 channel.close()
+                // 采音收尾（自然结束或 stop 取消，finally 都执行）→ 桥退位，机器 types 里的 microphone 一并退。
+                RecordingActiveBridge.publish(false)
                 Log.d(TAG, "采音结束，耗时 ${System.currentTimeMillis() - startAt}ms")
             }
         }

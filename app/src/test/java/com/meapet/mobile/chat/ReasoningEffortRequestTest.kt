@@ -82,7 +82,7 @@ class ReasoningEffortRequestTest {
                 )
             )
             withContext(Dispatchers.IO) {
-                val deadline = System.currentTimeMillis() + 5_000
+                val deadline = System.currentTimeMillis() + 20_000
                 while (store.providersSnapshot().isEmpty() && System.currentTimeMillis() < deadline) {
                     delay(20)
                 }

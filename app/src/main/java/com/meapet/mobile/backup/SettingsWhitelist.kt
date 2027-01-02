@@ -104,8 +104,11 @@ object SettingsWhitelist {
      * 自动关音乐总闸 / 锁屏继续播 → 109。按人裁 2026-12-23T00:30:15「纯加、后兼容代价不存在」：
      * 本案只新增、不删不改名，故不触发 RETIRED_KEYS，也不为「新包拿到旧版本上导入失败」那一向写兼容代码。
      * 2026-12-26 再加 1 键（OVERLAY_TOUCH_LOCKED：悬浮窗触摸穿透锁定开关）→ 110。
+     * 2026-12-27 self-initiative M2 再加 6 键（talkNow 实例：开关 / 告知态 / 节拍 x / 节拍 P /
+     * AppLaunch 叠用 / 日上限）→ 116。按人裁 2026-12-23 同例：纯加、不触发 RETIRED_KEYS。
+     * 2026-12-28 self-initiative I7 再加 2 键（复活档 STRING + 上次窗在旗标 BOOL）→ 118。同例纯加。
      */
-    const val KEY_COUNT = 110
+    const val KEY_COUNT = 118
 
     /**
      * 已退役键：旧版本导出过、本版不再收（键名已随功能删除，故这里只能写字符串）。

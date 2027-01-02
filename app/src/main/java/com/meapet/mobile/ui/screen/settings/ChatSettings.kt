@@ -30,14 +30,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -55,6 +53,7 @@ import com.meapet.mobile.R
 import com.meapet.mobile.settings.SettingsKeys
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 // ═══════════════════════════════════════════════════
 //  对话：System Prompt 与记忆系统
@@ -208,7 +207,7 @@ private fun EmbeddingModelCard(state: SettingsUiState, viewModel: SettingsViewMo
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    MorphingFlowerLoader(size = 24.dp)
                 }
                 is com.meapet.mobile.knowledge.embedding.EmbeddingModelState.Error -> {
                     Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)

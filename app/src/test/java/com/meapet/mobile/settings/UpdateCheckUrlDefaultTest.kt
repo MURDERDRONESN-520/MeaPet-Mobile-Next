@@ -32,7 +32,7 @@ class UpdateCheckUrlDefaultTest {
     fun `预填地址指向本fork的Gitee releases API`() {
         val url = SettingsKeys.Defaults.UPDATE_CHECK_URL
         assertEquals(
-            "https://gitee.com/api/v5/repos/flexiatom/mea-pet-mobile-fork-fo-pr/releases",
+            "https://gitee.com/api/v5/repos/flexiatom/MeaPet-Mobile-Next/releases",
             url,
         )
         assertTrue(url.startsWith("https://gitee.com/api/v5/repos/"))

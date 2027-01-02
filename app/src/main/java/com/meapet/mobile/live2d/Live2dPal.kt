@@ -136,7 +136,13 @@ object Live2dPal {
             val ctx = Live2dDelegate.getInstance().appContext ?: Live2dDelegate.getInstance().activity
             val bytes = ctx?.let { PetFiles.readBytesInside(it, path) }
             if (bytes != null) return bytes
-            Log.e(TAG, "拒绝读取 pet 根之外的绝对路径: $path")
+            // 两种失败分开说（2027-01-02）：无 context 是注入时序问题，越界才是安全拒绝——
+            // 旧文案不分因，排查时误导方向。
+            Log.e(
+                TAG,
+                if (ctx == null) "无可用 Context，绝对路径读取放弃: $path"
+                else "拒绝读取 pet 根之外的绝对路径: $path"
+            )
             return ByteArray(0)
         }
 

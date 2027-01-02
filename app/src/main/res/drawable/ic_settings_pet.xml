@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 宠物配置:MD3 圆润爪印(线性描边,人供 SVG 2026-12-26) -->
+    <!-- 桌宠配置:MD3 圆润爪印(线性描边,人供 SVG 2026-12-26) -->
     <path
         android:strokeColor="#FF000000"
         android:strokeWidth="2"

@@ -34,8 +34,8 @@ SOFTWARE.
 
     <!-- 识屏无障碍服务（片 2a 文本通道直读 + 片 2b 图像通道取帧） -->
     <string name="screen_rec_accessibility_label">梅尔识屏 · 前台检测</string>
-    <string name="screen_rec_accessibility_summary">读取当前前台应用的屏幕文字；如需截取屏幕像素做端侧识字，请在应用内另行开启「图像通道（OCR）」</string>
-    <string name="screen_rec_accessibility_description">启用后，梅尔桌宠会知道当前位于前台的是哪个应用，并可在你主动触发「识屏」时读取该应用屏幕上的文字（无障碍节点里的文本），用来让桌宠看屏回答。是否截取屏幕像素由应用内「图像通道（OCR）」开关单独控制：默认关闭时本服务只读窗口文字、绝不截屏；只有你亲手打开它、且窗口文字为空时，才会截取当前屏幕像素并在本地识别文字。截图与识别结果不上传、仅在本地处理，只用于让桌宠看屏回答。是否读取受两道闸约束：应用内「识屏」总开关关着时一律不读、不截；你排除（黑名单）的应用一律不读、不截。熄屏/锁屏下不支持识屏，不会读取、不会截帧也不会回应。</string>
+    <string name="screen_rec_accessibility_summary">读取前台应用的屏幕文字；截屏识字需在应用内另开「图像通道（OCR）」</string>
+    <string name="screen_rec_accessibility_description">在你触发「识屏」时读取前台应用的屏幕文字，用于看屏回答。本服务仅读取无障碍节点文本，不截屏；截屏识字由「图像通道（OCR）」单独控制。识屏总开关关闭、应用列入黑名单、或熄屏锁屏时均不读取。识别仅在本地进行，不上传。</string>
 
     <!-- ═══ i18n L3 批 A：设置页文案（默认档=中文原文；en/ja 为 AI 译待人审） ═══ -->
 
@@ -44,9 +44,9 @@ SOFTWARE.
     <string name="settings_page_provider">供应商</string>
     <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_tools">小工具</string>
-    <!-- 设置页重构(2026-12-26):AI配置/宠物配置/角色导入/应用主题/权限管理/拓展 -->
+    <!-- 设置页重构(2026-12-26):AI配置/桌宠配置/角色导入/应用主题/权限管理/拓展（页名措辞人裁 2026-12-27：宠物配置→桌宠配置） -->
     <string name="settings_page_ai_config">AI配置</string>
-    <string name="settings_page_pet_config">宠物配置</string>
+    <string name="settings_page_pet_config">桌宠配置</string>
     <string name="settings_page_pet_form">角色导入</string>
     <string name="settings_page_app_theme">应用主题</string>
     <string name="settings_page_permissions">权限管理</string>
@@ -59,22 +59,34 @@ SOFTWARE.
     <string name="settings_perm_section_features">功能开关</string>
     <string name="settings_perm_section_system">系统权限</string>
     <string name="settings_perm_overlay">悬浮窗</string>
-    <string name="settings_perm_overlay_on">窗口已开启，宠物窗口显示在桌面上</string>
-    <string name="settings_perm_overlay_off">已关闭，宠物窗口不会显示</string>
-    <string name="settings_perm_overlay_need_permission">未授予悬浮窗权限，授权后才能开启</string>
+    <string name="settings_perm_overlay_on">已开启，桌宠显示在桌面</string>
+    <string name="settings_perm_overlay_off">已关闭</string>
+    <string name="settings_perm_overlay_need_permission">未授予悬浮窗权限</string>
     <string name="settings_perm_grant">去授权</string>
     <string name="settings_perm_notifications">通知</string>
     <string name="settings_perm_microphone">麦克风</string>
     <string name="settings_perm_location">位置（大致）</string>
     <string name="settings_perm_overlay_window">显示在其他应用上层</string>
+    <!-- 在场复活档（self-initiative I7，人裁 2026-12-28 三档） -->
+    <string name="settings_revive_title">开机后复活桌宠</string>
+    <string name="settings_revive_desc">仅控制开机自启：手动打开 App 不算退出；/quit 或关闭悬浮窗才算退出，之后开机不再自启；被系统杀掉不算退出。悬浮窗仅在上次开着时重开。</string>
+    <string name="settings_revive_none">不复活</string>
+    <string name="settings_revive_overlay">仅悬浮窗在时复活</string>
+    <string name="settings_revive_always">任何情况都复活</string>
     <string name="settings_perm_granted">已允许</string>
     <string name="settings_perm_denied">未允许</string>
     <string name="settings_perm_go_settings">去设置</string>
-    <string name="settings_perm_shizuku_not_installed">未安装，跟手等功能不可用</string>
+    <string name="settings_perm_shizuku_not_installed">未安装</string>
     <string name="settings_perm_shizuku_not_running">未运行，请先启动 Shizuku</string>
-    <string name="settings_perm_shizuku_granted">已授权，跟手等功能可用</string>
-    <string name="settings_perm_shizuku_denied">未授权，点击下方按钮授予触摸读取权限</string>
+    <string name="settings_perm_shizuku_granted">已授权</string>
+    <string name="settings_perm_shizuku_denied">未授权，点击下方按钮授予</string>
     <string name="settings_perm_shizuku_request">授权</string>
+    <string name="shizuku_grant_offer_title">权限尚未授予完成</string>
+    <string name="shizuku_grant_offer_body">部分权限尚未授予，是否用 Shizuku 一键激活？</string>
+    <string name="shizuku_grant_offer_confirm">一键激活</string>
+    <string name="shizuku_grant_offer_cancel">暂不</string>
+    <string name="shizuku_grant_offer_result_fmt">激活完成：%1$d 项成功，%2$d 项失败</string>
+    <string name="settings_perm_shizuku_authorized_button">已授权</string>
     <string name="settings_page_chat">对话</string>
     <string name="settings_page_appearance">外观</string>
     <string name="settings_page_avatar">头像</string>
@@ -94,7 +106,7 @@ SOFTWARE.
     <string name="settings_summary_mcp_count">%1$d 个服务器</string>
     <string name="settings_summary_tools_on">OCR 复制/朗读、整屏翻译、FPS 读数</string>
     <string name="settings_summary_tools_off">已关闭：悬浮菜单不显示小工具组</string>
-    <string name="settings_mcp_intro">连接远程 MCP（Model Context Protocol）服务器，服务器上的工具会出现在聊天模型的可调用工具里。目前只支持 Streamable HTTP；token 存在本机，默认不随设置包导出。</string>
+    <string name="settings_mcp_intro">连接远程 MCP（Model Context Protocol）服务器，其工具将进入聊天模型的可调用列表。仅支持 Streamable HTTP；token 保存在本机，默认不随设置包导出。</string>
     <string name="settings_mcp_empty">还没有配置服务器。</string>
     <string name="settings_mcp_add">添加服务器</string>
     <string name="settings_mcp_add_title">添加 MCP 服务器</string>
@@ -103,7 +115,7 @@ SOFTWARE.
     <string name="settings_mcp_refreshing">刷新中…</string>
     <string name="settings_mcp_edit">编辑</string>
     <string name="settings_mcp_confirm_delete_title">删除 MCP 服务器？</string>
-    <string name="settings_mcp_confirm_delete_body">删除「%1$s」后，它的工具会从模型中消失；已保存的 token 一并删除。</string>
+    <string name="settings_mcp_confirm_delete_body">删除「%1$s」后，其工具将从模型中移除，已保存的 token 一并删除。</string>
     <string name="settings_mcp_name">名称</string>
     <string name="settings_mcp_url">端点 URL（https://…/mcp）</string>
     <string name="settings_mcp_auth_header">鉴权 Header</string>
@@ -143,8 +155,8 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">动态取色</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">助手头像</string>
-    <string name="settings_license_intro">本应用按文件采用 MIT 与 Apache-2.0 双许可证：仅维护者版权的文件是 Apache-2.0，含其他贡献者的是 MIT。下面两份都是随包全文（构建时从仓库原样复制，逐字节相同）</string>
-    <string name="settings_notice_intro">第三方组件不受上面的 MIT 许可覆盖，逐条声明如下（同样从仓库根原样复制）</string>
+    <string name="settings_license_intro">本应用按文件采用 Apache-2.0 与 MIT 双许可证：仅维护者版权的文件为 Apache-2.0，含其他贡献者的为 MIT。以下两份为随包全文（构建时自仓库原样复制，逐字节一致）</string>
+    <string name="settings_notice_intro">第三方组件不受上述 MIT 许可覆盖，逐条声明如下（同样自仓库根目录原样复制）</string>
 
     <!-- SettingsCommon.kt -->
     <string name="common_got_it">知道了</string>
@@ -152,21 +164,24 @@ SOFTWARE.
     <string name="common_disable">不开启</string>
     <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
     <string name="ack_page_title">使用前请先看过这些</string>
-    <string name="ack_page_hint">每一条只出现这一次：选「开启」或「不开启」都算看过，之后不再询问。开关以后仍可在设置里改。</string>
+    <string name="ack_page_hint">每条提示仅出现一次：选择「开启」或「不开启」均视为已阅读，之后不再询问。开关后续仍可在设置中修改。</string>
     <string name="settings_cd_param_help">%1$s 说明</string>
 
     <!-- AboutSettings.kt -->
     <string name="settings_section_app_info">应用信息</string>
 
-    <string name="settings_about_tagline">一只基于 Live2D 的 AI %1$s 非常不完善 但是初版花了我 0.14B Tokens</string>
+    <string name="settings_about_tagline">基于 Live2D 的 AI %1$s。尚不完善，但初版耗去 0.14B token</string>
     <string name="settings_about_toast_dev_enabled">开发者选项已启用</string>
     <string name="settings_about_link_model_source">Live2D 模型来源</string>
+    <string name="settings_about_link_author_bilibili">作者B站主页（FlexiAtom）</string>
     <string name="settings_about_link_repo">代码仓库</string>
     <string name="settings_about_link_qq">交流 QQ 群</string>
+    <!-- 关于页「复制作者电话」（人裁 2026-12-27）：点击写入剪贴板，号码本体在 AppInfo 注入 -->
+    <string name="settings_about_link_author_phone">复制作者电话（FlexiAtom）</string>
     <string name="settings_about_tech_stack">技术栈：Ayagami（Rust + wgpu）· Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">更新</string>
     <string name="settings_update_auto_check">启动时自动检查更新</string>
-    <string name="settings_update_auto_check_desc">打开 App 时静默检测新版本，发现更新才会提示；关闭后仅可在此手动检查</string>
+    <string name="settings_update_auto_check_desc">打开 App 时静默检测新版本，发现更新才提示；关闭后仅可在此手动检查</string>
     <string name="settings_update_url_label">更新检查地址（releases API）</string>
     <string name="settings_update_url_placeholder">留空 = 不检查更新</string>
     <string name="settings_update_url_hint">Gitee：https://gitee.com/api/v5/repos/所有者/仓库/releases　GitHub：https://api.github.com/repos/所有者/仓库/releases/latest</string>
@@ -177,9 +192,9 @@ SOFTWARE.
     <string name="settings_privacy_export_log">导出日志</string>
     <string name="settings_privacy_exporting_log">正在导出日志…</string>
     <string name="settings_section_license">开源许可</string>
-    <string name="settings_license_mit_full">MIT 许可证全文</string>
+    <string name="settings_license_apache_full">Apache-2.0许可证全文</string>
     <string name="settings_section_icons">开源图标</string>
-    <string name="settings_icons_attribution">界面图标来自 Material Design Icons (Pictogrammers)，依据 Apache License 2.0 使用。</string>
+    <string name="settings_icons_attribution">界面图标大多来自 Material Design Icons (Pictogrammers)，依 Apache License 2.0 使用；另若干枚为 FlexiAtom 自绘。</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API 配置</string>
@@ -195,17 +210,17 @@ SOFTWARE.
     <string name="settings_model_selected_cd">已选中</string>
     <string name="settings_param_temperature_fmt">Temperature: %1$.2f</string>
     <string name="settings_param_temperature_help_title">Temperature（随机度）</string>
-    <string name="settings_param_temperature_help">决定回复的随机程度。数值越低，模型越倾向挑高概率的词，回答更稳定、更贴合设定；越高则用词更多样、更有意外感，但也更容易偏题或前后矛盾。\n\n桌宠闲聊建议 0.8~1.2；需要它严格听指令时降到 0.3 以下。\n\n注意：设为 0 也不保证每次输出完全一致；部分供应商上限为 1.0，推理模型会忽略此参数。</string>
+    <string name="settings_param_temperature_help">控制回复的随机程度。数值越低，模型越倾向选高概率词，回答越稳定、贴合设定；越高用词越多变，但越易偏题或前后矛盾。\n\n闲聊建议 0.8~1.2；需严格听指令时降到 0.3 以下。\n\n设为 0 不保证完全一致；部分供应商上限 1.0，推理模型忽略此参数。</string>
     <string name="settings_param_max_tokens_fmt">最大 Token: %1$d</string>
     <string name="settings_context_window_label">模型上下文窗口（token）</string>
-    <string name="settings_context_window_help_fmt">窗口 %1$d token；预算已从中扣掉输出预留 %2$d 与余量。调小这一格不会删除任何历史。</string>
+    <string name="settings_context_window_help_fmt">窗口 %1$d token；预算已扣除输出预留 %2$d 与余量。调小此值不会删除任何历史。</string>
     <string name="settings_context_window_invalid">请填一个大于 0 的整数（token 数）</string>
-    <string name="settings_context_window_too_small_fmt">这个窗口装不下 %1$d token 的输出预留加余量——先把上面的 MaxToken 调小，或填一个更大的窗口</string>
+    <string name="settings_context_window_too_small_fmt">此窗口无法容纳 %1$d token 的输出预留与余量——请先调小上方 MaxToken，或填入更大的窗口值</string>
 
     <!-- AppearanceSettings.kt（含 ui/theme 预设名） -->
     <string name="settings_section_form">形象</string>
     <string name="settings_section_wallpaper">壁纸与背景</string>
-    <string name="settings_wallpaper_desc">从相册选一张图片作为主界面聊天背景，实时生效；悬浮窗保持透明</string>
+    <string name="settings_wallpaper_desc">从相册选择图片作为主界面聊天背景，即时生效；悬浮窗保持透明</string>
     <string name="settings_wallpaper_cd_current">当前壁纸</string>
     <string name="settings_wallpaper_default_bg">当前为默认纯色背景</string>
     <string name="settings_wallpaper_pick">从相册选择</string>
@@ -215,11 +230,11 @@ SOFTWARE.
     <string name="settings_slash_alpha_fmt">命令预览不透明度: %1$d%%</string>
         <string name="settings_overlay_auto">启用自动</string>
     <string name="settings_overlay_touch_follow">跟随手指</string>
-    <string name="settings_overlay_touch_follow_desc">手指在屏幕任意位置移动时模型转头看过去（需 Shizuku 授权读触摸；未授权仅在悬浮窗内触摸时跟手）</string>
+    <string name="settings_overlay_touch_follow_desc">手指在屏幕任意位置移动时，模型转头注视（需 Shizuku 读取触摸授权；未授权时仅跟随悬浮窗内触摸）</string>
     <string name="settings_overlay_touch_locked">锁定悬浮窗（触摸穿透）</string>
-    <string name="settings_overlay_touch_locked_desc">锁定后悬浮窗不响应任何触摸，点击直接穿透到下方应用；解锁也在这里操作。在悬浮窗上连续点 5 次也会弹出询问</string>
+    <string name="settings_overlay_touch_locked_desc">锁定后悬浮窗不响应触摸，点击穿透至下方应用；解锁亦在此处。连续点击悬浮窗 5 次也会弹出询问</string>
     <string name="overlay_edit_mode_hint">拖动四角调整大小，点击窗内退出编辑</string>
-    <string name="overlay_ask_lock_text">检测到连续点击：要锁定悬浮窗吗？锁定后悬浮窗将不响应任何触摸（点击穿透到下方应用），可在应用设置中解除</string>
+    <string name="overlay_ask_lock_text">检测到连续点击：锁定悬浮窗？锁定后不响应任何触摸（点击穿透至下方应用），可在应用设置中解除</string>
     <string name="overlay_ask_lock_confirm">锁定</string>
     <string name="overlay_ask_lock_cancel">取消</string>
     <string name="overlay_touch_locked_on">悬浮窗已锁定：触摸穿透</string>
@@ -280,7 +295,7 @@ SOFTWARE.
     <string name="settings_retry">重试</string>
     <string name="settings_import_local">从本地导入</string>
     <string name="settings_tts_not_downloaded">语音模型未下载</string>
-    <string name="settings_tts_not_downloaded_desc">约 84MB（中/英/日三语一包），下载后开放语音功能；网络受限可从本地 zip 导入</string>
+    <string name="settings_tts_not_downloaded_desc">约 84MB（中/英/日三语一包），下载后开放语音功能；网络受限时可从本地 zip 导入</string>
     <string name="settings_tts_not_downloaded_no_url">未配置模型下载地址，可从本地 zip 导入</string>
     <string name="settings_tts_download">下载模型</string>
 
@@ -288,27 +303,27 @@ SOFTWARE.
     <string name="settings_poetry_section">古诗词</string>
     <string name="settings_poetry_enable">单击悬浮桌宠取一句诗</string>
     <string name="settings_poetry_dialog_title">点击取诗已启用</string>
-    <string name="settings_poetry_dialog_body">轻触悬浮桌宠会向第三方服务发起一次随机取诗请求：\n· 会离开这台机器的内容：你的任何文字都不发送（该源不接受关键词，仅你的网络地址对请求可见）；\n· 请求地址：%1$s；\n· 失败回退：超时或取不到时不显示诗句，只在本地日志留一行记录。</string>
+    <string name="settings_poetry_dialog_body">轻触悬浮桌宠会向第三方服务发起一次随机取诗请求：\n· 不发送你的任何文字（该源不接受关键词，仅网络地址可见），请求地址：%1$s\n· 超时或取不到时不显示诗句，仅本地日志留一行记录</string>
     <string name="settings_poetry_search_section">任意关键词</string>
     <string name="settings_poetry_search_enable">检索线（按关键词检索网页）</string>
     <string name="settings_poetry_search_keywords_label">检索关键词（逗号分隔）</string>
     <string name="settings_poetry_search_keywords_empty">关键词为空时这一路不参与——点了不会有检索发生</string>
     <string name="settings_poetry_search_keywords_fmt">生效 %1$d 个，每次点击随机抽一个：%2$s</string>
     <string name="settings_poetry_search_dialog_title">检索线已启用</string>
-    <string name="settings_poetry_search_dialog_body">这一路会做两件事：\n· 每次点击从「检索关键词」表里随机抽一个词，作为检索请求发到第三方网页检索服务（不含你的其他文字与屏幕内容），请求地址：%1$s；\n· 检索回来的第三方网页正文片段（已繁→简归一、单条截断）会发给你配置的 API 地址，让对话模型总结成不超过 60 字的一句再进气泡与语音——这些文字是第三方内容，只影响气泡与语音里说什么；\n· 失败回退：连不上/超时/检索没有可用文本/模型总结失败时，这一发交还分区语音并给出报错提示，不会静默念检索原文或别的。</string>
+    <string name="settings_poetry_search_dialog_body">· 每次点击从「检索关键词」随机抽一词，发往第三方检索服务（不含你的其他文字与屏幕内容），请求地址：%1$s\n· 取回的网页片段（繁→简归一、单条截断）经对话模型总结为不超过 60 字的一句，再进气泡与语音；总结属第三方内容，仅影响气泡与语音\n· 失败（连不上/超时/无结果/总结失败）时交还分区语音并报错，不静默念原文</string>
     <string name="settings_dialog_tap_to_close">点击任意位置关闭</string>
 
     <!-- 日记生成首次告知（diary④）：素材出端必须过目；拒绝是合法稳态，下次打开再问 -->
     <string name="knowledge_ack_title">让桌宠写日记？</string>
-    <string name="knowledge_ack_body">桌宠会在每天首次打开时，把还没记的日子补写成日记。写一篇日记需要把当天的素材发给你配置的 API，其中可能包括：你们的聊天记录、当天形成的记忆、识屏功能读到的屏幕文本。另外，当你问起过去的事时，它还可能把你的问题连同日记条目的摘录发给 API，用来查找相关记忆（设备上没装嵌入模型时的做法）。第一次会从最早没记的日子一口气补到现在，日子多时要等上一阵。同意后开始生成；选择「暂不」则这一轮不生成，下次打开会再问。</string>
+    <string name="knowledge_ack_body">桌宠会在每天首次打开时，把未记录的日子补写成日记。写作需将当天素材发给配置的 API：可能含聊天记录、当日记忆、识屏读到的屏幕文本。问起往事时，也可能将你的问题与日记摘录发给 API 检索相关记忆。首次补记从最早未记日开始，日子多时需等待一阵。同意后开始生成；「暂不」跳过本轮，下次再问。</string>
     <string name="upgrade_backup_title">先导出一份备份</string>
-    <string name="upgrade_backup_body">检测到应用刚完成版本升级。转换数据前请二选一：\n\n「导出备份并继续」——先导出一份完整备份包，万一转换出问题，它是把数据原样找回来的唯一凭据（口令忘了的备份包打不开，请记牢）。\n\n「不导出，接受风险」——不备份就继续转换；一旦转换出问题，数据可能无法找回，由此产生的后果由你自己承担。</string>
+    <string name="upgrade_backup_body">版本升级已完成，转换数据前请二选一：\n\n「导出备份并继续」——先导出完整备份包，是转换出问题时找回数据的唯一凭据（口令忘记则打不开，请记牢）。\n\n「不导出，接受风险」——不备份直接转换，转换失败数据可能无法找回，风险自负。</string>
     <string name="upgrade_backup_confirm">导出备份并继续</string>
     <string name="upgrade_backup_dismiss">不导出，接受风险</string>
     <string name="knowledge_backfill_wait_title">正在补写日记</string>
     <string name="knowledge_backfill_wait_status">正在逐天补写：第 %1$d 天，共 %2$d 天</string>
-    <string name="knowledge_backfill_wait_status_api">正在补写 %1$s：等模型回复…（已完成 %2$d/%3$d 天）</string>
-    <string name="knowledge_backfill_wait_note">写完前这个弹窗不能关；中途退出应用也不要紧，下次打开会接着补。</string>
+    <string name="knowledge_backfill_wait_status_api">正在补写 %1$s：等待模型回复…（已完成 %2$d/%3$d 天）</string>
+    <string name="knowledge_backfill_wait_note">写入完成前此弹窗不可关闭；中途退出应用无妨，下次启动将续写。</string>
 
     <!-- 日记展示壳（DiaryPage / OverlayMenu / 斜杠）：列表/详情/编辑 + 双入口 -->
     <string name="common_diary">日记</string>
@@ -350,12 +365,12 @@ SOFTWARE.
     <string name="common_cancel">取消</string>
 
     <!-- PetFormSettings.kt -->
-    <string name="settings_petform_desc">形象：内置 Live2D 或你导入的模型。导入的模型只在本机使用，不会上传。</string>
+    <string name="settings_petform_desc">形象：内置 Live2D 或你导入的模型。导入的模型仅在本机使用，不会上传。</string>
     <string name="settings_pet_detecting">识别文件类型…</string>
     <string name="settings_pet_detect_image">识别为图片</string>
     <string name="settings_pet_detect_live2d_fmt">识别为 Live2D 包（%1$d 套模型）</string>
     <string name="settings_pet_detect_empty">这个文件是空的（0 字节）</string>
-    <string name="settings_pet_detect_unknown">认不出这个文件：既不是能解码的图片，也不是含 .model3.json 的 Live2D 包</string>
+    <string name="settings_pet_detect_unknown">无法识别该文件：既非可解码图像，亦非含 .model3.json 的 Live2D 包</string>
     <string name="settings_petform_builtin">内置形象</string>
     <string name="settings_petform_builtin_sub">随应用分发</string>
     <string name="settings_petform_prefix_png">"图片 · "</string>
@@ -393,17 +408,19 @@ SOFTWARE.
 
     <!-- DeveloperSettings.kt -->
     <string name="settings_dev_click_probability">点击概率</string>
-    <string name="settings_dev_probability_desc">开关开启后，每次单击仍按此概率（0–100）决定是否实际取诗；0 = 从不，100 = 每次。</string>
+    <string name="settings_dev_probability_desc">开关开启后，每次单击仍按此概率（0–100）决定是否实际取诗；0＝从不，100＝每次。</string>
     <string name="settings_dev_probability_label" formatted="false">概率（%）</string>
-    <string name="settings_dev_search_probability_desc">检索线概率（关键词检索生效时参与掷签）：两线各自掷签、检索优先；0 = 从不，100 = 每次。默认 100，与随机线概率互不影响。</string>
+    <string name="settings_dev_search_probability_desc">检索线概率（关键词检索生效时参与抽签）：两条线各自抽签，检索优先；0＝从不，100＝每次。默认 100，与随机线概率互不影响。</string>
     <string name="settings_dev_search_probability_label" formatted="false">检索线概率（%）</string>
+    <string name="settings_dev_reset_opening_guard">重置开场白当日守卫</string>
+    <string name="settings_dev_reset_opening_guard_desc">清除「今日已执行开场白」记录，下次热启动可重新执行（用于复核三路径重跑）；不影响开关、告知状态与 API 配置。</string>
     <string name="settings_dev_show_tap_zones">显示触摸 T 字</string>
-    <string name="settings_dev_show_tap_zones_desc">把主界面的命中框与分区线画出来：红框 = 点得到才算点到的区域，绿线 = 上半身的分界与左右下半的分界，交点恒为矩形中心（随形象一起走，不可单独摆）。画的就是判定用的那一份几何，所以框和角色对不上就是真对不上。</string>
+    <string name="settings_dev_show_tap_zones_desc">画出主界面的命中框与分区线：红框 = 可点区域，绿线 = 上半身分界与左右下半分界，交点为矩形中心（随形象移动，不可单独摆放）。所画即判定所用几何，框与角色对不上即真对不上。</string>
 
     <!-- DataSettings.kt（备份导出/导入） -->
     <string name="settings_data_export">导出</string>
     <string name="settings_data_import">导入</string>
-    <string name="settings_data_export_desc">勾出来的内容写进一个 AES-256 加密的 zip，交给你在系统面板里选的位置；全程不经过网络。</string>
+    <string name="settings_data_export_desc">勾选内容写入 AES-256 加密 zip，保存至你在系统面板选择的位置；全程不经网络。</string>
     <string name="backup_cat_settings">设置</string>
     <string name="backup_cat_credentials">凭证 Key</string>
     <string name="backup_cat_memory">记忆</string>
@@ -417,7 +434,8 @@ SOFTWARE.
     <string name="backup_cat_music">曲库</string>
     <string name="backup_cat_local_state">本地状态（搜索历史 / 清除记录）</string>
 
-    <!-- 悬浮窗那条前台通知在「有音乐在播」时的四格（music-player，12-04 裁「通知栏媒体控制」） -->
+    <!-- 保活机器常驻通知（1002/pet_keepalive）在「有音乐在播」时的四格（music-player，12-04 裁
+         「通知栏媒体控制」；M 迁移 12-26 后宿主由窗换成机器，键名 music_overlay_playing 历史沿用） -->
     <string name="music_overlay_playing">桌宠背景音乐</string>
     <string name="music_action_previous">上一首</string>
     <string name="music_action_play_pause">播放或暂停</string>
@@ -486,7 +504,7 @@ SOFTWARE.
     <string name="settings_data_cancelled_export">已取消，没有写出任何文件</string>
     <string name="settings_data_cancelled_import">已取消，没有选择导出包</string>
     <string name="settings_data_import_pwd_label">导出包口令</string>
-    <string name="settings_data_import_pwd_hint">先填口令再选包：口令不对的包在解析阶段就会被拒，不碰现有数据</string>
+    <string name="settings_data_import_pwd_hint">先填口令再选包：口令不符的包在解析阶段即被拒绝，不触碰现有数据</string>
     <string name="settings_data_import_pick">选择导出包并校验</string>
     <string name="settings_data_import_pick_again">换一个导出包</string>
     <string name="settings_data_exported_at_fmt">导出时间：%1$s</string>
@@ -526,9 +544,9 @@ SOFTWARE.
     <string name="file_picker_save">保存到这里</string>
     <string name="file_picker_confirm">选择</string>
     <string name="settings_data_what_inside_title">导出包里有什么</string>
-    <string name="settings_data_what_inside_body">· 进包的：你勾选的类别。设置类只带 %1$d 项偏好（API 地址、模型名、温度、主题、语音开关等）；\n· 不进包的：API Key、各类隐私授权与同意标记、开发者选项——换机后 Key 要重新填一次，这是有意的；\n· 对话与记忆按当时磁盘上的原文入包，不做任何格式转换；壁纸按当前生效的那张原图入包，保留原文件名；\n· 保护方式是 AES-256，口令就是你唯一的密钥：这个应用不提供任何找回途径，口令写错或忘记，包就永久打不开；\n· 文件写到你选的位置，全程不经过网络。</string>
+    <string name="settings_data_what_inside_body">· 进包：勾选的类别。设置仅含 %1$d 项偏好（API 地址、模型、温度、主题等）\n· 不进包：API Key、隐私授权、开发者选项（换机需重填，有意为之）\n· 对话、记忆与壁纸按原文/原图入包，不做格式转换\n· AES-256 加密，口令为唯一密钥，忘记无法找回\n· 写入你指定的位置，全程不经过网络</string>
     <string name="settings_data_confirm_overwrite_title">确认导入并覆盖</string>
-    <string name="settings_data_confirm_overwrite_body">接下来会用包里的内容覆盖这台机器上的：%1$s。\n过程任一步失败会尝试整体回滚，但回滚不保证一定成功；如果现在的对话与记忆很重要，建议先做一次导出再导入。</string>
+    <string name="settings_data_confirm_overwrite_body">将用包内内容覆盖本机以下数据：%1$s。\n过程任一步失败会尝试整体回滚，但不保证成功；当前对话与记忆若重要，建议先导出再导入。</string>
     <string name="settings_data_confirm_overwrite_ok">确认覆盖导入</string>
     <string name="settings_data_confirm_overwrite_cancel">先不导入</string>
     <string name="settings_data_summary_none">没勾任何类别</string>
@@ -557,8 +575,8 @@ SOFTWARE.
     <string name="settings_data_mgmt_count_bytes_fmt">%1$d 项 · %2$s</string>
     <string name="settings_data_cleared_fmt">已清除%1$s（%2$d 项）</string>
     <string name="settings_data_confirm_clear_title">确认清除</string>
-    <string name="settings_data_confirm_clear_body">接下来会清掉本机全部的「%1$s」。清除不可撤销：这台机器上没有回收站，也没有撤销窗口，清掉的内容只能靠事先导出的备份包找回来。</string>
-    <string name="settings_data_confirm_clear_settings_extra">设置数据这一行是整表清空：包含摆位、语言、主题、供应商配置在内的一切设置，等同于恢复出厂。密钥与授权标记也在其中。</string>
+    <string name="settings_data_confirm_clear_body">将清空本机全部「%1$s」。此操作不可撤销：没有回收站，也没有撤销窗口，被清内容只能依靠事先导出的备份恢复。</string>
+    <string name="settings_data_confirm_clear_settings_extra">此行清空整张设置表：摆位、语言、主题、服务商配置等全部设置，等同恢复出厂。密钥与授权标记亦在其中。</string>
     <string name="settings_data_confirm_clear_ok">确认清除</string>
     <string name="settings_data_confirm_clear_cancel">先不清</string>
 
@@ -569,22 +587,22 @@ SOFTWARE.
     <string name="settings_protection_untrusted">本机不可信或未报出引导状态，不提供此功能</string>
     <string name="settings_protection_on">已开启：新写入与存量都落密文</string>
     <string name="settings_protection_off">关闭（出厂默认）：磁盘按明文存</string>
-    <string name="settings_protection_unlocked_boot">检测到本机引导状态不是锁定档（%1$s）。已解锁的机器由机主自行管控，常驻加密不再必要，这里不提供，也没有\"仍要开\"。</string>
-    <string name="settings_protection_unreadable_boot">这台机器读不出引导状态（%1$s），报不出就按不可信处置——不提供常驻加密。</string>
-    <string name="settings_protection_trusted">可信判定取自本机自报的引导锁状态（%1$s）。设备自报的读数我们无法背书。</string>
+    <string name="settings_protection_unlocked_boot">检测到本机引导状态并非锁定状态（%1$s）。已解锁设备由所有者自行管理，常驻加密已无必要，此处不提供该选项，也不存在\"仍要开启\"。</string>
+    <string name="settings_protection_unreadable_boot">本机引导状态不可读（%1$s）；无法报告时按不可信处置，不提供常驻加密。</string>
+    <string name="settings_protection_trusted">可信判定取自本机自报的引导锁状态（%1$s）；设备自报读数无法由我们背书。</string>
     <string name="settings_protection_progress_fmt">转换中 %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · 刚完成：%1$s"</string>
-    <string name="settings_protection_leftover_fmt">上次%1$s没走完（已完成 %2$d/%3$d 步）。半路的状态不毁数据——每份文件自己说它是密文还是明文；接着跑完即可。</string>
+    <string name="settings_protection_leftover_fmt">上次%1$s未完成（已执行 %2$d/%3$d 步）。中断状态不会损坏数据——每个文件自行标明密文或明文，继续执行完毕即可。</string>
     <string name="settings_protection_direction_enable">开启（明文→密文）</string>
     <string name="settings_protection_direction_restore">还原（密文→明文）</string>
     <string name="settings_protection_resume">继续完成转换</string>
-    <string name="settings_protection_inconsistent">开关与磁盘上的存量不一致（转换期间被别的写入打断过）。再应用一次即收敛。</string>
+    <string name="settings_protection_inconsistent">开关与磁盘存量不一致（转换期间被其他写入打断）。再次应用即可收敛。</string>
     <string name="settings_protection_reapply">再应用一次</string>
-    <string name="settings_protection_bl_warning">计划解锁 Bootloader 或刷机会连带旋转密钥，届时本机数据将再也解不开。要走那一步，先在这里关掉加密并等还原跑完。</string>
-    <string name="settings_protection_key_missing">磁盘上有密文，但本机的密钥已不在场（换签名/刷机/清除数据都会这样）。应用侧救不回来——唯一通路是作废这些旧数据、从干净状态重新开始。</string>
+    <string name="settings_protection_bl_warning">解锁 Bootloader 或刷机将轮换密钥，此后本机数据将无法解密。执行该操作前，请先在此关闭加密并等待还原完成。</string>
+    <string name="settings_protection_key_missing">磁盘上有密文，但本机密钥已不在（更换签名、刷机、清除数据均会导致）。应用侧无法恢复——唯一出路是作废这批旧数据，从干净状态重新开始。</string>
     <string name="settings_protection_reset">重置加密（旧数据作废）</string>
     <string name="settings_protection_discard_title">确认作废解不开的旧数据？</string>
-    <string name="settings_protection_discard_body">这会删掉本机上的聊天与记忆密文文件、清掉解不开的 API Key，并关闭常驻加密。删掉的内容无法找回。要继续请先在系统面板做一次导出——但注意：解密导出同样依赖这把钥，密钥已丢失的机器导不出这份内容。</string>
+    <string name="settings_protection_discard_body">将删除本机的聊天与记忆密文文件、清除无法解开的 API Key，并关闭常驻加密。删除内容无法找回。继续前请先在系统面板导出——注意：解密导出同样依赖此钥，密钥已丢失的机器无法导出。</string>
     <string name="settings_protection_discard_ok">确认作废</string>
     <string name="settings_protection_discard_cancel">先不动</string>
 
@@ -594,7 +612,8 @@ SOFTWARE.
     <string name="settings_screen_master_bound">已开启：除黑名单外默认可读</string>
     <string name="settings_screen_master_not_bound">已开启，但前台检测服务没绑上，现在读不到</string>
     <string name="settings_screen_master_absent">已开启，但前台检测服务未启用，现在读不到</string>
-    <string name="settings_screen_master_off_hint">总开关关着：下面三块（图像通道 / 周期看 / 黑名单）都已变灰，要点它们得先把这一格打开。</string>
+    <string name="settings_screen_master_off_hint">总开关已关闭：下方三块（图像通道／周期看／黑名单）均已置灰，需先打开此开关方可操作。</string>
+    <string name="settings_screen_master_in_permissions">识屏总开关在权限页下面</string>
     <string name="settings_screen_section_channel">图像通道</string>
     <string name="settings_screen_ocr_on">OCR 已开</string>
     <string name="settings_screen_ocr_off">OCR 未开</string>
@@ -616,18 +635,18 @@ SOFTWARE.
     <string name="settings_screen_cloud_model_label">云端识图模型</string>
     <string name="settings_screen_cloud_model_hint">如 qwen-vl-max；留空则不走两模型支</string>
     <string name="settings_screen_cloud_probe">检测识图能力</string>
-    <string name="settings_screen_cloud_fail_fmt">云端识图已连续失败 %1$d 次，已回退本地识屏。修改配置或重新检测可恢复。</string>
-    <string name="settings_screen_cloud_locked">已选本地识图，云端这一枝先灰着：要换云端，先把下面的「启用本地识图」关掉。</string>
+    <string name="settings_screen_cloud_fail_fmt">云端识图连续失败 %1$d 次，已回退本地识屏；修改配置或重新检测可恢复。</string>
+    <string name="settings_screen_cloud_locked">已选本地识图，云端选项暂不可用：如需切换云端，请先关闭下方「启用本地识图」。</string>
     <string name="settings_screen_local_enable">启用本地识图</string>
     <string name="settings_screen_local_need_model">需先在本页导入本地识图模型</string>
-    <string name="settings_screen_local_on">已开启：截屏的画面与聊天里选的图都在本机看（本机读字＋看图，多花 10–30 秒）</string>
+    <string name="settings_screen_local_on">已开启：截屏画面与聊天所选图片均在本机处理（本机读字＋看图，额外耗时 10–30 秒）</string>
     <string name="settings_screen_local_off">关闭中：本机不看画面——截屏只读文字，聊天里的图不再本机看</string>
-    <string name="settings_screen_local_locked">已选云端通道，本地这一枝先灰着：要换本机看图，先把上面的云端两档都关掉。</string>
+    <string name="settings_screen_local_locked">已选云端通道，本地项暂不可用：如需本机看图，请先关闭上方两档云端选项。</string>
     <string name="settings_screen_section_auto">周期看</string>
     <string name="settings_screen_auto_enable">启用周期看</string>
-    <string name="settings_screen_auto_on">已开启：每隔 x±P 秒看一次屏并回应（熄屏跳过、失败不吵）</string>
+    <string name="settings_screen_auto_on">已开启：每隔 x±P 秒看屏并回应（熄屏跳过、失败静默）</string>
     <string name="settings_screen_auto_off">关闭中：只有你让它看的时候才看</string>
-    <string name="settings_screen_auto_rhythm">触发节奏：每隔 x 秒尝试一次，加 ±P 秒随机偏移。熄屏时直接跳过且不发声，读不到时也不吵你。</string>
+    <string name="settings_screen_auto_rhythm">触发节奏：每隔 x 秒尝试一次，附加 ±P 秒随机偏移。熄屏时直接跳过且不发声；读不到时同样不打扰。</string>
     <string name="settings_screen_auto_interval_fmt">间隔 x：约 %1$d 秒</string>
     <string name="settings_screen_auto_jitter_fmt">随机偏移 P：± %1$d 秒</string>
     <string name="settings_screen_auto_summary_off">关闭中</string>
@@ -637,8 +656,8 @@ SOFTWARE.
     <string name="settings_screen_service_bound">前台检测：已启用</string>
     <string name="settings_screen_service_not_bound">前台检测：已启用，但没连上</string>
     <string name="settings_screen_service_absent">前台检测：未启用</string>
-    <string name="settings_screen_service_bound_desc">无障碍服务在运行，能感知当前前台应用（仅取应用名，不读屏幕内容）</string>
-    <string name="settings_screen_service_bound_notice">系统里这一格已经打开，但服务没绑上：不是你的设置问题，是系统侧绑不动它——常见于开机久了服务连接数占满（这台机器上同时挂着不少无障碍与悬浮服务时尤其明显）。\n可行的两步：重启一次手机；或在系统无障碍列表里把「梅尔识屏」关掉再打开一次。仍不行就先关掉几个不用的无障碍服务，再回来开本服务。</string>
+    <string name="settings_screen_service_bound_desc">无障碍服务运行中，可感知当前前台应用（仅取应用名，不读屏幕内容）</string>
+    <string name="settings_screen_service_bound_notice">系统里这一格已打开，但服务未绑定——非设置问题，是系统侧绑不动，常见于开机久、服务连接数占满。\n可试两步：重启手机一次；或在无障碍列表中关掉「梅尔识屏」再打开。仍不行，先关几个不用的无障碍服务，再开本服务。</string>
     <string name="settings_screen_open_system_settings">去系统设置启用</string>
     <string name="settings_import_failed">导入失败</string>
     <!-- 本地模型卡与本地识图摘要（dlc-as-plain-import 步 2 还原 a8109868 删掉的形状） -->
@@ -648,14 +667,14 @@ SOFTWARE.
     <string name="settings_ocr_model_importing">正在导入 OCR 模型…</string>
     <string name="settings_ocr_model_importing_desc">正在解压资源包，请稍候</string>
     <string name="settings_ocr_model_not_imported">OCR 模型未导入</string>
-    <string name="settings_ocr_model_not_imported_desc">端侧识字需 PP-OCRv4 模型（检测+识别+字典，约 15MB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_ocr_model_not_imported_desc">端侧识字需 PP-OCRv4 模型（检测＋识别＋字典，约 15MB）。自本地 zip 导入；不下载、不随应用打包。</string>
     <string name="settings_ocr_import_wrong_pack_fmt">这个 zip 不是本地识字模型包</string>
     <string name="settings_vision_model_ready">识图模型已导入</string>
     <string name="settings_vision_model_ready_desc">端侧看图模型就绪；画面只在本机推理、不上传</string>
     <string name="settings_vision_model_importing">正在导入识图模型…</string>
     <string name="settings_vision_model_importing_desc">三件套约 262MB，解压需要一点时间</string>
     <string name="settings_vision_model_not_imported">识图模型未导入</string>
-    <string name="settings_vision_model_not_imported_desc">端侧看图需 SmolVLM2-256M（视觉编码器/解码器/词嵌入/词表，约 262MB）。从本地 zip 导入，不下载。</string>
+    <string name="settings_vision_model_not_imported_desc">端侧识图需 SmolVLM2-256M（视觉编码器／解码器／词嵌入／词表，约 262MB）。自本地 zip 导入；不下载、不随应用打包。</string>
     <string name="settings_vision_import_wrong_pack_fmt">这个 zip 不是本地识图模型包</string>
     <string name="settings_screen_local_section">导入本地识图模型</string>
     <string name="settings_screen_local_ready">模型已导入</string>
@@ -666,14 +685,14 @@ SOFTWARE.
     <string name="settings_shizuku_not_running">Shizuku：已安装，未激活</string>
     <string name="settings_shizuku_no_permission">Shizuku：已激活，未授权</string>
     <string name="settings_shizuku_granted_fmt">Shizuku：已授权（v%1$s）</string>
-    <string name="settings_shizuku_not_installed_desc">想走 Shizuku 通道先安装 Shizuku（moe.shizuku.privileged.api）。没装也不影响：识屏照旧走无障碍。</string>
-    <string name="settings_shizuku_not_running_desc">在 Shizuku 应用里用「无线调试」或 root 激活服务端。激活前识屏照旧走无障碍。</string>
-    <string name="settings_shizuku_blocked_desc">授权请求被拒过——再到这里点一次不会弹窗，须去 Shizuku 应用里手动允许本应用。</string>
+    <string name="settings_shizuku_not_installed_desc">使用 Shizuku 通道需先安装 Shizuku（moe.shizuku.privileged.api）。未安装不影响：识屏仍走无障碍。</string>
+    <string name="settings_shizuku_not_running_desc">请在 Shizuku 应用中以「无线调试」或 root 激活服务端。激活前识屏仍走无障碍。</string>
+    <string name="settings_shizuku_blocked_desc">授权请求曾被拒绝——再次点击此处不会弹窗，需前往 Shizuku 应用手动允许本应用。</string>
     <string name="settings_shizuku_request">请求授权</string>
-    <string name="settings_blacklist_intro">下面是可读取的应用：把开关关掉＝排除进黑名单（桌宠对它绝不读取）。已排除的应用列在上方「已排除」一节，可随时移除。</string>
+    <string name="settings_blacklist_intro">以下为可读取的应用：关闭开关即加入黑名单（桌宠绝不读取该应用）。已排除的应用列于上方「已排除」一节，可随时恢复。</string>
     <string name="settings_blacklist_loading">加载中…</string>
     <string name="settings_blacklist_empty_title">没取到可启动应用列表</string>
-    <string name="settings_blacklist_empty_desc">部分系统（如 MIUI）需先给本应用授予「查看应用列表」权限，才能读到已安装的应用。去应用信息页 → 权限管理 开启后，回来点「重新加载」。</string>
+    <string name="settings_blacklist_empty_desc">部分系统（如 MIUI）需先授予「查看应用列表」权限才能读取已安装应用。在应用信息 → 权限管理中开启后，返回点击「重新加载」。</string>
     <string name="settings_blacklist_open_permissions">去应用权限设置</string>
     <string name="settings_blacklist_reload">重新加载</string>
     <string name="settings_blacklist_excluded_fmt">已排除（%1$d）</string>
@@ -736,7 +755,7 @@ SOFTWARE.
     <!-- 立绘基准校准（pet-hitbox-debt：立绘 ✎ 弹窗，两个数字输入框） -->
     <string name="pet_adjust_calib_cd">校准该立绘的命中基准</string>
     <string name="pet_adjust_calib_title">立绘基准校准</string>
-    <string name="pet_adjust_calib_hint">立绘在画面里的居中位置与可点区域未必一致。填两个数字，把「哪儿算点到」往角色身上对齐（只影响触摸区与分区，不挪画面）。</string>
+    <string name="pet_adjust_calib_hint">立绘的视觉居中与可点区域未必一致。输入两个数值，将判定区域对齐到角色身上（仅影响触摸区与分区，不移动画面）。</string>
     <string name="pet_adjust_calib_x_label">水平偏移（占屏宽 %）</string>
     <string name="pet_adjust_calib_y_label">垂直偏移（占屏高 %）</string>
     <string name="pet_adjust_calib_x_hint">正=向右</string>
@@ -745,7 +764,7 @@ SOFTWARE.
 
     <!-- AutoUpdateOptInDialog.kt：首次启动的更新确认弹窗 -->
     <string name="auto_update_opt_in_title">检查更新</string>
-    <string name="auto_update_opt_in_body">是否在应用启动时自动检查新版本？\n\n开启后，检测到新版本时会提示你；关闭后你仍可以在「关于」页面手动检测更新。</string>
+    <string name="auto_update_opt_in_body">是否在应用启动时自动检查新版本？\n\n开启后，检测到新版本将提示你；关闭后仍可在「关于」页手动检查更新。</string>
     <string name="auto_update_opt_in_disable">不开启</string>
     <string name="auto_update_opt_in_enable">开启</string>
 
@@ -754,33 +773,35 @@ SOFTWARE.
 
     <!-- PrivacyPolicyContent.kt：隐私策略正文（版本/日期常量仍钉在本文件，正文入资源） -->
     <string name="privacy_section_overview">一、概述</string>
-    <string name="privacy_overview_body">本隐私策略由 %1$s（下称「开发者」）制定并生效，适用于 MeaPet（梅尔桌宠）应用。本应用未包含任何统计 SDK，不采集任何使用数据；读取屏幕内容的情形见第三节。本隐私策略说明应用的数据处理情况与你的权利。</string>
+    <string name="privacy_overview_body">本隐私策略由 %1$s（下称「开发者」）制定并生效，适用于 MeaPet。本应用不含统计 SDK、不采集使用数据；读取屏幕见第三节。本策略说明数据处理情况与你的权利。</string>
     <string name="privacy_section_data_handling">二、数据处理</string>
     <string name="privacy_data_bullet_1">本应用未包含统计 SDK，不采集、不上报任何使用数据</string>
     <string name="privacy_data_bullet_2">你的聊天、记忆与设置等数据仅存储于本机，不会上传</string>
     <string name="privacy_data_bullet_3">屏幕内容（识屏）如何处理，见第三节</string>
     <string name="privacy_section_screen">三、识屏（读取屏幕内容）</string>
-    <string name="privacy_screen_bullet_1">识屏总开关默认关闭。关闭时本应用不读取屏幕文字、不截取画面，与屏幕内容有关的处理一律不发生</string>
-    <string name="privacy_screen_bullet_2">开启后，除你在「黑名单」里勾掉的应用外，前台应用的内容默认可被读取——黑名单是反向勾选，出厂不排除任何应用</string>
-    <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读前台窗口的节点文字，不截屏）：读到的文字会拼进发给你所选模型的消息，并作为该消息存入本机的对话历史与记忆、随应用落盘，不是阅后即焚</string>
-    <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏画面后在本机识字。画面只留在内存里最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别出的文字与文本通道同样进对话历史</string>
-    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏的画面与聊天里你选的图交给本机内的大模型看，产出文字（读字＋一句画面描述）。画面本身不出设备；生成的是文本，会随消息发出</string>
-    <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：把整屏画面压缩编码后发送到你自行配置的接口地址。这是本应用唯一会让屏幕画面离开设备的通道，开启它意味着画面内容交给你自己选的那个服务</string>
-    <string name="privacy_screen_bullet_7">本应用不绕过系统的受保护窗口标记，也没有持续录屏：读屏只在被触发、或在你设定的周期上「看一眼」，不产生视频</string>
-    <string name="privacy_screen_bullet_8">无障碍服务与截屏授权都由系统授予，你可以随时收回；收回后本应用读不到任何屏幕内容</string>
-    <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话即一并删除；「清除对话」之外你也可以清除应用数据</string>
+    <string name="privacy_screen_bullet_1">识屏总开关默认关闭。关闭时不读取屏幕文字、不截取画面，与屏幕内容相关的处理一律不发生</string>
+    <string name="privacy_screen_bullet_2">开启后，除「黑名单」中排除的应用外，前台应用内容默认可读。黑名单为反向排除，默认不排除任何应用</string>
+    <string name="privacy_screen_bullet_3">文本通道（经无障碍服务读取前台窗口节点文字，不截屏）：读到的文字拼入发给你所选模型的消息，并随该消息存入本机对话历史与记忆、随应用落盘，非阅后即焚</string>
+    <string name="privacy_screen_bullet_4">图像通道（独立子开关，默认关闭）：截取整屏后在本机识字。画面仅留存于内存中最近 5 帧的环形缓冲，应用被杀即消失，不写文件、不进日志导出；识别文字与文本通道一样进入对话历史</string>
+    <string name="privacy_screen_bullet_5">本地识图（独立子开关，默认关闭）：截屏画面与聊天中你选择的图片交给本机大模型，产出文字（读字＋一句画面描述）。画面不出设备；生成的是文本，随消息发出</string>
+    <string name="privacy_screen_bullet_6">云端视觉（独立子开关，默认关闭）：将整屏画面压缩编码后发送给你配置的接口地址。这是唯一让屏幕画面离开设备的通道，开启即把画面内容交给你所选的服务</string>
+    <string name="privacy_screen_bullet_7">本应用不绕过系统受保护窗口标记，也不持续录屏：读屏仅在触发或你设定的周期时「看一眼」，不产生视频</string>
+    <string name="privacy_screen_bullet_8">无障碍服务与截屏授权均由系统授予，可随时收回；收回后本应用无法读取任何屏幕内容</string>
+    <string name="privacy_screen_bullet_9">存入本机的屏幕文字随对话保存，清除对话时一并删除；也可通过清除应用数据删除</string>
     <string name="privacy_section_backup">四、数据导出与自动备份</string>
-    <string name="privacy_backup_bullet_1">本应用不参与系统的自动备份与设备迁移：云备份、换机迁移都不会带走本应用的数据</string>
-    <string name="privacy_backup_bullet_2">需要把数据带到另一台设备时，由你在「设置 → 数据与备份」里自行导出</string>
-    <string name="privacy_backup_bullet_3">导出写成一个 zip 文件，保存位置由你在系统面板里选；整个过程不经过网络、不上传任何服务器</string>
-    <string name="privacy_backup_bullet_4">包内内容按你的勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、背景壁纸。API Key、各类隐私授权标记与开发者选项不进包</string>
-    <string name="privacy_backup_bullet_5">包以 AES-256 加密，口令完全由你设定、应用不做任何留存——口令遗失后包无法打开，开发者不提供找回途径</string>
-    <string name="privacy_backup_bullet_6">导出包由你自己保管。你把它复制到网盘、聊天工具等第三方之后，离开本机的范围由你决定</string>
+    <string name="privacy_backup_bullet_1">本应用不参与系统自动备份与设备迁移：云备份、换机迁移均不会带走本应用数据</string>
+    <string name="privacy_backup_bullet_2">如需将数据带往其他设备，请在「设置 → 数据与备份」中自行导出</string>
+    <string name="privacy_backup_bullet_3">导出写入单个 zip 文件，保存位置由你在系统面板选择；全程不经网络、不上传任何服务器</string>
+    <string name="privacy_backup_bullet_4">包内内容取决于勾选：设置偏好（API 地址、模型名等）、对话历史、记忆、壁纸。API Key、隐私授权标记与开发者选项不进包</string>
+    <string name="privacy_backup_bullet_5">包以 AES-256 加密，口令完全由你设定，应用不予留存。口令遗失则包无法打开，开发者不提供找回途径</string>
+    <string name="privacy_backup_bullet_6">导出包由你自行保管。复制到网盘、聊天工具等第三方后，其流转范围由你决定</string>
     <string name="privacy_backup_bullet_7">导入会用包里的内容覆盖本机同类数据，执行前需逐项确认</string>
     <string name="privacy_section_rights">五、你的权利</string>
     <string name="privacy_rights_bullet_1">你可以随时清除应用数据，以删除本地保存的配置与记录</string>
     <string name="privacy_section_contact">六、联系我们</string>
-    <string name="privacy_contact_body">本隐私策略主体为 %1$s。如有任何关于隐私与数据处理的疑问，可通过代码仓库（%2$s）Issues 联系开发者。</string>
+    <string name="privacy_contact_body">本隐私策略主体为 %1$s。隐私与数据处理的疑问，可经代码仓库（%2$s）Issues、邮箱（%3$s）或作者 B 站主页（%4$s）联系开发者。</string>
+    <!-- 第一责任人（人裁 2026-12-27，同日措辞更正：原「责任人」）：隐私政策全文最底下的署名块 -->
+    <string name="privacy_section_owner">第一责任人</string>
     <string name="privacy_version_fmt">版本：%1$s</string>
     <string name="privacy_effective_fmt">生效时间：%1$s</string>
     <string name="privacy_updated_fmt">修订时间：%1$s</string>
@@ -856,7 +877,7 @@ SOFTWARE.
     </string-array>
 
     <!-- ChatService.kt：失败原因（进聊天错误条） -->
-    <string name="chat_error_reasoning_only">模型只输出了思考过程、没给出回答（上下文或最大 token 不够，被截断了）</string>
+    <string name="chat_error_reasoning_only">模型仅输出思考过程、未给出回答（上下文或最大 token 不足，被截断）</string>
     <string name="chat_error_empty_response">API 响应中没有有效的回复内容</string>
     <string name="chat_error_vision_model_unset">未配置云端识图模型</string>
     <string name="chat_error_vision_empty">识图模型没有返回内容</string>
@@ -893,7 +914,7 @@ SOFTWARE.
     <string name="overlay_bubble_screen_blacklisted">这个应用在黑名单里，不看</string>
     <string name="overlay_bubble_screen_self_window">请先切到要看的应用，再让我识屏</string>
     <string name="overlay_bubble_screen_not_interactive">屏幕熄灭时不支持识屏</string>
-    <string name="overlay_bubble_screen_enabled_not_bound">系统里已启用，但服务没绑上——重启一次手机，或在无障碍里把「梅尔识屏」关掉再开</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">系统已启用，但服务未绑定——重启手机，或在无障碍中关闭「梅尔识屏」后重新开启</string>
     <string name="overlay_bubble_screen_service_unavailable">识屏服务未连接，去系统无障碍里启用</string>
     <string name="overlay_bubble_screen_no_text">没读到屏幕上的文字</string>
     <string name="overlay_bubble_a11y_enabled">已通过 Shizuku 启用「梅尔识屏」无障碍服务</string>
@@ -908,7 +929,7 @@ SOFTWARE.
     <!-- PetFormStore.kt：形象导入/校验失败原因（throw 出去给上层显示） -->
     <string name="petform_error_mkdir">建目录失败</string>
     <string name="petform_error_mkdir_tmp">建临时目录失败</string>
-    <string name="petform_error_no_model_json">包里没有 .model3.json，不是 Live2D 模型</string>
+    <string name="petform_error_no_model_json">包内无 .model3.json，非 Live2D 模型</string>
     <string name="petform_detect_unreadable_fmt">读不到这个文件：%1$s</string>
     <string name="petform_detect_broken_zip_fmt">这个包打不开或已损坏：%1$s</string>
     <string name="petform_error_rename_landing">落地失败（目标已存在？）</string>
@@ -931,20 +952,20 @@ SOFTWARE.
     <string name="petform_wash_err_source_missing">找不到这套形象（可能已被删除）</string>
     <string name="petform_wash_err_not_live2d">只有 Live2D 形象能去水印，图片不行</string>
     <string name="petform_wash_busy">正在另存去水印形象…</string>
-    <string name="petform_wash_err_model_json_missing">这套形象目录里没有 mea.model3.json，无法定位 moc3</string>
-    <string name="petform_wash_err_moc_missing">model3.json 指向的 moc3 不在目录里：%1$s</string>
+    <string name="petform_wash_err_model_json_missing">该形象目录缺少 mea.model3.json，无法定位 moc3</string>
+    <string name="petform_wash_err_moc_missing">model3.json 指向的 moc3 不在目录中：%1$s</string>
     <string name="petform_wash_err_parse">moc3 解析失败：%1$s</string>
     <string name="petform_wash_err_verify">补丁回读校验未通过，未另存；源形象未改动</string>
     <string name="petform_wash_err_failed">另存失败：%1$s（源形象未改动）</string>
-    <string name="petform_wash_done_switched_fmt">已另存并切到「%1$s」：隐藏 %2$d 个网格、改动 %3$d 处，占 %4$s。源形象保持原样，要还原就删掉这套。</string>
+    <string name="petform_wash_done_switched_fmt">已保存并切换到「%1$s」：隐藏网格 %2$d 个、修改 %3$d 处，占比 %4$s。源形象保持不变，删除此套即可还原。</string>
     <string name="petform_wash_reused_switched_fmt">「%1$s」已存在，已切到它（贴图等复用源形象，没有新建）</string>
-    <string name="petform_delete_complete_failed_fmt">删除未完成：补完去水印形象时出错，源形象和派生都保持原样，请重试</string>
+    <string name="petform_delete_complete_failed_fmt">删除未完成：补完去水印形象时出错。源形象与派生均保持原样，请重试</string>
     <string name="petform_wash_nothing">这套没有判出可疑网格，无需另存</string>
-    <string name="petform_wash_refused_fmt">判定目标 %1$d 个，超过上限 %2$d 个，已拒绝另存。目标多到这个数，通常说明判据撞上的是背景、特效等正常元素。</string>
+    <string name="petform_wash_refused_fmt">判定目标 %1$d 个，超出上限 %2$d 个，已拒绝保存。目标数量如此之大，通常说明判定命中了背景、特效等正常元素。</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">内置模型</string>
-    <string name="petform_fail_fmt">形象「%1$s」加载失败，已退回内置渲染（设置里选的仍是它，没改）。选过「原画质」的话，可能是这台机器扛不住这个纹理尺寸——换低一档重新导入；换档重导还不行，就是这套文件本身有问题。技术原因：%2$s</string>
+    <string name="petform_fail_fmt">形象「%1$s」加载失败，已退回内置渲染（设置中所选形象未变）。若选了「原画质」，可能是本机扛不住该纹理尺寸——降一档重新导入；换档仍失败即文件本身有问题。技术原因：%2$s</string>
 
     <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
     <string name="poetry_search_line_failed">检索线失败：%1$s</string>
@@ -1045,8 +1066,8 @@ SOFTWARE.
     <string name="chat_send_failed_hint">发送失败，请检查网络和 API Key</string>
     <string name="chat_error_config_incomplete">尚未配置 API 地址或模型，请先在供应商页填好</string>
     <string name="chat_retry_failed">重试失败</string>
-    <string name="chat_retry_target_unavailable">无法确认这轮的原消息和附件。已保留历史，请重新输入或添加附件后发送。</string>
-    <string name="chat_compact_done_fmt">已把 %1$d 条旧对话压成前情摘要，最近 %2$d 条原样留着</string>
+    <string name="chat_retry_target_unavailable">无法确认本轮原始消息与附件。历史已保留，请重新输入或添加附件后发送。</string>
+    <string name="chat_compact_done_fmt">已将 %1$d 条旧对话压为前情摘要；最近 %2$d 条原样保留</string>
     <string name="chat_compact_failed_hint">压缩失败，历史原样保留</string>
     <!-- error-passthrough A1：兜底句不再顶替真因，真因（判语+网关原文）插在括号里 -->
     <string name="chat_compact_failed_hint_fmt">压缩失败（%1$s），历史原样保留</string>
@@ -1059,26 +1080,26 @@ SOFTWARE.
     <string name="backup_staged_cleared">已清除所选文件</string>
     <string name="backup_select_package_first">请先选择导出包</string>
     <string name="backup_nothing_selected">没有勾选任何类别</string>
-    <string name="backup_import_done_fmt">已导入 %1$d 类内容（共 %2$d 字节），包内导出时间为 %3$s。</string>
+    <string name="backup_import_done_fmt">已导入 %1$d 类内容（共 %2$d 字节）；包内导出时间 %3$s。</string>
     <string name="backup_import_failed_prefix">导入失败：</string>
     <string name="backup_convert_failed_title">数据转换失败</string>
-    <string name="backup_convert_failed_body">这份数据没能转换到当前版本，已原样保留、没有改动任何一个字。请用之前导出的备份包把它导回来。</string>
+    <string name="backup_convert_failed_body">该数据未能转换到当前版本，已原样保留、未作任何改动。请用先前导出的备份包恢复。</string>
     <string name="backup_convert_failed_ok">我知道了</string>
     <string name="migration_convert_blocked_title">旧数据暂未迁移</string>
-    <string name="migration_convert_blocked_body">盘上的旧%1$s是旧版本写的数据，没能转换到当前版本。它已原样留在盘上、一个字没动，应用里暂时看不到这部分内容；等更新到能认它的应用版本后会自动迁移。其余功能不受影响。</string>
+    <string name="migration_convert_blocked_body">盘上旧 %1$s 是旧版本写入的数据，未能转换到当前版本。它原样保留，应用内暂不显示这部分内容；更新到能识别的版本后会自动迁移。其余功能不受影响。</string>
     <string name="backup_export_done_fmt">已导出 %1$d 项内容（%2$d 字节）</string>
     <string name="backup_verify_failed">包校验未通过</string>
     <string name="backup_export_key_unavailable_fmt">本机常驻加密解不开（密钥档），导出中止：%1$s</string>
     <string name="atrest_untrusted">本机引导状态不可信或报不出，常驻加密不提供（详见上方读数）</string>
     <string name="atrest_discard_none">没有可作废的密文，开关已关</string>
     <string name="atrest_discard_done_fmt">已作废 %1$d 项解不开的旧数据，开关关闭</string>
-    <string name="atrest_enabled_done">已开启：聊天、记忆、知识与 API Key 落密文（壁纸与导出包不在范围内）</string>
+    <string name="atrest_enabled_done">已开启：聊天、记忆、知识与 API Key 以密文存储（壁纸与导出包不在范围内）</string>
     <string name="atrest_disabled_done">已还原：本机数据回到明文</string>
     <string name="atrest_migration_aborted_fmt">转换中止：%1$s</string>
     <string name="atrest_step_memory">记忆</string>
     <string name="atrest_step_knowledge">知识</string>
     <string name="atrest_step_chat">聊天</string>
-    <string name="settings_update_url_missing">还没填更新检查地址（在下方填 releases API 地址）。空着 = 不检查。</string>
+    <string name="settings_update_url_missing">未填写更新检查地址（请在下方填入 releases API 地址）。留空即不检查。</string>
     <string name="settings_update_up_to_date_fmt">当前已是最新版本（v%1$s）</string>
     <string name="settings_avatar_unreadable">读不出这张图，换一张试试</string>
     <string name="settings_avatar_save_failed">头像保存失败，再试一次</string>
@@ -1111,9 +1132,9 @@ SOFTWARE.
     <!-- 2xx 但正文坏掉的三档判语（CompletionOutcome，error-passthrough）：
          旧实现把这三种塌成 null 后统一写「模型没有返回…」，用户无从分辨。 -->
     <string name="api_error_no_content">模型返回了空正文，这次没有可展示的内容</string>
-    <string name="api_error_reasoning_only">模型只返回了思考、没有给出正文（通常是上下文或输出上限不够）</string>
+    <string name="api_error_reasoning_only">模型仅返回思考过程、无正文（通常为上下文或输出上限不足）</string>
     <string name="api_error_no_choices">接口没有返回回复内容（响应结构异常）</string>
-    <string name="api_error_max_tokens">模型输出达到 token 上限被截断，这次没有完整结果（可重试或调大输出上限）</string>
+    <string name="api_error_max_tokens">模型输出因 token 上限被截断，本次未产生完整结果（可重试或调大输出上限）</string>
     <!-- 语义检索运行时故障判语（error-passthrough A8，人裁 2026-12-18）：
          判据是「本该有却没有的」——用户选的档位（没装嵌入）与「翻完真无条目」都不进这里。 -->
     <string name="knowledge_search_failed_network">日记检索这次没成功：出网请求失败</string>
@@ -1137,7 +1158,7 @@ SOFTWARE.
     <!-- 批E：加密迁移编排 -->
     <string name="migrator_delete_failed_fmt">%1$s 删不动，旧数据仍在盘上</string>
     <string name="migrator_reverse_in_progress_fmt">存在未完成的反向转换（%1$s），先按原方向续传</string>
-    <string name="migrator_key_missing_cipher_present">密钥不在场但盘上已有密文；生成新钥会把旧数据变成解不开的孤儿，先走「重置加密（旧数据作废）」</string>
+    <string name="migrator_key_missing_cipher_present">密钥缺失而盘上已有密文；生成新钥将使旧数据无法解开，请先执行「重置加密（旧数据作废）」</string>
     <string name="migrator_keystore_generate_failed_fmt">Keystore 密钥生成失败：%1$s</string>
     <string name="migrator_encrypt_failed_fmt">%1$s 加密失败：%2$s</string>
     <string name="migrator_decrypt_aborted_fmt">%1$s 无法解密（密钥档），还原中止：%2$s</string>
@@ -1150,7 +1171,7 @@ SOFTWARE.
     <string name="cipher_file_too_short_fmt">密文文件过短：%1$d 字节</string>
     <string name="cipher_chunk_length_truncated">块长度字段被截断</string>
     <string name="cipher_chunk_length_out_of_range_fmt">块长度 %1$d 越界（剩余 %2$d）</string>
-    <string name="cipher_tag_mismatch_fmt">密文校验失败（密钥已丢失或被更换，数据仍在盘上，%1$d 字节）</string>
+    <string name="cipher_tag_mismatch_fmt">密文校验失败（密钥已丢失或被更换）。数据仍在盘上（%1$d 字节）</string>
     <string name="cipher_key_absent_fmt">Keystore 密钥不在场，%1$d 字节密文无法解开</string>
     <string name="cipher_padding_failed_fmt">密文填充校验失败（密钥档），数据仍在盘上，%1$d 字节</string>
     <string name="cipher_decrypt_unexpected_fmt">密文解密异常：%1$s</string>
@@ -1166,9 +1187,9 @@ SOFTWARE.
     <string name="backup_inspect_missing_manifest">缺 manifest.json</string>
     <string name="backup_inspect_unknown_path_fmt">包内未知路径：%1$s</string>
     <string name="backup_inspect_unregistered_fmt">manifest 未登记该条目：%1$s</string>
-    <string name="backup_inspect_schema_unsupported_fmt">条目 %1$s schema=%2$s 不支持（支持值 %3$s）</string>
+    <string name="backup_inspect_schema_unsupported_fmt">条目 %1$s 的 schema=%2$s 不受支持（支持值：%3$s）</string>
     <string name="backup_inspect_duplicate_entry_fmt">同类别重复条目：%1$s</string>
-    <string name="backup_inspect_size_mismatch_fmt">条目 %1$s 字节数不符：manifest=%2$d 实际=%3$d</string>
+    <string name="backup_inspect_size_mismatch_fmt">条目 %1$s 字节数不符：manifest=%2$d，实际=%3$d</string>
     <string name="backup_inspect_oversize_fmt">文本条目解压后超过 %1$d MiB，拒绝整读进内存</string>
     <string name="backup_format_manifest_unparsable_fmt">manifest.json 无法解析：%1$s</string>
     <string name="backup_format_unsupported_fmt">format 不支持：%1$d（零迁移，不等即拒）</string>
@@ -1187,7 +1208,7 @@ SOFTWARE.
     <string name="tts_model_file_too_large_fmt">文件过大：%1$s</string>
     <string name="tts_model_zip_missing_fmt">资源包缺少模型：%1$s</string>
     <string name="tts_model_import_ok">导入成功</string>
-    <string name="tts_model_zip_invalid_en">英文语音模型包无效：tts.json 不可解析或采样率不是 44100</string>
+    <string name="tts_model_zip_invalid_en">英文语音模型包无效：tts.json 无法解析，或采样率非 44100</string>
     <string name="tts_model_zip_incomplete">导入失败：文件不完整</string>
 
     <!-- 批E：斜杠命令帮助文案（命令名本体不迁） -->
@@ -1222,7 +1243,7 @@ SOFTWARE.
     <string name="settings_embedding_model_ready_desc">端侧向量模型就绪；算好的向量是旁挂派生物，删模型不删向量</string>
     <string name="settings_embedding_model_importing">正在导入语义嵌入模型…</string>
     <string name="settings_embedding_model_not_imported">语义嵌入模型未导入</string>
-    <string name="settings_embedding_model_not_imported_desc">端侧语义嵌入需 Qwen3-Embedding-0.6B int8（模型 + 词表，约 625MB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_embedding_model_not_imported_desc">端侧语义嵌入需 Qwen3-Embedding-0.6B int8（模型＋词表，约 625MB）。自本地 zip 导入；不下载、不随应用打包。</string>
     <string name="settings_embedding_import_wrong_pack_fmt">这个 zip 不是语义嵌入模型包</string>
     <string name="settings_web_search_title">联网搜索</string>
     <string name="settings_web_search_provider">服务商</string>
@@ -1233,7 +1254,7 @@ SOFTWARE.
     <string name="settings_web_search_anysearch_key">AnySearch API Key（可选）</string>
     <string name="settings_web_search_anysearch_key_hint">留空使用匿名档</string>
     <string name="settings_web_search_endpoint">服务基础地址</string>
-    <string name="settings_web_search_endpoint_hint">如 https://api.example.com/v1；服务路径由协议自动拼接</string>
+    <string name="settings_web_search_endpoint_hint">例如 https://api.example.com/v1；服务路径按协议自动拼接</string>
     <string name="settings_web_search_protocol">鉴权协议</string>
     <string name="settings_web_search_protocol_openai">OpenAI 兼容</string>
     <string name="settings_web_search_protocol_anthropic">Anthropic 兼容</string>
@@ -1246,7 +1267,7 @@ SOFTWARE.
     <string name="settings_memory_mode_auto">自动</string>
     <string name="settings_memory_mode_readonly">只读</string>
     <string name="settings_memory_mode_off">关闭</string>
-    <string name="settings_memory_mode_desc">自动=模型可检索与写入；只读=只参考已有条目、不写入；关闭=不注入也不写入（已存条目保留）</string>
+    <string name="settings_memory_mode_desc">自动＝可检索与写入；只读＝仅参考已有条目、不写入；关闭＝不注入也不写入（已存条目保留）</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt、记事本：%1$s</string>
     <string name="settings_summary_chat_simple">System Prompt</string>
     <string name="diary_idle_range">%1$s 至 %2$s · 共 %3$d 天无记录</string>
@@ -1270,25 +1291,23 @@ SOFTWARE.
     <string name="page_intro_voice">这里管发声：主界面朗读、悬浮窗朗读，以及日记自动朗读。</string>
     <string name="page_intro_screen">这里管识屏：让桌宠读屏幕上的文字，或在本机看图。</string>
     <string name="page_intro_chat">这里管对话：人设、记忆与上下文预算。</string>
-    <string name="page_intro_appearance">这里管外观：主题、配色、壁纸，还有形象（可导入立绘或模型）。</string>
+    <string name="page_intro_appearance">外观设置：主题、配色、壁纸与形象（可导入立绘或模型）。</string>
     <string name="page_intro_data">这里管数据：备份、导入导出与存储。</string>
     <string name="game_action_rules">规则</string>
     <string name="game_rules_title">规则 · %1$s</string>
-    <string name="game_rules_gomoku">15×15 棋盘，黑白轮流落子，先连成五子者胜。
+    <string name="game_rules_gomoku">15×15 棋盘，黑白轮流落子，先连五子者胜。
 
-本作为娱乐规则，**不设禁手**——三三、四四、长连都算赢。你和 Mea 对弈，Mea 执白。</string>
-    <string name="game_rules_xiangqi">中国象棋，你执红先行，Mea 执黑。
+娱乐规则，**不设禁手**：三三、四四、长连均计胜。你执黑，Mea 执白。</string>
+    <string name="game_rules_xiangqi">中国象棋：你执红先行，Mea 执黑。
 
-将/帅被将死或困毙（无合法着法且未被将军）即负。本作未实现多次重复局面判和。</string>
-    <string name="game_rules_go">围棋，你执黑先行，Mea 执白。棋盘路数在对局页顶栏切换（9 / 13 / 19 路），切换即重开本局。
+被将死或困毙（无合法着法且未被将军）即负。未实现多次重复局面判和。</string>
+    <string name="game_rules_go">围棋，你执黑先行，Mea 执白。棋盘路数在顶栏切换（9 / 13 / 19 路），切换重开本局。\n\n提子、气、劫已实现；连续两次虚着（Pass）终局，数子判胜负。路数越大单局越长；被围石子未提净时数子有近似，休闲对局可接受。</string>
+    <string name="game_rules_chess">国际象棋：你执白先行，Mea 执黑。
 
-提子、气、劫的基本规则已实现；终局用虚着（Pass）连续两次结束，由数子判定胜负。路数越大单局越长；棋子被围死但未提净时数子会有近似误差，休闲对局接受。</string>
-    <string name="game_rules_chess">国际象棋，你执白先行，Mea 执黑。
+含王车易位、吃过路兵、兵升变；子力不足判和仅覆盖 K vs K 与单马/单象＋王。未实现三次重复局面与 50 回合规则。</string>
+    <string name="game_rules_ludo">飞行棋双人：你执蓝、Mea 执黄，各 4 子。
 
-含王车易位、吃过路兵、兵升变；子力不足判和仅覆盖 K vs K 与单马/单象+王。未实现三次重复局面与 50 回合规则。</string>
-    <string name="game_rules_ludo">飞行棋双人对竞：你执蓝、Mea 执黄，各 4 子。
-
-掷骰 1–6，掷到特定点数才能起飞；棋子沿轨道前进，撞到对方子可将其送回。先让自己的 4 子全部到达终点者胜。</string>
+掷骰 1–6，掷到特定点数方可起飞；棋子沿轨道前进，撞及对方棋子可将其送回起点。率先令 4 子全部抵达终点者胜。</string>
     <string name="game_pace_label">节奏：%1$s</string>
     <string name="game_pace_fast">快</string>
     <string name="game_pace_normal">中</string>
@@ -1305,7 +1324,7 @@ SOFTWARE.
     <string name="game_style_defensive">稳健</string>
     <string name="game_style_balanced">均衡</string>
     <string name="settings_gomoku_style_title">桌宠棋风</string>
-    <string name="settings_gomoku_style_desc">和提示词一样，这是 Mea 的性格之一——决定它下棋偏稳健还是激进。五款棋都遵循，规则不变。</string>
+    <string name="settings_gomoku_style_desc">与提示词一样，这是 Mea 性格的一部分，决定其下棋偏稳健或激进。五种棋规则不变，全部遵循。</string>
 
     <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
     <string name="settings_diary_generation_title">日记</string>
@@ -1320,13 +1339,28 @@ SOFTWARE.
     <string name="settings_daily_opening_on">按今天的待办、昨天的日记与订阅资讯生成，说完进对话历史</string>
     <string name="settings_daily_opening_off">已关闭：不聚合素材、不发请求</string>
     <string name="settings_daily_opening_rss_title">订阅资讯源</string>
-    <string name="settings_daily_opening_rss_hint">填 RSS 地址，每次启动只取当天的条目标题与摘要作为素材。默认没有订阅源。</string>
+    <string name="settings_daily_opening_rss_hint">填写 RSS 地址；每次启动仅取当日条目标题与摘要作为素材。默认无订阅源。</string>
     <string name="settings_daily_opening_rss_add">添加订阅</string>
     <string name="settings_daily_opening_rss_empty">还没有订阅源</string>
     <string name="settings_daily_opening_rss_invalid_url">地址要以 http 或 https 开头</string>
     <string name="settings_daily_opening_rss_duplicate">这个源已经订过了</string>
     <string name="daily_opening_ack_title">每天的开场白</string>
-    <string name="daily_opening_ack_body">每天第一次打开时，会把今天的待办、昨天的日记摘要、以及你订阅的资讯标题与摘要作为素材，发给你配置的 API 生成一段开场白，并写进对话历史。</string>
+    <string name="daily_opening_ack_body">每天首次启动时，将当日待办、昨日日记摘要及订阅资讯的标题与摘要发给你配置的 API，生成开场白并写入对话历史。</string>
+    <string name="talk_now_ack_title">宠物主动找你说话</string>
+    <string name="talk_now_ack_body">宠物会周期性主动对你说话（默认每 30 分钟 ± 5 分钟，每天最多 3 次）：以最近聊天记录为素材发给配置的 API，生成内容写入对话历史，并按当时界面以悬浮窗气泡、页内或通知呈现。</string>
+    <string name="talk_now_channel_name">宠物主动说话</string>
+    <string name="talk_now_channel_desc">宠物主动找你说话时的通知</string>
+    <string name="talk_now_notification_title">宠物主动说了话</string>
+    <string name="settings_talk_now_title">主动说点什么</string>
+    <string name="settings_talk_now_enable">主动找你说话</string>
+    <string name="settings_talk_now_on">会周期性主动找你说话</string>
+    <string name="settings_talk_now_off">不会主动找你说话</string>
+    <string name="settings_talk_now_onlaunch">打开软件时也可能说</string>
+    <string name="settings_talk_now_onlaunch_on">每次打开软件时也可能主动说一句</string>
+    <string name="settings_talk_now_onlaunch_off">只在固定周期主动，打开软件时不主动</string>
+    <string name="settings_talk_now_interval_fmt">主动间隔：%d 秒</string>
+    <string name="settings_talk_now_jitter_fmt">随机偏移：±%d 秒</string>
+    <string name="settings_talk_now_cap_fmt">每天主动上限：%d 次</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>
@@ -1343,7 +1377,7 @@ SOFTWARE.
     <string name="settings_web_search_desc_off">关闭联网</string>
     <string name="settings_web_search_desc_deepseek">DeepSeek检索\n需要主模型为DeepSeek的\n且会花钱</string>
     <string name="settings_web_search_desc_anysearch">AnySearch匿名搜索</string>
-    <string name="settings_web_search_desc_custom">你自己的纯搜索服务\n请求 /search 与 /fetch，按所选协议鉴权</string>
+    <string name="settings_web_search_desc_custom">自有搜索服务\n请求 /search 与 /fetch，按所选协议鉴权</string>
 
     <string name="affection_title">关系</string>
     <string name="affection_back">返回</string>
@@ -1371,7 +1405,7 @@ SOFTWARE.
     <string name="talk_to_mea_draft_kept">已有未发送内容，新选中的文字已复制到剪贴板</string>
 
     <!-- 悬浮窗双击菜单「小工具」折叠合集 -->
-    <string name="overlay_touch_follow_needs_shizuku">未获得 Shizuku 授权，全局跟手不可用（悬浮窗内触摸仍可跟手）</string>
+    <string name="overlay_touch_follow_needs_shizuku">未获 Shizuku 授权，全局跟手不可用（悬浮窗内触摸仍可跟手）</string>
     <string name="overlay_menu_toolbox">小工具</string>
     <string name="settings_section_toolbox">拓展</string>
     <string name="settings_toolbox_enable">启用小工具组</string>
@@ -1403,7 +1437,7 @@ SOFTWARE.
     <string name="settings_asr_model_ready_desc">端侧识别模型就绪；语音只在本机处理、不上传</string>
     <string name="settings_asr_model_importing">正在导入语音识别模型…</string>
     <string name="settings_asr_model_not_imported">语音识别模型未导入</string>
-    <string name="settings_asr_model_not_imported_desc">端侧语音识别需 Paraformer（模型 + 词表 + VAD，约 75MB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_asr_model_not_imported_desc">端侧语音识别需 Paraformer（模型＋词表＋VAD，约 75MB）。自本地 zip 导入；不下载、不随应用打包。</string>
     <string name="settings_asr_import_wrong_pack_fmt">这个 zip 不是语音识别模型包</string>
     <string name="asr_need_import">请先导入端侧语音识别包</string>
     <string name="asr_switch_off">语音识别已关闭：在本页打开后才能用</string>
@@ -1420,7 +1454,7 @@ SOFTWARE.
     <string name="settings_translation_model_ready_desc">整屏翻译模型就绪；文字只在本机处理、不上传</string>
     <string name="settings_translation_model_importing">正在导入端侧翻译模型…</string>
     <string name="settings_translation_model_not_imported">端侧翻译模型未导入</string>
-    <string name="settings_translation_model_not_imported_desc">整屏翻译需 Hy-MT3 q4f16（模型 + 权重 + 词表 + 配置 + 模板，约 1GiB）。从本地 zip 导入，不下载、不打进应用。</string>
+    <string name="settings_translation_model_not_imported_desc">整屏翻译需 Hy-MT3 q4f16（模型＋权重＋词表＋配置＋模板，约 1GiB）。自本地 zip 导入；不下载、不随应用打包。</string>
     <string name="settings_translation_import_wrong_pack_fmt">这个 zip 不是端侧翻译模型包</string>
     <string name="translation_switch_off">整屏翻译已关闭：在本页打开后才能用</string>
     <string name="overlay_menu_screen_translate">整屏翻译</string>
@@ -1437,20 +1471,20 @@ SOFTWARE.
     <string name="overlay_translate_progress_fmt">贴图 %1$d/%2$d …</string>
     <!-- multi-provider 老配置迁移：检测出老单份配置时要求用户为它起一个永久 provider id -->
     <string name="provider_migration_title">给现有服务起个名字</string>
-    <string name="provider_migration_body">应用升级后支持多个 API 服务。你现有的 API 地址和模型会保留，请给这个服务起一个名字（小写字母、数字、连字符，创建后不可改）：</string>
+    <string name="provider_migration_body">本版本支持多个 API 服务。现有 API 地址与模型将保留。请为此服务命名（仅限小写字母、数字、连字符，创建后不可更改）：</string>
     <string name="provider_migration_id_label">服务名称</string>
     <string name="provider_migration_id_hint">例如 deepseek</string>
     <string name="provider_migration_id_invalid">只能用小写字母、数字和连字符，且不能为空</string>
     <string name="provider_migration_confirm">确定并迁移</string>
     <!-- 供应商页（multi-provider） -->
     <string name="provider_page_title">供应商</string>
+    <string name="provider_page_gate_hint">需填服务名（小写、数字、连字符且不重复）、API 地址与首个模型</string>
     <string name="provider_page_subtitle">管理 API 服务与模型，可并存多个</string>
     <string name="provider_page_empty">还没有服务，添加一个</string>
     <string name="provider_page_add">添加服务</string>
     <string name="provider_page_delete">删除服务</string>
     <string name="provider_page_url">API 地址</string>
     <string name="provider_page_first_model">首个模型 ID</string>
-    <string name="provider_page_gate_hint">需填服务名（小写、数字、连字符且不重复）、API 地址与首个模型</string>
     <string name="provider_page_create">创建</string>
     <string name="provider_page_cancel">取消</string>
     <string name="provider_page_edit_title">编辑 %1$s</string>
@@ -1503,7 +1537,7 @@ SOFTWARE.
     <string name="provider_page_compat_thinking_format">思考格式</string>
     <string name="slash_desc_provider">添加、编辑或删除模型提供方</string>
     <string name="backup_provider_name_title">命名供应商</string>
-    <string name="backup_provider_name_body">这个备份来自旧版本，没有供应商信息。请为其中的 API 配置起一个供应商名（创建后不可修改）。</string>
+    <string name="backup_provider_name_body">该备份来自旧版本，不含供应商信息。请为其中的 API 配置指定供应商名（创建后不可修改）。</string>
     <string name="backup_provider_name_label">供应商 ID（小写字母、数字、连字符）</string>
     <string name="backup_provider_name_ok">确定</string>
     <string name="backup_provider_name_invalid">ID 只能用小写字母、数字和连字符</string>
@@ -1542,4 +1576,19 @@ SOFTWARE.
     <string name="shortcut_settings_short">设置</string>
     <string name="shortcut_settings_long">打开 MeaPet 设置</string>
     <string name="shortcut_disabled">快捷方式暂不可用</string>
+
+    <!-- pet-keepalive-system（骨架）：常驻通知 = 保活机器的组成部分（16 层：必要性是保活，非呈现设计） -->
+    <string name="keepalive_channel_name">桌宠在场</string>
+    <string name="keepalive_channel_desc">桌宠保活机器的常驻通知</string>
+    <string name="keepalive_notification_title">桌宠在场</string>
+    <string name="keepalive_notification_text">保活机器运行中</string>
+
+    <!-- pet-keepalive K2（第十九层裁定）：常驻电池优化可后补入口，归「权限管理」页
+         （下游设置页重构后归位，人裁 2026-12-27；原挂「对话」页尾）；豁免非前提，
+         状态行只报现值，不劝导。 -->
+    <string name="settings_battery_optimization_title">电池优化</string>
+    <string name="settings_battery_optimization_allowed">已允许后台运行</string>
+    <string name="settings_battery_optimization_not_allowed">未允许，后台唤醒低频降级（不影响在场）</string>
+    <!-- fast-launch-splash：启动流水线阶段（后台：设置 → 定源 → 模型；加载器 + 下方进度） -->
+    <string name="splash_stage_model">加载模型</string>
 </resources>

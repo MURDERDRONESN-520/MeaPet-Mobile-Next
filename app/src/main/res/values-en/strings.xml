@@ -28,8 +28,8 @@ SOFTWARE.
 
     <!-- 识屏无障碍服务（AI 译，待人审——evidence 登记为待测项） -->
     <string name="screen_rec_accessibility_label">Mel Screen Recognition · Foreground Detection</string>
-    <string name="screen_rec_accessibility_summary">Reads the on-screen text of the current foreground app; to capture screen pixels for on-device text recognition, turn on the \"Image channel (OCR)\" switch separately inside the app</string>
-    <string name="screen_rec_accessibility_description">Once enabled, the Mel desktop pet knows which app is in the foreground, and when you actively trigger \"Screen recognition\" it can read the text shown on that app (the text in accessibility nodes) so the pet can look at the screen and answer. Whether screen pixels get captured is controlled separately by the in-app \"Image channel (OCR)\" switch: while it is off, this service only reads window text and never takes a screenshot; only when you turn it on yourself and the window text is empty will the current screen pixels be captured and the text recognized locally. Screenshots and recognition results are never uploaded and are processed on this device only, solely so the pet can look at the screen and answer. Reading is bound by two gates: while the in-app \"Screen recognition\" master switch is off, nothing is ever read or captured; apps you exclude (blacklist) are never read or captured either. Screen recognition is not supported while the screen is off or locked: nothing is read, no frame is captured and there is no reply.</string>
+    <string name="screen_rec_accessibility_summary">Reads the foreground app\'s on-screen text. Screen-capture text recognition requires turning on \"Image channel (OCR)\" in the app</string>
+    <string name="screen_rec_accessibility_description">When you trigger \"Screen recognition\", reads the foreground app\'s on-screen text so the pet can answer. This service only reads accessibility-node text and never takes screenshots; screen-capture recognition is controlled separately by \"Image channel (OCR)\". Nothing is read when the master switch is off, the app is blacklisted, or the screen is off or locked. Recognition runs locally only; nothing is uploaded.</string>
 
     <!-- i18n L2 试点串（AI 译，待人审） -->
     <string name="settings_language">Language</string>
@@ -42,9 +42,10 @@ SOFTWARE.
     <string name="settings_page_provider">Provider</string>
     <string name="settings_page_mcp">MCP</string>
     <string name="settings_page_tools">Toolbox</string>
-    <!-- Settings restructure (2026-12-26): AI setup / pet setup / character import / app theme / permissions / extensions -->
+    <!-- Settings restructure (2026-12-26): AI setup / desk pet setup / character import / app theme / permissions / extensions
+         (page wording revised by owner decision 2026-12-27: "Pet Setup" → "Desk Pet Setup") -->
     <string name="settings_page_ai_config">AI Setup</string>
-    <string name="settings_page_pet_config">Pet Setup</string>
+    <string name="settings_page_pet_config">Desk Pet Setup</string>
     <string name="settings_page_pet_form">Character Import</string>
     <string name="settings_page_app_theme">App Theme</string>
     <string name="settings_page_permissions">Permissions</string>
@@ -57,22 +58,34 @@ SOFTWARE.
     <string name="settings_perm_section_features">Feature switches</string>
     <string name="settings_perm_section_system">System permissions</string>
     <string name="settings_perm_overlay">Floating window</string>
-    <string name="settings_perm_overlay_on">Window is on — the pet shows on your desktop</string>
-    <string name="settings_perm_overlay_off">Off — the pet window stays hidden</string>
-    <string name="settings_perm_overlay_need_permission">Overlay permission not granted — grant it to enable</string>
+    <string name="settings_perm_overlay_on">On — the pet shows on your desktop</string>
+    <string name="settings_perm_overlay_off">Off</string>
+    <string name="settings_perm_overlay_need_permission">Overlay permission not granted</string>
     <string name="settings_perm_grant">Grant</string>
     <string name="settings_perm_notifications">Notifications</string>
     <string name="settings_perm_microphone">Microphone</string>
     <string name="settings_perm_location">Location (coarse)</string>
     <string name="settings_perm_overlay_window">Display over other apps</string>
+    <!-- Presence revival (self-initiative I7, three modes decided 2026-12-28) -->
+    <string name="settings_revive_title">Revive the pet after boot</string>
+    <string name="settings_revive_desc">Controls boot auto-start only. Opening the app manually is not an exit; /quit or closing the floating window is, after which the pet won\'t auto-start. Being killed by the system is not an exit. The floating window reopens only if it was open last time.</string>
+    <string name="settings_revive_none">Never revive</string>
+    <string name="settings_revive_overlay">Revive only if the window was open</string>
+    <string name="settings_revive_always">Always revive</string>
     <string name="settings_perm_granted">Allowed</string>
     <string name="settings_perm_denied">Not allowed</string>
     <string name="settings_perm_go_settings">Open settings</string>
-    <string name="settings_perm_shizuku_not_installed">Not installed — touch-follow &amp; friends unavailable</string>
+    <string name="settings_perm_shizuku_not_installed">Not installed</string>
     <string name="settings_perm_shizuku_not_running">Not running — start Shizuku first</string>
-    <string name="settings_perm_shizuku_granted">Authorized — touch-follow &amp; friends available</string>
-    <string name="settings_perm_shizuku_denied">Not authorized — tap below to grant touch-read access</string>
+    <string name="settings_perm_shizuku_granted">Authorized</string>
+    <string name="settings_perm_shizuku_denied">Not authorized — tap below to grant</string>
     <string name="settings_perm_shizuku_request">Authorize</string>
+    <string name="shizuku_grant_offer_title">Permissions not fully granted</string>
+    <string name="shizuku_grant_offer_body">Some permissions are not granted yet. Activate them with Shizuku in one tap?</string>
+    <string name="shizuku_grant_offer_confirm">Activate</string>
+    <string name="shizuku_grant_offer_cancel">Not now</string>
+    <string name="shizuku_grant_offer_result_fmt">Activation done: %1$d granted, %2$d failed</string>
+    <string name="settings_perm_shizuku_authorized_button">Authorized</string>
     <string name="settings_page_chat">Chat</string>
     <string name="settings_page_appearance">Appearance</string>
     <string name="settings_page_avatar">Avatar</string>
@@ -92,7 +105,7 @@ SOFTWARE.
     <string name="settings_summary_mcp_count">%1$d servers</string>
     <string name="settings_summary_tools_on">OCR copy/read aloud, screen translation, FPS reading</string>
     <string name="settings_summary_tools_off">Off: overlay menu hides the toolbox group</string>
-    <string name="settings_mcp_intro">Connect remote MCP (Model Context Protocol) servers; their tools become callable by the chat model. Only Streamable HTTP is supported. Tokens stay on this device and are not included in the settings backup by default.</string>
+    <string name="settings_mcp_intro">Connect to remote MCP (Model Context Protocol) servers; their tools become callable by the chat model. Streamable HTTP only. Tokens stay on this device and are excluded from settings backups by default.</string>
     <string name="settings_mcp_empty">No server configured yet.</string>
     <string name="settings_mcp_add">Add server</string>
     <string name="settings_mcp_add_title">Add MCP server</string>
@@ -101,7 +114,7 @@ SOFTWARE.
     <string name="settings_mcp_refreshing">Refreshing…</string>
     <string name="settings_mcp_edit">Edit</string>
     <string name="settings_mcp_confirm_delete_title">Delete MCP server?</string>
-    <string name="settings_mcp_confirm_delete_body">Deleting “%1$s” removes its tools from the model and deletes the saved token.</string>
+    <string name="settings_mcp_confirm_delete_body">Deleting \"%1$s\" removes its tools from the model and deletes the saved token.</string>
     <string name="settings_mcp_name">Name</string>
     <string name="settings_mcp_url">Endpoint URL (https://…/mcp)</string>
     <string name="settings_mcp_auth_header">Auth header</string>
@@ -141,7 +154,7 @@ SOFTWARE.
     <string name="settings_dynamic_color_label">Dynamic color</string>
     <string name="settings_appearance_summary">%1$s · %2$s</string>
     <string name="settings_nav_avatar">Assistant avatar</string>
-    <string name="settings_license_intro">This app uses a per-file dual license: MIT and Apache-2.0. Files owned solely by the maintainer are Apache-2.0; files with other contributors are MIT. Both full texts are bundled below (copied verbatim at build time, byte-identical to the repo)</string>
+    <string name="settings_license_intro">Files are dual-licensed per file: Apache-2.0 for files owned solely by the maintainer, MIT for files with other contributors. Both full texts are bundled below, copied verbatim from the repo at build time (byte-identical)</string>
     <string name="settings_notice_intro">Third-party components are not covered by the MIT license above; each is declared below (also copied verbatim from the repository root)</string>
 
     <!-- SettingsCommon.kt -->
@@ -150,7 +163,7 @@ SOFTWARE.
     <string name="common_disable">Don\'t enable</string>
     <!-- UnifiedAckPage.kt（unified-ack-gates 统一知情页） -->
     <string name="ack_page_title">Read these before you start</string>
-    <string name="ack_page_hint">Each notice appears exactly once: either choice counts as read, and it won\'t ask again. You can still change it later in Settings.</string>
+    <string name="ack_page_hint">Each notice appears exactly once: either choice counts as read, and it will not ask again. The switch can still be changed later in Settings.</string>
     <string name="settings_cd_param_help">%1$s help</string>
 
     <!-- AboutSettings.kt -->
@@ -159,12 +172,15 @@ SOFTWARE.
     <string name="settings_about_tagline">A Live2D-based AI %1$s. Very unfinished, but the first version cost me 0.14B tokens</string>
     <string name="settings_about_toast_dev_enabled">Developer options enabled</string>
     <string name="settings_about_link_model_source">Live2D model source</string>
+    <string name="settings_about_link_author_bilibili">Author\'s Bilibili (FlexiAtom)</string>
     <string name="settings_about_link_repo">Code repository</string>
     <string name="settings_about_link_qq">QQ chat group</string>
+    <!-- About page "Copy author phone" (owner decision 2026-12-27): click writes to clipboard; the number itself lives in AppInfo -->
+    <string name="settings_about_link_author_phone">Copy author phone (FlexiAtom)</string>
     <string name="settings_about_tech_stack">Tech stack: Ayagami (Rust + wgpu) · Jetpack Compose · Ktor · Markwon · Coroutines · GLSurfaceView</string>
     <string name="settings_section_update">Updates</string>
     <string name="settings_update_auto_check">Check for updates on launch</string>
-    <string name="settings_update_auto_check_desc">Silently checks for a new version when the app opens and only prompts when one is found; when off, updates can only be checked manually here</string>
+    <string name="settings_update_auto_check_desc">Silently checks for a new version when the app opens and prompts only when an update is found; when off, check manually here</string>
     <string name="settings_update_url_label">Update check URL (releases API)</string>
     <string name="settings_update_url_placeholder">Leave empty = don\'t check for updates</string>
     <string name="settings_update_url_hint">Gitee: https://gitee.com/api/v5/repos/owner/repo/releases  GitHub: https://api.github.com/repos/owner/repo/releases/latest</string>
@@ -175,9 +191,9 @@ SOFTWARE.
     <string name="settings_privacy_export_log">Export logs</string>
     <string name="settings_privacy_exporting_log">Exporting logs…</string>
     <string name="settings_section_license">Open-source licenses</string>
-    <string name="settings_license_mit_full">Full MIT license text</string>
+    <string name="settings_license_apache_full">Full Apache-2.0 license text</string>
     <string name="settings_section_icons">Open-source icons</string>
-    <string name="settings_icons_attribution">Interface icons are from Material Design Icons (Pictogrammers), used under the Apache License 2.0.</string>
+    <string name="settings_icons_attribution">Most icons are from Material Design Icons (Pictogrammers), used under the Apache License 2.0; a few were drawn by FlexiAtom.</string>
 
     <!-- ProviderSettings.kt -->
     <string name="settings_section_api">API configuration</string>
@@ -193,12 +209,12 @@ SOFTWARE.
     <string name="settings_model_selected_cd">Selected</string>
     <string name="settings_param_temperature_fmt">Temperature: %1$.2f</string>
     <string name="settings_param_temperature_help_title">Temperature (randomness)</string>
-    <string name="settings_param_temperature_help">Controls how random replies are. Lower values make the model prefer high-probability words, so answers are steadier and stick closer to the persona; higher values give more varied, surprising wording, but drift off-topic or contradict themselves more easily.\n\nFor casual pet chat, 0.8–1.2 is suggested; drop below 0.3 when it must follow instructions strictly.\n\nNote: 0 does not guarantee identical output every time; some providers cap at 1.0, and reasoning models ignore this parameter.</string>
+    <string name="settings_param_temperature_help">Controls how random replies are. Lower values make the model prefer high-probability words — steadier, more on-persona; higher values give more varied wording but drift off-topic or contradict more easily.\n\nCasual chat: 0.8–1.2. Strict instruction-following: below 0.3.\n\nZero does not guarantee identical output; some providers cap at 1.0, and reasoning models ignore this parameter.</string>
     <string name="settings_param_max_tokens_fmt">Max tokens: %1$d</string>
     <string name="settings_context_window_label">Model context window (tokens)</string>
-    <string name="settings_context_window_help_fmt">Window of %1$d tokens; the budget already subtracts the %2$d-token output reserve plus headroom. Lowering this never deletes history.</string>
+    <string name="settings_context_window_help_fmt">Window of %1$d tokens; the budget already subtracts the %2$d-token output reserve plus headroom. Lowering this value never deletes history.</string>
     <string name="settings_context_window_invalid">Enter an integer greater than 0 (token count)</string>
-    <string name="settings_context_window_too_small_fmt">This window cannot fit the %1$d-token output reserve plus headroom — lower MaxToken above, or enter a larger window</string>
+    <string name="settings_context_window_too_small_fmt">This window cannot fit the %1$d-token output reserve plus headroom — lower MaxToken above, or enter a larger window value</string>
 
     <!-- AppearanceSettings.kt（含主题预设名） -->
     <string name="settings_section_form">Pet</string>
@@ -213,11 +229,11 @@ SOFTWARE.
     <string name="settings_slash_alpha_fmt">Command preview opacity: %1$d%%</string>
         <string name="settings_overlay_auto">Use automatic ratio</string>
     <string name="settings_overlay_touch_follow">Follow finger</string>
-    <string name="settings_overlay_touch_follow_desc">The model turns toward your finger anywhere on screen (needs Shizuku to read touches; without it only touches inside the overlay follow)</string>
+    <string name="settings_overlay_touch_follow_desc">The model turns to look wherever your finger moves on screen (requires Shizuku to read touches; without it, only touches inside the overlay are tracked)</string>
     <string name="settings_overlay_touch_locked">Lock floating window (touch-through)</string>
-    <string name="settings_overlay_touch_locked_desc">When locked, the floating window ignores all touches and taps pass straight through to apps below; unlock here too. Tapping the overlay 5 times in a row also asks</string>
+    <string name="settings_overlay_touch_locked_desc">When locked, the floating window ignores all touches and taps pass through to the apps below; unlock it here as well. Tapping the overlay 5 times in a row also shows this prompt</string>
     <string name="overlay_edit_mode_hint">Drag the corners to resize. Tap inside to exit editing</string>
-    <string name="overlay_ask_lock_text">Repeated taps detected. Lock the floating window? Once locked it will not respond to any touches (they pass through to apps below). You can unlock it in app settings</string>
+    <string name="overlay_ask_lock_text">Repeated taps detected. Lock the floating window? Once locked it ignores all touches (they pass through to the apps below); you can unlock it in app settings</string>
     <string name="overlay_ask_lock_confirm">Lock</string>
     <string name="overlay_ask_lock_cancel">Cancel</string>
     <string name="overlay_touch_locked_on">Floating window locked: touch passes through</string>
@@ -278,7 +294,7 @@ SOFTWARE.
     <string name="settings_retry">Retry</string>
     <string name="settings_import_local">Import from local storage</string>
     <string name="settings_tts_not_downloaded">Voice model not downloaded</string>
-    <string name="settings_tts_not_downloaded_desc">About 84MB (Chinese, English and Japanese in one pack); voices unlock after the download. If the network is restricted, import from a local zip</string>
+    <string name="settings_tts_not_downloaded_desc">About 84MB (Chinese, English and Japanese in one pack); voice unlocks after download. If the network is restricted, import from a local zip</string>
     <string name="settings_tts_not_downloaded_no_url">No model download URL configured; import from a local zip</string>
     <string name="settings_tts_download">Download model</string>
 
@@ -286,27 +302,27 @@ SOFTWARE.
     <string name="settings_poetry_section">Classical poetry</string>
     <string name="settings_poetry_enable">Tap the floating pet to fetch a poem line</string>
     <string name="settings_poetry_dialog_title">Tap-to-fetch poetry is enabled</string>
-    <string name="settings_poetry_dialog_body">Tapping the floating pet sends one random poem request to a third-party service:\n· What leaves this machine: none of your words are sent (the source accepts no keywords; only your network address is visible to the request);\n· Request URL: %1$s;\n· Failure fallback: on timeout or empty result no poem is shown — just one line in the local log.</string>
+    <string name="settings_poetry_dialog_body">Tapping the floating pet sends one random poem request to a third-party service:\n· None of your words are sent (the source accepts no keywords; only your network address is visible); request URL: %1$s\n· On timeout or empty result, no poem is shown — just one line in the local log.</string>
     <string name="settings_poetry_search_section">Any keyword</string>
     <string name="settings_poetry_search_enable">Search line (web search by keyword)</string>
     <string name="settings_poetry_search_keywords_label">Search keywords (comma-separated)</string>
     <string name="settings_poetry_search_keywords_empty">When keywords are empty this line sits out — tapping triggers no search</string>
     <string name="settings_poetry_search_keywords_fmt">%1$d active; each tap draws one at random: %2$s</string>
     <string name="settings_poetry_search_dialog_title">The search line is enabled</string>
-    <string name="settings_poetry_search_dialog_body">This line does two things:\n· On each tap it draws one word at random from the \"Search keywords\" list and sends it as a search request to a third-party web search service (without your other words or screen content); request URL: %1$s;\n· The returned third-party web text snippets (normalized traditional→simplified, each truncated) are sent to your configured API URL so the chat model condenses them into one line of at most 60 characters, which then goes into the bubble and the voice — this is third-party content and only affects what the bubble and voice say;\n· Failure fallback: when the connection fails / times out / yields no usable text / the model summary fails, that tap falls back to the zone voice with an error notice; it won\'t silently read the raw search text or anything else.</string>
+    <string name="settings_poetry_search_dialog_body">· Each tap draws one word at random from \"Search keywords\" and sends it to a third-party search service (without your other words or screen content); request URL: %1$s\n· Returned web snippets (traditional→simplified, truncated) are condensed by the chat model into one line of at most 60 characters, then shown in the bubble and voice; the summary is third-party content and only affects the bubble and voice\n· On failure (connection error / timeout / no result / summary failed), the tap falls back to the zone voice with an error; it won\'t silently read the raw text</string>
     <string name="settings_dialog_tap_to_close">Tap anywhere to close</string>
 
     <!-- Diary generation first-time notice (diary④): material leaves the device, must be seen first; declining is a valid steady state -->
     <string name="knowledge_ack_title">Let your pet keep a diary?</string>
-    <string name="knowledge_ack_body">Each day you first open the app, your pet backfills diary entries for days not yet written. Writing one entry sends that day\'s material to the API you configured, possibly including: your chat history, memories formed that day, and screen text captured by screen recognition. Also, when you ask about the past, it may send your question along with excerpts of diary entries to the API to find relevant memories (the fallback used when no on-device embedding model is installed). The first run backfills every unwritten day in one go — with many days it can take a while. Confirm to start; \"Not now\" skips this round, and you\'ll be asked again next time.</string>
+    <string name="knowledge_ack_body">On first open each day, the pet backfills diary entries for unwritten days. Writing sends that day\'s material to your configured API — it may include chat history, that day\'s memories, and screen text from screen recognition. When you ask about the past, it may also send your question and diary excerpts to the API to find related memories. The first backfill starts from the earliest unwritten day and may take a while. Confirm to start; \"Not now\" skips this round and asks again next time.</string>
     <string name="upgrade_backup_title">Export a backup first</string>
-    <string name="upgrade_backup_body">The app was just upgraded. Choose one of the following before your data is converted:\n\n"Export backup and continue" — export a full backup first. If anything goes wrong during conversion, it is the only way to get your data back exactly as it was. A backup with a forgotten password cannot be opened, so keep it safe.\n\n"Skip export, accept risk" — continue converting without a backup. If conversion goes wrong, your data may be unrecoverable, and you accept that consequence.</string>
+    <string name="upgrade_backup_body">Version upgrade complete. Before your data is converted, choose one:\n\n \"Export backup and continue\" — export a full backup first; it is the only way to recover your data if conversion fails (a backup with a forgotten passphrase cannot be opened — keep it safe).\n\n \"Skip export, accept risk\" — convert without a backup; if conversion fails, your data may be unrecoverable, at your own risk.</string>
     <string name="upgrade_backup_confirm">Export backup and continue</string>
     <string name="upgrade_backup_dismiss">Skip export, accept risk</string>
     <string name="knowledge_backfill_wait_title">Writing your diary</string>
     <string name="knowledge_backfill_wait_status">Backfilling day by day: day %1$d of %2$d</string>
-    <string name="knowledge_backfill_wait_status_api">Writing %1$s: waiting for the model… (%2$d of %3$d days done)</string>
-    <string name="knowledge_backfill_wait_note">This window stays open until it finishes; quitting the app midway is safe — it resumes next launch.</string>
+    <string name="knowledge_backfill_wait_status_api">Backfilling %1$s: waiting for the model response… (%2$d of %3$d days done)</string>
+    <string name="knowledge_backfill_wait_note">This dialog stays open until the write finishes; quitting the app midway is safe — it resumes on the next launch.</string>
 
     <!-- Diary shell (DiaryPage / OverlayMenu / slash command): list/detail/edit + two entries -->
     <string name="common_diary">Diary</string>
@@ -353,7 +369,7 @@ SOFTWARE.
     <string name="settings_pet_detect_image">Detected an image</string>
     <string name="settings_pet_detect_live2d_fmt">Detected a Live2D package (%1$d models)</string>
     <string name="settings_pet_detect_empty">This file is empty (0 bytes)</string>
-    <string name="settings_pet_detect_unknown">Can\'t tell what this file is: neither a decodable image nor a Live2D package containing .model3.json</string>
+    <string name="settings_pet_detect_unknown">Unrecognized file: neither a decodable image nor a Live2D package containing .model3.json</string>
     <string name="settings_petform_builtin">Built-in form</string>
     <string name="settings_petform_builtin_sub">Shipped with the app</string>
     <string name="settings_petform_prefix_png">"Image · "</string>
@@ -391,17 +407,19 @@ SOFTWARE.
 
     <!-- DeveloperSettings.kt -->
     <string name="settings_dev_click_probability">Tap probability</string>
-    <string name="settings_dev_probability_desc">While the switch is on, each tap still uses this probability (0–100) to decide whether a poem is actually fetched; 0 = never, 100 = every time.</string>
+    <string name="settings_dev_probability_desc">With the switch on, each tap still uses this probability (0–100) to decide whether a poem is actually fetched; 0 = never, 100 = always.</string>
     <string name="settings_dev_probability_label" formatted="false">Probability (%)</string>
-    <string name="settings_dev_search_probability_desc">Search-line probability (joins the draw when keyword search is active): the two lines draw separately, with search taking priority; 0 = never, 100 = every time. The default is 100 and doesn\'t affect the random line\'s probability.</string>
+    <string name="settings_dev_search_probability_desc">Search-line probability (participates in the draw when keyword search is active): the two lines draw separately, search takes priority; 0 = never, 100 = always. Default 100; independent of the random-line probability.</string>
     <string name="settings_dev_search_probability_label" formatted="false">Search-line probability (%)</string>
+    <string name="settings_dev_reset_opening_guard">Reset daily opening guard</string>
+    <string name="settings_dev_reset_opening_guard_desc">Clears the \"opening already run today\" record so the next hot start can rerun the daily opening (used to re-verify the three-route re-run); toggles, ack state and API config are untouched.</string>
     <string name="settings_dev_show_tap_zones">Show touch T-zones</string>
-    <string name="settings_dev_show_tap_zones_desc">Draws the main screen\'s hit boxes and zone lines: red boxes = regions where a tap only counts if it lands, green lines = the upper-body boundary and the left/right lower-body boundaries, and the intersection is always the rectangle\'s center (it moves with the form and can\'t be placed separately). What is drawn is exactly the geometry used for hit-testing, so if the box and the character don\'t line up, they truly don\'t.</string>
+    <string name="settings_dev_show_tap_zones_desc">Draws hit boxes and zone lines on the main screen: red boxes = tappable regions, green lines = upper-body and left/right lower-body boundaries, intersections = rectangle centers (they move with the form and cannot be placed separately). What you see is exactly the hit-test geometry: if a box does not line up with the character, it genuinely does not.</string>
 
     <!-- DataSettings.kt（备份导出/导入） -->
     <string name="settings_data_export">Export</string>
     <string name="settings_data_import">Import</string>
-    <string name="settings_data_export_desc">The checked items are written into one AES-256-encrypted zip and handed to a location you choose in the system panel; it never touches the network.</string>
+    <string name="settings_data_export_desc">The selected content is written into a single AES-256-encrypted zip and saved to a location you choose in the system panel; it never goes over the network.</string>
     <string name="backup_cat_settings">Settings</string>
     <string name="backup_cat_credentials">API Keys</string>
     <string name="backup_cat_memory">Memory</string>
@@ -415,7 +433,8 @@ SOFTWARE.
     <string name="backup_cat_music">Music library</string>
     <string name="backup_cat_local_state">Local state (search history / clear record)</string>
 
-    <!-- Overlay foreground-service notification while music plays (music-player) -->
+    <!-- Keep-alive machine persistent notification (1002/pet_keepalive) while music plays (music-player;
+         host moved from overlay to machine in M migration 12-26; key name kept for compatibility) -->
     <string name="music_overlay_playing">Pet background music</string>
     <string name="music_action_previous">Previous</string>
     <string name="music_action_play_pause">Play or pause</string>
@@ -524,9 +543,9 @@ SOFTWARE.
     <string name="file_picker_save">Save here</string>
     <string name="file_picker_confirm">Select</string>
     <string name="settings_data_what_inside_title">What\'s inside the export package</string>
-    <string name="settings_data_what_inside_body">· What goes in: the categories you checked. The settings category carries only %1$d preferences (API URL, model name, temperature, theme, voice switches, etc.);\n· What stays out: the API Key, all privacy grants and consent marks, developer options — the Key must be re-entered after switching devices, and that is intentional;\n· Chats and memory go in verbatim as they were on disk, with no format conversion; the wallpaper goes in as the currently applied original image, keeping its original file name;\n· Protection is AES-256, and the passphrase is your only key: this app offers no recovery path whatsoever — a mistyped or forgotten passphrase means the package can never be opened;\n· The file is written to the location you choose; it never touches the network.</string>
+    <string name="settings_data_what_inside_body">· Included: the categories you checked. Settings carry only %1$d preferences (API URL, model, temperature, theme, etc.)\n· Excluded: API Key, privacy grants, developer options — the Key must be re-entered after switching devices, by design\n· Chats, memory, and wallpaper are included verbatim, with no format conversion\n· AES-256 encrypted; the passphrase is the only key and cannot be recovered if forgotten\n· Written to the location you choose; never touches the network</string>
     <string name="settings_data_confirm_overwrite_title">Confirm import and overwrite</string>
-    <string name="settings_data_confirm_overwrite_body">The contents of the package will overwrite the following on this device: %1$s.\nIf any step fails, it will try to roll everything back, but a rollback isn\'t guaranteed to succeed; if your current chats and memory matter, export first and then import.</string>
+    <string name="settings_data_confirm_overwrite_body">The package will overwrite the following on this device: %1$s.\nIf any step fails, a full rollback will be attempted, but success is not guaranteed; if your current chats and memory matter, export before importing.</string>
     <string name="settings_data_confirm_overwrite_ok">Confirm overwrite import</string>
     <string name="settings_data_confirm_overwrite_cancel">Not now</string>
     <string name="settings_data_summary_none">No category checked</string>
@@ -555,8 +574,8 @@ SOFTWARE.
     <string name="settings_data_mgmt_count_bytes_fmt">%1$d items · %2$s</string>
     <string name="settings_data_cleared_fmt">Cleared %1$s (%2$d items)</string>
     <string name="settings_data_confirm_clear_title">Confirm clear</string>
-    <string name="settings_data_confirm_clear_body">This will clear all of “%1$s” on this device. Clearing is irreversible: there is no recycle bin and no undo window, and cleared content can only be restored from a backup package exported beforehand.</string>
-    <string name="settings_data_confirm_clear_settings_extra">This row empties the whole settings table: placement, language, theme, provider configuration and everything else — equivalent to a factory reset. API keys and consent flags are included.</string>
+    <string name="settings_data_confirm_clear_body">This will erase all of \"%1$s\" on this device. Erasure is irreversible: no recycle bin, no undo — erased content can only be restored from a backup exported beforehand.</string>
+    <string name="settings_data_confirm_clear_settings_extra">This row empties the entire settings table: placement, language, theme, provider configuration — everything, equivalent to a factory reset. Keys and consent flags are included.</string>
     <string name="settings_data_confirm_clear_ok">Confirm clear</string>
     <string name="settings_data_confirm_clear_cancel">Not now</string>
 
@@ -567,22 +586,22 @@ SOFTWARE.
     <string name="settings_protection_untrusted">This device is untrusted or reports no boot state; the feature isn\'t offered</string>
     <string name="settings_protection_on">On: new writes and existing data all land as ciphertext</string>
     <string name="settings_protection_off">Off (factory default): the disk stores plaintext</string>
-    <string name="settings_protection_unlocked_boot">This device\'s boot state isn\'t the locked profile (%1$s). An unlocked device is managed by its owner; at-rest encryption is no longer necessary, isn\'t offered here, and there is no \"enable anyway\".</string>
-    <string name="settings_protection_unreadable_boot">This device\'s boot state can\'t be read (%1$s); when it can\'t be reported, we treat it as untrusted — at-rest encryption isn\'t offered.</string>
-    <string name="settings_protection_trusted">The trusted verdict comes from the device\'s self-reported boot-lock state (%1$s). We can\'t vouch for a device\'s self-reported reading.</string>
+    <string name="settings_protection_unlocked_boot">The device boot state is not the locked profile (%1$s). An unlocked device is managed by its owner; at-rest encryption is no longer necessary, is not offered here, and there is no \"enable anyway\" option.</string>
+    <string name="settings_protection_unreadable_boot">The boot state of this device cannot be read (%1$s); when it cannot be reported, it is treated as untrusted and at-rest encryption is not offered.</string>
+    <string name="settings_protection_trusted">The trusted verdict is based on the boot-lock state self-reported by the device (%1$s); we cannot vouch for a self-reported reading.</string>
     <string name="settings_protection_progress_fmt">Converting %1$d/%2$d</string>
     <string name="settings_protection_step_done_fmt">" · Just finished: %1$s"</string>
-    <string name="settings_protection_leftover_fmt">The previous %1$s didn\'t finish (%2$d/%3$d steps done). A half-finished state doesn\'t destroy data — every file states for itself whether it\'s ciphertext or plaintext; just run it to completion.</string>
+    <string name="settings_protection_leftover_fmt">The previous %1$s did not finish (%2$d/%3$d steps done). An interrupted run does not corrupt data — each file marks itself as ciphertext or plaintext; simply run it to completion.</string>
     <string name="settings_protection_direction_enable">Enable (plaintext → ciphertext)</string>
     <string name="settings_protection_direction_restore">Restore (ciphertext → plaintext)</string>
     <string name="settings_protection_resume">Resume and finish the conversion</string>
-    <string name="settings_protection_inconsistent">The switch and the data on disk disagree (the conversion was interrupted by some other write). Applying it once more converges.</string>
+    <string name="settings_protection_inconsistent">The switch and the data on disk disagree (conversion was interrupted by another write). Apply once more to converge.</string>
     <string name="settings_protection_reapply">Apply again</string>
-    <string name="settings_protection_bl_warning">Planning to unlock the Bootloader or flash the device? That rotates the keys, and local data will never decrypt again. Before taking that step, turn encryption off here and let the restore finish.</string>
-    <string name="settings_protection_key_missing">There is ciphertext on disk, but this device\'s key is gone (a signature change, flashing, or clearing data all do this). The app can\'t save it — the only way forward is to invalidate that old data and start clean.</string>
+    <string name="settings_protection_bl_warning">Unlocking the Bootloader or flashing rotates the keys; local data will become undecryptable afterwards. Before doing so, turn encryption off here and wait for the restore to finish.</string>
+    <string name="settings_protection_key_missing">Ciphertext exists on disk, but this device key is gone (changing the signature, flashing, or clearing data all cause this). The app cannot recover it — the only way forward is to discard that data and start clean.</string>
     <string name="settings_protection_reset">Reset encryption (old data invalidated)</string>
     <string name="settings_protection_discard_title">Invalidate undecryptable old data?</string>
-    <string name="settings_protection_discard_body">This deletes the local chat and memory ciphertext files, clears the undecryptable API Key, and turns off at-rest encryption. What is deleted cannot be recovered. If you want to continue, export once from the system panel first — but note: decrypting for export depends on this same key; on a device that has lost the key, this content can\'t be exported.</string>
+    <string name="settings_protection_discard_body">This deletes local chat and memory ciphertext files, clears the undecryptable API key, and disables at-rest encryption. Deletions are irreversible. Export from the system panel before continuing — note: decryption for export requires this same key, so content on a device that lost the key cannot be exported.</string>
     <string name="settings_protection_discard_ok">Confirm discard</string>
     <string name="settings_protection_discard_cancel">Leave it alone</string>
 
@@ -592,7 +611,8 @@ SOFTWARE.
     <string name="settings_screen_master_bound">On: readable by default except the blacklist</string>
     <string name="settings_screen_master_not_bound">On, but the foreground detection service isn\'t bound; nothing can be read right now</string>
     <string name="settings_screen_master_absent">On, but the foreground detection service isn\'t enabled; nothing can be read right now</string>
-    <string name="settings_screen_master_off_hint">The master switch is off: the three blocks below (Image channel / Periodic look / Blacklist) are greyed out; open this toggle first to interact with them.</string>
+    <string name="settings_screen_master_off_hint">The master switch is off: the three blocks below (image channel / periodic look / blacklist) are disabled; turn it on first to use them.</string>
+    <string name="settings_screen_master_in_permissions">The screen recognition master switch is under Permissions</string>
     <string name="settings_screen_section_channel">Image channel</string>
     <string name="settings_screen_ocr_on">OCR on</string>
     <string name="settings_screen_ocr_off">OCR off</string>
@@ -614,18 +634,18 @@ SOFTWARE.
     <string name="settings_screen_cloud_model_label">Cloud vision model</string>
     <string name="settings_screen_cloud_model_hint">e.g. qwen-vl-max; leave empty to skip the two-model branch</string>
     <string name="settings_screen_cloud_probe">Detect vision capability</string>
-    <string name="settings_screen_cloud_fail_fmt">Cloud vision has failed %1$d times in a row and has fallen back to local screen reading. Change the configuration or re-run the detection to recover.</string>
-    <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud branch is greyed out: to switch to cloud, first turn off \"Enable local vision\" below.</string>
+    <string name="settings_screen_cloud_fail_fmt">Cloud vision failed %1$d times in a row and has fallen back to local screen reading; change the configuration or re-run detection to recover.</string>
+    <string name="settings_screen_cloud_locked">Local vision is selected, so the cloud option is disabled: to switch to cloud, first turn off \"Enable local vision\" below.</string>
     <string name="settings_screen_local_enable">Enable local vision</string>
     <string name="settings_screen_local_need_model">Import the vision model on this page first</string>
-    <string name="settings_screen_local_on">On: screenshots and images you attach in chat are looked at on this device (on-device text reading + looking, costs 10–30 extra seconds)</string>
+    <string name="settings_screen_local_on">On: screenshots and chat images are processed on this device (on-device reading and vision, 10–30 extra seconds)</string>
     <string name="settings_screen_local_off">Off: this device does not look at images — screenshots read text only, and chat images are no longer looked at on-device</string>
-    <string name="settings_screen_local_locked">The cloud channel is selected, so the local branch is greyed out: to switch to on-device looking, first turn off both cloud options above.</string>
+    <string name="settings_screen_local_locked">The cloud channel is selected, so local options are disabled: to use on-device vision, first turn off both cloud options above.</string>
     <string name="settings_screen_section_auto">Periodic look</string>
     <string name="settings_screen_auto_enable">Enable periodic look</string>
     <string name="settings_screen_auto_on">On: looks at the screen and replies every x±P seconds (skips when the screen is off; failures stay quiet)</string>
     <string name="settings_screen_auto_off">Off: it only looks when you ask it to</string>
-    <string name="settings_screen_auto_rhythm">Trigger rhythm: one attempt every x seconds, plus a ±P second random offset. While the screen is off it is skipped outright and stays silent; unreadable screens stay quiet too.</string>
+    <string name="settings_screen_auto_rhythm">Trigger rhythm: one attempt every x seconds plus a ±P-second random offset. Skipped silently while the screen is off; unreadable screens also stay quiet.</string>
     <string name="settings_screen_auto_interval_fmt">Interval x: about %1$d seconds</string>
     <string name="settings_screen_auto_jitter_fmt">Random offset P: ± %1$d seconds</string>
     <string name="settings_screen_auto_summary_off">Off</string>
@@ -635,8 +655,8 @@ SOFTWARE.
     <string name="settings_screen_service_bound">Foreground detection: enabled</string>
     <string name="settings_screen_service_not_bound">Foreground detection: enabled but not connected</string>
     <string name="settings_screen_service_absent">Foreground detection: not enabled</string>
-    <string name="settings_screen_service_bound_desc">The accessibility service is running and can sense the current foreground app (app name only; no screen content is read)</string>
-    <string name="settings_screen_service_bound_notice">The toggle in system settings is already on, but the service won\'t bind: this isn\'t a settings problem on your side — the system side fails to bind it. It\'s common after the device has been up a long time and the service connection pool is full (especially noticeable when many accessibility and overlay services are running at once).\nTwo things to try: reboot the phone once; or toggle \"Mel Screen Recognition\" off and back on in the system accessibility list. If it still fails, turn off a few unused accessibility services and come back to enable this one.</string>
+    <string name="settings_screen_service_bound_desc">The accessibility service is running and can detect the current foreground app (app name only; no screen content is read)</string>
+    <string name="settings_screen_service_bound_notice">The system toggle is already on, but the service won\'t bind — not your settings; the system side fails to bind it, common after the device has been up a long time and the service connection pool is full.\nTwo things to try: reboot the phone once; or toggle \"Mel Screen Recognition\" off and back on in the accessibility list. If it still fails, turn off a few unused accessibility services, then enable this one.</string>
     <string name="settings_screen_open_system_settings">Enable in system settings</string>
     <string name="settings_import_failed">Import failed</string>
     <!-- Local model cards and the local-vision summary (restored in dlc-as-plain-import step 2) -->
@@ -646,14 +666,14 @@ SOFTWARE.
     <string name="settings_ocr_model_importing">Importing the OCR model…</string>
     <string name="settings_ocr_model_importing_desc">Unpacking resource bundle, please wait</string>
     <string name="settings_ocr_model_not_imported">OCR model not imported</string>
-    <string name="settings_ocr_model_not_imported_desc">On-device text recognition needs the PP-OCRv4 models (detection + recognition + dictionary, about 15MB). Import from a local zip; not downloaded and not bundled with the app.</string>
+    <string name="settings_ocr_model_not_imported_desc">On-device text recognition requires the PP-OCRv4 model (detection + recognition + dictionary, about 15MB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_ocr_import_wrong_pack_fmt">This zip is not the local text-recognition model pack</string>
     <string name="settings_vision_model_ready">Vision model imported</string>
     <string name="settings_vision_model_ready_desc">The on-device vision model is ready; images are inferred only on this device and never uploaded</string>
     <string name="settings_vision_model_importing">Importing the vision model…</string>
     <string name="settings_vision_model_importing_desc">The three files total about 262MB; unpacking takes a moment</string>
     <string name="settings_vision_model_not_imported">Vision model not imported</string>
-    <string name="settings_vision_model_not_imported_desc">On-device vision needs SmolVLM2-256M (vision encoder / decoder / embeddings / tokenizer, about 262MB). Import from a local zip; nothing is downloaded.</string>
+    <string name="settings_vision_model_not_imported_desc">On-device image understanding requires SmolVLM2-256M (vision encoder / decoder / embeddings / tokenizer, about 262MB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_vision_import_wrong_pack_fmt">This zip is not the local vision model pack</string>
     <string name="settings_screen_local_section">Import a local vision model</string>
     <string name="settings_screen_local_ready">Model imported</string>
@@ -664,14 +684,14 @@ SOFTWARE.
     <string name="settings_shizuku_not_running">Shizuku: installed, not running</string>
     <string name="settings_shizuku_no_permission">Shizuku: running, not authorized</string>
     <string name="settings_shizuku_granted_fmt">Shizuku: authorized (v%1$s)</string>
-    <string name="settings_shizuku_not_installed_desc">To use the Shizuku channel, install Shizuku first (moe.shizuku.privileged.api). Not having it is fine: screen recognition still goes through accessibility.</string>
-    <string name="settings_shizuku_not_running_desc">In the Shizuku app, start the server with \"Wireless debugging\" or root. Until then, screen recognition still goes through accessibility.</string>
-    <string name="settings_shizuku_blocked_desc">An authorization request was denied before — tapping here again won\'t show a dialog; open the Shizuku app and allow this app manually.</string>
+    <string name="settings_shizuku_not_installed_desc">To use the Shizuku channel, install Shizuku (moe.shizuku.privileged.api) first. Without it, screen recognition continues to use accessibility.</string>
+    <string name="settings_shizuku_not_running_desc">Start the server in the Shizuku app via \"Wireless debugging\" or root. Until then, screen recognition continues to use accessibility.</string>
+    <string name="settings_shizuku_blocked_desc">An authorization request was denied previously — tapping here again shows no dialog; allow this app manually in the Shizuku app.</string>
     <string name="settings_shizuku_request">Request authorization</string>
-    <string name="settings_blacklist_intro">Below are the apps that can be read: turning a switch off = excluding it into the blacklist (the pet never reads it). Excluded apps are listed in the \"Excluded\" section above and can be removed anytime.</string>
+    <string name="settings_blacklist_intro">Apps below are readable: switching one off excludes it into the blacklist (the pet never reads it). Excluded apps are listed in the \"Excluded\" section above and can be restored anytime.</string>
     <string name="settings_blacklist_loading">Loading…</string>
     <string name="settings_blacklist_empty_title">Couldn\'t fetch the list of launchable apps</string>
-    <string name="settings_blacklist_empty_desc">Some systems (e.g. MIUI) require granting this app the \"View app list\" permission before installed apps can be read. Go to the app info page → Permissions to enable it, then come back and tap \"Reload\".</string>
+    <string name="settings_blacklist_empty_desc">Some systems (e.g. MIUI) require the \"View app list\" permission before installed apps can be read. Enable it under App info → Permissions, then return and tap \"Reload\".</string>
     <string name="settings_blacklist_open_permissions">Open app permission settings</string>
     <string name="settings_blacklist_reload">Reload</string>
     <string name="settings_blacklist_excluded_fmt">Excluded (%1$d)</string>
@@ -732,7 +752,7 @@ SOFTWARE.
     <!-- Pet artwork hit-box calibration (pet-hitbox-debt: pencil dialog with two numeric fields) -->
     <string name="pet_adjust_calib_cd">Calibrate this artwork\'s hit box</string>
     <string name="pet_adjust_calib_title">Artwork hit-box calibration</string>
-    <string name="pet_adjust_calib_hint">An artwork may not be centered in the picture the way its tappable area assumes. Enter two numbers to align the hit box with the character (affects touch zones only, the picture does not move).</string>
+    <string name="pet_adjust_calib_hint">The visual center of the artwork may not match its tappable area. Enter two values to align the hit region with the character (affects touch zones and partitions only; the picture does not move).</string>
     <string name="pet_adjust_calib_x_label">Horizontal offset (% of screen width)</string>
     <string name="pet_adjust_calib_y_label">Vertical offset (% of screen height)</string>
     <string name="pet_adjust_calib_x_hint">Positive = right</string>
@@ -741,7 +761,7 @@ SOFTWARE.
 
     <!-- AutoUpdateOptInDialog.kt：first-launch update opt-in dialog -->
     <string name="auto_update_opt_in_title">Check for updates</string>
-    <string name="auto_update_opt_in_body">Automatically check for new versions when the app starts?\n\nWhen enabled, you\'ll be notified when a new version is detected; when disabled you can still check for updates manually on the \"About\" page.</string>
+    <string name="auto_update_opt_in_body">Automatically check for new versions when the app starts?\n\nWhen enabled, you will be notified if a new version is detected; when disabled, you can still check manually on the \"About\" page.</string>
     <string name="auto_update_opt_in_disable">Don\'t enable</string>
     <string name="auto_update_opt_in_enable">Enable</string>
 
@@ -750,33 +770,35 @@ SOFTWARE.
 
     <!-- PrivacyPolicyContent.kt：privacy policy body（version/date constants stay pinned in code） -->
     <string name="privacy_section_overview">1. Overview</string>
-    <string name="privacy_overview_body">This privacy policy is written and takes effect by %1$s (hereinafter \"the Developer\") and applies to the MeaPet (梅尔桌宠) app. This app contains no analytics SDK and collects no usage data; see Section 3 for when screen content may be read. This policy explains how the app handles data and your rights.</string>
+    <string name="privacy_overview_body">This privacy policy is issued by %1$s (the \"Developer\") and applies to MeaPet. The app contains no analytics SDKs and collects no usage data; for screen reading, see Section 3. This policy describes data handling and your rights.</string>
     <string name="privacy_section_data_handling">2. Data handling</string>
     <string name="privacy_data_bullet_1">The app contains no analytics SDK and does not collect or report any usage data</string>
     <string name="privacy_data_bullet_2">Your chats, memories and settings are stored only on this device and are never uploaded</string>
     <string name="privacy_data_bullet_3">For how screen content (screen recognition) is handled, see Section 3</string>
     <string name="privacy_section_screen">3. Screen recognition (reading screen content)</string>
-    <string name="privacy_screen_bullet_1">The screen recognition master switch is off by default. While it is off, the app reads no on-screen text and captures no frames; nothing related to screen content happens at all</string>
-    <string name="privacy_screen_bullet_2">When it is on, the foreground app\'s content is readable by default except for apps you tick off in the \"Blacklist\" — the blacklist is an exclusion list and excludes nothing out of the box</string>
-    <string name="privacy_screen_bullet_3">Text channel (reads the foreground window\'s node text via the accessibility service, no screenshots): text read this way is stitched into the message sent to the model you chose, and is stored with that message in this device\'s chat history and memory, persisted with the app — it is not ephemeral</string>
-    <string name="privacy_screen_bullet_4">Image channel (a separate sub-switch, off by default): captures the whole screen and recognizes text on this device. Frames live only in an in-memory ring buffer of the most recent 5; they vanish when the app is killed, are never written to files and never enter log exports; recognized text enters chat history just like the text channel</string>
-    <string name="privacy_screen_bullet_5">Local vision (a separate sub-switch, off by default): screenshot frames and images you attach in chat are looked at by an on-device large model, producing text (read text + a one-line description). The images themselves never leave the device; what is generated is text, and it is sent with the message</string>
-    <string name="privacy_screen_bullet_6">Cloud vision (a separate sub-switch, off by default): the whole screen is compressed, encoded and sent to the API endpoint you configured yourself. This is the only channel in this app that lets the screen leave the device; turning it on means handing the screen content to the service you chose</string>
-    <string name="privacy_screen_bullet_7">The app does not bypass the system\'s protected-window flag and does not record the screen continuously: screen reading only happens when triggered or at the period you set — a single \"look\" that produces no video</string>
-    <string name="privacy_screen_bullet_8">The accessibility service and screen-capture authorization are both granted by the system and can be revoked anytime; once revoked, the app can read no screen content</string>
-    <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted together when you clear the chat; besides \"Clear chat\", you can also clear the app\'s data</string>
+    <string name="privacy_screen_bullet_1">The master switch is off by default. While off, the app reads no on-screen text and captures no frames; nothing related to screen content occurs</string>
+    <string name="privacy_screen_bullet_2">When enabled, foreground app content is readable by default, except for apps excluded in the \"Blacklist\". The blacklist excludes by opt-out; nothing is excluded out of the box</string>
+    <string name="privacy_screen_bullet_3">Text channel (reads node text of the foreground window via the accessibility service; no screenshots): the text is stitched into the message sent to your chosen model and stored with that message in on-device chat history and memory, persisted with the app — not ephemeral</string>
+    <string name="privacy_screen_bullet_4">Image channel (separate toggle, off by default): captures the full screen and performs on-device text recognition. Frames are kept only in an in-memory ring buffer of the last 5, vanish when the app is killed, and are never written to files or log exports; recognized text enters chat history just like the text channel</string>
+    <string name="privacy_screen_bullet_5">Local vision (separate toggle, off by default): screenshots and images you attach in chat are analyzed by an on-device model, producing text (recognized text + a one-line description). The images never leave the device; the output is text, sent along with your message</string>
+    <string name="privacy_screen_bullet_6">Cloud vision (separate toggle, off by default): compresses and encodes the full screen and sends it to your configured endpoint. This is the only channel through which screen content leaves the device; enabling it hands the screen to the service you chose</string>
+    <string name="privacy_screen_bullet_7">The app never bypasses the system protected-window flag and never records continuously: the screen is read only when triggered or at your set period — a single look that produces no video</string>
+    <string name="privacy_screen_bullet_8">The accessibility service and screen-capture permission are both granted by the system and can be revoked at any time; once revoked, the app reads no screen content</string>
+    <string name="privacy_screen_bullet_9">Screen text stored on this device is saved with the conversation and deleted when the chat is cleared; clearing app data also removes it</string>
     <string name="privacy_section_backup">4. Data export &amp; automatic backup</string>
-    <string name="privacy_backup_bullet_1">The app does not take part in the system\'s automatic backup or device migration: cloud backups and phone-to-phone migration will not carry this app\'s data away</string>
-    <string name="privacy_backup_bullet_2">To take your data to another device, export it yourself under \"Settings → Data &amp; backup\"</string>
-    <string name="privacy_backup_bullet_3">The export is written as a zip file to a location you pick in the system panel; the whole process never touches the network and uploads to no server</string>
-    <string name="privacy_backup_bullet_4">What goes into the package follows your ticks: preferences (API URL, model name, etc.), chat history, memory, background wallpaper. The API Key, privacy consent flags and developer options never go into the package</string>
-    <string name="privacy_backup_bullet_5">The package is encrypted with AES-256; the passphrase is set entirely by you and the app keeps no record of it — if the passphrase is lost, the package cannot be opened and the Developer provides no recovery path</string>
-    <string name="privacy_backup_bullet_6">The export package is kept by you. Once you copy it to a cloud drive, chat app or other third party, how far it travels beyond this machine is up to you</string>
+    <string name="privacy_backup_bullet_1">The app does not participate in system automatic backup or device migration: cloud backups and device migration never carry the data of this app</string>
+    <string name="privacy_backup_bullet_2">To move your data to another device, export it yourself under Settings → Data &amp; backup</string>
+    <string name="privacy_backup_bullet_3">The export is written to a single zip at a location you choose in the system panel; the process never touches the network and uploads nothing</string>
+    <string name="privacy_backup_bullet_4">Package contents follow your selections: preferences (API URL, model name, etc.), chat history, memory, wallpaper. The API key, privacy consent flags and developer options are never included</string>
+    <string name="privacy_backup_bullet_5">The package is encrypted with AES-256; the passphrase is entirely yours and is never stored by the app. If the passphrase is lost, the package cannot be opened, and the developer offers no recovery</string>
+    <string name="privacy_backup_bullet_6">You keep the export package. Once copied to a cloud drive, chat app or other third party, its further distribution is up to you</string>
     <string name="privacy_backup_bullet_7">Importing overwrites this device\'s data of the same kinds with the package\'s contents; confirm each item before running it</string>
     <string name="privacy_section_rights">5. Your rights</string>
     <string name="privacy_rights_bullet_1">You can clear the app\'s data at any time to delete locally stored configuration and records</string>
     <string name="privacy_section_contact">6. Contact us</string>
-    <string name="privacy_contact_body">The subject of this privacy policy is %1$s. For any questions about privacy and data handling, contact the Developer through the Issues of the code repository (%2$s).</string>
+    <string name="privacy_contact_body">The subject of this privacy policy is %1$s. For questions about privacy and data handling, contact the developer via the repository Issues (%2$s), email (%3$s), or the author Bilibili page (%4$s).</string>
+    <!-- Owner block (owner decision 2026-12-27, wording revised same day): the signature at the very bottom of the privacy policy -->
+    <string name="privacy_section_owner">Primary responsible person</string>
     <string name="privacy_version_fmt">Version: %1$s</string>
     <string name="privacy_effective_fmt">Effective: %1$s</string>
     <string name="privacy_updated_fmt">Last revised: %1$s</string>
@@ -852,7 +874,7 @@ SOFTWARE.
     </string-array>
 
     <!-- ChatService.kt：失败原因（进聊天错误条） -->
-    <string name="chat_error_reasoning_only">The model only produced its thinking with no answer (the context or max-token budget ran out and it was cut off)</string>
+    <string name="chat_error_reasoning_only">The model produced only its thinking, with no answer (the context or max-token budget was exhausted and it was truncated)</string>
     <string name="chat_error_empty_response">The API response contained no valid reply content</string>
     <string name="chat_error_vision_model_unset">No cloud vision model is configured</string>
     <string name="chat_error_vision_empty">The vision model returned no content</string>
@@ -889,7 +911,7 @@ SOFTWARE.
     <string name="overlay_bubble_screen_blacklisted">This app is on the blocklist — I won\'t read it</string>
     <string name="overlay_bubble_screen_self_window">Switch to the app you want me to read first, then ask again</string>
     <string name="overlay_bubble_screen_not_interactive">Screen recognition isn\'t supported while the screen is off</string>
-    <string name="overlay_bubble_screen_enabled_not_bound">Enabled in the system, but the service isn\'t bound — reboot the phone, or toggle \"Mel screen recognition\" off and on in Accessibility</string>
+    <string name="overlay_bubble_screen_enabled_not_bound">Enabled in the system, but the service is not bound — reboot the phone, or toggle \"Mel screen recognition\" off and on in Accessibility</string>
     <string name="overlay_bubble_screen_service_unavailable">Screen recognition service not connected — enable it in system Accessibility</string>
     <string name="overlay_bubble_screen_no_text">Couldn\'t read any text from the screen</string>
     <string name="overlay_bubble_a11y_enabled">\"Mel screen recognition\" accessibility enabled via Shizuku</string>
@@ -927,20 +949,20 @@ SOFTWARE.
     <string name="petform_wash_err_source_missing">Can\'t find this form (it may have been deleted)</string>
     <string name="petform_wash_err_not_live2d">Only Live2D forms can be washed, not images</string>
     <string name="petform_wash_busy">Saving the washed form…</string>
-    <string name="petform_wash_err_model_json_missing">mea.model3.json is missing from this form, so its moc3 can\'t be located</string>
+    <string name="petform_wash_err_model_json_missing">mea.model3.json is missing from this form directory; cannot locate the moc3</string>
     <string name="petform_wash_err_moc_missing">The moc3 referenced by model3.json is not in the directory: %1$s</string>
     <string name="petform_wash_err_parse">moc3 parse failed: %1$s</string>
     <string name="petform_wash_err_verify">Patch read-back check failed; nothing was saved. Source form untouched.</string>
     <string name="petform_wash_err_failed">Save failed: %1$s (source form untouched)</string>
-    <string name="petform_wash_done_switched_fmt">Saved and switched to \"%1$s\": hid %2$d meshes, changed %3$d slots, takes %4$s. Source form is unchanged — delete this one to revert.</string>
+    <string name="petform_wash_done_switched_fmt">Saved and switched to \"%1$s\": hid %2$d meshes, modified %3$d spots, %4$s in total. The source form is unchanged; delete this set to revert.</string>
     <string name="petform_wash_reused_switched_fmt">\"%1$s\" already exists — switched to it (textures reuse the source; nothing new was created)</string>
-    <string name="petform_delete_complete_failed_fmt">Delete incomplete: failed to complete the washed form. Source and derivative are unchanged — please retry.</string>
+    <string name="petform_delete_complete_failed_fmt">Delete incomplete: finishing the watermark-free form failed. Source and derivative are unchanged; please retry.</string>
     <string name="petform_wash_nothing">No suspicious meshes detected in this form; nothing to save</string>
-    <string name="petform_wash_refused_fmt">%1$d meshes flagged, which exceeds the limit of %2$d — save refused. When so many meshes are flagged, the heuristics are usually hitting legitimate parts (background, effects).</string>
+    <string name="petform_wash_refused_fmt">%1$d targets flagged, exceeding the limit of %2$d — save refused. So many flags usually mean the criteria are hitting legitimate elements such as backgrounds or effects.</string>
 
     <!-- PetFormApplier.kt PetFormLoadFailure：给用户看的一句话（对象单例，resolver 由 AppContainer 注入） -->
     <string name="petform_fail_builtin_name">built-in model</string>
-    <string name="petform_fail_fmt">Failed to load the form \"%1$s\"; fell back to the built-in rendering (your selection in Settings is unchanged). If it was imported at \"Original quality\", this device may not handle that texture size — re-import at a lower tier; if it still fails after re-importing, the files themselves are broken. Technical reason: %2$s</string>
+    <string name="petform_fail_fmt">Form \"%1$s\" failed to load; fell back to the built-in renderer (your selection in Settings is unchanged). If imported at \"Original quality\", this device may not handle that texture size — re-import one tier lower; if a lower tier also fails, the files themselves are corrupt. Technical reason: %2$s</string>
 
     <!-- ClickPoetryFetcher.kt / TavilyClient.kt / ClickPoetrySummarizer.kt：取诗链路失败原因（气泡展示） -->
     <string name="poetry_search_line_failed">Search line failed: %1$s</string>
@@ -1031,7 +1053,7 @@ SOFTWARE.
     <!-- Batch B3d: user-visible receipts and hints in the ViewModel layer -->
     <string name="update_new_version_fmt">New version v%1$s available</string>
     <string name="chat_rewind_not_enough_fmt">There aren\'t that many prompts in the conversation; can\'t rewind %1$d round(s)</string>
-    <string name="chat_context_usage_fmt">Current context (estimate): %1$d messages, about %2$d tokens</string>
+    <string name="chat_context_usage_fmt">Current context (estimated): %1$d messages, about %2$d tokens</string>
     <string name="chat_context_usage_note">(Chinese ≈ 1.6 chars/token; system prompt and memories not counted)</string>
     <string name="chat_export_nothing">No conversation to export yet</string>
     <string name="chat_export_key_unavailable_fmt">The conversation is encrypted and its key is unavailable, so it can\'t be exported: %1$s</string>
@@ -1041,8 +1063,8 @@ SOFTWARE.
     <string name="chat_send_failed_hint">Send failed — check the network and API key</string>
     <string name="chat_error_config_incomplete">API URL or model is not configured. Set it up in the provider page first.</string>
     <string name="chat_retry_failed">Retry failed</string>
-    <string name="chat_retry_target_unavailable">The original message and attachments could not be verified. History was kept; enter the message or attach the files again to send.</string>
-    <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d kept as-is</string>
+    <string name="chat_retry_target_unavailable">The original message and attachments of this round could not be verified. History is kept; re-enter the message or re-attach the files to send.</string>
+    <string name="chat_compact_done_fmt">Compressed %1$d old messages into a running summary; the latest %2$d are kept as-is</string>
     <string name="chat_compact_failed_hint">Compact failed; history left unchanged</string>
     <!-- error-passthrough A1: the reason (verdict + gateway text) goes inside the parentheses -->
     <string name="chat_compact_failed_hint_fmt">Compact failed (%1$s); history left unchanged</string>
@@ -1055,13 +1077,13 @@ SOFTWARE.
     <string name="backup_staged_cleared">Cleared the selected file</string>
     <string name="backup_select_package_first">Select an export package first</string>
     <string name="backup_nothing_selected">No categories selected</string>
-    <string name="backup_import_done_fmt">Imported %1$d categories (%2$d bytes in total); the package was exported at %3$s.</string>
+    <string name="backup_import_done_fmt">Imported %1$d categories (%2$d bytes total); package export time: %3$s.</string>
     <string name="backup_import_failed_prefix">"Import failed: "</string>
     <string name="backup_convert_failed_title">Data conversion failed</string>
-    <string name="backup_convert_failed_body">This data could not be converted to the current version. It has been kept exactly as it was — nothing has been changed. Please restore it from a backup package you exported earlier.</string>
+    <string name="backup_convert_failed_body">This data could not be converted to the current version and has been kept exactly as is. Restore it from a backup exported earlier.</string>
     <string name="backup_convert_failed_ok">Got it</string>
     <string name="migration_convert_blocked_title">Legacy data not migrated yet</string>
-    <string name="migration_convert_blocked_body">The legacy %1$s on disk was written by an older version and could not be converted to the current one. It has been kept untouched on disk and is simply not visible in the app for now; it will migrate automatically once you update to an app version that understands it. Everything else keeps working.</string>
+    <string name="migration_convert_blocked_body">The legacy %1$s on disk was written by an older version and could not be converted. It is kept untouched and temporarily hidden in the app; it will migrate automatically after updating to a version that supports it. Nothing else is affected.</string>
     <string name="backup_export_done_fmt">Exported %1$d items (%2$d bytes)</string>
     <string name="backup_verify_failed">Package verification failed</string>
     <string name="backup_export_key_unavailable_fmt">The device-resident encryption can\'t be unlocked (key tier); export aborted: %1$s</string>
@@ -1074,7 +1096,7 @@ SOFTWARE.
     <string name="atrest_step_memory">Memories</string>
     <string name="atrest_step_chat">Chats</string>
     <string name="atrest_step_knowledge">Knowledge</string>
-    <string name="settings_update_url_missing">No update-check URL yet (fill in the releases API URL below). Left empty = never check.</string>
+    <string name="settings_update_url_missing">No update-check URL yet (enter the releases API URL below). Empty = never check.</string>
     <string name="settings_update_up_to_date_fmt">Already on the latest version (v%1$s)</string>
     <string name="settings_avatar_unreadable">Couldn\'t read this image; try another one</string>
     <string name="settings_avatar_save_failed">Failed to save the avatar; try again</string>
@@ -1094,7 +1116,7 @@ SOFTWARE.
     <string name="common_clause_separator">"; "</string>
 
     <!-- Batch E: API error verdicts (client layer emits res-ids; callers assemble the message) -->
-    <string name="api_error_401">API key is invalid or missing. Please set a correct API key in Settings</string>
+    <string name="api_error_401">The API key is invalid or missing. Set a correct API key in Settings</string>
     <string name="api_error_402">API balance is insufficient. Please top up and try again</string>
     <string name="api_error_403">The API key has no access permission. Please check the key\'s permissions</string>
     <string name="api_error_404">The endpoint does not exist. Please check the API URL</string>
@@ -1105,9 +1127,9 @@ SOFTWARE.
     <string name="api_error_detail_fmt">%1$s\n(Server response: %2$s)</string>
     <string name="api_error_exception_fmt">%1$s\n(Cause: %2$s)</string>
     <string name="api_error_no_content">The model returned an empty body; there is nothing to show this time</string>
-    <string name="api_error_reasoning_only">The model returned only its reasoning, not an answer (usually the context or output limit is too small)</string>
+    <string name="api_error_reasoning_only">The model returned only its reasoning, with no answer (usually the context or output limit is too small)</string>
     <string name="api_error_no_choices">The endpoint returned no reply content (unexpected response shape)</string>
-    <string name="api_error_max_tokens">The model output hit the token cap and was cut off; no complete result this time (retry or raise the output limit)</string>
+    <string name="api_error_max_tokens">Model output was truncated at the token cap; no complete result this time (retry or raise the output limit)</string>
     <string name="knowledge_search_failed_network">Diary lookup failed this time: the outbound request failed</string>
     <string name="knowledge_search_failed_contract">Diary lookup failed this time: the model output could not be parsed into search results</string>
     <string name="knowledge_search_failed_embed">Diary lookup failed this time: the on-device embedding model produced no vector</string>
@@ -1142,7 +1164,7 @@ SOFTWARE.
     <string name="cipher_file_too_short_fmt">Ciphertext file is too short: %1$d bytes</string>
     <string name="cipher_chunk_length_truncated">The chunk length field is truncated</string>
     <string name="cipher_chunk_length_out_of_range_fmt">Chunk length %1$d is out of range (%2$d bytes remaining)</string>
-    <string name="cipher_tag_mismatch_fmt">Ciphertext verification failed (the key is lost or was replaced; the data is still on disk, %1$d bytes)</string>
+    <string name="cipher_tag_mismatch_fmt">Ciphertext verification failed (the key is lost or was replaced). The data remains on disk (%1$d bytes)</string>
     <string name="cipher_key_absent_fmt">The Keystore key is absent; %1$d bytes of ciphertext cannot be decrypted</string>
     <string name="cipher_padding_failed_fmt">Ciphertext padding verification failed (key issue); the data is still on disk, %1$d bytes</string>
     <string name="cipher_decrypt_unexpected_fmt">Unexpected error while decrypting: %1$s</string>
@@ -1158,7 +1180,7 @@ SOFTWARE.
     <string name="backup_inspect_missing_manifest">manifest.json is missing</string>
     <string name="backup_inspect_unknown_path_fmt">Unknown path in the package: %1$s</string>
     <string name="backup_inspect_unregistered_fmt">The entry is not registered in the manifest: %1$s</string>
-    <string name="backup_inspect_schema_unsupported_fmt">Entry %1$s: schema %2$s is not supported (supported values: %3$s)</string>
+    <string name="backup_inspect_schema_unsupported_fmt">Entry %1$s: schema %2$s is not supported (supported: %3$s)</string>
     <string name="backup_inspect_duplicate_entry_fmt">Duplicate entry for the same category: %1$s</string>
     <string name="backup_inspect_size_mismatch_fmt">Entry %1$s byte count mismatch: manifest=%2$d, actual=%3$d</string>
     <string name="backup_inspect_oversize_fmt">A text entry exceeds %1$d MiB after decompression; refusing to read it fully into memory</string>
@@ -1179,7 +1201,7 @@ SOFTWARE.
     <string name="tts_model_file_too_large_fmt">File is too large: %1$s</string>
     <string name="tts_model_zip_missing_fmt">The resource pack is missing models: %1$s</string>
     <string name="tts_model_import_ok">Import successful</string>
-    <string name="tts_model_zip_invalid_en">Invalid English voice pack: tts.json is unreadable or sample rate is not 44100</string>
+    <string name="tts_model_zip_invalid_en">Invalid English voice pack: tts.json is unparseable, or the sample rate is not 44100</string>
     <string name="tts_model_zip_incomplete">Import failed: files are incomplete</string>
 
     <!-- Batch E: slash command help texts (command names themselves stay as-is) -->
@@ -1213,7 +1235,7 @@ SOFTWARE.
     <string name="settings_embedding_model_ready_desc">The on-device vector model is ready; computed vectors are a side artifact — deleting the model does not delete them</string>
     <string name="settings_embedding_model_importing">Importing the semantic embedding model…</string>
     <string name="settings_embedding_model_not_imported">Semantic embedding model not imported</string>
-    <string name="settings_embedding_model_not_imported_desc">On-device semantic embedding needs Qwen3-Embedding-0.6B int8 (model + tokenizer, about 625MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_embedding_model_not_imported_desc">On-device semantic embedding requires Qwen3-Embedding-0.6B int8 (model + tokenizer, about 625MB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_embedding_import_wrong_pack_fmt">This zip is not the semantic embedding model pack</string>
     <string name="settings_web_search_title">Web search</string>
     <string name="settings_web_search_provider">Provider</string>
@@ -1224,7 +1246,7 @@ SOFTWARE.
     <string name="settings_web_search_anysearch_key">AnySearch API Key (optional)</string>
     <string name="settings_web_search_anysearch_key_hint">Blank uses anonymous tier</string>
     <string name="settings_web_search_endpoint">Service base URL</string>
-    <string name="settings_web_search_endpoint_hint">e.g. https://api.example.com/v1; the protocol path is appended automatically</string>
+    <string name="settings_web_search_endpoint_hint">e.g. https://api.example.com/v1; the service path is appended per protocol</string>
     <string name="settings_web_search_protocol">Auth protocol</string>
     <string name="settings_web_search_protocol_openai">OpenAI compatible</string>
     <string name="settings_web_search_protocol_anthropic">Anthropic compatible</string>
@@ -1237,7 +1259,7 @@ SOFTWARE.
     <string name="settings_memory_mode_auto">Auto</string>
     <string name="settings_memory_mode_readonly">Read-only</string>
     <string name="settings_memory_mode_off">Off</string>
-    <string name="settings_memory_mode_desc">Auto: model may search and write; Read-only: reference existing notes only; Off: no injection or writes (saved notes kept)</string>
+    <string name="settings_memory_mode_desc">Auto: search and write allowed; Read-only: existing entries are referenced only; Off: no injection or writes (existing entries are kept)</string>
     <string name="settings_summary_chat_memory_fmt">System Prompt, notebook: %1$s</string>
     <string name="settings_summary_chat_simple">System Prompt</string>
     <string name="diary_idle_range">%1$s – %2$s · %3$d days with no entry</string>
@@ -1261,25 +1283,23 @@ SOFTWARE.
     <string name="page_intro_voice">Speech lives here: main chat, floating window, and automatic diary reading.</string>
     <string name="page_intro_screen">Screen recognition lives here: let your pet read on-screen text or view images locally.</string>
     <string name="page_intro_chat">Conversation lives here: persona, memory, and context budget.</string>
-    <string name="page_intro_appearance">Appearance lives here: theme, palette, wallpaper, and pet form (import portraits or models).</string>
+    <string name="page_intro_appearance">Appearance settings: theme, palette, wallpaper, and pet form (import portraits or models).</string>
     <string name="page_intro_data">Data lives here: backup, export/import, and storage.</string>
     <string name="game_action_rules">Rules</string>
     <string name="game_rules_title">Rules · %1$s</string>
-    <string name="game_rules_gomoku">15×15 board, alternate placing stones, first to five in a row wins.
+    <string name="game_rules_gomoku">15×15 board, alternating moves, first to five in a row wins.
 
-Casual rules — **no forbidden moves** (double-three, double-four and overline all count). You play black, Mea plays white.</string>
-    <string name="game_rules_xiangqi">Chinese chess. You play red and move first, Mea plays black.
+Casual rules, **no forbidden moves**: double-three, double-four and overlines all count as wins. You play black, Mea plays white.</string>
+    <string name="game_rules_xiangqi">Chinese chess: you play red and move first, Mea plays black.
 
-Lose by checkmate or stalemate (no legal move while not in check). Repeated-position draws are not implemented.</string>
-    <string name="game_rules_go">Go. You play black and move first, Mea plays white. Switch board size from the game toolbar (9 / 13 / 19); switching restarts the current game.
+You lose by checkmate or stalemate (no legal move while not in check). Repeated-position draws are not implemented.</string>
+    <string name="game_rules_go">Go. You play black and move first; Mea plays white. Switch board size from the toolbar (9 / 13 / 19); switching restarts the game.\n\nCapture, liberties, and ko are implemented. Two consecutive passes end the game; area scoring decides the outcome. Bigger boards mean longer games; area scoring stays approximate when dead stones are left uncaptured — acceptable for casual play.</string>
+    <string name="game_rules_chess">Chess: you play white and move first, Mea plays black.
 
-Capture, liberties and basic ko are implemented. End the game with two consecutive passes; outcome by area scoring. Bigger boards mean longer games; area scoring stays approximate when dead stones are left uncaptured, which casual play accepts.</string>
-    <string name="game_rules_chess">Chess. You play white and move first, Mea plays black.
-
-Castling, en passant and promotion included; insufficient-material draws cover K vs K and single knight/bishop + king. Threefold repetition and the 50-move rule are not implemented.</string>
+Castling, en passant and promotion are implemented; insufficient-material draws cover only K vs K and a single knight or bishop plus king. Threefold repetition and the 50-move rule are not implemented.</string>
     <string name="game_rules_ludo">Two-player Ludo: you are blue, Mea is yellow, four pieces each.
 
-Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it home. First to bring all four pieces home wins.</string>
+Roll 1–6; only a specific roll lets a piece take off. Pieces advance along the track; landing on an opponent sends it home. First to bring all four pieces to the goal wins.</string>
     <string name="game_pace_label">Pace: %1$s</string>
     <string name="game_pace_fast">Fast</string>
     <string name="game_pace_normal">Normal</string>
@@ -1296,7 +1316,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="game_style_defensive">Defensive</string>
     <string name="game_style_balanced">Balanced</string>
     <string name="settings_gomoku_style_title">Pet chess style</string>
-    <string name="settings_gomoku_style_desc">Like the prompt, this is part of Mea’s personality — defensive or aggressive. Applies to all five games; rules unchanged.</string>
+    <string name="settings_gomoku_style_desc">As with the prompt, this is one facet of the Mea personality: defensive or aggressive in play. Applies to all five games; rules unchanged.</string>
 
     <!-- ChatSettings.kt DiaryGenerationSection（unified-ack-gates：AckGate.DIARY 的 enabled 真值） -->
     <string name="settings_diary_generation_title">Diary</string>
@@ -1311,13 +1331,28 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_daily_opening_on">Generated from today\'s todos, yesterday\'s diary and subscribed feeds; written into chat history</string>
     <string name="settings_daily_opening_off">Off: no material is collected and no request is sent</string>
     <string name="settings_daily_opening_rss_title">News feeds</string>
-    <string name="settings_daily_opening_rss_hint">Add RSS URLs. Each launch uses only today\'s item titles and summaries as material. No feeds by default.</string>
+    <string name="settings_daily_opening_rss_hint">Add RSS URLs; each launch uses only the titles and summaries of the day as material. No feeds by default.</string>
     <string name="settings_daily_opening_rss_add">Add feed</string>
     <string name="settings_daily_opening_rss_empty">No feeds yet</string>
     <string name="settings_daily_opening_rss_invalid_url">The URL must start with http or https</string>
     <string name="settings_daily_opening_rss_duplicate">This feed is already subscribed</string>
     <string name="daily_opening_ack_title">Daily opening story</string>
-    <string name="daily_opening_ack_body">On the first launch of each day, today\'s todos, the summary of yesterday\'s diary and the titles and summaries of your subscribed feeds are sent to your configured API as material, and the resulting opening line is written into chat history.</string>
+    <string name="daily_opening_ack_body">On the first launch of each day, the todos for today, the previous day\'s diary summary, and titles and summaries of subscribed feeds are sent to your configured API; the generated opening line is written into chat history.</string>
+    <string name="talk_now_ack_title">Your pet starts conversations on its own</string>
+    <string name="talk_now_ack_body">The pet speaks to you periodically (by default every 30 ± 5 minutes, up to 3 times a day): recent chat history is sent to your configured API as context, the generated line is written into chat history, and shown as an overlay bubble, in-page, or as a notification depending on the current screen.</string>
+    <string name="talk_now_channel_name">Pet initiative</string>
+    <string name="talk_now_channel_desc">Notifications when your pet starts a conversation on its own</string>
+    <string name="talk_now_notification_title">Your pet has something to say</string>
+    <string name="settings_talk_now_title">Speaking on its own</string>
+    <string name="settings_talk_now_enable">Start conversations</string>
+    <string name="settings_talk_now_on">Your pet speaks to you periodically</string>
+    <string name="settings_talk_now_off">Your pet stays quiet unless you speak first</string>
+    <string name="settings_talk_now_onlaunch">Also when the app opens</string>
+    <string name="settings_talk_now_onlaunch_on">It may also say something each time the app opens</string>
+    <string name="settings_talk_now_onlaunch_off">It only speaks on its fixed cycle, not at app launch</string>
+    <string name="settings_talk_now_interval_fmt">Interval: %d seconds</string>
+    <string name="settings_talk_now_jitter_fmt">Random offset: ±%d seconds</string>
+    <string name="settings_talk_now_cap_fmt">Daily limit: %d times</string>
 
     <string name="context_usage_sys">sys</string>
     <string name="context_usage_msg">msg</string>
@@ -1334,7 +1369,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_web_search_desc_off">Web search off</string>
     <string name="settings_web_search_desc_deepseek">DeepSeek search\nRequires your main model to be DeepSeek\nIncurs charges</string>
     <string name="settings_web_search_desc_anysearch">AnySearch anonymous search</string>
-    <string name="settings_web_search_desc_custom">Your own OpenAI / Anthropic compatible search service\nServer must support web search tools</string>
+    <string name="settings_web_search_desc_custom">Your own search service\nRequests /search and /fetch, authenticated per the selected protocol</string>
 
     <string name="affection_title">Relationship</string>
     <string name="affection_back">Back</string>
@@ -1361,7 +1396,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="talk_to_mea_draft_kept">Unsent draft kept; selected text copied to clipboard</string>
 
     <!-- Floating double-tap menu "Toolbox" collapsible group -->
-    <string name="overlay_touch_follow_needs_shizuku">Shizuku is not authorized, so global finger-follow is off (touch inside the overlay still works)</string>
+    <string name="overlay_touch_follow_needs_shizuku">Shizuku is not authorized, so global finger-follow is unavailable (touch inside the overlay still works)</string>
     <string name="overlay_menu_toolbox">Toolbox</string>
     <string name="settings_section_toolbox">Extensions</string>
     <string name="settings_toolbox_enable">Enable toolbox group</string>
@@ -1393,7 +1428,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_asr_model_ready_desc">The on-device recognition model is ready; audio is processed only on this device and never uploaded</string>
     <string name="settings_asr_model_importing">Importing the speech recognition model…</string>
     <string name="settings_asr_model_not_imported">Speech recognition model not imported</string>
-    <string name="settings_asr_model_not_imported_desc">On-device speech recognition needs Paraformer (model + tokens + VAD, about 75MB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_asr_model_not_imported_desc">On-device speech recognition requires Paraformer (model + tokenizer + VAD, about 75MB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_asr_import_wrong_pack_fmt">This zip is not the speech recognition model pack</string>
     <string name="asr_need_import">Import the on-device speech pack first</string>
     <string name="asr_switch_off">Speech recognition is off: turn it on in settings to use it</string>
@@ -1410,7 +1445,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="settings_translation_model_ready_desc">The screen translation model is ready; text is processed only on this device and never uploaded</string>
     <string name="settings_translation_model_importing">Importing the on-device translation model…</string>
     <string name="settings_translation_model_not_imported">On-device translation model not imported</string>
-    <string name="settings_translation_model_not_imported_desc">Screen translation needs Hy-MT3 q4f16 (model + weights + tokenizer + config + template, about 1GiB). Import from a local zip; nothing is downloaded or bundled with the app.</string>
+    <string name="settings_translation_model_not_imported_desc">Screen translation requires Hy-MT3 q4f16 (model + weights + tokenizer + config + template, about 1GiB). Import from a local zip; nothing is downloaded or bundled.</string>
     <string name="settings_translation_import_wrong_pack_fmt">This zip is not the on-device translation model pack</string>
     <string name="translation_switch_off">Screen translation is off: turn it on in this page to use it</string>
     <string name="overlay_menu_screen_translate">Translate screen</string>
@@ -1427,7 +1462,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="overlay_translate_progress_fmt">Placing %1$d/%2$d …</string>
     <string name="api_error_network">Network connection failed. Check your network settings</string>
     <string name="api_error_timeout">Request timed out. Check your network or try again later</string>
-    <string name="backup_provider_name_body">This backup is from an older version and has no provider information. Give its API configuration a provider name (it cannot be changed after creation).</string>
+    <string name="backup_provider_name_body">This backup comes from an older version and carries no provider information. Name the provider for its API configuration (cannot be changed after creation).</string>
     <string name="backup_provider_name_exists">This ID is already taken</string>
     <string name="backup_provider_name_invalid">ID may contain only lowercase letters, digits and hyphens</string>
     <string name="backup_provider_name_label">Provider ID (lowercase letters, digits, hyphens)</string>
@@ -1439,7 +1474,7 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="model_picker_effort_expand">Expand thinking levels</string>
     <string name="model_picker_empty">No models configured yet. Add one on the Providers page.</string>
     <string name="model_picker_title">Select the current model</string>
-    <string name="provider_migration_body">This version supports multiple API services. Your existing API URL and model will be kept. Give this service a name (lowercase letters, digits and hyphens; cannot be changed after creation):</string>
+    <string name="provider_migration_body">This version supports multiple API services. Your existing API URL and model will be kept. Name this service (lowercase letters, digits and hyphens only; cannot be changed after creation):</string>
     <string name="provider_migration_confirm">Confirm and migrate</string>
     <string name="provider_migration_id_hint">e.g. deepseek</string>
     <string name="provider_migration_id_invalid">Only lowercase letters, digits and hyphens; cannot be empty</string>
@@ -1523,4 +1558,28 @@ Roll 1–6; certain rolls let a piece take off. Land on an opponent to send it h
     <string name="shortcut_settings_short">Settings</string>
     <string name="shortcut_settings_long">Open MeaPet settings</string>
     <string name="shortcut_disabled">Shortcut unavailable</string>
+
+    <!-- pet-keepalive-system (skeleton): persistent notification = part of the keep-alive machine -->
+    <string name="keepalive_channel_name">Pet presence</string>
+    <string name="keepalive_channel_desc">Persistent notification of the pet keep-alive machine</string>
+    <string name="keepalive_notification_title">Pet present</string>
+    <string name="keepalive_notification_text">Keep-alive machine running</string>
+
+    <!-- pet-keepalive K2 (19th layer): persistent battery-optimization entry under Permissions
+         settings (moved from Chat after the settings IA refactor); exemption is not a
+         prerequisite, the status line reports state only. -->
+    <string name="settings_battery_optimization_title">Battery optimization</string>
+    <string name="settings_battery_optimization_allowed">Background allowed</string>
+    <string name="settings_battery_optimization_not_allowed">Not allowed; background wakeups degrade (presence unaffected)</string>
+    <string name="app_name">MeaPet</string>
+    <string name="provider_page_gate_hint">Service name (lowercase letters, digits, hyphens; unique), API URL and first model are required</string>
+    <string name="provider_page_compat">Request compatibility toggle</string>
+    <string name="provider_page_compat_dev_role">Support developer role</string>
+    <string name="provider_page_compat_max_field">Max-output field name</string>
+    <string name="provider_page_compat_reasoning">Support reasoning effort</string>
+    <string name="provider_page_compat_thinking_format">Thinking format</string>
+    <string name="provider_page_first_model">First model ID</string>
+    <string name="provider_page_model_efforts_hint">Reasoning effort levels (comma-separated)</string>
+    <!-- fast-launch-splash: startup pipeline stages (settings -> form -> model) -->
+    <string name="splash_stage_model">Loading model</string>
 </resources>

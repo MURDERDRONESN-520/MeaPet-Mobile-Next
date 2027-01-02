@@ -155,6 +155,8 @@ data class SettingsUiState(
     /** 悬浮窗「跟随手指」开关（需 Shizuku 授权；默认开）。 */
     val overlayTouchFollow: Boolean = SettingsKeys.Defaults.OVERLAY_TOUCH_FOLLOW,
     val overlayTouchLocked: Boolean = SettingsKeys.Defaults.OVERLAY_TOUCH_LOCKED,
+    /** 在场复活档（self-initiative I7 三档，人裁 2026-12-28；默认 OVERLAY）。 */
+    val overlayReviveMode: com.meapet.mobile.keepalive.ReviveMode = com.meapet.mobile.keepalive.ReviveMode.DEFAULT,
     /** 已配置的 MCP 服务器数（根页入口摘要用；详细状态在 MCP 页自己的 ViewModel）。 */
     val mcpServerCount: Int = 0,
     // ── 更新 ──
@@ -167,6 +169,17 @@ data class SettingsUiState(
     val dailyOpeningRssUrlsRaw: String = SettingsKeys.Defaults.DAILY_OPENING_RSS_URLS,
     /** 添加订阅源被拒的原因文案资源 id（0 = 没有）；一次性，离开开场白页清掉。 */
     val dailyOpeningRssErrorRes: Int = 0,
+    // ── 主动说点什么（self-initiative M2，talkNow）──
+    /** talkNow 开关（AckGate.TALK_NOW 的 enabled 真值，出厂默认开）。 */
+    val talkNowEnabled: Boolean = SettingsKeys.Defaults.TALK_NOW_ENABLED,
+    /** talkNow 节拍 x（秒），默认 1800、可调。 */
+    val talkNowIntervalSec: Int = SettingsKeys.Defaults.TALK_NOW_INTERVAL_SEC,
+    /** talkNow 节拍 P（秒），默认 300、可调。 */
+    val talkNowJitterSec: Int = SettingsKeys.Defaults.TALK_NOW_JITTER_SEC,
+    /** talkNow AppLaunch 叠用开关（默认开）。 */
+    val talkNowOnLaunch: Boolean = SettingsKeys.Defaults.TALK_NOW_ON_LAUNCH,
+    /** talkNow 日上限（默认 3、可调）。 */
+    val talkNowDailyCap: Int = SettingsKeys.Defaults.TALK_NOW_DAILY_CAP,
     val isCheckingUpdate: Boolean = false,
     val updateMessage: String? = null,
     val updateReleaseUrl: String? = null,
@@ -375,6 +388,25 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     fun reloadApiClient() = container.reloadClient()
 
     /**
+     * 供应商页保存 key 后的镜像同步（2027-01-02 修复「填了 key 仍 401 / keyLen=0」）。
+     *
+     * 聊天请求只读老三键镜像（AppContainer.createClient → settingsManager.getApiKey），
+     * 而 ProviderStore.setKey 只写供应商自己的存储——两边不同步时镜像里还是旧值或空值，
+     * 请求带着空 key 出门必 401。这里把新 key 写回「当前选择」镜像并重建客户端，
+     * 与设置页 saveApiKey 同一口径（值有变化才写，空 key 不动镜像）。
+     */
+    fun syncProviderKeyToSelection(key: String) {
+        viewModelScope.launch {
+            if (key.isNotBlank() && key != settingsManager.getApiKey()) {
+                settingsManager.writeCurrentSelection(
+                    settingsManager.currentSelection().copy(apiKey = key)
+                )
+            }
+            container.reloadClient()
+        }
+    }
+
+    /**
      * 这个入口这次该弹内置文件选择器还是走 SAF（built-in-file-picker）。
      *
      * 点击处现读现判，不在页面打开时快照：那条权限用户在系统设置里随时可开关，
@@ -475,6 +507,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             overlayWinAuto = settingsManager.getOverlayWinSpec().auto,
             overlayTouchFollow = settingsManager.isOverlayTouchFollow(),
             overlayTouchLocked = settingsManager.isOverlayTouchLocked(),
+            overlayReviveMode = settingsManager.getOverlayReviveMode(),
             mcpServerCount = settingsManager.getMcpServers().size,
             // 语言现值必须问 AppLocales：33+ 真值在系统 per-app locale（DataStore 恒 system），
             // 只读 DataStore 会把「系统里已设 en」错显成「跟随系统」
@@ -485,6 +518,11 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
             diaryGenerationEnabled = settingsManager.isDiaryGenerationEnabled(),
             dailyOpeningEnabled = settingsManager.isDailyOpeningEnabled(),
             dailyOpeningRssUrlsRaw = settingsManager.getDailyOpeningRssUrlsRaw(),
+            talkNowEnabled = settingsManager.isTalkNowEnabled(),
+            talkNowIntervalSec = settingsManager.getTalkNowIntervalSec(),
+            talkNowJitterSec = settingsManager.getTalkNowJitterSec(),
+            talkNowOnLaunch = settingsManager.isTalkNowOnLaunch(),
+            talkNowDailyCap = settingsManager.getTalkNowDailyCap(),
             clickPoetrySearchKeywordsRaw = settingsManager.getClickPoetrySearchKeywordsRaw(),
             clickPoetrySearchProbability = settingsManager.getClickPoetrySearchProbability(),
             developerModeEnabled = settingsManager.isDeveloperModeEnabled(),
@@ -593,6 +631,7 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
         subscribe(settingsManager.overlayTouchFollowFlow) { s, e -> s.copy(overlayTouchFollow = e) }
         subscribe(settingsManager.overlayTouchLockedFlow) { s, e -> s.copy(overlayTouchLocked = e) }
+        subscribe(settingsManager.overlayReviveModeFlow) { s, m -> s.copy(overlayReviveMode = m) }
         subscribe(settingsManager.mcpServersFlow) { s, servers ->
             s.copy(mcpServerCount = servers.size)
         }
@@ -602,6 +641,13 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         subscribe(settingsManager.enableDiaryGenerationFlow) { s, e -> s.copy(diaryGenerationEnabled = e) }
         subscribe(settingsManager.enableDailyOpeningFlow) { s, e -> s.copy(dailyOpeningEnabled = e) }
         subscribe(settingsManager.dailyOpeningRssUrlsFlow) { s, raw -> s.copy(dailyOpeningRssUrlsRaw = raw) }
+
+        // 主动说点什么（self-initiative M2）
+        subscribe(settingsManager.talkNowEnabledFlow) { s, e -> s.copy(talkNowEnabled = e) }
+        subscribe(settingsManager.talkNowIntervalSecFlow) { s, v -> s.copy(talkNowIntervalSec = v) }
+        subscribe(settingsManager.talkNowJitterSecFlow) { s, v -> s.copy(talkNowJitterSec = v) }
+        subscribe(settingsManager.talkNowOnLaunchFlow) { s, e -> s.copy(talkNowOnLaunch = e) }
+        subscribe(settingsManager.talkNowDailyCapFlow) { s, v -> s.copy(talkNowDailyCap = v) }
 
         // 点击取诗
         subscribe(settingsManager.enableClickPoetryFlow) { s, e -> s.copy(clickPoetryEnabled = e) }
@@ -853,6 +899,17 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /**
+     * 设置在场复活档（self-initiative I7 三档，人裁 2026-12-28）。
+     * 落盘 + 内存同步：供应者侧（AppContainer 的 BOOT 仲裁）现读 getter，改档即生效。
+     */
+    fun setOverlayReviveMode(mode: com.meapet.mobile.keepalive.ReviveMode) {
+        viewModelScope.launch {
+            settingsManager.setOverlayReviveMode(mode)
+            _state.update { it.copy(overlayReviveMode = mode) }
+        }
+    }
+
     /** 设置围棋路数档位（顶栏循环，落盘与内存同步）。 */
     fun setGoBoardSize(size: Int) {
         val normalized = com.meapet.mobile.game.GoEngine.normalizeBoardSize(size)
@@ -1062,6 +1119,36 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch { settingsManager.setDailyOpeningEnabled(enabled) }
     }
 
+    // ── 主动说点什么（self-initiative M2，talkNow）─────────
+    /** 开关 talkNow（AckGate.TALK_NOW 的 enabled 真值；告知不在这弹，统一页）。 */
+    fun updateTalkNowEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setTalkNowEnabled(enabled) }
+    }
+
+    fun updateTalkNowIntervalSec(sec: Int) {
+        viewModelScope.launch {
+            settingsManager.setTalkNowIntervalSec(sec.coerceAtLeast(1))
+            // A1 的 schedule 签名钉死 periodMs 常量——「改设置即生效」由接线侧重排
+            // （AppContainer.rescheduleTalkNowBeat，pacer 契约不动）。
+            container.rescheduleTalkNowBeat()
+        }
+    }
+
+    fun updateTalkNowJitterSec(sec: Int) {
+        viewModelScope.launch {
+            settingsManager.setTalkNowJitterSec(sec.coerceAtLeast(0))
+            container.rescheduleTalkNowBeat() // jitter 同属 schedule 参数，改了也重排
+        }
+    }
+
+    fun updateTalkNowOnLaunch(enabled: Boolean) {
+        viewModelScope.launch { settingsManager.setTalkNowOnLaunch(enabled) }
+    }
+
+    fun updateTalkNowDailyCap(cap: Int) {
+        viewModelScope.launch { settingsManager.setTalkNowDailyCap(cap.coerceAtLeast(0)) }
+    }
+
     /** 当前生效的订阅源列表（按换行切分 + 去空去重）。 */
     fun currentRssFeedUrls(): List<String> =
         com.meapet.mobile.settings.parseRssFeedUrls(_state.value.dailyOpeningRssUrlsRaw)
@@ -1129,6 +1216,14 @@ open class SettingsViewModel(application: Application) : AndroidViewModel(applic
     /** 开发者选项：开/关主界面上的命中框与分区 T 覆盖层。 */
     fun updateShowTapZones(enabled: Boolean) {
         viewModelScope.launch { settingsManager.setShowTapZones(enabled) }
+    }
+
+    /**
+     * 开发者选项：清当日开场白守卫（把 `opening_last_date` 置空），供反证 3 路由格复跑。
+     * 仅清这一键；不动 enable_daily_opening / daily_opening_acked / API 配置。
+     */
+    fun resetOpeningLastDate() {
+        viewModelScope.launch { settingsManager.setOpeningLastDate("") }
     }
 
     /**

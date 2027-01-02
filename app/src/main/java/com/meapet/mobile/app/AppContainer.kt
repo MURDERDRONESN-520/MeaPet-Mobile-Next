@@ -75,11 +75,18 @@ import com.meapet.mobile.tts.text.JaReadingMapLoader
 import com.meapet.mobile.tts.text.TtsTextNormalizer
 import com.meapet.mobile.update.UpdateChecker
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
@@ -114,6 +121,9 @@ class AppContainer(
         appVersion = BuildConfig.VERSION_NAME
     )
 ) {
+    /** 供应用内呈现通道取资源串（如 M3 周期识屏在无窗宿主时取提问文案）。 */
+    val appContext: Context get() = context
+
     companion object {
         private const val TAG = "AppContainer"
 
@@ -551,6 +561,13 @@ class AppContainer(
                     fetcher = rssFetcher,
                     urls = { settingsManager.getDailyOpeningRssUrls() },
                 ),
+                // self-initiative M2（I2 已裁）：近因聊天素材源——注册进同一聚合，
+                // 天然两消费者（开场白 + talkNow）；聚合文件零改动（反证 4/5 钉）。
+                // 边界信号 = talkNow 的 AppLaunch 时间戳（进程内存态，跨场降级只影响近因格）。
+                com.meapet.mobile.opening.ChatRecencySource(
+                    conversationManager = conversationManager,
+                    lastBoundaryMs = { talkNowLaunchBoundaryMs },
+                ),
             )
         )
     }
@@ -622,6 +639,23 @@ class AppContainer(
             fallbackSelector = openingFallbackSelector,
         )
     }
+
+    /**
+     * M4 启动期前置门（非发起判据）：人裁 2026-12-02「日记先生成落库，开场白后生成并把刚落库的
+     * 日记作为『昨天的回归』」。门由 MainActivity 拥有，在日记补记 settle + 统一页/升级页门控
+     * 全过之后 [signalOpeningReady]；[DailyOpeningInstance] 只 await，内核与实例都不认识 UI 状态。
+     */
+    private val openingReady = CompletableDeferred<Unit>()
+    fun awaitOpeningReady(): Deferred<Unit> = openingReady
+    fun signalOpeningReady() {
+        openingReady.complete(Unit)
+    }
+
+    /** M4 开场白结局单向投递通道（UI 只消费结局更新 openingStory / showAckPage，不指挥发起）。 */
+    private val openingOutcomeChannel =
+        Channel<com.meapet.mobile.opening.OpeningOutcome>(Channel.UNLIMITED)
+    val openingOutcomes: kotlinx.coroutines.channels.ReceiveChannel<com.meapet.mobile.opening.OpeningOutcome>
+        get() = openingOutcomeChannel
 
     /**
      * 知情闸注册表（unified-ack-gates，人裁 2026-12-02「这都需要注册」「统一页统一的目的是
@@ -728,6 +762,22 @@ class AppContainer(
                         settingsManager.setDailyOpeningAcked()
                     },
                 ),
+                // 主动说点什么（self-initiative M2，I4 已裁 2026-12-27：出厂默认开 + AckGate 知情）：
+                // 新装首开必出现；老用户升级后 notified 未写 → 出现一次，选完永不再问。
+                // 运行时闸在 TalkNowGenerator（enabled && acked 才发请求），注册制只管谁展示、何时确认。
+                com.meapet.mobile.ack.AckGate(
+                    id = com.meapet.mobile.ack.AckGate.TALK_NOW,
+                    titleRes = com.meapet.mobile.R.string.talk_now_ack_title,
+                    bodyRes = com.meapet.mobile.R.string.talk_now_ack_body,
+                    disableRes = com.meapet.mobile.R.string.common_disable,
+                    enableRes = com.meapet.mobile.R.string.common_enable,
+                    enabled = { settingsManager.isTalkNowEnabled() },
+                    notified = { settingsManager.isTalkNowAcked() },
+                    onDecision = { accepted ->
+                        settingsManager.setTalkNowEnabled(accepted)
+                        settingsManager.setTalkNowAcked()
+                    },
+                ),
             )
         )
     }
@@ -762,6 +812,337 @@ class AppContainer(
             localImageDescriber = visionService.localVlm,
             localTextReader = ocrReader,
         )
+    }
+
+    /**
+     * 桌宠保活系统（pet-keepalive-system）：与 initiativeKernel 平级的顶层系统（第十三层裁定），
+     * 声明序紧随 [chatService] = 层级裁定的字面落地（仅次于聊天系统）。互不引用、
+     * 消费者侧单向依赖（自发起 → 保活）。契约 = acquire/release（注册制，第十七层推导稿落码）。
+     */
+    val petKeepAlive: com.meapet.mobile.keepalive.PetKeepAlive by lazy {
+        com.meapet.mobile.keepalive.PetKeepAlive(context)
+    }
+
+    /** 唤醒接收器侧的注册表入口（lazy 构建无副作用：起机器只发生在 acquire）。 */
+    val keepAliveRegistry: com.meapet.mobile.keepalive.KeepAliveRegistry
+        get() = petKeepAlive.registry
+
+    /**
+     * 桌宠自发起系统内核（self-initiative-system M1，A0/A5）：与 [petKeepAlive] 并列的第二顶层
+     * 系统（A5 装配序 = 层级裁定的字面落地：chatService 之后两兄弟）。薄内核——注册表 + 闸链 +
+     * 观测，无实例参数。依赖单向：本系统 → 保活（kernel 不引用保活；在场需求的 acquire/release
+     * 接线在 warmUp 与 /quit）。
+     * chat-busy 判据 = 现成 `ChatService.isTurnActive`（A4 已裁死，第十二层 17:29:45）；
+     * 熄屏判据复用 `ScreenCaptureGuard.isInteractive` 先例（A4 第 2 位）。
+     */
+    val initiativeKernel: com.meapet.mobile.initiative.InitiativeKernel by lazy {
+        com.meapet.mobile.initiative.InitiativeKernel(
+            chatBusy = { chatService.isTurnActive },
+            isScreenInteractive = { com.meapet.mobile.screen.ScreenCaptureGuard.isInteractive(context) },
+            scope = applicationScope,
+        )
+    }
+
+    /** 周期模块（A1 触发侧模范）：归属内核，挂 applicationScope——不挂 Activity / Service（第四层）。 */
+    val initiativePacer: com.meapet.mobile.initiative.InitiativePacer get() = initiativeKernel.pacer
+
+    /** M1 空实例（观测用，无用户可见产出；开关格 = I4 真裁格，M2 接线时裁，见 KDoc）。 */
+    val noopInitiative: com.meapet.mobile.initiative.NoopInstance by lazy {
+        com.meapet.mobile.initiative.NoopInstance(initiativeKernel).also { initiativeKernel.register(it) }
+    }
+
+    /**
+     * talkNow 实例（self-initiative M2；A3 分槽形状的接线组装体，I1–I5 取值 2026-12-27 已裁）。
+     * lazy 内 register 进内核；节拍在 warmUp 里 schedule（30min±5min 实时读设置）。
+     */
+    val talkNowInitiative: com.meapet.mobile.initiative.TalkNowInstance by lazy {
+        com.meapet.mobile.initiative.TalkNowInstance(
+            kernel = initiativeKernel,
+            scope = applicationScope,
+            registry = openingRegistry,
+            generator = talkNowGenerator,
+            conversationManager = conversationManager,
+            presenter = talkNowPresenter,
+            beatClock = initiativeBeatClock,
+            settings = com.meapet.mobile.initiative.TalkNowInstance.TalkNowSettings(
+                enabled = { settingsManager.isTalkNowEnabled() },
+                onLaunch = { settingsManager.isTalkNowOnLaunch() },
+                dailyCap = { settingsManager.getTalkNowDailyCap() },
+                openingEnabled = { settingsManager.isDailyOpeningEnabled() },
+                intervalSec = { settingsManager.getTalkNowIntervalSec() },
+                jitterSec = { settingsManager.getTalkNowJitterSec() },
+            ),
+        ).also { initiativeKernel.register(it) }
+    }
+
+    /**
+     * 周期识屏实例（self-initiative M3 收编；`FloatingLive2dService.startAutoScreenLoop` 退役）。
+     * 节拍由 [initiativePacer] 供、熄屏由内核 InteractiveGate 拦、在途由 pacer 单拍在途吸收；
+     * 呈现仍走 `FloatingLive2dService.runAutoScreenOnce` 通道（宿主退化为呈现宿主）。
+     * 开关与参数现读既有设置键，注册进内核即成为周期模块第二个真实消费者。
+     */
+    val cycleScreenInstance: com.meapet.mobile.initiative.CycleScreenInstance by lazy {
+        com.meapet.mobile.initiative.CycleScreenInstance(
+            kernel = initiativeKernel,
+            settings = com.meapet.mobile.initiative.CycleScreenInstance.CycleScreenSettings(
+                enabled = { settingsManager.isScreenAutoTriggerEnabled() },
+                intervalSec = { settingsManager.getScreenRecognitionIntervalSec() },
+                jitterSec = { settingsManager.getScreenRecognitionJitterSec() },
+            ),
+            onBeatAction = {
+                com.meapet.mobile.live2d.overlay.FloatingLive2dService.runAutoScreenOnce(this)
+            },
+        ).also { initiativeKernel.register(it) }
+    }
+
+    /**
+     * 每日开场白实例（self-initiative M4 收编；`MainActivity` 直调退役）。
+     * 纯事件型（AppLaunch），素材/生成模块 [openingRegistry] / [openingGenerator] /
+     * [openingFallbackSelector] 的第二消费者（第一为 [talkNowInitiative]）；
+     * 守卫、NeedsAck、BeatClock 记账全留实例私有，结局单向投递给 UI。
+     */
+    val dailyOpeningInstance: com.meapet.mobile.initiative.DailyOpeningInstance by lazy {
+        com.meapet.mobile.initiative.DailyOpeningInstance(
+            kernel = initiativeKernel,
+            controller = openingController,
+            enabled = { settingsManager.isDailyOpeningEnabled() },
+            awaitReady = ::awaitOpeningReady,
+            beatClock = initiativeBeatClock,
+            scope = applicationScope,
+            onOutcome = { openingOutcomeChannel.trySend(it) },
+        ).also { initiativeKernel.register(it) }
+    }
+
+    /**
+     * talkNow 生成器（生成侧二段形制的成员；闸 = enabled && acked，同开场白口径）。
+     * 参数完全复用「当前选择」（人裁 2026-12-27）：temperature / max_tokens / protocol /
+     * 档位 / compat 全部现读聊天侧同源，与 ChatService 主聊天与 compact 摘要同一取法
+     * （档位走 resolveEffortWire 校验、compat 走 compatFor）。
+     */
+    val talkNowGenerator: com.meapet.mobile.initiative.TalkNowGenerator by lazy {
+        com.meapet.mobile.initiative.TalkNowGenerator(
+            clientProvider = { apiClient },
+            modelProvider = { settingsManager.getModel() },
+            acked = { settingsManager.isTalkNowEnabled() && settingsManager.isTalkNowAcked() },
+            language = { aiLanguage },
+            protocolProvider = { settingsManager.getProtocol() },
+            temperatureProvider = { settingsManager.getTemperature() },
+            maxTokensProvider = { settingsManager.getMaxTokens() },
+            effortProvider = {
+                val model = settingsManager.getModel()
+                val wire = settingsManager.getReasoningEffort()
+                val providerId = providerStore.providerForModel(model)?.id
+                if (providerId == null) wire
+                else com.meapet.mobile.chat.ChatService.resolveEffortWire(wire, providerStore.effortsFor(providerId, model).values)
+            },
+            compatProvider = { providerStore.compatFor(settingsManager.getModel()) },
+        )
+    }
+
+    val talkNowPresenter: com.meapet.mobile.initiative.TalkNowPresenter by lazy {
+        com.meapet.mobile.initiative.TalkNowPresenter(
+            context = context,
+            overlayActive = { com.meapet.mobile.live2d.Live2dRenderState.overlayActive.value },
+            appInForeground = { com.meapet.mobile.core.AppForegroundState.inForeground.value },
+            speakOverlay = { msg ->
+                ttsManager.speak(msg, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
+            },
+        )
+    }
+
+    /** 共享「上次主动出声」时间戳（I5 装配落点：talkNow 的 MinGap 读它，开场白出声时 mark）。 */
+    val initiativeBeatClock = com.meapet.mobile.initiative.InitiativeBeatClock()
+
+    /**
+     * 上次 AppLaunch 的时刻（ChatRecencySource 的事件边界信号；进程内存态）。
+     * MainActivity 在 onCreate（冷启）与 onNewIntent（热启）两路经 [noteAppLaunchForInitiative] 落它。
+     */
+    @Volatile
+    var talkNowLaunchBoundaryMs: Long? = null
+        private set
+
+    /** App 启动事件进自发起系统：记近因边界 + 派发 AppLaunch（A3 事件型触发的入口）。 */
+    fun noteAppLaunchForInitiative() {
+        talkNowLaunchBoundaryMs = System.currentTimeMillis()
+        // 不在这里立常驻在场需求（免检判据已剔除，2026-12-28 真机反证裁定）：
+        // 「用户亲手点开 App 照常在场」等于「恒复活」——开机后桌面会以 MAIN/LAUNCHER 拉起
+        // MainActivity，任何档位都会被这条免检架空。在场判据只有一格：复活档 + 上次窗在旗标，
+        // 由 [reconcileInitiativePresence] 统一裁决，AppLaunch 只管事件派发。
+        // touch lazy 保证实例已注册——warmUp 还没跑到时 dispatch 才不会没人接（lazy 构建不读设置值）。
+        talkNowInitiative
+        dailyOpeningInstance
+        initiativeKernel.dispatch(com.meapet.mobile.initiative.InitiativeEvent.AppLaunch)
+    }
+
+    /**
+     * 按当前设置重排 talkNow 节拍（实例自带 [com.meapet.mobile.initiative.BeatSpec] 现读，
+     * 内核只按 id 重排、不认设置键；改设置即生效）。
+     */
+    fun rescheduleTalkNowBeat() {
+        initiativeKernel.reschedule(com.meapet.mobile.initiative.TalkNowInstance.TALK_NOW_ID)
+    }
+
+    /** talkNow 自己的参数订阅：改周期/抖动只重排它自己的拍，与在场需求无关。 */
+    private suspend fun observeTalkNowParams() {
+        combine(
+            settingsManager.talkNowIntervalSecFlow,
+            settingsManager.talkNowJitterSecFlow,
+        ) { x, p -> x to p }
+            .distinctUntilChanged()
+            .collect { rescheduleTalkNowBeat() }
+    }
+
+    /** 周期识屏自己的参数订阅：改周期/抖动只重排它自己的拍，与在场需求无关。 */
+    private suspend fun observeCycleScreenParams() {
+        combine(
+            settingsManager.screenRecognitionIntervalSecFlow,
+            settingsManager.screenRecognitionJitterSecFlow,
+        ) { x, p -> x to p }
+            .distinctUntilChanged()
+            .collect { initiativeKernel.reschedule(com.meapet.mobile.initiative.CycleScreenInstance.CYCLE_SCREEN_ID) }
+    }
+
+    // ── 自发起在场（I7 复活仲裁的装配面）──────────────────
+
+    /**
+     * 自发起在场是否已在本进程立起（内存态，同保活注册表——随进程生死、不残留）。
+     *
+     * 只记 [PetKeepAlive.INITIATIVE_CONSUMER] 这一个消费者声明是否立起，与实例节拍无关。
+     * BOOT 抢跑的那一发 acquire（判红④保生存）**不算立起**：它只抬进程优先级；
+     * 补起还是撤除由 [reconcileInitiativePresence] 按复活档裁决——「先抢生存、后 reconcile」。
+     */
+    @Volatile
+    private var initiativePresenceArmed: Boolean = false
+
+    /**
+     * 复活裁决是否已落定（null = 未裁）。接收器侧 [shouldGrabBootSurvival] 同步读它：
+     * 判红④要的是「BOOT 到达即同步 acquire 赶在 LMK 之前」，这一发不能等 DataStore 快照；
+     * 若裁决已经落定且判「不复活」，BOOT 广播晚到时就不该再抢跑立起在场。
+     */
+    @Volatile
+    private var revivalDecided: Boolean? = null
+
+    /** 接收器侧同步问：BOOT 这一拍该不该抢跑 acquire（无磁盘 IO，不拖 `onReceive`）。 */
+    fun shouldGrabBootSurvival(): Boolean = revivalDecided != false
+
+    /**
+     * 立起自发起在场 = **只** acquire [PetKeepAlive.INITIATIVE_CONSUMER]。
+     *
+     * 节拍与在场需求完全无关：实例注册即上线、按自身开关与闸链运行，不由此函数排程；
+     * 这里只是保活注册表的一个消费者声明，由 [reconcileInitiativePresence] 按复活档裁决。
+     */
+    private fun ensureInitiativePresence() {
+        if (initiativePresenceArmed) return
+        initiativePresenceArmed = true
+        petKeepAlive.acquire(
+            com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER,
+            com.meapet.mobile.keepalive.KeepAliveKind.Background,
+            com.meapet.mobile.keepalive.RestartPolicy.Sticky,
+        )
+    }
+
+    /**
+     * 撤除自发起在场 = **只** release [PetKeepAlive.INITIATIVE_CONSUMER]（不碰任何实例节拍）。
+     *
+     * 含 BOOT 抢跑那一发——`release` 对不存在的声明本身静默，两处调用点幂等重叠。
+     * 注册表空 → `PetKeepAlive` 回调自动撤闹钟链、停保活机器、1002 常驻通知消失；
+     * 实例节拍照进程生命周期与自身开关运行，不因「不复活」连坐停摆。
+     */
+    private fun disarmInitiativePresence(reason: String) {
+        initiativePresenceArmed = false
+        petKeepAlive.release(com.meapet.mobile.keepalive.PetKeepAlive.INITIATIVE_CONSUMER)
+        Log.i(TAG, "自发起在场撤除：$reason")
+    }
+
+    /**
+     * 在场复活裁决（I7，人裁 2026-12-28 三档 + 2026-12-28 真机反证更正）。
+     *
+     * **唯一判据 = 复活档 + 上次窗在旗标**（[ReviveMode.shouldRevive]），不设任何免检：
+     * 2026-12-28 真机实测旧实现把「用户点开 App」当免检，开机时桌面以 MAIN/LAUNCHER
+     * 拉起 MainActivity（比 BOOT_COMPLETED 早 1.03s）就把档2架空了——「用户亲手点开 App
+     * 照常在场」等于「恒复活」。故删去该免检，在场判据只此一格。
+     *
+     * 跑在 warmUp 的 `awaitLoaded()` 之后——判据要读两格持久事实，快照没就绪读不到真值；
+     * 绝不跑在 `onReceive` 同步段（判红④：boot 冷启 cached 态 adj 905、LMK 在 onReceive 后 ~28ms 下刀）。
+     * 抢跑 acquire 由 `onBootWakeup` 同步承担，这里按裁决补全或撤除（「先抢生存、后 reconcile」）。
+     *
+     * 射程（人裁「连同悬浮窗本体一起重开」）：档 OVERLAY 且旗标真时，
+     * [ReviveMode.shouldReopenOverlay] 为真 → acquire `WINDOW_CONSUMER` + 起窗宿主。
+     * 陷阱规避：档 OVERLAY 的判据是旗标本身——被系统杀不自动等于复活，没有悬浮窗时不复活，
+     * 不滑进「无窗也复活」的纯复活档；出厂旗标假＝没开过窗的人第一次 BOOT 不复活。
+     */
+    private suspend fun reconcileInitiativePresence() {
+        val mode = settingsManager.getOverlayReviveMode()
+        val lastPresent = settingsManager.isOverlayLastPresent()
+        val revive = mode.shouldRevive(lastPresent)
+        val reopen = mode.shouldReopenOverlay(lastPresent)
+        revivalDecided = revive
+        Log.i(TAG, "在场复活裁决：mode=$mode lastPresent=$lastPresent → revive=$revive reopenWindow=$reopen")
+        if (!revive) {
+            disarmInitiativePresence("复活档=$mode 且上次窗在=$lastPresent（不复活）")
+            return
+        }
+        ensureInitiativePresence()
+        if (reopen) reopenOverlayForRevive()
+    }
+
+    /**
+     * 复活射程（人裁 2026-12-28「连同悬浮窗本体一起重开」）：BOOT 复活时把悬浮窗服务重新开起来。
+     *
+     * 先 acquire [PetKeepAlive.WINDOW_CONSUMER] 再起窗宿主——与 `MainActivity.startOverlayAndGoBack`
+     * 同一口径，注册表如实记着「窗在」。权限缺失时不抢这一次：服务 `onCreate` 自己会 stopSelf
+     * 并留一行 log，我们不该在它起不来的前提下先立一条窗在场声明。
+     */
+    private fun reopenOverlayForRevive() {
+        if (!android.provider.Settings.canDrawOverlays(context)) {
+            Log.w(TAG, "复活重开窗跳过：悬浮窗权限不在（canDrawOverlays=false）")
+            return
+        }
+        if (com.meapet.mobile.live2d.Live2dRenderState.overlayActive.value) return
+        petKeepAlive.acquire(
+            com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER,
+            com.meapet.mobile.keepalive.KeepAliveKind.WithWindow,
+            com.meapet.mobile.keepalive.RestartPolicy.NotSticky,
+        )
+        com.meapet.mobile.live2d.overlay.FloatingLive2dService.start(context)
+        Log.i(TAG, "复活重开窗：悬浮窗服务已起（BOOT 复活射程，人裁 2026-12-28）")
+    }
+
+    /** 旗标写入串行闸：加窗落真与关窗落假不得并发交错，否则后到的写入可能被先发的协程覆写。 */
+    private val overlayFlagMutex = Mutex()
+
+    /**
+     * 落「上次窗在」旗标（I7 复活判据的输入格，人裁 2026-12-28）。
+     *
+     * 所有出口统一走这一个写入口：窗宿主（加窗成功真 / 三击关窗假 / 菜单关窗假）、
+     * 主界面开关关窗、权限页开关关窗、`/quit`。`onDestroy` 不调它——服务被系统杀时
+     * onDestroy 也照跑，在那儿落假会把「意外」写成「真退出」。
+     *
+     * **落假 = 明确退出**：除了旗标落假，还须撤掉自发起在场（[disarmInitiativePresence]）。
+     * 2026-12-29 真机判红：档2 复活后主动关窗，旗标确实落假、窗也撤了，却仍持
+     * `INITIATIVE_CONSUMER` + 两条节拍 + 闹钟链 + 1002 常驻通知——「明确退出」成了只关窗、
+     * 不退出在场（与 `/quit` 的全撤不对称）。落假时一并撤，才对得上「明确退出后不复活」。
+     * fire-and-forget + Mutex 串行：不挡关窗路径，且并发写入按到序落盘；写失败只留一行 log。
+     */
+    fun markOverlayLastPresent(present: Boolean) {
+        applicationScope.launch {
+            overlayFlagMutex.withLock {
+                runCatching { settingsManager.setOverlayLastPresent(present) }
+                    .onFailure { Log.w(TAG, "窗在旗标写入失败 present=$present: ${it.message}") }
+                if (!present) {
+                    // 档3（ALWAYS = 任何情况都复活 = 恒保活）：关窗只落旗标，不撤自发起在场。
+                    // 恒保活是档3 的定义本身——关窗撤保活会让「恒」出现例外；窗本体由关窗方
+                    // release(WINDOW_CONSUMER) 正常撤掉，注册表里只剩 INITIATIVE_CONSUMER，
+                    // 保活机器、1002、闹钟链与两条节拍照常在。
+                    // 档1/档2 则仍一并撤在场（明确退出后不复活）。/quit 由 ChatScreen 独立全撤。
+                    if (settingsManager.getOverlayReviveMode() == com.meapet.mobile.keepalive.ReviveMode.ALWAYS) {
+                        Log.i(TAG, "明确退出落假：档3 恒保活，只落旗标、不撤在场")
+                    } else {
+                        disarmInitiativePresence("明确退出：主动关窗 /quit（旗标落假，一并撤在场）")
+                    }
+                }
+            }
+        }
     }
 
     /** 本地 VLM 描述器（readers/LocalVlmReader）：引擎懒取仍走 [smolVlmEngine]
@@ -810,9 +1191,10 @@ class AppContainer(
     /**
      * 播放内核：常驻在容器上，被音乐页、悬浮窗、最小组件三头消费同一实例
      * （形制同 [ttsManager] / [chatService]——跨页共享的东西落 container，不落 VM）。
+     * 保活需求登记经 [petKeepAlive]（M 迁移 12-26）；声明序 petKeepAlive 在前，依赖顺。
      */
     val musicPlayback: com.meapet.mobile.music.MusicPlayback by lazy {
-        com.meapet.mobile.music.MusicPlayback(context, musicStore, musicLibrary)
+        com.meapet.mobile.music.MusicPlayback(context, musicStore, musicLibrary, petKeepAlive)
     }
 
     /**
@@ -1372,6 +1754,24 @@ class AppContainer(
             // 且容量探测的 401 会被负缓存。丢弃可能用空 Key 建好的客户端，保证首次请求正确。
             settingsManager.awaitLoaded()
             reloadClient()
+            // 自发起在场裁决（self-initiative M1/A5 + I7）：awaitLoaded 之后按复活档 + 上次窗在
+            // 旗标统一裁决——判据只此一格，不设「用户点开 App」免检。
+            // boot 路径的同步抢跑 acquire 在 KeepAliveBootReceiver → PetKeepAlive.onBootWakeup
+            // （判红④：acquire 赶在这条异步之前，先抢生存）；补全/撤除/连窗重开都在这条快照就绪
+            // 之后做（后 reconcile）。/quit 全撤见 ChatScreen。DEBUG 骨架 SKELETON 随 M1 退役。
+            // 实例自治、注册即上线（微服务思想）：与在场复活裁决完全无关——进程活着则各实例
+            // 按自身开关/闸链/节拍规格运行；复活档只裁决保活注册表里的 INITIATIVE_CONSUMER。
+            // 增减实例 = 加一处 lazy 注册 + 此处 touch 一行 + 自身参数订阅，不动内核与其它实例。
+            launch {
+                noopInitiative
+                talkNowInitiative
+                cycleScreenInstance
+                dailyOpeningInstance
+                initiativeKernel.start()
+                launch { observeTalkNowParams() }
+                launch { observeCycleScreenParams() }
+            }
+            launch { reconcileInitiativePresence() }
             // MCP 服务器连接与工具发现：配置为空时只是订阅一次空列表，不产生网络请求。
             mcpManager.start()
             // 首次启动后台探测上下文容量（失败降级兜底；手填值优先，不覆盖）
@@ -1438,14 +1838,10 @@ class AppContainer(
                     val outcome = com.meapet.mobile.shizuku.ShizukuA11y.run(context, attached)
                     Log.i(TAG, "无障碍急救（Shizuku, tri=$tri）：outcome=$outcome reason=${com.meapet.mobile.shizuku.ShizukuA11y.lastFailureReason}")
                 }
-                // 启动推广：缺 + 要用 + 有 Shizuku → 补三项运行时权限（悬浮窗/录音/通知）。
-                // 启动也是「要用」的时机，遵循人裁「有 Shizuku 授权就主动补齐所有需要的权限」。
-                // ensure 内部已判 Shizuku GRANTED 与权限缺失，不可用/已授权都是零 shell 快路径；
-                // 结果只进日志、不弹 UI——补失败时各检查点仍会回退到原 requestPermissions / 设置页。
-                for (perm in com.meapet.mobile.shizuku.ManagedPermission.entries) {
-                    val result = com.meapet.mobile.shizuku.ShizukuAutoGrant.ensure(context, perm)
-                    Log.i(TAG, "启动权限补全（Shizuku, $perm）：result=$result reason=${com.meapet.mobile.shizuku.ShizukuAutoGrant.lastFailureReason}")
-                }
+                // 启动静默补全权限的循环已废除（人裁 2026-12-31：「Shizuku 授权后应用自动把所有
+                // 权限打开，极其不正确」）——改为 Shizuku 授权完成后检测到缺失权限时弹卡片问
+                // 是否一键激活（MainActivity.checkShizukuGrantOffer），不激活就什么都不动；
+                // 各按需检查点（ensureThen 等）的「缺 + 要用 + 有 → 补」照旧保留。
             }.onFailure { Log.w(TAG, "无障碍急救失败", it) }
         }
     }
@@ -1498,12 +1894,17 @@ class AppContainer(
         // 下游只读这三个键——新 provider 系统不在这里分叉。
         val apiKey = settingsManager.getApiKey()
         val baseUrl = settingsManager.getApiUrl()
+        val protocol = settingsManager.getProtocol()
+        // 401 排查口径（2027-01-02）：只记端点/协议/key 长度，绝不记 key 内容。
+        // keyLen=0 → key 没存上（保存链路问题）；keyLen>0 仍 401 → key 发出去了但被拒
+        //（key 本身错/过期）；protocol 与端点不匹配 → 镜像错配（如 anthropic 头打 OpenAI 端点）。
+        Log.i(TAG, "createClient: url=$baseUrl protocol=$protocol keyLen=${apiKey.length}")
         return OpenAiCompatibleClient(
             apiKey = apiKey,
             baseUrl = baseUrl,
             text = { res, args -> context.getString(res, *args) },
             engine = KtorHttpClientEngine(),
-            protocol = settingsManager.getProtocol(),
+            protocol = protocol,
         )
     }
 }

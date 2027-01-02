@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -60,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.meapet.mobile.R
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 // ═══════════════════════════════════════════════════
 //  语音：TTS 开关、语速与模型
@@ -246,7 +246,7 @@ private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    MorphingFlowerLoader(size = 24.dp)
                 }
                 is com.meapet.mobile.tts.model.TtsModelState.Error -> {
                     Text(stringResource(R.string.settings_download_failed), style = MaterialTheme.typography.bodyLarge)

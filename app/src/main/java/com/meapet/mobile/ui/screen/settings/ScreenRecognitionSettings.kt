@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -79,6 +78,7 @@ import com.meapet.mobile.vision.ocr.PpOcrModelState
 import com.meapet.mobile.ui.component.filePickerHost
 import com.meapet.mobile.viewmodel.SettingsUiState
 import com.meapet.mobile.viewmodel.SettingsViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 // ═══════════════════════════════════════════════════
 //  识屏：总开关 + 无障碍状态 + 周期参数入口 + 黑名单页入口
@@ -129,6 +129,8 @@ internal fun ScreenRecognitionMasterCard(
 
     // 「启动无障碍」：原双击菜单项移到这里（总开关下、前台检测上）。经 Shizuku 补救授权串+回读。
     // 不受识屏总开关管——无障碍是系统侧事实，与本案开关无关（同 Shizuku 格口径）。
+    // 2026-12-29 人裁更正：本按钮留在识屏总闸卡，只把「请求 Shizuku 权限」按钮迁到
+    // 权限管理页功能开关块的 ShizukuRow 右侧；ShizukuStatusCard 随状态显示并入该行删除。
     OutlinedButton(
         onClick = {
             scope.launch {
@@ -162,10 +164,6 @@ internal fun ScreenRecognitionMasterCard(
             )
         }
     }
-
-    // Shizuku 格不受识屏总开关管：授权面是系统侧事实，与本案开关无关（第一步只给入口）。
-    Spacer(Modifier.height(8.dp))
-    ShizukuStatusCard()
 
     if (!state.screenRecEnabled) {
         Spacer(Modifier.height(8.dp))
@@ -613,7 +611,7 @@ private fun SmolVlmModelCard(state: SettingsUiState, viewModel: SettingsViewMode
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    MorphingFlowerLoader(size = 24.dp)
                 }
                 is SmolVlmModelState.Error -> {
                     Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
@@ -680,7 +678,7 @@ private fun OcrModelCard(state: SettingsUiState, viewModel: SettingsViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    MorphingFlowerLoader(size = 24.dp)
                 }
                 is PpOcrModelState.Error -> {
                     Text(stringResource(R.string.settings_import_failed), style = MaterialTheme.typography.bodyLarge)
@@ -776,92 +774,6 @@ private fun ServiceStatusCard(
  * 态是系统侧活读数（装没装/激活没激活/授权没授权都可能从外部变），不进 SettingsUiState：
  * 卡内自刷新——ON_RESUME（从 Shizuku 应用回来）+ rikka 的 binder 存活/授权结果回调。
  */
-@Composable
-private fun ShizukuStatusCard() {
-    val context = LocalContext.current
-    var shizukuState by remember { mutableStateOf(ShizukuAuth.state(context)) }
-    // requestPermission 返回 false（被永久拒绝过）时的提示，成功路径走回调不用它
-    var requestBlocked by remember { mutableStateOf(false) }
-
-    val refresher = { shizukuState = ShizukuAuth.state(context) }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val permListener = Shizuku.OnRequestPermissionResultListener { _, grantResult ->
-            requestBlocked = false
-            if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                shizukuState = ShizukuAuth.State.GRANTED
-            } else {
-                refresher()
-            }
-        }
-        val receivedListener = Shizuku.OnBinderReceivedListener { refresher() }
-        val deadListener = Shizuku.OnBinderDeadListener { refresher() }
-        Shizuku.addRequestPermissionResultListener(permListener)
-        Shizuku.addBinderReceivedListenerSticky(receivedListener)
-        Shizuku.addBinderDeadListener(deadListener)
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refresher()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            Shizuku.removeRequestPermissionResultListener(permListener)
-            Shizuku.removeBinderReceivedListener(receivedListener)
-            Shizuku.removeBinderDeadListener(deadListener)
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = ALPHA_CARD_BG),
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(
-                text = when (shizukuState) {
-                    ShizukuAuth.State.NOT_INSTALLED -> stringResource(R.string.settings_shizuku_not_installed)
-                    ShizukuAuth.State.NOT_RUNNING -> stringResource(R.string.settings_shizuku_not_running)
-                    ShizukuAuth.State.NO_PERMISSION -> stringResource(R.string.settings_shizuku_no_permission)
-                    ShizukuAuth.State.GRANTED ->
-                        stringResource(R.string.settings_shizuku_granted_fmt, ShizukuAuth.version())
-                },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            val desc = when (shizukuState) {
-                ShizukuAuth.State.NOT_INSTALLED ->
-                    stringResource(R.string.settings_shizuku_not_installed_desc)
-                ShizukuAuth.State.NOT_RUNNING ->
-                    stringResource(R.string.settings_shizuku_not_running_desc)
-                ShizukuAuth.State.NO_PERMISSION ->
-                    if (requestBlocked) stringResource(R.string.settings_shizuku_blocked_desc)
-                    else ""
-                // 已授权不给说明（人 2026-11-15 裁：去掉"授权已就位…"那整段）
-                ShizukuAuth.State.GRANTED -> ""
-            }
-            // 空串不占位：Text("") 也会画出一条空行（2026-11-15 装机目视到）
-            if (desc.isNotEmpty()) {
-                Text(
-                    text = desc,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ALPHA_FAINT_TEXT),
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            if (shizukuState == ShizukuAuth.State.NO_PERMISSION) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { requestBlocked = !ShizukuAuth.requestPermission() },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.settings_shizuku_request))
-                }
-            }
-        }
-    }
-}
-
 // ═══════════════════════════════════════════════════
 //  黑名单：第三级页——已安装应用清单，反向勾选（勾选=可读，取消=排除）
 // ═══════════════════════════════════════════════════

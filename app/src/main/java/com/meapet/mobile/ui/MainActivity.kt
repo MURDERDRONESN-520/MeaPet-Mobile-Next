@@ -43,6 +43,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -77,6 +78,9 @@ import com.meapet.mobile.R
 import com.meapet.mobile.diary.DiaryBackfillOutcome
 import com.meapet.mobile.viewmodel.BackupViewModel
 import com.meapet.mobile.viewmodel.DiaryViewModel
+import com.meapet.mobile.keepalive.KeepAliveKind
+import com.meapet.mobile.keepalive.PetKeepAlive
+import com.meapet.mobile.keepalive.RestartPolicy
 import com.meapet.mobile.live2d.Live2dDelegate
 import com.meapet.mobile.live2d.Live2dRenderState
 import com.meapet.mobile.live2d.Live2dRenderer
@@ -84,6 +88,8 @@ import com.meapet.mobile.live2d.PetPlacement
 import com.meapet.mobile.live2d.overlay.FloatingLive2dService
 import com.meapet.mobile.shizuku.ManagedPermission
 import com.meapet.mobile.shizuku.ShizukuAutoGrant
+import com.meapet.mobile.shizuku.ShizukuAuth
+import rikka.shizuku.Shizuku
 import com.meapet.mobile.ui.component.UpgradeBackupDialog
 import com.meapet.mobile.ui.screen.ChatScreenContent
 import com.meapet.mobile.ui.theme.MeaPetTheme
@@ -120,6 +126,21 @@ class MainActivity : ComponentActivity() {
     private val pendingShortcutSettings = MutableStateFlow(false)
     /** 主界面 ASR「关掉仅填写」时的待发送文字（与 pendingTalk 区分：这个直接发送不进输入框）。 */
     private val pendingAsrSend = MutableStateFlow<String?>(null)
+
+    /**
+     * 授权后「权限没授完」激活卡（Shizuku 权限补全，人裁 2026-12-31）：旧版启动时用 Shizuku
+     * 静默补全所有权限，已废除——改为 Shizuku 授权完成后检测到缺失权限时弹小卡片问是否
+     * 一键激活，不激活就什么都不动。授权结果监听器置值，composable 树渲染卡片；null = 不显示。
+     */
+    private val shizukuGrantOffer = mutableStateOf<List<ManagedPermission>?>(null)
+
+    /** Shizuku 授权结果监听：激活完成（GRANTED）后跑一次缺失权限检测。 */
+    private val shizukuPermResultListener =
+        Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread { checkShizukuGrantOffer() }
+            }
+        }
 
     // ── fa-asr 主界面语音输入（与悬浮窗各自独立实例，只共用 AsrModelManager 模型目录）──
     /**
@@ -217,6 +238,10 @@ class MainActivity : ComponentActivity() {
             return
         }
 
+        // Shizuku 授权结果监听（权限补全卡）：激活完成后检测缺失权限 → 弹卡片问是否一键激活。
+        // 旧版启动静默补全已废除（人裁 2026-12-31），见 shizukuGrantOffer 字段注释。
+        Shizuku.addRequestPermissionResultListener(shizukuPermResultListener)
+
         // 交给 Compose 自己处理系统栏/软键盘 inset：
         // 非 edge-to-edge 时框架会在 DecorView 层把系统窗口 inset（含 IME）消费掉，
         // Compose 侧 `WindowInsets.ime` 恒为 0，`Modifier.imePadding()` 因此完全失效
@@ -235,6 +260,10 @@ class MainActivity : ComponentActivity() {
         }
 
         container = MeaPetApplication.from(applicationContext as android.app.Application)
+
+        // 冷启动也是 AppLaunch 事件（self-initiative M2）：记近因边界 + 派发。
+        // 与热启同一入口；开场白开着时 talkNow 让位，周期拍由共享 BeatClock 吸收撞车。
+        container.noteAppLaunchForInitiative()
 
         // 系统文本气泡入口：取一次待注入文字（onCreate 冷启路径）。
         readTalkIntent(intent)
@@ -473,8 +502,38 @@ class MainActivity : ComponentActivity() {
                 }
                 var backfillWait by remember { mutableStateOf<DiaryBackfillWait?>(null) }
                 var diaryWriteRunning by remember { mutableStateOf(false) }
+                // talkNow 页内路由（I3「App 在前台 → 页内」）：消息已落历史，presenter 只递
+                // 计数信号（container 反不到 Activity 级 VM），这里 collect 后递重读——开场白先例同款。
+                LaunchedEffect(Unit) {
+                    container.talkNowPresenter.inAppPresent.collect { revision ->
+                        if (revision > 0L) chatViewModel.reloadHistory()
+                    }
+                }
                 // 开场白面板（daily-opening-story）：null = 不弹。生成完成后才写（人裁 2026-12-03）。
                 var openingStory by remember { mutableStateOf<String?>(null) }
+                // M4 结局单向消费：实例经内核事件跑完 OpeningController 后投递，Activity 只更新 UI。
+                // Channel.UNLIMITED 缓冲，收集器晚于 signal 注册也不丢结局；Key 只取 container 不随重组重订阅。
+                LaunchedEffect(container) {
+                    for (outcome in container.openingOutcomes) {
+                        when (outcome) {
+                            is com.meapet.mobile.opening.OpeningOutcome.Generated -> {
+                                openingStory = outcome.text
+                                // 这条已经进历史，但 addMessage 不递增 snapshotRevision（那是导入/
+                                // 整体替换专用的信号），聊天页不会自己重读——递一次合并重读，
+                                // 面板关掉后这条就在对话里（人裁 2026-12-02：后续对话可见可引用）。
+                                chatViewModel.reloadHistory()
+                            }
+                            is com.meapet.mobile.opening.OpeningOutcome.Fallback -> {
+                                // 兜底文案由 ResponseSelector 按日期/节日选出（dynamic-opening-fallback）；
+                                // 不进对话历史（人裁「仅成功场景算通过」）。
+                                openingStory = outcome.text
+                            }
+                            // NeedsAck（防御路径）：闸（enabled && notified）未开 → 交回统一知情页。
+                            // 新口径下正常走不到：统一页本就阻塞启动（ackChecked 挡住）。
+                            com.meapet.mobile.opening.OpeningOutcome.NeedsAck -> showAckPage = true
+                        }
+                    }
+                }
                 // 主界面语音（tts_main_enabled）：开场白在主界面、算聊天，朗读按此开关（人裁 2026-12-03 纠正口径）
                 val ttsMainEnabled by container.settingsManager.ttsMainEnabledFlow.collectAsState(initial = false)
                 suspend fun runDiaryBackfillOnce(forceWait: Boolean = false): DiaryBackfillOutcome {
@@ -504,23 +563,10 @@ class MainActivity : ComponentActivity() {
                         // 刚落库的日记作为『昨天的回归』」。日记关着不跑补记（运行时闸本就不发请求，
                         // 白算一遍缺日区间没有意义）；跑了也不看结局——失败隔离，开场白不依赖日记成功。
                         if (settingsManager.isDiaryGenerationEnabled()) runDiaryBackfillOnce()
-                        when (val outcome = container.openingController.runIfNeeded()) {
-                            is com.meapet.mobile.opening.OpeningOutcome.Generated -> {
-                                openingStory = outcome.text
-                                // 这条已经进历史，但 addMessage 不递增 snapshotRevision（那是导入/
-                                // 整体替换专用的信号），聊天页不会自己重读——递一次合并重读，
-                                // 面板关掉后这条就在对话里（人裁 2026-12-02：后续对话可见可引用）。
-                                chatViewModel.reloadHistory()
-                            }
-                            is com.meapet.mobile.opening.OpeningOutcome.Fallback ->
-                                // 兜底文案由 ResponseSelector 按日期/节日选出（dynamic-opening-fallback）；
-                                // 不进对话历史（人裁「仅成功场景算通过」）
-                                openingStory = outcome.text
-                            // NeedsAck（防御路径）：闸（enabled && notified）未开 → 交回统一知情页。
-                            // 新口径下正常走不到：统一页本就阻塞启动（ackChecked 挡住）。
-                            com.meapet.mobile.opening.OpeningOutcome.NeedsAck -> showAckPage = true
-                            null -> Unit // 今天已跑过 / 功能关着
-                        }
+                        // M4：开场白触发已收编为 DailyOpeningInstance（内核 AppLaunch 事件派发），
+                        // Activity 不再直调 openingController.runIfNeeded()。这里只 signal 启动期
+                        // 前置门（日记已 settle + 统一页/升级页门控全过），结局由下方收集器单向消费。
+                        container.signalOpeningReady()
                     }
                 }
 
@@ -577,6 +623,25 @@ class MainActivity : ComponentActivity() {
                             onResolved = {
                                 showAckPage = false
                                 ackChecked = true
+                            },
+                        )
+                    }
+                    // Shizuku 授权后激活卡（权限补全，人裁 2026-12-31）：授权监听检测到
+                    // 缺失权限时置 shizukuGrantOffer，卡片在此渲染。「暂不」= 什么都不动。
+                    shizukuGrantOffer.value?.let { missing ->
+                        AlertDialog(
+                            onDismissRequest = { shizukuGrantOffer.value = null },
+                            title = { Text(stringResource(R.string.shizuku_grant_offer_title)) },
+                            text = { Text(stringResource(R.string.shizuku_grant_offer_body)) },
+                            confirmButton = {
+                                TextButton(onClick = { activateMissingPermissions(missing) }) {
+                                    Text(stringResource(R.string.shizuku_grant_offer_confirm))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { shizukuGrantOffer.value = null }) {
+                                    Text(stringResource(R.string.shizuku_grant_offer_cancel))
+                                }
                             },
                         )
                     }
@@ -773,6 +838,8 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readTalkIntent(intent)
+        // 热启动（回到已存在的 Activity）也是 AppLaunch：更新近因边界并派发（self-initiative M2）。
+        container.noteAppLaunchForInitiative()
     }
 
     /** 系统文本气泡入口：取一次待注入文字（onCreate 冷启与 onNewIntent 两路都走这里）。 */
@@ -857,6 +924,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        runCatching { Shizuku.removeRequestPermissionResultListener(shizukuPermResultListener) }
         try {
             if (Live2dRenderState.isRunning.value) {
                 // 悬浮窗 Service 的 GL 线程还在使用共享的 PetRenderBackend
@@ -983,10 +1051,45 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    /**
+     * Shizuku 授权完成（GRANTED）→ 检测缺失权限 → 弹激活卡（人裁 2026-12-31：
+     * 不静默补权限，先问再激活）。什么都不缺、或卡片已在显示时，什么都不做。
+     */
+    private fun checkShizukuGrantOffer() {
+        if (shizukuGrantOffer.value != null) return
+        if (ShizukuAuth.state(this) != ShizukuAuth.State.GRANTED) return
+        val missing = ManagedPermission.entries.filter { !ShizukuAutoGrant.isGranted(this, it) }
+        if (missing.isEmpty()) return
+        shizukuGrantOffer.value = missing
+    }
+
+    /** 一键激活：缺失权限逐个经 Shizuku 补（IO），Toast 报结果。 */
+    private fun activateMissingPermissions(missing: List<ManagedPermission>) {
+        shizukuGrantOffer.value = null
+        lifecycleScope.launch {
+            val results = withContext(Dispatchers.IO) {
+                missing.map { it to ShizukuAutoGrant.ensure(this@MainActivity, it) }
+            }
+            val ok = results.count {
+                it.second == ShizukuAutoGrant.Result.GRANTED ||
+                    it.second == ShizukuAutoGrant.Result.ALREADY_GRANTED
+            }
+            Toast.makeText(
+                this@MainActivity,
+                getString(R.string.shizuku_grant_offer_result_fmt, ok, results.size - ok),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
     private fun toggleOverlay() {
         if (Live2dRenderState.overlayActive.value) {
             Live2dRenderState.setOverlayActive(false)
             FloatingLive2dService.stop(this)
+            // M 迁移（12-26）：窗停 → 撤回窗在场需求（最后一个需求撤回时链与机器一并下线）
+            container.petKeepAlive.release(PetKeepAlive.WINDOW_CONSUMER)
+            // 主动关窗 = 真退出（I7 人裁 2026-12-28）：旗标落假，下次 BOOT 按复活档不该复活。
+            container.markOverlayLastPresent(false)
         } else {
             ensureThen(ManagedPermission.SYSTEM_ALERT_WINDOW, ::overlayEnsureJob) { proceedOverlayToggle() }
         }
@@ -1063,6 +1166,10 @@ class MainActivity : ComponentActivity() {
             try { glSurfaceView.onPause() } catch (_: Exception) {}
         }
         Live2dRenderState.setOverlayActive(true)
+        // M 迁移（12-26）：先 acquire 窗在场需求（起保活机器、抬进程），再起窗宿主（纯渲染）
+        container.petKeepAlive.acquire(
+            PetKeepAlive.WINDOW_CONSUMER, KeepAliveKind.WithWindow, RestartPolicy.NotSticky,
+        )
         FloatingLive2dService.start(this)
         moveTaskToBack(true)
     }

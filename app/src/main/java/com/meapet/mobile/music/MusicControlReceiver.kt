@@ -27,7 +27,8 @@ import com.meapet.mobile.app.MeaPetApplication
  * 通知栏/锁屏播控按钮的落点（music-player，12-04 裁「并入现有前台服务、不另起 MediaSessionService」）。
  *
  * 为什么要自己发 PendingIntent 而不用 media3 的 `DefaultActionFactory`：那个工厂只认
- * `MediaSessionService`，而本案的媒体会话按裁定挂在 `FloatingLive2dService` 上。
+ * `MediaSessionService`，而本案的媒体会话按裁定挂在保活机器 `keepalive.KeepAliveService` 的
+ * 1002 通知上（M 迁移 12-26 后宿主由窗换成机器）。
  * 于是按钮走本仓现成的 BroadcastReceiver 形制（先例 `.screen.ScreenRecognitionService` 那条 exported receiver 的写法），
  * 收到就转给播放内核——内核的所有命令本来就 post 进主线程 Handler，`onReceive` 也在主线程，
  * 不与 app-thread 契约相冲。

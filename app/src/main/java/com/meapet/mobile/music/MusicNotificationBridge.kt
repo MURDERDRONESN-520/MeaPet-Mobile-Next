@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** 服务侧那条前台通知要呈现的三格：挂哪份媒体会话、当前曲目展示名、是否在播（按钮图标随它）。 */
+/** 保活机器那条常驻通知（1002）要呈现的三格：挂哪份媒体会话、当前曲目展示名、是否在播（按钮图标随它）。 */
 data class MusicMediaUi(
     val session: MediaSession?,
     val trackTitle: String?,
@@ -31,7 +31,8 @@ data class MusicMediaUi(
 )
 
 /**
- * 播放内核 → `FloatingLive2dService` 那条现有前台通知的桥（12-04 裁「MediaSession 挂同一条通知」）。
+ * 播放内核 → `keepalive.KeepAliveService` 那条常驻前台通知的桥（1002/pet_keepalive；
+ * 12-04 裁「MediaSession 挂同一条通知」，M 迁移 12-26 后宿主由窗换成机器）。
  *
  * 为什么要有这一格而不是让服务直接读 `container.musicPlayback`：那个 lazy 一读就会把播放内核
  * 建起来——从来不用音乐的用户也白建一条 DataStore 订阅。服务常驻，它订阅的只能是这个

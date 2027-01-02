@@ -26,10 +26,6 @@
 
 package com.meapet.mobile.live2d.overlay
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -44,6 +40,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import com.meapet.mobile.app.MeaPetApplication
+import com.meapet.mobile.core.AppForegroundState
 import com.meapet.mobile.screen.dlc.ToolboxCapabilities
 import com.meapet.mobile.R
 import com.meapet.mobile.live2d.Live2dDelegate
@@ -97,8 +94,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     companion object {
         private const val TAG = "FloatingLive2d"
-        private const val NOTIFICATION_ID = 1001
-        private const val CHANNEL_ID = "live2d_overlay"
 
         /** 连击判定时间窗，ms（两次轻触间隔超过则重新计数）。 */
         private const val TAP_INTERVAL_MS = 500L
@@ -127,12 +122,45 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         /** 默认基准窗高度（dp）——「立绘缩放」这一格就是以它为 1.0 倍。 */
         private const val OVERLAY_DEFAULT_HEIGHT_DP = 218f
 
+        /**
+         * 起窗（M 迁移 12-26）：窗不再是前台服务——常驻前台只剩保活机器
+         * （`keepalive.KeepAliveService`，由 `PetKeepAlive` 按注册表起）。
+         * 起窗只发生在 Activity 前台（`toggleOverlay`/`startOverlayAndGoBack` 皆 UI 交互），
+         * 后台起限制不适用，故 `startService` 即可。调用方须先 acquire 窗需求（见 MainActivity）。
+         */
         fun start(context: Context) {
-            context.startForegroundService(Intent(context, FloatingLive2dService::class.java))
+            context.startService(Intent(context, FloatingLive2dService::class.java))
         }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, FloatingLive2dService::class.java))
+        }
+
+        /** 当前在位的窗宿主；M3 后周期识屏实例通过它把结果送进气泡/TTS，不持有 Service 引用。 */
+        @Volatile
+        private var activeInstance: FloatingLive2dService? = null
+
+        /**
+         * 周期识屏的呈现通道入口（M3 收编：节拍与闸链归 `CycleScreenInstance` / `InitiativePacer`，
+         * 本服务退化为呈现宿主）。无窗时仍跑 `screenAskFlow.askAndSend`（历史照落、API 照发），
+         * 只是没有气泡/TTS 可呈——「旧两实例获独立生命周期」的直接后果。
+         */
+        suspend fun runAutoScreenOnce(container: com.meapet.mobile.app.AppContainer) {
+            val host = activeInstance
+            val userMessage = ChatMessage(
+                role = ChatRole.user,
+                content = (host ?: container.appContext).getString(R.string.overlay_screen_ask_auto_msg)
+            )
+            when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
+                is ScreenAskOutcome.Replied -> {
+                    host?.bubbleWindow?.addBubble(outcome.assistant.content)
+                    container.ttsManager.speak(
+                        outcome.assistant,
+                        com.meapet.mobile.tts.TtsManager.Source.OVERLAY
+                    )
+                }
+                else -> Unit
+            }
         }
     }
 
@@ -205,6 +233,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 closeMenuIntent()
                 mainHandler.removeCallbacks(pendingShowPoetry)
                 Log.d(TAG, "Triple-tap: closing overlay")
+                // 主动关窗 = 真退出的一种（I7 人裁 2026-12-28），旗标落假：下次 BOOT 不复活。
+                markOverlayPresent(false)
                 stopSelf()
             }
             else -> Unit
@@ -303,6 +333,16 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     /** 「要锁定悬浮窗吗」询问窗（五连击触发；null = 没在显示）。 */
     private var lockAskWindow: OverlayLockAskWindow? = null
+
+    // ── 应用前后台 ↔ 悬浮窗显隐（人裁 2026-12-31：进应用取消显示，退出应用重新显示）──
+    // 只摘/挂窗口视图，服务不销毁、模型不重载（后端单例一直装着）。摘窗用与锁定重建
+    // 完全相同的收尾顺序（releaseModel → onPause → removeView），挂窗 = 重建新视图——
+    // 不碰「同一 GLSurfaceView 分离后重挂」这种没验证过的行为。
+    /** createFloatingWindow 跑过没有（= 窗口视图存在过）。首建被前台推迟时为 false。 */
+    private var windowCreated = false
+    /** 初始建窗通道（createFloatingWindowWithPalette）跑完没有——前后台观察者等它置位才接管，
+     *  避免抢在 awaitLoaded 之前建窗（形象定源/设置快照都没就绪）。 */
+    private var initialWindowPassDone = false
 
     /** Screen-density conversion cache */
     private var _density = 0f
@@ -714,6 +754,20 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     override fun onCreate() {
         super.onCreate()
+        // I7 入场门（2026-12-29 档1 判红后补）：系统按 `start-requested` / `for connection`
+        // 重发 crashed service 时**直接进 onCreate**，绕过 App 侧复活裁决与显式 start 调用方。
+        // 契约「谁要用就注册下」——注册表里没有 WINDOW_CONSUMER 声明，就没有真实的开窗意愿：
+        // 直接 stopSelf，不建窗、不置 overlayActive（用户主动开窗的三条路均先 acquire 了该需求）。
+        val registry = (applicationContext as? MeaPetApplication)?.container?.keepAliveRegistry
+        if (registry == null || !registry.activeConsumers().contains(
+                com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER
+            )
+        ) {
+            Log.w(TAG, "onCreate dropped: no WINDOW_CONSUMER demand（系统重发服务？无真实开窗意愿）")
+            Live2dRenderState.setOverlayActive(false)
+            stopSelf()
+            return
+        }
         // shuttingDown 是共享 StateFlow（全局），上次关闭时置位过；新 Service 必须重置，
         // 否则渲染器每帧开头的 shuttingDown 检查恒为 true → 模型永不加载（透明僵尸窗）
         Live2dRenderState.setShuttingDown(false)
@@ -721,8 +775,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         Live2dRenderState.setRunning(true)
         // 提供 application context，Activity 已销毁时悬浮窗仍能加载模型资源
         Live2dDelegate.getInstance().attachContext(applicationContext)
-        createNotificationChannel()
-        startForeground(NOTIFICATION_ID, createNotification())
+        // M 迁移（12-26，第十五/十六层裁定的字面执行）：窗降为纯渲染宿主——startForeground 与
+        // 常驻通知整体搬家到保活机器（keepalive.KeepAliveService，1002/pet_keepalive）。
         // 无悬浮窗权限时（如权限被用户在后台撤销后服务被重启）直接退出，
         // 否则会留下一个加不上视图/吞触摸的空壳服务
         if (!Settings.canDrawOverlays(this)) {
@@ -739,17 +793,22 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             return
         }
         createFloatingWindowWithPalette()
+        activeInstance = this
         // 注册截屏自窗排除钩子：OCR 图像通道现无条件取整屏帧，须由本服务（浮层的所有者）
         // 在 takeScreenshot 前摘掉/透明化自家浮层，见 [SelfCaptureShield]。
         (applicationContext as? MeaPetApplication)?.container?.screenRecognitionController?.captureShield = this
-        observeAutoScreenTrigger()
         observeOverlayTalkRequest()
+        observeOverlaySpeechRequest()
         observeOverlayWinSize()
         observeAsrAvailability()
         observeToolboxAvailability()
         observeOverlayTouchFollow()
+        // 合并（murderdrone/main #12）：只取 observeOverlayTouchLock()——窗触摸穿透锁定的
+        // 订阅属窗宿主自身状态。observeMusicMedia() 在 M 迁移（12-26）已从窗侧删除，
+        // 媒体通知宿主归 keepalive.KeepAliveService，不得回流。
         observeOverlayTouchLock()
-        observeMusicMedia()
+        // 应用前后台 ↔ 悬浮窗显隐（人裁 2026-12-31）：进应用摘窗、退应用重建窗
+        observeAppForeground()
         ensureLookPump()
     }
 
@@ -774,22 +833,75 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             if (settings?.isOverlayTouchLocked() == true) {
                 runCatching { settings.setOverlayTouchLocked(false) }
             }
-            createFloatingWindow()
-            initOverlayWindows()
+            initialWindowPassDone = true
+            if (AppForegroundState.inForeground.value) {
+                // 应用在前台 → 暂不建窗（人裁 2026-12-31：进应用取消显示悬浮窗，退出应用重新显示）。
+                // observeAppForeground 在应用退出时接管补建。
+                Log.d(TAG, "App in foreground: defer floating window creation (will create on app exit)")
+            } else {
+                createFloatingWindowAndFriends()
+            }
             // 0.5 秒窗口位置轮询（用户 2026-12-19 要求）：让 getevent 的 IO 回调能读到
             // 最新的窗口位置快照，而不是跨线程读 layoutParams。
             startWindowPosPolling()
-            // 全局触摸流要等窗口和 bubbleWindow 都建好（没有 bubbleWindow 时提示无处可挂）
-            startGlobalTouchIfPermitted()
         }
     }
 
-    // ── 周期自动档（片 7）──────────────────────────────
+    /** 窗 + 子窗 + 全局触摸流：窗要显示时需一起建好的一套（windowCreated 幂等闸）。 */
+    private fun createFloatingWindowAndFriends() {
+        if (windowCreated) return
+        createFloatingWindow()
+        initOverlayWindows()
+        // 全局触摸流要等窗口和 bubbleWindow 都建好（没有 bubbleWindow 时提示无处可挂）
+        startGlobalTouchIfPermitted()
+    }
 
-    private var autoScreenLoop: Job? = null
+    /**
+     * 订阅应用前后台（人裁 2026-12-31）：进前台 → 摘窗；退前台 → 重建窗。
+     * 等初始建窗通道（initialWindowPassDone）跑完才接管——首建归
+     * createFloatingWindowWithPalette（它等设置/形象定源就绪），观察者只管后续切换。
+     */
+    private fun observeAppForeground() {
+        serviceScope.launch {
+            AppForegroundState.inForeground.collect { fg ->
+                if (!initialWindowPassDone) return@collect
+                if (!Live2dRenderState.overlayActive.value) return@collect
+                if (fg) hideFloatingWindow() else showFloatingWindow()
+            }
+        }
+    }
 
-    /** 上一次"主动看一眼"的读+发送是否还在途——在途就跳过这一拍，避免请求叠罗汉。 */
-    private var autoInFlight = false
+    /** 摘窗（应用进前台）：与锁定重建同一收尾顺序——GL 线程先释放模型资源、再暂停、延迟移除视图。 */
+    private fun hideFloatingWindow() {
+        if (!windowCreated || !::glSurfaceView.isInitialized) return
+        if (!glSurfaceView.isAttachedToWindow) return
+        glSurfaceView.queueEvent { renderer?.releaseModel() }
+        glSurfaceView.onPause()
+        mainHandler.post {
+            try { windowManager?.removeView(glSurfaceView) } catch (_: Exception) {}
+        }
+    }
+
+    /** 重建窗（应用退前台）。位置保留；首次建窗走正常创建流程。 */
+    private fun showFloatingWindow() {
+        if (!windowCreated) {
+            // 服务启动时应用在前台、建窗被推迟：这次是首建（设置早已就绪）
+            createFloatingWindowAndFriends()
+            return
+        }
+        if (!::glSurfaceView.isInitialized || glSurfaceView.isAttachedToWindow) return
+        // 曾被前台摘掉：重建（旧视图摘除时已 releaseModel+onPause，直接丢弃；机制同锁定重建）
+        val oldX = layoutParams?.x ?: 80
+        val oldY = layoutParams?.y ?: 160
+        createFloatingWindow()
+        layoutParams?.let {
+            it.x = oldX
+            it.y = oldY
+            runCatching { windowManager?.updateViewLayout(glSurfaceView, it) }
+        }
+        repositionOverlayAnchors()
+        Log.d(TAG, "Overlay window re-shown (app left foreground)")
+    }
 
     /**
      * 系统文本气泡「和 MeaPet 说说」在悬浮窗存在时的注入请求：显示输入框并带出文字，不自动发送。
@@ -822,55 +934,23 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** 订阅开关：拨开就起循环、关掉就停（循环本身按 x±U(0,P) 节奏跑）。 */
-    private fun observeAutoScreenTrigger() {
-        val container = (applicationContext as? MeaPetApplication)?.container ?: return
+    /**
+     * talkNow（self-initiative M2，I3 路由「悬浮窗开着 = 直接说」）的气泡呈现请求：
+     * 内容已落对话历史，这里直接 addBubble 呈现，不进输入框、不等发送
+     * （与 observeOverlayTalkRequest「带草稿」语义区分，见 Live2dRenderState）。
+     */
+    private fun observeOverlaySpeechRequest() {
         serviceScope.launch {
-            container.settingsManager.screenAutoTriggerEnabledFlow.collect { enabled ->
-                if (enabled) startAutoScreenLoop(container) else stopAutoScreenLoop()
+            com.meapet.mobile.live2d.Live2dRenderState.overlaySpeechRequest.collect { text ->
+                if (text.isNullOrBlank()) return@collect
+                val incoming = com.meapet.mobile.live2d.Live2dRenderState.takeOverlaySpeechRequest()
+                    ?: return@collect
+                // 观测补格（人 2026-12-28「无法保证用了气泡」）：成功路径原本静默，
+                // kernel 的 channel=overlay ok 只证路由判到 overlay 分支，不证气泡真落。
+                val shown = bubbleWindow?.addBubble(incoming)
+                Log.d(TAG, "talkNow 气泡落点：bubbleWindow=${bubbleWindow != null} shown=${shown != null}")
             }
         }
-    }
-
-    private fun startAutoScreenLoop(container: AppContainer) {
-        if (autoScreenLoop?.isActive == true) return
-        autoScreenLoop = serviceScope.launch {
-            while (isActive) {
-                val x = container.settingsManager.getScreenRecognitionIntervalSec().coerceAtLeast(30)
-                val p = container.settingsManager.getScreenRecognitionJitterSec().coerceAtLeast(0)
-                // x ± U(0,P)：实际间隔落在 [x-P, x+P]（提案口径 ⇒ 默认 145–155 s）
-                val jitterMs = if (p > 0) Random.nextLong(-p.toLong(), p.toLong() + 1) * 1000L else 0L
-                delay((x * 1000L + jitterMs).coerceAtLeast(15_000L))
-
-                // 熄屏：直接跳过且**不发声**（用户裁：用户看到的是一个不应该应答的真黑屏）
-                if (!ScreenCaptureGuard.isInteractive(this@FloatingLive2dService)) {
-                    Log.d(TAG, "周期识屏：熄屏，跳过")
-                    continue
-                }
-                // 发送不占节拍：模型可能要想一两分钟，等它就把节奏拖没了；在途则跳过这一拍。
-                if (autoInFlight) {
-                    Log.d(TAG, "周期识屏：上一次还没回来，跳过这一拍")
-                    continue
-                }
-                autoInFlight = true
-                Log.d(TAG, "周期识屏：触发")
-                // 失败（黑名单/自窗/未连接/空屏/网络）一律静默——自动档不吵人
-                serviceScope.launch {
-                    try {
-                        runCatching { autoScreenOnce(container) }
-                            .onFailure { Log.w(TAG, "周期识屏失败（静默）", it) }
-                    } finally {
-                        autoInFlight = false
-                    }
-                }
-            }
-        }
-    }
-
-    private fun stopAutoScreenLoop() {
-        autoScreenLoop?.cancel()
-        autoScreenLoop = null
-        autoInFlight = false
     }
 
     // ── fps-overlay-dlc：FPS 读数窗（小工具「FPS读数」toggle）──────────
@@ -948,21 +1028,6 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
     }
 
-    /** 主动看一眼：与菜单触发同一条编排，回复进气泡（语音按悬浮窗开关）。 */
-    private suspend fun autoScreenOnce(container: AppContainer) {
-        val userMessage = ChatMessage(
-            role = ChatRole.user,
-            content = getString(R.string.overlay_screen_ask_auto_msg)
-        )
-        when (val outcome = container.screenAskFlow.askAndSend(userMessage, ask = null)) {
-            is ScreenAskOutcome.Replied -> {
-                bubbleWindow?.addBubble(outcome.assistant.content)
-                container.ttsManager.speak(outcome.assistant, com.meapet.mobile.tts.TtsManager.Source.OVERLAY)
-            }
-            else -> Unit
-        }
-    }
-
     /**
      * 截屏前：人物 GL 窗走全透明（不摘窗，免 EGL 上下文丢失整模型重载）；
      * 承载文字的窗（气泡/菜单/译文贴图/输入框）一律同步真摘——[hide] 的 200ms 淡出动画期间
@@ -999,10 +1064,18 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         Live2dRenderState.setRunning(false)
         Live2dRenderState.setOverlayActive(false)
+        // M 迁移（12-26）补格：窗服务自己死（被停 / 无权限自停 / ABI 自停）就把窗在场需求一并
+        // 撤回——「声明不得在消费者已死时残留」（契约推导稿审阅点③）。MainActivity/ChatScreen
+        // 侧的 release 与此幂等重叠，不构成双撤问题。
+        (applicationContext as? MeaPetApplication)?.container?.petKeepAlive
+            ?.release(com.meapet.mobile.keepalive.PetKeepAlive.WINDOW_CONSUMER)
         // 悬浮窗关闭 → 触摸穿透锁定回默认（解锁）：下次开窗默认可触摸。
         // serviceScope 下面会 cancel，所以借 applicationScope 写这一笔。
+        // （合并 murderdrone/main #12：三者各管各的状态——注册需求归 PetKeepAlive 仲裁、
+        // 锁态归 SettingsManager、位置归窗渲染宿主自身文件，不参与保活存续判断。）
         (application as? MeaPetApplication)?.container?.let { container ->
             val sm = container.settingsManager
             if (sm.isOverlayTouchLocked()) {
@@ -1068,108 +1141,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         super.onDestroy()
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID, "Live2D Overlay", NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "Shows Live2D model floating over other apps" }
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun createNotification(): Notification {
-        mediaUi?.let { return createMediaNotification(it) }
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            Notification.Builder(this)
-        }
-        return builder
-            .setContentTitle("Live2D Overlay")
-            .setContentText("Double-tap for menu · Drag to move · Pinch to resize")
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setOngoing(true)
-            .build()
-    }
-
     // ── 音乐（music-player）────────────────────────────
-
-    /** 当前媒体格（null＝没有播放内核建着的媒体）。只由 [observeMusicMedia] 写。 */
-    private var mediaUi: com.meapet.mobile.music.MusicMediaUi? = null
-
-    /**
-     * 订阅「播放内核 → 本服务这条前台通知」的桥（12-04T09:15:33 裁「并入现有前台服务、
-     * `MediaSession` 挂同一条通知」）。有媒体时这条通知换 MediaStyle＋播控按钮，媒体没了换回普通通知。
-     *
-     * 服务**不读** `container.musicPlayback`——那个 lazy 一读就把播放内核整个建起来
-     * （DataStore 订阅也白建），而本服务常驻；它订阅的中立桥在没有音乐功能被用过时恒为 null。
-     */
-    private fun observeMusicMedia() {
-        serviceScope.launch {
-            com.meapet.mobile.music.MusicNotificationBridge.media.collect { ui ->
-                if (ui == mediaUi) return@collect
-                mediaUi = ui
-                runCatching { startForeground(NOTIFICATION_ID, createNotification()) }
-                    .onFailure { Log.w(TAG, "前台通知媒体态更新失败：${it.message}") }
-            }
-        }
-    }
-
-    /**
-     * 媒体态那条通知：MediaStyle 由 media3 的 helper 挂到会话（实测字节码：它把 `MediaSession`
-     * 的平台 token 注入 `Notification.MediaStyle`），播控按钮走本仓现成的 BroadcastReceiver 形制
-     * （[com.meapet.mobile.music.MusicControlReceiver]）——media3 自带的 `DefaultActionFactory`
-     * 只认 `MediaSessionService`，本案按 β 裁不建那个服务，故按钮 PendingIntent 自己发。
-     */
-    @Suppress("DEPRECATION")
-    private fun createMediaNotification(ui: com.meapet.mobile.music.MusicMediaUi): Notification {
-        fun action(requestCode: Int, icon: Int, label: String, intentAction: String) =
-            androidx.core.app.NotificationCompat.Action(
-                icon,
-                label,
-                PendingIntent.getBroadcast(
-                    this,
-                    requestCode,
-                    Intent(this, com.meapet.mobile.music.MusicControlReceiver::class.java).setAction(intentAction),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                ),
-            )
-        return androidx.core.app.NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(ui.trackTitle ?: getString(R.string.app_name))
-            .setContentText(getString(R.string.music_overlay_playing))
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .addAction(
-                action(
-                    9101, android.R.drawable.ic_media_previous,
-                    getString(R.string.music_action_previous),
-                    com.meapet.mobile.music.MusicControlReceiver.ACTION_PREVIOUS,
-                )
-            )
-            .addAction(
-                action(
-                    9102,
-                    if (ui.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                    getString(R.string.music_action_play_pause),
-                    com.meapet.mobile.music.MusicControlReceiver.ACTION_PLAY_PAUSE,
-                )
-            )
-            .addAction(
-                action(
-                    9103, android.R.drawable.ic_media_next,
-                    getString(R.string.music_action_next),
-                    com.meapet.mobile.music.MusicControlReceiver.ACTION_NEXT,
-                )
-            )
-            .setStyle(
-                ui.session?.let {
-                    androidx.media3.session.MediaStyleNotificationHelper.MediaStyle(it).setShowActionsInCompactView(0, 1, 2)
-                }
-            )
-            .build()
-    }
+    // M 迁移（12-26）：通知/channel/媒体订阅/播控按钮整体搬家到保活机器
+    // （keepalive.KeepAliveService）。窗侧不再持任何通知代码——通知归机器（第十五/十六层）。
 
     @Suppress("DEPRECATION")
     private fun createFloatingWindow() {
@@ -1251,6 +1225,10 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         }
 
         windowManager?.addView(glSurfaceView, layoutParams)
+        windowCreated = true
+        // 窗真在的读数落盘（I7 复活判据的输入格，人裁 2026-12-28）：旗标记的是「退出前那一刻窗在不在」。
+        // 只有加窗成功才算在——onCreate 里权限缺失/无模型/加载失败那几发 stopSelf 不经过这里。
+        markOverlayPresent(true)
         // 建窗即投一次绘制目标（立绘绝对尺度）：与 applyModelAspect 里的补投双保险——
         // 模型已就绪的暖启动这发就能落地，冷启动由模型就绪回调补。
         pushDrawTarget()
@@ -1746,6 +1724,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
      */
     private fun recreateFloatingWindow() {
         if (!::glSurfaceView.isInitialized) return
+        // 被前台摘掉（窗未挂载）：此刻不重建——下次 showFloatingWindow 会按当前设置建
+        //（overlayTouchLocked 等已落字段，createFloatingWindow 建窗时读最新值）
+        if (!glSurfaceView.isAttachedToWindow) return
         val oldX = layoutParams?.x ?: 80
         val oldY = layoutParams?.y ?: 160
         // 重建前先把当前位置落盘（轮询可能还没来得及写最后一笔）
@@ -1857,11 +1838,24 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
 
     // ================ Overlay sub-windows ================
 
+    /**
+     * 写「上次窗在」旗标（I7 复活判据输入格，人裁 2026-12-28）。
+     * 只在**窗宿主自己知道**的三个出口调：加窗成功真、三击关窗假、菜单关窗假。
+     * `onDestroy` 不调它——服务被系统杀时 onDestroy 也照跑，在那儿落假会把「意外」写成「真退出」。
+     * 统一委托容器的写入口（Mutex 串行 + 落假一并撤在场），不再自开一条并发 launch。
+     */
+    private fun markOverlayPresent(present: Boolean) {
+        (application as? MeaPetApplication)?.container?.markOverlayLastPresent(present)
+    }
+
     private fun initOverlayWindows() {
         bubbleWindow = OverlayBubbleWindow(this).also { it.setAnchor(anchorRect()) }
         menuWindow = OverlayMenuWindow(
             context = this,
-            onCloseOverlay = { stopSelf() },
+            onCloseOverlay = {
+                markOverlayPresent(false)   // 窗菜单关 = 主动关窗 = 真退出（I7）
+                stopSelf()
+            },
             onOpenInput = { toggleInputWindow() },
             isLocked = { touchHandler.locked },
             onToggleLock = { toggleLock() },

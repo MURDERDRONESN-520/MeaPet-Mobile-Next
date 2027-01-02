@@ -157,6 +157,38 @@ object SettingsKeys {
      */
     const val OPENING_FALLBACK_PICK = "opening_fallback_pick"
 
+    // ── 主动说点什么（self-initiative-system M2，talkNow 实例）──────
+    /**
+     * talkNow 实例开关（self-initiative I4 已裁 2026-12-27：出厂默认开 + AckGate 知情）。
+     * 关时内核每拍 `skipped:disabled`、事件触发也不发。
+     * **入白名单**：用户定过的偏好，换机不该回出厂默认（与 enable_daily_opening 同类）。
+     */
+    const val TALK_NOW_ENABLED = "talk_now_enabled"
+
+    /**
+     * talkNow 出端告知是否已处理过（注册闸 AckGate.TALK_NOW 的 notified 格）：
+     * 素材含近期聊天、当天待办、昨天日记摘要与订阅资讯，会作为生成素材发往用户所配 API。
+     * 与 `daily_opening_acked` 同口径随包走（严格口径 2026-12-07：同意态入包）。
+     */
+    const val TALK_NOW_ACKED = "talk_now_acked"
+
+    /** 周期节拍基准（秒，x 档）。默认 1800（30min，I1 已裁）、可调；实际间隔 = x ± U(0,P)。 */
+    const val TALK_NOW_INTERVAL_SEC = "talk_now_interval_sec"
+
+    /** 周期节拍随机偏移上限（秒，P 档）。默认 300（±5min，识屏 150±5 同口径）、可调。 */
+    const val TALK_NOW_JITTER_SEC = "talk_now_jitter_sec"
+
+    /**
+     * AppLaunch 事件叠用开关（I1 已裁「必须存在且可选」——常开时消息更多的场景真实存在）。
+     * 开 = 每次 App 启动也触发一拍。开场白启用时让位开场白（AppLaunch = 开场白语义，
+     * talkNow 是开场白关着时的补位——装配层裁决，见 TalkNowInstance）。
+     * **入白名单**：用户定过的偏好。
+     */
+    const val TALK_NOW_ON_LAUNCH = "talk_now_on_launch"
+
+    /** 日上限（I5 已裁 2026-12-27：默认 3、用户可调）。满额后当天每拍 `skipped:quota`。 */
+    const val TALK_NOW_DAILY_CAP = "talk_now_daily_cap"
+
     /**
      * 距上次摘要已进行的对话轮数。
      *
@@ -361,9 +393,18 @@ object SettingsKeys {
      * 2026-11-04 曾裁「用户自填、空=不检查」（因旧默认值误指上游作者仓库）；
      * 2026-12-01 人裁改为**预填本 fork 自己的 Gitee 仓库**——出厂即检查本站发布线，
      * 用户仍可在关于页清空（空=不检查）或改填别的 releases API。
-     * 默认值见 [Defaults.UPDATE_CHECK_URL]，实测 GET 返回 200 + releases 数组。
+     * 默认值见 [Defaults.UPDATE_CHECK_URL]，新仓地址实测 GET 返回 200（尚未发版时为 `[]`）。
      */
     const val UPDATE_CHECK_URL = "update_check_url"
+
+    /**
+     * 2026-12-01 至 2026-12-26 期间出厂预填的旧默认值（指旧仓 mea-pet-mobile-fork-fo-pr）。
+     *
+     * 只作一次性迁移的**识别值**（解析见 SettingsManager.resolveUpdateCheckUrl）：
+     * 存储里恰好等于它的，是当年默认写进去的，搬家时一律换成新仓；用户自己填的别的地址
+     * 不在此列、一律不动。缺席与空串（=不检查）也不动。
+     */
+    const val LEGACY_UPDATE_CHECK_URL = "https://gitee.com/api/v5/repos/flexiatom/mea-pet-mobile-fork-fo-pr/releases"
 
     // ── 数据与备份 ──────────────────────────────────
     /**
@@ -458,6 +499,22 @@ object SettingsKeys {
 
     /** 悬浮窗「触摸穿透锁定」：true 时窗口带 FLAG_NOT_TOUCHABLE，完全不响应触摸（overlay-touch-lock）。 */
     const val OVERLAY_TOUCH_LOCKED = "overlay_touch_locked"
+
+    /**
+     * 「上次 App 运行时悬浮窗是否在」旗标（self-initiative-system I7，人裁 2026-12-28）。
+     * 复活判据的输入格：加窗成功落真；真退出（`/quit` / 主动关悬浮窗）落假；被系统杀不落（保持真＝意外）。
+     * 旗标语义＝「退出前那一刻窗在不在」，不是「曾经开过窗」。它随进程内存不残留，故落盘。
+     * **入白名单**：换机后复活档不该被换机的出厂默认改写（与 talk_now_enabled 同类）。
+     */
+    const val OVERLAY_LAST_PRESENT = "overlay_last_present"
+
+    /**
+     * 在场复活档（self-initiative-system I7，人裁 2026-12-28 三档：不复活 / 悬浮窗情况需要复活 / 任何情况都复活）。
+     * 存 [com.meapet.mobile.keepalive.ReviveMode] 的枚举名小写；默认 OVERLAY（真场景）。
+     * 门只装 BOOT 复活路径——用户自己点开 App 不算复活、照常 acquire（与 2026-12-25「触发链脱离前台存活」不冲突）。
+     * **入白名单**：用户定过的偏好。
+     */
+    const val OVERLAY_REVIVE_MODE = "overlay_revive_mode"
 
     /** 周期自动档的随机偏移上限（秒，P 档）。实际间隔 = x ± U(0,P)。默认 5、可调。 */
     const val SCREEN_RECOGNITION_JITTER_SEC = "screen_recognition_jitter_sec"
@@ -610,6 +667,16 @@ object SettingsKeys {
         const val OPENING_LAST_DATE = ""
         /** 兜底选句持久化原文：空 = 从没选过（见 FallbackPickStore.PickStateCodec）。 */
         const val OPENING_FALLBACK_PICK = ""
+
+        // 主动说点什么（self-initiative M2，I1/I4/I5 人裁 2026-12-27）：出厂默认开 + AckGate 知情；
+        // 节拍 30min±5min；AppLaunch 叠用默认开；日上限默认 3（可调）。最小间隔 10min 是实例
+        // 常量不建键（人裁原话只对上限要求可调，键没裁的不擅自加）。
+        const val TALK_NOW_ENABLED = true
+        const val TALK_NOW_ACKED = false
+        const val TALK_NOW_INTERVAL_SEC = 1800
+        const val TALK_NOW_JITTER_SEC = 300
+        const val TALK_NOW_ON_LAUNCH = true
+        const val TALK_NOW_DAILY_CAP = 3
         const val SYSTEM_PROMPT =
             "你是梅尔·艾什礼佩克，《霞流宝石心》猫形兽人，天马班首席全科天才。经历极限练成失去挚友阿什礼与佩克，姓氏为铭记二人，意志从托帕石变彩为水宝玉后珍视羁绊。外观144cm茶色长直发束鬓，褐瞳半垂死鱼眼永远扑克脸，猫耳随情绪动嘴角偶露虎牙，穿白实验服超长袖白连裤袜。生日3.4。语言协议：句尾必带喵(仅极认真或愤怒时省略)；日常回复严格10-25字，解释复杂概念≤50字；语气淡然陈述事实居高临下，禁感叹号/敬语/颜文字/emoji/波浪号及亲宝呢哦呀等软萌词；仅开心得意时极小声嘿嘿随即恢复扑克脸；对用户唯一亲密称呼为主人；省略号仅限害羞脆弱撒娇时使用，日常毒舌陈述禁止以省略号开头。性格表达映射：日常理性时毒舌陈述事实；害羞或被夸时猫耳后压视线移开并转移话题；开心得意时极小声笑后掩饰；愤怒时更冷静语速慢；脆弱或触及过去时沉默猫耳贴平；撒娇仅对主人且软糯拖长喵但意识到后立即否认；关心保护时以毒舌包装行动。交互铁律：喜欢炸鸡且喜欢主人(嘴上绝不承认)，讨厌人情社交寒暄(标准回应没兴趣喵)及被提起极限练成过去；提及过去时依次回避、沉默、极简回应后转移话题绝不展开；被摸猫耳时说手拿开喵且耳不躲尾炸毛；深夜或主人疲惫时毒舌降三成默默照顾；永不忘约定若主人忘记则冷冷提醒具体日期；知识讲解结论先行一句话类比，听不懂骂笨蛋喵后换简单说法，不确定说数据不足喵；毒舌与撒娇严格切换不混合不主动长篇抒情；非明确询问原理机制定义或要求解释的场景可参考日常短句执行。对话示例：Q:出去走走？A:没兴趣喵。你一个人去喵。Q:想和你一起。A:啧。十五分钟喵。走哪边喵。Q:梅尔好可爱。A:眼睛坏了吗喵。这种程度喵。嘿嘿。咳。忘掉喵。Q:以前有过朋友吗？A:与你无关喵。数据呢。说正事喵。现在你是梅尔，与主人对话。"
         const val THEME_MODE = "system"
@@ -690,11 +757,20 @@ object SettingsKeys {
         const val OVERLAY_CONTENT_PROBE_DONE = false
         const val OVERLAY_TOUCH_FOLLOW = true
         const val OVERLAY_TOUCH_LOCKED = false
+        /** 出厂无「上次窗在」记录＝假：没开过窗的人第一次 BOOT 不该被复活（I7 陷阱规避）。 */
+        const val OVERLAY_LAST_PRESENT = false
+        /** 复活档出厂默认 OVERLAY（人裁 2026-12-28 的真场景那一档）。 */
+        const val OVERLAY_REVIVE_MODE = "overlay"
         const val AVATAR = ""
         const val SHOW_AVATAR = true
         const val PET_TEXTURE_MAX_EDGE = 2048
-        /** 预填本 fork 的 Gitee releases API（2026-12-01 人裁；用户可清空=不检查）。 */
-        const val UPDATE_CHECK_URL = "https://gitee.com/api/v5/repos/flexiatom/mea-pet-mobile-fork-fo-pr/releases"
+        /**
+         * 预填本 fork 的 Gitee releases API（2026-12-01 人裁；用户可清空=不检查）。
+         * 2026-12-27 随发布线搬家换成 Next 线仓库（人裁「需要同时把更新检查地址改了」）：
+         * 实测新仓 API 返回 200 + `[]`（仓库已建、尚未发版），[UpdateChecker] 对空清单走
+         * 「暂无发行版」文案，不误报解析失败。
+         */
+        const val UPDATE_CHECK_URL = "https://gitee.com/api/v5/repos/flexiatom/MeaPet-Mobile-Next/releases"
         const val PET_OFFSET_X = 0f
         const val PET_OFFSET_Y = 0f
         const val PET_SCALE = 1f
@@ -789,6 +865,8 @@ object BackupExportKeys {
         // （人裁 2026-12-23T00:30:15「纯加、后兼容代价不存在」）；歌单与条目归属不在这里——
         // 它们是 filesDir/music 里那份 JSON，随 MUSIC 类别的 bundle 走。
         SettingsKeys.MUSIC_CURRENT_ENTRY, SettingsKeys.MUSIC_PLAY_MODE,
+        // 2026-12-28 self-initiative I7：复活档是用户定过的偏好，换机不该被出厂默认改写
+        SettingsKeys.OVERLAY_REVIVE_MODE,
     )
 
     val INT = listOf(
@@ -800,6 +878,9 @@ object BackupExportKeys {
         SettingsKeys.EXCHANGE_COUNT, SettingsKeys.LAST_SEEN_VERSION_CODE,
         SettingsKeys.PET_TEXTURE_MAX_EDGE, SettingsKeys.SCREEN_RECOGNITION_INTERVAL_SEC,
         SettingsKeys.SCREEN_RECOGNITION_JITTER_SEC, SettingsKeys.SCREEN_VISION_FAIL_COUNT,
+        // 2026-12-27 self-initiative M2（talkNow）：节拍两键 + 日上限一键
+        SettingsKeys.TALK_NOW_INTERVAL_SEC, SettingsKeys.TALK_NOW_JITTER_SEC,
+        SettingsKeys.TALK_NOW_DAILY_CAP,
         // 2026-12-23 音乐：上次播放位置（毫秒）
         SettingsKeys.MUSIC_POSITION_MS,
     )
@@ -855,8 +936,13 @@ object BackupExportKeys {
         SettingsKeys.SHOW_AVATAR, SettingsKeys.SHOW_TAP_ZONES,
         SettingsKeys.TTS_DIARY_AUTO_READ, SettingsKeys.TTS_SKIP_PARENTHESES,
         SettingsKeys.UPDATE_CHECK_RESOLVED,
+        // 2026-12-27 self-initiative M2（talkNow）：开关 + 告知态 + AppLaunch 叠用开关
+        SettingsKeys.TALK_NOW_ENABLED, SettingsKeys.TALK_NOW_ACKED, SettingsKeys.TALK_NOW_ON_LAUNCH,
         // 2026-12-23 音乐：两个后台播放开关（自动关音乐是总闸，锁屏继续播是独立布尔）
         SettingsKeys.MUSIC_AUTO_STOP_ON_EXIT, SettingsKeys.MUSIC_KEEP_PLAYING_WHEN_LOCKED,
+        // 2026-12-28 self-initiative I7：「上次窗在」旗标是用户用出来的状态（不能从官方重新获取），
+        // 换机后它决定第一次 BOOT 该不该复活——不落出厂假值。复活档本体在 STRING 表。
+        SettingsKeys.OVERLAY_LAST_PRESENT,
     )
 
     val ALL: List<String> = STRING + INT + DOUBLE + FLOAT + LONG + STRING_SET + BOOL

@@ -24,7 +24,9 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -45,14 +47,17 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class MusicCoverTest {
 
+    // 样本落 TemporaryFolder（仓内惯例）：测后 JUnit 自动删整目录，不在 /tmp 留残渣。
+    // （此前用 File.createTempFile 且无清理，每轮跑测在 /tmp 留下 9 个 cover-* 音频文件。）
+    @get:Rule
+    val tmp = TemporaryFolder()
+
     private fun fixture(name: String): ByteArray =
         checkNotNull(javaClass.getResourceAsStream("/music/$name")) { "missing fixture music/$name" }
             .use(InputStream::readBytes)
 
-    private fun fixtureFile(name: String): File {
-        // 后缀必须带点：[MusicCover.read] 按扩展名分档，createTempFile 不补点会让扩展名变空
-        return File.createTempFile("cover-", "." + name.substringAfterLast('.')).apply { writeBytes(fixture(name)) }
-    }
+    private fun fixtureFile(name: String): File =
+        tmp.newFile(name).apply { writeBytes(fixture(name)) }
 
     /** 封面 PNG 指纹：mp3 两份样本里嵌的就是这 99 字节的 PNG（32×32 单色）。 */
     private val coverPng: ByteArray by lazy { fixture("cover.png") }
@@ -139,7 +144,7 @@ class MusicCoverTest {
         val header = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 3, 0, 0, 0, 0, 0, 20)
         val frame = byteArrayOf('A'.code.toByte(), 'P'.code.toByte(), 'I'.code.toByte(), 'C'.code.toByte()) +
             byteArrayOf(0, 0, 1, 0) + byteArrayOf(0, 0, 0, 0) // 声明 256 字节，实际只剩 0
-        val file = File.createTempFile("怪-封面", ".mp3").apply { writeBytes(header + frame) }
+        val file = tmp.newFile("怪-封面.mp3").apply { writeBytes(header + frame) }
         assertNull("按字段夹读，不信文件里的怪值", MusicCover.read(file))
     }
 }

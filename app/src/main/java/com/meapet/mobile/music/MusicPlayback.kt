@@ -34,7 +34,9 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import com.meapet.mobile.core.AppForegroundState
-import com.meapet.mobile.live2d.Live2dRenderState
+import com.meapet.mobile.keepalive.KeepAliveKind
+import com.meapet.mobile.keepalive.PetKeepAlive
+import com.meapet.mobile.keepalive.RestartPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -105,6 +107,8 @@ class MusicPlayback(
     context: Context,
     private val store: MusicStore,
     private val library: MusicLibrary,
+    /** 保活机器边界（pet-keepalive M 迁移 12-26）：租户 2「音乐挂机器」的需求登记入口。 */
+    private val keepAlive: PetKeepAlive,
 ) {
 
     private val appContext = context.applicationContext
@@ -117,11 +121,22 @@ class MusicPlayback(
     /**
      * 媒体会话：与 player 同建同放（12-04 裁「`MediaSession` 挂同一条通知」）。
      * 服务侧不直接读内核（一读会把内核 lazy 建起来），只经 [MusicNotificationBridge] 取这一份引用，
-     * 用它给现有那条前台通知挂 MediaStyle。`@Volatile`：建/放在内核 app 线程（＝主线程），
+     * 用它给保活机器那条常驻通知（1002）挂 MediaStyle。`@Volatile`：建/放在内核 app 线程（＝主线程），
      * 桥的镜像订阅在另一条协程上读它。
      */
     @Volatile
     private var mediaSession: MediaSession? = null
+
+    /**
+     * 媒体桥的「有可播媒体」真值（M 迁移 12-26 修复）：通知归一后 1002 是唯一常驻通知，
+     * 有媒体时换 MediaStyle、媒体清了必须换回机器自述「桌宠在场」。原先只在 releasePlayer
+     * 才 publish(null)，而内核 release()/shutdown() 全仓无调用点 → 播过一次音乐后桥永不为
+     * null、通知永久停在 MediaStyle。本格在 attachMediaSession 置 true，在「清空媒体」
+     * （onBackgroundPlaybackCheck 停播 / onEntryDeleted / releasePlayer）置 false；
+     * 暂停与自然播完不清（仍可一键续播，保留媒体卡片）。
+     */
+    @Volatile
+    private var mediaAttached = false
     private var queue: List<MusicEntry> = emptyList()
     private var queueIndex: Int = -1
     private var sampling = false
@@ -144,18 +159,23 @@ class MusicPlayback(
         ioScope.launch { store.keepPlayingWhenLockedFlow.collect { keepPlayingSnapshot = it } }
         // 两个检查时机（17:28:40）就是这两条状态的翻转本身：
         // App 切到后台那一刻（AppForegroundState 在 onActivityStopped 里翻）与
-        // 悬浮窗关闭那一刻（服务在 onDestroy 里 setOverlayActive(false)）。
+        // 桌宠在场态翻转那一刻（M 迁移 12-26：输入从 Live2dRenderState.overlayActive 换成
+        // 保活注册表——判据「桌宠在不在」回归本意，窗只是当时的其中一种在场形态）。
+        // 排除音乐自身的登记：否则这条 demand 会让「后台+窗关+总闸开」误入窗分支（BC3 的反噬）。
         // 判据落在订阅上，不在各入口接线——每个入口只需让系统落进/离开这一格（16:21:59）。
         ioScope.launch {
-            combine(AppForegroundState.inForeground, Live2dRenderState.overlayActive) { fg, ov -> fg to ov }
-                .collect { (fg, ov) -> onBackgroundPlaybackCheck(fg, ov) }
+            combine(AppForegroundState.inForeground, keepAlive.registry.active) { fg, active ->
+                fg to (active - PetKeepAlive.MUSIC_CONSUMER).isNotEmpty()
+            }.collect { (fg, petPresent) -> onBackgroundPlaybackCheck(fg, petPresent) }
         }
-        // 播放态 → 服务那条前台通知的镜像（标题/是否在播/会话引用）。
+        // 播放态 → 保活机器那条常驻通知（1002）的镜像（标题/是否在播/会话引用）。
         // 这里先按三格去重：250ms 采样只动位置、不动这三格，不能让服务每 250ms 重发一次通知。
         ioScope.launch {
             var last: MusicMediaUi? = null
             _state.collect { s ->
-                val ui = mediaSession?.let { MusicMediaUi(it, s.currentEntry?.title, s.isPlaying) }
+                val ui = if (mediaAttached) {
+                    mediaSession?.let { MusicMediaUi(it, s.currentEntry?.title, s.isPlaying) }
+                } else null
                 if (ui != last) {
                     last = ui
                     MusicNotificationBridge.publish(ui)
@@ -279,6 +299,9 @@ class MusicPlayback(
             player?.pause()
             player?.clearMediaItems()
             queueIndex = -1
+            // 当前曲目被删＝媒体清空：桥退位，1002 通知换回机器自述「桌宠在场」
+            mediaAttached = false
+            publishMediaUi()
             _state.update {
                 it.copy(
                     currentEntry = null,
@@ -317,6 +340,10 @@ class MusicPlayback(
             p.pause()
             p.clearMediaItems()
             persistPosition()
+            // 总闸停播＝媒体清空：桥退位，1002 通知换回机器自述「桌宠在场」（迁移后唯一常驻通知
+            // 不能永久停在 MediaStyle；mediaAttached 在下次起播的 ensurePlayer 恢复）。
+            mediaAttached = false
+            publishMediaUi()
             _state.update { it.copy(isPlaying = false) }
         }
     }
@@ -339,6 +366,9 @@ class MusicPlayback(
 
     private fun prepareCurrent(startPositionMs: Long, play: Boolean) {
         val entry = _state.value.currentEntry ?: return
+        // M 迁移（12-26）：曲目真正可播 = 起播意图成立 → 登记音乐在场需求（Background：
+        // 播放不需要那张脸）。更新语义下重复起播/切曲不重计。
+        keepAlive.acquire(PetKeepAlive.MUSIC_CONSUMER, KeepAliveKind.Background, RestartPolicy.NotSticky)
         val path = library.pathOf(entry.id) ?: run {
             // 元数据还在、文件已不在：本体没的播放必然报错，如实给 PLAY_FAILED 那一格。
             _state.update {
@@ -352,6 +382,9 @@ class MusicPlayback(
             return
         }
         val p = ensurePlayer()
+        // 起播＝媒体重新挂上桥（与停播/删曲的 mediaAttached=false 成对）：1002 通知换回 MediaStyle
+        mediaAttached = true
+        publishMediaUi()
         // 元数据带展示名：通知/锁屏那两侧显示的是条目名，不是落盘的 m<uuid>.ext
         p.setMediaItem(
             MediaItem.Builder()
@@ -417,7 +450,7 @@ class MusicPlayback(
 
     /**
      * `MediaSession` 只包 player、不另起服务（12-04T09:15:33「并入现有前台服务」；β 裁不常驻媒体 FGS）。
-     * 会话引用经 [MusicNotificationBridge] 交给 `FloatingLive2dService`，由它挂在现有那条通知上。
+     * 会话引用经 [MusicNotificationBridge] 交给 `keepalive.KeepAliveService`，由它挂在 1002 通知上。
      * 会话必须与 player 同线程建（同一条 app-thread 契约）。
      */
     private fun attachMediaSession(p: ExoPlayer) {
@@ -436,7 +469,10 @@ class MusicPlayback(
 
     private fun publishMediaUi() {
         val s = _state.value
-        MusicNotificationBridge.publish(mediaSession?.let { MusicMediaUi(it, s.currentEntry?.title, s.isPlaying) })
+        val ui = if (mediaAttached) {
+            mediaSession?.let { MusicMediaUi(it, s.currentEntry?.title, s.isPlaying) }
+        } else null
+        MusicNotificationBridge.publish(ui)
     }
 
     private val listener = object : Player.Listener {
@@ -488,7 +524,11 @@ class MusicPlayback(
         val p = player ?: return
         mediaSession?.release()
         mediaSession = null
+        mediaAttached = false
         MusicNotificationBridge.publish(null)
+        // M 迁移（12-26）：内核真正释放（player 死、媒体桥清空）才撤在场需求——
+        // 「pause 但内核还持 player」不算释放，需求随内核本体走（成对：prepareCurrent ↔ 这里）。
+        keepAlive.release(PetKeepAlive.MUSIC_CONSUMER)
         p.removeListener(listener)
         p.release()
         player = null

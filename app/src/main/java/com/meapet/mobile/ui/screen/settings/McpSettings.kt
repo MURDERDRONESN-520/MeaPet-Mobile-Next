@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -61,6 +60,7 @@ import com.meapet.mobile.mcp.McpServerConfig
 import com.meapet.mobile.mcp.McpServerStatus
 import com.meapet.mobile.mcp.McpState
 import com.meapet.mobile.viewmodel.McpViewModel
+import com.meapet.mobile.ui.component.MorphingFlowerLoader
 
 /**
  * MCP 设置页：服务器清单 + 增删改 + 启用开关 + 连接状态。
@@ -125,7 +125,7 @@ internal fun McpSection(
             modifier = Modifier.weight(1f),
         ) {
             if (state.refreshing) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                MorphingFlowerLoader(size = 16.dp)
                 Spacer(Modifier.width(6.dp))
             }
             Text(

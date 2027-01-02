@@ -197,7 +197,8 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
                 scope.launch {
                     store.addProvider(config)
                     if (key.isNotBlank()) store.setKey(config.id, key)
-                    viewModel.reloadApiClient()
+                    // key 同步写回老三键镜像（聊天请求只读镜像），并重建客户端
+                    viewModel.syncProviderKeyToSelection(key)
                 }
                 showAddDialog = false
             },
@@ -214,7 +215,8 @@ internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalStat
                     scope.launch {
                         store.updateProvider(id) { updated }
                         if (key.isNotBlank()) store.setKey(id, key)
-                        viewModel.reloadApiClient()
+                        // key 同步写回老三键镜像（聊天请求只读镜像），并重建客户端
+                        viewModel.syncProviderKeyToSelection(key)
                     }
                     editingId = null
                 },

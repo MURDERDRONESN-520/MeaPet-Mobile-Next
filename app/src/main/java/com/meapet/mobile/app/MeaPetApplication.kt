@@ -78,6 +78,15 @@ class MeaPetApplication : Application() {
         // 1) 创建依赖容器
         container = AppContainer(this)
 
+        // 1.5) 进程级 application context 注入（2027-01-02 修复「选模型重启后原模型渲染不出来」）：
+        // Live2dDelegate 的 appContext 原本只在 Activity onStart / 悬浮窗服务 attach 时赋值——
+        // splash（fast-launch-splash）在 MainActivity 之前请求模型加载时 appContext 为 null，
+        // 导入形象（绝对路径）经 loadFileAsBytes 读到空字节 → JSON 解析炸 → 回落内置，
+        // 且本进程内 PetFiles 来源被永久切成内置（重启亦然，故「无论怎么样」）。
+        // Application 阶段注入后，splash / 悬浮窗服务 / 保活 boot 等一切无 Activity 的
+        // 加载链都有 context 可用。getInstance() 是轻量懒单例（构造仅持对象），无启动开销。
+        com.meapet.mobile.live2d.Live2dDelegate.getInstance().attachContext(this)
+
         // 7z/rar 导入要物化临时文件：java.io.tmpdir 在 Android 上不可靠（可能指向不可写位置），
         // 显式指定应用 cache 目录（本仓临时文件一律放 cacheDir 的惯例，见 BackupService 等）。
         com.meapet.mobile.core.ArchiveStream.tempDir = cacheDir
