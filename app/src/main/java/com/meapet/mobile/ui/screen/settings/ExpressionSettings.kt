@@ -20,7 +20,7 @@ package com.meapet.mobile.ui.screen.settings
 
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
-import android.view.PixelFormat
+import android.graphics.PixelFormat
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
