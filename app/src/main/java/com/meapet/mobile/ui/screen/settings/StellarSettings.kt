@@ -24,8 +24,12 @@
 
 package com.meapet.mobile.ui.screen.settings
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,6 +68,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -71,19 +76,21 @@ import com.meapet.mobile.R
 import com.meapet.mobile.stellar.PrivilegedShell
 import com.meapet.mobile.stellar.StellarLocal
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Stellar 子页（权限页大卡片入口，用户指令 2027-01）：状态卡 + 配对对话框 +
- * 激活引导 + 能力共享 + shell 自检。
+ * Stellar 子页（权限页大卡片入口，用户指令 2027-01）：状态卡 + 配对向导/对话框 +
+ * Root 激活卡 + 激活引导 + 能力共享 + shell 自检。
  *
  * Stellar 的「无线调试框架」已**整体内嵌**进本应用（vendor 目录
  * app/src/main/java/roro/stellar/manager/，会话编排在 [StellarLocal]）：
  * 配对一次（TLS+SPAKE2，密钥存本应用），之后应用自己连本机无线调试端口直接拿
  * shell（uid=2000）——**不需要安装 Shizuku，也不需要任何管理器 App**。
+ * Root 设备另有 su 通道（uid=0，ADB 不可达时自动降级）。
  *
- * 状态刷新：ON_RESUME 重读 + 进页自动探测（已配对未连接时）+ 各按钮动作后重读。
- * 与旧版（外部管理器 + binder 推送）不同，这里没有服务端监听——连接是按需的。
+ * 状态刷新：ON_RESUME 重读 + 进页自动探测（已配对未连接时）+ 各按钮动作后重读
+ * + 向导等码期间秒级轮询（配对发生在接收器，UI 要感知结果）。
  */
 @Composable
 internal fun StellarPage() {
@@ -93,6 +100,52 @@ internal fun StellarPage() {
     var detail by remember { mutableStateOf(StellarLocal.detail()) }
     var busy by remember { mutableStateOf(false) }
     var showPair by remember { mutableStateOf(false) }
+
+    // ── 配对向导状态（通知中心输码，跟原版一样） ──
+    var wizardUi by remember { mutableStateOf(WizardUi.IDLE) }
+    var wizardError by remember { mutableStateOf<String?>(null) }
+
+    fun runPairWizard() {
+        wizardUi = WizardUi.SEARCHING
+        wizardError = null
+        scope.launch {
+            val outcome = StellarLocal.startPairWizard(context)
+            wizardUi = if (outcome is StellarLocal.WizardOutcome.WaitingForCode)
+                WizardUi.WAITING else WizardUi.NO_SERVICE
+        }
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) runPairWizard()
+        else wizardError = context.getString(R.string.settings_stellar_pair_wizard_perm_denied)
+    }
+
+    fun beginPair() {
+        // API 33+：配对码在通知里输入，没通知权限这条路走不通——先要权限。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        runPairWizard()
+    }
+
+    // 等码期间秒级轮询状态（配对由接收器在后台完成，UI 要跟上结果）。
+    LaunchedEffect(wizardUi) {
+        if (wizardUi != WizardUi.WAITING) return@LaunchedEffect
+        val deadline = System.currentTimeMillis() + 150_000L
+        while (wizardUi == WizardUi.WAITING && System.currentTimeMillis() < deadline) {
+            delay(1000)
+            state = StellarLocal.state(context)
+            detail = StellarLocal.detail()
+            if (StellarLocal.isPaired(context)) wizardUi = WizardUi.IDLE
+        }
+        if (wizardUi == WizardUi.WAITING) wizardUi = WizardUi.IDLE
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -130,8 +183,17 @@ internal fun StellarPage() {
             }
             Spacer(Modifier.width(8.dp))
             when (state) {
-                StellarLocal.State.NOT_PAIRED -> OutlinedButton(onClick = { showPair = true }) {
-                    Text(stringResource(R.string.settings_stellar_pair))
+                StellarLocal.State.NOT_PAIRED -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        enabled = wizardUi != WizardUi.SEARCHING,
+                        onClick = { beginPair() },
+                    ) {
+                        Text(stringResource(R.string.settings_stellar_pair))
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    TextButton(enabled = wizardUi == WizardUi.IDLE, onClick = { showPair = true }) {
+                        Text(stringResource(R.string.settings_stellar_pair_manual))
+                    }
                 }
                 StellarLocal.State.NOT_CONNECTED -> OutlinedButton(
                     enabled = !busy,
@@ -164,8 +226,18 @@ internal fun StellarPage() {
                         Text(stringResource(R.string.settings_stellar_disconnect))
                     }
                 }
+                // Root 已就绪：无需动作（取消激活在下方 Root 卡）。
+                StellarLocal.State.ROOT_READY -> Unit
             }
         }
+        // 向导状态提示（搜索中/等码/没搜到）与错误。
+        when (wizardUi) {
+            WizardUi.SEARCHING -> WizardHint(stringResource(R.string.settings_stellar_pair_wizard_searching))
+            WizardUi.WAITING -> WizardHint(stringResource(R.string.settings_stellar_pair_wizard_waiting))
+            WizardUi.NO_SERVICE -> WizardHint(stringResource(R.string.settings_stellar_pair_wizard_no_service), error = true)
+            WizardUi.IDLE -> Unit
+        }
+        wizardError?.let { WizardHint(it, error = true) }
         // 探测/自检的输出（`id` 行）或失败原因
         detail?.let { text ->
             Spacer(Modifier.height(6.dp))
@@ -174,6 +246,72 @@ internal fun StellarPage() {
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    // ── Root 激活卡（用户指令 2027-01：增加 root 激活，跟原版一样） ──
+    var rootOn by remember(state) { mutableStateOf(StellarLocal.isRootActivated(context)) }
+    var rootBusy by remember { mutableStateOf(false) }
+    var rootError by remember { mutableStateOf<String?>(null) }
+    val rootFailedFmt = stringResource(R.string.settings_stellar_root_failed_fmt)
+    SettingsCard(title = stringResource(R.string.settings_stellar_section_root)) {
+        Text(
+            text = stringResource(R.string.settings_stellar_root_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        if (rootOn) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.settings_stellar_root_activated),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(enabled = !rootBusy, onClick = {
+                    StellarLocal.deactivateRoot(context)
+                    rootOn = false
+                    state = StellarLocal.state(context)
+                }) {
+                    Text(stringResource(R.string.settings_stellar_root_deactivate))
+                }
+            }
+        } else {
+            // 激活 = 跑 `su -c id` 验 uid=0；系统 su 授权弹窗会弹（Magisk 等）。
+            OutlinedButton(
+                enabled = !rootBusy,
+                onClick = {
+                    rootBusy = true
+                    rootError = null
+                    scope.launch {
+                        val r = StellarLocal.activateRoot(context)
+                        rootBusy = false
+                        if (r.isFailure) {
+                            rootError = rootFailedFmt.format(r.exceptionOrNull()?.message ?: "?")
+                        } else {
+                            rootOn = true
+                            detail = StellarLocal.detail()
+                            state = StellarLocal.state(context)
+                        }
+                    }
+                },
+            ) {
+                Text(
+                    stringResource(
+                        if (rootBusy) R.string.settings_stellar_root_activating
+                        else R.string.settings_stellar_root_activate
+                    )
+                )
+            }
+        }
+        rootError?.let { text ->
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
             )
         }
     }
@@ -239,8 +377,24 @@ private fun stellarStateText(state: StellarLocal.State): String = stringResource
         StellarLocal.State.NOT_PAIRED -> R.string.settings_stellar_not_paired
         StellarLocal.State.NOT_CONNECTED -> R.string.settings_stellar_not_connected
         StellarLocal.State.CONNECTED -> R.string.settings_stellar_connected
+        StellarLocal.State.ROOT_READY -> R.string.settings_stellar_root_ready
     }
 )
+
+/** 配对向导的 UI 状态机。 */
+private enum class WizardUi { IDLE, SEARCHING, WAITING, NO_SERVICE }
+
+/** 向导/错误的小字提示行。 */
+@Composable
+private fun WizardHint(text: String, error: Boolean = false) {
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (error) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
 
 /** shell 通道 → 文案（能力共享卡与自检卡共用）。 */
 @Composable

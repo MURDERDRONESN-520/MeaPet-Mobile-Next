@@ -272,6 +272,16 @@ SOFTWARE.
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Stellar 通知向导：配对码在通知中心经 RemoteInput 输入，提交动作回这里
+             （exported=false，只被自家 PendingIntent 触发；清单注册 = 进程被杀也能唤醒跑完配对）。 -->
+        <receiver
+            android:name=".stellar.StellarPairReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.meapet.mobile.stellar.action.PAIR_REPLY" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

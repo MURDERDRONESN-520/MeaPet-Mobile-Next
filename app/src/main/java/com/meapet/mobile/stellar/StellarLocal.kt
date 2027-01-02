@@ -31,7 +31,9 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.edit
 import androidx.lifecycle.Observer
+import com.meapet.mobile.R
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -40,6 +42,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -50,6 +53,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.TimeoutCancellationException
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.Intent
 import roro.stellar.manager.adb.AdbClient
 import roro.stellar.manager.adb.AdbKey
 import roro.stellar.manager.adb.AdbMdns
@@ -97,7 +103,7 @@ object StellarLocal {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    enum class State { NOT_PAIRED, NOT_CONNECTED, CONNECTED }
+    enum class State { NOT_PAIRED, NOT_CONNECTED, CONNECTED, ROOT_READY }
 
     /** 命令本身失败（连上了、非零退出）——与其他 IOException（连不上）区分，避免无谓重试/回退。 */
     class CommandFailedException(message: String) : IOException(message)
@@ -107,6 +113,9 @@ object StellarLocal {
     @Volatile private var streamClient: AdbClient? = null
 
     @Volatile private var keyCache: AdbKey? = null
+
+    /** 接收器触发的配对用应用级作用域（进程被广播唤醒后也能跑完）。 */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // ── 持久化与状态 ────────────────────────────────────────────────
 
@@ -125,9 +134,10 @@ object StellarLocal {
     fun savedPort(context: Context): Int = prefs(context).getInt(KEY_PORT, 0)
 
     fun state(context: Context): State = when {
-        !isPaired(context) -> State.NOT_PAIRED
         connectedHost != null -> State.CONNECTED
-        else -> State.NOT_CONNECTED
+        isRootActivated(context) -> State.ROOT_READY
+        isPaired(context) -> State.NOT_CONNECTED
+        else -> State.NOT_PAIRED
     }
 
     /** 最近一次连接/自检的输出（`id` 行；UI 显示用）。 */
@@ -139,6 +149,124 @@ object StellarLocal {
         lastDetail = null
         runCatching { streamClient?.close() }
         streamClient = null
+    }
+
+    // ── Root 通道（用户指令 2027-01：增加 root 激活，跟原版一样有 Root 这条路） ──
+
+    private const val KEY_ROOT = "root_activated"
+
+    fun isRootActivated(context: Context): Boolean = prefs(context).getBoolean(KEY_ROOT, false)
+
+    fun deactivateRoot(context: Context) {
+        prefs(context).edit { remove(KEY_ROOT) }
+    }
+
+    /**
+     * su 二进制定位：PATH 优先（与原版 EnvironmentUtils.isRooted 同口径），再补常见目录。
+     * 只看存在性不够——canExecute 才真能跑。
+     */
+    private fun findSu(): String? {
+        val candidates = buildList {
+            System.getenv("PATH")?.split(File.pathSeparatorChar)
+                ?.filter { it.isNotEmpty() }
+                ?.forEach { add("$it/su") }
+            for (dir in listOf(
+                "/system/bin", "/system/xbin", "/sbin", "/su/bin",
+                "/vendor/bin", "/vendor/xbin", "/odm/bin", "/debug_ramdisk",
+            )) add("$dir/su")
+        }
+        return candidates.firstOrNull { path ->
+            runCatching { File(path).let { it.exists() && it.canExecute() } }.getOrDefault(false)
+        }
+    }
+
+    /**
+     * Root 激活：跑 `su -c id`，输出带 uid=0 才算成（期间系统 su 授权弹窗会弹，
+     * 用户拒绝/超时都算失败）。成功后置旗标——exec/stream 在 ADB 不可达时走 su。
+     */
+    suspend fun activateRoot(context: Context): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val su = findSu() ?: throw IOException("未找到 su——设备可能没有 Root")
+                val proc = ProcessBuilder(su, "-c", "id").redirectErrorStream(true).start()
+                currentCoroutineContext().job.invokeOnCompletion { runCatching { proc.destroy() } }
+                val out = withTimeout(ATTEMPT_TIMEOUT_MS) {
+                    val text = proc.inputStream.bufferedReader().readText()
+                    val code = proc.waitFor()
+                    if (code != 0) throw IOException("su 退出码 $code（可能未授权）")
+                    text
+                }.trim()
+                if (!out.contains("uid=0")) {
+                    throw IOException("su 输出没有 uid=0：${out.take(120)}")
+                }
+                prefs(context).edit { putBoolean(KEY_ROOT, true) }
+                lastDetail = out
+                Log.i(TAG, "Root 激活成功")
+                out
+            }
+        }
+
+    /** su 通道跑命令：`su -c "<buildCommand 产物>"`，退出码标记解析与 ADB 路同款。 */
+    private suspend fun suExec(command: String): String {
+        val su = findSu() ?: throw IOException("未找到 su")
+        return withContext(Dispatchers.IO) {
+            val proc = ProcessBuilder(su, "-c", command).redirectErrorStream(true).start()
+            currentCoroutineContext().job.invokeOnCompletion { runCatching { proc.destroy() } }
+            try {
+                withTimeout(CMD_TIMEOUT_MS) {
+                    val raw = proc.inputStream.bufferedReader().readText()
+                    val suCode = proc.waitFor()
+                    val idx = raw.lastIndexOf(EXIT_MARKER)
+                    if (idx < 0) {
+                        if (suCode != 0) {
+                            throw IOException("su 通道失败（退出码 $suCode，可能未授权）：${raw.take(100)}")
+                        }
+                        throw IOException("输出里没有退出标记（su 通道异常）")
+                    }
+                    val exit = raw.substring(idx + EXIT_MARKER.length).trim()
+                        .takeWhile { it.isDigit() }.toIntOrNull()
+                        ?: throw IOException("退出标记解析失败")
+                    val stdout = raw.substring(0, idx).trim()
+                    if (exit != 0) throw CommandFailedException("命令退出码 $exit")
+                    stdout
+                }
+            } finally {
+                runCatching { proc.destroy() }
+            }
+        }
+    }
+
+    /** su 通道常驻流（getevent -l）：语义对齐 streamTouch 的 ADB 路。 */
+    private suspend fun suStream(onLine: suspend (String) -> Unit): Boolean {
+        val su = findSu() ?: return false
+        return withContext(Dispatchers.IO) {
+            val proc = try {
+                ProcessBuilder(su, "-c", "getevent -l").start()
+            } catch (e: Exception) {
+                Log.w(TAG, "su getevent 启动失败: ${e.javaClass.simpleName}: ${e.message}")
+                return@withContext false
+            }
+            val job = currentCoroutineContext().job
+            job.invokeOnCompletion { runCatching { proc.destroy() } }
+            try {
+                proc.inputStream.bufferedReader().use { reader ->
+                    var line = reader.readLine()
+                    while (line != null) {
+                        if (job.isActive == false) break
+                        onLine(line)
+                        line = reader.readLine()
+                    }
+                }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "su getevent 流中断: ${e.javaClass.simpleName}: ${e.message}")
+                true
+            } finally {
+                runCatching { proc.destroy() }
+            }
+        }
     }
 
     // ── 主机候选 ────────────────────────────────────────────────────
@@ -207,6 +335,117 @@ object StellarLocal {
     suspend fun discoverPairingPort(context: Context): Int? =
         discoverPort(context, AdbMdns.TLS_PAIRING, MDNS_TIMEOUT_MS)
 
+    // ── 通知向导（跟原版一样：mDNS 找配对端口 → 通知中心 RemoteInput 输配对码 → 配对） ──
+
+    const val ACTION_PAIR_REPLY = "com.meapet.mobile.stellar.action.PAIR_REPLY"
+    const val KEY_PAIR_CODE = "pair_code"
+    const val KEY_PAIR_PORT = "pair_port"
+
+    private const val CHANNEL_PAIRING = "stellar_pairing"
+    private const val WIZARD_NOTIF_ID = 0x57E1140
+    private const val RESULT_NOTIF_ID = 0x57E1141
+
+    /** 向导的 mDNS 发现窗口：用户要去系统配对界面操作，比常规 8 秒宽裕。 */
+    private const val WIZARD_DISCOVER_TIMEOUT_MS = 30_000L
+
+    sealed interface WizardOutcome {
+        /** 通知已发出，等用户在通知中心输入配对码。 */
+        data class WaitingForCode(val port: Int) : WizardOutcome
+
+        /** 没搜到配对服务（系统配对界面没开 / mDNS 不可用）——UI 提示走手动配对。 */
+        object NoPairingService : WizardOutcome
+    }
+
+    private fun notificationManager(context: Context): android.app.NotificationManager =
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+
+    fun ensurePairingChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = notificationManager(context)
+        if (nm.getNotificationChannel(CHANNEL_PAIRING) != null) return
+        nm.createNotificationChannel(
+            android.app.NotificationChannel(
+                CHANNEL_PAIRING,
+                context.getString(R.string.settings_stellar_pair_notif_title),
+                android.app.NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                setSound(null, null)
+                setShowBadge(false)
+            }
+        )
+    }
+
+    /**
+     * 启动向导：mDNS 找配对端口（系统「使用配对码配对设备」界面须开着）→ 发
+     * 「输入配对码」通知（RemoteInput，提交走 [StellarPairReceiver]）。
+     * 调用方负责先检查通知权限（API 33+，没权限通知发不出/用户看不见）。
+     */
+    suspend fun startPairWizard(context: Context): WizardOutcome {
+        ensurePairingChannel(context)
+        // 向导的发现窗口比常规宽裕（用户要去系统配对界面操作），直接走带超时的 discoverPort。
+        val port = discoverPort(context, AdbMdns.TLS_PAIRING, WIZARD_DISCOVER_TIMEOUT_MS)
+            ?: return WizardOutcome.NoPairingService
+        postCodeInputNotification(context, port)
+        return WizardOutcome.WaitingForCode(port)
+    }
+
+    private fun postCodeInputNotification(context: Context, port: Int) {
+        val remoteInput = android.app.RemoteInput.Builder(KEY_PAIR_CODE)
+            .setLabel(context.getString(R.string.settings_stellar_pair_notif_action))
+            .build()
+        // RemoteInput 要求 MUTABLE 的 PendingIntent（S+ 强制）；端口直接进 intent extra，
+        // 不靠 prefs 中转（避免竞态）。requestCode 用端口号，天然区分多次向导。
+        val pendingIntent = PendingIntent.getBroadcast(
+            context, port,
+            Intent(context, StellarPairReceiver::class.java)
+                .setAction(ACTION_PAIR_REPLY)
+                .putExtra(KEY_PAIR_PORT, port),
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val action = Notification.Action.Builder(
+            null,
+            context.getString(R.string.settings_stellar_pair_notif_action),
+            pendingIntent,
+        ).addRemoteInput(remoteInput).build()
+        val notification = Notification.Builder(context, CHANNEL_PAIRING)
+            .setSmallIcon(R.drawable.ic_settings_stellar)
+            .setContentTitle(context.getString(R.string.settings_stellar_pair_notif_title))
+            .setContentText(context.getString(R.string.settings_stellar_pair_notif_text))
+            .addAction(action)
+            .setAutoCancel(true)
+            .build()
+        notificationManager(context).notify(WIZARD_NOTIF_ID, notification)
+    }
+
+    /**
+     * [StellarPairReceiver] 的入口：用向导已发现的端口配对，然后发结果通知。
+     * 跑在应用级 scope——UI 不在场、甚至进程被广播唤醒后也能跑完。
+     */
+    fun completeWizardPairing(context: Context, port: Int, code: String) {
+        appScope.launch {
+            val result = pair(context, "", port, code)
+            val nm = notificationManager(context)
+            nm.cancel(WIZARD_NOTIF_ID)
+            val text = if (result.isSuccess) {
+                context.getString(R.string.settings_stellar_pair_result_ok)
+            } else {
+                context.getString(
+                    R.string.settings_stellar_pair_result_fail_fmt,
+                    result.exceptionOrNull()?.message ?: "?",
+                )
+            }
+            nm.notify(
+                RESULT_NOTIF_ID,
+                Notification.Builder(context, CHANNEL_PAIRING)
+                    .setSmallIcon(R.drawable.ic_settings_stellar)
+                    .setContentTitle(context.getString(R.string.settings_stellar_pair_notif_title))
+                    .setContentText(text)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
+    }
+
     // ── 连接探测 ────────────────────────────────────────────────────
 
     data class ProbeResult(val ok: Boolean, val detail: String)
@@ -270,7 +509,14 @@ object StellarLocal {
      */
     suspend fun exec(context: Context, cmd: Array<String>): String =
         withContext(Dispatchers.IO) {
-            if (!isPaired(context)) throw IOException("Stellar 未配对")
+            val rootOn = isRootActivated(context)
+            if (!isPaired(context) && !rootOn) {
+                throw IOException("Stellar 未配置（未配对且未激活 Root）")
+            }
+            if (!isPaired(context)) {
+                // 只有 Root：直接走 su。
+                return@withContext suExec(buildCommand(cmd))
+            }
             val key = adbKey(context)
             val command = buildCommand(cmd)
             // exceptionOrNull() 给的是 Throwable?——lastError 同型，末尾直接 throw。
@@ -307,6 +553,8 @@ object StellarLocal {
                 }
             }
             connectedHost = null
+            // ADB 各路全败：Root 已激活就降级走 su（uid=0，同一套命令与退出码口径）。
+            if (rootOn) return@withContext suExec(command)
             throw lastError ?: IOException("Stellar 不可达（未配对或无线调试未开）")
         }
 
@@ -352,9 +600,14 @@ object StellarLocal {
      */
     suspend fun streamTouch(context: Context, onLine: suspend (String) -> Unit): Boolean =
         withContext(Dispatchers.IO) {
-            if (!isPaired(context)) return@withContext false
+            val rootOn = isRootActivated(context)
+            if (!isPaired(context) && !rootOn) return@withContext false
             val key = adbKey(context)
-            val client = openStreamClient(context, key) ?: return@withContext false
+            val client = if (isPaired(context)) openStreamClient(context, key) else null
+            if (client == null) {
+                // ADB 没开起来（未配对/端点不可达）：Root 已激活就降级走 su 流。
+                return@withContext if (rootOn) suStream(onLine) else false
+            }
 
             streamClient = client
             val lines = Channel<String>(Channel.UNLIMITED)

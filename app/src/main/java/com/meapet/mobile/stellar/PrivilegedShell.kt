@@ -55,7 +55,8 @@ object PrivilegedShell {
     enum class Source { STELLAR, SHIZUKU, NONE }
 
     fun source(context: Context): Source = when {
-        StellarLocal.isPaired(context) -> Source.STELLAR
+        // 配对过或激活过 Root 都算 Stellar 用户（连接按需建立：ADB 优先，su 兜底）。
+        StellarLocal.isPaired(context) || StellarLocal.isRootActivated(context) -> Source.STELLAR
         ShizukuAuth.state(context) == ShizukuAuth.State.GRANTED -> Source.SHIZUKU
         else -> Source.NONE
     }

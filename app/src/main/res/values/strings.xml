@@ -92,7 +92,7 @@ SOFTWARE.
     <string name="settings_perm_stellar_title">Stellar</string>
     <string name="settings_perm_stellar_summary">Stellar 内嵌无线调试通道：应用直接获得 shell，无需再装 Shizuku 或任何管理器</string>
     <string name="settings_stellar_section_status">状态</string>
-    <string name="settings_stellar_not_paired">未配对：在无线调试里打开「使用配对码配对设备」，用「配对」输入端口与配对码</string>
+    <string name="settings_stellar_not_paired">未配对：在无线调试里打开「使用配对码配对设备」，点本应用「配对」后在通知里输入配对码（或激活 Root）</string>
     <string name="settings_stellar_not_connected">已配对未连接：点「连接」（无线调试须开着）</string>
     <string name="settings_stellar_connected">已连接——应用可直接执行特权命令</string>
     <string name="settings_stellar_pair">配对</string>
@@ -109,9 +109,28 @@ SOFTWARE.
     <string name="settings_stellar_pair_searching">搜索中…</string>
     <string name="settings_stellar_pair_mdns_miss">没搜到系统配对弹窗——请确认「使用配对码配对设备」正开着再试</string>
     <string name="settings_stellar_pair_failed">配对失败：%1$s</string>
+    <!-- Root 激活 + 通知向导（用户指令 2027-01：跟原版一样） -->
+    <string name="settings_stellar_root_ready">Root 已激活——可直接执行特权命令（su）</string>
+    <string name="settings_stellar_section_root">Root 激活</string>
+    <string name="settings_stellar_root_desc">有 Root 的设备可直接激活：应用经 su 执行同一套特权命令，无需无线调试。激活时会弹系统 su 授权窗。</string>
+    <string name="settings_stellar_root_activate">激活 Root</string>
+    <string name="settings_stellar_root_activating">激活中…</string>
+    <string name="settings_stellar_root_deactivate">取消激活</string>
+    <string name="settings_stellar_root_activated">Root 已激活（uid=0）</string>
+    <string name="settings_stellar_root_failed_fmt">Root 激活失败：%1$s</string>
+    <string name="settings_stellar_pair_wizard_searching">正在搜索配对服务…请让系统的「使用配对码配对设备」界面保持打开</string>
+    <string name="settings_stellar_pair_wizard_waiting">通知已发出：下拉通知栏，点「输入配对码」填入配对码</string>
+    <string name="settings_stellar_pair_wizard_no_service">没搜到配对服务：让「使用配对码配对设备」界面保持打开再试，或用手动配对</string>
+    <string name="settings_stellar_pair_wizard_perm_denied">通知权限未授予：配对码无法在通知里输入。可去系统设置授予，或用手动配对</string>
+    <string name="settings_stellar_pair_manual">手动配对</string>
+    <string name="settings_stellar_pair_notif_title">Stellar 配对</string>
+    <string name="settings_stellar_pair_notif_text">输入「使用配对码配对设备」界面显示的配对码</string>
+    <string name="settings_stellar_pair_notif_action">输入配对码</string>
+    <string name="settings_stellar_pair_result_ok">配对成功</string>
+    <string name="settings_stellar_pair_result_fail_fmt">配对失败：%1$s</string>
     <string name="settings_stellar_section_guide">激活引导</string>
     <string name="settings_stellar_guide_step1">1. 本功能需要 Android 11+：打开「开发者选项」→「无线调试」</string>
-    <string name="settings_stellar_guide_step2">2. 点「使用配对码配对设备」，把弹窗里的端口与配对码填进本应用的「配对」（只需一次）</string>
+    <string name="settings_stellar_guide_step2">2. 点「使用配对码配对设备」，再点本应用「配对」，在出现的通知里输入配对码（也可用「手动配对」；只需一次）</string>
     <string name="settings_stellar_guide_step3">3. 配对成功后点「连接」——应用直接获得 shell（uid=2000），与 Shizuku 同一套能力</string>
     <string name="settings_stellar_guide_note">注：无线调试端口在开关切换或重启后会变；连不上就再点一次「连接」（会自动重找）。配对只需做一次。</string>
     <string name="settings_stellar_section_capabilities">能力共享</string>

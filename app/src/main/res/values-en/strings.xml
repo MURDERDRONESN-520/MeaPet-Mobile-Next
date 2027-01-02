@@ -91,7 +91,7 @@ SOFTWARE.
     <string name="settings_perm_stellar_title">Stellar</string>
     <string name="settings_perm_stellar_summary">Stellar built-in wireless-debugging channel: the app gets a shell directly — no Shizuku or manager app needed</string>
     <string name="settings_stellar_section_status">Status</string>
-    <string name="settings_stellar_not_paired">Not paired — open \"Pair device with pairing code\" under wireless debugging, then enter port and code via \"Pair\"</string>
+    <string name="settings_stellar_not_paired">Not paired — open \"Pair device with pairing code\" under wireless debugging, tap \"Pair\" and enter the code in the notification (or activate Root)</string>
     <string name="settings_stellar_not_connected">Paired but not connected — tap \"Connect\" (wireless debugging must be on)</string>
     <string name="settings_stellar_connected">Connected — the app can run privileged commands directly</string>
     <string name="settings_stellar_pair">Pair</string>
@@ -108,9 +108,28 @@ SOFTWARE.
     <string name="settings_stellar_pair_searching">Searching…</string>
     <string name="settings_stellar_pair_mdns_miss">System pairing dialog not found — make sure \"Pair device with pairing code\" is open and try again</string>
     <string name="settings_stellar_pair_failed">Pairing failed: %1$s</string>
+    <!-- Root activation + notification wizard (2027-01, same as upstream) -->
+    <string name="settings_stellar_root_ready">Root activated — privileged commands run directly (su)</string>
+    <string name="settings_stellar_section_root">Root activation</string>
+    <string name="settings_stellar_root_desc">Rooted devices can activate directly: the app runs the same privileged commands via su — no wireless debugging needed. A system su prompt appears during activation.</string>
+    <string name="settings_stellar_root_activate">Activate Root</string>
+    <string name="settings_stellar_root_activating">Activating…</string>
+    <string name="settings_stellar_root_deactivate">Deactivate</string>
+    <string name="settings_stellar_root_activated">Root activated (uid=0)</string>
+    <string name="settings_stellar_root_failed_fmt">Root activation failed: %1$s</string>
+    <string name="settings_stellar_pair_wizard_searching">Searching for the pairing service… keep the system \"Pair device with pairing code\" screen open</string>
+    <string name="settings_stellar_pair_wizard_waiting">Notification sent: pull down the shade and enter the pairing code via \"Enter pairing code\"</string>
+    <string name="settings_stellar_pair_wizard_no_service">Pairing service not found — keep \"Pair device with pairing code\" open and retry, or use manual pairing</string>
+    <string name="settings_stellar_pair_wizard_perm_denied">Notification permission denied — the pairing code can\'t be entered in the shade. Grant it in system settings, or use manual pairing</string>
+    <string name="settings_stellar_pair_manual">Manual pairing</string>
+    <string name="settings_stellar_pair_notif_title">Stellar pairing</string>
+    <string name="settings_stellar_pair_notif_text">Enter the pairing code shown on the \"Pair device with pairing code\" screen</string>
+    <string name="settings_stellar_pair_notif_action">Enter pairing code</string>
+    <string name="settings_stellar_pair_result_ok">Pairing succeeded</string>
+    <string name="settings_stellar_pair_result_fail_fmt">Pairing failed: %1$s</string>
     <string name="settings_stellar_section_guide">Activation guide</string>
     <string name="settings_stellar_guide_step1">1. Requires Android 11+: enable \"Developer options\" → \"Wireless debugging\"</string>
-    <string name="settings_stellar_guide_step2">2. Tap \"Pair device with pairing code\", then enter the port and code from that dialog via \"Pair\" (one-time)</string>
+    <string name="settings_stellar_guide_step2">2. Tap \"Pair device with pairing code\", then tap \"Pair\" in this app and enter the code in the notification that appears (\"Manual pairing\" also works; one-time)</string>
     <string name="settings_stellar_guide_step3">3. After pairing, tap \"Connect\" — the app gets a shell (uid=2000) directly, same capabilities as Shizuku</string>
     <string name="settings_stellar_guide_note">Note: the wireless-debugging port changes when toggled or after reboot; if connection fails just tap \"Connect\" again (auto re-discovery). Pairing is one-time.</string>
     <string name="settings_stellar_section_capabilities">Capability sharing</string>
