@@ -52,6 +52,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.detekt)
 }
 
 // 从 local.properties 读取独特性标识信息，与代码隔离。
@@ -240,6 +241,11 @@ android {
             pickFirsts += "**/libonnxruntime.so"
         }
     }
+    lint {
+        // 存量问题先快照，CI 只拦截新增问题；清理后删除对应 baseline 条目。
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
+    }
     testOptions {
         unitTests {
             // JVM 单测中 android.util.Log 等桩方法返回默认值而非抛异常
@@ -258,6 +264,34 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
+}
+
+detekt {
+    source.setFrom(
+        "src/main/java", "src/main/kotlin",
+        "src/debug/java", "src/debug/kotlin",
+        "src/test/java", "src/test/kotlin",
+        "src/androidTest/java", "src/androidTest/kotlin",
+    )
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"))
+    baseline = rootProject.file("config/detekt/baseline.xml")
+    buildUponDefaultConfig = false
+    allRules = false
+    parallel = true
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    jvmTarget = "11"
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+        sarif.required.set(true)
+        md.required.set(true)
+    }
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.DetektCreateBaselineTask>().configureEach {
+    jvmTarget = "11"
 }
 
 dependencies {
@@ -355,7 +389,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     // 测试所需

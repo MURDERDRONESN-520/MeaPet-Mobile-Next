@@ -1,0 +1,1312 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:ArchiveStream.kt$ArchiveStream.Companion$head.size &gt;= 4 &amp;&amp; head[0] == 0x50.toByte() &amp;&amp; head[1] == 0x4B.toByte() &amp;&amp; ((head[2] == 0x03.toByte() &amp;&amp; head[3] == 0x04.toByte()) || (head[2] == 0x05.toByte() &amp;&amp; head[3] == 0x06.toByte()) || (head[2] == 0x07.toByte() &amp;&amp; head[3] == 0x08.toByte()))</ID>
+    <ID>ComplexCondition:ArchiveStream.kt$ArchiveStream.Companion$head.size &gt;= 6 &amp;&amp; head[0] == 0x37.toByte() &amp;&amp; head[1] == 0x7A.toByte() &amp;&amp; head[2] == 0xBC.toByte() &amp;&amp; head[3] == 0xAF.toByte() &amp;&amp; head[4] == 0x27.toByte() &amp;&amp; head[5] == 0x1C.toByte()</ID>
+    <ID>ComplexCondition:ArchiveStream.kt$ArchiveStream.Companion$head.size &gt;= 6 &amp;&amp; head[0] == 0x52.toByte() &amp;&amp; head[1] == 0x61.toByte() &amp;&amp; head[2] == 0x72.toByte() &amp;&amp; head[3] == 0x21.toByte() &amp;&amp; head[4] == 0x1A.toByte() &amp;&amp; head[5] == 0x07.toByte()</ID>
+    <ID>ComplexCondition:AtRestMigrator.kt$AtRestMigrator$progress == null &amp;&amp; direction == MigrationDirection.DISABLE &amp;&amp; !apiKeySettings.atRestEnabled &amp;&amp; !anythingCipherish()</ID>
+    <ID>ComplexCondition:ChessEngine.kt$ChessEngine$rights[if (white) R_W_K else R_B_K] &amp;&amp; board[if (white) F1 else F8] == EMPTY &amp;&amp; board[if (white) G1 else G8] == EMPTY &amp;&amp; board[if (white) H1 else H8] == (if (white) 'R' else 'r') &amp;&amp; !isAttacked(kingSq, by) &amp;&amp; !isAttacked(kingSq + 1, by) &amp;&amp; !isAttacked(kingSq + 2, by)</ID>
+    <ID>ComplexCondition:ChessEngine.kt$ChessEngine$rights[if (white) R_W_Q else R_B_Q] &amp;&amp; board[if (white) D1 else D8] == EMPTY &amp;&amp; board[if (white) C1 else C8] == EMPTY &amp;&amp; board[if (white) B1 else B8] == EMPTY &amp;&amp; board[if (white) A1 else A8] == (if (white) 'R' else 'r') &amp;&amp; !isAttacked(kingSq, by) &amp;&amp; !isAttacked(kingSq - 1, by) &amp;&amp; !isAttacked(kingSq - 2, by)</ID>
+    <ID>ComplexCondition:FloatingLive2dService.kt$FloatingLive2dService$sm.isToolboxEnabled() &amp;&amp; sm.isToolboxItemEnabled(ToolboxCapabilities.OCR_READ_ALOUD) &amp;&amp; ocrReady &amp;&amp; ttsReady</ID>
+    <ID>ComplexCondition:FloatingLive2dService.kt$FloatingLive2dService$sm.isToolboxEnabled() &amp;&amp; sm.isTranslationEnabled() &amp;&amp; ocrReady &amp;&amp; translateReady</ID>
+    <ID>ComplexCondition:FloatingLive2dService.kt$FloatingLive2dService$w == lp.width &amp;&amp; h == lp.height &amp;&amp; x == lp.x &amp;&amp; y == lp.y</ID>
+    <ID>ComplexCondition:FloatingLive2dService.kt$FloatingLive2dService$xr.isNaN() || yr.isNaN() || xr &lt; 0f || xr &gt; 1f || yr &lt; 0f || yr &gt; 1f</ID>
+    <ID>ComplexCondition:InterceptorContracts.kt$DefaultInterceptorChain$candidate.model == current.model &amp;&amp; candidate.provider == current.provider &amp;&amp; candidate.path == current.path &amp;&amp; candidate.headers == current.headers</ID>
+    <ID>ComplexCondition:LudoEngine.kt$LudoEngine$isOver || player != turn || idx &lt; 0 || pieceId !in 0 until PIECES_PER_SIDE</ID>
+    <ID>ComplexCondition:MainActivity.kt$MainActivity$!showProviderMigration &amp;&amp; !showAckPage &amp;&amp; !showUpgradeBackupGate &amp;&amp; !showConversionBlocked</ID>
+    <ID>ComplexCondition:MainActivity.kt$MainActivity$!startupChecked || !ackChecked || showAckPage || !upgradeGateResolved</ID>
+    <ID>ComplexCondition:MainActivity.kt$MainActivity$!startupChecked || !upgradeGateResolved || !providerMigrationChecked || ackChecked</ID>
+    <ID>ComplexCondition:MessageRow.kt$isLast &amp;&amp; !selecting &amp;&amp; !archived &amp;&amp; message.isAssistant &amp;&amp; !message.summary &amp;&amp; !message.isStreaming</ID>
+    <ID>ComplexCondition:Moc3Format.kt$Moc3File$data.size &lt; 4 || data[0] != 'M'.code.toByte() || data[1] != 'O'.code.toByte() || data[2] != 'C'.code.toByte() || data[3] != '3'.code.toByte()</ID>
+    <ID>ComplexCondition:OverlayAlphaCompositor.kt$OverlayAlphaCompositor$positionLocation &lt; 0 || texCoordLocation &lt; 0 || textureUniform &lt; 0 || alphaUniform &lt; 0</ID>
+    <ID>ComplexCondition:OverlayContentFit.kt$OverlayContentFit$proj.a == 0f || proj.b == 0f || winW &lt;= 0 || winH &lt;= 0</ID>
+    <ID>ComplexCondition:OverlayContentFit.kt$OverlayContentFit$winW &lt;= 0 || winH &lt;= 0 || rect.hhx &lt;= 0f || rect.hhy &lt;= 0f</ID>
+    <ID>ComplexCondition:OverlayTouchLook.kt$OverlayTouchLook$winW &lt;= 0 || winH &lt;= 0 || screenW &lt;= 0 || screenH &lt;= 0</ID>
+    <ID>ComplexCondition:PetAdjustLayer.kt$!cancelled &amp;&amp; resolved != null &amp;&amp; lifted &amp;&amp; v.id == WidgetCatalog.CUSTOM_TEXT</ID>
+    <ID>ComplexCondition:PetAdjustLayer.kt$&lt;no name provided&gt;$source == NestedScrollSource.UserInput &amp;&amp; available.y &gt; 0f &amp;&amp; abs(available.y) &gt;= abs(available.x) &amp;&amp; scrollState.value == 0</ID>
+    <ID>ComplexCondition:PetAdjustLayer.kt$r != null &amp;&amp; pos.x &gt;= r.left &amp;&amp; pos.x &lt;= r.right &amp;&amp; pos.y &gt;= r.top &amp;&amp; pos.y &lt;= r.bottom</ID>
+    <ID>ComplexCondition:PetImportInspector.kt$PetImportMagic$b.size &gt;= 3 &amp;&amp; b[0] == 0xFF.toByte() &amp;&amp; b[1] == 0xD8.toByte() &amp;&amp; b[2] == 0xFF.toByte()</ID>
+    <ID>ComplexCondition:PetImportInspector.kt$PetImportMagic$b.size &gt;= 5 &amp;&amp; ascii(b, 0, 4) == "GIF8" &amp;&amp; (b[4] == 0x37.toByte() || b[4] == 0x39.toByte())</ID>
+    <ID>ComplexCondition:PetImportInspector.kt$PetImportMagic$b.size &gt;= 8 &amp;&amp; b[0] == 0x89.toByte() &amp;&amp; b[1] == 0x50.toByte() &amp;&amp; b[2] == 0x4E.toByte() &amp;&amp; b[3] == 0x47.toByte() &amp;&amp; b[4] == 0x0D.toByte() &amp;&amp; b[5] == 0x0A.toByte() &amp;&amp; b[6] == 0x1A.toByte() &amp;&amp; b[7] == 0x0A.toByte()</ID>
+    <ID>ComplexCondition:PetTexturePresenter.kt$PetTexturePresenter$winW &lt;= 0 || winH &lt;= 0 || quadW &lt;= 0f || quadH &lt;= 0f</ID>
+    <ID>ComplexCondition:PortraitFit.kt$PortraitFit$bw &lt;= 0f || bh &lt;= 0f || w &lt;= 0 || h &lt;= 0</ID>
+    <ID>ComplexCondition:PortraitFit.kt$PortraitFit$w &lt;= 0 || h &lt;= 0 || (dx == 0f &amp;&amp; dy == 0f)</ID>
+    <ID>ComplexCondition:RetryTurnSelection.kt$(!target.isUser &amp;&amp; !target.isAssistant) || target.summary || target.isStreaming</ID>
+    <ID>ComplexCondition:RetryTurnSelection.kt$following.any { it.turnId.isNullOrBlank() &amp;&amp; (it.attachment != null || (it.isAssistant &amp;&amp; !it.summary) || it.isTool) }</ID>
+    <ID>ComplexCondition:ScreenRecognitionController.kt$ScreenRecognitionController.Companion$!hasScene &amp;&amp; !hasText &amp;&amp; !hasOcr &amp;&amp; !hasVision</ID>
+    <ID>ComplexCondition:SmolVlmEngine.kt$SmolVlmEngine$vision != null &amp;&amp; embed != null &amp;&amp; decoder != null &amp;&amp; textDecoder != null</ID>
+    <ID>ComplexCondition:StreamDecoders.kt$(!block.isNullOrBlank() &amp;&amp; block != "BLOCK_REASON_UNSPECIFIED") || (!finish.isNullOrBlank() &amp;&amp; finish !in googleSuccess &amp;&amp; finish != "FINISH_REASON_UNSPECIFIED")</ID>
+    <ID>ComplexCondition:StreamDecoders.kt$name == "response.incomplete" || type == "response.incomplete" || (kind == ProtocolKind.OPENAI_RESPONSES &amp;&amp; status == "incomplete")</ID>
+    <ID>ComplexCondition:StreamDecoders.kt$name in failureEvents || type in failureEvents || root?.get("error")?.let { it.toString() != "null" } == true || (kind == ProtocolKind.OPENAI_RESPONSES &amp;&amp; status in failedStatuses)</ID>
+    <ID>ComplexCondition:TavilyClient.kt$TavilyClient.Companion$name.endsWith("UnknownHostException") || name.endsWith("ConnectException") || name.endsWith("TimeoutException") || name.endsWith("NoRouteToHostException") || name.endsWith("UnresolvedAddressException") || name.startsWith("SSLHandshake") || name.startsWith("SSLException") || name.startsWith("SSLProtocol") || name.startsWith("SSLCert")</ID>
+    <ID>ComplexCondition:TimePhraseResolver.kt$TimePhraseResolver$!(q.contains("本月") || q.contains("这个月") || q.contains("这月") || q.contains("当月"))</ID>
+    <ID>ComplexCondition:TimePhraseResolver.kt$TimePhraseResolver$q.contains("这几天") || q.contains("这几日") || q.contains("最近几天") || q.contains("近期")</ID>
+    <ID>ComplexCondition:WallpaperRenderer.kt$WallpaperRenderer$blurFbo == 0 || blurTex == 0 || blurBuf == 0 || bs.programId == 0</ID>
+    <ID>ComplexCondition:XiangqiEngine.kt$XiangqiEngine$hr &lt; 0 || hr &gt; 9 || hf &lt; 0 || hf &gt; 8</ID>
+    <ID>ComplexCondition:XiangqiEngine.kt$XiangqiEngine$nr &lt; 0 || nr &gt; 9 || nf &lt; 0 || nf &gt; 8</ID>
+    <ID>ComplexCondition:XiangqiEngine.kt$XiangqiEngine$r &lt; 0 || r &gt; 9 || f &lt; 0 || f &gt; 8</ID>
+    <ID>EmptyCatchBlock:FloatingLive2dService.kt$FloatingLive2dService${}</ID>
+    <ID>EmptyCatchBlock:MainActivity.kt$MainActivity${}</ID>
+    <ID>EmptyCatchBlock:MainActivity.kt$MainActivity.&lt;no name provided&gt;${}</ID>
+    <ID>EmptyCatchBlock:OverlayAlphaWindow.kt$OverlayAlphaWindow${}</ID>
+    <ID>EmptyCatchBlock:OverlayBubbleWindow.kt$OverlayBubbleWindow${}</ID>
+    <ID>EmptyCatchBlock:OverlayFpsWindow.kt$OverlayFpsWindow${}</ID>
+    <ID>EmptyCatchBlock:OverlayInputWindow.kt$OverlayInputWindow${}</ID>
+    <ID>EmptyCatchBlock:OverlayLockAskWindow.kt$OverlayLockAskWindow${}</ID>
+    <ID>EmptyCatchBlock:OverlayMenuWindow.kt$OverlayMenuWindow${}</ID>
+    <ID>EmptyCatchBlock:PpOcrEngine.kt$PpOcrEngine${}</ID>
+    <ID>EmptyCatchBlock:ScreenRecognitionService.kt$ScreenRecognitionService${ }</ID>
+    <ID>EmptyCatchBlock:ScreenRecognitionService.kt$ScreenRecognitionService${}</ID>
+    <ID>EmptyCatchBlock:TranslationOverlay.kt$TranslationOverlay${}</ID>
+    <ID>EmptyCatchBlock:TtsAudioPlayer.kt$TtsAudioPlayer${}</ID>
+    <ID>EmptyCatchBlock:TtsModelManager.kt$TtsModelManager${}</ID>
+    <ID>EmptyCatchBlock:VoicePlayer.kt$VoicePlayer${}</ID>
+    <ID>LargeClass:AppContainer.kt$AppContainer</ID>
+    <ID>LargeClass:ChatService.kt$ChatService</ID>
+    <ID>LargeClass:ChatViewModel.kt$ChatViewModel : AndroidViewModel</ID>
+    <ID>LargeClass:FloatingLive2dService.kt$FloatingLive2dService : ServiceSelfCaptureShield</ID>
+    <ID>LargeClass:MainActivity.kt$MainActivity : ComponentActivity</ID>
+    <ID>LargeClass:SettingsManager.kt$SettingsManager : ApiKeySettings</ID>
+    <ID>LargeClass:SettingsViewModel.kt$SettingsViewModel : AndroidViewModel</ID>
+    <ID>LongMethod:AppearanceSettings.kt$@Composable internal fun BackgroundWallpaperSection( state: SettingsUiState, viewModel: SettingsViewModel, darkTheme: Boolean )</ID>
+    <ID>LongMethod:AppearanceSettings.kt$@Composable private fun LanguageSelector( current: String, onSelect: (String) -&gt; Unit )</ID>
+    <ID>LongMethod:AppearanceSettings.kt$@Composable private fun ThemeModeSelector( current: String, onSelect: (String) -&gt; Unit )</ID>
+    <ID>LongMethod:AsrController.kt$AsrController$fun start(): Boolean</ID>
+    <ID>LongMethod:AvatarSettings.kt$@Composable private fun AvatarCropDialog(source: Bitmap, viewModel: SettingsViewModel)</ID>
+    <ID>LongMethod:BackupCollector.kt$BackupCollector$fun collect(selected: Set&lt;BackupCategory&gt;, sources: BackupSources): List&lt;BackupItem&gt;</ID>
+    <ID>LongMethod:BackupImporter.kt$BackupImporter$suspend fun import( stageFile: File, password: CharArray, selected: Set&lt;BackupCategory&gt;, ): BackupImportSummary</ID>
+    <ID>LongMethod:BuiltinFilePickerPage.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun BuiltinFilePickerPage( spec: FilePickerSpec, /** 单选/写侧给 1 个元素。 */ onConfirm: (List&lt;File&gt;) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongMethod:ChatBubble.kt$@Composable private fun AssistantBubble( message: ChatMessage, modifier: Modifier, alpha: Float, onLongPress: (Offset) -&gt; Unit, avatar: AvatarSpec?, showReasoning: Boolean = true, )</ID>
+    <ID>LongMethod:ChatBubble.kt$@Composable private fun AttachmentBubble( message: ChatMessage, modifier: Modifier, alpha: Float, onRetry: () -&gt; Unit, archived: Boolean = false, )</ID>
+    <ID>LongMethod:ChatScreen.kt$@Composable fun ChatScreenContent( onToggleOverlay: () -&gt; Unit = {}, /** 日记页「现在写日记」（人裁 2026-11-22）：纯复用主界面的补记路（确认闸+强等待照走）。 */ onDiaryWriteNow: () -&gt; Unit = {}, chatViewModel: ChatViewModel = viewModel(), /** * 与设置页共用 activity-scoped 的同一个实例（同一个 ViewModelStoreOwner）。 * * 调位态必须由主界面发起、又要把值写进形象那套设置，两边拿同一个 VM 比再造一个 * 全局状态对象干净：跨 Activity 生命周期的全局件这里不需要。 */ settingsViewModel: SettingsViewModel = viewModel(), /** 记事本页 VM（notes-todo）；null=不提供入口。 */ notesViewModel: com.meapet.mobile.viewmodel.NotesViewModel? = null, /** 系统文本气泡入口带来的待注入文字（一次一格，消费后回调清空）。 */ pendingTalk: kotlinx.coroutines.flow.Flow&lt;String?&gt; = kotlinx.coroutines.flow.emptyFlow(), onPendingTalkConsumed: () -&gt; Unit = {}, /** 应用快捷方式「设置」条目的一次性跳转信号（消费后回调清空）。 */ pendingShortcutSettings: kotlinx.coroutines.flow.Flow&lt;Boolean&gt; = kotlinx.coroutines.flow.emptyFlow(), onPendingShortcutSettingsConsumed: () -&gt; Unit = {}, /** 主界面 ASR「关掉仅填写」时的待发送文字（直接发送，不进输入框）。 */ pendingAsrSend: kotlinx.coroutines.flow.Flow&lt;String?&gt; = kotlinx.coroutines.flow.emptyFlow(), onPendingAsrSendConsumed: () -&gt; Unit = {}, /** 主界面语音阶段（驱动输入框占位文案：采音期「正在录音」、松手后「识别中」）。 */ asrState: kotlinx.coroutines.flow.StateFlow&lt;com.meapet.mobile.asr.AsrController.State&gt;? = null, /** 主界面「按住说话」开始/结束（MainActivity 持有 AsrController + 权限）。 */ onVoiceStart: () -&gt; Unit = {}, onVoiceStop: () -&gt; Unit = {}, )</ID>
+    <ID>LongMethod:ChatScreen.kt$@Composable private fun ChatPage( chatViewModel: ChatViewModel, settingsViewModel: SettingsViewModel, onToggleOverlay: () -&gt; Unit, onOpenSettings: () -&gt; Unit, onOpenDiary: () -&gt; Unit, onShowNotes: () -&gt; Unit, onOpenAffection: () -&gt; Unit, /** 音乐页入口（music-player，人裁 2026-12-21：进专门音乐页的入口＝桌宠主界面菜单）。 */ onOpenMusic: () -&gt; Unit = {}, /** 主界面语音输入：阶段流（驱动占位文案）+ 按住说话回调（MainActivity 持有 AsrController + 权限）。 */ asrState: kotlinx.coroutines.flow.StateFlow&lt;com.meapet.mobile.asr.AsrController.State&gt;? = null, /** 记事本待办流（calendar-notes-linkage）：null=无记事本入口，日历不显示待办标贴。 */ notesFlow: kotlinx.coroutines.flow.StateFlow&lt;List&lt;com.meapet.mobile.notes.NoteItem&gt;&gt;? = null, /** 待办弹窗内完整交互（勾选/编辑/回填/新建）所需 VM（widget-calendar-todo-popup，人裁「完全照抄含编辑」）。 */ notesViewModel: com.meapet.mobile.viewmodel.NotesViewModel? = null, onVoiceStart: () -&gt; Unit = {}, onVoiceStop: () -&gt; Unit = {}, )</ID>
+    <ID>LongMethod:ChatScreen.kt$@Composable private fun MessageList( state: ChatUiState, streamingPreview: kotlinx.coroutines.flow.StateFlow&lt;com.meapet.mobile.chat.ChatService.StreamingDraft?&gt;, listState: LazyListState, bubbleAlpha: Float, avatar: com.meapet.mobile.avatar.AvatarSpec?, showReasoning: Boolean = true, onDismissError: () -&gt; Unit, onRetry: () -&gt; Unit, onRetryById: (String) -&gt; Unit, onRegenerate: (String) -&gt; Unit, onRecall: (List&lt;String&gt;) -&gt; Unit, onEditMessage: (String, String) -&gt; Unit, /** 长按菜单「朗读」这条消息（主界面语音，受剥括号开关控制）。 */ onReadAloud: (String) -&gt; Unit, selecting: Boolean, pickedIds: List&lt;String&gt;, onTogglePick: (String) -&gt; Unit, onEnterSelecting: () -&gt; Unit, onExitSelecting: () -&gt; Unit, onLoadOlder: () -&gt; Unit, )</ID>
+    <ID>LongMethod:ChatService.kt$ChatService$private suspend fun executeTurn( userMessage: ChatMessage, imageDataUrl: String? = null, attachments: List&lt;AttachmentRef&gt; = emptyList(), ): Result&lt;Pair&lt;ChatMessage, ChatMessage&gt;&gt;</ID>
+    <ID>LongMethod:ChatService.kt$ChatService$suspend fun compactContext(): Result&lt;CompactOutcome&gt;</ID>
+    <ID>LongMethod:ChatToolLoop.kt$ChatToolLoop$suspend fun run( protocol: com.meapet.mobile.client.model.ProtocolKind = com.meapet.mobile.client.model.ProtocolKind.OPENAI_COMPLETIONS, effort: String = "", /** 快照用：当前 provider 与系统提示词（ChatService 传入）。 */ provider: String = "", apiKey: String = "", baseUrl: String = "", systemPrompt: String = "", compat: com.meapet.mobile.settings.ProviderCompat? = null, model: String, messages: List&lt;JsonObject&gt;, temperature: Double?, maxTokens: Int?, turnId: String = "", /** 工具轮的 assistant 片段与 tool 结果（供调用方整轮落库；失败/取消时不落）。 */ onTranscript: (com.meapet.mobile.chat.ChatMessage) -&gt; Unit = {}, /** 工具轮附带正文时即时上抛给 UI（连发气泡）；与 onTranscript 是同一条记录。 */ onVisibleFragment: (com.meapet.mobile.chat.ChatMessage) -&gt; Unit = {}, /** 流式临时预览（source-audit-fixes）：null=清预览，仅显示不落库。 */ onPreview: ((String?) -&gt; Unit)? = null, onToolCall: (name: String, result: String) -&gt; Unit = { _, _ -&gt; }, /** 每轮请求记一条快照（与主路径同口径）；tools 是该轮实际下发的 schema。 */ onSnapshot: suspend (com.meapet.mobile.chat.RequestSnapshot) -&gt; Unit = {}, /** 工具调用/结果事件（由 ChatService 写入 session log；无 log 时可省）。 */ onToolEvent: ToolEventSink = { _, _, _ -&gt; }, ): ToolLoopResult</ID>
+    <ID>LongMethod:ChatViewModel.kt$ChatViewModel$private fun sendMessage(content: String)</ID>
+    <ID>LongMethod:DataProtectionSettings.kt$@Composable internal fun AtRestSecuritySection(viewModel: AtRestSecurityViewModel, darkTheme: Boolean)</ID>
+    <ID>LongMethod:DataSettings.kt$@Composable internal fun DataSection(viewModel: BackupViewModel)</ID>
+    <ID>LongMethod:DeveloperSettings.kt$@Composable internal fun DeveloperSection( state: SettingsUiState, viewModel: SettingsViewModel )</ID>
+    <ID>LongMethod:DiaryPage.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun DiaryEditor( draft: DiaryEditDraft, modifier: Modifier = Modifier, onContent: (String) -&gt; Unit, onSummary: (String) -&gt; Unit, onEventText: (String, String) -&gt; Unit, onAddEvent: () -&gt; Unit, onRemoveEvent: (String) -&gt; Unit, onTone: (DayTone) -&gt; Unit, onAffection: (String) -&gt; Unit, onPrivate: (Boolean) -&gt; Unit, )</ID>
+    <ID>LongMethod:DiaryPage.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun DiaryList( days: List&lt;KnowledgeCard&gt;, modifier: Modifier = Modifier, onOpen: (String) -&gt; Unit, )</ID>
+    <ID>LongMethod:DiarySearchPage.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun DiarySearchPage( diaryViewModel: DiaryViewModel, onBack: () -&gt; Unit, /** 打开某条结果后回日记页详情（由 ChatScreen 切页）。 */ onOpened: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:ErrorBubble.kt$@Composable fun ErrorBubble( message: String, onDismiss: () -&gt; Unit, onRetry: (() -&gt; Unit)?, alpha: Float = 1f, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:FloatingLive2dService.kt$FloatingLive2dService$private fun startGlobalTouchIfPermitted()</ID>
+    <ID>LongMethod:GameScreen.kt$@Composable fun GameScreen( host: GameHost, tick: Int, onClose: () -&gt; Unit, onPlayerMoved: () -&gt; Unit, onUndo: () -&gt; Unit, onResign: () -&gt; Unit, onPass: () -&gt; Unit, onNewGame: () -&gt; Unit, /** #5 难度档位（0快/1中/2慢）与切换回调。 */ aiPace: Int = 1, onPaceChange: (Int) -&gt; Unit = {}, /** 围棋路数切换回调：入参为下一档（9/13/19），切换即重开本局。 */ onGoBoardSizeChange: (Int) -&gt; Unit = {}, )</ID>
+    <ID>LongMethod:GameScreen.kt$@Composable private fun ChessBoard(host: GameHost, tick: Int, onPlayerMoved: () -&gt; Unit)</ID>
+    <ID>LongMethod:GameScreen.kt$@Composable private fun LudoBoard(host: GameHost, tick: Int, onPlayerMoved: () -&gt; Unit)</ID>
+    <ID>LongMethod:GameScreen.kt$@Composable private fun XiangqiBoard(host: GameHost, tick: Int, onPlayerMoved: () -&gt; Unit)</ID>
+    <ID>LongMethod:MainActivity.kt$MainActivity$@SuppressLint("ClickableViewAccessibility", "SourceLockedOrientationActivity") override fun onCreate(savedInstanceState: Bundle?)</ID>
+    <ID>LongMethod:McpSettings.kt$@Composable internal fun McpSection( state: McpState, viewModel: McpViewModel, )</ID>
+    <ID>LongMethod:McpSettings.kt$@Composable private fun McpEditorDialog( initial: McpServerConfig?, hasSavedToken: Boolean, newId: () -&gt; String, onDismiss: () -&gt; Unit, onSave: (McpServerConfig, String?) -&gt; Unit, onClearToken: (String) -&gt; Unit, )</ID>
+    <ID>LongMethod:MemoryOpsProtocol.kt$MemoryOpsProtocol$fun instructions(lang: AiLanguage = AiLanguage.ZH): String</ID>
+    <ID>LongMethod:MessageRow.kt$@Composable fun MessageRow( message: ChatMessage, isLast: Boolean, bubbleAlpha: Float, selecting: Boolean, checked: Boolean, onToggleCheck: () -&gt; Unit, onRegenerate: () -&gt; Unit, onRetry: () -&gt; Unit, onRecall: () -&gt; Unit, onEdit: (ChatMessage) -&gt; Unit, onEnterSelecting: () -&gt; Unit, onReadAloud: (ChatMessage) -&gt; Unit, avatar: AvatarSpec? = AvatarSpec.Default, /** 是否显示助手思考折叠区（档1 不露，由 ChatScreen 按 DisplayTier 传）。 */ showReasoning: Boolean = true, /** * 这条来自归档片。人已裁归档段**只支持修改与多选删除**，所以这里关掉其余入口： * 重生成/重试会把陈年句子重新发给模型，撤回会连带撤掉一条并不存在的"下一句"。 * 修改与多选删除照常——它们已经能落到片上（`ChatService.recall` / `replaceContent`）。 */ archived: Boolean = false, /** 列表项动效挂点（ChatScreen 传 `Modifier.animateItem(...)`：增删/重排的进出与位移）。 */ modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:Moc3Analyzer.kt$Moc3Analyzer$fun analyze(bytes: ByteArray): Report</ID>
+    <ID>LongMethod:MusicPage.kt$@Composable private fun PlayerControls( vm: MusicViewModel, playbackState: com.meapet.mobile.music.MusicPlaybackState, keepPlaying: Boolean, )</ID>
+    <ID>LongMethod:MusicPage.kt$@Composable private fun SwipeReorderRow( itemId: String, index: Int, itemCount: Int, rowH: Float, reorder: ReorderState, accent: androidx.compose.ui.graphics.Color, revealText: String, onDelete: () -&gt; Unit, onMove: (Int) -&gt; Unit, foreground: @Composable (Modifier, Boolean, () -&gt; Unit) -&gt; Unit, )</ID>
+    <ID>LongMethod:MusicPage.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MusicPage( vm: MusicViewModel, onBack: () -&gt; Unit, )</ID>
+    <ID>LongMethod:NotesPage.kt$@Composable fun NotesPage(vm: NotesViewModel, onBack: () -&gt; Unit, modifier: Modifier = Modifier)</ID>
+    <ID>LongMethod:NotesPage.kt$@Composable internal fun NoteEditor(note: NoteItem?, onCreate: (String, NoteItem.Kind, Long?, String?) -&gt; Unit = { _, _, _, _ -&gt; }, onUpdate: (NoteItem) -&gt; Unit = {}, onDismiss: () -&gt; Unit)</ID>
+    <ID>LongMethod:NotesPage.kt$@Composable private fun CalendarCanvas( month: YearMonth, selected: LocalDate, noteDays: Set&lt;LocalDate&gt;, onSelect: (LocalDate) -&gt; Unit, progress: () -&gt; Float, contentH: Dp, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:NotesPage.kt$@Composable private fun ThreeDayView(selected: LocalDate, notes: List&lt;NoteItem&gt;, dayOffset: Float, onSelect: (LocalDate) -&gt; Unit, onNoteClick: (NoteItem) -&gt; Unit, modifier: Modifier = Modifier)</ID>
+    <ID>LongMethod:OverlayMenu.kt$@Composable fun OverlayMenu( onSettings: () -&gt; Unit = {}, onToggleOverlay: () -&gt; Unit = {}, /** 是否提供「悬浮窗」入口（32 位 ARM 无 Live2D 原生核心时隐藏）。 */ showOverlayEntry: Boolean = true, /** 压缩当前对话上下文（/compact 的菜单入口）。 */ onCompact: () -&gt; Unit = {}, /** 进主界面调位态（摆位置与大小）。 */ onAdjustPlacement: () -&gt; Unit = {}, /** 进专门的音乐页（music-player，人裁 2026-12-21 13:52:43：进页入口＝桌宠主界面菜单）。 */ onOpenMusic: () -&gt; Unit = {}, modifier: Modifier = Modifier, /** 菜单里「设置」的位置——**屏幕坐标**（菜单在独立 Popup 窗口里，局部坐标换算不出去）。 */ )</ID>
+    <ID>LongMethod:OverlayTouchHandler.kt$OverlayTouchHandler$fun handleTouch(event: MotionEvent)</ID>
+    <ID>LongMethod:PetAdjustLayer.kt$@Composable fun PetAdjustLayer( armed: Boolean, heldWidgetKey: String?, widgets: List&lt;WidgetPlacement&gt;, firstChatDate: Long, regionLabel: String? = null, weather: com.meapet.mobile.weather.WeatherSnapshot? = null, onArm: () -&gt; Unit, onHoldWidget: (String) -&gt; Unit, /** 拿起/点按新增：返回落表那条的实例键（custom_text 点按后紧接着弹编辑框要用它）。 */ onAddWidget: (key: String, x: Float, y: Float) -&gt; String?, onDragBy: (dxFraction: Float, dyFraction: Float) -&gt; Unit, onScaleBy: (factor: Float) -&gt; Unit, onDragWidget: (key: String, dxFraction: Float, dyFraction: Float) -&gt; Unit, onZoomWidget: (key: String, factor: Float) -&gt; Unit, onFork: () -&gt; Unit, onRemoveHeld: () -&gt; Unit, /** * 保存某条组件的文本与外观（✎ 弹窗「保存」；0/0f=未选哨兵）。 * * widget-appearance-tuning：文本只 custom_text 吃，四项外观随类目声明吃不吃（人裁 2026-12-08 * 沿袭备忘 ✎ 入口，不另建设置页子页）。 */ onUpdateWidget: (key: String, text: String, fontSp: Int, colorArgb: Int, backgroundAlpha: Float, boxRatio: Float) -&gt; Unit, /** 删除某条组件（编辑框里把文本清空即删——留一条空备忘没有意义）。 */ onRemoveWidget: (key: String) -&gt; Unit, /** 当前形象的基准校准（fraction，pet-hitbox-debt）：✎ 弹窗打开时按它预填。 */ petCalibX: Float = 0f, petCalibY: Float = 0f, /** * 保存立绘校准（✎ 弹窗「保存」）。入参是输入框的原文（屏占比百分数，可带负号）； * 返回 false = 解析失败，弹窗留着给用户改。 */ onSavePetCalib: (String, String) -&gt; Boolean = { _, _ -&gt; false }, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:PetFormSettings.kt$@Composable internal fun PetFormSection(state: SettingsUiState, viewModel: SettingsViewModel)</ID>
+    <ID>LongMethod:PetFormStore.kt$PetFormStore$suspend fun washMark(sourceId: String, derivedName: String): WashOutcome</ID>
+    <ID>LongMethod:PetRenderBackend.kt$PetRenderBackend$private fun parseAndLoad(dir: String)</ID>
+    <ID>LongMethod:ProviderPage.kt$@Composable internal fun ProviderPage(viewModel: SettingsViewModel, local: SettingsLocalState, darkTheme: Boolean)</ID>
+    <ID>LongMethod:ProviderPage.kt$@Composable private fun EditProviderDialog( provider: ProviderConfig, viewModel: SettingsViewModel, onDismiss: () -&gt; Unit, onSave: (ProviderConfig, String) -&gt; Unit, )</ID>
+    <ID>LongMethod:ProviderPage.kt$@Composable private fun ModelListSection( models: List&lt;ProviderModel&gt;, onModelsChange: (List&lt;ProviderModel&gt;) -&gt; Unit, /** 内置 catalog：探测结果按 model id 补全 input/reasoning/efforts（dsh resolveModelInfo 语义）。 */ catalog: com.meapet.mobile.settings.ModelCatalog? = null, /** 探测端点；null=不显示"获取可用模型"（预设添加时无需探测）。 */ probeTarget: Pair&lt;String, String&gt;? = null, /** 协议是否必须 key（dsh protocolNeedsKey：仅 Gemini）——决定是否因 key 空禁用探测。 */ keyRequired: Boolean = false, onFetch: ((String, String, (List&lt;com.meapet.mobile.client.model.DiscoveredModel&gt;) -&gt; Unit, (String) -&gt; Unit) -&gt; Unit)? = null, )</ID>
+    <ID>LongMethod:ProviderPage.kt$@Composable private fun ModelRow( model: ProviderModel, expanded: Boolean, /** 正被拖动（半透明 + 跟手偏移，对齐 dsh data-dragging）。 */ dragging: Boolean = false, /** 放置目标边缘（斜纹细线提示，对齐 dsh data-drop-target）。 */ dropEdge: DropEdge? = null, onDragStart: () -&gt; Unit = {}, onDragMove: (Float) -&gt; Unit = {}, onDragEnd: () -&gt; Unit = {}, onEdit: (ProviderModel) -&gt; Unit, onToggleExpand: () -&gt; Unit, onDelete: () -&gt; Unit, )</ID>
+    <ID>LongMethod:ProviderPage.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun AddProviderDialog( existingIds: List&lt;String&gt;, viewModel: com.meapet.mobile.viewmodel.SettingsViewModel, catalog: com.meapet.mobile.settings.ModelCatalog, onDismiss: () -&gt; Unit, onAdd: (ProviderConfig, String) -&gt; Unit, )</ID>
+    <ID>LongMethod:ScreenRecognitionSettings.kt$@Composable internal fun ScreenImageChannelCard( state: SettingsUiState, viewModel: SettingsViewModel, local: SettingsLocalState, darkTheme: Boolean, )</ID>
+    <ID>LongMethod:SettingsScreen.kt$@Composable private fun RootPage( state: SettingsUiState, onNavigate: (SettingsPage) -&gt; Unit )</ID>
+    <ID>LongMethod:SettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun SettingsScreen( /** 指定要直接打开的二级页（null = 正常从根页进）。 */ requestedPage: SettingsPage? = null, onBack: () -&gt; Unit, settingsViewModel: SettingsViewModel = viewModel(), backupViewModel: BackupViewModel = viewModel(), securityViewModel: com.meapet.mobile.viewmodel.AtRestSecurityViewModel = viewModel(), mcpViewModel: com.meapet.mobile.viewmodel.McpViewModel = viewModel() )</ID>
+    <ID>LongMethod:SettingsViewModel.kt$SettingsViewModel$private fun initialState(): SettingsUiState</ID>
+    <ID>LongMethod:TtsAudioPlayer.kt$TtsAudioPlayer$private fun writeStreamingLoop( queue: LinkedBlockingQueue&lt;ShortArray&gt;, gen: Int, sampleRate: Int, )</ID>
+    <ID>LongMethod:UpgradeBackupDialog.kt$@Composable fun UpgradeBackupDialog( viewModel: BackupViewModel, onExported: () -&gt; Unit, onSkipWithRisk: () -&gt; Unit, )</ID>
+    <ID>LongMethod:VoiceSettings.kt$@Composable internal fun TtsSection( state: SettingsUiState, viewModel: SettingsViewModel, darkTheme: Boolean )</ID>
+    <ID>LongMethod:VoiceSettings.kt$@Composable private fun TtsModelCard(state: SettingsUiState, viewModel: SettingsViewModel)</ID>
+    <ID>LongMethod:WidgetLayer.kt$@Composable private fun CalendarGridContent(todoDays: Set&lt;LocalDate&gt;?, onDateClick: ((LocalDate) -&gt; Unit)?)</ID>
+    <ID>LongMethod:XiangqiEngine.kt$XiangqiEngine$private fun isAttacked(sq: Int, side: XiangqiSide): Boolean</ID>
+    <ID>LongMethod:XiangqiEngine.kt$XiangqiEngine$private fun pseudoMoves(from: Int): List&lt;Int&gt;</ID>
+    <ID>MagicNumber:AboutSettings.kt$180f</ID>
+    <ID>MagicNumber:AboutSettings.kt$5</ID>
+    <ID>MagicNumber:AffectionPage.kt$12f</ID>
+    <ID>MagicNumber:AffectionPage.kt$16f</ID>
+    <ID>MagicNumber:AffectionPage.kt$32f</ID>
+    <ID>MagicNumber:AffectionPage.kt$36f</ID>
+    <ID>MagicNumber:AffectionPage.kt$4f</ID>
+    <ID>MagicNumber:AffectionPage.kt$6</ID>
+    <ID>MagicNumber:AnySearchWebProvider.kt$AnySearchWebProvider$10</ID>
+    <ID>MagicNumber:ApiException.kt$ApiException.Companion$401</ID>
+    <ID>MagicNumber:ApiException.kt$ApiException.Companion$402</ID>
+    <ID>MagicNumber:ApiException.kt$ApiException.Companion$403</ID>
+    <ID>MagicNumber:ApiException.kt$ApiException.Companion$404</ID>
+    <ID>MagicNumber:ApiException.kt$ApiException.Companion$429</ID>
+    <ID>MagicNumber:AppContainer.kt$AppContainer$100</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$0.001f</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$0.05f</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$0.2f</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$0.6f</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$0.95f</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$0xFF</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$100</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$16</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$16f</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$200</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$24</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$3</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$33</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$3f</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$480</ID>
+    <ID>MagicNumber:AppearanceSettings.kt$8</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$1024</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$16</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$257</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$258</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$259</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$260</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$261</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$263</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$3</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$300</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$4</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$5</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$512</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$6</ID>
+    <ID>MagicNumber:ArchiveStream.kt$ArchiveStream.Companion$64</ID>
+    <ID>MagicNumber:AsrEngine.kt$AsrEngine$1600</ID>
+    <ID>MagicNumber:AsrEngine.kt$AsrEngine$16000</ID>
+    <ID>MagicNumber:AsrModelManager.kt$AsrModelManager$1024</ID>
+    <ID>MagicNumber:AsrModelManager.kt$AsrModelManager$128</ID>
+    <ID>MagicNumber:AsrModelManager.kt$AsrModelManager$512L</ID>
+    <ID>MagicNumber:AttachmentBundle.kt$AttachmentBundle$1024</ID>
+    <ID>MagicNumber:AttachmentBundle.kt$AttachmentBundle$64</ID>
+    <ID>MagicNumber:AttachmentChipRow.kt$6</ID>
+    <ID>MagicNumber:AttachmentStore.kt$AttachmentStore.Companion$8</ID>
+    <ID>MagicNumber:AvatarStore.kt$AvatarStore$100</ID>
+    <ID>MagicNumber:AvatarStore.kt$AvatarStore$180f</ID>
+    <ID>MagicNumber:AvatarStore.kt$AvatarStore$270f</ID>
+    <ID>MagicNumber:AvatarStore.kt$AvatarStore$90f</ID>
+    <ID>MagicNumber:AyagamiBridge.kt$AyagamiBridge$15f</ID>
+    <ID>MagicNumber:AyagamiBridge.kt$AyagamiBridge$30f</ID>
+    <ID>MagicNumber:BackupCollector.kt$BackupCollector$96</ID>
+    <ID>MagicNumber:BackupInspector.kt$BackupInspector$1024</ID>
+    <ID>MagicNumber:BoardGeometry.kt$0.5f</ID>
+    <ID>MagicNumber:BpeTokenizer.kt$BpeTokenizer$0xFF</ID>
+    <ID>MagicNumber:BpeTokenizer.kt$BpeTokenizer$16</ID>
+    <ID>MagicNumber:BpeTokenizer.kt$BpeTokenizer.Companion$16_000</ID>
+    <ID>MagicNumber:BpeTokenizer.kt$BpeTokenizer.Companion$256</ID>
+    <ID>MagicNumber:BuiltinFilePickerPage.kt$1024</ID>
+    <ID>MagicNumber:ChatDatabase.kt$ChatDatabase.Companion.&lt;no name provided&gt;$10</ID>
+    <ID>MagicNumber:ChatDatabase.kt$ChatDatabase.Companion.&lt;no name provided&gt;$3</ID>
+    <ID>MagicNumber:ChatDatabase.kt$ChatDatabase.Companion.&lt;no name provided&gt;$4</ID>
+    <ID>MagicNumber:ChatDatabase.kt$ChatDatabase.Companion.&lt;no name provided&gt;$5</ID>
+    <ID>MagicNumber:ChatDatabase.kt$ChatDatabase.Companion.&lt;no name provided&gt;$6</ID>
+    <ID>MagicNumber:ChatDatabase.kt$ChatDatabase.Companion.&lt;no name provided&gt;$7</ID>
+    <ID>MagicNumber:ChatDatabase.kt$ChatDatabase.Companion.&lt;no name provided&gt;$8</ID>
+    <ID>MagicNumber:ChatDatabase.kt$ChatDatabase.Companion.&lt;no name provided&gt;$9</ID>
+    <ID>MagicNumber:ChatInputBar.kt$200</ID>
+    <ID>MagicNumber:ChatScreen.kt$0.5f</ID>
+    <ID>MagicNumber:ChatScreen.kt$200</ID>
+    <ID>MagicNumber:ChatScreen.kt$250</ID>
+    <ID>MagicNumber:ChatScreen.kt$4</ID>
+    <ID>MagicNumber:ChatScreen.kt$60_000L</ID>
+    <ID>MagicNumber:ChatService.kt$ChatService$8</ID>
+    <ID>MagicNumber:ChatViewModel.kt$ChatViewModel$250L</ID>
+    <ID>MagicNumber:ChatViewModel.kt$ChatViewModel$350L</ID>
+    <ID>MagicNumber:ChatViewModel.kt$ChatViewModel$400</ID>
+    <ID>MagicNumber:ChatViewModel.kt$ChatViewModel$450L</ID>
+    <ID>MagicNumber:ChatViewModel.kt$ChatViewModel$5</ID>
+    <ID>MagicNumber:ChatViewModel.kt$ChatViewModel$600L</ID>
+    <ID>MagicNumber:ChatViewModel.kt$ChatViewModel$8</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$10</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$100</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$10_000</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$13</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$16</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$3</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$300</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$320</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$4</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$48</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$5</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$500</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$56</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$64</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$7</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$8</ID>
+    <ID>MagicNumber:ChessEngine.kt$ChessEngine$900</ID>
+    <ID>MagicNumber:CipherFileFormat.kt$CipherFileFormat$0xFF</ID>
+    <ID>MagicNumber:CipherFileFormat.kt$CipherFileFormat$16</ID>
+    <ID>MagicNumber:CipherFileFormat.kt$CipherFileFormat$24</ID>
+    <ID>MagicNumber:CipherFileFormat.kt$CipherFileFormat$3</ID>
+    <ID>MagicNumber:CipherFileFormat.kt$CipherFileFormat$4</ID>
+    <ID>MagicNumber:CipherFileFormat.kt$CipherFileFormat$8</ID>
+    <ID>MagicNumber:ClickPoetryFetcher.kt$ClickPoetryFetcher$3</ID>
+    <ID>MagicNumber:ClickPoetrySettings.kt$4</ID>
+    <ID>MagicNumber:ClientBackedRequestTransport.kt$ClientBackedRequestTransport$200</ID>
+    <ID>MagicNumber:Color.kt$0.015f</ID>
+    <ID>MagicNumber:Color.kt$0.02f</ID>
+    <ID>MagicNumber:Color.kt$0.03f</ID>
+    <ID>MagicNumber:Color.kt$0.04f</ID>
+    <ID>MagicNumber:Color.kt$0.05f</ID>
+    <ID>MagicNumber:Color.kt$0.06f</ID>
+    <ID>MagicNumber:Color.kt$0.07f</ID>
+    <ID>MagicNumber:Color.kt$0.08f</ID>
+    <ID>MagicNumber:Color.kt$0.10f</ID>
+    <ID>MagicNumber:Color.kt$0.15f</ID>
+    <ID>MagicNumber:Color.kt$0.35f</ID>
+    <ID>MagicNumber:Color.kt$0.3f</ID>
+    <ID>MagicNumber:Color.kt$0.45f</ID>
+    <ID>MagicNumber:Color.kt$0.4f</ID>
+    <ID>MagicNumber:Color.kt$0.55f</ID>
+    <ID>MagicNumber:Color.kt$0.5f</ID>
+    <ID>MagicNumber:Color.kt$0.6f</ID>
+    <ID>MagicNumber:Color.kt$0.70f</ID>
+    <ID>MagicNumber:Color.kt$0.72f</ID>
+    <ID>MagicNumber:Color.kt$0.75f</ID>
+    <ID>MagicNumber:Color.kt$0.77f</ID>
+    <ID>MagicNumber:Color.kt$0.7f</ID>
+    <ID>MagicNumber:Color.kt$0.82f</ID>
+    <ID>MagicNumber:Color.kt$0.85f</ID>
+    <ID>MagicNumber:Color.kt$0.92f</ID>
+    <ID>MagicNumber:Color.kt$0.95f</ID>
+    <ID>MagicNumber:Color.kt$0xFF006492</ID>
+    <ID>MagicNumber:Color.kt$0xFF161A20</ID>
+    <ID>MagicNumber:Color.kt$0xFF18201A</ID>
+    <ID>MagicNumber:Color.kt$0xFF1A1A1A</ID>
+    <ID>MagicNumber:Color.kt$0xFF1A1C1E</ID>
+    <ID>MagicNumber:Color.kt$0xFF1A2228</ID>
+    <ID>MagicNumber:Color.kt$0xFF1B1F19</ID>
+    <ID>MagicNumber:Color.kt$0xFF1E1A24</ID>
+    <ID>MagicNumber:Color.kt$0xFF201A16</ID>
+    <ID>MagicNumber:Color.kt$0xFF201A1C</ID>
+    <ID>MagicNumber:Color.kt$0xFF222016</ID>
+    <ID>MagicNumber:Color.kt$0xFF241C18</ID>
+    <ID>MagicNumber:Color.kt$0xFF2E7D32</ID>
+    <ID>MagicNumber:Color.kt$0xFF4A4A4A</ID>
+    <ID>MagicNumber:Color.kt$0xFF5B8FA8</ID>
+    <ID>MagicNumber:Color.kt$0xFF6650A4</ID>
+    <ID>MagicNumber:Color.kt$0xFF6A7A8A</ID>
+    <ID>MagicNumber:Color.kt$0xFF6B9E7A</ID>
+    <ID>MagicNumber:Color.kt$0xFF9A7FA8</ID>
+    <ID>MagicNumber:Color.kt$0xFFA87A6A</ID>
+    <ID>MagicNumber:Color.kt$0xFFB54E6A</ID>
+    <ID>MagicNumber:Color.kt$0xFFB59A5A</ID>
+    <ID>MagicNumber:Color.kt$0xFFB85C00</ID>
+    <ID>MagicNumber:Color.kt$0xFFF4F6F8</ID>
+    <ID>MagicNumber:Color.kt$0xFFF5FAF6</ID>
+    <ID>MagicNumber:Color.kt$0xFFF5FAFC</ID>
+    <ID>MagicNumber:Color.kt$0xFFF8F8F8</ID>
+    <ID>MagicNumber:Color.kt$0xFFF8FDF5</ID>
+    <ID>MagicNumber:Color.kt$0xFFF8FDFF</ID>
+    <ID>MagicNumber:Color.kt$0xFFFAF8FC</ID>
+    <ID>MagicNumber:Color.kt$0xFFFCF8F6</ID>
+    <ID>MagicNumber:Color.kt$0xFFFCFAF2</ID>
+    <ID>MagicNumber:Color.kt$0xFFFFF8F4</ID>
+    <ID>MagicNumber:Color.kt$0xFFFFF8F9</ID>
+    <ID>MagicNumber:CompromisedCaTrustManager.kt$0xff</ID>
+    <ID>MagicNumber:ContextCapacity.kt$0.25</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$10</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$100</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$1000</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$3</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$400</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$SegmentColors$0xFF26C6DA</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$SegmentColors$0xFF42A5F5</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$SegmentColors$0xFF66BB6A</ID>
+    <ID>MagicNumber:ContextUsageBar.kt$SegmentColors$0xFF9575CD</ID>
+    <ID>MagicNumber:ConversationManager.kt$ConversationManager$8</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.CURRENT$23</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.V1_10_0$23</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.V1_7_2$13</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.V1_8_0$15</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.V1_8_1$18</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.V1_8_2$19</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.V1_8_3$20</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.V1_8_4$21</ID>
+    <ID>MagicNumber:ConversionTag.kt$ConversionTag.V1_9_0$22</ID>
+    <ID>MagicNumber:CrashHandler.kt$CrashHandler$10</ID>
+    <ID>MagicNumber:CrashHandler.kt$CrashHandler$50</ID>
+    <ID>MagicNumber:CrashReportActivity.kt$CrashReportActivity$120</ID>
+    <ID>MagicNumber:CrashReportActivity.kt$CrashReportActivity$12f</ID>
+    <ID>MagicNumber:CrashReportActivity.kt$CrashReportActivity$15f</ID>
+    <ID>MagicNumber:CrashReportActivity.kt$CrashReportActivity$16</ID>
+    <ID>MagicNumber:CrashReportActivity.kt$CrashReportActivity$200</ID>
+    <ID>MagicNumber:CrashReportActivity.kt$CrashReportActivity$220</ID>
+    <ID>MagicNumber:CrashReportActivity.kt$CrashReportActivity$24</ID>
+    <ID>MagicNumber:CrashReportActivity.kt$CrashReportActivity$255</ID>
+    <ID>MagicNumber:CustomWebProvider.kt$CustomWebProvider$10</ID>
+    <ID>MagicNumber:CustomWebProvider.kt$CustomWebProvider$403</ID>
+    <ID>MagicNumber:CustomWebProvider.kt$CustomWebProvider$422</ID>
+    <ID>MagicNumber:DataSettings.kt$1024</ID>
+    <ID>MagicNumber:DataSettings.kt$90f</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$11</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$12</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$13</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$14</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$17</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$18</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$22</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$5</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$7</ID>
+    <ID>MagicNumber:DateTimeSource.kt$DateTimeSource$8</ID>
+    <ID>MagicNumber:DeepSeekWebProvider.kt$DeepSeekWebProvider$50</ID>
+    <ID>MagicNumber:DeepSeekWebProvider.kt$DeepSeekWebProvider.Companion$443</ID>
+    <ID>MagicNumber:DefaultResponseClassifier.kt$DefaultResponseClassifier$200</ID>
+    <ID>MagicNumber:DefaultResponseClassifier.kt$DefaultResponseClassifier$299</ID>
+    <ID>MagicNumber:DefaultResponseClassifier.kt$DefaultResponseClassifier$400</ID>
+    <ID>MagicNumber:DefaultResponseClassifier.kt$DefaultResponseClassifier$499</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$10</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$11</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$12</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$13</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$14</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$20</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$21</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$22</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$23</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$24</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$25</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$26</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$27</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$28</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$30</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$31</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$32</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$33</ID>
+    <ID>MagicNumber:DefaultRules.kt$DefaultRules$34</ID>
+    <ID>MagicNumber:DeveloperSettings.kt$100</ID>
+    <ID>MagicNumber:DiaryPage.kt$200</ID>
+    <ID>MagicNumber:DiarySearch.kt$DiarySearch$3</ID>
+    <ID>MagicNumber:DiarySearchPage.kt$200</ID>
+    <ID>MagicNumber:DiaryViewModel.kt$DiaryViewModel$5_000</ID>
+    <ID>MagicNumber:DivisionTable.kt$4</ID>
+    <ID>MagicNumber:DivisionTable.kt$6</ID>
+    <ID>MagicNumber:DivisionTable.kt$DivisionTableData$4</ID>
+    <ID>MagicNumber:EmbeddingEngine.kt$EmbeddingEngine$128</ID>
+    <ID>MagicNumber:EmbeddingEngine.kt$EmbeddingEngine$3</ID>
+    <ID>MagicNumber:EmbeddingEngine.kt$EmbeddingEngine$8</ID>
+    <ID>MagicNumber:EmbeddingModelManager.kt$EmbeddingModelManager$1024</ID>
+    <ID>MagicNumber:EmbeddingModelManager.kt$EmbeddingModelManager$1024L</ID>
+    <ID>MagicNumber:EmbeddingModelManager.kt$EmbeddingModelManager$128</ID>
+    <ID>MagicNumber:EnglishBloomIndex.kt$EnglishBloomHash$0xFF</ID>
+    <ID>MagicNumber:EnglishBloomIndex.kt$EnglishBloomIndex$3</ID>
+    <ID>MagicNumber:EnglishBloomIndex.kt$EnglishBloomIndex$7</ID>
+    <ID>MagicNumber:FallbackPickStore.kt$PickStateCodec$3</ID>
+    <ID>MagicNumber:FallbackPickStore.kt$PickStateCodec$4</ID>
+    <ID>MagicNumber:FallbackPickStore.kt$PickStateCodec$5</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$100</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$11</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$12</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$13</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$14</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$17</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$18</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$22</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$3</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$4</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$5</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$55</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$6</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$60</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$62</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$64</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$66</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$68</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$7</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$70</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$8</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$80</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$82</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$85</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$9</ID>
+    <ID>MagicNumber:FestivalCalendar.kt$FestivalCalendar$90</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$0.05f</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$1000L</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$15_000L</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$16</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$160</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$16L</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$3</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$30</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$500L</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$60</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$8</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$80</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$9101</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$9102</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$9103</ID>
+    <ID>MagicNumber:FloatingLive2dService.kt$FloatingLive2dService$999f</ID>
+    <ID>MagicNumber:FpsReader.kt$FpsReader$1000f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.15f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.16f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.18f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.30f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.36f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.42f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.44f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.46f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.5f</ID>
+    <ID>MagicNumber:GameScreen.kt$0.6f</ID>
+    <ID>MagicNumber:GameScreen.kt$0xDD000000</ID>
+    <ID>MagicNumber:GameScreen.kt$0xFAFFFFFF</ID>
+    <ID>MagicNumber:GameScreen.kt$0xFF1B1B1B</ID>
+    <ID>MagicNumber:GameScreen.kt$0xFF2196F3</ID>
+    <ID>MagicNumber:GameScreen.kt$0xFFB3261E</ID>
+    <ID>MagicNumber:GameScreen.kt$0xFFB58863</ID>
+    <ID>MagicNumber:GameScreen.kt$0xFFF0D9B5</ID>
+    <ID>MagicNumber:GameScreen.kt$0xFFFAFAFA</ID>
+    <ID>MagicNumber:GameScreen.kt$0xFFFBC02D</ID>
+    <ID>MagicNumber:GameScreen.kt$10</ID>
+    <ID>MagicNumber:GameScreen.kt$10f</ID>
+    <ID>MagicNumber:GameScreen.kt$11</ID>
+    <ID>MagicNumber:GameScreen.kt$13</ID>
+    <ID>MagicNumber:GameScreen.kt$14f</ID>
+    <ID>MagicNumber:GameScreen.kt$16</ID>
+    <ID>MagicNumber:GameScreen.kt$19</ID>
+    <ID>MagicNumber:GameScreen.kt$3</ID>
+    <ID>MagicNumber:GameScreen.kt$32</ID>
+    <ID>MagicNumber:GameScreen.kt$44</ID>
+    <ID>MagicNumber:GameScreen.kt$45</ID>
+    <ID>MagicNumber:GameScreen.kt$5</ID>
+    <ID>MagicNumber:GameScreen.kt$6</ID>
+    <ID>MagicNumber:GameScreen.kt$60</ID>
+    <ID>MagicNumber:GameScreen.kt$64</ID>
+    <ID>MagicNumber:GameScreen.kt$7</ID>
+    <ID>MagicNumber:GameScreen.kt$8</ID>
+    <ID>MagicNumber:GameScreen.kt$8f</ID>
+    <ID>MagicNumber:GameScreen.kt$9</ID>
+    <ID>MagicNumber:GameScreen.kt$90</ID>
+    <ID>MagicNumber:GameScreen.kt$9f</ID>
+    <ID>MagicNumber:GeteventParser.kt$GeteventParser$16</ID>
+    <ID>MagicNumber:GoEngine.kt$GoEngine$19</ID>
+    <ID>MagicNumber:GoEngine.kt$GoEngine$2</ID>
+    <ID>MagicNumber:GoEngine.kt$GoEngine$24</ID>
+    <ID>MagicNumber:GoEngine.kt$GoEngine$3</ID>
+    <ID>MagicNumber:GoEngine.kt$GoEngine$4</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$10L</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$10_000_000L</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$1_000L</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$1_000_000L</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$2</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$20_000L</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$3</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$3L</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$4</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$5</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$500L</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$50L</ID>
+    <ID>MagicNumber:GomokuEngine.kt$GomokuEngine$50_000L</ID>
+    <ID>MagicNumber:Half.kt$Half$0x1000</ID>
+    <ID>MagicNumber:Half.kt$Half$0x3FF</ID>
+    <ID>MagicNumber:Half.kt$Half$0x400</ID>
+    <ID>MagicNumber:Half.kt$Half$0x7C00</ID>
+    <ID>MagicNumber:Half.kt$Half$0x7F800000</ID>
+    <ID>MagicNumber:Half.kt$Half$0x7FFFFF</ID>
+    <ID>MagicNumber:Half.kt$Half$0x8000</ID>
+    <ID>MagicNumber:Half.kt$Half$0x800000</ID>
+    <ID>MagicNumber:Half.kt$Half$0xFF</ID>
+    <ID>MagicNumber:Half.kt$Half$0xFFFF</ID>
+    <ID>MagicNumber:Half.kt$Half$10</ID>
+    <ID>MagicNumber:Half.kt$Half$127</ID>
+    <ID>MagicNumber:Half.kt$Half$13</ID>
+    <ID>MagicNumber:Half.kt$Half$14</ID>
+    <ID>MagicNumber:Half.kt$Half$15</ID>
+    <ID>MagicNumber:Half.kt$Half$16</ID>
+    <ID>MagicNumber:Half.kt$Half$23</ID>
+    <ID>MagicNumber:Half.kt$Half$31</ID>
+    <ID>MagicNumber:HitokotoClient.kt$HitokotoClient$200</ID>
+    <ID>MagicNumber:HitokotoClient.kt$HitokotoClient$299</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer$0xFF</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer$120000</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer$120006</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer$120007</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer$120020</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer$120021</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer.Companion$126</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer.Companion$161</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer.Companion$172</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer.Companion$174</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer.Companion$255</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer.Companion$256</ID>
+    <ID>MagicNumber:HyMtTokenizer.kt$HyMtTokenizer.Companion$33</ID>
+    <ID>MagicNumber:Idefics3Preprocessor.kt$Idefics3Preprocessor$0.5f</ID>
+    <ID>MagicNumber:Idefics3Preprocessor.kt$Idefics3Preprocessor$0xFF</ID>
+    <ID>MagicNumber:Idefics3Preprocessor.kt$Idefics3Preprocessor$16</ID>
+    <ID>MagicNumber:Idefics3Preprocessor.kt$Idefics3Preprocessor$255f</ID>
+    <ID>MagicNumber:Idefics3Preprocessor.kt$Idefics3Preprocessor$3</ID>
+    <ID>MagicNumber:Idefics3Preprocessor.kt$Idefics3Preprocessor$8</ID>
+    <ID>MagicNumber:InterceptorContracts.kt$RetryPolicy$250L</ID>
+    <ID>MagicNumber:KeystoreDataKeyProvider.kt$KeystoreDataKeyProvider$256</ID>
+    <ID>MagicNumber:KnowledgeDatabase.kt$KnowledgeDatabase.Companion.&lt;no name provided&gt;$3</ID>
+    <ID>MagicNumber:KnowledgeDatabase.kt$KnowledgeDatabase.Companion.&lt;no name provided&gt;$4</ID>
+    <ID>MagicNumber:KnowledgeDatabase.kt$KnowledgeDatabase.Companion.&lt;no name provided&gt;$5</ID>
+    <ID>MagicNumber:KnowledgeDatabase.kt$KnowledgeDatabase.Companion.&lt;no name provided&gt;$6</ID>
+    <ID>MagicNumber:KtorHttpClientEngine.kt$KtorHttpClientEngine$1024</ID>
+    <ID>MagicNumber:KtorHttpClientEngine.kt$KtorHttpClientEngine$200</ID>
+    <ID>MagicNumber:KtorHttpClientEngine.kt$KtorHttpClientEngine$299</ID>
+    <ID>MagicNumber:KtorHttpClientEngine.kt$KtorHttpClientEngine$8</ID>
+    <ID>MagicNumber:Live2dDelegate.kt$Live2dDelegate$0.98f</ID>
+    <ID>MagicNumber:Live2dDelegate.kt$Live2dDelegate$16</ID>
+    <ID>MagicNumber:Live2dDelegate.kt$Live2dDelegate$30f</ID>
+    <ID>MagicNumber:Live2dDelegate.kt$Live2dDelegate$400L</ID>
+    <ID>MagicNumber:Live2dOverlayRenderer.kt$Live2dOverlayRenderer$0.42f</ID>
+    <ID>MagicNumber:Live2dOverlayRenderer.kt$Live2dOverlayRenderer$0.84f</ID>
+    <ID>MagicNumber:Live2dOverlayRenderer.kt$Live2dOverlayRenderer$3</ID>
+    <ID>MagicNumber:Live2dSprite.kt$Live2dSprite$0.5f</ID>
+    <ID>MagicNumber:Live2dSprite.kt$Live2dSprite$3</ID>
+    <ID>MagicNumber:Live2dSprite.kt$Live2dSprite$4</ID>
+    <ID>MagicNumber:Live2dSprite.kt$Live2dSprite$5</ID>
+    <ID>MagicNumber:Live2dSprite.kt$Live2dSprite$6</ID>
+    <ID>MagicNumber:Live2dSprite.kt$Live2dSprite$7</ID>
+    <ID>MagicNumber:Live2dSprite.kt$Live2dSprite$8</ID>
+    <ID>MagicNumber:LocationSettings.kt$0.9f</ID>
+    <ID>MagicNumber:LocationSettings.kt$200</ID>
+    <ID>MagicNumber:LogExporter.kt$LogExporter$50</ID>
+    <ID>MagicNumber:LudoEngine.kt$LudoEngine$3</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$0.08f</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$0.97f</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$0x14</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$0xF7</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$16</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$255</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$255f</ID>
+    <ID>MagicNumber:MainActivity.kt$MainActivity$8</ID>
+    <ID>MagicNumber:MarkdownText.kt$0.5f</ID>
+    <ID>MagicNumber:MarkdownText.kt$0x0D000000</ID>
+    <ID>MagicNumber:MarkdownText.kt$0x0DFFFFFF</ID>
+    <ID>MagicNumber:MarkdownText.kt$0x1F000000</ID>
+    <ID>MagicNumber:MarkdownText.kt$0x1FFFFFFF</ID>
+    <ID>MagicNumber:MarkdownText.kt$0x553F51B5</ID>
+    <ID>MagicNumber:MarkdownText.kt$1.2f</ID>
+    <ID>MagicNumber:MarkdownText.kt$FixedContentWidthScrollView$240L</ID>
+    <ID>MagicNumber:McpManager.kt$15_000</ID>
+    <ID>MagicNumber:McpManager.kt$60_000</ID>
+    <ID>MagicNumber:McpSettings.kt$200</ID>
+    <ID>MagicNumber:McpSettings.kt$4</ID>
+    <ID>MagicNumber:McpToolNaming.kt$McpToolNaming$0xffffffffL</ID>
+    <ID>MagicNumber:McpToolNaming.kt$McpToolNaming$16</ID>
+    <ID>MagicNumber:McpToolNaming.kt$McpToolNaming$24</ID>
+    <ID>MagicNumber:McpToolNaming.kt$McpToolNaming$32</ID>
+    <ID>MagicNumber:McpToolNaming.kt$McpToolNaming$6</ID>
+    <ID>MagicNumber:McpToolNaming.kt$McpToolNaming$7</ID>
+    <ID>MagicNumber:McpViewModel.kt$McpViewModel$1000</ID>
+    <ID>MagicNumber:McpViewModel.kt$McpViewModel$36</ID>
+    <ID>MagicNumber:McpViewModel.kt$McpViewModel$9999</ID>
+    <ID>MagicNumber:Media3ProbeActivity.kt$Media3ProbeActivity$4_000L</ID>
+    <ID>MagicNumber:Media3ProbeActivity.kt$ProbeSession$300L</ID>
+    <ID>MagicNumber:MemoryItem.kt$MemoryItem.Companion$8</ID>
+    <ID>MagicNumber:MemoryOpsProtocol.kt$MemoryOpsProtocol$0.5f</ID>
+    <ID>MagicNumber:MemoryOpsProtocol.kt$MemoryOpsProtocol$8</ID>
+    <ID>MagicNumber:MemoryRepository.kt$MemoryRepository$100</ID>
+    <ID>MagicNumber:MemoryRepository.kt$MemoryRepository$3</ID>
+    <ID>MagicNumber:MessageRow.kt$3</ID>
+    <ID>MagicNumber:MessageRow.kt$4</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$0.01f</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$0.25f</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$1.01f</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$10</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$100</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$1e-12f</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$1e-4f</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$20</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$20f</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$25</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$3</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$35</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$5</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$50</ID>
+    <ID>MagicNumber:Moc3Analyzer.kt$Moc3Analyzer$99</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3File$0xFF</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3File$3</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3File$4</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3File$5</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3File$64</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$10</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$11</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$12</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$13</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$14</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$15</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$16</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$17</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$18</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$19</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$20</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$21</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$22</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$3</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$4</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$5</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$6</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$7</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$8</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format$9</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format.Elem.BOOL$4</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format.Elem.F32$4</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format.Elem.I32$4</ID>
+    <ID>MagicNumber:Moc3Format.kt$Moc3Format.Elem.STR64$64</ID>
+    <ID>MagicNumber:Moc3Patcher.kt$Moc3Patcher$1e-9f</ID>
+    <ID>MagicNumber:Moc3Patcher.kt$Moc3Patcher$4</ID>
+    <ID>MagicNumber:Motion.kt$150</ID>
+    <ID>MagicNumber:Motion.kt$300</ID>
+    <ID>MagicNumber:Motion.kt$300f</ID>
+    <ID>MagicNumber:Motion.kt$MD3Motion$0.05f</ID>
+    <ID>MagicNumber:Motion.kt$MD3Motion$0.15f</ID>
+    <ID>MagicNumber:Motion.kt$MD3Motion$0.1f</ID>
+    <ID>MagicNumber:Motion.kt$MD3Motion$0.2f</ID>
+    <ID>MagicNumber:Motion.kt$MD3Motion$0.3f</ID>
+    <ID>MagicNumber:Motion.kt$MD3Motion$0.7f</ID>
+    <ID>MagicNumber:Motion.kt$MD3Motion$0.8f</ID>
+    <ID>MagicNumber:MusicBundle.kt$MusicBundle$1024</ID>
+    <ID>MagicNumber:MusicBundle.kt$MusicBundle$64</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$0x40</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$0x7F</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$0x80</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$0xFF</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$0xFFFFFFFFL</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$10</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$1024</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$12</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$12L</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$14</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$16</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$16L</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$20</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$21</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$24</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$255</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$26</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$27</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$3</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$4</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$5</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$6</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$7</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$8</ID>
+    <ID>MagicNumber:MusicCover.kt$MusicCover$8L</ID>
+    <ID>MagicNumber:MusicPage.kt$0.5f</ID>
+    <ID>MagicNumber:MusicPage.kt$1.5f</ID>
+    <ID>MagicNumber:MusicPage.kt$100</ID>
+    <ID>MagicNumber:MusicPage.kt$6f</ID>
+    <ID>MagicNumber:MusicPage.kt$7f</ID>
+    <ID>MagicNumber:MusicViewModel.kt$MusicViewModel$5_000</ID>
+    <ID>MagicNumber:NoteItem.kt$NoteItem.Companion$0x7fff</ID>
+    <ID>MagicNumber:NoteItem.kt$NoteItem.Companion$36</ID>
+    <ID>MagicNumber:NotesPage.kt$0.24f</ID>
+    <ID>MagicNumber:NotesPage.kt$0.2632f</ID>
+    <ID>MagicNumber:NotesPage.kt$0.32f</ID>
+    <ID>MagicNumber:NotesPage.kt$0.44f</ID>
+    <ID>MagicNumber:NotesPage.kt$0.62f</ID>
+    <ID>MagicNumber:NotesPage.kt$0.68f</ID>
+    <ID>MagicNumber:NotesPage.kt$0.7368f</ID>
+    <ID>MagicNumber:NotesPage.kt$0xFFF2F2F5</ID>
+    <ID>MagicNumber:NotesPage.kt$0xFFFF9800</ID>
+    <ID>MagicNumber:NotesPage.kt$0xFFFFF3E0</ID>
+    <ID>MagicNumber:NotesPage.kt$10</ID>
+    <ID>MagicNumber:NotesPage.kt$104f</ID>
+    <ID>MagicNumber:NotesPage.kt$10f</ID>
+    <ID>MagicNumber:NotesPage.kt$2</ID>
+    <ID>MagicNumber:NotesPage.kt$23</ID>
+    <ID>MagicNumber:NotesPage.kt$3</ID>
+    <ID>MagicNumber:NotesPage.kt$3f</ID>
+    <ID>MagicNumber:NotesPage.kt$4</ID>
+    <ID>MagicNumber:NotesPage.kt$5</ID>
+    <ID>MagicNumber:NotesPage.kt$6</ID>
+    <ID>MagicNumber:NotesPage.kt$7</ID>
+    <ID>MagicNumber:OpenAiCompatibleClient.kt$OpenAiCompatibleClient$200</ID>
+    <ID>MagicNumber:OpenAiCompatibleClient.kt$OpenAiCompatibleClient$299</ID>
+    <ID>MagicNumber:OpeningStoryOverlay.kt$280</ID>
+    <ID>MagicNumber:OpeningStoryOverlay.kt$3f</ID>
+    <ID>MagicNumber:OverlayAlphaCompositor.kt$OverlayAlphaCompositor$4</ID>
+    <ID>MagicNumber:OverlayAlphaCompositor.kt$OverlayAlphaCompositor.Companion$4</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$0x00FFFFFF</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$0x1A</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$0xF2</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$10</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$100</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$12f</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$14</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$180</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$24</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$28</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$4</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$8</ID>
+    <ID>MagicNumber:OverlayAlphaWindow.kt$OverlayAlphaWindow$8f</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$0x00FFFFFF</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$0x1A</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$0xF2</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$10</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$14f</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$16</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$200</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$24</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$6</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$7</ID>
+    <ID>MagicNumber:OverlayBubbleWindow.kt$OverlayBubbleWindow$8</ID>
+    <ID>MagicNumber:OverlayContentFit.kt$OverlayContentFit$0.5f</ID>
+    <ID>MagicNumber:OverlayCoverageProbe.kt$OverlayCoverageProbe$0xFF</ID>
+    <ID>MagicNumber:OverlayCoverageProbe.kt$OverlayCoverageProbe$3</ID>
+    <ID>MagicNumber:OverlayCoverageProbe.kt$OverlayCoverageProbe$4</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$FloatingInputEditText$200L</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$0.4f</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$0x00FFFFFF</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$0x1A</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$0x80</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$0x99</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$0xF2</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$13f</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$14f</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$24</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$4</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$6</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$8</ID>
+    <ID>MagicNumber:OverlayInputWindow.kt$OverlayInputWindow$8f</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$0x00FFFFFF</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$0x1A</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$0x33</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$0xF2</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$1.2f</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$10</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$14</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$14f</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$16</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$18</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$24</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$264</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$8</ID>
+    <ID>MagicNumber:OverlayLockAskWindow.kt$OverlayLockAskWindow$8f</ID>
+    <ID>MagicNumber:OverlayMenu.kt$0.15f</ID>
+    <ID>MagicNumber:OverlayMenu.kt$0.85f</ID>
+    <ID>MagicNumber:OverlayMenu.kt$200</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$0.85f</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$0x00FFFFFF</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$0x1A</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$0xF2</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$12</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$12f</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$20</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$200</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$24</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$28</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$4</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$6</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$8</ID>
+    <ID>MagicNumber:OverlayMenuWindow.kt$OverlayMenuWindow$8f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.35f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.3f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.4f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.55f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.5f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.75f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.85f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.92f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0.95f</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$0xFF</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$16</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$255</ID>
+    <ID>MagicNumber:OverlayPalette.kt$OverlayPalette$8</ID>
+    <ID>MagicNumber:OverlayTouchHandler.kt$OverlayTouchHandler$0.05f</ID>
+    <ID>MagicNumber:OverlayTouchHandler.kt$OverlayTouchHandler$150f</ID>
+    <ID>MagicNumber:OverlayTouchHandler.kt$OverlayTouchHandler$20f</ID>
+    <ID>MagicNumber:OverlayTouchHandler.kt$OverlayTouchHandler$218f</ID>
+    <ID>MagicNumber:OverlayTouchHandler.kt$OverlayTouchHandler$3</ID>
+    <ID>MagicNumber:PetAdjustLayer.kt$0.2f</ID>
+    <ID>MagicNumber:PetAdjustLayer.kt$0.5f</ID>
+    <ID>MagicNumber:PetAdjustLayer.kt$100</ID>
+    <ID>MagicNumber:PetAdjustLayer.kt$100.0</ID>
+    <ID>MagicNumber:PetAdjustLayer.kt$100f</ID>
+    <ID>MagicNumber:PetFormSettings.kt$1024</ID>
+    <ID>MagicNumber:PetFormSettings.kt$512</ID>
+    <ID>MagicNumber:PetFormStore.kt$PetFormStore$100</ID>
+    <ID>MagicNumber:PetFormStore.kt$PetFormStore$100000</ID>
+    <ID>MagicNumber:PetFormStore.kt$PetFormStore$1024</ID>
+    <ID>MagicNumber:PetFormStore.kt$PetFormStore$64</ID>
+    <ID>MagicNumber:PetFormsBundle.kt$PetFormsBundle$1024</ID>
+    <ID>MagicNumber:PetFormsBundle.kt$PetFormsBundle$3</ID>
+    <ID>MagicNumber:PetFormsBundle.kt$PetFormsBundle$64</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportInspector$263</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$257</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$258</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$259</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$260</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$261</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$263</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$3</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$4</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$5</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$6</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$7</ID>
+    <ID>MagicNumber:PetImportInspector.kt$PetImportMagic$8</ID>
+    <ID>MagicNumber:PetRenderBackend.kt$PetRenderBackend$0.37f</ID>
+    <ID>MagicNumber:PetRenderBackend.kt$PetRenderBackend$0.5f</ID>
+    <ID>MagicNumber:PetRenderBackend.kt$PetRenderBackend$1_000_000_000f</ID>
+    <ID>MagicNumber:PetRenderBackend.kt$PetRenderBackend$3</ID>
+    <ID>MagicNumber:PetRenderBackend.kt$PetRenderBackend$4</ID>
+    <ID>MagicNumber:PetRenderBackend.kt$PetRenderBackend$512</ID>
+    <ID>MagicNumber:PetTexturePresenter.kt$PetTexturePresenter$0.5f</ID>
+    <ID>MagicNumber:PetTexturePresenter.kt$PetTexturePresenter$4</ID>
+    <ID>MagicNumber:PetTexturePresenter.kt$PetTexturePresenter.Companion$4</ID>
+    <ID>MagicNumber:PetUtteranceLog.kt$PetUtteranceLog$1000</ID>
+    <ID>MagicNumber:PetUtteranceLog.kt$PetUtteranceLog$24L</ID>
+    <ID>MagicNumber:PetUtteranceLog.kt$PetUtteranceLog$60</ID>
+    <ID>MagicNumber:PortraitFit.kt$PortraitFit$0.05f</ID>
+    <ID>MagicNumber:PortraitFit.kt$PortraitFit$0.1f</ID>
+    <ID>MagicNumber:PortraitFit.kt$PortraitFit$0.5f</ID>
+    <ID>MagicNumber:PortraitRenderer.kt$PortraitRenderer$0.5f</ID>
+    <ID>MagicNumber:PortraitRenderer.kt$PortraitRenderer$2048</ID>
+    <ID>MagicNumber:PpOcrEngine.kt$PpOcrEngine$0xFF</ID>
+    <ID>MagicNumber:PpOcrEngine.kt$PpOcrEngine$127.5f</ID>
+    <ID>MagicNumber:PpOcrEngine.kt$PpOcrEngine$16</ID>
+    <ID>MagicNumber:PpOcrEngine.kt$PpOcrEngine$1_000_000L</ID>
+    <ID>MagicNumber:PpOcrEngine.kt$PpOcrEngine$255f</ID>
+    <ID>MagicNumber:PpOcrEngine.kt$PpOcrEngine$3</ID>
+    <ID>MagicNumber:PpOcrEngine.kt$PpOcrEngine$8</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$0.224f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$0.225f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$0.229f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$0.406f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$0.456f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$0.485f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$1.5f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$1e9f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$3</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$32</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$32f</ID>
+    <ID>MagicNumber:PpOcrMath.kt$PpOcrMath$4</ID>
+    <ID>MagicNumber:PpOcrModelManager.kt$PpOcrModelManager$1024</ID>
+    <ID>MagicNumber:PpOcrModelManager.kt$PpOcrModelManager$256L</ID>
+    <ID>MagicNumber:PpOcrModelManager.kt$PpOcrModelManager$3</ID>
+    <ID>MagicNumber:PpOcrModelManager.kt$PpOcrModelManager$64</ID>
+    <ID>MagicNumber:ProtocolAdapter.kt$1024</ID>
+    <ID>MagicNumber:ProtocolAdapter.kt$16384</ID>
+    <ID>MagicNumber:ProtocolAdapter.kt$2048</ID>
+    <ID>MagicNumber:ProtocolAdapter.kt$8192</ID>
+    <ID>MagicNumber:ProtocolAdapter.kt$AnthropicMessagesAdapter$4096</ID>
+    <ID>MagicNumber:ProtocolAdapter.kt$OpenAiResponsesAdapter$16</ID>
+    <ID>MagicNumber:ProviderPage.kt$0.5f</ID>
+    <ID>MagicNumber:ProviderPage.kt$6f</ID>
+    <ID>MagicNumber:ProviderPage.kt$7f</ID>
+    <ID>MagicNumber:RegionSelectView.kt$RegionSelectView$0.45f</ID>
+    <ID>MagicNumber:RegionSelectView.kt$RegionSelectView$0.9f</ID>
+    <ID>MagicNumber:RegionSelectView.kt$RegionSelectView$0x00FFFFFF</ID>
+    <ID>MagicNumber:RegionSelectView.kt$RegionSelectView$12</ID>
+    <ID>MagicNumber:RegionSelectView.kt$RegionSelectView$13</ID>
+    <ID>MagicNumber:RegionSelectView.kt$RegionSelectView$24</ID>
+    <ID>MagicNumber:RegionSelectView.kt$RegionSelectView$255</ID>
+    <ID>MagicNumber:RegionSelectView.kt$RegionSelectView$8</ID>
+    <ID>MagicNumber:ResponseSelector.kt$ResponseSelector$7</ID>
+    <ID>MagicNumber:RoomConversationStore.kt$RoomConversationStore$200</ID>
+    <ID>MagicNumber:RoomEventVectorIndex.kt$4</ID>
+    <ID>MagicNumber:RoomKnowledgeStore.kt$RoomKnowledgeStore$12</ID>
+    <ID>MagicNumber:RoomMemoryStore.kt$RoomMemoryStore$100</ID>
+    <ID>MagicNumber:RoomMemoryStore.kt$RoomMemoryStore$3</ID>
+    <ID>MagicNumber:RssFetcher.kt$RssFetcher$200</ID>
+    <ID>MagicNumber:RssFetcher.kt$RssFetcher$299</ID>
+    <ID>MagicNumber:ScreenRecognitionController.kt$ScreenRecognitionController$150</ID>
+    <ID>MagicNumber:ScreenRecognitionController.kt$ScreenRecognitionController$3</ID>
+    <ID>MagicNumber:ScreenRecognitionController.kt$ScreenRecognitionController$60</ID>
+    <ID>MagicNumber:ScreenRecognitionController.kt$ScreenRecognitionController$8</ID>
+    <ID>MagicNumber:SettingsCommon.kt$0.2f</ID>
+    <ID>MagicNumber:SettingsCommon.kt$0.5f</ID>
+    <ID>MagicNumber:SettingsCommon.kt$0.6f</ID>
+    <ID>MagicNumber:SettingsCommon.kt$0xFF999999</ID>
+    <ID>MagicNumber:SettingsCommon.kt$256f</ID>
+    <ID>MagicNumber:SettingsCommon.kt$30f</ID>
+    <ID>MagicNumber:SettingsCommon.kt$3f</ID>
+    <ID>MagicNumber:SettingsCommon.kt$600f</ID>
+    <ID>MagicNumber:SettingsCommon.kt$8192f</ID>
+    <ID>MagicNumber:SettingsManager.kt$SettingsManager$0.6</ID>
+    <ID>MagicNumber:SettingsManager.kt$SettingsManager$100</ID>
+    <ID>MagicNumber:SettingsManager.kt$SettingsManager$1000f</ID>
+    <ID>MagicNumber:SettingsManager.kt$SettingsManager$20f</ID>
+    <ID>MagicNumber:SettingsManager.kt$SettingsManager$48f</ID>
+    <ID>MagicNumber:SettingsManager.kt$SettingsManager$600f</ID>
+    <ID>MagicNumber:SettingsScreen.kt$200</ID>
+    <ID>MagicNumber:SettingsScreen.kt$250</ID>
+    <ID>MagicNumber:SettingsScreen.kt$35L</ID>
+    <ID>MagicNumber:SettingsScreen.kt$4</ID>
+    <ID>MagicNumber:SettingsScreen.kt$8</ID>
+    <ID>MagicNumber:SettingsViewModel.kt$SettingsViewModel$100f</ID>
+    <ID>MagicNumber:SettingsViewModel.kt$SettingsViewModel$1024</ID>
+    <ID>MagicNumber:SettingsViewModel.kt$SettingsViewModel$4</ID>
+    <ID>MagicNumber:SettingsViewModel.kt$SettingsViewModel$8</ID>
+    <ID>MagicNumber:ShizukuAutoGrant.kt$AutoGrantDecider$30</ID>
+    <ID>MagicNumber:ShizukuAutoGrant.kt$AutoGrantDecider$33</ID>
+    <ID>MagicNumber:ShizukuAutoGrant.kt$ShizukuAutoGrant$150</ID>
+    <ID>MagicNumber:ShizukuAutoGrant.kt$ShizukuAutoGrant$200</ID>
+    <ID>MagicNumber:ShizukuAutoGrant.kt$ShizukuAutoGrant$3</ID>
+    <ID>MagicNumber:SmolVlmEngine.kt$SmolVlmEngine$3</ID>
+    <ID>MagicNumber:SmolVlmEngine.kt$SmolVlmEngine$64</ID>
+    <ID>MagicNumber:SmolVlmModelManager.kt$SmolVlmModelManager$1024</ID>
+    <ID>MagicNumber:SmolVlmModelManager.kt$SmolVlmModelManager$128</ID>
+    <ID>MagicNumber:SmolVlmModelManager.kt$SmolVlmModelManager$512L</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$11126</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$11567</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$120</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$125</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$134</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$136</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$18276</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$18310</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$19076</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$198</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$19805</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$223</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$233</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$250</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$26602</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$33031</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$41128</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$42</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$46309</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$46980</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$48287</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$49153L</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$49279</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$6</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$64</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$7906</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$80</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$9519</ID>
+    <ID>MagicNumber:SmolVlmPrompt.kt$SmolVlmPrompt$9531</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder$1024</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder$4</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder$64</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder.Companion$126</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder.Companion$161</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder.Companion$172</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder.Companion$174</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder.Companion$255</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder.Companion$256</ID>
+    <ID>MagicNumber:SmolVlmTextDecoder.kt$SmolVlmTextDecoder.Companion$33</ID>
+    <ID>MagicNumber:SseEventParser.kt$SseEventParser$0xff</ID>
+    <ID>MagicNumber:SseEventParser.kt$SseEventParser$10</ID>
+    <ID>MagicNumber:SseEventParser.kt$SseEventParser$13</ID>
+    <ID>MagicNumber:StreamFrameSupport.kt$StreamFrameSupport$200</ID>
+    <ID>MagicNumber:StreamFrameSupport.kt$StreamFrameSupport$299</ID>
+    <ID>MagicNumber:StreamingTextPreview.kt$StreamingTextPreview$3</ID>
+    <ID>MagicNumber:TapZoneOverlayView.kt$TapZoneOverlayView$12f</ID>
+    <ID>MagicNumber:TapZoneOverlayView.kt$TapZoneOverlayView$14f</ID>
+    <ID>MagicNumber:TapZoneOverlayView.kt$TapZoneOverlayView$30f</ID>
+    <ID>MagicNumber:TapZoneOverlayView.kt$TapZoneOverlayView$3f</ID>
+    <ID>MagicNumber:TapZoneOverlayView.kt$TapZoneOverlayView$40f</ID>
+    <ID>MagicNumber:TapZoneOverlayView.kt$TapZoneOverlayView$48f</ID>
+    <ID>MagicNumber:TapZoneOverlayView.kt$TapZoneOverlayView$9f</ID>
+    <ID>MagicNumber:TavilyClient.kt$TavilyClient$200</ID>
+    <ID>MagicNumber:TavilyClient.kt$TavilyClient$299</ID>
+    <ID>MagicNumber:TextSearch.kt$TextSearch$0.1</ID>
+    <ID>MagicNumber:TextSearch.kt$TextSearch$0.5</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$10</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$12</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$15</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$2</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$2L</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$3</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$30</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$31</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$3L</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$4</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$5</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$6</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$7</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$8</ID>
+    <ID>MagicNumber:TimePhraseResolver.kt$TimePhraseResolver$9</ID>
+    <ID>MagicNumber:TokenEstimate.kt$TokenEstimate$0x4E00</ID>
+    <ID>MagicNumber:TokenEstimate.kt$TokenEstimate$0x9FFF</ID>
+    <ID>MagicNumber:TokenEstimate.kt$TokenEstimate$1.6</ID>
+    <ID>MagicNumber:TokenEstimate.kt$TokenEstimate$3</ID>
+    <ID>MagicNumber:TokenEstimate.kt$TokenEstimate$4</ID>
+    <ID>MagicNumber:ToolsRejections.kt$ToolsRejections$400</ID>
+    <ID>MagicNumber:ToolsRejections.kt$ToolsRejections$404</ID>
+    <ID>MagicNumber:ToolsRejections.kt$ToolsRejections$422</ID>
+    <ID>MagicNumber:TranslationEngine.kt$TranslationEngine$60_000L</ID>
+    <ID>MagicNumber:TranslationLayout.kt$TranslationLayout$3</ID>
+    <ID>MagicNumber:TranslationModelManager.kt$TranslationModelManager$1024</ID>
+    <ID>MagicNumber:TranslationModelManager.kt$TranslationModelManager$1500L</ID>
+    <ID>MagicNumber:TranslationModelManager.kt$TranslationModelManager$64</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$0.15f</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$14</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$20</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$220</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$255</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$3</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$4</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$40</ID>
+    <ID>MagicNumber:TranslationOverlay.kt$TranslationOverlay$8</ID>
+    <ID>MagicNumber:TtsAudioPlayer.kt$32767f</ID>
+    <ID>MagicNumber:TtsAudioPlayer.kt$TtsAudioPlayer$1000L</ID>
+    <ID>MagicNumber:TtsAudioPlayer.kt$TtsAudioPlayer$3</ID>
+    <ID>MagicNumber:TtsAudioPlayer.kt$TtsAudioPlayer$5</ID>
+    <ID>MagicNumber:TtsManager.kt$TtsManager$1_000_000</ID>
+    <ID>MagicNumber:TtsManager.kt$TtsManager$50</ID>
+    <ID>MagicNumber:TtsModelManager.kt$TtsModelManager$1024</ID>
+    <ID>MagicNumber:TtsModelManager.kt$TtsModelManager$200</ID>
+    <ID>MagicNumber:TtsModelManager.kt$TtsModelManager$256L</ID>
+    <ID>MagicNumber:TtsModelManager.kt$TtsModelManager$299</ID>
+    <ID>MagicNumber:TtsModelManager.kt$TtsModelManager$30_000</ID>
+    <ID>MagicNumber:TtsModelManager.kt$TtsModelManager$60_000</ID>
+    <ID>MagicNumber:TtsModelManager.kt$TtsModelManager$64</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$10</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$100</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$1000</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$20</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$3</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$4</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$6</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$7</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$8</ID>
+    <ID>MagicNumber:TtsTextNormalizer.kt$TtsTextNormalizer$9</ID>
+    <ID>MagicNumber:UpdateChecker.kt$UpdateChecker$200</ID>
+    <ID>MagicNumber:UpdateChecker.kt$UpdateChecker$299</ID>
+    <ID>MagicNumber:UpdateChecker.kt$UpdateChecker$404</ID>
+    <ID>MagicNumber:UpdateChecker.kt$UpdateChecker.Companion$3</ID>
+    <ID>MagicNumber:VadSegmenter.kt$VadSegmenter$32768f</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$0.75f</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$100</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$40</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$400</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$401</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$403</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$404</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$415</ID>
+    <ID>MagicNumber:VisionProbe.kt$VisionProbe$422</ID>
+    <ID>MagicNumber:VoiceSettings.kt$0.5f</ID>
+    <ID>MagicNumber:VoiceSettings.kt$100</ID>
+    <ID>MagicNumber:WallpaperBlurShader.kt$WallpaperBlurShader$16f</ID>
+    <ID>MagicNumber:WallpaperBlurShader.kt$WallpaperBlurShader$4</ID>
+    <ID>MagicNumber:WallpaperBlurShader.kt$WallpaperBlurShader$8</ID>
+    <ID>MagicNumber:WallpaperRenderer.kt$WallpaperRenderer$0.001f</ID>
+    <ID>MagicNumber:WallpaperRenderer.kt$WallpaperRenderer$0.5f</ID>
+    <ID>MagicNumber:WallpaperRenderer.kt$WallpaperRenderer$16f</ID>
+    <ID>MagicNumber:WallpaperRenderer.kt$WallpaperRenderer$3f</ID>
+    <ID>MagicNumber:WallpaperStore.kt$WallpaperStore$180f</ID>
+    <ID>MagicNumber:WallpaperStore.kt$WallpaperStore$2048</ID>
+    <ID>MagicNumber:WallpaperStore.kt$WallpaperStore$270f</ID>
+    <ID>MagicNumber:WallpaperStore.kt$WallpaperStore$90</ID>
+    <ID>MagicNumber:WallpaperStore.kt$WallpaperStore$90f</ID>
+    <ID>MagicNumber:WeatherClient.kt$WeatherClient$200</ID>
+    <ID>MagicNumber:WeatherClient.kt$WeatherClient$299</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$200</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$299</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$400</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$401</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$402</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$403</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$404</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$413</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$415</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$422</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$429</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$500</ID>
+    <ID>MagicNumber:WebProviderHttp.kt$599</ID>
+    <ID>MagicNumber:WebTools.kt$120</ID>
+    <ID>MagicNumber:WebTools.kt$200</ID>
+    <ID>MagicNumber:WebTools.kt$32</ID>
+    <ID>MagicNumber:WebTools.kt$40</ID>
+    <ID>MagicNumber:WidgetLayer.kt$0.55f</ID>
+    <ID>MagicNumber:WidgetLayer.kt$0.5f</ID>
+    <ID>MagicNumber:WidgetLayer.kt$0.82f</ID>
+    <ID>MagicNumber:WidgetLayer.kt$0.86f</ID>
+    <ID>MagicNumber:WidgetLayer.kt$0.98f</ID>
+    <ID>MagicNumber:WidgetLayer.kt$0xCCFF3D00</ID>
+    <ID>MagicNumber:WidgetLayer.kt$0xFFFF9800</ID>
+    <ID>MagicNumber:WidgetLayer.kt$12</ID>
+    <ID>MagicNumber:WidgetLayer.kt$30.0</ID>
+    <ID>MagicNumber:WidgetLayer.kt$36f</ID>
+    <ID>MagicNumber:WidgetLayer.kt$60_000L</ID>
+    <ID>MagicNumber:WidgetModel.kt$0.5f</ID>
+    <ID>MagicNumber:WidgetModel.kt$12</ID>
+    <ID>MagicNumber:WidgetModel.kt$30f</ID>
+    <ID>MagicNumber:WidgetModel.kt$42</ID>
+    <ID>MagicNumber:WidgetModel.kt$6f</ID>
+    <ID>MagicNumber:WidgetModel.kt$7</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$0.5f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$10</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$110f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$120f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$14</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$140f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$144f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$150f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$22</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$32</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$3f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$40f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$44f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$48f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$60f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$88f</ID>
+    <ID>MagicNumber:WidgetModel.kt$WidgetCatalog$96f</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$0.6f</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$0.7f</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$1.3f</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$1.5f</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$16</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$3</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$32</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$4</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$4.5f</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$4f</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$5</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$7</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$8</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$89</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$9</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine$9f</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine.Companion$89</ID>
+    <ID>MagicNumber:XiangqiEngine.kt$XiangqiEngine.Companion$90</ID>
+    <ID>SwallowedException:ApiResponse.kt$ApiResponse$e: Exception</ID>
+    <ID>SwallowedException:AppBackupApplier.kt$AppBackupApplier$e: Exception</ID>
+    <ID>SwallowedException:AtRestMigrator.kt$AtRestMigrator$e: Exception</ID>
+    <ID>SwallowedException:AtRestMigrator.kt$AtRestMigrator$e: KeyUnavailableException</ID>
+    <ID>SwallowedException:BackupFormat.kt$BackupFormat$t: Throwable</ID>
+    <ID>SwallowedException:ChatViewModel.kt$ChatViewModel$e: Exception</ID>
+    <ID>SwallowedException:ContextCapacity.kt$ContextCapacityParser$e: Exception</ID>
+    <ID>SwallowedException:DataSettings.kt$e: Exception</ID>
+    <ID>SwallowedException:DbKeyManager.kt$DbKeyManager$e: Exception</ID>
+    <ID>SwallowedException:DiaryGenerator.kt$DiaryGenerator$e: Exception</ID>
+    <ID>SwallowedException:FilePickerHost.kt$FilePickerHost$e2: ActivityNotFoundException</ID>
+    <ID>SwallowedException:FilePickerHost.kt$FilePickerHost$e: ActivityNotFoundException</ID>
+    <ID>SwallowedException:FloatingLive2dService.kt$FloatingLive2dService$e: Exception</ID>
+    <ID>SwallowedException:GameHost.kt$GameHost$e: Exception</ID>
+    <ID>SwallowedException:InMemoryNoteStore.kt$InMemoryNoteStore$e: Exception</ID>
+    <ID>SwallowedException:JsonConversationStore.kt$JsonConversationStore$e: KeyUnavailableException</ID>
+    <ID>SwallowedException:KnowledgeRepository.kt$KnowledgeRepository$e: Exception</ID>
+    <ID>SwallowedException:KnowledgeRepository.kt$KnowledgeRepository$e: KeyUnavailableException</ID>
+    <ID>SwallowedException:Live2dSupport.kt$Live2dSupport$e: LinkageError</ID>
+    <ID>SwallowedException:Live2dSupport.kt$Live2dSupport$e: SecurityException</ID>
+    <ID>SwallowedException:MainActivity.kt$MainActivity$e: Exception</ID>
+    <ID>SwallowedException:MemoryRepository.kt$MemoryRepository$e: Exception</ID>
+    <ID>SwallowedException:MemoryRepository.kt$MemoryRepository$e: KeyUnavailableException</ID>
+    <ID>SwallowedException:MusicLibrary.kt$MusicLibrary$e: Exception</ID>
+    <ID>SwallowedException:NoteToolExecutor.kt$NoteToolExecutor$e: Exception</ID>
+    <ID>SwallowedException:ProviderStore.kt$ProviderStore$e: Exception</ID>
+    <ID>SwallowedException:RoomConversationStore.kt$RoomConversationStore$e: Exception</ID>
+    <ID>SwallowedException:RoomKnowledgeStore.kt$RoomKnowledgeStore$e: Exception</ID>
+    <ID>SwallowedException:RoomMemoryStore.kt$RoomMemoryStore$e: Exception</ID>
+    <ID>SwallowedException:RoomNoteStore.kt$RoomNoteStore$e: Exception</ID>
+    <ID>SwallowedException:SemanticPath.kt$CloudSweepPath$e: Exception</ID>
+    <ID>SwallowedException:SemanticPath.kt$CloudSweepPath$e: com.meapet.mobile.client.exception.ApiException</ID>
+    <ID>SwallowedException:SessionProjectionTest.kt$SessionProjectionTest$e: IllegalArgumentException</ID>
+    <ID>SwallowedException:ShizukuAuth.kt$ShizukuAuth$e: PackageManager.NameNotFoundException</ID>
+    <ID>SwallowedException:ShizukuShell.kt$ShizukuShell$e: TimeoutCancellationException</ID>
+    <ID>SwallowedException:SqlCipherDbRekeyConverter.kt$SqlCipherDbRekeyConverter$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ApiResponse.kt$ApiResponse$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AppBackupApplier.kt$AppBackupApplier$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AppBackupApplier.kt$AppBackupApplier$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ArchiveStream.kt$ArchiveStream.Companion$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:AsrController.kt$AsrController$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:AsrModelManager.kt$AsrModelManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AtRestCrypto.kt$AtRestCrypto.Companion.&lt;no name provided&gt;$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AtRestMigrator.kt$AtRestMigrator$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AttachmentStore.kt$AttachmentStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AudioCapture.kt$AudioCapture$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:BackupFormat.kt$BackupFormat$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:BackupImporter.kt$BackupImporter$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ChatService.kt$ChatService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ChatService.kt$ChatService$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ChatViewModel.kt$ChatViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CipherFileFormat.kt$CipherFileFormat$still: Exception</ID>
+    <ID>TooGenericExceptionCaught:ClickPoetrySummarizer.kt$ClickPoetrySummarizer$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CloudTwoModelReader.kt$CloudTwoModelReader$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ContextCapacity.kt$ContextCapacityParser$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ContextCapacityProvider.kt$ContextCapacityProvider$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CrashHandler.kt$CrashHandler$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:DataSettings.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DbKeyManager.kt$DbKeyManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DefaultRequestExecutor.kt$DefaultRequestExecutor$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DiaryGenerator.kt$DiaryGenerator$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DivisionTable.kt$DivisionTable$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:EmbeddingEngine.kt$EmbeddingEngine$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:EmbeddingModelManager.kt$EmbeddingModelManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:EnglishBloomIndex.kt$EnglishBloomIndex.Companion$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ErrorHandling.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FloatingLive2dService.kt$FloatingLive2dService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:GameHost.kt$GameHost$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HitokotoClient.kt$HitokotoClient$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:InMemoryNoteStore.kt$InMemoryNoteStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:JsonConversationStore.kt$JsonConversationStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:KnowledgeRepository.kt$KnowledgeRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:LifecycleManager.kt$LifecycleManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Live2dDelegate.kt$Live2dDelegate$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Live2dOverlayRenderer.kt$Live2dOverlayRenderer$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Live2dPal.kt$Live2dPal$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:LocationSettings.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:LogExporter.kt$LogExporter$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MainActivity.kt$MainActivity$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MarkdownText.kt$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:McpManager.kt$&lt;no name provided&gt;$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:McpManager.kt$McpManager$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:Media3ProbeActivity.kt$ProbeSession$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MemoryOpsProtocol.kt$MemoryOpsProtocol$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MemoryRepository.kt$MemoryRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MusicLibrary.kt$MusicLibrary$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:NoteToolExecutor.kt$NoteToolExecutor$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OpeningGenerator.kt$OpeningGenerator$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OpeningSourceRegistry.kt$OpeningSourceRegistry$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OverlayBubbleWindow.kt$OverlayBubbleWindow$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OverlayFpsWindow.kt$OverlayFpsWindow$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OverlayInputWindow.kt$OverlayInputWindow$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OverlayMenuWindow.kt$OverlayMenuWindow$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PetFormStore.kt$PetFormStore$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PetImportInspector.kt$PetImportInspector$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PetRenderBackend.kt$PetRenderBackend$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PetUtteranceLog.kt$PetUtteranceLog$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PpOcrEngine.kt$PpOcrEngine$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PpOcrEngine.kt$PpOcrEngine$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PpOcrModelManager.kt$PpOcrModelManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ProviderStore.kt$ProviderStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RoomConversationStore.kt$RoomConversationStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RoomKnowledgeStore.kt$RoomKnowledgeStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RoomMemoryStore.kt$RoomMemoryStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RoomNoteStore.kt$RoomNoteStore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RssFetcher.kt$RssFetcher$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ScreenRecognitionService.kt$ScreenRecognitionService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ScreenRecognitionService.kt$ScreenRecognitionService$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ScreenWhitelist.kt$ScreenWhitelist$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SemanticPath.kt$CloudSweepPath$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsManager.kt$SettingsManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsViewModel.kt$SettingsViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsViewModel.kt$SettingsViewModel$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ShizukuA11y.kt$ShizukuA11y$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ShizukuAutoGrant.kt$ShizukuAutoGrant$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ShizukuTouchStream.kt$ShizukuTouchStream$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SmolVlmEngine.kt$SmolVlmEngine$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SmolVlmModelManager.kt$SmolVlmModelManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SmolVlmTextDecoder.kt$SmolVlmTextDecoder$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SqlCipherDbRekeyConverter.kt$SqlCipherDbRekeyConverter$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TavilyClient.kt$TavilyClient$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ToolExecutionPipeline.kt$DefaultToolExecutionPipeline$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TranslationModelManager.kt$TranslationModelManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TranslationOverlay.kt$TranslationOverlay$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TtsAudioPlayer.kt$TtsAudioPlayer$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TtsManager.kt$TtsManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TtsModelManager.kt$TtsModelManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:UpdateChecker.kt$UpdateChecker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ValueCipher.kt$ValueCipher$still: Exception</ID>
+    <ID>TooGenericExceptionCaught:VisionProbe.kt$VisionProbe$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:VoicePlayer.kt$VoicePlayer$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:WeatherClient.kt$WeatherClient$e: Exception</ID>
+    <ID>TooManyFunctions:ChatDatabase.kt$ChatDao</ID>
+    <ID>TooManyFunctions:ChatService.kt$ChatService</ID>
+    <ID>TooManyFunctions:ChatViewModel.kt$ChatViewModel : AndroidViewModel</ID>
+    <ID>TooManyFunctions:ChessEngine.kt$ChessEngine</ID>
+    <ID>TooManyFunctions:ConversationManager.kt$ConversationManager</ID>
+    <ID>TooManyFunctions:FloatingLive2dService.kt$FloatingLive2dService : ServiceSelfCaptureShield</ID>
+    <ID>TooManyFunctions:KnowledgeDatabase.kt$KnowledgeDao</ID>
+    <ID>TooManyFunctions:MemoryStore.kt$MemoryStore</ID>
+    <ID>TooManyFunctions:MusicCover.kt$MusicCover</ID>
+    <ID>TooManyFunctions:RoomConversationStore.kt$RoomConversationStore : ConversationStoreSessionEventStore</ID>
+    <ID>TooManyFunctions:SettingsManager.kt$SettingsManager : ApiKeySettings</ID>
+    <ID>TooManyFunctions:SettingsViewModel.kt$SettingsViewModel : AndroidViewModel</ID>
+    <ID>TooManyFunctions:TimePhraseResolver.kt$TimePhraseResolver</ID>
+    <ID>TooManyFunctions:XiangqiEngine.kt$XiangqiEngine</ID>
+  </CurrentIssues>
+</SmellBaseline>
