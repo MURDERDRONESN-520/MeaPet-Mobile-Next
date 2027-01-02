@@ -63,11 +63,9 @@ import com.meapet.mobile.screen.SelfCaptureShield
 import com.meapet.mobile.screen.RegionSelectView
 import com.meapet.mobile.screen.fps.FpsReader
 import com.meapet.mobile.shizuku.ManagedPermission
-import com.meapet.mobile.shizuku.ShizukuAuth
 import com.meapet.mobile.shizuku.ShizukuA11y
 import com.meapet.mobile.shizuku.ShizukuAutoGrant
-import com.meapet.mobile.shizuku.ShizukuShell
-import com.meapet.mobile.shizuku.ShizukuTouchStream
+import com.meapet.mobile.stellar.PrivilegedShell
 import com.meapet.mobile.live2d.core.PetRenderBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -591,7 +589,9 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
     private fun startGlobalTouchIfPermitted() {
         if (!touchFollowEnabled) return
         if (globalTouchJob?.isActive == true) return
-        if (ShizukuAuth.state(this) != ShizukuAuth.State.GRANTED) {
+        // 统一通道路由（用户指令 2027-01「权限共享」）：Stellar 优先、Shizuku 兜底，
+        // 两边都没授权才提示（窗口内触摸仍然有效，不强制）。
+        if (PrivilegedShell.source(this) == PrivilegedShell.Source.NONE) {
             // 提示一次：全局跟手不可用（窗口内触摸仍然有效，不强制）
             if (!touchFollowNoticeShown) {
                 touchFollowNoticeShown = true
@@ -602,7 +602,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
         globalTouchJob = serviceScope.launch(Dispatchers.IO) {
             // 设备原始坐标的最大值（getevent -i 的 ABS_MT_POSITION_X/Y max，每台设备单独一份）。
             // 设备 max 拿不到时由 TouchMapping.rawToPixelForDevice 用「这台设备实测最大 raw」兜底。
-            val info = runCatching { ShizukuTouchStream.readDeviceMaxes() }.getOrNull()
+            val info = runCatching { PrivilegedShell.readDeviceMaxes(this) }.getOrNull()
             if (info != null) {
                 touchDeviceMaxX.clear(); touchDeviceMaxX.putAll(info.x)
                 touchDeviceMaxY.clear(); touchDeviceMaxY.putAll(info.y)
@@ -617,7 +617,7 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             touchObservedMaxX.clear(); touchObservedMaxY.clear()
             val acc = GeteventParser.Accumulator()
             var lastLogMs = 0L
-            val started = ShizukuTouchStream.stream lineLoop@{ line ->
+            val started = PrivilegedShell.streamTouch(this) lineLoop@{ line ->
                 val ev = acc.feed(line) ?: return@lineLoop
                 if (ev is GeteventParser.Event.TouchDown) {
                     // 只有主触屏的抬手才算（别台设备的抬手不能把主屏上的手指归零）
@@ -964,8 +964,8 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
             lastFpsSample = null
             return
         }
-        if (ShizukuAuth.state(this) != ShizukuAuth.State.GRANTED) {
-            bubbleWindow?.addBubble("需要 Shizuku 授权才能读取帧率")
+        if (PrivilegedShell.source(this) == PrivilegedShell.Source.NONE) {
+            bubbleWindow?.addBubble("需要特权通道（Stellar/Shizuku）授权才能读取帧率")
             return
         }
         fpsWindow = OverlayFpsWindow(this).also { it.show(anchorRect()) }
@@ -1002,13 +1002,15 @@ class FloatingLive2dService : Service(), SelfCaptureShield {
                 fpsWindow?.update("-- FPS")
                 return
             }
-            val svc = ShizukuShell.service()
-            if (svc == null) {
+            val now = System.currentTimeMillis()
+            // 统一通道路由（Stellar 优先、Shizuku 兜底）；通道失效或命令失败显示降级文字，不显示假数。
+            val out = runCatching {
+                PrivilegedShell.exec(this, arrayOf("dumpsys", "gfxinfo", fg!!))
+            }.getOrNull()
+            if (out == null) {
                 fpsWindow?.update("-- FPS")
                 return
             }
-            val now = System.currentTimeMillis()
-            val out = ShizukuShell.exec(svc, arrayOf("dumpsys", "gfxinfo", fg!!))
             val frames = FpsReader.parseGfxinfoFrames(out)
             if (frames == null) {
                 fpsWindow?.update("-- FPS")

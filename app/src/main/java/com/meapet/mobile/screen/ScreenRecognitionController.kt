@@ -29,7 +29,7 @@ import com.meapet.mobile.screen.whitelist.ScreenWhitelist
 import com.meapet.mobile.screen.whitelist.WhitelistEntry
 import com.meapet.mobile.screen.whitelist.WhitelistMatch
 import com.meapet.mobile.settings.SettingsManager
-import com.meapet.mobile.shizuku.ShizukuAuth
+import com.meapet.mobile.stellar.PrivilegedShell
 import com.meapet.mobile.vision.VisionEncoder
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -199,9 +199,10 @@ class ScreenRecognitionController(
      *   图像通道经 captureShield 摘除自家窗口，不受此污染。
      */
     suspend fun readScreen(ocrOnly: Boolean = false): ScreenRead {
-        // 无障碍服务没连上时先试一次 Shizuku 补救（补写授权串触发重绑），覆盖识屏/翻译/截图所有入口。
-        // ROM 掉绑时系统串还在，Shizuku 补写可让服务重连；补完给一点时间等 onServiceConnected。
-        if (service == null && ShizukuAuth.state(context) == ShizukuAuth.State.GRANTED) {
+        // 无障碍服务没连上时先试一次特权通道补救（补写授权串触发重绑），覆盖识屏/翻译/截图所有入口。
+        // ROM 掉绑时系统串还在，补写可让服务重连；补完给一点时间等 onServiceConnected。
+        // 通道统一路由（用户指令 2027-01）：Stellar 优先、Shizuku 兜底。
+        if (service == null && PrivilegedShell.source(context) != PrivilegedShell.Source.NONE) {
             rescueA11y()
             var waited = 0L
             while (service == null && waited < A11Y_REBIND_WAIT_MS) {
