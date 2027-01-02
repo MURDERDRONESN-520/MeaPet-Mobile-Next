@@ -122,7 +122,7 @@ SOFTWARE.
     <string name="settings_stellar_pair_step1">Go to \"Developer options\" → \"Wireless debugging\". Tap \"Pair device with pairing code\" — you will see a six-digit code.</string>
     <string name="settings_stellar_pair_step1_warn">Note: the left side of the \"Wireless debugging\" item is tappable — tapping it opens a new page. Only flipping the switch on the right is wrong.</string>
     <string name="settings_stellar_pair_open_dev">Developer options</string>
-    <string name="settings_stellar_pair_cannot_open_dev">Can't open developer options</string>
+    <string name="settings_stellar_pair_cannot_open_dev">Can\'t open developer options</string>
     <string name="settings_stellar_pair_step2">Enter the code in the notification to complete pairing.</string>
     <string name="settings_stellar_pair_step3">Back in MeaPet, tap \"Connect\" to finish.</string>
     <string name="settings_stellar_pair_page_searching">Searching for the pairing service…</string>
